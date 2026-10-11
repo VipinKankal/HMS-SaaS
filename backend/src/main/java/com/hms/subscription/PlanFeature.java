@@ -1,0 +1,36 @@
+package com.hms.subscription;
+
+import com.hms.common.persistence.ApplicationAssignedUuidAuditEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+@Entity
+@Table(name = "plan_features", uniqueConstraints = @UniqueConstraint(
+        name = "uq_plan_features_plan_feature", columnNames = {"plan_id", "feature_id"}))
+public class PlanFeature extends ApplicationAssignedUuidAuditEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "plan_id", nullable = false,
+            foreignKey = @ForeignKey(name = "fk_plan_features_plan"))
+    private Plan plan;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "feature_id", nullable = false,
+            foreignKey = @ForeignKey(name = "fk_plan_features_feature"))
+    private Feature feature;
+
+    @Column(nullable = false)
+    private Boolean enabled;
+
+    @Column(name = "limits_json", columnDefinition = "JSONB")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String limitsJson;
+}

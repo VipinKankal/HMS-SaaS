@@ -1,0 +1,32 @@
+# Java and other build outputs
+**/target/
+**/build/
+
+# Frontend
+**/node_modules/
+**/dist/
+**/coverage/
+
+# IDE files
+.vscode/
+.idea/
+*.iml
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Logs and database backups
+*.log
+*.bak
+*.backup
+*.dump
+*.sql.gz
+
+# Private keys and keystores
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks

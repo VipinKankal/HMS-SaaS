@@ -1,0 +1,7 @@
+package com.hms.dicom;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.UUID;
+
+public interface DicomInstanceRepository extends JpaRepository<DicomInstance, UUID> {
+}

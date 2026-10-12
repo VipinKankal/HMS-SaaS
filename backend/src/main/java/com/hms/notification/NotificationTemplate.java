@@ -50,7 +50,7 @@ public class NotificationTemplate {
         }
     }
 
-    protected NotificationTemplate() { }
+    public NotificationTemplate() { }
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }

@@ -1,0 +1,32 @@
+package com.hms.laboratory;
+
+import com.hms.common.exception.InvalidStateTransitionException;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class LabOrderStatusTransitionPolicyTest {
+
+    private final LabOrderStatusTransitionPolicy policy = new LabOrderStatusTransitionPolicy();
+
+    @Test
+    void allowsFollowingFlow() {
+        assertThatCode(() -> policy.validate("ORDERED", "IN_PROGRESS")).doesNotThrowAnyException();
+        assertThatCode(() -> policy.validate("ORDERED", "REPORTED")).doesNotThrowAnyException();
+        assertThatCode(() -> policy.validate("IN_PROGRESS", "REPORTED")).doesNotThrowAnyException();
+        assertThatCode(() -> policy.validate("ORDERED", "CANCELLED")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsInvalidTransitions() {
+        assertThatThrownBy(() -> policy.validate("ORDERED", "ORDERED"))
+                .isInstanceOf(InvalidStateTransitionException.class);
+        assertThatThrownBy(() -> policy.validate("REPORTED", "IN_PROGRESS"))
+                .isInstanceOf(InvalidStateTransitionException.class);
+        assertThatThrownBy(() -> policy.validate("CANCELLED", "ORDERED"))
+                .isInstanceOf(InvalidStateTransitionException.class);
+        assertThatThrownBy(() -> policy.validate("REPORTED", null))
+                .isInstanceOf(InvalidStateTransitionException.class);
+    }
+}

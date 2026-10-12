@@ -1,7 +1,31 @@
 package com.hms.patientbilling;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
 import java.util.UUID;
 
 public interface PatientBillRepository extends JpaRepository<PatientBill, UUID> {
+
+    org.springframework.data.domain.Page<PatientBill> findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(UUID patientId, UUID organizationId, org.springframework.data.domain.Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from PatientBill b where b.id = :id")
+    java.util.Optional<PatientBill> findForUpdate(@Param("id") UUID id);
+
+    @Query("""
+            select b from PatientBill b
+            where (:patientId is null or b.patientId = :patientId)
+              and (:status is null or b.status = :status)
+              and b.branchId = :branchId
+            """)
+    Page<PatientBill> search(@Param("patientId") UUID patientId,
+                             @Param("status") String status,
+                             @Param("branchId") UUID branchId,
+                             Pageable pageable);
+
+    Page<PatientBill> findByPatientIdOrderByCreatedAtDesc(UUID patientId, Pageable pageable);
 }

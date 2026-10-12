@@ -19,6 +19,12 @@ public class UserCredential {
     @Column(name = "user_id", nullable = false, columnDefinition = "UUID")
     private UUID userId;
 
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion;
+
+    public long getTokenVersion() { return tokenVersion; }
+    public void setTokenVersion(long tokenVersion) { this.tokenVersion = tokenVersion; }
+
     @Column(name = "password_hash", nullable = false, columnDefinition = "VARCHAR(500)")
     private String passwordHash;
 

@@ -1,0 +1,241 @@
+package com.hms.user;
+
+import com.hms.audit.AuditService;
+import com.hms.branch.BranchRepository;
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.master.DepartmentRepository;
+import com.hms.rbac.RoleRepository;
+import com.hms.rbac.UserRoleRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class UserAdminServiceTest {
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private RoleRepository roleRepository;
+
+    @Mock
+    private UserRoleRepository userRoleRepository;
+
+    @Mock
+    private UserBranchRepository userBranchRepository;
+
+    @Mock
+    private UserDepartmentRepository userDepartmentRepository;
+
+    @Mock
+    private BranchRepository branchRepository;
+
+    @Mock
+    private DepartmentRepository departmentRepository;
+
+    @Mock
+    private AuthorizationService authorizationService;
+
+    @Mock
+    private AuditService auditService;
+
+    @InjectMocks
+    private UserAdminService service;
+
+    @BeforeEach
+    void stubResolutionDefaults() {
+        lenient().when(userRoleRepository.findByUserIdAndStatus(any(UUID.class), any(String.class)))
+                .thenReturn(List.of());
+        lenient().when(userBranchRepository.findByUserIdAndStatus(any(UUID.class), any(String.class)))
+                .thenReturn(List.of());
+    }
+
+    @Test
+    void createDelegatesToUserServiceAndReturnsSummary() {
+        UUID organizationId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        user.setFirstName("Jane");
+        user.setLastName("Doe");
+        user.setEmail("jane@example.com");
+        user.setStatus("ACTIVE");
+        when(userService.createUser(eq(organizationId), eq("Jane"), isNull(), eq("Doe"),
+                eq("jane@example.com"), isNull(), isNull(), isNull(), eq("secret123"), eq(false)))
+                .thenReturn(user);
+
+        UserResponse response = service.create(new UserCreateRequest(organizationId, "Jane", null, "Doe",
+                "jane@example.com", null, null, null, "secret123", null));
+
+        assertThat(response.id()).isEqualTo(userId);
+        assertThat(response.email()).isEqualTo("jane@example.com");
+        assertThat(response.roles()).isEmpty();
+        assertThat(response.branches()).isEmpty();
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void getThrowsWhenUserMissing() {
+        UUID userId = UUID.randomUUID();
+        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(userId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void updateRejectsEmailAlreadyUsedInOrganization() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        user.setEmail("old@example.com");
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.existsByEmailIgnoreCaseAndOrganizationId("new@example.com", organizationId))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.update(userId,
+                new UserUpdateRequest("Jane", null, "Doe", "new@example.com", null, null)))
+                .isInstanceOf(ConflictException.class);
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void changeStatusRejectsUnsupportedValue() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(UUID.randomUUID());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> service.changeStatus(userId, new UserStatusRequest("BOGUS")))
+                .isInstanceOf(BusinessValidationException.class);
+    }
+
+    @Test
+    void changeStatusActivatesUser() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(UUID.randomUUID());
+        user.setStatus("INACTIVE");
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserResponse response = service.changeStatus(userId, new UserStatusRequest("active"));
+
+        assertThat(response.status()).isEqualTo("ACTIVE");
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void resetPasswordDelegatesToUserService() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(UUID.randomUUID());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.resetPassword(userId, new ResetPasswordRequest("brandNew123", true));
+
+        verify(userService).setPassword(userId, "brandNew123", true);
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void assignBranchCreatesAssignment() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(branchRepository.existsById(branchId)).thenReturn(true);
+        when(userBranchRepository.existsByUserIdAndBranchIdAndStatus(userId, branchId, "ACTIVE")).thenReturn(false);
+        when(authorizationService.currentUserId()).thenReturn(adminId);
+        when(userBranchRepository.save(any(UserBranch.class))).thenAnswer(invocation -> {
+            UserBranch entity = invocation.getArgument(0);
+            entity.setId(UUID.randomUUID());
+            return entity;
+        });
+
+        UserResponse response = service.assignBranch(userId, branchId);
+
+        assertThat(response.id()).isEqualTo(userId);
+        verify(userBranchRepository).save(any(UserBranch.class));
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void assignBranchRejectsDuplicate() {
+        UUID userId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(UUID.randomUUID());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(branchRepository.existsById(branchId)).thenReturn(true);
+        when(userBranchRepository.existsByUserIdAndBranchIdAndStatus(userId, branchId, "ACTIVE")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.assignBranch(userId, branchId))
+                .isInstanceOf(ConflictException.class);
+        verify(userBranchRepository, never()).save(any(UserBranch.class));
+    }
+
+    @Test
+    void assignDepartmentRejectsMissingDepartment() {
+        UUID userId = UUID.randomUUID();
+        UUID departmentId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(UUID.randomUUID());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(departmentRepository.existsById(departmentId)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.assignDepartment(userId, departmentId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void removeDepartmentThrowsWhenAssignmentMissing() {
+        UUID userId = UUID.randomUUID();
+        UUID departmentId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(UUID.randomUUID());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userDepartmentRepository.findFirstByUserIdAndDepartmentId(userId, departmentId))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.removeDepartment(userId, departmentId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+}

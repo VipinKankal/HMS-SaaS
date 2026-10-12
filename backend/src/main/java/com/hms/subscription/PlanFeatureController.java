@@ -1,0 +1,44 @@
+package com.hms.subscription;
+
+import com.hms.common.response.ApiResponse;
+import com.hms.common.web.RequestIdFilter;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/plans/{planId}/features")
+public class PlanFeatureController {
+
+    private final PlanFeatureService service;
+
+    public PlanFeatureController(PlanFeatureService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<PlanFeatureResponse>>> list(
+            @PathVariable UUID planId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.list(planId), "Plan features retrieved", requestId));
+    }
+
+    @PutMapping
+    public ResponseEntity<ApiResponse<List<PlanFeatureResponse>>> replace(
+            @PathVariable UUID planId,
+            @Valid @RequestBody List<PlanFeatureEntry> entries,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.replace(planId, entries), "Plan features replaced", requestId));
+    }
+}

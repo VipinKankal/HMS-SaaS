@@ -22,6 +22,35 @@ public class GlobalExceptionHandler {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler({jakarta.validation.ConstraintViolationException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.bind.MissingRequestHeaderException.class,
+            org.springframework.web.method.annotation.HandlerMethodValidationException.class})
+    ResponseEntity<ApiErrorResponse> handleParameterValidation(HttpServletRequest request) {
+        return ResponseEntity.badRequest().body(ApiErrorResponse.failure(
+                "VALIDATION_ERROR", "Request validation failed", requestId(request)));
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    ResponseEntity<ApiErrorResponse> handleIntegrityConflict(HttpServletRequest request) {
+        // Never echo SQL, constraint names or conflicting tenant data.
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiErrorResponse.failure(
+                "RESOURCE_CONFLICT", "The operation conflicts with existing data", requestId(request)));
+    }
+
+    @ExceptionHandler({org.springframework.dao.ConcurrencyFailureException.class,
+            jakarta.persistence.OptimisticLockException.class, jakarta.persistence.PessimisticLockException.class})
+    ResponseEntity<ApiErrorResponse> handleConcurrentModification(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiErrorResponse.failure(
+                "CONCURRENT_MODIFICATION", "The resource changed concurrently; retry the operation", requestId(request)));
+    }
+
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    ResponseEntity<ApiErrorResponse> handleAuthenticationFailure(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiErrorResponse.failure(
+                "UNAUTHORIZED", "Authentication is required", requestId(request)));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiErrorResponse> handleInvalidRequest(MethodArgumentNotValidException exception,
                                                            HttpServletRequest request) {
@@ -69,9 +98,58 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(InvalidStateTransitionException.class)
-    ResponseEntity<ApiErrorResponse> handleInvalidStateTransition(HttpServletRequest request) {
+    ResponseEntity<ApiErrorResponse> handleInvalidStateTransition(
+            InvalidStateTransitionException exception,
+            HttpServletRequest request
+    ) {
+        String message = exception.getMessage() == null || exception.getMessage().isBlank()
+                ? "The requested state transition is not allowed"
+                : exception.getMessage();
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiErrorResponse.failure(
-                "INVALID_STATE_TRANSITION", "The requested state transition is not allowed", requestId(request)));
+                "INVALID_STATE_TRANSITION", message, requestId(request)));
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    ResponseEntity<ApiErrorResponse> handleUnauthorized(UnauthorizedException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiErrorResponse.failure(
+                exception.getCode(), exception.getMessage(), requestId(request)));
+    }
+
+    @ExceptionHandler(AuthorizationException.class)
+    ResponseEntity<ApiErrorResponse> handleAuthorization(AuthorizationException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiErrorResponse.failure(
+                exception.getCode(), exception.getMessage(), requestId(request)));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    ResponseEntity<ApiErrorResponse> handleConflict(ConflictException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiErrorResponse.failure(
+                exception.getCode(), exception.getMessage(), requestId(request)));
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    ResponseEntity<ApiErrorResponse> handleBusinessRule(BusinessRuleException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(ApiErrorResponse.failure(
+                exception.getCode(), exception.getMessage(), requestId(request)));
+    }
+
+    @ExceptionHandler(BusinessValidationException.class)
+    ResponseEntity<ApiErrorResponse> handleBusinessValidation(
+            BusinessValidationException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.badRequest().body(ApiErrorResponse.failure(
+                exception.getCode(), exception.getMessage(), requestId(request)));
+    }
+
+    @ExceptionHandler(ExternalServiceException.class)
+    ResponseEntity<ApiErrorResponse> handleExternalService(
+            ExternalServiceException exception,
+            HttpServletRequest request
+    ) {
+        LOGGER.error("External service failure code={}", exception.getCode());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiErrorResponse.failure(
+                exception.getCode(), exception.getMessage(), requestId(request)));
     }
 
     @ExceptionHandler(Exception.class)

@@ -23,6 +23,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class GenderMasterServiceTest {
+    @Mock private com.hms.common.security.AuthorizationService authorization;
 
     @Mock
     private GenderMasterRepository repository;

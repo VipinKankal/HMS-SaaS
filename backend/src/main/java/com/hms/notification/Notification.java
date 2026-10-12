@@ -43,8 +43,23 @@ public class Notification {
     @Column(name = "body", nullable = true, columnDefinition = "TEXT")
     private String body;
 
+    @Column(name = "recipient", nullable = true, columnDefinition = "VARCHAR(255)")
+    private String recipient;
+
     @Column(name = "status", nullable = true, columnDefinition = "VARCHAR(40)")
     private String status;
+
+    @Column(name = "attempt_count", nullable = false, columnDefinition = "INTEGER")
+    private Integer attemptCount = 0;
+
+    @Column(name = "max_attempts", nullable = false, columnDefinition = "INTEGER")
+    private Integer maxAttempts = 3;
+
+    @Column(name = "next_attempt_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant nextAttemptAt;
+
+    @Column(name = "last_error", nullable = true, columnDefinition = "TEXT")
+    private String lastError;
 
     @Column(name = "scheduled_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant scheduledAt;
@@ -65,7 +80,7 @@ public class Notification {
         }
     }
 
-    protected Notification() { }
+    public Notification() { }
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
@@ -99,6 +114,21 @@ public class Notification {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getRecipient() { return recipient; }
+    public void setRecipient(String recipient) { this.recipient = recipient; }
+
+    public Integer getAttemptCount() { return attemptCount; }
+    public void setAttemptCount(Integer attemptCount) { this.attemptCount = attemptCount; }
+
+    public Integer getMaxAttempts() { return maxAttempts; }
+    public void setMaxAttempts(Integer maxAttempts) { this.maxAttempts = maxAttempts; }
+
+    public Instant getNextAttemptAt() { return nextAttemptAt; }
+    public void setNextAttemptAt(Instant nextAttemptAt) { this.nextAttemptAt = nextAttemptAt; }
+
+    public String getLastError() { return lastError; }
+    public void setLastError(String lastError) { this.lastError = lastError; }
 
     public Instant getScheduledAt() { return scheduledAt; }
     public void setScheduledAt(Instant scheduledAt) { this.scheduledAt = scheduledAt; }

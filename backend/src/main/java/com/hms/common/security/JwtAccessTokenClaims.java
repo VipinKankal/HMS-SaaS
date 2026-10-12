@@ -6,9 +6,11 @@ import java.util.List;
 public record JwtAccessTokenClaims(
         String subject,
         String userId,
+        String companyId,
         String organizationId,
         String branchId,
         List<String> roles,
+        List<String> permissions,
         long tokenVersion
 ) {
     public JwtAccessTokenClaims {
@@ -19,5 +21,18 @@ public record JwtAccessTokenClaims(
             throw new IllegalArgumentException("JWT roles must be provided.");
         }
         roles = List.copyOf(roles);
+        permissions = permissions == null ? List.of() : List.copyOf(permissions);
+    }
+
+    /** Backward-compatible constructor without company or permission claims. */
+    public JwtAccessTokenClaims(
+            String subject,
+            String userId,
+            String organizationId,
+            String branchId,
+            List<String> roles,
+            long tokenVersion
+    ) {
+        this(subject, userId, null, organizationId, branchId, roles, List.of(), tokenVersion);
     }
 }

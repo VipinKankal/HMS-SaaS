@@ -5,6 +5,23 @@ spring:
       - org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration
       - org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration
 
+hms:
+  notification:
+    worker:
+      enabled: false
+  rate-limit:
+    enabled: false
+  redis:
+    enabled: false
+  jobs:
+    enabled: false
+    report-export:
+      enabled: false
+    subscription-expiry:
+      enabled: false
+    token-cleanup:
+      enabled: false
+
 logging:
   level:
     com.hms: WARN

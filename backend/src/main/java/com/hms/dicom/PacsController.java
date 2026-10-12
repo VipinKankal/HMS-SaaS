@@ -1,0 +1,107 @@
+package com.hms.dicom;
+
+import com.hms.common.response.ApiResponse;
+import com.hms.common.web.RequestIdFilter;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * DICOM/PACS endpoints (§33, §59). All operations are authenticated, tenant-scoped,
+ * feature-gated and audited by {@link PacsService}.
+ */
+@RestController
+@RequestMapping("/api/v1/pacs")
+public class PacsController {
+
+    private final PacsService service;
+
+    public PacsController(PacsService service) {
+        this.service = service;
+    }
+
+    @PostMapping("/studies")
+    public ResponseEntity<ApiResponse<DicomStudyDetailResponse>> registerStudy(
+            @Valid @RequestBody PacsStudyRegistrationRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                service.registerStudy(request), "PACS study registered", requestId));
+    }
+
+    @GetMapping("/studies")
+    public ResponseEntity<ApiResponse<List<DicomStudyDetailResponse>>> listByRadiologyStudy(
+            @RequestParam UUID radiologyStudyId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.listByRadiologyStudy(radiologyStudyId), "PACS studies retrieved", requestId));
+    }
+
+    @GetMapping("/studies/{dicomStudyId}")
+    public ResponseEntity<ApiResponse<DicomStudyDetailResponse>> getStudy(
+            @PathVariable UUID dicomStudyId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.getStudy(dicomStudyId), "PACS study retrieved", requestId));
+    }
+
+    @PostMapping("/studies/{dicomStudyId}/sync")
+    public ResponseEntity<ApiResponse<DicomStudyDetailResponse>> syncStudy(
+            @PathVariable UUID dicomStudyId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.syncStudy(dicomStudyId), "PACS study synchronized", requestId));
+    }
+
+    @GetMapping("/studies/{dicomStudyId}/series")
+    public ResponseEntity<ApiResponse<List<DicomSeriesResponse>>> listSeries(
+            @PathVariable UUID dicomStudyId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.listSeries(dicomStudyId), "DICOM series retrieved", requestId));
+    }
+
+    @GetMapping("/studies/{dicomStudyId}/series/{seriesInstanceUid}/instances")
+    public ResponseEntity<ApiResponse<List<DicomInstanceResponse>>> listInstances(
+            @PathVariable UUID dicomStudyId,
+            @PathVariable String seriesInstanceUid,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.listInstances(dicomStudyId, seriesInstanceUid), "DICOM instances retrieved", requestId));
+    }
+
+    @PostMapping("/studies/{dicomStudyId}/instances")
+    public ResponseEntity<ApiResponse<DicomInstanceResponse>> fetchInstance(
+            @PathVariable UUID dicomStudyId,
+            @Valid @RequestBody PacsInstanceRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                service.fetchInstance(dicomStudyId, request.seriesInstanceUid(), request.sopInstanceUid()),
+                "DICOM instance retrieved", requestId));
+    }
+
+    @GetMapping("/studies/{dicomStudyId}/viewer")
+    public ResponseEntity<ApiResponse<PacsViewerResponse>> getViewerUrl(
+            @PathVariable UUID dicomStudyId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.getViewerUrl(dicomStudyId), "PACS viewer access granted", requestId));
+    }
+
+    @GetMapping("/health")
+    public ResponseEntity<ApiResponse<PacsHealthResponse>> health(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.healthCheck(), "PACS health retrieved", requestId));
+    }
+}

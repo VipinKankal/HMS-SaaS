@@ -16,11 +16,20 @@ public class ClinicalNote {
     @Id
     private UUID id;
 
+    @Column(name = "previous_note_id", columnDefinition = "UUID")
+    private UUID previousNoteId;
+
+    public UUID getPreviousNoteId() { return previousNoteId; }
+    public void setPreviousNoteId(UUID previousNoteId) { this.previousNoteId = previousNoteId; }
+
     @Column(name = "patient_id", nullable = true, columnDefinition = "UUID")
     private UUID patientId;
 
     @Column(name = "opd_visit_id", nullable = true, columnDefinition = "UUID")
     private UUID opdVisitId;
+
+    @Column(name = "consultation_id", nullable = true, columnDefinition = "UUID")
+    private UUID consultationId;
 
     @Column(name = "author_user_id", nullable = true, columnDefinition = "UUID")
     private UUID authorUserId;
@@ -63,6 +72,9 @@ public class ClinicalNote {
 
     public UUID getOpdVisitId() { return opdVisitId; }
     public void setOpdVisitId(UUID opdVisitId) { this.opdVisitId = opdVisitId; }
+
+    public UUID getConsultationId() { return consultationId; }
+    public void setConsultationId(UUID consultationId) { this.consultationId = consultationId; }
 
     public UUID getAuthorUserId() { return authorUserId; }
     public void setAuthorUserId(UUID authorUserId) { this.authorUserId = authorUserId; }

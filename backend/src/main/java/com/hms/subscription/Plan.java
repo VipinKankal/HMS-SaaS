@@ -49,4 +49,31 @@ public class Plan extends ApplicationAssignedUuidAuditEntity {
 
     @Column(nullable = false, length = 30)
     private String status;
+
+    public Company getCompany() { return company; }
+    public void setCompany(Company company) { this.company = company; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
+    public String getBillingCycle() { return billingCycle; }
+    public void setBillingCycle(String billingCycle) { this.billingCycle = billingCycle; }
+
+    public BigDecimal getPrice() { return price; }
+    public void setPrice(BigDecimal price) { this.price = price; }
+
+    public String getCurrencyCode() { return currencyCode; }
+    public void setCurrencyCode(String currencyCode) { this.currencyCode = currencyCode; }
+
+    public Integer getTrialDays() { return trialDays; }
+    public void setTrialDays(Integer trialDays) { this.trialDays = trialDays; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
 }

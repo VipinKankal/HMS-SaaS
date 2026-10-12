@@ -1,0 +1,12 @@
+package com.hms.ipd;
+
+import jakarta.validation.constraints.Size;
+
+public record DischargeRequest(
+        @Size(max = 100) String dischargeType,
+        String diagnosisSummary,
+        String treatmentSummary,
+        String dischargeCondition,
+        String instructions,
+        String followUpInstructions
+) { }

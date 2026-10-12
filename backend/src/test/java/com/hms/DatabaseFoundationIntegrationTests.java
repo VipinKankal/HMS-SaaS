@@ -20,8 +20,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.junit.jupiter.api.condition.EnabledIf;
+import com.hms.testing.PostgresTestDatabase;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.lang.reflect.Field;
@@ -50,16 +50,33 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.hibernate.ddl-auto=validate"
 })
 @AutoConfigureMockMvc
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIf("databaseAvailable")
 class DatabaseFoundationIntegrationTests {
+
+    static boolean databaseAvailable() { return PostgresTestDatabase.available(); }
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseFoundationIntegrationTests.class);
 
-    @Container
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:14-alpine")
-            .withDatabaseName("hms_test")
-            .withUsername("hms_test")
-            .withPassword("hms_test");
+    @Test
+    void clinicalNoteCorrectionsRetainHistoryAndPreventDuplicateSuccessors() {
+        UUID original = UUID.randomUUID();
+        UUID correction = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO clinical_notes (id, content, status, version_number) VALUES (?, ?, ?, ?)",
+                original, "Original signed text", "AMENDED", 1);
+        jdbcTemplate.update("INSERT INTO clinical_notes (id, previous_note_id, content, status, version_number) VALUES (?, ?, ?, ?, ?)",
+                correction, original, "Corrected text", "DRAFT", 2);
+        assertThat(jdbcTemplate.queryForObject("SELECT content FROM clinical_notes WHERE id = ?", String.class, original))
+                .isEqualTo("Original signed text");
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO clinical_notes (id, previous_note_id) VALUES (?, ?)", UUID.randomUUID(), original))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "DELETE FROM clinical_notes WHERE id = ?", original))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        jdbcTemplate.update("DELETE FROM clinical_notes WHERE id = ?", correction);
+        jdbcTemplate.update("DELETE FROM clinical_notes WHERE id = ?", original);
+    }
+
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -84,10 +101,7 @@ class DatabaseFoundationIntegrationTests {
 
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        PostgresTestDatabase.configure(registry);
     }
 
     @Test
@@ -95,7 +109,7 @@ class DatabaseFoundationIntegrationTests {
         assertThat(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
 
         var appliedMigrations = flyway.info().applied();
-        assertThat(appliedMigrations).hasSize(8);
+        assertThat(appliedMigrations).hasSize(17);
         assertThat(appliedMigrations).allSatisfy(migration ->
                 assertThat(migration.getState()).isEqualTo(MigrationState.SUCCESS));
 
@@ -106,7 +120,8 @@ class DatabaseFoundationIntegrationTests {
         assertExplicitForeignKeyTargets();
         assertUniqueConstraints();
 
-        String defaultCollation = jdbcTemplate.queryForObject("SHOW LC_COLLATE", String.class);
+        String defaultCollation = jdbcTemplate.queryForObject(
+                "SELECT datcollate FROM pg_database WHERE datname = current_database()", String.class);
         Boolean caseSensitiveLiteralComparison = jdbcTemplate.queryForObject(
                 "SELECT 'Batch1-Code' = 'batch1-code'", Boolean.class);
         assertThat(defaultCollation).isNotBlank();
@@ -156,12 +171,24 @@ class DatabaseFoundationIntegrationTests {
             }
         }
         assertThat(expected).hasSize(103);
+        // Backend clinical-note versioning extends the original database catalog.
+        expected.get("clinical_notes").put("previous_note_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("clinical_notes").put("consultation_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("user_credentials").put("token_version", typeExpectation("BIGINT", "YES"));
+        expected.get("refresh_tokens").put("token_version", typeExpectation("BIGINT", "YES"));
+        // Backend notification delivery extends the original database catalog (durable queue).
+        expected.get("notifications").put("recipient", typeExpectation("VARCHAR(255)", "UNSPECIFIED"));
+        expected.get("notifications").put("attempt_count", typeExpectation("INTEGER", "YES"));
+        expected.get("notifications").put("max_attempts", typeExpectation("INTEGER", "YES"));
+        expected.get("notifications").put("next_attempt_at", typeExpectation("TIMESTAMPTZ", "UNSPECIFIED"));
+        expected.get("notifications").put("last_error", typeExpectation("TEXT", "UNSPECIFIED"));
+        // Backend reporting/export adds a durable export job table outside the 103-table catalog.
         String[] canonicalTables = expected.keySet().toArray(String[]::new);
 
         Set<String> actualTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
-                  AND table_name <> 'flyway_schema_history'
+                  AND table_name NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports')
                 """, String.class));
         assertThat(actualTables).containsExactlyInAnyOrderElementsOf(expected.keySet());
 
@@ -216,7 +243,7 @@ class DatabaseFoundationIntegrationTests {
                 JOIN pg_attribute attribute ON attribute.attrelid = table_relation.oid
                     AND attribute.attnum = key_column.attnum
                 WHERE table_schema.nspname = current_schema() AND constraint_definition.contype = 'p'
-                  AND table_relation.relname <> 'flyway_schema_history'
+                  AND table_relation.relname NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports')
                 """, String.class);
         assertThat(primaryKeys).containsExactlyInAnyOrderElementsOf(
                 expected.keySet().stream().map(table -> table + ".id").toList());
@@ -366,6 +393,10 @@ class DatabaseFoundationIntegrationTests {
                 WHERE table_schema.nspname = current_schema()
                   AND table_relation.relname IN (%s)
                   AND owning_constraint.oid IS NULL
+                  AND index_relation.relname NOT IN ('uq_clinical_note_correction', 'uq_refresh_tokens_hash', 'ix_refresh_tokens_active_user', 'ix_audit_logs_tenant_time',
+                      'uq_numbering_org_branch', 'uq_numbering_org', 'uq_numbering_branch', 'uq_numbering_global',
+                      'uq_patient_gateway_reference', 'uq_patient_receipt_payment',
+                      'idx_notifications_dispatch', 'idx_notifications_organization_created', 'idx_notification_logs_notification')
                 """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(extraIndexes).isEmpty();
     }
@@ -478,7 +509,8 @@ class DatabaseFoundationIntegrationTests {
                 "subscriptions.plan_id->plans.id",
                 "user_credentials.user_id->users.id",
                 "patients.gender_id->gender_masters.id",
-                "patients.blood_group_id->blood_group_masters.id");
+                "patients.blood_group_id->blood_group_masters.id",
+                "clinical_notes.previous_note_id->clinical_notes.id");
     }
 
     private void assertUniqueConstraint(String constraintName, String expectedDefinition) {

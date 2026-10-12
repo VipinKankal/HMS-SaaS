@@ -1,0 +1,198 @@
+package com.hms.ipd;
+
+import com.hms.audit.AuditService;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class BedAssignmentServiceTest {
+
+    @Mock
+    private BedAssignmentRepository repository;
+
+    @Mock
+    private BedRepository bedRepository;
+
+    @Mock
+    private AdmissionRepository admissionRepository;
+
+    @Mock
+    private AuthorizationService authorizationService;
+
+    @Mock
+    private AuditService auditService;
+
+    private BedAssignmentService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new BedAssignmentService(repository, bedRepository, admissionRepository,
+                authorizationService, auditService);
+    }
+
+    @Test
+    void assignMarksBedOccupiedAndCreatesActiveAssignment() {
+        UUID admissionId = UUID.randomUUID();
+        UUID bedId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        Bed bed = bed(bedId, "AVAILABLE");
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission));
+        when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE"))
+                .thenReturn(Optional.empty());
+        when(bedRepository.findForUpdate(bedId)).thenReturn(Optional.of(bed));
+        when(repository.existsByBedIdAndStatus(bedId, "ACTIVE")).thenReturn(false);
+        when(repository.save(any(BedAssignment.class))).thenAnswer(invocation -> {
+            BedAssignment entity = invocation.getArgument(0);
+            entity.setId(UUID.randomUUID());
+            return entity;
+        });
+        when(bedRepository.save(any(Bed.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BedAssignmentResponse response = service.assignBed(admissionId, new BedAssignmentRequest(bedId, null));
+
+        assertThat(response.id()).isNotNull();
+        assertThat(response.status()).isEqualTo("ACTIVE");
+        assertThat(response.bedId()).isEqualTo(bedId);
+        assertThat(bed.getStatus()).isEqualTo("OCCUPIED");
+    }
+
+    @Test
+    void assignRejectsUnavailableBed() {
+        UUID admissionId = UUID.randomUUID();
+        UUID bedId = UUID.randomUUID();
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
+        when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE"))
+                .thenReturn(Optional.empty());
+        when(bedRepository.findForUpdate(bedId)).thenReturn(Optional.of(bed(bedId, "OCCUPIED")));
+
+        assertThatThrownBy(() -> service.assignBed(admissionId, new BedAssignmentRequest(bedId, null)))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
+                        .isEqualTo("BED_NOT_AVAILABLE"));
+    }
+
+    @Test
+    void assignRejectsClosedAdmission() {
+        UUID admissionId = UUID.randomUUID();
+        when(admissionRepository.findById(admissionId))
+                .thenReturn(Optional.of(admission(admissionId, "DISCHARGED")));
+
+        assertThatThrownBy(() -> service.assignBed(admissionId, new BedAssignmentRequest(UUID.randomUUID(), null)))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
+                        .isEqualTo("INVALID_ADMISSION_STATE"));
+    }
+
+    @Test
+    void transferReleasesOldBedAndOccupiesNew() {
+        UUID admissionId = UUID.randomUUID();
+        UUID oldBedId = UUID.randomUUID();
+        UUID newBedId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        BedAssignment current = new BedAssignment();
+        current.setId(UUID.randomUUID());
+        current.setAdmissionId(admissionId);
+        current.setBedId(oldBedId);
+        current.setStatus("ACTIVE");
+        Bed oldBed = bed(oldBedId, "OCCUPIED");
+        Bed newBed = bed(newBedId, "AVAILABLE");
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission));
+        when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE"))
+                .thenReturn(Optional.of(current));
+        when(bedRepository.findForUpdate(newBedId)).thenReturn(Optional.of(newBed));
+        when(repository.existsByBedIdAndStatus(newBedId, "ACTIVE")).thenReturn(false);
+        when(repository.save(any(BedAssignment.class))).thenAnswer(invocation -> {
+            BedAssignment entity = invocation.getArgument(0);
+            if (entity.getId() == null) {
+                entity.setId(UUID.randomUUID());
+            }
+            return entity;
+        });
+        when(bedRepository.findById(oldBedId)).thenReturn(Optional.of(oldBed));
+        when(bedRepository.save(any(Bed.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BedAssignmentResponse response = service.transferBed(admissionId, new BedAssignmentRequest(newBedId, null));
+
+        assertThat(response.bedId()).isEqualTo(newBedId);
+        assertThat(response.status()).isEqualTo("ACTIVE");
+        assertThat(current.getStatus()).isEqualTo("RELEASED");
+        assertThat(oldBed.getStatus()).isEqualTo("AVAILABLE");
+        assertThat(newBed.getStatus()).isEqualTo("OCCUPIED");
+    }
+
+    @Test
+    void releaseMakesBedAvailable() {
+        UUID admissionId = UUID.randomUUID();
+        UUID bedId = UUID.randomUUID();
+        BedAssignment current = new BedAssignment();
+        current.setId(UUID.randomUUID());
+        current.setAdmissionId(admissionId);
+        current.setBedId(bedId);
+        current.setStatus("ACTIVE");
+        Bed bed = bed(bedId, "OCCUPIED");
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
+        when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE"))
+                .thenReturn(Optional.of(current));
+        when(repository.save(any(BedAssignment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(bedRepository.findById(bedId)).thenReturn(Optional.of(bed));
+        when(bedRepository.save(any(Bed.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BedAssignmentResponse response = service.releaseBed(admissionId, new BedReleaseRequest("DISCHARGE"));
+
+        assertThat(response.status()).isEqualTo("RELEASED");
+        assertThat(bed.getStatus()).isEqualTo("AVAILABLE");
+    }
+
+    @Test
+    void releaseThrowsWhenNoActiveAssignment() {
+        UUID admissionId = UUID.randomUUID();
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
+        when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE"))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.releaseBed(admissionId, new BedReleaseRequest(null)))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
+                        .isEqualTo("NO_ACTIVE_BED_ASSIGNMENT"));
+    }
+
+    @Test
+    void requireAdmissionThrowsWhenMissing() {
+        UUID admissionId = UUID.randomUUID();
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.assignBed(admissionId, new BedAssignmentRequest(UUID.randomUUID(), null)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
+                        .isEqualTo("ADMISSION_NOT_FOUND"));
+    }
+
+    private static Admission admission(UUID id, String status) {
+        Admission admission = new Admission();
+        admission.setId(id);
+        admission.setPatientId(UUID.randomUUID());
+        admission.setStatus(status);
+        return admission;
+    }
+
+    private static Bed bed(UUID id, String status) {
+        Bed bed = new Bed();
+        bed.setId(id);
+        bed.setStatus(status);
+        return bed;
+    }
+}

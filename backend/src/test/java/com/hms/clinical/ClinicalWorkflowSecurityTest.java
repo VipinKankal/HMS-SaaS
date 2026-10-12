@@ -1,0 +1,76 @@
+package com.hms.clinical;
+
+import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.common.exception.AuthorizationException;
+import com.hms.opd.OpdVisit;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.BeanUtils;
+import java.time.Instant;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+
+class ClinicalWorkflowSecurityTest {
+    final ConsultationRepository consultations = mock(ConsultationRepository.class);
+    final ClinicalAccessService access = mock(ClinicalAccessService.class);
+    final ConsultationService service = new ConsultationService(consultations, access);
+    final UUID visitId = UUID.randomUUID(), id = UUID.randomUUID();
+
+    Consultation completed() {
+        Consultation c = new Consultation(); c.setId(id); c.setOpdVisitId(visitId);
+        c.setStatus("COMPLETED"); c.setChiefComplaint("Original clinical content"); c.setCompletedAt(Instant.now());
+        return c;
+    }
+    @Test void completedConsultationCannotBeUpdated() {
+        Consultation c = completed();
+        when(consultations.findForUpdate(id)).thenReturn(Optional.of(c));
+        doThrow(new InvalidStateTransitionException("immutable")).when(access).requireDraft("COMPLETED");
+        assertThatThrownBy(() -> service.update(id, new ConsultationRequest(UUID.randomUUID(), "Changed", null, null, null, null, "DRAFT")))
+                .isInstanceOf(InvalidStateTransitionException.class);
+        assertThat(c.getChiefComplaint()).isEqualTo("Original clinical content");
+        verify(consultations, never()).save(any());
+    }
+    @Test void amendmentCreatesNewDraftAndPreservesOriginalFinalization() {
+        Consultation c = completed(); Instant finalized = c.getCompletedAt();
+        OpdVisit visit = BeanUtils.instantiateClass(OpdVisit.class); visit.setPatientId(UUID.randomUUID());
+        when(consultations.findForUpdate(id)).thenReturn(Optional.of(c));
+        when(access.requireVisit(visitId, "CONSULTATION_AMEND")).thenReturn(visit);
+        when(consultations.save(any())).thenAnswer(call -> { Consultation value = call.getArgument(0); if (value.getId() == null) value.setId(UUID.randomUUID()); return value; });
+        var correction = service.amend(id);
+        assertThat(correction.id()).isNotEqualTo(id);
+        assertThat(correction.status()).isEqualTo("DRAFT");
+        assertThat(correction.completedAt()).isNull();
+        assertThat(c.getStatus()).isEqualTo("AMENDED");
+        assertThat(c.getCompletedAt()).isEqualTo(finalized);
+        assertThat(c.getChiefComplaint()).isEqualTo("Original clinical content");
+        verify(access).audit(eq("CONSULTATION_AMENDED"), eq("Consultation"), eq(id), any(), any(), any());
+    }
+    @Test void foreignOrUnpermittedVisitCannotBeListedOrCreated() {
+        doThrow(new AuthorizationException("ACCESS_DENIED", "denied")).when(access).requireVisit(visitId, "OPD_VIEW");
+        assertThatThrownBy(() -> service.listByVisit(visitId)).isInstanceOf(AuthorizationException.class);
+        verifyNoInteractions(consultations);
+    }
+    @Test void completedPrescriptionCannotBeReactivated() {
+        var repository = mock(PrescriptionRepository.class);
+        var items = mock(PrescriptionItemRepository.class);
+        Prescription prescription = new Prescription(); prescription.setId(id); prescription.setOpdVisitId(visitId); prescription.setStatus("COMPLETED");
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(prescription));
+        doThrow(new InvalidStateTransitionException("immutable")).when(access).requireDraft("COMPLETED");
+        var prescriptions = new PrescriptionService(repository, items, access, mock(com.hms.opd.NumberingService.class));
+        assertThatThrownBy(() -> prescriptions.activate(id)).isInstanceOf(InvalidStateTransitionException.class);
+        verify(repository, never()).save(any());
+    }
+    @Test void diagnosisSnapshotsComeFromMasterAndPatientFromVisit() {
+        var repository = mock(DiagnosisRepository.class); var masters = mock(DiagnosisMasterRepository.class);
+        var visit = BeanUtils.instantiateClass(OpdVisit.class); visit.setPatientId(UUID.randomUUID());
+        var master = new DiagnosisMaster(); master.setId(UUID.randomUUID()); master.setCode("CODE"); master.setName("Canonical"); master.setStatus("ACTIVE");
+        when(access.requireVisit(visitId, "CONSULTATION_CREATE")).thenReturn(visit);
+        when(masters.findById(master.getId())).thenReturn(Optional.of(master));
+        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+        var result = new DiagnosisService(repository, access, masters).create(visitId, new DiagnosisRequest(master.getId(), "Forged", "Forged", "PRIMARY", null));
+        assertThat(result.patientId()).isEqualTo(visit.getPatientId());
+        assertThat(result.codeSnapshot()).isEqualTo("CODE");
+        assertThat(result.nameSnapshot()).isEqualTo("Canonical");
+    }
+}

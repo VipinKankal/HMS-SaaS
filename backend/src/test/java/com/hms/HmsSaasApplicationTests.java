@@ -1,16 +1,20 @@
 package com.hms;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.hms.common.security.JwtIdentityService;
+import com.hms.common.security.AuthenticatedUser;
+import org.springframework.security.oauth2.jwt.Jwt;
+import java.util.Set;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
-import com.hms.master.BloodGroupMasterRepository;
-import com.hms.master.GenderMasterRepository;
+import com.hms.testing.RepositoryMockRegistrar;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,11 +48,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
+@SpringBootTest(properties = "hms.security.cors.allowed-origins=https://portal.example.test")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(HmsSaasApplicationTests.ProtectedTestEndpoint.class)
+@Import({HmsSaasApplicationTests.ProtectedTestEndpoint.class, RepositoryMockRegistrar.class})
 class HmsSaasApplicationTests {
+
+    // This database-free suite verifies HTTP/security envelopes. Real identity
+    // validation and revocation are covered by PostgreSQL integration tests.
+    @MockitoBean
+    JwtIdentityService identities;
+
+    @BeforeEach
+    void stubIdentityForTransportTests() {
+        org.mockito.Mockito.when(identities.authenticate(org.mockito.ArgumentMatchers.any(Jwt.class)))
+                .thenAnswer(invocation -> new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(),
+                        UUID.randomUUID(), UUID.randomUUID(), Set.of("DOCTOR"), Set.of(), 1));
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -61,12 +77,6 @@ class HmsSaasApplicationTests {
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @MockitoBean
-    private GenderMasterRepository genderMasterRepository;
-
-    @MockitoBean
-    private BloodGroupMasterRepository bloodGroupMasterRepository;
 
     @Test
     void applicationContextStarts() {
@@ -312,8 +322,43 @@ class HmsSaasApplicationTests {
         return jwt.serialize();
     }
 
+    @Test
+    void corsAllowsOnlyConfiguredOriginsAndExplicitBearerHeaders() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/api/v1/me")
+                        .header("Origin", "https://portal.example.test")
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "Authorization,X-Request-Id"))
+                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", "https://portal.example.test"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/api/v1/me")
+                        .header("Origin", "https://untrusted.example.test").header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden()).andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    void databaseConflictsAreSafeAndApiSecurityHeadersArePresent() throws Exception {
+        String token = jwtAccessTokenService.createAccessToken(new JwtAccessTokenClaims(
+                "test-user", "test-user", "test-organization", "test-branch", List.of("DOCTOR"), 1));
+        for (String kind : List.of("integrity", "concurrent")) {
+            mockMvc.perform(get("/api/v1/__test/errors").param("kind", kind).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isConflict())
+                    .andExpect(header().string("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"))
+                    .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                    .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                    .andExpect(result -> assertThat(result.getResponse().getContentAsString()).doesNotContain("private-database-value", "SQL"));
+        }
+        mockMvc.perform(get("/api/v1/__test/errors").header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("error.code").value("VALIDATION_ERROR"));
+    }
+
     @RestController
     static class ProtectedTestEndpoint {
+
+        @GetMapping("/api/v1/__test/errors")
+        String databaseError(@org.springframework.web.bind.annotation.RequestParam String kind) {
+            if ("integrity".equals(kind)) throw new org.springframework.dao.DataIntegrityViolationException("SQL private-database-value");
+            throw new org.springframework.dao.OptimisticLockingFailureException("private-database-value");
+        }
 
         @GetMapping("/test/security/protected")
         String protectedEndpoint() {

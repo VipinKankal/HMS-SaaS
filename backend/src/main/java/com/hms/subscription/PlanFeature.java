@@ -33,4 +33,16 @@ public class PlanFeature extends ApplicationAssignedUuidAuditEntity {
     @Column(name = "limits_json", columnDefinition = "JSONB")
     @JdbcTypeCode(SqlTypes.JSON)
     private String limitsJson;
+
+    public Plan getPlan() { return plan; }
+    public void setPlan(Plan plan) { this.plan = plan; }
+
+    public Feature getFeature() { return feature; }
+    public void setFeature(Feature feature) { this.feature = feature; }
+
+    public Boolean getEnabled() { return enabled; }
+    public void setEnabled(Boolean enabled) { this.enabled = enabled; }
+
+    public String getLimitsJson() { return limitsJson; }
+    public void setLimitsJson(String limitsJson) { this.limitsJson = limitsJson; }
 }

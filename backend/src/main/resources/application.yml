@@ -12,6 +12,69 @@ spring:
     hibernate:
       ddl-auto: none
 
+hms:
+  payment:
+    webhook-secret: ${HMS_PAYMENT_WEBHOOK_SECRET:}
+  pacs:
+    enabled: true
+    provider: ${HMS_PACS_PROVIDER:generic}
+    base-url: ${HMS_PACS_BASE_URL:}
+    username: ${HMS_PACS_USERNAME:}
+    password: ${HMS_PACS_PASSWORD:}
+    auth-token: ${HMS_PACS_AUTH_TOKEN:}
+    viewer-url-template: ${HMS_PACS_VIEWER_URL_TEMPLATE:}
+    uid-root: ${HMS_PACS_UID_ROOT:2.25}
+  notification:
+    gateway:
+      enabled: ${HMS_NOTIFICATION_GATEWAY_ENABLED:false}
+      url: ${HMS_NOTIFICATION_GATEWAY_URL:}
+      token: ${HMS_NOTIFICATION_GATEWAY_TOKEN:}
+    worker:
+      enabled: true
+      initial-delay-ms: 60000
+      fixed-delay-ms: 60000
+      batch-size: 50
+  rate-limit:
+    enabled: true
+    default-limit: ${HMS_RATE_LIMIT_DEFAULT_LIMIT:100}
+    default-window-seconds: ${HMS_RATE_LIMIT_DEFAULT_WINDOW_SECONDS:60}
+  document:
+    provider: ${HMS_DOCUMENT_PROVIDER:local}
+    access-token-ttl-seconds: 300
+    access-secret: ${HMS_DOCUMENT_ACCESS_SECRET:}
+  report:
+    export-batch-size: 5
+    export-max-rows: 100000
+    export-page-size: 1000
+    access-token-ttl-seconds: 300
+    access-secret: ${HMS_REPORT_ACCESS_SECRET:}
+  jobs:
+    enabled: true
+    report-export:
+      enabled: true
+      initial-delay-ms: 30000
+      fixed-delay-ms: 30000
+      batch-size: 5
+    subscription-expiry:
+      enabled: true
+      initial-delay-ms: 300000
+      fixed-delay-ms: 3600000
+    token-cleanup:
+      enabled: true
+      initial-delay-ms: 600000
+      fixed-delay-ms: 3600000
+  portal:
+    enabled: true
+    session-ttl-seconds: 3600
+    max-failed-attempts: 5
+    lock-duration-minutes: 15
+  redis:
+    enabled: ${HMS_REDIS_ENABLED:false}
+    host: ${HMS_REDIS_HOST:localhost}
+    port: ${HMS_REDIS_PORT:6379}
+    password: ${HMS_REDIS_PASSWORD:}
+    timeout-millis: 2000
+
 management:
   endpoints:
     web:
@@ -23,4 +86,4 @@ management:
 
 logging:
   pattern:
-    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] [requestId:%X{requestId:-}] %logger{36} - %msg%n"
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] [requestId:%X{requestId:-} userId:%X{userId:-} organizationId:%X{organizationId:-} branchId:%X{branchId:-}] %logger{36} - %msg%n"

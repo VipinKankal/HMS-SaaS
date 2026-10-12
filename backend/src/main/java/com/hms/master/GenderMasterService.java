@@ -19,13 +19,16 @@ public class GenderMasterService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final GenderMasterRepository repository;
+    private final com.hms.common.security.AuthorizationService authorization;
 
-    public GenderMasterService(GenderMasterRepository repository) {
+    public GenderMasterService(GenderMasterRepository repository, com.hms.common.security.AuthorizationService authorization) {
         this.repository = repository;
+        this.authorization = authorization;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<GenderMasterResponse> list(String status, int page, int size) {
+        authorization.currentUser();
         PageRequest pageRequest = PageRequest.of(
                 Math.max(page, 0),
                 normalizedSize(size),
@@ -38,11 +41,13 @@ public class GenderMasterService {
 
     @Transactional(readOnly = true)
     public GenderMasterResponse get(UUID id) {
+        authorization.currentUser();
         return GenderMasterMapper.toResponse(require(id));
     }
 
     @Transactional
     public GenderMasterResponse create(GenderMasterRequest request) {
+        authorization.requireRole("SUPER_ADMIN");
         GenderMaster entity = new GenderMaster();
         GenderMasterMapper.apply(entity, request);
         Instant now = Instant.now();
@@ -53,6 +58,7 @@ public class GenderMasterService {
 
     @Transactional
     public GenderMasterResponse update(UUID id, GenderMasterRequest request) {
+        authorization.requireRole("SUPER_ADMIN");
         GenderMaster entity = require(id);
         GenderMasterMapper.apply(entity, request);
         entity.setUpdatedAt(Instant.now());

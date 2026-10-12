@@ -19,13 +19,16 @@ public class BloodGroupMasterService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final BloodGroupMasterRepository repository;
+    private final com.hms.common.security.AuthorizationService authorization;
 
-    public BloodGroupMasterService(BloodGroupMasterRepository repository) {
+    public BloodGroupMasterService(BloodGroupMasterRepository repository, com.hms.common.security.AuthorizationService authorization) {
         this.repository = repository;
+        this.authorization = authorization;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<BloodGroupMasterResponse> list(String status, int page, int size) {
+        authorization.currentUser();
         PageRequest pageRequest = PageRequest.of(
                 Math.max(page, 0),
                 normalizedSize(size),
@@ -38,11 +41,13 @@ public class BloodGroupMasterService {
 
     @Transactional(readOnly = true)
     public BloodGroupMasterResponse get(UUID id) {
+        authorization.currentUser();
         return BloodGroupMasterMapper.toResponse(require(id));
     }
 
     @Transactional
     public BloodGroupMasterResponse create(BloodGroupMasterRequest request) {
+        authorization.requireRole("SUPER_ADMIN");
         BloodGroupMaster entity = new BloodGroupMaster();
         BloodGroupMasterMapper.apply(entity, request);
         Instant now = Instant.now();
@@ -53,6 +58,7 @@ public class BloodGroupMasterService {
 
     @Transactional
     public BloodGroupMasterResponse update(UUID id, BloodGroupMasterRequest request) {
+        authorization.requireRole("SUPER_ADMIN");
         BloodGroupMaster entity = require(id);
         BloodGroupMasterMapper.apply(entity, request);
         entity.setUpdatedAt(Instant.now());

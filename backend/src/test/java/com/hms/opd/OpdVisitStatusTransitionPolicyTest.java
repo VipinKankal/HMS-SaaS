@@ -1,0 +1,27 @@
+package com.hms.opd;
+
+import com.hms.common.exception.InvalidStateTransitionException;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class OpdVisitStatusTransitionPolicyTest {
+
+    private final OpdVisitStatusTransitionPolicy policy = new OpdVisitStatusTransitionPolicy();
+
+    @Test
+    void registeredToInConsultation_allowed() {
+        assertDoesNotThrow(() -> policy.validate("REGISTERED", "IN_CONSULTATION"));
+    }
+
+    @Test
+    void completedToWaiting_notAllowed() {
+        assertThrows(InvalidStateTransitionException.class, () -> policy.validate("COMPLETED", "WAITING"));
+    }
+
+    @Test
+    void waitingToCancelled_allowed() {
+        assertDoesNotThrow(() -> policy.validate("WAITING", "CANCELLED"));
+    }
+}

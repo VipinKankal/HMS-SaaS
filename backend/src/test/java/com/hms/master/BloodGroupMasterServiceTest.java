@@ -21,6 +21,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class BloodGroupMasterServiceTest {
+    @Mock private com.hms.common.security.AuthorizationService authorization;
 
     @Mock
     private BloodGroupMasterRepository repository;

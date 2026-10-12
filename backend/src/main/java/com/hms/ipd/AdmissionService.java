@@ -1,0 +1,152 @@
+package com.hms.ipd;
+
+import com.hms.audit.AuditService;
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.pagination.PageRequests;
+import com.hms.common.response.PageResponse;
+import com.hms.common.security.AuthorizationService;
+import com.hms.opd.NumberingService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.Set;
+import java.util.UUID;
+
+@Service
+public class AdmissionService {
+
+    private static final String NOT_FOUND_CODE = "ADMISSION_NOT_FOUND";
+    private static final String ADMISSION_TYPE_NOT_FOUND_CODE = "ADMISSION_TYPE_NOT_FOUND";
+    private static final String DEFAULT_STATUS = "ADMITTED";
+    private static final String DISCHARGED_STATUS = "DISCHARGED";
+    private static final String CANCELLED_STATUS = "CANCELLED";
+    private static final Set<String> CLOSING_STATUSES = Set.of(DISCHARGED_STATUS, CANCELLED_STATUS);
+    private static final String SEQUENCE_TYPE = "ADMISSION";
+    private static final String NUMBER_PREFIX = "ADM-";
+    private static final String AUDIT_MODULE = "IPD";
+    private static final String AUDIT_ENTITY_TYPE = "Admission";
+
+    private final AdmissionRepository repository;
+    private final AdmissionTypeRepository admissionTypeRepository;
+    private final BedAssignmentService bedAssignmentService;
+    private final AdmissionStateTransitionPolicy transitionPolicy;
+    private final AuthorizationService authorizationService;
+    private final AuditService auditService;
+    private final NumberingService numberingService;
+
+    public AdmissionService(AdmissionRepository repository,
+                            AdmissionTypeRepository admissionTypeRepository,
+                            BedAssignmentService bedAssignmentService,
+                            AdmissionStateTransitionPolicy transitionPolicy,
+                            AuthorizationService authorizationService,
+                            AuditService auditService,
+                            NumberingService numberingService) {
+        this.repository = repository;
+        this.admissionTypeRepository = admissionTypeRepository;
+        this.bedAssignmentService = bedAssignmentService;
+        this.transitionPolicy = transitionPolicy;
+        this.authorizationService = authorizationService;
+        this.auditService = auditService;
+        this.numberingService = numberingService;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AdmissionResponse> list(UUID patientId, UUID doctorId, String status, int page, int size) {
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "admittedAt"));
+        String statusFilter = status == null || status.isBlank() ? null : status;
+        Page<Admission> results = repository.search(patientId, doctorId, statusFilter, pageable);
+        return PageResponse.from(results, AdmissionMapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public AdmissionResponse get(UUID id) {
+        return AdmissionMapper.toResponse(require(id));
+    }
+
+    @Transactional
+    public AdmissionResponse create(AdmissionRequest request) {
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
+        if (request.patientId() == null) {
+            throw new BusinessValidationException("PATIENT_ID_REQUIRED", "The patientId is required");
+        }
+        validateAdmissionType(request.admissionTypeId());
+        Admission entity = new Admission();
+        AdmissionMapper.apply(entity, request);
+        entity.setOrganizationId(organizationId);
+        entity.setBranchId(branchId);
+        entity.setPatientId(request.patientId());
+        String number = numberingService.next(SEQUENCE_TYPE, organizationId, branchId, NUMBER_PREFIX);
+        entity.setAdmissionNumber(number);
+        Instant now = Instant.now();
+        entity.setStatus(DEFAULT_STATUS);
+        entity.setAdmittedAt(now);
+        entity.setCreatedAt(now);
+        entity.setUpdatedAt(now);
+        Admission saved = repository.save(entity);
+        if (request.bedId() != null) {
+            bedAssignmentService.assignBed(saved.getId(),
+                    new BedAssignmentRequest(request.bedId(), "INITIAL_ADMISSION"));
+        }
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "ADMISSION_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
+                .withPatient(saved.getPatientId()));
+        return AdmissionMapper.toResponse(saved);
+    }
+
+    @Transactional
+    public AdmissionResponse update(UUID id, AdmissionRequest request) {
+        Admission entity = require(id);
+        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        if (CLOSING_STATUSES.contains(entity.getStatus())) {
+            throw new ConflictException("INVALID_ADMISSION_STATE",
+                    "A closed admission cannot be updated");
+        }
+        validateAdmissionType(request.admissionTypeId());
+        AdmissionMapper.apply(entity, request);
+        entity.setUpdatedAt(Instant.now());
+        Admission saved = repository.save(entity);
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "ADMISSION_UPDATE", AUDIT_ENTITY_TYPE, saved.getId())
+                .withPatient(saved.getPatientId()));
+        return AdmissionMapper.toResponse(saved);
+    }
+
+    @Transactional
+    public AdmissionResponse changeStatus(UUID id, String requestedStatus) {
+        Admission entity = require(id);
+        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        transitionPolicy.validate(entity.getStatus(), requestedStatus);
+        Instant now = Instant.now();
+        entity.setStatus(requestedStatus);
+        if (CLOSING_STATUSES.contains(requestedStatus)) {
+            if (DISCHARGED_STATUS.equals(requestedStatus) && entity.getDischargeAt() == null) {
+                entity.setDischargeAt(now);
+            }
+            bedAssignmentService.releaseActiveBed(id, "ADMISSION_" + requestedStatus);
+        }
+        entity.setUpdatedAt(now);
+        Admission saved = repository.save(entity);
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "ADMISSION_STATUS_CHANGE", AUDIT_ENTITY_TYPE, saved.getId())
+                .withPatient(saved.getPatientId()));
+        return AdmissionMapper.toResponse(saved);
+    }
+
+    private void validateAdmissionType(UUID admissionTypeId) {
+        if (admissionTypeId != null && !admissionTypeRepository.existsById(admissionTypeId)) {
+            throw new ResourceNotFoundException(ADMISSION_TYPE_NOT_FOUND_CODE, "Admission type not found");
+        }
+    }
+
+    private Admission require(UUID id) {
+        return repository.findById(id).orElseThrow(() ->
+                new ResourceNotFoundException(NOT_FOUND_CODE, "Admission not found"));
+    }
+}

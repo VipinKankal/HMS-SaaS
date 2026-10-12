@@ -1,0 +1,118 @@
+package com.hms.radiology;
+
+import com.hms.audit.AuditService;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.pagination.PageRequests;
+import com.hms.common.response.PageResponse;
+import com.hms.common.security.AuthorizationService;
+import com.hms.opd.NumberingService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Service
+public class RadiologyOrderService {
+
+    private static final String NOT_FOUND_CODE = "RADIOLOGY_ORDER_NOT_FOUND";
+    private static final String PERMISSION_ORDER_CREATE = "RADIOLOGY_ORDER_CREATE";
+    private static final String AUDIT_MODULE = "RADIOLOGY";
+    private static final String AUDIT_ENTITY_TYPE = "RadiologyOrder";
+    private static final String SEQUENCE_TYPE = "RADIOLOGY_ORDER";
+    private static final String ACCESSION_PREFIX = "RAD-";
+    private static final String STATUS_ORDERED = "ORDERED";
+
+    private final RadiologyOrderRepository repository;
+    private final RadiologyProcedureRepository procedureRepository;
+    private final RadiologyOrderStatusTransitionPolicy transitionPolicy;
+    private final NumberingService numberingService;
+    private final AuthorizationService authorizationService;
+    private final AuditService auditService;
+
+    public RadiologyOrderService(RadiologyOrderRepository repository,
+                                 RadiologyProcedureRepository procedureRepository,
+                                 RadiologyOrderStatusTransitionPolicy transitionPolicy,
+                                 NumberingService numberingService,
+                                 AuthorizationService authorizationService,
+                                 AuditService auditService) {
+        this.repository = repository;
+        this.procedureRepository = procedureRepository;
+        this.transitionPolicy = transitionPolicy;
+        this.numberingService = numberingService;
+        this.authorizationService = authorizationService;
+        this.auditService = auditService;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<RadiologyOrderResponse> list(UUID patientId, UUID procedureId, String status,
+                                                     int page, int size) {
+        UUID branchId = authorizationService.requireBranchId();
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<RadiologyOrder> results = repository.search(patientId, procedureId, status, branchId, pageRequest);
+        return PageResponse.from(results, RadiologyOrderMapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public RadiologyOrderResponse get(UUID id) {
+        RadiologyOrder order = require(id);
+        authorizationService.requireOrganizationMatch(order.getOrganizationId());
+        return RadiologyOrderMapper.toResponse(order);
+    }
+
+    @Transactional
+    public RadiologyOrderResponse create(RadiologyOrderRequest request) {
+        authorizationService.requirePermission(PERMISSION_ORDER_CREATE);
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
+        RadiologyProcedure procedure = procedureRepository.findById(request.procedureId()).orElseThrow(() ->
+                new ResourceNotFoundException("RADIOLOGY_PROCEDURE_NOT_FOUND", "Radiology procedure not found"));
+        authorizationService.requireOrganizationMatch(procedure.getOrganizationId());
+
+        RadiologyOrder entity = new RadiologyOrder();
+        RadiologyOrderMapper.apply(entity, request);
+        entity.setOrganizationId(organizationId);
+        entity.setBranchId(branchId);
+        entity.setStatus(STATUS_ORDERED);
+        entity.setOrderedBy(request.orderedBy() != null ? request.orderedBy() : authorizationService.currentUserId());
+        entity.setAccessionNumber(numberingService.next(SEQUENCE_TYPE, organizationId, branchId, ACCESSION_PREFIX));
+        Instant now = Instant.now();
+        entity.setOrderedAt(now);
+        entity.setCreatedAt(now);
+        entity.setUpdatedAt(now);
+        RadiologyOrder saved = repository.save(entity);
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "RADIOLOGY_ORDER_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
+                .withPatient(saved.getPatientId()));
+        return RadiologyOrderMapper.toResponse(saved);
+    }
+
+    @Transactional
+    public RadiologyOrderResponse advanceStatus(UUID id, String requestedStatus) {
+        RadiologyOrder entity = require(id);
+        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        transitionPolicy.validate(entity.getStatus(), requestedStatus);
+        entity.setStatus(requestedStatus);
+        entity.setUpdatedAt(Instant.now());
+        RadiologyOrder saved = repository.save(entity);
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "RADIOLOGY_ORDER_STATUS_CHANGE", AUDIT_ENTITY_TYPE, saved.getId())
+                .withPatient(saved.getPatientId()));
+        return RadiologyOrderMapper.toResponse(saved);
+    }
+
+    @Transactional
+    public RadiologyOrder requireOrder(UUID id) {
+        RadiologyOrder order = require(id);
+        authorizationService.requireOrganizationMatch(order.getOrganizationId());
+        return order;
+    }
+
+    private RadiologyOrder require(UUID id) {
+        return repository.findById(id).orElseThrow(() ->
+                new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology order not found"));
+    }
+}

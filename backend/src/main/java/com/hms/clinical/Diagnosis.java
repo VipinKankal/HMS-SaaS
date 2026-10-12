@@ -85,11 +85,11 @@ public class Diagnosis {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
-    public UUID getDiagnosisdBy() { return diagnosedBy; }
-    public void setDiagnosisdBy(UUID diagnosedBy) { this.diagnosedBy = diagnosedBy; }
+    public UUID getDiagnosedBy() { return diagnosedBy; }
+    public void setDiagnosedBy(UUID diagnosedBy) { this.diagnosedBy = diagnosedBy; }
 
-    public Instant getDiagnosisdAt() { return diagnosedAt; }
-    public void setDiagnosisdAt(Instant diagnosedAt) { this.diagnosedAt = diagnosedAt; }
+    public Instant getDiagnosedAt() { return diagnosedAt; }
+    public void setDiagnosedAt(Instant diagnosedAt) { this.diagnosedAt = diagnosedAt; }
 
     public Instant getResolvedAt() { return resolvedAt; }
     public void setResolvedAt(Instant resolvedAt) { this.resolvedAt = resolvedAt; }

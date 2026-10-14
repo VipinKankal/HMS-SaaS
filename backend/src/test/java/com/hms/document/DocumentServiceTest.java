@@ -1,12 +1,6 @@
 package com.hms.document;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.AuthorizationException;
-import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.exception.UnauthorizedException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.AuthorizationService;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +23,26 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.AuthorizationException;
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.exception.UnauthorizedException;
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.common.security.AuthorizationService;
+import com.hms.document.config.DocumentProperties;
+import com.hms.document.dto.request.DocumentCreateRequest;
+import com.hms.document.dto.request.DocumentVersionRequest;
+import com.hms.document.dto.response.DocumentDownloadResponse;
+import com.hms.document.dto.response.DocumentResponse;
+import com.hms.document.entity.Document;
+import com.hms.document.entity.DocumentVersion;
+import com.hms.document.repository.DocumentRepository;
+import com.hms.document.repository.DocumentTypeRepository;
+import com.hms.document.repository.DocumentVersionRepository;
+import com.hms.document.service.DocumentAccessTokenService;
+import com.hms.document.service.DocumentService;
+import com.hms.document.util.StorageKeyFactory;
 @ExtendWith(MockitoExtension.class)
 class DocumentServiceTest {
 
@@ -38,7 +52,7 @@ class DocumentServiceTest {
     @Mock private DocumentStorage storage;
     @Mock private AuthorizationService authorizationService;
     @Mock private AuditService auditService;
-    @Mock private com.hms.patient.PatientRepository patientRepository;
+    @Mock private com.hms.patient.repository.PatientRepository patientRepository;
 
     private DocumentAccessTokenService tokenService;
     private DocumentService service;
@@ -100,7 +114,7 @@ class DocumentServiceTest {
     @Test
     void createStoresContentGeneratesKeyAndAudits() {
         stubIdentity();
-        var patient = org.springframework.beans.BeanUtils.instantiateClass(com.hms.patient.Patient.class);
+        var patient = org.springframework.beans.BeanUtils.instantiateClass(com.hms.patient.entity.Patient.class);
         patient.setOrganizationId(organizationId);
         when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
         when(documentRepository.save(any(Document.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -124,7 +138,7 @@ class DocumentServiceTest {
     @Test
     void createRejectsForeignPatientBeforeWritingFile() {
         stubIdentity();
-        var patient = org.springframework.beans.BeanUtils.instantiateClass(com.hms.patient.Patient.class);
+        var patient = org.springframework.beans.BeanUtils.instantiateClass(com.hms.patient.entity.Patient.class);
         patient.setOrganizationId(UUID.randomUUID());
         when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
         assertThatThrownBy(() -> service.create(new DocumentCreateRequest(patientId, null, null, null,
@@ -198,8 +212,7 @@ class DocumentServiceTest {
         version.setStorageKey("org/x/2026/01/key-report.txt");
         version.setFileName("report.txt");
         version.setMimeType("text/plain");
-        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
-        when(documentRepository.findByIdAndOrganizationId(documentId, organizationId))
+        when(documentRepository.findById(documentId))
                 .thenReturn(Optional.of(document));
         when(versionRepository.findFirstByDocumentIdOrderByVersionNumberDesc(documentId))
                 .thenReturn(Optional.of(version));

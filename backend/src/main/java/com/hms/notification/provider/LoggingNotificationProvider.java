@@ -1,6 +1,6 @@
 package com.hms.notification.provider;
 
-import com.hms.notification.NotificationPayload;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
+import com.hms.notification.dto.request.NotificationPayload;
 /**
  * Default development provider. It performs no external call and must be replaced by a real
  * email/SMS provider adapter in a production deployment. It never logs payload bodies or

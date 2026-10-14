@@ -1,10 +1,11 @@
 package com.hms.patientbilling;
 
-final class PatientBillItemMapper {
+import com.hms.patientbilling.entity.PatientBillItem;
+public final class PatientBillItemMapper {
 
     private PatientBillItemMapper() { }
 
-    static PatientBillItemResponse toResponse(PatientBillItem entity) {
+    public static PatientBillItemResponse toResponse(PatientBillItem entity) {
         return new PatientBillItemResponse(
                 entity.getId(),
                 entity.getPatientBillId(),

@@ -1,9 +1,5 @@
 package com.hms.jobs;
 
-import com.hms.audit.AuditService;
-import com.hms.common.tenant.TenantContextHolder;
-import com.hms.subscription.Subscription;
-import com.hms.subscription.SubscriptionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +16,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.tenant.TenantContextHolder;
+import com.hms.jobs.task.SubscriptionExpiryJob;
+import com.hms.subscription.entity.Subscription;
+import com.hms.subscription.repository.SubscriptionRepository;
 @ExtendWith(MockitoExtension.class)
 class SubscriptionExpiryJobTest {
 

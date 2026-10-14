@@ -1,15 +1,15 @@
 package com.hms.notification.service;
 
-import com.hms.common.exception.BusinessRuleException;
-import com.hms.notification.Notification;
-import com.hms.notification.NotificationPayload;
-import com.hms.notification.provider.NotificationProvider;
-import com.hms.notification.provider.NotificationProviderRegistry;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.UUID;
 
+import com.hms.common.exception.BusinessRuleException;
+import com.hms.notification.dto.request.NotificationPayload;
+import com.hms.notification.entity.Notification;
+import com.hms.notification.provider.NotificationProvider;
+import com.hms.notification.provider.NotificationProviderRegistry;
 /**
  * Performs a single delivery attempt for one notification.
  *

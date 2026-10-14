@@ -6,6 +6,9 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.hms.notification.dto.request.NotificationPayload;
+import com.hms.notification.entity.NotificationTemplate;
+import com.hms.notification.service.NotificationTemplateRenderer;
 class NotificationTemplateRendererTest {
 
     private final NotificationTemplateRenderer renderer = new NotificationTemplateRenderer();

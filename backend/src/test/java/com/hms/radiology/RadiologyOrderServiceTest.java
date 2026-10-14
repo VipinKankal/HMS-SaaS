@@ -1,10 +1,5 @@
 package com.hms.radiology;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.InvalidStateTransitionException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.NumberingService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -15,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,6 +22,17 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.opd.service.NumberingService;
+import com.hms.radiology.dto.request.RadiologyOrderRequest;
+import com.hms.radiology.dto.response.RadiologyOrderResponse;
+import com.hms.radiology.entity.RadiologyOrder;
+import com.hms.radiology.entity.RadiologyProcedure;
+import com.hms.radiology.repository.RadiologyOrderRepository;
+import com.hms.radiology.repository.RadiologyProcedureRepository;
+import com.hms.radiology.service.RadiologyOrderService;
 @ExtendWith(MockitoExtension.class)
 class RadiologyOrderServiceTest {
 
@@ -167,12 +174,17 @@ class RadiologyOrderServiceTest {
     @Test
     void getReturnsResponse() {
         UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
         RadiologyOrder order = new RadiologyOrder();
         order.setId(UUID.randomUUID());
         order.setOrganizationId(organizationId);
+        order.setBranchId(branchId);
         order.setPatientId(UUID.randomUUID());
         order.setStatus("ORDERED");
         when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(authorizationService.currentUser()).thenReturn(
+                new com.hms.common.security.AuthenticatedUser(
+                        UUID.randomUUID(), UUID.randomUUID(), organizationId, branchId, Set.of(), Set.of(), 0));
 
         RadiologyOrderResponse response = service.get(order.getId());
 

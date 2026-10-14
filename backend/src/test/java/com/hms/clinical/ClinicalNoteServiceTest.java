@@ -1,12 +1,5 @@
 package com.hms.clinical;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.InvalidStateTransitionException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.exception.AuthorizationException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.OpdVisit;
-import com.hms.opd.OpdVisitRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +15,19 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.hms.audit.service.AuditService;
+import com.hms.clinical.dto.request.ClinicalNoteRequest;
+import com.hms.clinical.dto.response.ClinicalNoteResponse;
+import com.hms.clinical.entity.ClinicalNote;
+import com.hms.clinical.repository.ClinicalNoteRepository;
+import com.hms.clinical.repository.ConsultationRepository;
+import com.hms.clinical.service.ClinicalNoteService;
+import com.hms.common.exception.AuthorizationException;
+import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.opd.entity.OpdVisit;
+import com.hms.opd.repository.OpdVisitRepository;
 @ExtendWith(MockitoExtension.class)
 class ClinicalNoteServiceTest {
     @Mock ClinicalNoteRepository repository;

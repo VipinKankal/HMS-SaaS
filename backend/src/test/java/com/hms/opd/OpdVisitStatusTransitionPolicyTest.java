@@ -1,11 +1,11 @@
 package com.hms.opd;
 
-import com.hms.common.exception.InvalidStateTransitionException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.hms.common.exception.InvalidStateTransitionException;
 class OpdVisitStatusTransitionPolicyTest {
 
     private final OpdVisitStatusTransitionPolicy policy = new OpdVisitStatusTransitionPolicy();

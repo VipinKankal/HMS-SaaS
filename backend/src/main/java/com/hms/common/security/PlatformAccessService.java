@@ -1,17 +1,21 @@
 package com.hms.common.security;
 
-import com.hms.common.exception.AuthorizationException;
+
+
+
+
 import org.springframework.stereotype.Service;
 import java.util.UUID;
 
+import com.hms.common.exception.AuthorizationException;
 /** Platform administration is distinct from hospital operation permissions. */
 @Service
 public class PlatformAccessService {
     private final AuthorizationService auth;
-    private final com.hms.organization.OrganizationRepository organizations;
-    private final com.hms.branch.BranchRepository branches;
-    public PlatformAccessService(AuthorizationService auth, com.hms.organization.OrganizationRepository organizations,
-                                 com.hms.branch.BranchRepository branches) {
+    private final com.hms.organization.repository.OrganizationRepository organizations;
+    private final com.hms.branch.repository.BranchRepository branches;
+    public PlatformAccessService(AuthorizationService auth, com.hms.organization.repository.OrganizationRepository organizations,
+                                 com.hms.branch.repository.BranchRepository branches) {
         this.auth=auth; this.organizations=organizations; this.branches=branches;
     }
     public void requireAdministrator() { auth.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN"); }
@@ -36,7 +40,7 @@ public class PlatformAccessService {
         branches.findById(branch).filter(b -> organization.equals(b.getOrganization().getId()))
                 .orElseThrow(() -> new com.hms.common.exception.ResourceNotFoundException("BRANCH_NOT_FOUND","Branch not found"));
     }
-    public void requirePlanOrganization(com.hms.subscription.Plan plan, UUID organization) {
+    public void requirePlanOrganization(com.hms.subscription.entity.Plan plan, UUID organization) {
         var org=organizations.findById(organization).orElseThrow(() -> new com.hms.common.exception.ResourceNotFoundException("ORGANIZATION_NOT_FOUND","Organization not found"));
         if (plan.getCompany()==null || !org.getCompany().getId().equals(plan.getCompany().getId()) || !"ACTIVE".equals(plan.getStatus()))
             throw new com.hms.common.exception.BusinessValidationException("SUBSCRIPTION_PLAN_INVALID","Plan is not active for this organization");

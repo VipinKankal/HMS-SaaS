@@ -1,7 +1,6 @@
 package com.hms.patientportal;
 
-import com.hms.common.exception.UnauthorizedException;
-import com.hms.testing.PostgresTestDatabase;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +16,12 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.hms.common.exception.UnauthorizedException;
+import com.hms.patientportal.dto.request.PatientPortalLoginRequest;
+import com.hms.patientportal.entity.PortalSession;
+import com.hms.patientportal.service.PatientPortalAuthService;
+import com.hms.patientportal.service.PortalResourceService;
+import com.hms.testing.PostgresTestDatabase;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @AutoConfigureMockMvc
 @EnabledIf("databaseAvailable")

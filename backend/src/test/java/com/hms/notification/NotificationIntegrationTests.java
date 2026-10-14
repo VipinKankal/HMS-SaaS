@@ -1,11 +1,9 @@
 package com.hms.notification;
 
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.HmsAuthenticationToken;
-import com.hms.notification.service.NotificationDeliveryService;
 import com.hms.notification.service.NotificationDeliveryService.DeliveryOutcome;
-import com.hms.notification.service.NotificationService;
+
 import com.hms.testing.PostgresTestDatabase;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
@@ -28,6 +26,13 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.common.security.HmsAuthenticationToken;
+import com.hms.notification.event.NotificationEvent;
+import com.hms.notification.event.NotificationEventPublisher;
+import com.hms.notification.repository.NotificationRepository;
+import com.hms.notification.service.NotificationDeliveryService;
+import com.hms.notification.service.NotificationService;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class NotificationIntegrationTests {
@@ -146,12 +151,12 @@ class NotificationIntegrationTests {
         UUID id = service.enqueue(event(org, "EVT_" + UUID.randomUUID(), "IN_APP", null));
 
         assertThat(service.list(null, null, 0, 100).content())
-                .extracting(NotificationResponse::id).contains(id);
+                .extracting(value -> value.id()).contains(id);
 
         UUID other = UUID.randomUUID();
         authenticate(other);
         assertThat(service.list(null, null, 0, 100).content())
-                .extracting(NotificationResponse::id).doesNotContain(id);
+                .extracting(value -> value.id()).doesNotContain(id);
         assertThatThrownBy(() -> service.get(id))
                 .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
     }

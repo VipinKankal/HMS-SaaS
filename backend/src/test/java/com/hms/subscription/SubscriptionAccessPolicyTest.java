@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.hms.subscription.entity.Subscription;
+import com.hms.subscription.security.SubscriptionAccessPolicy;
 class SubscriptionAccessPolicyTest {
     private final Instant now = Instant.parse("2026-10-11T00:00:00Z");
 

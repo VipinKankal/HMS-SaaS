@@ -1,10 +1,5 @@
 package com.hms.master;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -24,6 +19,17 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.master.dto.request.DepartmentRequest;
+import com.hms.master.dto.request.DepartmentStatusRequest;
+import com.hms.master.dto.response.DepartmentResponse;
+import com.hms.master.entity.Department;
+import com.hms.master.repository.DepartmentRepository;
+import com.hms.master.service.DepartmentService;
 @ExtendWith(MockitoExtension.class)
 class DepartmentServiceTest {
 
@@ -118,6 +124,47 @@ class DepartmentServiceTest {
         assertThat(entity.getUpdatedAt()).isNotNull();
         verify(authorizationService).requireOrganizationMatch(organizationId);
         verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void changeStatusUpdatesEntityAndAudits() {
+        UUID id = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        Department entity = new Department();
+        entity.setId(id);
+        entity.setOrganizationId(organizationId);
+        entity.setBranchId(UUID.randomUUID());
+        entity.setCode("CARD");
+        entity.setName("Cardiology");
+        entity.setStatus("ACTIVE");
+        when(repository.findById(id)).thenReturn(Optional.of(entity));
+        when(repository.save(any(Department.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        DepartmentResponse response = service.changeStatus(id, new DepartmentStatusRequest("inactive"));
+
+        assertThat(response.status()).isEqualTo("INACTIVE");
+        assertThat(entity.getStatus()).isEqualTo("INACTIVE");
+        verify(authorizationService).requireOrganizationMatch(organizationId);
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void changeStatusRejectsUnsupportedStatus() {
+        UUID id = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        Department entity = new Department();
+        entity.setId(id);
+        entity.setOrganizationId(organizationId);
+        entity.setBranchId(UUID.randomUUID());
+        entity.setCode("CARD");
+        entity.setName("Cardiology");
+        entity.setStatus("ACTIVE");
+        when(repository.findById(id)).thenReturn(Optional.of(entity));
+
+        assertThatThrownBy(() -> service.changeStatus(id, new DepartmentStatusRequest("DISABLED")))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(exception -> assertThat(((BusinessValidationException) exception).getCode())
+                        .isEqualTo("DEPARTMENT_STATUS_INVALID"));
     }
 
     @Test

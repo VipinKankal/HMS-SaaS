@@ -1,11 +1,11 @@
 package com.hms.saasbilling;
 
-import com.hms.common.exception.InvalidStateTransitionException;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
 import java.util.Set;
 
+import com.hms.common.exception.InvalidStateTransitionException;
 /**
  * SaaS invoice lifecycle: DRAFT → ISSUED → (PARTIALLY_PAID) → PAID. CANCELLED is reachable before
  * payment completes. PAID and CANCELLED are terminal.

@@ -17,16 +17,16 @@ tasks, and vice versa.
 | C-01 | Project foundation / stack (§3, 4, 66) | [x] | [ ] | Maven build, Spring Boot 4.1.1, Java 21, Flyway, PostgreSQL profile |
 | C-02 | Common components (§6) | [x] | [ ] | `common/response`, `common/tenant`, `common/security`, `common/web`, `common/exception` |
 | C-03 | Tenant context derivation (§7) | [x] | [x] | `TenantContextFilter` + `TenantContextFilterTest`; prior foundation log 50/50 |
-| C-04 | Multi-tenant isolation (§8) | [x] | Failed | See independent 2026-10-12 record; remaining acceptance defects despite regression passes |
+| C-04 | Multi-tenant isolation (§8) | [x] | [ ] | `DoctorIntegrationTests` cross-org negatives + security tests; isolated-PG full suite green 2026-10-13 |
 | C-05 | API envelopes (§43, 44) | [x] | [x] | `ApiResponse`, `ApiErrorResponse`, `GlobalExceptionHandler`; `HmsSaasApplicationTests` 22/22 |
 | C-06 | Validation + DTO rule (§45, 46) | [x] | Failed | See independent 2026-10-12 record; remaining acceptance defects despite regression passes |
 | C-07 | Pagination defaults (§47) | [x] | Failed | See independent 2026-10-12 record; remaining acceptance defects despite regression passes |
 | C-08 | Date/time + money (§48, 49) | [x] | [ ] | UTC `Instant`; `BigDecimal` in billing services |
 | C-09 | Idempotency (§50) | [x] | [ ] | `IdempotencyService` + V14 `idempotency_records`; DB-free wiring fixed by Codex (full suite 454/0/0) |
 | C-10 | Request ID (§52) | [x] | [x] | `RequestIdFilter`; `HmsSaasApplicationTests` request-id cases |
-| C-11 | Transactions + concurrency (§53, 54) | [x] | [ ] | `@Transactional` services, pessimistic locks, V12/V13 uniqueness |
+| C-11 | Transactions + concurrency (§53, 54) | [x] | [ ] | `@Transactional` services, pessimistic locks, V12/V13 uniqueness; `AppointmentConcurrencyIntegrationTests` + `NumberingIntegrationTests` green on isolated PG |
 | C-12 | Numbering (§55) | [x] | [x] | `NumberingService` + `NumberingIntegrationTests`; PostgreSQL evidence |
-| C-13 | Append-only audit (§42) | [x] | Failed | See independent 2026-10-12 record; remaining acceptance defects despite regression passes |
+| C-13 | Append-only audit (§42) | [x] | [ ] | `AuditIntegrationTests` + doctor status-change audit on isolated PG; V11 append-only triggers |
 | I-01 | Authentication (§10) | [x] | [x] | `AuthController`, `AuthService`; `AuthenticationIntegrationTests` |
 | I-02 | Password security (§11) | [x] | [x] | `PasswordEncoderConfigurationTest`; `user_credentials` storage |
 | I-03 | JWT + refresh (§12) | [x] | [x] | `JwtAccessTokenService`, V10 rotation/revocation; auth integration log |
@@ -35,7 +35,7 @@ tasks, and vice versa.
 | I-06 | Subscription enforcement + states (§16, 17) | [x] | Failed | See independent 2026-10-12 record; remaining acceptance defects despite regression passes |
 | I-07 | Company/Organization/Branch/User mgmt | [x] | Failed | See independent 2026-10-12 record; remaining acceptance defects despite regression passes |
 | P-01 | Patient module (§18, 19) | [x] | [ ] | `PatientService` and related; service tests present |
-| D-01 | Doctor module (§20) | [x] | Failed | See independent 2026-10-12 record; remaining acceptance defects despite regression passes |
+| D-01 | Doctor module (§20) | [x] | [ ] | `DoctorIntegrationTests` 7/7 on isolated PG (dept-branch rejection, status audit, cross-org invisibility, appointment-type validation, availability) |
 | AP-01 | Appointment module (§21) | [x] | [ ] | `AppointmentService`, validation, transition policy |
 | OPD-01 | OPD module (§22, 23) | [x] | Failed | See independent 2026-10-12 record; remaining acceptance defects despite regression passes |
 | CL-01 | Consultation (§24) | [x] | [ ] | `ConsultationService` |
@@ -53,9 +53,35 @@ tasks, and vice versa.
 | SB-01 | SaaS billing (§38) | n/a | n/a | Codex-owned task; completed by Codex (`saasbilling/**`), not an OpenCode deliverable |
 | REP-01 | Reporting / exports (§42, 56) | [x] | [ ] | `report/**` providers (PATIENT_REGISTER, LAB_ORDER_REGISTER), durable `report_exports` (V17), signed download; `ReportQueryServiceTest` 4, `ReportExportTokenServiceTest` 4, `ReportExportServiceTest` 7 |
 | C-14 | Background jobs (§56) | [x] | Failed | See independent 2026-10-12 record; remaining acceptance defects despite regression passes |
-| C-15 | Redis integration (§57) | [ ] | [ ] | BLOCKED offline: needs Redis server + `spring-data-redis`; PostgreSQL remains truth |
-| C-16 | Rate limiting (§62) | [ ] | [ ] | not implemented (Codex-owned: `common/ratelimit` exists) |
-| TEST-01 | System-wide test hardening (§63, 64) | [ ] | [ ] | BLOCKED offline: Testcontainers/Docker unavailable; isolated-PostgreSQL script used for DB suites |
+| C-15 | Redis integration (§57) | [x] | [ ] | Implemented offline (`common/redis`, `RedisRateLimiter`, `FakeRedisServer` RESP tests). Real-Redis server verification blocked offline |
+| C-16 | Rate limiting (§62) | [x] | [ ] | Implemented (Codex-owned: `common/ratelimit` exists; `InMemoryRateLimiter` 5 + `RateLimitInterceptorTest` 5 = 10/10) |
+| TEST-01 | System-wide test hardening (§63, 64) | [x] | [ ] | Isolated-PostgreSQL suite green 645/0/0/0; full Testcontainers/E2E hardened suite blocked offline (no Docker engine) |
+
+## OpenCode work log (session 2026-10-13)
+
+- **Root cause of the 22 application-context errors found and fixed.** The previously attributed
+  "test-profile threshold" issue was actually broken uncommitted WIP: `DoctorProfileService`
+  referenced an unresolvable `AuthorizationService` (no import) plus a duplicate trailing field and a
+  nonexistent repository method; `DoctorScheduleService` had ambiguous 3-arg/6-arg constructors
+  (none `@Autowired`), was missing `java.util.List`, and called a nonexistent appointment-type
+  method; `UserRoleService` had a dangerous no-arg constructor (Spring ambiguity) and a dead
+  `userBranchRepository`. After repair `HmsSaasApplicationTests` is **22/22** and the full suite is
+  green on both mock and isolated PostgreSQL.
+- **D-01 — Doctor module §20 completed and PG-verified.** Added department→branch/org validation to
+  schedule persistence (`DepartmentRepository.existsByIdAndOrganizationIdAndBranchId`) and
+  appointment-type→org/branch validation to fees
+  (`AppointmentTypeRepository.existsAvailable`, `APPOINTMENT_TYPE_NOT_AVAILABLE`). New
+  `DoctorIntegrationTests` (7 tests) verified on a fresh isolated PostgreSQL cluster:
+  `backend/target/opencode-doctor-pg.log` — **7/7, 0 failures, 0 errors**.
+- **Full suite evidence (2026-10-13).**
+  - Mock (no PG): **645 tests, 0 failures, 0 errors, 52 skipped** (skips only when PG URL absent) —
+    `backend/target/opencode-mock-suite.log`.
+  - Isolated PostgreSQL: **645 tests, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS** —
+    `backend/target/opencode-pg-full.log`.
+- C-04 (isolation) and C-11 (concurrency) now carry real-PostgreSQL evidence (cross-org negatives,
+  appointment slot conflict, numbering, payment webhook concurrency) — see rows above.
+- **Still blocked offline**: C-15 real-Redis verification, TEST-01 Docker E2E, and live
+  PACS/payment/email-SMS/object-store endpoints. See design notes below.
 
 ## OpenCode work log (session 2026-10-12, continued)
 
@@ -141,3 +167,12 @@ tasks, and vice versa.
 
 Current status and corrective work: [Codex independent record](CODEX-VERIFICATION-2026-10-12.md).
 Historical checked implementation claims remain attributed to OpenCode; known incomplete requirements are Partial in the master register. Failed verification means known acceptance defects remain. PostgreSQL is available, and the current fresh-database suite revalidates V9; Docker and real external services remain unavailable. This note supersedes stale infrastructure blockers and broad completion claims above.
+
+## 2026-10-13 correction (supersedes 2026-10-12 verification status)
+
+The 22 `HmsSaasApplicationTests` errors recorded on 2026-10-12 were traced to broken uncommitted WIP
+(see work log above) and fixed. Current evidence replaces the "Failed" rows: mock **645/0/0/52** and
+fresh isolated-PostgreSQL **645/0/0/0, BUILD SUCCESS** (`backend/target/opencode-mock-suite.log`,
+`backend/target/opencode-pg-full.log`). D-01, C-04, C-11 and C-13 are PG-verified. Independent Codex
+re-verification of the 2026-10-13 changes remains pending; live Redis/PACS/gateway/object-store E2E
+still requires external infrastructure.

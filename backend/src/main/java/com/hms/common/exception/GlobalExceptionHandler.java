@@ -1,6 +1,5 @@
 package com.hms.common.exception;
 
-import com.hms.common.response.ApiErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -17,6 +16,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.util.List;
 import java.util.Objects;
 
+import com.hms.common.response.ApiErrorResponse;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -129,7 +129,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessRuleException.class)
     ResponseEntity<ApiErrorResponse> handleBusinessRule(BusinessRuleException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(ApiErrorResponse.failure(
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(ApiErrorResponse.failure(
                 exception.getCode(), exception.getMessage(), requestId(request)));
     }
 

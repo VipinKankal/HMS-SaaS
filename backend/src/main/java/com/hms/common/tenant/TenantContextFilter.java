@@ -1,6 +1,5 @@
 package com.hms.common.tenant;
 
-import com.hms.common.security.AuthenticatedUser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +14,7 @@ import org.springframework.web.servlet.HandlerMapping;
 import java.io.IOException;
 import java.util.Map;
 
+import com.hms.common.security.AuthenticatedUser;
 /** Binds validated identity only after bearer authentication; always clears pooled threads. */
 public class TenantContextFilter extends OncePerRequestFilter {
     private static final Logger LOG = LoggerFactory.getLogger(TenantContextFilter.class);

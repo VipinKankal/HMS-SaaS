@@ -34,6 +34,8 @@ public class ApiErrorResponseWriter {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        objectMapper.writeValue(response.getWriter(), ApiErrorResponse.failure(code, message, details, value));
+        // The servlet container owns the response writer.
+        java.io.PrintWriter writer = response.getWriter();
+        objectMapper.writeValue(writer, ApiErrorResponse.failure(code, message, details, value));
     }
 }

@@ -1,9 +1,6 @@
 package com.hms.patientbilling;
 
-import com.hms.common.exception.GlobalExceptionHandler;
-import com.hms.common.exception.InvalidStateTransitionException;
-import com.hms.common.response.PageResponse;
-import com.hms.common.web.RequestIdFilter;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +23,39 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hms.common.exception.GlobalExceptionHandler;
+import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.common.response.PageResponse;
+import com.hms.patientbilling.controller.PatientBillController;
+import com.hms.patientbilling.controller.PatientChargeController;
+import com.hms.patientbilling.controller.PatientPaymentController;
+import com.hms.patientbilling.controller.PatientPaymentWebhookController;
+import com.hms.patientbilling.controller.PatientReceiptController;
+import com.hms.patientbilling.controller.PatientRefundController;
+import com.hms.patientbilling.controller.PaymentMethodController;
+import com.hms.patientbilling.controller.RefundMethodController;
+import com.hms.patientbilling.dto.request.PatientBillCreateRequest;
+import com.hms.patientbilling.dto.request.PatientChargeRequest;
+import com.hms.patientbilling.dto.request.PatientPaymentRequest;
+import com.hms.patientbilling.dto.request.PatientPaymentWebhookRequest;
+import com.hms.patientbilling.dto.request.PatientRefundRequest;
+import com.hms.patientbilling.dto.request.PaymentMethodRequest;
+import com.hms.patientbilling.dto.response.PatientBillResponse;
+import com.hms.patientbilling.dto.response.PatientChargeResponse;
+import com.hms.patientbilling.dto.response.PatientPaymentResponse;
+import com.hms.patientbilling.dto.response.PatientReceiptResponse;
+import com.hms.patientbilling.dto.response.PatientRefundResponse;
+import com.hms.patientbilling.dto.response.PaymentMethodResponse;
+import com.hms.patientbilling.dto.response.RefundMethodResponse;
+import com.hms.patientbilling.security.PaymentWebhookSignatureVerifier;
+import com.hms.patientbilling.service.PatientBillService;
+import com.hms.patientbilling.service.PatientChargeService;
+import com.hms.patientbilling.service.PatientPaymentService;
+import com.hms.patientbilling.service.PatientPaymentTransactionService;
+import com.hms.patientbilling.service.PatientReceiptService;
+import com.hms.patientbilling.service.PatientRefundService;
+import com.hms.patientbilling.service.PaymentMethodService;
+import com.hms.patientbilling.service.RefundMethodService;
 @ExtendWith(MockitoExtension.class)
 class PatientBillingControllerWebTest {
 
@@ -51,22 +81,31 @@ class PatientBillingControllerWebTest {
     private com.hms.common.idempotency.IdempotencyService idempotency;
 
     private MockMvc mockMvc;
+    private jakarta.validation.ValidatorFactory validatorFactory;
 
     @BeforeEach
     void setUp() {
+        validatorFactory = jakarta.validation.Validation.buildDefaultValidatorFactory();
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new PatientChargeController(chargeService),
                         new PatientBillController(billService),
                         new PatientPaymentController(paymentService, transactionService, idempotency),
                         new PatientPaymentWebhookController(paymentService, signatures,
                                 new com.fasterxml.jackson.databind.ObjectMapper(),
-                                jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator()),
+                                validatorFactory.getValidator()),
                         new PatientRefundController(refundService, idempotency),
                         new PatientReceiptController(receiptService),
                         new PaymentMethodController(paymentMethodService),
                         new RefundMethodController(refundMethodService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (validatorFactory != null) {
+            validatorFactory.close();
+        }
     }
 
     private static PatientBillResponse billResponse(BigDecimal grandTotal, String status) {
@@ -122,7 +161,6 @@ class PatientBillingControllerWebTest {
 
     @Test
     void billCreateReturnsCreatedEnvelope() throws Exception {
-        UUID id = UUID.randomUUID();
         when(billService.create(any(PatientBillCreateRequest.class)))
                 .thenReturn(billResponse(new BigDecimal("1890.0000"), "DRAFT"));
 

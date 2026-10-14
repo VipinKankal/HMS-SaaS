@@ -1,11 +1,11 @@
 package com.hms.laboratory;
 
-import com.hms.common.exception.InvalidStateTransitionException;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
 import java.util.Set;
 
+import com.hms.common.exception.InvalidStateTransitionException;
 @Component
 public class LabOrderStatusTransitionPolicy {
 

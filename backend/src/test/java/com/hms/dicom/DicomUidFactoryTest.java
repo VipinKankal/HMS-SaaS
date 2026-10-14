@@ -7,6 +7,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.hms.dicom.config.PacsProperties;
 class DicomUidFactoryTest {
 
     private DicomUidFactory factory(String root) {

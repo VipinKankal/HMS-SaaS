@@ -1,7 +1,5 @@
 package com.hms.report;
 
-import com.hms.patient.Patient;
-import com.hms.patient.PatientRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
@@ -10,6 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import com.hms.patient.entity.Patient;
+import com.hms.patient.repository.PatientRepository;
+import com.hms.report.dto.request.ReportFilters;
+import com.hms.report.service.ReportDataProvider;
 /**
  * Organization-scoped patient register (§19, §42). Reuses the patient module's tenant-scoped
  * search so report rows follow the same isolation rules as the patient API.

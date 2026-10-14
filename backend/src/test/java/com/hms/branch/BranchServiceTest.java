@@ -1,9 +1,5 @@
 package com.hms.branch;
 
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.organization.Organization;
-import com.hms.organization.OrganizationRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -24,6 +20,19 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.branch.dto.request.BranchRequest;
+import com.hms.branch.dto.request.BranchStatusRequest;
+import com.hms.branch.dto.response.BranchResponse;
+import com.hms.branch.entity.Branch;
+import com.hms.branch.repository.BranchRepository;
+import com.hms.branch.repository.BranchSettingRepository;
+import com.hms.branch.service.BranchService;
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.organization.entity.Organization;
+import com.hms.organization.repository.OrganizationRepository;
 @ExtendWith(MockitoExtension.class)
 class BranchServiceTest {
     @Mock private com.hms.common.security.TenantAdministrationAccessService access;
@@ -33,6 +42,12 @@ class BranchServiceTest {
 
     @Mock
     private OrganizationRepository organizationRepository;
+
+    @Mock
+    private BranchSettingRepository branchSettingRepository;
+
+    @Mock
+    private AuditService auditService;
 
     @InjectMocks
     private BranchService service;
@@ -115,6 +130,36 @@ class BranchServiceTest {
         service.list(organizationId, "ACTIVE", 0, 20);
 
         verify(repository).findByOrganizationIdAndStatus(any(UUID.class), any(String.class), any(Pageable.class));
+    }
+
+    @Test
+    void changeStatusNormalizesStatusAndRecordsAudit() throws Exception {
+        UUID id = UUID.randomUUID();
+        Branch entity = new Branch();
+        setField(entity, "id", id);
+        entity.setOrganization(organization(UUID.randomUUID()));
+        entity.setStatus("ACTIVE");
+        when(repository.findById(id)).thenReturn(Optional.of(entity));
+        when(repository.save(any(Branch.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BranchResponse response = service.changeStatus(id, new BranchStatusRequest("inactive"));
+
+        assertThat(response.status()).isEqualTo("INACTIVE");
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void changeStatusRejectsUnsupportedStatus() throws Exception {
+        UUID id = UUID.randomUUID();
+        Branch entity = new Branch();
+        setField(entity, "id", id);
+        entity.setOrganization(organization(UUID.randomUUID()));
+        when(repository.findById(id)).thenReturn(Optional.of(entity));
+
+        assertThatThrownBy(() -> service.changeStatus(id, new BranchStatusRequest("CLOSED")))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(exception -> assertThat(((BusinessValidationException) exception).getCode())
+                        .isEqualTo("BRANCH_STATUS_INVALID"));
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {

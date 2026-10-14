@@ -1,6 +1,7 @@
 package com.hms.notification.provider;
 
-import com.hms.notification.NotificationPayload;
+import jakarta.annotation.PreDestroy;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
@@ -12,10 +13,12 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Set;
 
+import com.hms.notification.dto.request.NotificationPayload;
 /** Adapter contract: POST JSON to a secured notification gateway; response must contain messageId. */
 @Component
 @ConditionalOnProperty(name = "hms.notification.gateway.enabled", havingValue = "true")
 public class HttpNotificationProvider implements NotificationProvider {
+    private final HttpClient httpClient;
     private final RestClient client;
     private final String endpoint;
 
@@ -25,12 +28,17 @@ public class HttpNotificationProvider implements NotificationProvider {
         URI uri = URI.create(endpoint);
         if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
                 || token.isBlank()) throw new IllegalArgumentException("Notification gateway requires HTTPS and an access token");
-        var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        var factory = new org.springframework.http.client.JdkClientHttpRequestFactory(http);
+        this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        var factory = new org.springframework.http.client.JdkClientHttpRequestFactory(httpClient);
         factory.setReadTimeout(Duration.ofSeconds(15));
         this.client = RestClient.builder().requestFactory(factory)
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token).build();
         this.endpoint = endpoint;
+    }
+
+    @PreDestroy
+    public void close() {
+        httpClient.close();
     }
 
     @Override public String name() { return "http-gateway"; }

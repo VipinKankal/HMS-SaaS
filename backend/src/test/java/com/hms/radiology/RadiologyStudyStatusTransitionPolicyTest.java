@@ -1,11 +1,11 @@
 package com.hms.radiology;
 
-import com.hms.common.exception.InvalidStateTransitionException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.hms.common.exception.InvalidStateTransitionException;
 class RadiologyStudyStatusTransitionPolicyTest {
 
     private final RadiologyStudyStatusTransitionPolicy policy = new RadiologyStudyStatusTransitionPolicy();

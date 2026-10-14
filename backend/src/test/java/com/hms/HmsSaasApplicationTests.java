@@ -3,8 +3,6 @@ package com.hms;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import com.hms.common.security.JwtIdentityService;
-import com.hms.common.security.AuthenticatedUser;
 import org.springframework.security.oauth2.jwt.Jwt;
 import java.util.Set;
 import org.slf4j.MDC;
@@ -14,7 +12,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
-import com.hms.testing.RepositoryMockRegistrar;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,9 +21,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import com.hms.common.security.JwtAccessTokenClaims;
-import com.hms.common.security.JwtAccessTokenService;
-import com.hms.common.exception.InvalidStateTransitionException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -48,6 +42,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.common.security.JwtAccessTokenClaims;
+import com.hms.common.security.JwtAccessTokenService;
+import com.hms.common.security.JwtIdentityService;
+import com.hms.user.service.RecoveryCodeService;
+import com.hms.testing.RepositoryMockRegistrar;
 @SpringBootTest(properties = "hms.security.cors.allowed-origins=https://portal.example.test")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -58,6 +59,12 @@ class HmsSaasApplicationTests {
     // validation and revocation are covered by PostgreSQL integration tests.
     @MockitoBean
     JwtIdentityService identities;
+
+    @MockitoBean
+    RecoveryCodeService recoveryCodeService;
+
+    @MockitoBean
+    org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void stubIdentityForTransportTests() {

@@ -1,11 +1,11 @@
 package com.hms.patientbilling;
 
-import com.hms.common.exception.InvalidStateTransitionException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.hms.common.exception.InvalidStateTransitionException;
 class PatientRefundStatusTransitionPolicyTest {
 
     private final PatientRefundStatusTransitionPolicy policy = new PatientRefundStatusTransitionPolicy();

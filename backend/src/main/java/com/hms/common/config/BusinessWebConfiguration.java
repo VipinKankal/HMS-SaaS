@@ -1,10 +1,10 @@
 package com.hms.common.config;
 
-import com.hms.subscription.FeatureEnforcementInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import com.hms.subscription.config.FeatureEnforcementInterceptor;
 @Configuration
 public class BusinessWebConfiguration implements WebMvcConfigurer {
     private final FeatureEnforcementInterceptor features;

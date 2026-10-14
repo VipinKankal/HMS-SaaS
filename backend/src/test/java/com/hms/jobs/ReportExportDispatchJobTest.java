@@ -1,6 +1,5 @@
 package com.hms.jobs;
 
-import com.hms.report.ReportExportService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -12,6 +11,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.jobs.task.ReportExportDispatchJob;
+import com.hms.report.service.ReportExportService;
 @ExtendWith(MockitoExtension.class)
 class ReportExportDispatchJobTest {
 

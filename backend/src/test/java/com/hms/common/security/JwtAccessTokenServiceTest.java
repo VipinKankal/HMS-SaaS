@@ -21,7 +21,6 @@ import java.security.KeyPairGenerator;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
@@ -34,6 +33,7 @@ class JwtAccessTokenServiceTest {
     private KeyPair keyPair;
     private JwtAccessTokenService tokenService;
     private NimbusJwtDecoder decoder;
+    private JwtEncoder encoder;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -44,7 +44,7 @@ class JwtAccessTokenServiceTest {
                 .privateKey((java.security.interfaces.RSAPrivateKey) keyPair.getPrivate())
                 .keyID(UUID.randomUUID().toString())
                 .build();
-        JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(signingKey)));
+        encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(signingKey)));
         tokenService = new JwtAccessTokenService(encoder, Clock.systemUTC());
         decoder = NimbusJwtDecoder.withPublicKey((java.security.interfaces.RSAPublicKey) keyPair.getPublic())
                 .signatureAlgorithm(SignatureAlgorithm.RS256)
@@ -67,6 +67,25 @@ class JwtAccessTokenServiceTest {
                 .isEqualTo(Duration.ofMinutes(15));
         assertThat(decoded.getId()).isNotBlank();
         assertThat(decoded.getClaims()).doesNotContainKeys("iss", "aud", "email", "patientData");
+    }
+
+    @Test
+    void honoursConfiguredAccessTokenLifetime() {
+        JwtAccessTokenService custom = new JwtAccessTokenService(encoder, Clock.systemUTC(), Duration.ofMinutes(30));
+
+        String token = custom.createAccessToken(new JwtAccessTokenClaims(
+                "user-123", "user-123", "org-456", "branch-789", List.of("DOCTOR"), 3));
+
+        var decoded = decoder.decode(token);
+        assertThat(custom.accessTokenLifetime()).isEqualTo(Duration.ofMinutes(30));
+        assertThat(Duration.between(decoded.getIssuedAt(), decoded.getExpiresAt()))
+                .isEqualTo(Duration.ofMinutes(30));
+    }
+
+    @Test
+    void rejectsNonPositiveAccessTokenLifetime() {
+        assertThatThrownBy(() -> new JwtAccessTokenService(encoder, Clock.systemUTC(), Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

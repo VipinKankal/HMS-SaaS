@@ -1,13 +1,8 @@
 package com.hms;
 
-import com.hms.company.Company;
-import com.hms.company.CompanyRepository;
-import com.hms.subscription.Feature;
-import com.hms.subscription.FeatureRepository;
-import com.hms.subscription.Plan;
-import com.hms.subscription.PlanFeature;
-import com.hms.subscription.PlanFeatureRepository;
-import com.hms.subscription.PlanRepository;
+
+import com.hms.testing.PostgresTestDatabase;
+
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationState;
 import org.junit.jupiter.api.Test;
@@ -21,8 +16,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.junit.jupiter.api.condition.EnabledIf;
-import com.hms.testing.PostgresTestDatabase;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.lang.reflect.Field;
 import java.time.Instant;
@@ -44,6 +37,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hms.company.entity.Company;
+import com.hms.company.repository.CompanyRepository;
+import com.hms.subscription.entity.Feature;
+import com.hms.subscription.entity.Plan;
+import com.hms.subscription.entity.PlanFeature;
+import com.hms.subscription.repository.FeatureRepository;
+import com.hms.subscription.repository.PlanFeatureRepository;
+import com.hms.subscription.repository.PlanRepository;
 @SpringBootTest(properties = {
         "logging.level.com.hms=INFO",
         "management.endpoint.health.show-details=always",
@@ -109,7 +110,7 @@ class DatabaseFoundationIntegrationTests {
         assertThat(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
 
         var appliedMigrations = flyway.info().applied();
-        assertThat(appliedMigrations).hasSize(17);
+        assertThat(appliedMigrations).hasSize(26);
         assertThat(appliedMigrations).allSatisfy(migration ->
                 assertThat(migration.getState()).isEqualTo(MigrationState.SUCCESS));
 
@@ -176,19 +177,34 @@ class DatabaseFoundationIntegrationTests {
         expected.get("clinical_notes").put("consultation_id", typeExpectation("UUID", "UNSPECIFIED"));
         expected.get("user_credentials").put("token_version", typeExpectation("BIGINT", "YES"));
         expected.get("refresh_tokens").put("token_version", typeExpectation("BIGINT", "YES"));
+        // Session security captures advisory client metadata on the refresh-token/session record.
+        expected.get("refresh_tokens").put("ip_address", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        expected.get("refresh_tokens").put("user_agent", typeExpectation("TEXT", "UNSPECIFIED"));
         // Backend notification delivery extends the original database catalog (durable queue).
         expected.get("notifications").put("recipient", typeExpectation("VARCHAR(255)", "UNSPECIFIED"));
         expected.get("notifications").put("attempt_count", typeExpectation("INTEGER", "YES"));
         expected.get("notifications").put("max_attempts", typeExpectation("INTEGER", "YES"));
         expected.get("notifications").put("next_attempt_at", typeExpectation("TIMESTAMPTZ", "UNSPECIFIED"));
         expected.get("notifications").put("last_error", typeExpectation("TEXT", "UNSPECIFIED"));
+        // NOTIF-03/04: in-app read acknowledgement state.
+        expected.get("notifications").put("read_at", typeExpectation("TIMESTAMPTZ", "UNSPECIFIED"));
+        // Backend radiology study snapshot: procedure/accession captured from the parent order
+        // and the server-side DICOM UID chain surfaced by the study API.
+        expected.get("radiology_studies").put("procedure_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("radiology_studies").put("study_instance_uid", typeExpectation("VARCHAR(200)", "UNSPECIFIED"));
+        expected.get("radiology_studies").put("series_instance_uid", typeExpectation("VARCHAR(200)", "UNSPECIFIED"));
+        expected.get("radiology_studies").put("sop_instance_uid", typeExpectation("VARCHAR(200)", "UNSPECIFIED"));
+        expected.get("radiology_studies").put("accession_number", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        // BWF-143: non-gateway reference captured on payment retry transactions.
+        expected.get("patient_payment_transactions").put("reference_number", typeExpectation("VARCHAR(50)", "UNSPECIFIED"));
         // Backend reporting/export adds a durable export job table outside the 103-table catalog.
         String[] canonicalTables = expected.keySet().toArray(String[]::new);
 
         Set<String> actualTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
-                  AND table_name NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports')
+                  AND table_name NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports',
+                      'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants')
                 """, String.class));
         assertThat(actualTables).containsExactlyInAnyOrderElementsOf(expected.keySet());
 
@@ -243,7 +259,8 @@ class DatabaseFoundationIntegrationTests {
                 JOIN pg_attribute attribute ON attribute.attrelid = table_relation.oid
                     AND attribute.attnum = key_column.attnum
                 WHERE table_schema.nspname = current_schema() AND constraint_definition.contype = 'p'
-                  AND table_relation.relname NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports')
+                  AND table_relation.relname NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports',
+                      'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants')
                 """, String.class);
         assertThat(primaryKeys).containsExactlyInAnyOrderElementsOf(
                 expected.keySet().stream().map(table -> table + ".id").toList());
@@ -396,7 +413,8 @@ class DatabaseFoundationIntegrationTests {
                   AND index_relation.relname NOT IN ('uq_clinical_note_correction', 'uq_refresh_tokens_hash', 'ix_refresh_tokens_active_user', 'ix_audit_logs_tenant_time',
                       'uq_numbering_org_branch', 'uq_numbering_org', 'uq_numbering_branch', 'uq_numbering_global',
                       'uq_patient_gateway_reference', 'uq_patient_receipt_payment',
-                      'idx_notifications_dispatch', 'idx_notifications_organization_created', 'idx_notification_logs_notification')
+                      'idx_notifications_dispatch', 'idx_notifications_organization_created', 'idx_notification_logs_notification',
+                      'ix_subscriptions_organization_status', 'ix_subscriptions_branch_status')
                 """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(extraIndexes).isEmpty();
     }
@@ -510,7 +528,11 @@ class DatabaseFoundationIntegrationTests {
                 "user_credentials.user_id->users.id",
                 "patients.gender_id->gender_masters.id",
                 "patients.blood_group_id->blood_group_masters.id",
-                "clinical_notes.previous_note_id->clinical_notes.id");
+                "clinical_notes.previous_note_id->clinical_notes.id",
+                "password_reset_tokens.user_id->users.id",
+                "user_mfa.user_id->users.id",
+                "user_mfa_recovery_codes.user_mfa_id->user_mfa.id",
+                "break_glass_grants.user_id->users.id");
     }
 
     private void assertUniqueConstraint(String constraintName, String expectedDefinition) {

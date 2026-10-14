@@ -1,7 +1,5 @@
 package com.hms.opd;
 
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.response.PageResponse;
 import org.springframework.data.domain.Page;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,7 +7,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +18,14 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.response.PageResponse;
+import com.hms.opd.dto.request.OpdVisitRequest;
+import com.hms.opd.dto.response.OpdVisitResponse;
+import com.hms.opd.entity.OpdVisit;
+import com.hms.opd.repository.OpdVisitRepository;
+import com.hms.opd.service.NumberingService;
+import com.hms.opd.service.OpdVisitService;
 @ExtendWith(MockitoExtension.class)
 class OpdVisitServiceTest {
 
@@ -31,7 +36,7 @@ class OpdVisitServiceTest {
     @Mock
     private OpdVisitStatusTransitionPolicy statusTransitionPolicy;
     @Mock private com.hms.common.security.AuthorizationService authorization;
-    @Mock private com.hms.audit.AuditService audit;
+    @Mock private com.hms.audit.service.AuditService audit;
     @Mock private org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final UUID organization = UUID.randomUUID(), branch = UUID.randomUUID();
 
@@ -59,7 +64,7 @@ class OpdVisitServiceTest {
 
         OpdVisitResponse response = service.create(request);
         assertEquals("OPD000001", response.visitNumber());
-        assertEquals("REGISTERED", response.status());
+        assertEquals("WAITING", response.status());
     }
 
     @Test

@@ -54,10 +54,20 @@ final class FakeRedisServer implements AutoCloseable {
 
     private void serve(Function<Command, String> handler) throws IOException {
         while (!closed) {
+            // Ownership transfers to serveConnection(), which closes the socket.
             Socket client = serverSocket.accept();
             Thread worker = new Thread(() -> serveConnection(client, handler));
             worker.setDaemon(true);
-            worker.start();
+            try {
+                worker.start();
+            } catch (RuntimeException | Error exception) {
+                try {
+                    client.close();
+                } catch (IOException closeException) {
+                    exception.addSuppressed(closeException);
+                }
+                throw exception;
+            }
         }
     }
 

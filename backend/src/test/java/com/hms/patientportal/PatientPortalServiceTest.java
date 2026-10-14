@@ -1,20 +1,6 @@
 package com.hms.patientportal;
 
-import com.hms.appointment.Appointment;
-import com.hms.appointment.AppointmentRepository;
-import com.hms.clinical.Prescription;
-import com.hms.clinical.PrescriptionRepository;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.document.Document;
-import com.hms.document.DocumentRepository;
-import com.hms.laboratory.LabOrder;
-import com.hms.laboratory.LabOrderRepository;
-import com.hms.opd.OpdVisit;
-import com.hms.opd.OpdVisitRepository;
-import com.hms.patient.Patient;
-import com.hms.patient.PatientRepository;
-import com.hms.patientbilling.PatientBill;
-import com.hms.patientbilling.PatientBillRepository;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -36,6 +22,23 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.appointment.entity.Appointment;
+import com.hms.appointment.repository.AppointmentRepository;
+import com.hms.clinical.entity.Prescription;
+import com.hms.clinical.repository.PrescriptionRepository;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.document.entity.Document;
+import com.hms.document.repository.DocumentRepository;
+import com.hms.laboratory.entity.LabOrder;
+import com.hms.laboratory.repository.LabOrderRepository;
+import com.hms.opd.entity.OpdVisit;
+import com.hms.opd.repository.OpdVisitRepository;
+import com.hms.patient.entity.Patient;
+import com.hms.patient.repository.PatientRepository;
+import com.hms.patientbilling.entity.PatientBill;
+import com.hms.patientbilling.repository.PatientBillRepository;
+import com.hms.patientportal.entity.PortalSession;
+import com.hms.patientportal.service.PatientPortalService;
 @ExtendWith(MockitoExtension.class)
 class PatientPortalServiceTest {
 

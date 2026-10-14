@@ -1,9 +1,5 @@
 package com.hms.ipd;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -23,6 +19,18 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.ipd.dto.request.BedRequest;
+import com.hms.ipd.dto.response.BedResponse;
+import com.hms.ipd.entity.Bed;
+import com.hms.ipd.entity.Room;
+import com.hms.ipd.repository.BedAssignmentRepository;
+import com.hms.ipd.repository.BedRepository;
+import com.hms.ipd.repository.RoomRepository;
+import com.hms.ipd.service.BedService;
 @ExtendWith(MockitoExtension.class)
 class BedServiceTest {
 

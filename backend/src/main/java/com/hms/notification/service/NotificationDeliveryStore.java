@@ -1,9 +1,5 @@
 package com.hms.notification.service;
 
-import com.hms.notification.Notification;
-import com.hms.notification.NotificationLog;
-import com.hms.notification.NotificationLogRepository;
-import com.hms.notification.NotificationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.hms.notification.entity.Notification;
+import com.hms.notification.entity.NotificationLog;
+import com.hms.notification.repository.NotificationLogRepository;
+import com.hms.notification.repository.NotificationRepository;
 /**
  * Transactional persistence for notification delivery. Kept separate from the orchestrator so the
  * provider call runs outside any database transaction and no transaction manager is required when

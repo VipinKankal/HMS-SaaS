@@ -4,14 +4,15 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import org.junit.jupiter.api.Test;
-import com.hms.master.GenderMaster;
-import com.hms.organization.HospitalSetting;
-
 import java.lang.reflect.Field;
 import java.time.LocalTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.hms.doctor.entity.DoctorProfile;
+import com.hms.doctor.entity.DoctorSchedule;
+import com.hms.master.entity.GenderMaster;
+import com.hms.organization.entity.HospitalSetting;
 class DoctorScheduleMappingTest {
 
     @Test

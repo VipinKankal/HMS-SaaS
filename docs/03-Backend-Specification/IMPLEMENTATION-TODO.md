@@ -17,16 +17,16 @@ Implementation: `Done` (provisional until accepted) / `Partial` / `Pending` / `N
 | C-01 | Foundation & stack (§3,4,66) | OpenCode | Done | Not Assigned | Pending | `HmsSaasApplication`, `pom.xml` | whole suite | — |
 | C-02 | Common components (§6) | OpenCode | Done | Not Assigned | Pending | `common/**` | mixed | — |
 | C-03 | Tenant context (§7) | OpenCode | Done | Not Assigned | Passed | `common/tenant` | `TenantContextFilterTest` | — |
-| C-04 | Multi-tenant isolation (§8) | OpenCode | Partial | Not Assigned | Failed | `common/security` | module tests | — |
+| C-04 | Multi-tenant isolation (§8) | OpenCode | Done | Not Assigned | Pending | `common/security` | `DoctorIntegrationTests` cross-org negatives; module tests | independent re-verify pending after 2026-10-13 |
 | C-05 | API envelopes (§43,44) | OpenCode | Done | Not Assigned | Passed | `common/response`, `common/exception` | `HmsSaasApplicationTests` | — |
 | C-06 | Validation & DTO rule (§45,46) | OpenCode | Partial | Not Assigned | Failed | module DTOs | — | — |
 | C-07 | Pagination (§47) | OpenCode | Partial | Not Assigned | Failed | `common/pagination/PageRequests` | — | — |
 | C-08 | Date/time & money (§48,49) | OpenCode | Done | Not Assigned | Pending | billing services | — | — |
 | C-09 | Idempotency (§50) | OpenCode | Done | Not Assigned | Pending | `common/idempotency`, `V14` | `IdempotencyService` callers | Codex fixed DB-free wiring |
 | C-10 | Request ID (§52) | OpenCode | Done | Not Assigned | Passed | `common/web/RequestIdFilter` | `HmsSaasApplicationTests` | — |
-| C-11 | Transactions & concurrency (§53,54) | OpenCode | Partial | Not Assigned | Pending | services, `V12`,`V13` | integration tests | — |
+| C-11 | Transactions & concurrency (§53,54) | OpenCode | Done | Not Assigned | Pending | services, `V12`,`V13` | `AppointmentConcurrencyIntegrationTests`, `NumberingIntegrationTests` green on isolated PG | independent re-verify pending after 2026-10-13 |
 | C-12 | Numbering (§55) | OpenCode | Done | Not Assigned | Passed | `opd/NumberingService`, `V12` | `NumberingIntegrationTests` | — |
-| C-13 | Append-only audit (§42) | OpenCode | Partial | Not Assigned | Failed | `audit/**`, `V11` | `AuditIntegrationTests` | — |
+| C-13 | Append-only audit (§42) | OpenCode | Done | Not Assigned | Pending | `audit/**`, `V11` | `AuditIntegrationTests` + doctor status-change audit on isolated PG | independent re-verify pending after 2026-10-13 |
 | I-01 | Authentication (§10) | OpenCode | Done | Not Assigned | Passed | `auth/**` | `AuthenticationIntegrationTests` | — |
 | I-02 | Password security (§11) | OpenCode | Done | Not Assigned | Passed | `user/UserCredential*` | `PasswordEncoderConfigurationTest` | — |
 | I-03 | JWT & refresh (§12) | OpenCode | Done | Not Assigned | Passed | `common/security`, `V10` | auth integration | — |
@@ -35,7 +35,7 @@ Implementation: `Done` (provisional until accepted) / `Partial` / `Pending` / `N
 | I-06 | Subscription enforcement/states (§16,17) | OpenCode | Partial | Not Assigned | Failed | `subscription/**` | policy tests | — |
 | I-07 | Company/Org/Branch/User mgmt | OpenCode | Partial | Not Assigned | Failed | controllers/services | web/service tests | — |
 | P-01 | Patient module (§18,19) | OpenCode | Done | Not Assigned | Pending | `patient/**` | service tests | — |
-| D-01 | Doctor module (§20) | OpenCode | Partial | Not Assigned | Failed | `doctor/**` | service tests | — |
+| D-01 | Doctor module (§20) | OpenCode | Done | Not Assigned | Pending | `doctor/**` | `DoctorIntegrationTests` 7/7 on isolated PG | independent re-verify pending after 2026-10-13 |
 | AP-01 | Appointment module (§21) | OpenCode | Done | Not Assigned | Pending | `appointment/**` | service tests | — |
 | OPD-01 | OPD module (§22,23) | OpenCode | Partial | Not Assigned | Failed | `opd/**` | service tests | — |
 | CL-01 | Consultation (§24) | OpenCode | Done | Not Assigned | Pending | `clinical/Consultation*` | — | — |
@@ -324,3 +324,37 @@ Verified bounded foundation tasks:
 
 Current status and corrective work: [Codex independent record](CODEX-VERIFICATION-2026-10-12.md).
 Historical checked implementation claims remain attributed to OpenCode; known incomplete requirements are Partial in the master register. Failed verification means known acceptance defects remain. PostgreSQL is available, and the current fresh-database suite revalidates V9; Docker and real external services remain unavailable. This note supersedes stale infrastructure blockers and broad completion claims above.
+
+### OpenCode continuation: 22-error root cause fixed; D-01 completed; full PG green (2026-10-13)
+
+- **Root cause of the 22 `HmsSaasApplicationTests` errors identified.** They were caused by broken
+  uncommitted WIP, not a test-profile threshold:
+  - `DoctorProfileService`: unresolvable `AuthorizationService` reference (no import), duplicate
+    trailing field, and a call to nonexistent `DepartmentRepository.existsByIdAndOrganizationIdAndBranchId`.
+  - `DoctorScheduleService`: missing `java.util.List` import, ambiguous 3-arg/6-arg constructors
+    (none `@Autowired`), and a nonexistent appointment-type method call.
+  - `UserRoleService`: dangerous no-arg constructor causing Spring bean ambiguity; dead
+    `userBranchRepository` field.
+  - Repairs kept the coherent uncommitted feature set (PATCH `/{id}/status` + `*StatusRequest`
+    records + audit for Branch/Company/Organization/Department with matching updated unit tests).
+- **D-01 (§20) completed and PG-verified.**
+  - `DoctorScheduleService` now rejects a schedule whose department is not in the current branch/
+    organization (`DEPARTMENT_NOT_IN_BRANCH`).
+  - `DoctorFeeService` now rejects fees whose appointment type is not available in the branch
+    organization (`APPOINTMENT_TYPE_NOT_AVAILABLE`, new `AppointmentTypeRepository.existsAvailable`).
+  - `DoctorProfileService.updateStatus` records `DoctorProfileStatusChanged` audit events.
+  - New `DoctorIntegrationTests` (7) verified against fresh isolated PostgreSQL 18:
+    `backend/target/opencode-doctor-pg.log` — **7/7, 0 failures, 0 errors**. Covers department-branch
+    rejection, valid branch-scoped schedule persistence + audit, profile status change + audit-log
+    row, cross-org doctor invisibility, appointment-type org rejection, and availability honoring
+    schedule/leave/blocked slots.
+- **Full re-verification after the changes.**
+  - Mock suite (no PG): **645 tests, 0 failures, 0 errors, 52 skipped**
+    (`backend/target/opencode-mock-suite.log`).
+  - Isolated PostgreSQL suite: **645 tests, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS**
+    (`backend/target/opencode-pg-full.log`).
+- Register updates: D-01 → OpenCode impl Done; C-04, C-11, C-13 → OpenCode impl Done with isolated-PG
+  evidence. Independent (Codex) re-verification of these 2026-10-13 changes remains Pending.
+- Still environment-blocked (no Docker engine / external endpoints): C-15 real-Redis verification,
+  TEST-01 Testcontainers/E2E, and live PACS/payment-gateway/email-SMS/object-store end-to-end
+  checks. PostgreSQL-backed verification is fully unblocked via `backend/scripts/Test-Postgres.ps1`.

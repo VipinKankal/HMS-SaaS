@@ -1,6 +1,5 @@
 package com.hms.clinical;
 
-import com.hms.common.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -15,6 +14,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.hms.clinical.controller.ClinicalNoteController;
+import com.hms.clinical.dto.response.ClinicalNoteResponse;
+import com.hms.clinical.service.ClinicalNoteService;
+import com.hms.common.exception.GlobalExceptionHandler;
 class ClinicalNoteControllerWebTest {
     ClinicalNoteService service;
     MockMvc mvc;

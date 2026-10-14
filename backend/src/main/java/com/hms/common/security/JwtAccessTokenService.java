@@ -7,6 +7,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -16,19 +17,33 @@ import java.util.UUID;
 @Service
 public class JwtAccessTokenService {
 
-    public static final Duration ACCESS_TOKEN_LIFETIME = Duration.ofMinutes(15);
+    public static final Duration DEFAULT_ACCESS_TOKEN_LIFETIME = Duration.ofMinutes(15);
 
     private final JwtEncoder jwtEncoder;
     private final Clock clock;
+    private final Duration accessTokenLifetime;
 
     @Autowired
-    public JwtAccessTokenService(JwtEncoder jwtEncoder) {
-        this(jwtEncoder, Clock.systemUTC());
+    public JwtAccessTokenService(JwtEncoder jwtEncoder,
+                                 @Value("${hms.security.access-token-ttl-minutes:15}") long accessTokenTtlMinutes) {
+        this(jwtEncoder, Clock.systemUTC(), Duration.ofMinutes(accessTokenTtlMinutes));
     }
 
     JwtAccessTokenService(JwtEncoder jwtEncoder, Clock clock) {
+        this(jwtEncoder, clock, DEFAULT_ACCESS_TOKEN_LIFETIME);
+    }
+
+    JwtAccessTokenService(JwtEncoder jwtEncoder, Clock clock, Duration accessTokenLifetime) {
+        if (accessTokenLifetime == null || accessTokenLifetime.isZero() || accessTokenLifetime.isNegative()) {
+            throw new IllegalArgumentException("access token lifetime must be positive");
+        }
         this.jwtEncoder = jwtEncoder;
         this.clock = clock;
+        this.accessTokenLifetime = accessTokenLifetime;
+    }
+
+    public Duration accessTokenLifetime() {
+        return accessTokenLifetime;
     }
 
     public String createAccessToken(JwtAccessTokenClaims identity) {
@@ -40,7 +55,7 @@ public class JwtAccessTokenService {
                 .claim("permissions", identity.permissions())
                 .claim("tokenVersion", identity.tokenVersion())
                 .issuedAt(issuedAt)
-                .expiresAt(issuedAt.plus(ACCESS_TOKEN_LIFETIME))
+                .expiresAt(issuedAt.plus(accessTokenLifetime))
                 .id(UUID.randomUUID().toString());
         if (identity.companyId() != null && !identity.companyId().isBlank()) {
             claims.claim("companyId", identity.companyId());

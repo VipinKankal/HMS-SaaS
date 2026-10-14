@@ -1,8 +1,5 @@
 package com.hms.common.security;
 
-import com.hms.common.exception.AuthorizationException;
-import com.hms.common.exception.UnauthorizedException;
-import com.hms.common.tenant.TenantContext;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -10,6 +7,9 @@ import org.springframework.stereotype.Component;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.hms.common.exception.AuthorizationException;
+import com.hms.common.exception.UnauthorizedException;
+import com.hms.common.tenant.TenantContext;
 /**
  * Central authority evaluation for protected business operations.
  */
@@ -91,6 +91,13 @@ public class AuthorizationService {
             }
         }
         throw new AuthorizationException("ACCESS_DENIED", "Missing a required role");
+    }
+
+    /**
+     * Returns true if there is an authenticated user in the security context.
+     */
+    public boolean hasAuthentication() {
+        return currentUserOptional().isPresent();
     }
 
     /**

@@ -1,7 +1,10 @@
 package com.hms.appointment;
 
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.testing.PostgresTestDatabase;
+
+
+
+
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +19,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
+import com.hms.appointment.dto.request.AppointmentRequest;
+import com.hms.appointment.service.AppointmentService;
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.testing.PostgresTestDatabase;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class AppointmentConcurrencyIntegrationTests {

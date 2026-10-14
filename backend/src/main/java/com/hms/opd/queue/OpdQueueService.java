@@ -1,10 +1,6 @@
 package com.hms.opd.queue;
 
-import com.hms.common.response.PageResponse;
-import com.hms.opd.OpdVisit;
-import com.hms.opd.OpdVisitMapper;
-import com.hms.opd.OpdVisitResponse;
-import com.hms.opd.OpdVisitService;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -14,6 +10,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
+import com.hms.common.response.PageResponse;
+import com.hms.opd.dto.response.OpdVisitResponse;
+import com.hms.opd.entity.OpdVisit;
+import com.hms.opd.mapper.OpdVisitMapper;
+import com.hms.opd.service.OpdVisitService;
 @Service
 public class OpdQueueService {
 

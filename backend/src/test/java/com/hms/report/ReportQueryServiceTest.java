@@ -1,9 +1,6 @@
 package com.hms.report;
 
-import com.hms.common.exception.AuthorizationException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.AuthorizationService;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +25,17 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
+import com.hms.common.exception.AuthorizationException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.common.security.AuthorizationService;
+import com.hms.report.dto.response.ReportColumn;
+import com.hms.report.dto.response.ReportDefinitionResponse;
+import com.hms.report.dto.response.ReportPageResponse;
+import com.hms.report.entity.ReportDefinition;
+import com.hms.report.security.ReportPermissions;
+import com.hms.report.service.ReportDataProvider;
+import com.hms.report.service.ReportQueryService;
 @ExtendWith(MockitoExtension.class)
 class ReportQueryServiceTest {
 
@@ -65,7 +73,7 @@ class ReportQueryServiceTest {
 
         assertThat(definitions).hasSize(1);
         assertThat(definitions.get(0).code()).isEqualTo("PATIENT_REGISTER");
-        assertThat(definitions.get(0).columns()).extracting(ReportColumn::key).containsExactly("uhid", "status");
+        assertThat(definitions.get(0).columns()).extracting(value -> value.key()).containsExactly("uhid", "status");
     }
 
     @Test

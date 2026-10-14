@@ -1,9 +1,6 @@
 package com.hms.organization;
 
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.GlobalExceptionHandler;
-import com.hms.common.response.PageResponse;
-import com.hms.common.web.RequestIdFilter;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,12 +14,23 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.GlobalExceptionHandler;
+import com.hms.common.response.PageResponse;
+import com.hms.common.web.RequestIdFilter;
+import com.hms.organization.controller.OrganizationController;
+import com.hms.organization.dto.request.OrganizationRequest;
+import com.hms.organization.dto.request.OrganizationStatusRequest;
+import com.hms.organization.dto.response.OrganizationResponse;
+import com.hms.organization.service.OrganizationService;
 @ExtendWith(MockitoExtension.class)
 class OrganizationControllerWebTest {
 
@@ -85,5 +93,31 @@ class OrganizationControllerWebTest {
                                 + "\"currencyCode\":\"INR\",\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("ORGANIZATION_CODE_ALREADY_EXISTS"));
+    }
+
+    @Test
+    void changeStatusReturnsUpdatedEnvelope() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID companyId = UUID.randomUUID();
+        when(service.changeStatus(eq(id), any(OrganizationStatusRequest.class)))
+                .thenReturn(new OrganizationResponse(id, companyId, "Acme Hospital", null, "HOSP", null,
+                        "h@a.test", null, null, null, null, null, null, null, "UTC", "INR", "INACTIVE", null, null));
+
+        mockMvc.perform(patch("/api/v1/organizations/{id}/status", id)
+                        .contentType("application/json")
+                        .content("{\"status\":\"inactive\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(id.toString()))
+                .andExpect(jsonPath("$.data.status").value("INACTIVE"));
+    }
+
+    @Test
+    void changeStatusWithBlankStatusReturnsValidationError() throws Exception {
+        mockMvc.perform(patch("/api/v1/organizations/{id}/status", UUID.randomUUID())
+                        .contentType("application/json")
+                        .content("{\"status\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }
 }

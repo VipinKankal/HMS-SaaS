@@ -1,9 +1,5 @@
 package com.hms.subscription;
 
-import com.hms.common.exception.InvalidStateTransitionException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.organization.Organization;
-import com.hms.organization.OrganizationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,10 +21,21 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.organization.entity.Organization;
+import com.hms.organization.repository.OrganizationRepository;
+import com.hms.subscription.dto.request.SubscriptionRequest;
+import com.hms.subscription.dto.response.SubscriptionResponse;
+import com.hms.subscription.entity.Plan;
+import com.hms.subscription.entity.Subscription;
+import com.hms.subscription.repository.PlanRepository;
+import com.hms.subscription.repository.SubscriptionRepository;
+import com.hms.subscription.service.SubscriptionService;
 @ExtendWith(MockitoExtension.class)
 class SubscriptionServiceTest {
     @Mock private com.hms.common.security.PlatformAccessService access;
-    @Mock private com.hms.audit.AuditService audit;
+    @Mock private com.hms.audit.service.AuditService audit;
 
     @Mock
     private SubscriptionRepository repository;
@@ -54,6 +61,7 @@ class SubscriptionServiceTest {
         when(plan.getId()).thenReturn(planId);
         when(plan.getPrice()).thenReturn(new BigDecimal("199.0000"));
         when(plan.getCurrencyCode()).thenReturn("USD");
+        when(plan.getTrialDays()).thenReturn(14);
         when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
         when(repository.save(any(Subscription.class))).thenAnswer(invocation -> {
             Subscription entity = invocation.getArgument(0);
@@ -71,6 +79,7 @@ class SubscriptionServiceTest {
         assertThat(response.priceSnapshot()).isEqualByComparingTo("199.0000");
         assertThat(response.currencyCode()).isEqualTo("USD");
         assertThat(response.startAt()).isNotNull();
+        assertThat(response.trialEndAt()).isNotNull();
     }
 
     @Test

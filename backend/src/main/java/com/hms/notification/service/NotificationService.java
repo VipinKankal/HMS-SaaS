@@ -1,32 +1,36 @@
 package com.hms.notification.service;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.pagination.PageRequests;
-import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.notification.Notification;
-import com.hms.notification.NotificationEvent;
-import com.hms.notification.NotificationLogRepository;
-import com.hms.notification.NotificationLogResponse;
-import com.hms.notification.NotificationMapper;
-import com.hms.notification.NotificationRepository;
-import com.hms.notification.NotificationRequest;
-import com.hms.notification.NotificationResponse;
-import com.hms.notification.NotificationTemplate;
-import com.hms.notification.NotificationTemplateRenderer;
-import com.hms.notification.NotificationTemplateRepository;
 import com.hms.notification.service.NotificationDeliveryService.DeliveryOutcome;
+
+import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.pagination.PageRequests;
+import com.hms.common.response.PageResponse;
+import com.hms.common.security.AuthorizationService;
+import com.hms.notification.dto.request.NotificationRequest;
+import com.hms.notification.dto.request.NotificationTemplateRequest;
+import com.hms.notification.dto.response.NotificationLogResponse;
+import com.hms.notification.dto.response.NotificationResponse;
+import com.hms.notification.dto.response.NotificationTemplateResponse;
+import com.hms.notification.entity.Notification;
+import com.hms.notification.entity.NotificationLog;
+import com.hms.notification.entity.NotificationTemplate;
+import com.hms.notification.event.NotificationEvent;
+import com.hms.notification.mapper.NotificationMapper;
+import com.hms.notification.repository.NotificationLogRepository;
+import com.hms.notification.repository.NotificationRepository;
+import com.hms.notification.repository.NotificationTemplateRepository;
 /**
  * Authorized notification management plus system-triggered enqueue. Tenant scope is always derived
  * from the authenticated identity or the originating business event, never from client input
@@ -99,7 +103,7 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public PageResponse<NotificationResponse> list(UUID userId, String status, int page, int size) {
         UUID organizationId = authorizationService.requireOrganizationId();
-        var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(Notification::getCreatedAt)));
         return PageResponse.from(repository.search(organizationId, userId, blankToNull(status), pageable),
                 NotificationMapper::toResponse);
     }
@@ -114,9 +118,104 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public PageResponse<NotificationLogResponse> listLogs(UUID notificationId, int page, int size) {
         UUID organizationId = authorizationService.requireOrganizationId();
-        var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "attemptedAt"));
+        var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(NotificationLog::getAttemptedAt)));
         return PageResponse.from(logRepository.search(organizationId, notificationId, pageable),
                 NotificationMapper::toLogResponse);
+    }
+
+    @Transactional
+    public NotificationResponse markRead(UUID id) {
+        Notification notification = require(id);
+        authorizationService.requireOrganizationMatch(notification.getOrganizationId());
+        if (notification.getReadAt() == null) {
+            Instant now = Instant.now();
+            notification.setReadAt(now);
+            notification.setUpdatedAt(now);
+            repository.save(notification);
+            auditService.record(AuditService.AuditEntry.of(
+                    AUDIT_MODULE, "NOTIFICATION_READ", AUDIT_ENTITY_TYPE, notification.getId()));
+        }
+        return NotificationMapper.toResponse(notification);
+    }
+
+    @Transactional
+    public int markAllRead() {
+        UUID organizationId = authorizationService.requireOrganizationId();
+        Instant now = Instant.now();
+        int updated = repository.markAllRead(organizationId, now);
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "NOTIFICATION_READ_ALL", AUDIT_ENTITY_TYPE, organizationId));
+        return updated;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<NotificationTemplateResponse> listTemplates(int page, int size) {
+        UUID organizationId = authorizationService.requireOrganizationId();
+        var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(NotificationTemplate::getCreatedAt)));
+        return PageResponse.from(templateRepository.search(organizationId, pageable),
+                NotificationMapper::toTemplateResponse);
+    }
+
+    @Transactional
+    public NotificationTemplateResponse createTemplate(NotificationTemplateRequest request) {
+        UUID organizationId = authorizationService.requireOrganizationId();
+        if (request.code() == null || request.code().isBlank()) {
+            throw new BusinessValidationException("NOTIFICATION_TEMPLATE_CODE_REQUIRED",
+                    "Template code is required");
+        }
+        if (request.channel() == null || request.channel().isBlank()) {
+            throw new BusinessValidationException("NOTIFICATION_TEMPLATE_CHANNEL_REQUIRED",
+                    "Template channel is required");
+        }
+        Instant now = Instant.now();
+        NotificationTemplate template = new NotificationTemplate();
+        template.setOrganizationId(organizationId);
+        template.setCode(request.code().trim());
+        template.setChannel(request.channel().trim().toUpperCase(Locale.ROOT));
+        template.setSubjectTemplate(request.subjectTemplate());
+        template.setBodyTemplate(request.bodyTemplate());
+        template.setLanguageCode(request.languageCode());
+        template.setStatus(request.status() == null || request.status().isBlank()
+                ? "ACTIVE" : request.status().trim().toUpperCase(Locale.ROOT));
+        template.setCreatedAt(now);
+        template.setUpdatedAt(now);
+        NotificationTemplate saved = templateRepository.save(template);
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "NOTIFICATION_TEMPLATE_CREATE", "NotificationTemplate", saved.getId()));
+        return NotificationMapper.toTemplateResponse(saved);
+    }
+
+    @Transactional
+    public NotificationTemplateResponse updateTemplate(UUID id, NotificationTemplateRequest request) {
+        UUID organizationId = authorizationService.requireOrganizationId();
+        NotificationTemplate template = templateRepository.findById(id).orElseThrow(() ->
+                new ResourceNotFoundException("NOTIFICATION_TEMPLATE_NOT_FOUND", "Notification template not found"));
+        if (template.getOrganizationId() != null && !template.getOrganizationId().equals(organizationId)) {
+            throw new ResourceNotFoundException("NOTIFICATION_TEMPLATE_NOT_FOUND", "Notification template not found");
+        }
+        if (request.code() != null && !request.code().isBlank()) {
+            template.setCode(request.code().trim());
+        }
+        if (request.channel() != null && !request.channel().isBlank()) {
+            template.setChannel(request.channel().trim().toUpperCase(Locale.ROOT));
+        }
+        if (request.subjectTemplate() != null) {
+            template.setSubjectTemplate(request.subjectTemplate());
+        }
+        if (request.bodyTemplate() != null) {
+            template.setBodyTemplate(request.bodyTemplate());
+        }
+        if (request.languageCode() != null) {
+            template.setLanguageCode(request.languageCode());
+        }
+        if (request.status() != null && !request.status().isBlank()) {
+            template.setStatus(request.status().trim().toUpperCase(Locale.ROOT));
+        }
+        template.setUpdatedAt(Instant.now());
+        NotificationTemplate saved = templateRepository.save(template);
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "NOTIFICATION_TEMPLATE_UPDATE", "NotificationTemplate", saved.getId()));
+        return NotificationMapper.toTemplateResponse(saved);
     }
 
     @Transactional

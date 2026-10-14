@@ -1,6 +1,5 @@
 package com.hms.common.redis;
 
-import com.hms.common.ratelimit.RateLimitResult;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -11,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.hms.common.ratelimit.RateLimitResult;
 class RedisRateLimiterTest {
 
     private static final String PREFIX = "hms:ratelimit:";
@@ -25,7 +25,7 @@ class RedisRateLimiterTest {
             switch (command.name()) {
                 case "EVAL" -> {
                     expireIfDue(store, key);
-                    long count = store.counts().merge(key, 1L, Long::sum);
+                    long count = store.counts().merge(key, 1L, (left, right) -> Long.sum(left, right));
                     long window = Long.parseLong(command.args().get(4));
                     store.expiresAtNanos().putIfAbsent(key, (store.nowSeconds().get() + window) * 1_000L);
                     long ttl = Math.max(1, store.expiresAtNanos().get(key) / 1_000L - store.nowSeconds().get());
@@ -33,7 +33,7 @@ class RedisRateLimiterTest {
                 }
                 case "INCR" -> {
                     expireIfDue(store, key);
-                    long count = store.counts().merge(key, 1L, Long::sum);
+                    long count = store.counts().merge(key, 1L, (left, right) -> Long.sum(left, right));
                     return ":" + count;
                 }
                 case "EXPIRE" -> {

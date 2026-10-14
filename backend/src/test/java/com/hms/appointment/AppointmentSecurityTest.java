@@ -1,19 +1,21 @@
 package com.hms.appointment;
 
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.exception.InvalidStateTransitionException;
-import com.hms.common.security.AuthorizationService;
 import org.junit.jupiter.api.Test;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 
+import com.hms.appointment.entity.Appointment;
+import com.hms.appointment.repository.AppointmentRepository;
+import com.hms.appointment.service.AppointmentService;
+import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
 class AppointmentSecurityTest {
     final AppointmentRepository repository = mock(AppointmentRepository.class);
     final AuthorizationService auth = mock(AuthorizationService.class);
-    final AppointmentService service = new AppointmentService(repository, auth, mock(com.hms.opd.NumberingService.class),
-            mock(com.hms.doctor.DoctorAvailabilityService.class), mock(org.springframework.jdbc.core.JdbcTemplate.class), mock(com.hms.audit.AuditService.class));
+    final AppointmentService service = new AppointmentService(repository, auth, mock(com.hms.opd.service.NumberingService.class),
+            mock(com.hms.doctor.service.DoctorAvailabilityService.class), mock(org.springframework.jdbc.core.JdbcTemplate.class), mock(com.hms.audit.service.AuditService.class));
     final UUID organization = UUID.randomUUID(), branch = UUID.randomUUID(), id = UUID.randomUUID();
     Appointment appointment(String status) {
         Appointment a = new Appointment(); a.setId(id); a.setOrganizationId(organization); a.setBranchId(branch); a.setStatus(status);

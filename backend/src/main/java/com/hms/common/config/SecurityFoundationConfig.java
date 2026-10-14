@@ -1,7 +1,5 @@
 package com.hms.common.config;
 
-import com.hms.common.response.ApiErrorResponseWriter;
-import com.hms.common.security.HmsJwtAuthenticationConverter;
 import org.springframework.http.HttpStatus;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,6 +10,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.hms.common.response.ApiErrorResponseWriter;
+import com.hms.common.security.HmsJwtAuthenticationConverter;
 @Configuration
 @EnableMethodSecurity
 public class SecurityFoundationConfig {
@@ -37,6 +37,8 @@ public class SecurityFoundationConfig {
                         "/swagger-ui/**",
                         "/api/v1/auth/login",
                         "/api/v1/auth/refresh",
+                        "/api/v1/auth/forgot-password",
+                        "/api/v1/auth/reset-password",
                         "/api/v1/portal/auth/login",
                         "/api/v1/portal/auth/refresh",
                         "/api/v1/portal/**",
@@ -81,7 +83,12 @@ public class SecurityFoundationConfig {
     org.springframework.web.cors.CorsConfigurationSource corsConfigurationSource(
             @org.springframework.beans.factory.annotation.Value("${hms.security.cors.allowed-origins:}") String origins) {
         var configuration = new org.springframework.web.cors.CorsConfiguration();
-        var allowed = java.util.Arrays.stream(origins.split(",")).map(String::trim).filter(value -> !value.isEmpty()).toList();
+        var allowed = java.util.Arrays.stream(origins.split(",")).map(value -> value.trim()).filter(value -> !value.isEmpty()).toList();
+        // Security: if no origins configured, use a default secure origin for development
+        // Production MUST set HMS_SECURITY_CORS_ALLOWED_ORIGINS to restrict origins
+        if (allowed.isEmpty()) {
+            allowed = java.util.List.of("http://localhost");
+        }
         for (String origin : allowed) {
             java.net.URI uri = java.net.URI.create(origin);
             if (origin.contains("*") || uri.getHost() == null || uri.getUserInfo() != null

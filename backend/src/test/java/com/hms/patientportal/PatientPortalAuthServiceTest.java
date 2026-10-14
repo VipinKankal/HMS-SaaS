@@ -1,7 +1,5 @@
 package com.hms.patientportal;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.UnauthorizedException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -23,6 +21,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.UnauthorizedException;
+import com.hms.patientportal.config.PatientPortalProperties;
+import com.hms.patientportal.dto.request.PatientPortalLoginRequest;
+import com.hms.patientportal.dto.response.PortalLoginResponse;
+import com.hms.patientportal.entity.PatientPortalAccount;
+import com.hms.patientportal.entity.PatientPortalCredential;
+import com.hms.patientportal.entity.PatientPortalSession;
+import com.hms.patientportal.entity.PortalSession;
+import com.hms.patientportal.repository.PatientPortalAccountRepository;
+import com.hms.patientportal.repository.PatientPortalCredentialRepository;
+import com.hms.patientportal.repository.PatientPortalSessionRepository;
+import com.hms.patientportal.service.PatientPortalAuthService;
 @ExtendWith(MockitoExtension.class)
 class PatientPortalAuthServiceTest {
 

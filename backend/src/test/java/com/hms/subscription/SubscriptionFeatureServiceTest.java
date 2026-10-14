@@ -1,11 +1,5 @@
 package com.hms.subscription;
 
-import com.hms.branch.Branch;
-import com.hms.branch.BranchRepository;
-import com.hms.company.Company;
-import com.hms.organization.Organization;
-import com.hms.common.security.AuthorizationService;
-import com.hms.common.exception.BusinessRuleException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +14,21 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.hms.branch.entity.Branch;
+import com.hms.branch.repository.BranchRepository;
+import com.hms.common.exception.BusinessRuleException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.company.entity.Company;
+import com.hms.organization.entity.Organization;
+import com.hms.subscription.entity.Feature;
+import com.hms.subscription.entity.Plan;
+import com.hms.subscription.entity.PlanFeature;
+import com.hms.subscription.entity.Subscription;
+import com.hms.subscription.repository.FeatureRepository;
+import com.hms.subscription.repository.PlanFeatureRepository;
+import com.hms.subscription.repository.PlanRepository;
+import com.hms.subscription.repository.SubscriptionRepository;
+import com.hms.subscription.service.SubscriptionFeatureService;
 @ExtendWith(MockitoExtension.class)
 class SubscriptionFeatureServiceTest {
     @Mock SubscriptionRepository subscriptionRepository;

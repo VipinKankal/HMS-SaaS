@@ -1,8 +1,7 @@
 package com.hms.common.redis;
 
-import com.hms.common.ratelimit.RateLimitResult;
 import com.hms.common.ratelimit.RateLimiter;
-
+import com.hms.common.ratelimit.RateLimitResult;
 /**
  * Redis-backed fixed-window {@link RateLimiter}.
  *

@@ -87,9 +87,10 @@ class HmsRedisClientTest {
 
     @Test
     void unreachableServerFailsClosed() throws Exception {
-        FakeRedisServer closed = new FakeRedisServer(command -> "-ERR unused\r\n");
-        int port = closed.port();
-        closed.close();
+        int port;
+        try (FakeRedisServer closed = new FakeRedisServer(command -> "-ERR unused\r\n")) {
+            port = closed.port();
+        }
         try (HmsRedisClient client = new HmsRedisClient("127.0.0.1", port, "", 500)) {
             assertThrows(RedisConnectionException.class, () -> client.ping());
         }

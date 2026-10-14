@@ -1,8 +1,6 @@
 package com.hms.radiology;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.ConflictException;
-import com.hms.common.security.AuthorizationService;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,11 +17,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.radiology.dto.request.RadiologyModalityRequest;
+import com.hms.radiology.dto.response.RadiologyModalityResponse;
+import com.hms.radiology.entity.RadiologyModality;
+import com.hms.radiology.repository.RadiologyModalityRepository;
+import com.hms.radiology.service.RadiologyModalityService;
 @ExtendWith(MockitoExtension.class)
 class RadiologyModalityServiceTest {
 

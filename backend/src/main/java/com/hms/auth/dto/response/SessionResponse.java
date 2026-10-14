@@ -1,0 +1,28 @@
+package com.hms.auth.dto.response;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import com.hms.user.entity.RefreshToken;
+/**
+ * A single active server-side session (backed by a refresh token) as shown to its owner.
+ * Only advisory client metadata is exposed; the token hash is never returned (spec 39).
+ */
+public record SessionResponse(
+        UUID id,
+        Instant createdAt,
+        Instant expiresAt,
+        Instant lastUsedAt,
+        String ipAddress,
+        String userAgent
+) {
+    public static SessionResponse from(RefreshToken token) {
+        return new SessionResponse(
+                token.getId(),
+                token.getCreatedAt(),
+                token.getExpiresAt(),
+                token.getLastUsedAt(),
+                token.getIpAddress(),
+                token.getUserAgent());
+    }
+}

@@ -1,12 +1,6 @@
 package com.hms.patientbilling;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.master.ServiceMaster;
-import com.hms.master.ServiceMasterRepository;
-import com.hms.opd.NumberingService;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -30,6 +24,25 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.master.entity.ServiceMaster;
+import com.hms.master.repository.ServiceMasterRepository;
+import com.hms.opd.service.NumberingService;
+import com.hms.patientbilling.dto.request.PatientBillCreateRequest;
+import com.hms.patientbilling.dto.response.PatientBillResponse;
+import com.hms.patientbilling.entity.PatientBill;
+import com.hms.patientbilling.entity.PatientBillItem;
+import com.hms.patientbilling.entity.PatientCharge;
+import com.hms.patientbilling.entity.PatientDiscount;
+import com.hms.patientbilling.entity.PatientTaxRecord;
+import com.hms.patientbilling.repository.PatientBillItemRepository;
+import com.hms.patientbilling.repository.PatientBillRepository;
+import com.hms.patientbilling.repository.PatientDiscountRepository;
+import com.hms.patientbilling.repository.PatientTaxRecordRepository;
+import com.hms.patientbilling.service.PatientBillService;
 @ExtendWith(MockitoExtension.class)
 class PatientBillServiceTest {
 
@@ -137,7 +150,7 @@ class PatientBillServiceTest {
         assertThat(bill.getPaidAmount()).isEqualByComparingTo("0");
         assertThat(response.billNumber()).isEqualTo("BL-000001");
 
-        ArgumentCaptor<List<PatientBillItem>> itemsCaptor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<PatientBillItem>> itemsCaptor = ArgumentCaptor.captor();
         verify(itemRepository).saveAll(itemsCaptor.capture());
         PatientBillItem item = itemsCaptor.getValue().get(0);
         assertThat(item.getPatientChargeId()).isEqualTo(chargeId);
@@ -180,14 +193,14 @@ class PatientBillServiceTest {
         assertThat(response.taxAmount()).isEqualTo(new BigDecimal("90.0000"));
         assertThat(response.grandTotal()).isEqualTo(new BigDecimal("1890.0000"));
 
-        ArgumentCaptor<List<PatientBillItem>> itemsCaptor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<PatientBillItem>> itemsCaptor = ArgumentCaptor.captor();
         verify(itemRepository).saveAll(itemsCaptor.capture());
         PatientBillItem item = itemsCaptor.getValue().get(0);
         assertThat(item.getDiscountAmount()).isEqualTo(new BigDecimal("200.0000"));
         assertThat(item.getTaxableAmount()).isEqualTo(new BigDecimal("1800.0000"));
         assertThat(item.getTaxAmount()).isEqualTo(new BigDecimal("90.0000"));
 
-        ArgumentCaptor<List<PatientTaxRecord>> taxesCaptor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<PatientTaxRecord>> taxesCaptor = ArgumentCaptor.captor();
         verify(taxRecordRepository).saveAll(taxesCaptor.capture());
         PatientTaxRecord taxRecord = taxesCaptor.getValue().get(0);
         assertThat(taxRecord.getTaxCode()).isEqualTo("GST");
@@ -245,6 +258,22 @@ class PatientBillServiceTest {
                 UUID.randomUUID(), List.of(chargeId), null, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> service.create(request)).isInstanceOf(ResourceNotFoundException.class);
+        verify(repository, never()).save(any(PatientBill.class));
+    }
+
+    @Test
+    void createRejectsTooManyChargeIds() {
+        stubContext(UUID.randomUUID(), UUID.randomUUID(), "BL-000005");
+        List<UUID> chargeIds = new java.util.ArrayList<>();
+        for (int i = 0; i < PatientBillCreateRequest.MAX_CHARGE_IDS + 1; i++) {
+            chargeIds.add(UUID.randomUUID());
+        }
+        PatientBillCreateRequest request = new PatientBillCreateRequest(
+                UUID.randomUUID(), chargeIds, null, null, null, null, null, null, null);
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class);
+        verify(chargeRepository, never()).findByIdIn(any());
         verify(repository, never()).save(any(PatientBill.class));
     }
 

@@ -1,9 +1,7 @@
 package com.hms.opd.queue;
 
-import com.hms.common.response.ApiResponse;
-import com.hms.common.response.PageResponse;
-import com.hms.common.web.RequestIdFilter;
-import com.hms.opd.OpdVisitResponse;
+
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+import com.hms.common.response.ApiResponse;
+import com.hms.common.response.PageResponse;
+import com.hms.common.web.RequestIdFilter;
+import com.hms.opd.dto.response.OpdVisitResponse;
 @RestController
 @RequestMapping("/api/v1/opd/queue")
 public class OpdQueueController {

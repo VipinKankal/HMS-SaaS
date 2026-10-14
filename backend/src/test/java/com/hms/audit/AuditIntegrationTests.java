@@ -1,8 +1,5 @@
 package com.hms.audit;
 
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.HmsAuthenticationToken;
-import com.hms.testing.PostgresTestDatabase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
@@ -20,6 +17,11 @@ import java.util.Set;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 
+import com.hms.audit.service.AuditQueryService;
+import com.hms.audit.service.AuditService;
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.common.security.HmsAuthenticationToken;
+import com.hms.testing.PostgresTestDatabase;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class AuditIntegrationTests {
@@ -67,7 +69,7 @@ class AuditIntegrationTests {
         authenticate(UUID.randomUUID(), UUID.randomUUID(), user, Set.of("AUDIT_VIEW"));
         service.record(AuditService.AuditEntry.of("TEST", "CREATE", "Test", hidden));
         authenticate(org, branch, user, Set.of("AUDIT_VIEW"));
-        assertThat(queries.list(0, 1000).content()).extracting(AuditLogResponse::entityId).containsExactly(visible);
+        assertThat(queries.list(0, 1000).content()).extracting(value -> value.entityId()).containsExactly(visible);
         assertThat(queries.list(0, 1000).size()).isEqualTo(100);
         authenticate(org, branch, user, Set.of());
         assertThatThrownBy(() -> queries.list(0, 20)).isInstanceOf(com.hms.common.exception.AuthorizationException.class);

@@ -1,10 +1,7 @@
 package com.hms.notification.service;
 
-import com.hms.common.tenant.TenantContext;
-import com.hms.common.tenant.TenantContextHolder;
-import com.hms.notification.Notification;
-import com.hms.notification.NotificationRepository;
 import com.hms.notification.service.NotificationDeliveryService.DeliveryOutcome;
+
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
@@ -12,6 +9,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.hms.common.tenant.TenantContext;
+import com.hms.common.tenant.TenantContextHolder;
+import com.hms.notification.entity.Notification;
+import com.hms.notification.repository.NotificationRepository;
 /**
  * Durable queue drain. Each notification is dispatched with its tenant context bound so that any
  * background work preserves company/organization/branch/user scope (spec 56).

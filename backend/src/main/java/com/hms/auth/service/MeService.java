@@ -1,0 +1,118 @@
+package com.hms.auth.service;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import com.hms.auth.dto.response.AuthBranchSummary;
+import com.hms.auth.dto.response.BranchSelectionResponse;
+import com.hms.auth.dto.response.MeResponse;
+import com.hms.common.exception.AuthorizationException;
+import com.hms.user.entity.User;
+import com.hms.user.repository.UserBranchRepository;
+import com.hms.user.repository.UserRepository;
+/**
+ * Current-user ("me") queries and branch selection.
+ */
+@Service
+public class MeService {
+
+    private static final String STATUS_ACTIVE = "ACTIVE";
+
+    private final UserRepository userRepository;
+    private final UserBranchRepository userBranchRepository;
+    private final AccessContextService accessContextService;
+    private final com.hms.common.security.JwtAccessTokenService tokens;
+    private final com.hms.user.service.UserService credentials;
+    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.audit.service.LoginAuditService audit;
+
+    public MeService(UserRepository userRepository,
+                     UserBranchRepository userBranchRepository,
+                     AccessContextService accessContextService,
+                     com.hms.common.security.JwtAccessTokenService tokens,
+                     com.hms.user.service.UserService credentials,
+                     com.hms.common.security.AuthorizationService authorization,
+                     com.hms.audit.service.LoginAuditService audit) {
+        this.userRepository = userRepository;
+        this.userBranchRepository = userBranchRepository;
+        this.accessContextService = accessContextService;
+        this.tokens = tokens;
+        this.credentials = credentials;
+        this.authorization = authorization;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    public MeResponse me(UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow();
+        AccessContextService.UserAccessContext context = currentContext(user);
+        return new MeResponse(
+                user.getId(),
+                user.getEmail(),
+                user.getFirstName(),
+                user.getMiddleName(),
+                user.getLastName(),
+                user.getPhone(),
+                user.getEmployeeCode(),
+                user.getStatus(),
+                user.getOrganizationId(),
+                context.branchId(),
+                new ArrayList<>(context.roles()),
+                new ArrayList<>(context.permissions()),
+                new ArrayList<>(context.features()));
+    }
+
+    @Transactional(readOnly = true)
+    public Set<String> permissions(UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow();
+        return currentContext(user).permissions();
+    }
+
+    @Transactional(readOnly = true)
+    public Set<String> features(UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow();
+        return currentContext(user).features();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AuthBranchSummary> branches(UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow();
+        return accessContextService.resolve(user).branches().stream()
+                .map(branch -> new AuthBranchSummary(branch.getId(), branch.getName(), branch.getCode()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public BranchSelectionResponse selectBranch(UUID userId, UUID branchId) {
+        boolean allowed = userBranchRepository.existsByUserIdAndBranchIdAndStatus(userId, branchId, STATUS_ACTIVE);
+        if (!allowed) {
+            throw new AuthorizationException("BRANCH_ACCESS_DENIED", "You do not have access to this branch");
+        }
+        User user = userRepository.findById(userId).orElseThrow();
+        var context = accessContextService.resolve(user, branchId);
+        var selected = context.branches().stream()
+                .filter(branch -> branch.getId().equals(branchId))
+                .map(branch -> new AuthBranchSummary(branch.getId(), branch.getName(), branch.getCode()))
+                .findFirst()
+                .orElseThrow(() -> new AuthorizationException("BRANCH_ACCESS_DENIED",
+                        "You do not have access to this branch"));
+        String token = tokens.createAccessToken(new com.hms.common.security.JwtAccessTokenClaims(
+                userId.toString(), userId.toString(), context.companyId().toString(), user.getOrganizationId().toString(),
+                branchId.toString(), new ArrayList<>(context.roles()), new ArrayList<>(context.permissions()),
+                credentials.credentialFor(userId).getTokenVersion()));
+        audit.record(userId, user.getOrganizationId(), user.getEmail(), "BRANCH_SELECTED", true, null);
+        return new BranchSelectionResponse(selected.id(), selected.name(), selected.code(), token, "Bearer",
+                tokens.accessTokenLifetime().getSeconds());
+    }
+
+    private AccessContextService.UserAccessContext currentContext(User user) {
+        UUID branchId = authorization.currentUserOptional().filter(identity -> identity.userId().equals(user.getId()))
+                .map(value -> value.branchId()).orElse(null);
+        return accessContextService.resolve(user, branchId);
+    }
+}

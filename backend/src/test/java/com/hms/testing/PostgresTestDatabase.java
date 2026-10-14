@@ -3,9 +3,10 @@ package com.hms.testing;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 /** Uses an explicitly supplied disposable PostgreSQL database or a Testcontainer. */
-public final class PostgresTestDatabase {
+public final class PostgresTestDatabase implements AutoCloseable {
     private static PostgreSQLContainer container;
     private PostgresTestDatabase() { }
 
@@ -25,8 +26,10 @@ public final class PostgresTestDatabase {
             registry.add("spring.datasource.password", () -> System.getProperty("hms.test.jdbc-password", ""));
         } else {
             if (container == null) {
-                container = new PostgreSQLContainer("postgres:14-alpine")
-                        .withDatabaseName("hms_test").withUsername("hms_test").withPassword("hms_test");
+                container = new PostgreSQLContainer(DockerImageName.parse("postgres:14-alpine"));
+                container = container.withDatabaseName("hms_test");
+                container = container.withUsername("hms_test");
+                container = container.withPassword("hms_test");
                 container.start();
             }
             registry.add("spring.datasource.url", container::getJdbcUrl);
@@ -34,5 +37,17 @@ public final class PostgresTestDatabase {
             registry.add("spring.datasource.password", container::getPassword);
         }
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+    }
+
+    public static synchronized void closeAll() {
+        if (container != null) {
+            container.stop();
+            container = null;
+        }
+    }
+
+    @Override
+    public void close() {
+        closeAll();
     }
 }

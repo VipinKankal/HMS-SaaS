@@ -1,7 +1,5 @@
 package com.hms.company;
 
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,12 +19,25 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.company.dto.request.CompanyRequest;
+import com.hms.company.dto.request.CompanyStatusRequest;
+import com.hms.company.dto.response.CompanyResponse;
+import com.hms.company.entity.Company;
+import com.hms.company.repository.CompanyRepository;
+import com.hms.company.service.CompanyService;
 @ExtendWith(MockitoExtension.class)
 class CompanyServiceTest {
     @Mock private com.hms.common.security.PlatformAccessService access;
 
     @Mock
     private CompanyRepository repository;
+
+    @Mock
+    private AuditService auditService;
 
     @InjectMocks
     private CompanyService service;
@@ -94,6 +105,34 @@ class CompanyServiceTest {
         service.list("  ", 0, 20);
 
         verify(repository).findAll(any(Pageable.class));
+    }
+
+    @Test
+    void changeStatusNormalizesStatusAndRecordsAudit() throws Exception {
+        UUID id = UUID.randomUUID();
+        Company entity = new Company();
+        setField(entity, "id", id);
+        entity.setStatus("ACTIVE");
+        when(repository.findById(id)).thenReturn(Optional.of(entity));
+        when(repository.save(any(Company.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CompanyResponse response = service.changeStatus(id, new CompanyStatusRequest("inactive"));
+
+        assertThat(response.status()).isEqualTo("INACTIVE");
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void changeStatusRejectsUnsupportedStatus() throws Exception {
+        UUID id = UUID.randomUUID();
+        Company entity = new Company();
+        setField(entity, "id", id);
+        when(repository.findById(id)).thenReturn(Optional.of(entity));
+
+        assertThatThrownBy(() -> service.changeStatus(id, new CompanyStatusRequest("ARCHIVED")))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(exception -> assertThat(((BusinessValidationException) exception).getCode())
+                        .isEqualTo("COMPANY_STATUS_INVALID"));
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {

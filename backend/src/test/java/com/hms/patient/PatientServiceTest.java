@@ -1,10 +1,5 @@
 package com.hms.patient;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.NumberingService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -24,6 +19,14 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.opd.service.NumberingService;
+import com.hms.patient.entity.Patient;
+import com.hms.patient.repository.PatientRepository;
+import com.hms.patient.service.PatientService;
 @ExtendWith(MockitoExtension.class)
 class PatientServiceTest {
 
@@ -83,12 +86,12 @@ class PatientServiceTest {
     void listScopesToOrganizationWithFilters() {
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
-        when(repository.search(eq(organizationId), eq("john"), any(), eq("ACTIVE"), any(), any(),
+        when(repository.searchWithContactsAndIdentifiers(eq(organizationId), eq("john"), any(), eq("ACTIVE"), any(), any(),
                 any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
         service.list("john", null, "ACTIVE", null, null, 0, 20);
 
-        verify(repository).search(eq(organizationId), eq("john"), any(), eq("ACTIVE"), any(), any(),
+        verify(repository).searchWithContactsAndIdentifiers(eq(organizationId), eq("john"), any(), eq("ACTIVE"), any(), any(),
                 any(Pageable.class));
     }
 

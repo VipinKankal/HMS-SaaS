@@ -1,7 +1,5 @@
 package com.hms.subscription;
 
-import com.hms.common.security.*;
-import com.hms.common.exception.AuthorizationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -10,9 +8,13 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.hms.common.exception.AuthorizationException;
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.common.security.AuthorizationService;
+import com.hms.common.security.PlatformAccessService;
 class PlatformSecurityTest {
     final UUID company=UUID.randomUUID();
-    final PlatformAccessService access=new PlatformAccessService(new AuthorizationService(),mock(com.hms.organization.OrganizationRepository.class),mock(com.hms.branch.BranchRepository.class));
+    final PlatformAccessService access=new PlatformAccessService(new AuthorizationService(),mock(com.hms.organization.repository.OrganizationRepository.class),mock(com.hms.branch.repository.BranchRepository.class));
     void authenticate(String role) {
         var user=new AuthenticatedUser(UUID.randomUUID(),company,UUID.randomUUID(),UUID.randomUUID(),Set.of(role),Set.of(),0L);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user,null,List.of()));

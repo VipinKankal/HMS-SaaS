@@ -1,0 +1,208 @@
+package com.hms.user.service;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.Locale;
+import java.util.UUID;
+
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.exception.UnauthorizedException;
+import com.hms.common.security.PasswordPolicy;
+import com.hms.user.entity.User;
+import com.hms.user.entity.UserCredential;
+import com.hms.user.repository.UserCredentialRepository;
+import com.hms.user.repository.UserRepository;
+/**
+ * Internal user lifecycle: creation, credentials and password changes.
+ */
+@Service
+public class UserService {
+
+    private static final int MAX_FAILED_ATTEMPTS = 5;
+    private static final java.time.Duration LOCK_DURATION = java.time.Duration.ofMinutes(15);
+
+    private final UserRepository userRepository;
+    private final UserCredentialRepository credentialRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final PasswordPolicy passwordPolicy;
+
+    public UserService(UserRepository userRepository,
+                       UserCredentialRepository credentialRepository,
+                       PasswordEncoder passwordEncoder,
+                       PasswordPolicy passwordPolicy) {
+        this.userRepository = userRepository;
+        this.credentialRepository = credentialRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.passwordPolicy = passwordPolicy;
+    }
+
+    @Transactional
+    public User createUser(UUID organizationId,
+                           String firstName,
+                           String middleName,
+                           String lastName,
+                           String email,
+                           String phone,
+                           String employeeCode,
+                           String status,
+                           String rawPassword,
+                           boolean mustChangePassword) {
+        passwordPolicy.validate(rawPassword);
+        String normalizedEmail = normalizeEmail(email);
+        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organizationId)) {
+            throw new ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists");
+        }
+        Instant now = Instant.now();
+        User user = new User();
+        user.setOrganizationId(organizationId);
+        user.setFirstName(firstName);
+        user.setMiddleName(middleName);
+        user.setLastName(lastName);
+        user.setEmail(normalizedEmail);
+        user.setPhone(phone);
+        user.setEmployeeCode(employeeCode);
+        user.setStatus(status == null ? "ACTIVE" : status);
+        user.setCreatedAt(now);
+        user.setUpdatedAt(now);
+        User saved = userRepository.save(user);
+        saveNewCredential(saved.getId(), rawPassword, mustChangePassword);
+        return saved;
+    }
+
+    @Transactional
+    public void setPassword(UUID userId, String rawPassword, boolean mustChangePassword) {
+        passwordPolicy.validate(rawPassword);
+        UserCredential credential = credentialRepository.findByUserIdForUpdate(userId).orElse(null);
+        Instant now = Instant.now();
+        if (credential == null) {
+            saveNewCredential(userId, rawPassword, mustChangePassword);
+            return;
+        }
+        credential.setPasswordHash(passwordEncoder.encode(rawPassword));
+        credential.setTokenVersion(credential.getTokenVersion() + 1);
+        credential.setPasswordChangedAt(now);
+        credential.setUpdatedAt(now);
+        credential.setMustChangePassword(mustChangePassword);
+        credential.setFailedAttempts(0);
+        credential.setLockedUntil(null);
+        credentialRepository.save(credential);
+    }
+
+    @Transactional
+    public void changePassword(User user, String currentPassword, String newPassword) {
+        passwordPolicy.validate(newPassword);
+        UserCredential credential = credentialRepository.findByUserIdForUpdate(user.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("USER_CREDENTIAL_NOT_FOUND",
+                        "No credentials exist for this user"));
+        if (!passwordEncoder.matches(currentPassword, credential.getPasswordHash())) {
+            throw new UnauthorizedException("AUTH_INVALID_CREDENTIALS", "Current password is incorrect");
+        }
+        if (currentPassword.equals(newPassword)) {
+            throw new BusinessValidationException("PASSWORD_UNCHANGED",
+                    "New password must differ from the current password");
+        }
+        Instant now = Instant.now();
+        credential.setPasswordHash(passwordEncoder.encode(newPassword));
+        credential.setTokenVersion(credential.getTokenVersion() + 1);
+        credential.setPasswordChangedAt(now);
+        credential.setUpdatedAt(now);
+        credential.setMustChangePassword(false);
+        credentialRepository.save(credential);
+    }
+
+    @Transactional
+    public void registerSuccessfulLogin(User user) {
+        Instant now = Instant.now();
+        user.setLastLoginAt(now);
+        user.setUpdatedAt(now);
+        userRepository.save(user);
+        credentialRepository.findByUserId(user.getId()).ifPresent(credential -> {
+            credential.setFailedAttempts(0);
+            credential.setLockedUntil(null);
+            credential.setUpdatedAt(now);
+            credentialRepository.save(credential);
+        });
+    }
+
+    @Transactional
+    public boolean registerFailedLogin(UserCredential credential) {
+        credential = credentialRepository.findByUserIdForUpdate(credential.getUserId())
+                .orElseThrow(() -> new UnauthorizedException("AUTH_INVALID_CREDENTIALS", "Invalid email or password"));
+        if (credential.getLockedUntil() != null && credential.getLockedUntil().isAfter(Instant.now())) return true;
+        int attempts = credential.getFailedAttempts() == null ? 0 : credential.getFailedAttempts();
+        attempts += 1;
+        Instant now = Instant.now();
+        credential.setFailedAttempts(attempts);
+        credential.setUpdatedAt(now);
+        boolean locked = attempts >= MAX_FAILED_ATTEMPTS;
+        if (locked) {
+            credential.setLockedUntil(now.plus(LOCK_DURATION));
+            credential.setFailedAttempts(0);
+        }
+        credentialRepository.save(credential);
+        return locked;
+    }
+
+    @Transactional(readOnly = true)
+    public User require(UUID userId) {
+        return userRepository.findById(userId).orElseThrow(() ->
+                new ResourceNotFoundException("USER_NOT_FOUND", "User not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public UserCredential credentialFor(UUID userId) {
+        return credentialRepository.findByUserId(userId).orElseThrow(() ->
+                new UnauthorizedException("AUTH_INVALID_CREDENTIALS", "Invalid email or password"));
+    }
+
+    @Transactional
+    public UserCredential credentialForUpdate(UUID userId) {
+        return credentialRepository.findByUserIdForUpdate(userId).orElseThrow(() ->
+                new UnauthorizedException("AUTH_INVALID_CREDENTIALS", "Invalid email or password"));
+    }
+
+    @Transactional
+    public void revokeAccessTokens(UUID userId) {        UserCredential credential = credentialRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new UnauthorizedException("AUTH_INVALID_CREDENTIALS", "Account access is unavailable"));
+        credential.setTokenVersion(credential.getTokenVersion() + 1);
+        credential.setUpdatedAt(Instant.now());
+        credentialRepository.save(credential);
+    }
+
+    public PasswordEncoder passwordEncoder() {
+        return passwordEncoder;
+    }
+
+    @Transactional
+    public void unlockAccount(UUID userId) {
+        UserCredential credential = credentialRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("USER_CREDENTIAL_NOT_FOUND",
+                        "No credentials exist for this user"));
+        credential.setFailedAttempts(0);
+        credential.setLockedUntil(null);
+        credential.setUpdatedAt(Instant.now());
+        credentialRepository.save(credential);
+    }
+
+    private void saveNewCredential(UUID userId, String rawPassword, boolean mustChangePassword) {
+        Instant now = Instant.now();
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setPasswordHash(passwordEncoder.encode(rawPassword));
+        credential.setFailedAttempts(0);
+        credential.setPasswordChangedAt(now);
+        credential.setMustChangePassword(mustChangePassword);
+        credential.setCreatedAt(now);
+        credential.setUpdatedAt(now);
+        credentialRepository.save(credential);
+    }
+
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
+}

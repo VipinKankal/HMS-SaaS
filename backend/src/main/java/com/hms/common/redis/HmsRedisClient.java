@@ -4,7 +4,6 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -88,19 +87,23 @@ public final class HmsRedisClient implements AutoCloseable {
     }
 
     private synchronized String execute(String... command) {
-        IOException failure = null;
+        IOException lastFailure = null;
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
                 ensureConnected();
                 writeCommand(command);
                 return readReply();
             } catch (IOException exception) {
-                failure = exception;
+                lastFailure = exception;
                 closeQuietly();
             }
         }
+        if (lastFailure == null) {
+            throw new RedisConnectionException(
+                    "Redis unavailable at " + host + ":" + port + " (" + command[0] + ")");
+        }
         throw new RedisConnectionException(
-                "Redis unavailable at " + host + ":" + port + " (" + command[0] + "): " + failure.getMessage(), failure);
+                "Redis unavailable at " + host + ":" + port + " (" + command[0] + "): " + lastFailure.getMessage(), lastFailure);
     }
 
     private void ensureConnected() throws IOException {

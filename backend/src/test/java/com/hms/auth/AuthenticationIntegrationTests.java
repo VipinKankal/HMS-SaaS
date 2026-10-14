@@ -1,11 +1,10 @@
 package com.hms.auth;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hms.common.exception.UnauthorizedException;
-import com.hms.common.security.JwtAccessTokenClaims;
-import com.hms.common.security.JwtAccessTokenService;
 import com.hms.testing.PostgresTestDatabase;
+
+
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +15,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +30,14 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.hms.auth.dto.request.LoginRequest;
+import com.hms.auth.dto.request.LogoutRequest;
+import com.hms.auth.dto.request.RefreshRequest;
+import com.hms.auth.dto.response.AuthResponse;
+import com.hms.auth.service.AuthService;
+import com.hms.common.exception.UnauthorizedException;
+import com.hms.common.security.JwtAccessTokenClaims;
+import com.hms.common.security.JwtAccessTokenService;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @AutoConfigureMockMvc
 @EnabledIf("databaseAvailable")
@@ -162,7 +172,7 @@ class AuthenticationIntegrationTests {
         Fixture f = fixture();
         String token = auth.login(new LoginRequest(f.email(), PASSWORD)).accessToken();
         mvc.perform(get("/api/v1/lab-orders").header("Authorization", "Bearer " + token))
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("error.code").value("FEATURE_NOT_ENABLED"));
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("error.code").value("FEATURE_NOT_ENABLED"));
         UUID plan = UUID.randomUUID(), feature = UUID.randomUUID(), subscription = UUID.randomUUID();
         jdbc.update("INSERT INTO plans (id,company_id,name,code,billing_cycle,price,currency_code,trial_days,status,created_at,updated_at) VALUES (?, ?, 'Test plan', ?, 'MONTHLY', 100, 'INR', 7, 'ACTIVE',now(),now())", plan, f.company(), plan.toString());
         jdbc.update("INSERT INTO features (id,code,name,status,created_at,updated_at) VALUES (?, 'LAB_ENABLED','Laboratory','ACTIVE',now(),now()) ON CONFLICT (code) DO NOTHING", feature);
@@ -173,7 +183,20 @@ class AuthenticationIntegrationTests {
                 .andExpect(status().isOk());
         jdbc.update("UPDATE subscriptions SET current_period_end = now() - interval '1 second' WHERE id = ?", subscription);
         mvc.perform(get("/api/v1/lab-orders").header("Authorization", "Bearer " + token))
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("error.code").value("FEATURE_NOT_ENABLED"));
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("error.code").value("FEATURE_NOT_ENABLED"));
+    }
+
+    @Test void mfaEndpointsFailClosedWhenFeatureDisabled() throws Exception {
+        Fixture f = fixture();
+        String token = auth.login(new LoginRequest(f.email(), PASSWORD)).accessToken();
+        mvc.perform(post("/api/v1/auth/mfa/setup").header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("error.code").value("MFA_DISABLED"));
+        mvc.perform(post("/api/v1/auth/mfa/enable").header("Authorization", "Bearer " + token)
+                        .contentType("application/json").content(mapper.writeValueAsString(Map.of("code", "123456"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("error.code").value("MFA_DISABLED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM user_mfa", Integer.class)).isZero();
     }
 
     private Fixture fixture() {
@@ -208,6 +231,85 @@ class AuthenticationIntegrationTests {
                 .andExpect(jsonPath("data.permissions").isEmpty());
         mvc.perform(post("/api/v1/me/branches/{id}/select", UUID.randomUUID()).header("Authorization", "Bearer " + selected))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test void passwordResetFlowReplacesPasswordRevokesSessionsAndRendersTemplate() throws Exception {
+        Fixture f = fixture();
+        AuthResponse response = auth.login(new LoginRequest(f.email(), PASSWORD));
+        mvc.perform(post("/api/v1/auth/forgot-password").contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("email", f.email()))))
+                .andExpect(status().isOk());
+        String tokenHash = jdbc.queryForObject(
+                "SELECT token_hash FROM password_reset_tokens WHERE user_id = ?", String.class, f.user());
+        assertThat(tokenHash).hasSize(64);
+        String body = jdbc.queryForObject(
+                "SELECT body FROM notifications WHERE event_type = 'PASSWORD_RESET_REQUEST' ORDER BY created_at DESC LIMIT 1",
+                String.class);
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("token=([A-Za-z0-9_-]+)").matcher(body);
+        assertThat(matcher.find()).isTrue();
+        String raw = matcher.group(1);
+        assertThat(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(raw.getBytes(StandardCharsets.UTF_8)))).isEqualTo(tokenHash);
+        mvc.perform(post("/api/v1/auth/reset-password").contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("token", raw, "newPassword", "New-regression-password-42"))))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + response.accessToken()))
+                .andExpect(status().isUnauthorized());
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(response.refreshToken())))
+                .isInstanceOf(UnauthorizedException.class);
+        assertThat(jdbc.queryForObject(
+                "SELECT consumed_at IS NOT NULL FROM password_reset_tokens WHERE user_id = ?", Boolean.class, f.user()))
+                .isTrue();
+        assertThat(auth.login(new LoginRequest(f.email(), "New-regression-password-42")).accessToken()).isNotBlank();
+        assertThatThrownBy(() -> auth.login(new LoginRequest(f.email(), PASSWORD)))
+                .isInstanceOf(UnauthorizedException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM login_audit_logs WHERE user_id = ? AND event_type = 'PASSWORD_RESET' AND success = true",
+                Integer.class, f.user())).isEqualTo(1);
+    }
+
+    @Test void forgotPasswordNeverEnumeratesAccountsOrCreatesTokensForUnknownEmail() throws Exception {
+        String email = "nobody-" + UUID.randomUUID() + "@example.test";
+        Integer tokensBefore = jdbc.queryForObject("SELECT count(*) FROM password_reset_tokens", Integer.class);
+        mvc.perform(post("/api/v1/auth/forgot-password").contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("email", email))))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM password_reset_tokens", Integer.class))
+                .isEqualTo(tokensBefore);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM login_audit_logs WHERE event_type = 'PASSWORD_RESET_REQUEST'"
+                + " AND success = false AND failure_reason = 'ACCOUNT_NOT_FOUND'", Integer.class)).isEqualTo(1);
+    }
+
+    @Test void activeSessionsCanBeListedAndRevokedIndividually() throws Exception {
+        Fixture f = fixture();
+        AuthResponse response = auth.login(new LoginRequest(f.email(), PASSWORD));
+        var listing = mvc.perform(get("/api/v1/auth/sessions")
+                        .header("Authorization", "Bearer " + response.accessToken()))
+                .andExpect(status().isOk()).andExpect(jsonPath("data.length()").value(1)).andReturn();
+        UUID sessionId = UUID.fromString(mapper.readTree(listing.getResponse().getContentAsString())
+                .path("data").get(0).path("id").asText());
+        mvc.perform(delete("/api/v1/auth/sessions/{id}", sessionId)
+                        .header("Authorization", "Bearer " + response.accessToken()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/auth/sessions").header("Authorization", "Bearer " + response.accessToken()))
+                .andExpect(status().isOk()).andExpect(jsonPath("data").isEmpty());
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(response.refreshToken())))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test void logoutAllRevokesEverySessionAndAllAccessTokens() throws Exception {
+        Fixture f = fixture();
+        AuthResponse first = auth.login(new LoginRequest(f.email(), PASSWORD));
+        AuthResponse second = auth.login(new LoginRequest(f.email(), PASSWORD));
+        mvc.perform(post("/api/v1/auth/logout-all").header("Authorization", "Bearer " + first.accessToken()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + first.accessToken()))
+                .andExpect(status().isUnauthorized());
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(first.refreshToken())))
+                .isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(second.refreshToken())))
+                .isInstanceOf(UnauthorizedException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ? AND revoked_at IS NULL",
+                Integer.class, f.user())).isZero();
     }
 
     private record Fixture(UUID company, UUID organization, UUID branch, UUID user, UUID role, String email) { }

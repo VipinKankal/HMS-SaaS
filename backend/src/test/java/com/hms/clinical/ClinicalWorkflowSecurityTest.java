@@ -1,16 +1,29 @@
 package com.hms.clinical;
 
-import com.hms.common.exception.InvalidStateTransitionException;
-import com.hms.common.exception.AuthorizationException;
-import com.hms.opd.OpdVisit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
 import java.time.Instant;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 
+import com.hms.clinical.dto.request.ConsultationRequest;
+import com.hms.clinical.dto.request.DiagnosisRequest;
+import com.hms.clinical.entity.Consultation;
+import com.hms.clinical.entity.DiagnosisMaster;
+import com.hms.clinical.entity.Prescription;
+import com.hms.clinical.repository.ConsultationRepository;
+import com.hms.clinical.repository.DiagnosisMasterRepository;
+import com.hms.clinical.repository.DiagnosisRepository;
+import com.hms.clinical.repository.PrescriptionItemRepository;
+import com.hms.clinical.repository.PrescriptionRepository;
+import com.hms.clinical.service.ClinicalAccessService;
+import com.hms.clinical.service.ConsultationService;
+import com.hms.clinical.service.DiagnosisService;
+import com.hms.clinical.service.PrescriptionService;
+import com.hms.common.exception.AuthorizationException;
+import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.opd.entity.OpdVisit;
 class ClinicalWorkflowSecurityTest {
     final ConsultationRepository consultations = mock(ConsultationRepository.class);
     final ClinicalAccessService access = mock(ClinicalAccessService.class);
@@ -57,7 +70,7 @@ class ClinicalWorkflowSecurityTest {
         Prescription prescription = new Prescription(); prescription.setId(id); prescription.setOpdVisitId(visitId); prescription.setStatus("COMPLETED");
         when(repository.findForUpdate(id)).thenReturn(Optional.of(prescription));
         doThrow(new InvalidStateTransitionException("immutable")).when(access).requireDraft("COMPLETED");
-        var prescriptions = new PrescriptionService(repository, items, access, mock(com.hms.opd.NumberingService.class));
+        var prescriptions = new PrescriptionService(repository, items, access, mock(com.hms.opd.service.NumberingService.class));
         assertThatThrownBy(() -> prescriptions.activate(id)).isInstanceOf(InvalidStateTransitionException.class);
         verify(repository, never()).save(any());
     }

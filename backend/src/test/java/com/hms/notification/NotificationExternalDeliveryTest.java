@@ -1,10 +1,17 @@
 package com.hms.notification;
 
-import com.hms.notification.provider.LoggingNotificationProvider;
-import com.hms.notification.provider.HttpNotificationProvider;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 import static org.assertj.core.api.Assertions.*;
 
+import java.net.http.HttpClient;
+import java.util.Map;
+
+import com.hms.notification.dto.request.NotificationPayload;
+import com.hms.notification.provider.HttpNotificationProvider;
+import com.hms.notification.provider.LoggingNotificationProvider;
 class NotificationExternalDeliveryTest {
     @Test void unconfiguredExternalChannelsNeverReportSuccessfulDelivery() {
         var provider = new LoggingNotificationProvider();
@@ -19,5 +26,21 @@ class NotificationExternalDeliveryTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new HttpNotificationProvider("https://example.test/send", ""))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void gatewayReleasesHttpClientWhenApplicationContextCloses() {
+        HttpClient httpClient;
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.getEnvironment().getPropertySources().addFirst(new MapPropertySource(
+                    "gatewayTest", Map.of("hms.notification.gateway.enabled", true)));
+            context.registerBean(HttpNotificationProvider.class,
+                    () -> new HttpNotificationProvider("https://example.test/send", "secret"));
+            context.refresh();
+            var provider = context.getBean(HttpNotificationProvider.class);
+            httpClient = (HttpClient) ReflectionTestUtils.getField(provider, "httpClient");
+            assertThat(httpClient).isNotNull();
+            assertThat(httpClient.isTerminated()).isFalse();
+        }
+        assertThat(httpClient.isTerminated()).isTrue();
     }
 }

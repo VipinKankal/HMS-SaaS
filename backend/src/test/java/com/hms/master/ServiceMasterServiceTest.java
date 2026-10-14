@@ -1,9 +1,6 @@
 package com.hms.master;
 
-import com.hms.audit.AuditService;
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -24,6 +21,15 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.master.dto.request.ServiceMasterRequest;
+import com.hms.master.dto.response.ServiceMasterResponse;
+import com.hms.master.entity.ServiceMaster;
+import com.hms.master.repository.ServiceMasterRepository;
+import com.hms.master.service.ServiceMasterService;
 @ExtendWith(MockitoExtension.class)
 class ServiceMasterServiceTest {
 

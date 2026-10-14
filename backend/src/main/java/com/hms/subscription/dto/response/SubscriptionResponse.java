@@ -1,0 +1,23 @@
+package com.hms.subscription.dto.response;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+public record SubscriptionResponse(
+        UUID id,
+        UUID organizationId,
+        UUID branchId,
+        UUID planId,
+        String status,
+        Instant startAt,
+        Instant trialEndAt,
+        Instant currentPeriodStart,
+        Instant currentPeriodEnd,
+        Instant cancelledAt,
+        Instant expiredAt,
+        BigDecimal priceSnapshot,
+        String currencyCode,
+        Instant createdAt,
+        Instant updatedAt
+) { }

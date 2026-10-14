@@ -1,9 +1,5 @@
 package com.hms.radiology;
 
-import com.hms.common.exception.GlobalExceptionHandler;
-import com.hms.common.exception.InvalidStateTransitionException;
-import com.hms.common.response.PageResponse;
-import com.hms.common.web.RequestIdFilter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +21,28 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hms.common.exception.GlobalExceptionHandler;
+import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.common.response.PageResponse;
+import com.hms.common.web.RequestIdFilter;
+import com.hms.radiology.controller.RadiologyModalityController;
+import com.hms.radiology.controller.RadiologyOrderController;
+import com.hms.radiology.controller.RadiologyProcedureCategoryController;
+import com.hms.radiology.controller.RadiologyProcedureController;
+import com.hms.radiology.controller.RadiologyReportController;
+import com.hms.radiology.controller.RadiologyStudyController;
+import com.hms.radiology.dto.request.RadiologyOrderRequest;
+import com.hms.radiology.dto.request.RadiologyProcedureRequest;
+import com.hms.radiology.dto.request.RadiologyReportRequest;
+import com.hms.radiology.dto.response.RadiologyOrderResponse;
+import com.hms.radiology.dto.response.RadiologyReportResponse;
+import com.hms.radiology.dto.response.RadiologyStudyResponse;
+import com.hms.radiology.service.RadiologyModalityService;
+import com.hms.radiology.service.RadiologyOrderService;
+import com.hms.radiology.service.RadiologyProcedureCategoryService;
+import com.hms.radiology.service.RadiologyProcedureService;
+import com.hms.radiology.service.RadiologyReportService;
+import com.hms.radiology.service.RadiologyStudyService;
 @ExtendWith(MockitoExtension.class)
 class RadiologyControllerWebTest {
 
@@ -136,8 +154,8 @@ class RadiologyControllerWebTest {
         UUID studyId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
         when(studyService.schedule(any(UUID.class), any(RadiologyScheduleRequest.class)))
-                .thenReturn(new RadiologyStudyResponse(studyId, orderId, UUID.randomUUID(), null,
-                        "SCHEDULED", null, null, Instant.now(), Instant.now()));
+                .thenReturn(new RadiologyStudyResponse(studyId, orderId, UUID.randomUUID(),
+                        null, null, null, "RAD-000001", null, "SCHEDULED", null, null, Instant.now(), Instant.now()));
 
         mockMvc.perform(post("/api/v1/radiology/orders/{orderId}/schedule", orderId)
                         .contentType("application/json")
@@ -154,7 +172,7 @@ class RadiologyControllerWebTest {
         UUID orderId = UUID.randomUUID();
         when(studyService.start(studyId))
                 .thenReturn(new RadiologyStudyResponse(studyId, orderId, UUID.randomUUID(),
-                        Instant.now(), "IN_PROGRESS", null, null, Instant.now(), Instant.now()));
+                        null, null, null, null, Instant.now(), "IN_PROGRESS", null, null, Instant.now(), Instant.now()));
 
         mockMvc.perform(post("/api/v1/radiology/studies/{studyId}/start", studyId))
                 .andExpect(status().isOk())

@@ -1,6 +1,5 @@
 package com.hms.document;
 
-import com.hms.common.exception.UnauthorizedException;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -8,6 +7,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.hms.common.exception.UnauthorizedException;
+import com.hms.document.config.DocumentProperties;
+import com.hms.document.service.DocumentAccessTokenService;
 class DocumentAccessTokenServiceTest {
 
     private DocumentAccessTokenService service(long ttlSeconds) {

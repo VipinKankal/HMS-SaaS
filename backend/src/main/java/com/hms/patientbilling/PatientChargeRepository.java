@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.UUID;
 
+import com.hms.patientbilling.entity.PatientCharge;
 public interface PatientChargeRepository extends JpaRepository<PatientCharge, UUID> {
 
     @Query("""

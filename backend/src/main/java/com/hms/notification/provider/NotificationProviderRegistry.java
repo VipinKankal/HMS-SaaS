@@ -1,11 +1,11 @@
 package com.hms.notification.provider;
 
-import com.hms.common.exception.ExternalServiceException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Locale;
 
+import com.hms.common.exception.ExternalServiceException;
 /**
  * Resolves the configured provider for a channel. Configured adapters take precedence over the
  * built-in development provider because Spring orders user beans before this fallback.

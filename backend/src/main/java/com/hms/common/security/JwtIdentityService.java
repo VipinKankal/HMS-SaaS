@@ -1,11 +1,5 @@
 package com.hms.common.security;
 
-import com.hms.auth.AccessContextService;
-import com.hms.common.exception.UnauthorizedException;
-import com.hms.user.User;
-import com.hms.user.UserCredential;
-import com.hms.user.UserCredentialRepository;
-import com.hms.user.UserRepository;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.stereotype.Service;
@@ -14,6 +8,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.hms.auth.service.AccessContextService;
+import com.hms.common.exception.UnauthorizedException;
+import com.hms.user.entity.User;
+import com.hms.user.entity.UserCredential;
+import com.hms.user.repository.UserCredentialRepository;
+import com.hms.user.repository.UserRepository;
 /** Revalidates current database authority on every authenticated staff request. */
 @Service
 public class JwtIdentityService {

@@ -1,7 +1,5 @@
 package com.hms.master;
 
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.response.PageResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -21,6 +19,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.response.PageResponse;
+import com.hms.master.dto.request.GenderMasterRequest;
+import com.hms.master.dto.response.GenderMasterResponse;
+import com.hms.master.entity.GenderMaster;
+import com.hms.master.repository.GenderMasterRepository;
+import com.hms.master.service.GenderMasterService;
 @ExtendWith(MockitoExtension.class)
 class GenderMasterServiceTest {
     @Mock private com.hms.common.security.AuthorizationService authorization;

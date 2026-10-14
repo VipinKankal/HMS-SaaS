@@ -1,7 +1,6 @@
 package com.hms.common.ratelimit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hms.common.response.ApiErrorResponseWriter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hms.common.response.ApiErrorResponseWriter;
 class RateLimitInterceptorTest {
 
     private static final int AUTH_LIMIT = 20;

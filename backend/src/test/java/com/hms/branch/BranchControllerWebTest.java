@@ -1,9 +1,6 @@
 package com.hms.branch;
 
-import com.hms.common.exception.GlobalExceptionHandler;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.response.PageResponse;
-import com.hms.common.web.RequestIdFilter;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,12 +14,23 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hms.branch.controller.BranchController;
+import com.hms.branch.dto.request.BranchRequest;
+import com.hms.branch.dto.request.BranchStatusRequest;
+import com.hms.branch.dto.response.BranchResponse;
+import com.hms.branch.service.BranchService;
+import com.hms.common.exception.GlobalExceptionHandler;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.response.PageResponse;
+import com.hms.common.web.RequestIdFilter;
 @ExtendWith(MockitoExtension.class)
 class BranchControllerWebTest {
 
@@ -80,5 +88,31 @@ class BranchControllerWebTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("BRANCH_NOT_FOUND"));
+    }
+
+    @Test
+    void changeStatusReturnsUpdatedEnvelope() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        when(service.changeStatus(eq(id), any(BranchStatusRequest.class)))
+                .thenReturn(new BranchResponse(id, organizationId, "Main Branch", "MAIN", null, null,
+                        null, null, null, null, null, null, null, "UTC", "INACTIVE", null, null));
+
+        mockMvc.perform(patch("/api/v1/branches/{id}/status", id)
+                        .contentType("application/json")
+                        .content("{\"status\":\"inactive\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(id.toString()))
+                .andExpect(jsonPath("$.data.status").value("INACTIVE"));
+    }
+
+    @Test
+    void changeStatusWithBlankStatusReturnsValidationError() throws Exception {
+        mockMvc.perform(patch("/api/v1/branches/{id}/status", UUID.randomUUID())
+                        .contentType("application/json")
+                        .content("{\"status\":\"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }
 }

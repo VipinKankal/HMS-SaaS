@@ -1,14 +1,5 @@
 package com.hms.user;
 
-import com.hms.audit.AuditService;
-import com.hms.branch.BranchRepository;
-import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.master.DepartmentRepository;
-import com.hms.rbac.RoleRepository;
-import com.hms.rbac.UserRoleRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,13 +14,37 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hms.audit.service.AuditService;
+import com.hms.user.dto.request.ResetPasswordRequest;
+import com.hms.branch.repository.BranchRepository;
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.common.security.TenantAdministrationAccessService;
+import com.hms.master.repository.DepartmentRepository;
+import com.hms.rbac.repository.RoleRepository;
+import com.hms.rbac.repository.UserRoleRepository;
+import com.hms.user.dto.request.UserCreateRequest;
+import com.hms.user.dto.request.UserStatusRequest;
+import com.hms.user.dto.request.UserUpdateRequest;
+import com.hms.user.dto.response.UserResponse;
+import com.hms.user.entity.User;
+import com.hms.user.entity.UserBranch;
+import com.hms.user.repository.UserBranchRepository;
+import com.hms.user.repository.UserDepartmentRepository;
+import com.hms.user.repository.UserRepository;
+import com.hms.user.service.UserAdminService;
+import com.hms.user.service.UserService;
 @ExtendWith(MockitoExtension.class)
 class UserAdminServiceTest {
 
@@ -59,6 +74,9 @@ class UserAdminServiceTest {
 
     @Mock
     private AuthorizationService authorizationService;
+
+    @Mock
+    private TenantAdministrationAccessService access;
 
     @Mock
     private AuditService auditService;
@@ -237,5 +255,92 @@ class UserAdminServiceTest {
 
         assertThatThrownBy(() -> service.removeDepartment(userId, departmentId))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void unlockAccountClearsLockAndAudits() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(UUID.randomUUID());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.unlockAccount(userId);
+
+        verify(userService).unlockAccount(userId);
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void unlockAccountRejectsCrossOrganizationUser() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        doThrow(new com.hms.common.exception.AuthorizationException("ORGANIZATION_ACCESS_DENIED", "cross org"))
+                .when(access).requireOrganization(organizationId);
+
+        assertThatThrownBy(() -> service.unlockAccount(userId))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        verify(userService, never()).unlockAccount(any());
+    }
+
+    @Test
+    void getRejectsMissingUserViewPermission() {
+        UUID userId = UUID.randomUUID();
+        doThrow(new com.hms.common.exception.AuthorizationException("ACCESS_DENIED", "Missing USER_VIEW"))
+                .when(access).permission("USER_VIEW");
+
+        assertThatThrownBy(() -> service.get(userId))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        verify(userRepository, never()).findById(any(UUID.class));
+    }
+
+    @Test
+    void getRejectsUserFromAnotherOrganization() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        doThrow(new com.hms.common.exception.AuthorizationException("ORGANIZATION_ACCESS_DENIED", "cross org"))
+                .when(access).requireOrganization(organizationId);
+
+        assertThatThrownBy(() -> service.get(userId))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+    }
+
+    @Test
+    void resetPasswordRejectsCrossOrganizationUser() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        doThrow(new com.hms.common.exception.AuthorizationException("ORGANIZATION_ACCESS_DENIED", "cross org"))
+                .when(access).requireOrganization(organizationId);
+
+        assertThatThrownBy(() -> service.resetPassword(userId, new ResetPasswordRequest("brandNew123", true)))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        verify(userService, never()).setPassword(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void changeStatusToInactiveRequiresUserDisablePermission() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(UUID.randomUUID());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        doThrow(new com.hms.common.exception.AuthorizationException("ACCESS_DENIED", "Missing USER_DISABLE"))
+                .when(access).permission("USER_DISABLE");
+
+        assertThatThrownBy(() -> service.changeStatus(userId, new UserStatusRequest("INACTIVE")))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        verify(userRepository, never()).save(any(User.class));
     }
 }

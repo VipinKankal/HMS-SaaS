@@ -1,7 +1,6 @@
 package com.hms.common.tenant;
 
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.HmsAuthenticationToken;
+
 import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +13,8 @@ import java.util.Set;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.common.security.HmsAuthenticationToken;
 class TenantContextFilterTest {
     @AfterEach void cleanup() { SecurityContextHolder.clearContext(); TenantContextHolder.clear(); MDC.clear(); }
 

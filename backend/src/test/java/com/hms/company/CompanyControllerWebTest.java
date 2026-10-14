@@ -1,9 +1,6 @@
 package com.hms.company;
 
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.GlobalExceptionHandler;
-import com.hms.common.response.PageResponse;
-import com.hms.common.web.RequestIdFilter;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,12 +14,23 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.GlobalExceptionHandler;
+import com.hms.common.response.PageResponse;
+import com.hms.common.web.RequestIdFilter;
+import com.hms.company.controller.CompanyController;
+import com.hms.company.dto.request.CompanyRequest;
+import com.hms.company.dto.request.CompanyStatusRequest;
+import com.hms.company.dto.response.CompanyResponse;
+import com.hms.company.service.CompanyService;
 @ExtendWith(MockitoExtension.class)
 class CompanyControllerWebTest {
 
@@ -89,6 +97,31 @@ class CompanyControllerWebTest {
                         .contentType("application/json")
                         .content("{\"name\":\"  \",\"code\":\"ACME\",\"email\":\"a@b.test\","
                                 + "\"timezone\":\"UTC\",\"currencyCode\":\"INR\",\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void changeStatusReturnsUpdatedEnvelope() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(service.changeStatus(eq(id), any(CompanyStatusRequest.class)))
+                .thenReturn(new CompanyResponse(id, "Acme", null, "ACME", "a@b.test", null, null,
+                        null, null, null, null, null, null, "UTC", "INR", "INACTIVE", null, null));
+
+        mockMvc.perform(patch("/api/v1/companies/{id}/status", id)
+                        .contentType("application/json")
+                        .content("{\"status\":\"inactive\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(id.toString()))
+                .andExpect(jsonPath("$.data.status").value("INACTIVE"));
+    }
+
+    @Test
+    void changeStatusWithBlankStatusReturnsValidationError() throws Exception {
+        mockMvc.perform(patch("/api/v1/companies/{id}/status", UUID.randomUUID())
+                        .contentType("application/json")
+                        .content("{\"status\":\"  \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }

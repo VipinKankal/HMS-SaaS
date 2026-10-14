@@ -1,8 +1,5 @@
 package com.hms.rbac;
 
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.AuthorizationService;
-import com.hms.common.exception.AuthorizationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -11,14 +8,29 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.hms.common.exception.AuthorizationException;
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.common.security.AuthorizationService;
+import com.hms.rbac.dto.request.RolePermissionUpdateRequest;
+import com.hms.rbac.dto.request.RoleRequest;
+import com.hms.rbac.dto.request.UserRoleAssignmentRequest;
+import com.hms.rbac.entity.Permission;
+import com.hms.rbac.entity.Role;
+import com.hms.rbac.entity.RolePermission;
+import com.hms.rbac.repository.PermissionRepository;
+import com.hms.rbac.repository.RolePermissionRepository;
+import com.hms.rbac.repository.RoleRepository;
+import com.hms.rbac.repository.UserRoleRepository;
+import com.hms.rbac.service.RoleService;
+import com.hms.rbac.service.UserRoleService;
 class RbacSecurityTest {
     final AuthorizationService auth = new AuthorizationService();
     final RoleRepository roles = mock(RoleRepository.class);
     final PermissionRepository permissions = mock(PermissionRepository.class);
     final RolePermissionRepository links = mock(RolePermissionRepository.class);
     final UserRoleRepository assignments = mock(UserRoleRepository.class);
-    final com.hms.user.UserRepository users = mock(com.hms.user.UserRepository.class);
-    final com.hms.audit.AuditService audit = mock(com.hms.audit.AuditService.class);
+    final com.hms.user.repository.UserRepository users = mock(com.hms.user.repository.UserRepository.class);
+    final com.hms.audit.service.AuditService audit = mock(com.hms.audit.service.AuditService.class);
     final RoleService service = new RoleService(roles, permissions, links, assignments, audit, auth);
     final UUID organization = UUID.randomUUID();
     void authenticate(Set<String> grants) {
@@ -58,7 +70,7 @@ class RbacSecurityTest {
     @Test void assigningExistingRoleCannotGrantPermissionsCallerDoesNotHold() {
         authenticate(Set.of("ROLE_ASSIGN"));
         UUID userId = UUID.randomUUID(), roleId = UUID.randomUUID(), permissionId = UUID.randomUUID();
-        var user = mock(com.hms.user.User.class);
+        var user = mock(com.hms.user.entity.User.class);
         when(user.getOrganizationId()).thenReturn(organization);
         when(users.findById(userId)).thenReturn(Optional.of(user));
         Role role = new Role(); role.setId(roleId); role.setOrganizationId(organization); role.setStatus("ACTIVE");

@@ -13,9 +13,16 @@ import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.dicom.service.PacsService;
 import com.hms.patientbilling.security.PaymentWebhookSignatureVerifier;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "DICOM & PACS")
 @RestController
 @RequestMapping("/api/v1/webhooks/pacs")
 public class PacsWebhookController {
+
+    /** Documentation projection; runtime map parsing remains unchanged. */
+    public record PacsCallback(
+            @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED, allowableValues = {"STUDY_CREATED", "STUDY_UPDATED", "SERIES_CREATED", "SERIES_UPDATED"}) String eventType,
+            @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED, example = "2.25.123456789") String studyInstanceUid,
+            @io.swagger.v3.oas.annotations.media.Schema(description = "Required for series events", example = "2.25.987654321") String seriesInstanceUid) { }
 
     private final PacsService service;
     private final PaymentWebhookSignatureVerifier signatures;
@@ -29,8 +36,11 @@ public class PacsWebhookController {
         this.mapper = mapper;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "process Notification Pacs Webhook", description = "process Notification Pacs Webhook. Service authorization checks include PACS_STUDY_SYNC. Checks may depend on request data and tenant scope. Signed callback: HMAC-SHA256 over timestamp + dot + exact JSON bytes; timestamp must be within 300 seconds.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping
     public ResponseEntity<ApiResponse<Map<String, String>>> processNotification(
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json", schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = PacsCallback.class)))
             @RequestBody byte[] body,
             @org.springframework.web.bind.annotation.RequestHeader(name = "X-Webhook-Timestamp", required = false) String timestamp,
             @org.springframework.web.bind.annotation.RequestHeader(name = "X-Webhook-Signature", required = false) String signature,

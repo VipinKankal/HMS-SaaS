@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -180,7 +181,9 @@ class DoctorIntegrationTests {
     }
 
     private int countSchedules(UUID doctor) {
-        return jdbc.queryForObject("SELECT count(*) FROM doctor_schedules WHERE doctor_id = ?", Integer.class, doctor);
+        return Objects.requireNonNull(
+                jdbc.queryForObject("SELECT count(*) FROM doctor_schedules WHERE doctor_id = ?", Integer.class, doctor),
+                "Schedule count must not be null");
     }
 
     private void authenticate(Fixture fix, Set<String> permissions) {

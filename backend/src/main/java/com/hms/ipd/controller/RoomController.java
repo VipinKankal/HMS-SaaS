@@ -22,6 +22,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.ipd.dto.request.RoomRequest;
 import com.hms.ipd.dto.response.RoomResponse;
 import com.hms.ipd.service.RoomService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Inpatient Care")
 @RestController
 @RequestMapping("/api/v1/rooms")
 public class RoomController {
@@ -32,6 +33,8 @@ public class RoomController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Room", description = "list Room. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RoomResponse>>> list(
             @RequestParam(required = false) UUID wardId,
@@ -43,6 +46,8 @@ public class RoomController {
                 service.list(wardId, status, page, size), "Rooms retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Room", description = "get Room. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<RoomResponse>> get(
             @PathVariable UUID id,
@@ -51,6 +56,8 @@ public class RoomController {
                 service.get(id), "Room retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Room", description = "create Room. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<RoomResponse>> create(
             @Valid @RequestBody RoomRequest request,
@@ -59,6 +66,8 @@ public class RoomController {
                 service.create(request), "Room created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Room", description = "update Room. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<RoomResponse>> update(
             @PathVariable UUID id,

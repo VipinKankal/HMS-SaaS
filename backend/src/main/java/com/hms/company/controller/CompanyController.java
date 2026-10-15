@@ -24,6 +24,7 @@ import com.hms.company.dto.request.CompanyRequest;
 import com.hms.company.dto.request.CompanyStatusRequest;
 import com.hms.company.dto.response.CompanyResponse;
 import com.hms.company.service.CompanyService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Companies")
 @RestController
 @RequestMapping("/api/v1/companies")
 public class CompanyController {
@@ -34,6 +35,8 @@ public class CompanyController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Company", description = "list Company. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<CompanyResponse>>> list(
             @RequestParam(required = false) String status,
@@ -44,6 +47,8 @@ public class CompanyController {
                 service.list(status, page, size), "Companies retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Company", description = "get Company. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<CompanyResponse>> get(
             @PathVariable UUID id,
@@ -52,6 +57,8 @@ public class CompanyController {
                 service.get(id), "Company retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Company", description = "create Company. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<CompanyResponse>> create(
             @Valid @RequestBody CompanyRequest request,
@@ -60,6 +67,8 @@ public class CompanyController {
                 service.create(request), "Company created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Company", description = "update Company. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<CompanyResponse>> update(
             @PathVariable UUID id,
@@ -69,6 +78,8 @@ public class CompanyController {
                 service.update(id, request), "Company updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "change Status Company", description = "change Status Company. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")
     public ResponseEntity<ApiResponse<CompanyResponse>> changeStatus(
             @PathVariable UUID id,

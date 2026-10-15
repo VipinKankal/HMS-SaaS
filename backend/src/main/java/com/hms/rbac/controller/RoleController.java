@@ -25,6 +25,7 @@ import com.hms.rbac.dto.request.RoleRequest;
 import com.hms.rbac.dto.response.RolePermissionsResponse;
 import com.hms.rbac.dto.response.RoleResponse;
 import com.hms.rbac.service.RoleService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Roles & Permissions")
 @RestController
 @RequestMapping("/api/v1/roles")
 public class RoleController {
@@ -35,6 +36,8 @@ public class RoleController {
         this.roleService = roleService;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Role", description = "list Role. Service authorization checks include ROLE_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RoleResponse>>> list(
             @RequestParam(required = false) UUID organizationId,
@@ -46,6 +49,8 @@ public class RoleController {
                 roleService.list(organizationId, status, page, size), "Roles retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Role", description = "get Role. Service authorization checks include ROLE_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{roleId}")
     public ResponseEntity<ApiResponse<RoleResponse>> get(
             @PathVariable UUID roleId,
@@ -54,6 +59,8 @@ public class RoleController {
                 roleService.get(roleId), "Role retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Role", description = "create Role. Service authorization checks include ROLE_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<RoleResponse>> create(
             @Valid @RequestBody RoleRequest request,
@@ -62,6 +69,8 @@ public class RoleController {
                 roleService.create(request), "Role created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Role", description = "update Role. Service authorization checks include ROLE_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{roleId}")
     public ResponseEntity<ApiResponse<RoleResponse>> update(
             @PathVariable UUID roleId,
@@ -71,6 +80,8 @@ public class RoleController {
                 roleService.update(roleId, request), "Role updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "delete Role", description = "delete Role. Service authorization checks include ROLE_REMOVE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{roleId}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @PathVariable UUID roleId,
@@ -79,6 +90,8 @@ public class RoleController {
         return ResponseEntity.ok(ApiResponse.success(null, "Role deleted", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "permissions Role", description = "permissions Role. Service authorization checks include ROLE_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{roleId}/permissions")
     public ResponseEntity<ApiResponse<RolePermissionsResponse>> permissions(
             @PathVariable UUID roleId,
@@ -87,6 +100,8 @@ public class RoleController {
                 roleService.permissions(roleId), "Role permissions retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "replace Permissions Role", description = "replace Permissions Role. Service authorization checks include ROLE_ASSIGN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{roleId}/permissions")
     public ResponseEntity<ApiResponse<RolePermissionsResponse>> replacePermissions(
             @PathVariable UUID roleId,

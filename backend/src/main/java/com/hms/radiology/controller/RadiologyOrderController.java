@@ -23,6 +23,7 @@ import com.hms.radiology.dto.response.RadiologyStudyResponse;
 import com.hms.radiology.RadiologyScheduleRequest;
 import com.hms.radiology.service.RadiologyOrderService;
 import com.hms.radiology.service.RadiologyStudyService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Radiology")
 @RestController
 @RequestMapping("/api/v1/radiology/orders")
 public class RadiologyOrderController {
@@ -35,6 +36,8 @@ public class RadiologyOrderController {
         this.studyService = studyService;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Radiology Order", description = "list Radiology Order. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RadiologyOrderResponse>>> list(
             @RequestParam(required = false) UUID patientId,
@@ -48,6 +51,8 @@ public class RadiologyOrderController {
                 "Radiology orders retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Radiology Order", description = "get Radiology Order. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<RadiologyOrderResponse>> get(
             @PathVariable UUID id,
@@ -56,6 +61,8 @@ public class RadiologyOrderController {
                 service.get(id), "Radiology order retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Radiology Order", description = "create Radiology Order. Service authorization checks include RADIOLOGY_ORDER_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<RadiologyOrderResponse>> create(
             @Valid @RequestBody RadiologyOrderRequest request,
@@ -64,6 +71,8 @@ public class RadiologyOrderController {
                 service.create(request), "Radiology order created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "schedule Radiology Order", description = "schedule Radiology Order. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{orderId}/schedule")
     public ResponseEntity<ApiResponse<RadiologyStudyResponse>> schedule(
             @PathVariable UUID orderId,

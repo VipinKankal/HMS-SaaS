@@ -17,6 +17,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.radiology.dto.request.RadiologyReportRequest;
 import com.hms.radiology.dto.response.RadiologyReportResponse;
 import com.hms.radiology.service.RadiologyReportService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Radiology")
 @RestController
 @RequestMapping("/api/v1/radiology/reports/{reportId}")
 public class RadiologyReportController {
@@ -27,6 +28,8 @@ public class RadiologyReportController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Radiology Report", description = "update Radiology Report. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping
     public ResponseEntity<ApiResponse<RadiologyReportResponse>> update(
             @PathVariable UUID reportId,
@@ -36,6 +39,8 @@ public class RadiologyReportController {
                 service.update(reportId, request), "Radiology report updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "finalize Radiology Report", description = "finalize Radiology Report. Service authorization checks include RADIOLOGY_REPORT_FINALIZE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/finalize")
     public ResponseEntity<ApiResponse<RadiologyReportResponse>> finalize(
             @PathVariable UUID reportId,
@@ -44,6 +49,8 @@ public class RadiologyReportController {
                 service.finalize(reportId), "Radiology report finalized", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "amend Radiology Report", description = "amend Radiology Report. Service authorization checks include RADIOLOGY_REPORT_AMEND. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/amend")
     public ResponseEntity<ApiResponse<RadiologyReportResponse>> amend(
             @PathVariable UUID reportId,

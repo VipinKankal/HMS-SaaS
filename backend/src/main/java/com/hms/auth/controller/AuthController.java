@@ -29,6 +29,7 @@ import com.hms.auth.service.AuthService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
@@ -41,6 +42,9 @@ public class AuthController {
         this.authorizationService = authorizationService;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "login Auth", description = "login Auth.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(
             @Valid @RequestBody LoginRequest request,
@@ -49,6 +53,9 @@ public class AuthController {
                 authService.login(request), "Login successful", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "refresh Auth", description = "refresh Auth.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthResponse>> refresh(
             @Valid @RequestBody RefreshRequest request,
@@ -57,6 +64,9 @@ public class AuthController {
                 authService.refresh(request), "Token refreshed", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "logout Auth", description = "logout Auth. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(
             @Valid @RequestBody LogoutRequest request,
@@ -65,6 +75,9 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(null, "Logout successful", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "change Password Auth", description = "change Password Auth. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
@@ -73,6 +86,9 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(null, "Password changed", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "forgot Password Auth", description = "forgot Password Auth.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request,
@@ -82,6 +98,9 @@ public class AuthController {
                 "If an account exists for this email, a password reset link has been sent", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "reset Password Auth", description = "reset Password Auth.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/reset-password")
     public ResponseEntity<ApiResponse<Void>> resetPassword(
             @Valid @RequestBody ResetPasswordRequest request,
@@ -90,6 +109,9 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(null, "Password reset successful", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "sessions Auth", description = "sessions Auth. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @GetMapping("/sessions")
     public ResponseEntity<ApiResponse<List<SessionResponse>>> sessions(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -97,6 +119,9 @@ public class AuthController {
                 authService.sessions(authorizationService.currentUserId()), "Active sessions", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "revoke Session Auth", description = "revoke Session Auth. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @DeleteMapping("/sessions/{sessionId}")
     public ResponseEntity<ApiResponse<Void>> revokeSession(
             @PathVariable UUID sessionId,
@@ -105,6 +130,9 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(null, "Session revoked", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "logout All Auth", description = "logout All Auth. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/logout-all")
     public ResponseEntity<ApiResponse<Void>> logoutAll(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -112,6 +140,9 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(null, "All sessions revoked", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "setup Mfa Auth", description = "setup Mfa Auth. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/mfa/setup")
     public ResponseEntity<ApiResponse<MfaSetupResponse>> setupMfa(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -120,6 +151,9 @@ public class AuthController {
                 "Multi-factor authentication setup started", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "enable Mfa Auth", description = "enable Mfa Auth. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/mfa/enable")
     public ResponseEntity<ApiResponse<Void>> enableMfa(
             @Valid @RequestBody MfaCodeRequest request,
@@ -128,6 +162,9 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(null, "Multi-factor authentication enabled", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "disable Mfa Auth", description = "disable Mfa Auth. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/mfa/disable")
     public ResponseEntity<ApiResponse<Void>> disableMfa(
             @Valid @RequestBody MfaCodeRequest request,
@@ -136,6 +173,9 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(null, "Multi-factor authentication disabled", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "generate Recovery Codes Auth", description = "generate Recovery Codes Auth. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "Shared - Authentication")
     @PostMapping("/mfa/recovery-codes")
     public ResponseEntity<ApiResponse<MfaRecoveryCodesResponse>> generateRecoveryCodes(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {

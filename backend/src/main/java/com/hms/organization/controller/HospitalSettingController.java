@@ -17,6 +17,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.organization.dto.request.HospitalSettingRequest;
 import com.hms.organization.dto.response.HospitalSettingResponse;
 import com.hms.organization.service.HospitalSettingService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Organizations")
 @RestController
 @RequestMapping("/api/v1/organizations/{organizationId}/settings")
 public class HospitalSettingController {
@@ -27,6 +28,8 @@ public class HospitalSettingController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Hospital Setting", description = "get Hospital Setting. Service authorization checks include ORGANIZATION_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<HospitalSettingResponse>> get(
             @PathVariable UUID organizationId,
@@ -35,6 +38,8 @@ public class HospitalSettingController {
                 service.get(organizationId), "Hospital settings retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Hospital Setting", description = "update Hospital Setting. Service authorization checks include ORGANIZATION_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping
     public ResponseEntity<ApiResponse<HospitalSettingResponse>> update(
             @PathVariable UUID organizationId,

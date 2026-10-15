@@ -24,6 +24,7 @@ import com.hms.laboratory.dto.request.LabTestMasterRequest;
 import com.hms.laboratory.dto.request.LabTestMasterStatusUpdateRequest;
 import com.hms.laboratory.dto.response.LabTestMasterResponse;
 import com.hms.laboratory.service.LabTestMasterService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Laboratory")
 @RestController
 @RequestMapping({"/api/v1/lab-test-masters", "/api/v1/lab/tests"})
 public class LabTestMasterController {
@@ -34,6 +35,8 @@ public class LabTestMasterController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Lab Test Master", description = "list Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<LabTestMasterResponse>>> list(
             @RequestParam(required = false) String status,
@@ -44,6 +47,8 @@ public class LabTestMasterController {
                 service.list(status, page, size), "Lab test masters retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Lab Test Master", description = "get Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<LabTestMasterResponse>> get(
             @PathVariable UUID id,
@@ -52,6 +57,8 @@ public class LabTestMasterController {
                 service.get(id), "Lab test master retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Lab Test Master", description = "create Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<LabTestMasterResponse>> create(
             @Valid @RequestBody LabTestMasterRequest request,
@@ -60,6 +67,8 @@ public class LabTestMasterController {
                 service.create(request), "Lab test master created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Lab Test Master", description = "update Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<LabTestMasterResponse>> update(
             @PathVariable UUID id,
@@ -69,6 +78,8 @@ public class LabTestMasterController {
                 service.update(id, request), "Lab test master updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Status Lab Test Master", description = "update Status Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")
     public ResponseEntity<ApiResponse<LabTestMasterResponse>> updateStatus(
             @PathVariable UUID id,
@@ -78,6 +89,8 @@ public class LabTestMasterController {
                 service.setStatus(id, request.status()), "Lab test master status updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "delete Lab Test Master", description = "delete Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<LabTestMasterResponse>> delete(
             @PathVariable UUID id,

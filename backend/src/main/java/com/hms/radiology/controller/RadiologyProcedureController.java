@@ -22,6 +22,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.radiology.dto.request.RadiologyProcedureRequest;
 import com.hms.radiology.dto.response.RadiologyProcedureResponse;
 import com.hms.radiology.service.RadiologyProcedureService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Radiology")
 @RestController
 @RequestMapping("/api/v1/radiology/procedures")
 public class RadiologyProcedureController {
@@ -32,6 +33,8 @@ public class RadiologyProcedureController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Radiology Procedure", description = "list Radiology Procedure. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RadiologyProcedureResponse>>> list(
             @RequestParam(required = false) String status,
@@ -42,6 +45,8 @@ public class RadiologyProcedureController {
                 service.list(status, page, size), "Radiology procedures retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Radiology Procedure", description = "get Radiology Procedure. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<RadiologyProcedureResponse>> get(
             @PathVariable UUID id,
@@ -50,6 +55,8 @@ public class RadiologyProcedureController {
                 service.get(id), "Radiology procedure retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Radiology Procedure", description = "create Radiology Procedure. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<RadiologyProcedureResponse>> create(
             @Valid @RequestBody RadiologyProcedureRequest request,
@@ -58,6 +65,8 @@ public class RadiologyProcedureController {
                 service.create(request), "Radiology procedure created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Radiology Procedure", description = "update Radiology Procedure. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<RadiologyProcedureResponse>> update(
             @PathVariable UUID id,
@@ -67,6 +76,8 @@ public class RadiologyProcedureController {
                 service.update(id, request), "Radiology procedure updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "delete Radiology Procedure", description = "delete Radiology Procedure. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<RadiologyProcedureResponse>> delete(
             @PathVariable UUID id,

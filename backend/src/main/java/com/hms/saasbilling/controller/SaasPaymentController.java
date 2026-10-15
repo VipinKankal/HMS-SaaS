@@ -21,6 +21,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.saasbilling.dto.request.SaasPaymentRequest;
 import com.hms.saasbilling.dto.response.SaasPaymentResponse;
 import com.hms.saasbilling.service.SaasPaymentService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "SaaS Billing")
 @RestController
 @RequestMapping("/api/v1")
 public class SaasPaymentController {
@@ -34,6 +35,8 @@ public class SaasPaymentController {
         this.idempotency = idempotency;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Saas Payment", description = "list Saas Payment. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/saas-payments", "/saas/payments"})
     public ResponseEntity<ApiResponse<PageResponse<SaasPaymentResponse>>> list(
             @RequestParam(required = false) UUID companyId,
@@ -47,6 +50,8 @@ public class SaasPaymentController {
                 "SaaS payments retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Saas Payment", description = "get Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/saas-payments/{paymentId}", "/saas/payments/{paymentId}"})
     public ResponseEntity<ApiResponse<SaasPaymentResponse>> get(
             @PathVariable UUID paymentId,
@@ -55,6 +60,8 @@ public class SaasPaymentController {
                 service.get(paymentId), "SaaS payment retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list By Invoice Saas Payment", description = "list By Invoice Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/saas-invoices/{invoiceId}/payments", "/saas/invoices/{invoiceId}/payments"})
     public ResponseEntity<ApiResponse<List<SaasPaymentResponse>>> listByInvoice(
             @PathVariable UUID invoiceId,
@@ -63,6 +70,8 @@ public class SaasPaymentController {
                 service.listByInvoice(invoiceId), "SaaS invoice payments retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Saas Payment", description = "create Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping({"/saas-invoices/{invoiceId}/payments", "/saas/invoices/{invoiceId}/payments"})
     public ResponseEntity<ApiResponse<SaasPaymentResponse>> create(
             @PathVariable UUID invoiceId,

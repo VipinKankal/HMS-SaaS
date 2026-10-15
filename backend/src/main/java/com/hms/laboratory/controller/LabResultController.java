@@ -21,6 +21,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.laboratory.dto.request.LabResultRequest;
 import com.hms.laboratory.dto.response.LabResultResponse;
 import com.hms.laboratory.service.LabResultService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Laboratory")
 @RestController
 @RequestMapping({"/api/v1/lab-results", "/api/v1/lab"})
 public class LabResultController {
@@ -31,6 +32,8 @@ public class LabResultController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get By Order Item Lab Result", description = "get By Order Item Lab Result. Service authorization checks include LAB_RESULT_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/order-item/{labOrderItemId}")
     public ResponseEntity<ApiResponse<LabResultResponse>> getByOrderItem(
             @PathVariable UUID labOrderItemId,
@@ -39,6 +42,8 @@ public class LabResultController {
                 service.getByOrderItem(labOrderItemId), "Lab result retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list By Order Lab Result", description = "list By Order Lab Result. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/order/{labOrderId}", "/orders/{labOrderId}/results"})
     public ResponseEntity<ApiResponse<List<LabResultResponse>>> listByOrder(
             @PathVariable UUID labOrderId,
@@ -47,6 +52,8 @@ public class LabResultController {
                 service.listByOrder(labOrderId), "Lab results retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "enter Lab Result", description = "enter Lab Result. Service authorization checks include LAB_RESULT_ENTER. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping({"/order-item/{labOrderItemId}/enter", "/order-items/{labOrderItemId}/results"})
     public ResponseEntity<ApiResponse<LabResultResponse>> enter(
             @PathVariable UUID labOrderItemId,
@@ -56,6 +63,8 @@ public class LabResultController {
                 service.enter(labOrderItemId, request), "Lab result entered", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Lab Result", description = "update Lab Result. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/results/{resultId}")
     public ResponseEntity<ApiResponse<LabResultResponse>> update(
             @PathVariable UUID resultId,
@@ -65,6 +74,8 @@ public class LabResultController {
                 service.update(resultId, request), "Lab result updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "verify Lab Result", description = "verify Lab Result. Service authorization checks include LAB_RESULT_VERIFY. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @RequestMapping(path = {"/{id}/verify", "/results/{id}/verify"},
             method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<ApiResponse<LabResultResponse>> verify(
@@ -74,6 +85,8 @@ public class LabResultController {
                 service.verify(id), "Lab result verified", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "finalize Lab Result", description = "finalize Lab Result. Service authorization checks include LAB_RESULT_FINALIZE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @RequestMapping(path = {"/{id}/finalize", "/results/{id}/finalize"},
             method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<ApiResponse<LabResultResponse>> finalize(
@@ -83,6 +96,8 @@ public class LabResultController {
                 service.finalize(id), "Lab result finalized", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "amend Lab Result", description = "amend Lab Result. Service authorization checks include LAB_RESULT_AMEND. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @RequestMapping(path = {"/{id}/amend", "/results/{id}/amend"},
             method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<ApiResponse<LabResultResponse>> amend(

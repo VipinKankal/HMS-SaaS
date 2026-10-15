@@ -22,6 +22,7 @@ import com.hms.radiology.dto.response.RadiologyReportResponse;
 import com.hms.radiology.dto.response.RadiologyStudyResponse;
 import com.hms.radiology.service.RadiologyReportService;
 import com.hms.radiology.service.RadiologyStudyService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Radiology")
 @RestController
 @RequestMapping("/api/v1/radiology/studies")
 public class RadiologyStudyController {
@@ -34,6 +35,8 @@ public class RadiologyStudyController {
         this.reportService = reportService;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Radiology Study", description = "list Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RadiologyStudyResponse>>> list(
             @RequestParam(required = false) UUID orderId,
@@ -45,6 +48,8 @@ public class RadiologyStudyController {
                 service.list(orderId, status, page, size), "Radiology studies retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Radiology Study", description = "get Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{studyId}")
     public ResponseEntity<ApiResponse<RadiologyStudyResponse>> get(
             @PathVariable UUID studyId,
@@ -53,6 +58,8 @@ public class RadiologyStudyController {
                 service.get(studyId), "Radiology study retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "start Radiology Study", description = "start Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{studyId}/start")
     public ResponseEntity<ApiResponse<RadiologyStudyResponse>> start(
             @PathVariable UUID studyId,
@@ -61,6 +68,8 @@ public class RadiologyStudyController {
                 service.start(studyId), "Radiology study started", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "complete Radiology Study", description = "complete Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{studyId}/complete")
     public ResponseEntity<ApiResponse<RadiologyStudyResponse>> complete(
             @PathVariable UUID studyId,
@@ -69,6 +78,8 @@ public class RadiologyStudyController {
                 service.complete(studyId), "Radiology study completed", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Report Radiology Study", description = "get Report Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{studyId}/report")
     public ResponseEntity<ApiResponse<RadiologyReportResponse>> getReport(
             @PathVariable UUID studyId,
@@ -77,6 +88,8 @@ public class RadiologyStudyController {
                 reportService.getByStudy(studyId), "Radiology report retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Report Radiology Study", description = "create Report Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/{studyId}/report")
     public ResponseEntity<ApiResponse<RadiologyReportResponse>> createReport(
             @PathVariable UUID studyId,

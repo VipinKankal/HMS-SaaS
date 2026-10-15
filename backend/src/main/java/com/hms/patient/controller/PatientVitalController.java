@@ -21,6 +21,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.patient.dto.request.PatientVitalRequest;
 import com.hms.patient.dto.response.PatientVitalResponse;
 import com.hms.patient.service.PatientVitalService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "05 Doctor - Patient Management")
 @RestController
 @RequestMapping("/api/v1/patients/{patientId}/vitals")
 public class PatientVitalController {
@@ -31,6 +32,9 @@ public class PatientVitalController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Patient Vital", description = "list Patient Vital. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "05 Doctor - Patient Management")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<PatientVitalResponse>>> list(
             @PathVariable UUID patientId,
@@ -41,6 +45,9 @@ public class PatientVitalController {
                 service.listByPatient(patientId, page, size), "Patient vitals retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "record Patient Vital", description = "record Patient Vital. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "05 Doctor - Patient Management")
     @PostMapping
     public ResponseEntity<ApiResponse<PatientVitalResponse>> record(
             @PathVariable UUID patientId,

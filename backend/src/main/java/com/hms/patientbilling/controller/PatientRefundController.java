@@ -21,6 +21,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.patientbilling.dto.request.PatientRefundRequest;
 import com.hms.patientbilling.dto.response.PatientRefundResponse;
 import com.hms.patientbilling.service.PatientRefundService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/patient-refunds")
 public class PatientRefundController {
@@ -33,6 +34,8 @@ public class PatientRefundController {
         this.idempotency = idempotency;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Patient Refund", description = "list Patient Refund. Service authorization checks include PATIENT_REFUND_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<PatientRefundResponse>>> list(
             @RequestParam(required = false) UUID patientId,
@@ -44,6 +47,8 @@ public class PatientRefundController {
                 service.list(patientId, status, page, size), "Patient refunds retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Patient Refund", description = "get Patient Refund. Service authorization checks include PATIENT_REFUND_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{refundId}")
     public ResponseEntity<ApiResponse<PatientRefundResponse>> get(
             @PathVariable UUID refundId,
@@ -52,6 +57,8 @@ public class PatientRefundController {
                 service.get(refundId), "Patient refund retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "request Patient Refund", description = "request Patient Refund. Service authorization checks include PATIENT_REFUND_REQUEST. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<PatientRefundResponse>> request(
             @Valid @RequestBody PatientRefundRequest request,
@@ -64,6 +71,8 @@ public class PatientRefundController {
                 response, "Patient refund requested", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "approve Patient Refund", description = "approve Patient Refund. Service authorization checks include PATIENT_REFUND_APPROVE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{refundId}/approve")
     public ResponseEntity<ApiResponse<PatientRefundResponse>> approve(
             @PathVariable UUID refundId,
@@ -72,6 +81,8 @@ public class PatientRefundController {
                 service.approve(refundId), "Patient refund approved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "process Patient Refund", description = "process Patient Refund. Service authorization checks include PATIENT_REFUND_PROCESS. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{refundId}/process")
     public ResponseEntity<ApiResponse<PatientRefundResponse>> process(
             @PathVariable UUID refundId,

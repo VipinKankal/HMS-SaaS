@@ -22,6 +22,7 @@ import com.hms.subscription.dto.request.SubscriptionRequest;
 import com.hms.subscription.dto.request.SubscriptionStatusRequest;
 import com.hms.subscription.dto.response.SubscriptionResponse;
 import com.hms.subscription.service.SubscriptionService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
 @RestController
 @RequestMapping("/api/v1/subscriptions")
 public class SubscriptionController {
@@ -32,6 +33,8 @@ public class SubscriptionController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Subscription", description = "list Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<SubscriptionResponse>>> list(
             @RequestParam(required = false) UUID companyId,
@@ -45,6 +48,8 @@ public class SubscriptionController {
                 "Subscriptions retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Subscription", description = "get Subscription. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<SubscriptionResponse>> get(
             @PathVariable UUID id,
@@ -53,6 +58,8 @@ public class SubscriptionController {
                 service.get(id), "Subscription retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Subscription", description = "create Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<SubscriptionResponse>> create(
             @Valid @RequestBody SubscriptionRequest request,
@@ -61,6 +68,8 @@ public class SubscriptionController {
                 service.create(request), "Subscription created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "change Status Subscription", description = "change Status Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/status")
     public ResponseEntity<ApiResponse<SubscriptionResponse>> changeStatus(
             @PathVariable UUID id,
@@ -70,6 +79,8 @@ public class SubscriptionController {
                 service.transitionStatus(id, request.status()), "Subscription status updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "activate Subscription", description = "activate Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/activate")
     public ResponseEntity<ApiResponse<SubscriptionResponse>> activate(
             @PathVariable UUID id,
@@ -78,6 +89,8 @@ public class SubscriptionController {
                 service.transitionStatus(id, "ACTIVE"), "Subscription activated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "pause Subscription", description = "pause Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/pause")
     public ResponseEntity<ApiResponse<SubscriptionResponse>> pause(
             @PathVariable UUID id,
@@ -86,6 +99,8 @@ public class SubscriptionController {
                 service.transitionStatus(id, "PAUSED"), "Subscription paused", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "resume Subscription", description = "resume Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/resume")
     public ResponseEntity<ApiResponse<SubscriptionResponse>> resume(
             @PathVariable UUID id,
@@ -94,6 +109,8 @@ public class SubscriptionController {
                 service.transitionStatus(id, "ACTIVE"), "Subscription resumed", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "cancel Subscription", description = "cancel Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/cancel")
     public ResponseEntity<ApiResponse<SubscriptionResponse>> cancel(
             @PathVariable UUID id,

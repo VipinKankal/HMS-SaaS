@@ -24,6 +24,7 @@ import com.hms.organization.dto.request.OrganizationRequest;
 import com.hms.organization.dto.request.OrganizationStatusRequest;
 import com.hms.organization.dto.response.OrganizationResponse;
 import com.hms.organization.service.OrganizationService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Organizations")
 @RestController
 @RequestMapping("/api/v1/organizations")
 public class OrganizationController {
@@ -34,6 +35,8 @@ public class OrganizationController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Organization", description = "list Organization. Service authorization checks include ORGANIZATION_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<OrganizationResponse>>> list(
             @RequestParam(required = false) UUID companyId,
@@ -45,6 +48,8 @@ public class OrganizationController {
                 service.list(companyId, status, page, size), "Organizations retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Organization", description = "get Organization. Service authorization checks include ORGANIZATION_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<OrganizationResponse>> get(
             @PathVariable UUID id,
@@ -53,6 +58,8 @@ public class OrganizationController {
                 service.get(id), "Organization retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Organization", description = "create Organization. Service authorization checks include ORGANIZATION_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<OrganizationResponse>> create(
             @Valid @RequestBody OrganizationRequest request,
@@ -61,6 +68,8 @@ public class OrganizationController {
                 service.create(request), "Organization created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Organization", description = "update Organization. Service authorization checks include ORGANIZATION_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<OrganizationResponse>> update(
             @PathVariable UUID id,
@@ -70,6 +79,8 @@ public class OrganizationController {
                 service.update(id, request), "Organization updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "change Status Organization", description = "change Status Organization. Service authorization checks include ORGANIZATION_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")
     public ResponseEntity<ApiResponse<OrganizationResponse>> changeStatus(
             @PathVariable UUID id,

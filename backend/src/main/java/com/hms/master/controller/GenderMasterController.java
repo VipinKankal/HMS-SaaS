@@ -21,6 +21,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.master.dto.request.GenderMasterRequest;
 import com.hms.master.dto.response.GenderMasterResponse;
 import com.hms.master.service.GenderMasterService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Master Data")
 @RestController
 @RequestMapping("/api/v1/gender-masters")
 public class GenderMasterController {
@@ -31,6 +32,8 @@ public class GenderMasterController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Gender Master", description = "list Gender Master. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<GenderMasterResponse>>> list(
             @RequestParam(required = false) String status,
@@ -41,6 +44,8 @@ public class GenderMasterController {
                 service.list(status, page, size), "Gender masters retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Gender Master", description = "get Gender Master. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<GenderMasterResponse>> get(
             @PathVariable UUID id,
@@ -49,6 +54,8 @@ public class GenderMasterController {
                 service.get(id), "Gender master retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Gender Master", description = "create Gender Master. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<GenderMasterResponse>> create(
             @Valid @RequestBody GenderMasterRequest request,
@@ -57,6 +64,8 @@ public class GenderMasterController {
                 service.create(request), "Gender master created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Gender Master", description = "update Gender Master. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<GenderMasterResponse>> update(
             @PathVariable UUID id,

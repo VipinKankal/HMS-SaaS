@@ -17,6 +17,7 @@ import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.patientbilling.dto.response.PatientReceiptResponse;
 import com.hms.patientbilling.service.PatientReceiptService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/patient-receipts")
 public class PatientReceiptController {
@@ -27,6 +28,8 @@ public class PatientReceiptController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Patient Receipt", description = "list Patient Receipt. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<PatientReceiptResponse>>> list(
             @RequestParam(required = false) UUID patientId,
@@ -37,6 +40,8 @@ public class PatientReceiptController {
                 service.list(patientId, page, size), "Patient receipts retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Patient Receipt", description = "get Patient Receipt. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{receiptId}")
     public ResponseEntity<ApiResponse<PatientReceiptResponse>> get(
             @PathVariable UUID receiptId,
@@ -45,6 +50,8 @@ public class PatientReceiptController {
                 service.get(receiptId), "Patient receipt retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "pdf Patient Receipt", description = "pdf Patient Receipt. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{receiptId}/pdf")
     public ResponseEntity<ApiResponse<Void>> pdf(
             @PathVariable UUID receiptId,

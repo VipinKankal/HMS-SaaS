@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -176,9 +177,9 @@ class NotificationIntegrationTests {
     }
 
     private int count(UUID organizationId, String eventType) {
-        return jdbc.queryForObject(
+        return Objects.requireNonNull(jdbc.queryForObject(
                 "SELECT count(*) FROM notifications WHERE organization_id = ? AND event_type = ?",
-                Integer.class, organizationId, eventType);
+                Integer.class, organizationId, eventType), "Notification count must not be null");
     }
 
     private static NotificationEvent event(UUID organizationId, String eventType, String channel, String recipient) {

@@ -22,6 +22,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.ipd.dto.request.BedRequest;
 import com.hms.ipd.dto.response.BedResponse;
 import com.hms.ipd.service.BedService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Inpatient Care")
 @RestController
 @RequestMapping("/api/v1/beds")
 public class BedController {
@@ -32,6 +33,8 @@ public class BedController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Bed", description = "list Bed. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<BedResponse>>> list(
             @RequestParam(required = false) UUID roomId,
@@ -44,6 +47,8 @@ public class BedController {
                 service.list(roomId, wardId, status, page, size), "Beds retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "available Bed", description = "available Bed. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/available")
     public ResponseEntity<ApiResponse<PageResponse<BedResponse>>> available(
             @RequestParam(required = false) UUID roomId,
@@ -55,6 +60,8 @@ public class BedController {
                 service.listAvailable(roomId, wardId, page, size), "Available beds retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Bed", description = "get Bed. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<BedResponse>> get(
             @PathVariable UUID id,
@@ -63,6 +70,8 @@ public class BedController {
                 service.get(id), "Bed retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Bed", description = "create Bed. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<BedResponse>> create(
             @Valid @RequestBody BedRequest request,
@@ -71,6 +80,8 @@ public class BedController {
                 service.create(request), "Bed created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Bed", description = "update Bed. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<BedResponse>> update(
             @PathVariable UUID id,

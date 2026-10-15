@@ -15,6 +15,7 @@ import com.hms.appointment.service.AppointmentService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
 @RestController
 @RequestMapping("/api/v1/appointments")
 public class AppointmentController {
@@ -25,6 +26,9 @@ public class AppointmentController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Appointment", description = "list Appointment. Service authorization checks include APPOINTMENT_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<AppointmentResponse>>> list(
             @RequestParam(required = false) UUID doctorId,
@@ -40,6 +44,9 @@ public class AppointmentController {
                 service.list(doctorId, patientId, status, date, from, to, page, size), "Appointments retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Appointment", description = "get Appointment. Service authorization checks include APPOINTMENT_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<AppointmentResponse>> get(
             @PathVariable UUID id,
@@ -48,6 +55,9 @@ public class AppointmentController {
                 service.get(id), "Appointment retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Appointment", description = "create Appointment. Service authorization checks include APPOINTMENT_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
     @PostMapping
     public ResponseEntity<ApiResponse<AppointmentResponse>> create(
             @Valid @RequestBody AppointmentRequest request,
@@ -56,6 +66,9 @@ public class AppointmentController {
                 service.create(request), "Appointment created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Appointment", description = "update Appointment. Service authorization checks include APPOINTMENT_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<AppointmentResponse>> update(
             @PathVariable UUID id,
@@ -65,6 +78,9 @@ public class AppointmentController {
                 service.update(id, request), "Appointment updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Status Appointment", description = "update Status Appointment. Service authorization checks include CANCELLED. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
     @PostMapping("/{id}/status")
     public ResponseEntity<ApiResponse<AppointmentResponse>> updateStatus(
             @PathVariable UUID id,
@@ -74,6 +90,9 @@ public class AppointmentController {
                 service.updateStatus(id, request.status()), "Appointment status updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "confirm Appointment", description = "confirm Appointment. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
     @PostMapping("/{id}/confirm")
     public ResponseEntity<ApiResponse<AppointmentResponse>> confirm(
             @PathVariable UUID id,
@@ -82,6 +101,9 @@ public class AppointmentController {
                 service.confirm(id), "Appointment confirmed", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "check In Appointment", description = "check In Appointment. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
     @PostMapping("/{id}/check-in")
     public ResponseEntity<ApiResponse<AppointmentResponse>> checkIn(
             @PathVariable UUID id,
@@ -90,6 +112,9 @@ public class AppointmentController {
                 service.checkIn(id), "Appointment checked in", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "cancel Appointment", description = "cancel Appointment. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
     @PostMapping("/{id}/cancel")
     public ResponseEntity<ApiResponse<AppointmentResponse>> cancel(
             @PathVariable UUID id,
@@ -98,6 +123,9 @@ public class AppointmentController {
                 service.cancel(id), "Appointment cancelled", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "no Show Appointment", description = "no Show Appointment. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
     @PostMapping("/{id}/no-show")
     public ResponseEntity<ApiResponse<AppointmentResponse>> noShow(
             @PathVariable UUID id,
@@ -106,6 +134,9 @@ public class AppointmentController {
                 service.noShow(id), "Appointment marked no-show", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "complete Appointment", description = "complete Appointment. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @io.swagger.v3.oas.annotations.tags.Tag(name = "04 Doctor - Appointments")
     @PostMapping("/{id}/complete")
     public ResponseEntity<ApiResponse<AppointmentResponse>> complete(
             @PathVariable UUID id,

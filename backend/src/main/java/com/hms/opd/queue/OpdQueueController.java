@@ -18,6 +18,7 @@ import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.opd.dto.response.OpdVisitResponse;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Outpatient Care")
 @RestController
 @RequestMapping("/api/v1/opd/queue")
 public class OpdQueueController {
@@ -28,6 +29,8 @@ public class OpdQueueController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Queue Opd Queue", description = "get Queue Opd Queue. Service authorization checks include OPD_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<OpdVisitResponse>>> getQueue(
             @RequestParam UUID branchId,
@@ -39,6 +42,8 @@ public class OpdQueueController {
                 service.getQueue(branchId, status, page, size), "OPD queue retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "call Opd Queue", description = "call Opd Queue. Service authorization checks include COMPLETED. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{visitId}/call")
     public ResponseEntity<ApiResponse<OpdVisitResponse>> call(
             @PathVariable UUID visitId,
@@ -47,6 +52,8 @@ public class OpdQueueController {
                 service.call(visitId), "Patient called", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "start Opd Queue", description = "start Opd Queue. Service authorization checks include COMPLETED. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{visitId}/start")
     public ResponseEntity<ApiResponse<OpdVisitResponse>> start(
             @PathVariable UUID visitId,

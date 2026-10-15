@@ -22,6 +22,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.subscription.dto.request.PlanRequest;
 import com.hms.subscription.dto.response.PlanResponse;
 import com.hms.subscription.service.PlanService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
 @RestController
 @RequestMapping("/api/v1/plans")
 public class PlanController {
@@ -32,6 +33,8 @@ public class PlanController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Plan", description = "list Plan. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<PlanResponse>>> list(
             @RequestParam(required = false) UUID companyId,
@@ -43,6 +46,8 @@ public class PlanController {
                 service.list(companyId, status, page, size), "Plans retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Plan", description = "get Plan. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<PlanResponse>> get(
             @PathVariable UUID id,
@@ -51,6 +56,8 @@ public class PlanController {
                 service.get(id), "Plan retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Plan", description = "create Plan. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<PlanResponse>> create(
             @Valid @RequestBody PlanRequest request,
@@ -59,6 +66,8 @@ public class PlanController {
                 service.create(request), "Plan created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Plan", description = "update Plan. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<PlanResponse>> update(
             @PathVariable UUID id,

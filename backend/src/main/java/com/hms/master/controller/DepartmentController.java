@@ -25,6 +25,7 @@ import com.hms.master.dto.request.DepartmentRequest;
 import com.hms.master.dto.request.DepartmentStatusRequest;
 import com.hms.master.dto.response.DepartmentResponse;
 import com.hms.master.service.DepartmentService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Master Data")
 @RestController
 @RequestMapping("/api/v1/departments")
 public class DepartmentController {
@@ -35,6 +36,8 @@ public class DepartmentController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Department", description = "list Department. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<DepartmentResponse>>> list(
             @RequestParam(required = false) UUID branchId,
@@ -46,6 +49,8 @@ public class DepartmentController {
                 service.list(branchId, status, page, size), "Departments retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Department", description = "get Department. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<DepartmentResponse>> get(
             @PathVariable UUID id,
@@ -54,6 +59,8 @@ public class DepartmentController {
                 service.get(id), "Department retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Department", description = "create Department. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<DepartmentResponse>> create(
             @Valid @RequestBody DepartmentRequest request,
@@ -62,6 +69,8 @@ public class DepartmentController {
                 service.create(request), "Department created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Department", description = "update Department. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<DepartmentResponse>> update(
             @PathVariable UUID id,
@@ -71,6 +80,8 @@ public class DepartmentController {
                 service.update(id, request), "Department updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "delete Department", description = "delete Department. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<DepartmentResponse>> delete(
             @PathVariable UUID id,
@@ -79,6 +90,8 @@ public class DepartmentController {
                 service.delete(id), "Department deleted", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "change Status Department", description = "change Status Department. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")
     public ResponseEntity<ApiResponse<DepartmentResponse>> changeStatus(
             @PathVariable UUID id,

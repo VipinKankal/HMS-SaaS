@@ -1,3 +1,18 @@
+springdoc:
+  api-docs:
+    enabled: ${HMS_OPENAPI_ENABLED:true}
+    version: OPENAPI_3_0
+  swagger-ui:
+    enabled: ${HMS_OPENAPI_ENABLED:true}
+    path: /api-docs
+    try-it-out-enabled: true
+    persist-authorization: false
+    operations-sorter: alpha
+    tags-sorter: alpha
+    disable-swagger-default-url: true
+  paths-to-match: /api/v1/**
+  override-with-generic-response: false
+
 spring:
   application:
     name: hms-saas

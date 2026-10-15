@@ -24,6 +24,7 @@ import com.hms.branch.service.BranchService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Branches")
 @RestController
 @RequestMapping("/api/v1/branches")
 public class BranchController {
@@ -34,6 +35,8 @@ public class BranchController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Branch", description = "list Branch. Service authorization checks include BRANCH_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<BranchResponse>>> list(
             @RequestParam(required = false) UUID organizationId,
@@ -45,6 +48,8 @@ public class BranchController {
                 service.list(organizationId, status, page, size), "Branches retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Branch", description = "get Branch. Service authorization checks include BRANCH_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<BranchResponse>> get(
             @PathVariable UUID id,
@@ -53,6 +58,8 @@ public class BranchController {
                 service.get(id), "Branch retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Branch", description = "create Branch. Service authorization checks include BRANCH_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<BranchResponse>> create(
             @Valid @RequestBody BranchRequest request,
@@ -61,6 +68,8 @@ public class BranchController {
                 service.create(request), "Branch created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Branch", description = "update Branch. Service authorization checks include BRANCH_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<BranchResponse>> update(
             @PathVariable UUID id,
@@ -70,6 +79,8 @@ public class BranchController {
                 service.update(id, request), "Branch updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "change Status Branch", description = "change Status Branch. Service authorization checks include BRANCH_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")
     public ResponseEntity<ApiResponse<BranchResponse>> changeStatus(
             @PathVariable UUID id,

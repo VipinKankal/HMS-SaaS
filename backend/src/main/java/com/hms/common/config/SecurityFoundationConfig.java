@@ -34,6 +34,7 @@ public class SecurityFoundationConfig {
                         "/v3/api-docs/**",
                         "/v3/api-docs.yaml",
                         "/swagger-ui.html",
+                        "/api-docs",
                         "/swagger-ui/**",
                         "/api/v1/auth/login",
                         "/api/v1/auth/refresh",

@@ -16,6 +16,7 @@ import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.saasbilling.dto.response.SaasReceiptResponse;
 import com.hms.saasbilling.service.SaasReceiptService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "SaaS Billing")
 @RestController
 @RequestMapping("/api/v1")
 public class SaasReceiptController {
@@ -26,6 +27,8 @@ public class SaasReceiptController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Saas Receipt", description = "list Saas Receipt. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/saas-receipts")
     public ResponseEntity<ApiResponse<PageResponse<SaasReceiptResponse>>> list(
             @RequestParam(required = false) UUID companyId,
@@ -36,6 +39,8 @@ public class SaasReceiptController {
                 service.list(companyId, page, size), "SaaS receipts retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Saas Receipt", description = "get Saas Receipt. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/saas-receipts/{id}")
     public ResponseEntity<ApiResponse<SaasReceiptResponse>> get(
             @PathVariable UUID id,
@@ -44,6 +49,8 @@ public class SaasReceiptController {
                 service.get(id), "SaaS receipt retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list By Invoice Saas Receipt", description = "list By Invoice Saas Receipt. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/saas-invoices/{invoiceId}/receipts")
     public ResponseEntity<ApiResponse<List<SaasReceiptResponse>>> listByInvoice(
             @PathVariable UUID invoiceId,

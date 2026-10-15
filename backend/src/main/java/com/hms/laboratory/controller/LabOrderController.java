@@ -22,6 +22,7 @@ import com.hms.laboratory.dto.request.LabOrderRequest;
 import com.hms.laboratory.dto.request.LabOrderStatusUpdateRequest;
 import com.hms.laboratory.dto.response.LabOrderResponse;
 import com.hms.laboratory.service.LabOrderService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Laboratory")
 @RestController
 @RequestMapping({"/api/v1/lab-orders", "/api/v1/lab/orders"})
 public class LabOrderController {
@@ -32,6 +33,8 @@ public class LabOrderController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Lab Order", description = "list Lab Order. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<LabOrderResponse>>> list(
             @RequestParam(required = false) UUID patientId,
@@ -43,6 +46,8 @@ public class LabOrderController {
                 service.list(patientId, status, page, size), "Lab orders retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Lab Order", description = "get Lab Order. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<LabOrderResponse>> get(
             @PathVariable UUID id,
@@ -51,6 +56,8 @@ public class LabOrderController {
                 service.get(id), "Lab order retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Lab Order", description = "create Lab Order. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<LabOrderResponse>> create(
             @Valid @RequestBody LabOrderRequest request,
@@ -59,6 +66,8 @@ public class LabOrderController {
                 service.create(request), "Lab order created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Status Lab Order", description = "update Status Lab Order. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}/status")
     public ResponseEntity<ApiResponse<LabOrderResponse>> updateStatus(
             @PathVariable UUID id,
@@ -68,6 +77,8 @@ public class LabOrderController {
                 service.updateStatus(id, request.status()), "Lab order status updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "cancel Lab Order", description = "cancel Lab Order. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/cancel")
     public ResponseEntity<ApiResponse<LabOrderResponse>> cancel(
             @PathVariable UUID id,

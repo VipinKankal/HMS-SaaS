@@ -22,6 +22,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.ipd.dto.request.AdmissionTypeRequest;
 import com.hms.ipd.dto.response.AdmissionTypeResponse;
 import com.hms.ipd.service.AdmissionTypeService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Inpatient Care")
 @RestController
 @RequestMapping("/api/v1/admission-types")
 public class AdmissionTypeController {
@@ -32,6 +33,8 @@ public class AdmissionTypeController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Admission Type", description = "list Admission Type. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<AdmissionTypeResponse>>> list(
             @RequestParam(required = false) String status,
@@ -42,6 +45,8 @@ public class AdmissionTypeController {
                 service.list(status, page, size), "Admission types retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Admission Type", description = "get Admission Type. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<AdmissionTypeResponse>> get(
             @PathVariable UUID id,
@@ -50,6 +55,8 @@ public class AdmissionTypeController {
                 service.get(id), "Admission type retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Admission Type", description = "create Admission Type. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<AdmissionTypeResponse>> create(
             @Valid @RequestBody AdmissionTypeRequest request,
@@ -58,6 +65,8 @@ public class AdmissionTypeController {
                 service.create(request), "Admission type created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Admission Type", description = "update Admission Type. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<AdmissionTypeResponse>> update(
             @PathVariable UUID id,

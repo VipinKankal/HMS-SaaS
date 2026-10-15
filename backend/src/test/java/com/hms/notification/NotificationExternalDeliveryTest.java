@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import java.net.http.HttpClient;
 import java.util.Map;
+import java.util.Objects;
 
 import com.hms.notification.dto.request.NotificationPayload;
 import com.hms.notification.provider.HttpNotificationProvider;
@@ -37,7 +38,8 @@ class NotificationExternalDeliveryTest {
                     () -> new HttpNotificationProvider("https://example.test/send", "secret"));
             context.refresh();
             var provider = context.getBean(HttpNotificationProvider.class);
-            httpClient = (HttpClient) ReflectionTestUtils.getField(provider, "httpClient");
+            httpClient = (HttpClient) Objects.requireNonNull(
+                    ReflectionTestUtils.getField(provider, "httpClient"), "Provider HTTP client must not be null");
             assertThat(httpClient).isNotNull();
             assertThat(httpClient.isTerminated()).isFalse();
         }

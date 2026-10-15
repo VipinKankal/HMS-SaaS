@@ -22,6 +22,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.patientbilling.dto.request.RefundMethodRequest;
 import com.hms.patientbilling.dto.response.RefundMethodResponse;
 import com.hms.patientbilling.service.RefundMethodService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/refund-methods")
 public class RefundMethodController {
@@ -32,6 +33,8 @@ public class RefundMethodController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Refund Method", description = "list Refund Method. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RefundMethodResponse>>> list(
             @RequestParam(required = false) String status,
@@ -42,6 +45,8 @@ public class RefundMethodController {
                 service.list(status, page, size), "Refund methods retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Refund Method", description = "get Refund Method. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<RefundMethodResponse>> get(
             @PathVariable UUID id,
@@ -50,6 +55,8 @@ public class RefundMethodController {
                 service.get(id), "Refund method retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Refund Method", description = "create Refund Method. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<RefundMethodResponse>> create(
             @Valid @RequestBody RefundMethodRequest request,
@@ -58,6 +65,8 @@ public class RefundMethodController {
                 service.create(request), "Refund method created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Refund Method", description = "update Refund Method. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<RefundMethodResponse>> update(
             @PathVariable UUID id,
@@ -67,6 +76,8 @@ public class RefundMethodController {
                 service.update(id, request), "Refund method updated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "delete Refund Method", description = "delete Refund Method. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<RefundMethodResponse>> delete(
             @PathVariable UUID id,

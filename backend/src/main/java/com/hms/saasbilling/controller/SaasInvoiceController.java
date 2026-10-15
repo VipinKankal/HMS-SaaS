@@ -20,6 +20,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.saasbilling.dto.request.SaasInvoiceCreateRequest;
 import com.hms.saasbilling.dto.response.SaasInvoiceResponse;
 import com.hms.saasbilling.service.SaasInvoiceService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "SaaS Billing")
 @RestController
 @RequestMapping({"/api/v1/saas-invoices", "/api/v1/saas/invoices"})
 public class SaasInvoiceController {
@@ -33,6 +34,8 @@ public class SaasInvoiceController {
         this.idempotency = idempotency;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Saas Invoice", description = "list Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<SaasInvoiceResponse>>> list(
             @RequestParam(required = false) UUID companyId,
@@ -46,6 +49,8 @@ public class SaasInvoiceController {
                 "SaaS invoices retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Saas Invoice", description = "get Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<SaasInvoiceResponse>> get(
             @PathVariable UUID id,
@@ -54,6 +59,8 @@ public class SaasInvoiceController {
                 service.get(id), "SaaS invoice retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Saas Invoice", description = "create Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<SaasInvoiceResponse>> create(
             @Valid @RequestBody SaasInvoiceCreateRequest request,
@@ -66,6 +73,8 @@ public class SaasInvoiceController {
                 response, "SaaS invoice created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "issue Saas Invoice", description = "issue Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/issue")
     public ResponseEntity<ApiResponse<SaasInvoiceResponse>> issue(
             @PathVariable UUID id,
@@ -74,6 +83,8 @@ public class SaasInvoiceController {
                 service.issue(id), "SaaS invoice issued", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "cancel Saas Invoice", description = "cancel Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/cancel")
     public ResponseEntity<ApiResponse<SaasInvoiceResponse>> cancel(
             @PathVariable UUID id,

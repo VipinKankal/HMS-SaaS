@@ -23,6 +23,7 @@ import com.hms.laboratory.dto.request.LabSampleRejectRequest;
 import com.hms.laboratory.dto.request.LabSampleRequest;
 import com.hms.laboratory.dto.response.LabSampleResponse;
 import com.hms.laboratory.service.LabSampleService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Laboratory")
 @RestController
 @RequestMapping({"/api/v1/lab-samples", "/api/v1/lab"})
 public class LabSampleController {
@@ -33,6 +34,8 @@ public class LabSampleController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Lab Sample", description = "list Lab Sample. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/samples")
     public ResponseEntity<ApiResponse<PageResponse<LabSampleResponse>>> list(
             @RequestParam(required = false) UUID labOrderId,
@@ -44,6 +47,8 @@ public class LabSampleController {
                 service.list(labOrderId, status, page, size), "Lab samples retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list By Order Lab Sample", description = "list By Order Lab Sample. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/order/{labOrderId}")
     public ResponseEntity<ApiResponse<List<LabSampleResponse>>> listByOrder(
             @PathVariable UUID labOrderId,
@@ -52,6 +57,8 @@ public class LabSampleController {
                 service.listByOrder(labOrderId), "Lab samples retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "collect Lab Sample", description = "collect Lab Sample. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping({"/order/{labOrderId}", "/orders/{labOrderId}/samples"})
     public ResponseEntity<ApiResponse<LabSampleResponse>> collect(
             @PathVariable UUID labOrderId,
@@ -61,6 +68,8 @@ public class LabSampleController {
                 service.collect(labOrderId, request), "Lab sample collected", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "mark Collected Lab Sample", description = "mark Collected Lab Sample. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/samples/{sampleId}/collect")
     public ResponseEntity<ApiResponse<LabSampleResponse>> markCollected(
             @PathVariable UUID sampleId,
@@ -69,6 +78,8 @@ public class LabSampleController {
                 service.markCollected(sampleId), "Lab sample collected", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "receive Lab Sample", description = "receive Lab Sample. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @RequestMapping(path = {"/{id}/receive", "/samples/{id}/receive"},
             method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<ApiResponse<LabSampleResponse>> receive(
@@ -78,6 +89,8 @@ public class LabSampleController {
                 service.receive(id), "Lab sample received", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "reject Lab Sample", description = "reject Lab Sample. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @RequestMapping(path = {"/{id}/reject", "/samples/{id}/reject"},
             method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<ApiResponse<LabSampleResponse>> reject(

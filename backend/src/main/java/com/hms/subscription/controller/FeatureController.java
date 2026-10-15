@@ -22,6 +22,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.subscription.dto.request.FeatureRequest;
 import com.hms.subscription.dto.response.FeatureResponse;
 import com.hms.subscription.service.FeatureService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
 @RestController
 @RequestMapping("/api/v1/features")
 public class FeatureController {
@@ -32,6 +33,8 @@ public class FeatureController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Feature", description = "list Feature. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<FeatureResponse>>> list(
             @RequestParam(required = false) String status,
@@ -43,6 +46,8 @@ public class FeatureController {
                 service.list(status, category, page, size), "Features retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Feature", description = "get Feature. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<FeatureResponse>> get(
             @PathVariable UUID id,
@@ -51,6 +56,8 @@ public class FeatureController {
                 service.get(id), "Feature retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Feature", description = "create Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<FeatureResponse>> create(
             @Valid @RequestBody FeatureRequest request,
@@ -59,6 +66,8 @@ public class FeatureController {
                 service.create(request), "Feature created", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Feature", description = "update Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<FeatureResponse>> update(
             @PathVariable UUID id,

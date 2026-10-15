@@ -25,6 +25,7 @@ import com.hms.patientbilling.dto.response.PatientPaymentResponse;
 import com.hms.patientbilling.dto.response.PatientPaymentTransactionResponse;
 import com.hms.patientbilling.service.PatientPaymentService;
 import com.hms.patientbilling.service.PatientPaymentTransactionService;
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1")
 public class PatientPaymentController {
@@ -41,6 +42,8 @@ public class PatientPaymentController {
         this.idempotency = idempotency;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Patient Payment", description = "list Patient Payment. Service authorization checks include PATIENT_PAYMENT_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/patient-payments")
     public ResponseEntity<ApiResponse<PageResponse<PatientPaymentResponse>>> list(
             @RequestParam(required = false) UUID patientId,
@@ -52,6 +55,8 @@ public class PatientPaymentController {
                 service.list(patientId, status, page, size), "Patient payments retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Patient Payment", description = "create Patient Payment. Service authorization checks include PATIENT_PAYMENT_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/patient-bills/{billId}/payments")
     public ResponseEntity<ApiResponse<PatientPaymentResponse>> create(
             @PathVariable UUID billId,
@@ -65,6 +70,8 @@ public class PatientPaymentController {
                 response, "Patient payment recorded", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Patient Payment", description = "get Patient Payment. Service authorization checks include PATIENT_PAYMENT_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/patient-payments/{paymentId}")
     public ResponseEntity<ApiResponse<PatientPaymentResponse>> get(
             @PathVariable UUID paymentId,
@@ -73,6 +80,8 @@ public class PatientPaymentController {
                 service.get(paymentId), "Patient payment retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Transaction Patient Payment", description = "create Transaction Patient Payment. Service authorization checks include PATIENT_PAYMENT_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/patient-payments/{paymentId}/transactions")
     public ResponseEntity<ApiResponse<PatientPaymentTransactionResponse>> createTransaction(
             @PathVariable UUID paymentId,
@@ -82,6 +91,8 @@ public class PatientPaymentController {
                 transactionService.create(paymentId, request), "Payment transaction recorded", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Transactions Patient Payment", description = "list Transactions Patient Payment. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/patient-payments/{paymentId}/transactions")
     public ResponseEntity<ApiResponse<List<PatientPaymentTransactionResponse>>> listTransactions(
             @PathVariable UUID paymentId,

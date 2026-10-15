@@ -1,7 +1,7 @@
 # 📘 DOCUMENT #5 — COMPLETE FRONTEND / UI SPECIFICATION
 
 **Project:** Hospital Management System SaaS  
-**Frontend:** React + TypeScript recommended  
+**Frontend:** React + JavaScript recommended  
 **Backend:** Spring Boot REST API  
 **API Base:** `/api/v1`  
 **Architecture:** Role + Permission + Feature based UI  
@@ -36,7 +36,7 @@ Recommended:
 
 ```text
 React
-TypeScript
+JavaScript
 Vite
 React Router
 TanStack Query
@@ -2293,6 +2293,3 @@ Frontend Permission
         ≠
 Backend Permission
 ```
-
- 
- 

@@ -110,7 +110,7 @@ class DatabaseFoundationIntegrationTests {
         assertThat(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
 
         var appliedMigrations = flyway.info().applied();
-        assertThat(appliedMigrations).hasSize(26);
+        assertThat(appliedMigrations).hasSize(30);
         assertThat(appliedMigrations).allSatisfy(migration ->
                 assertThat(migration.getState()).isEqualTo(MigrationState.SUCCESS));
 
@@ -137,12 +137,15 @@ class DatabaseFoundationIntegrationTests {
     }
 
     private void assertCompleteCanonicalCatalog() throws Exception {
-        Path specificationPath = Path.of("..", "docs", "02-Database-Specification-103-Tables",
-                "Database-Specification-103-Tables.md");
-        if (!Files.exists(specificationPath)) {
-            specificationPath = Path.of("docs", "02-Database-Specification-103-Tables",
-                    "Database-Specification-103-Tables.md");
-        }
+        Path specificationPath = firstExisting(
+                Path.of("..", "docs", "HMS_SaaS_backend_5_Documents",
+                        "02-Database-Specification-103-Tables", "Database-Specification-103-Tables.md"),
+                Path.of("docs", "HMS_SaaS_backend_5_Documents",
+                        "02-Database-Specification-103-Tables", "Database-Specification-103-Tables.md"),
+                Path.of("..", "docs", "02-Database-Specification-103-Tables",
+                        "Database-Specification-103-Tables.md"),
+                Path.of("docs", "02-Database-Specification-103-Tables",
+                        "Database-Specification-103-Tables.md"));
         Pattern tableHeading = Pattern.compile("^\\d+\\. TABLE\\s+\\d+\\s+.*?([a-z][a-z0-9_]*)\\s*$");
         Pattern columnRow = Pattern.compile("^([a-z][a-z0-9_]*)\\t([A-Z]+(?:\\([0-9,]+\\))?)(?:\\t(YES|NO))?(?:\\t.*)?$");
         Map<String, Map<String, TypeExpectation>> expected = new java.util.TreeMap<>();
@@ -204,7 +207,8 @@ class DatabaseFoundationIntegrationTests {
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
                   AND table_name NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports',
-                      'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants')
+                      'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants',
+                      'hospital_owner_invitations')
                 """, String.class));
         assertThat(actualTables).containsExactlyInAnyOrderElementsOf(expected.keySet());
 
@@ -237,6 +241,17 @@ class DatabaseFoundationIntegrationTests {
                 if (table.getKey().equals("hospital_settings")) {
                     approvedNullability = column.getKey().equals("logo_url");
                 }
+                // FLOW-01: the org-less platform operator account requires nullable tenant scope,
+                // and organization-wide (single-branch) subscriptions carry a NULL branch_id.
+                if (table.getKey().equals("users") && column.getKey().equals("organization_id")) {
+                    approvedNullability = Boolean.TRUE;
+                }
+                if (table.getKey().equals("user_roles") && column.getKey().equals("organization_id")) {
+                    approvedNullability = Boolean.TRUE;
+                }
+                if (table.getKey().equals("subscriptions") && column.getKey().equals("branch_id")) {
+                    approvedNullability = Boolean.TRUE;
+                }
                 if (approvedNullability != null) {
                     assertThat(actual.get("is_nullable")).as("nullability %s.%s", table.getKey(), column.getKey())
                             .isEqualTo(approvedNullability ? "YES" : "NO");
@@ -260,7 +275,8 @@ class DatabaseFoundationIntegrationTests {
                     AND attribute.attnum = key_column.attnum
                 WHERE table_schema.nspname = current_schema() AND constraint_definition.contype = 'p'
                   AND table_relation.relname NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports',
-                      'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants')
+                      'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants',
+                      'hospital_owner_invitations')
                 """, String.class);
         assertThat(primaryKeys).containsExactlyInAnyOrderElementsOf(
                 expected.keySet().stream().map(table -> table + ".id").toList());
@@ -270,6 +286,16 @@ class DatabaseFoundationIntegrationTests {
 
     private static Integer number(Object value) {
         return value == null ? null : ((Number) value).intValue();
+    }
+
+    private static Path firstExisting(Path... candidates) {
+        for (Path candidate : candidates) {
+            if (Files.exists(candidate)) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("Database specification document not found among: "
+                + java.util.Arrays.toString(candidates));
     }
 
     private static TypeExpectation typeExpectation(String sqlType, String marker) {
@@ -414,7 +440,9 @@ class DatabaseFoundationIntegrationTests {
                       'uq_numbering_org_branch', 'uq_numbering_org', 'uq_numbering_branch', 'uq_numbering_global',
                       'uq_patient_gateway_reference', 'uq_patient_receipt_payment',
                       'idx_notifications_dispatch', 'idx_notifications_organization_created', 'idx_notification_logs_notification',
-                      'ix_subscriptions_organization_status', 'ix_subscriptions_branch_status')
+                      'ix_subscriptions_organization_status', 'ix_subscriptions_branch_status',
+                      'ix_subscriptions_organization_branch_null', 'uq_subscriptions_organization_active_scope',
+                      'uq_roles_company_global_code')
                 """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(extraIndexes).isEmpty();
     }
@@ -532,7 +560,9 @@ class DatabaseFoundationIntegrationTests {
                 "password_reset_tokens.user_id->users.id",
                 "user_mfa.user_id->users.id",
                 "user_mfa_recovery_codes.user_mfa_id->user_mfa.id",
-                "break_glass_grants.user_id->users.id");
+                "break_glass_grants.user_id->users.id",
+                "hospital_owner_invitations.organization_id->organizations.id",
+                "hospital_owner_invitations.branch_id->branches.id");
     }
 
     private void assertUniqueConstraint(String constraintName, String expectedDefinition) {

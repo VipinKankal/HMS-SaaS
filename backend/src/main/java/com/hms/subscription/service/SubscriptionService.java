@@ -82,7 +82,10 @@ public class SubscriptionService {
 
     @Transactional
     public SubscriptionResponse create(SubscriptionRequest request) {
-        access.requireAdministrator(); access.requireOrganization(request.organizationId()); access.requireBranch(request.organizationId(),request.branchId());
+        access.requireAdministrator(); access.requireOrganization(request.organizationId());
+        // A null branchId creates an organization-wide (single-branch) subscription. A non-null
+        // branchId creates a branch-level subscription that must belong to the organization.
+        if (request.branchId() != null) access.requireBranch(request.organizationId(), request.branchId());
         Plan plan = planRepository.findById(request.planId()).orElseThrow(() ->
                 new ResourceNotFoundException(PLAN_NOT_FOUND_CODE, "Plan not found"));
         access.requirePlanOrganization(plan,request.organizationId());

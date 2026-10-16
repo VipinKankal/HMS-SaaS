@@ -21,9 +21,14 @@ public final class PostgresTestDatabase implements AutoCloseable {
             if (!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test")) {
                 throw new IllegalArgumentException("External integration tests require a loopback hms_test database");
             }
+            String user = System.getProperty("hms.test.jdbc-user", "hms_test");
+            String password = System.getProperty("hms.test.jdbc-password", "");
             registry.add("spring.datasource.url", () -> url);
-            registry.add("spring.datasource.username", () -> System.getProperty("hms.test.jdbc-user", "hms_test"));
-            registry.add("spring.datasource.password", () -> System.getProperty("hms.test.jdbc-password", ""));
+            registry.add("spring.datasource.username", () -> user);
+            registry.add("spring.datasource.password", () -> password);
+            registry.add("spring.flyway.url", () -> url);
+            registry.add("spring.flyway.user", () -> user);
+            registry.add("spring.flyway.password", () -> password);
         } else {
             if (container == null) {
                 container = new PostgreSQLContainer(DockerImageName.parse("postgres:14-alpine"));
@@ -35,6 +40,9 @@ public final class PostgresTestDatabase implements AutoCloseable {
             registry.add("spring.datasource.url", container::getJdbcUrl);
             registry.add("spring.datasource.username", container::getUsername);
             registry.add("spring.datasource.password", container::getPassword);
+            registry.add("spring.flyway.url", container::getJdbcUrl);
+            registry.add("spring.flyway.user", container::getUsername);
+            registry.add("spring.flyway.password", container::getPassword);
         }
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
     }

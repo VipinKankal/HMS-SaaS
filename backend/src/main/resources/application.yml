@@ -28,6 +28,17 @@ spring:
       ddl-auto: none
 
 hms:
+  bootstrap:
+    company:
+      name: ${HMS_BOOTSTRAP_COMPANY_NAME:HMS Healthcare}
+      code: ${HMS_BOOTSTRAP_COMPANY_CODE:HMS}
+      email: ${HMS_BOOTSTRAP_COMPANY_EMAIL:contact@hms.com}
+    super-admin:
+      enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:false}
+      email: ${HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL:admin@hms.com}
+      password: ${HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD:vishu@123}
+      first-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_FIRST_NAME:Platform}
+      last-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_LAST_NAME:Administrator}
   payment:
     webhook-secret: ${HMS_PAYMENT_WEBHOOK_SECRET:}
   security:
@@ -51,6 +62,9 @@ hms:
       default-ttl-minutes: ${HMS_BREAK_GLASS_DEFAULT_TTL_MINUTES:30}
       min-ttl-minutes: ${HMS_BREAK_GLASS_MIN_TTL_MINUTES:15}
       max-ttl-minutes: ${HMS_BREAK_GLASS_MAX_TTL_MINUTES:60}
+  invitation:
+    token-ttl-hours: ${HMS_INVITATION_TOKEN_TTL_HOURS:72}
+    accept-url-template: ${HMS_INVITATION_ACCEPT_URL_TEMPLATE:https://app.hms-saas.local/accept-invitation?token=__TOKEN__}
   pacs:
     enabled: true
     provider: ${HMS_PACS_PROVIDER:generic}

@@ -16,7 +16,9 @@ public record UserCreateRequest(
         @Size(max = 100) String employeeCode,
         @Size(max = 30) String status,
         @NotBlank @Size(min = 8, max = 200) String password,
-        Boolean mustChangePassword
+        Boolean mustChangePassword,
+        @Size(max = 100) String roleCode,
+        UUID branchId
 ) {
     @Override public String toString() { return "UserCreateRequest[redacted]"; }
 }

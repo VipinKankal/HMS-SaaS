@@ -46,11 +46,14 @@ public class UserController {
     public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> list(
             @RequestParam(required = false) UUID organizationId,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) String roleCode,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                userAdminService.list(organizationId, status, page, size), "Users retrieved", requestId));
+                userAdminService.list(organizationId, status, branchId, roleCode, page, size),
+                "Users retrieved", requestId));
     }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "get User", description = "get User. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")

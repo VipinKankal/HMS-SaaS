@@ -22,7 +22,7 @@ public class UserRole {
     @Column(name = "role_id", nullable = false, columnDefinition = "UUID")
     private UUID roleId;
 
-    @Column(name = "organization_id", nullable = false, columnDefinition = "UUID")
+    @Column(name = "organization_id", nullable = true, columnDefinition = "UUID")
     private UUID organizationId;
 
     @Column(name = "branch_id", nullable = true, columnDefinition = "UUID")

@@ -610,6 +610,14 @@
   {
     "module": "Companies",
     "method": "GET",
+    "endpoint": "/api/v1/companies/current",
+    "auth": "Staff JWT",
+    "description": "get current Company. Returns the company bound to the authenticated principal (from the validated token).",
+    "handler": "CompanyController.current"
+  },
+  {
+    "module": "Companies",
+    "method": "GET",
     "endpoint": "/api/v1/companies/{id}",
     "auth": "Staff JWT",
     "description": "get Company. Subject to service authorization, tenant scope and subscription feature checks.",
@@ -1062,6 +1070,46 @@
     "auth": "Staff JWT",
     "description": "active Break Glass. Subject to service authorization, tenant scope and subscription feature checks.",
     "handler": "BreakGlassController.active"
+  },
+  {
+    "module": "Invitations",
+    "method": "GET",
+    "endpoint": "/api/v1/invitations",
+    "auth": "Staff JWT",
+    "description": "list Invitations. Service authorization checks include ORGANIZATION_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "HospitalOwnerInvitationController.list"
+  },
+  {
+    "module": "Invitations",
+    "method": "POST",
+    "endpoint": "/api/v1/invitations",
+    "auth": "Staff JWT",
+    "description": "create Invitation. Service authorization checks include ORGANIZATION_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "HospitalOwnerInvitationController.create"
+  },
+  {
+    "module": "Invitations",
+    "method": "GET",
+    "endpoint": "/api/v1/invitations/validate",
+    "auth": "Public",
+    "description": "validate Invitation. Publicly validates an invitation token and returns a safe preview of the invitation.",
+    "handler": "HospitalOwnerInvitationController.validate"
+  },
+  {
+    "module": "Invitations",
+    "method": "POST",
+    "endpoint": "/api/v1/invitations/accept",
+    "auth": "Public",
+    "description": "accept Invitation. Publicly accepts an invitation, creating and activating the recipient account.",
+    "handler": "HospitalOwnerInvitationController.accept"
+  },
+  {
+    "module": "Invitations",
+    "method": "POST",
+    "endpoint": "/api/v1/invitations/{id}/revoke",
+    "auth": "Staff JWT",
+    "description": "revoke Invitation. Service authorization checks include ORGANIZATION_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "HospitalOwnerInvitationController.revoke"
   },
   {
     "module": "Inpatient Care",

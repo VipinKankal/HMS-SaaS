@@ -34,12 +34,15 @@ public class CompanyService {
 
     private final CompanyRepository repository;
     private final com.hms.common.security.PlatformAccessService access;
+    private final com.hms.common.security.AuthorizationService authorization;
     private final AuditService auditService;
 
     public CompanyService(CompanyRepository repository, com.hms.common.security.PlatformAccessService access,
+                          com.hms.common.security.AuthorizationService authorization,
                           AuditService auditService) {
         this.repository = repository;
         this.access=access;
+        this.authorization=authorization;
         this.auditService=auditService;
     }
 
@@ -62,6 +65,21 @@ public class CompanyService {
     @Transactional(readOnly = true)
     public CompanyResponse get(UUID id) {
         return CompanyMapper.toResponse(require(id));
+    }
+
+    /**
+     * Resolves the company the authenticated principal is bound to (from the validated token).
+     * For a platform super administrator this is the operator company created at bootstrap;
+     * unlike {@link #list}, it returns exactly one company rather than all companies.
+     */
+    @Transactional(readOnly = true)
+    public CompanyResponse current() {
+        UUID companyId = authorization.currentUser().companyId();
+        if (companyId == null) {
+            throw new com.hms.common.exception.AuthorizationException("COMPANY_CONTEXT_REQUIRED",
+                    "No company context is available");
+        }
+        return CompanyMapper.toResponse(require(companyId));
     }
 
     @Transactional

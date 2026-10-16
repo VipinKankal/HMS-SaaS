@@ -1,0 +1,1 @@
+export default function RadiologyReportsPortal() { return <div className="p-4">Radiology Reports Portal</div>; }

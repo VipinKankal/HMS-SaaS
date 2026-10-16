@@ -1,0 +1,28 @@
+import { apiClient, unwrapApiResponse } from '../lib/axios';
+
+export const appointmentService = {
+  async list(params = {}) {
+    const response = await apiClient.get('/appointments', { params });
+    return unwrapApiResponse(response);
+  },
+
+  async get(id) {
+    const response = await apiClient.get(`/appointments/${id}`);
+    return unwrapApiResponse(response);
+  },
+
+  async create(appointmentData) {
+    const response = await apiClient.post('/appointments', appointmentData);
+    return unwrapApiResponse(response);
+  },
+
+  async update(id, appointmentData) {
+    const response = await apiClient.patch(`/appointments/${id}`, appointmentData);
+    return unwrapApiResponse(response);
+  },
+
+  async getAvailableSlots(params = {}) {
+    const response = await apiClient.get('/appointments/available-slots', { params });
+    return unwrapApiResponse(response);
+  },
+};

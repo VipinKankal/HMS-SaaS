@@ -26,6 +26,9 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
     Optional<Subscription> findFirstByOrganizationIdAndBranchIdAndStatusInOrderByStartAtDesc(
             UUID organizationId, UUID branchId, Collection<String> statuses);
 
+    Optional<Subscription> findFirstByOrganizationIdAndBranchIdIsNullAndStatusInOrderByStartAtDesc(
+            UUID organizationId, Collection<String> statuses);
+
     Optional<Subscription> findFirstByOrganizationIdAndStatusIn(UUID organizationId, Collection<String> statuses);
 
     Page<Subscription> findByOrganizationId(UUID organizationId, Pageable pageable);

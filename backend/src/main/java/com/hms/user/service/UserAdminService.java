@@ -21,6 +21,7 @@ import java.util.UUID;
 import com.hms.audit.service.AuditService;
 import com.hms.user.dto.request.ResetPasswordRequest;
 import com.hms.branch.repository.BranchRepository;
+import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
@@ -33,6 +34,7 @@ import com.hms.rbac.entity.Role;
 import com.hms.rbac.entity.UserRole;
 import com.hms.rbac.repository.RoleRepository;
 import com.hms.rbac.repository.UserRoleRepository;
+import com.hms.rbac.service.TenantRoleProvisioner;
 import com.hms.user.dto.request.UserCreateRequest;
 import com.hms.user.dto.request.UserStatusRequest;
 import com.hms.user.dto.request.UserUpdateRequest;
@@ -67,6 +69,7 @@ public class UserAdminService {
     private final DepartmentRepository departmentRepository;
     private final AuthorizationService authorizationService;
     private final TenantAdministrationAccessService access;
+    private final TenantRoleProvisioner roleProvisioner;
     private final AuditService auditService;
 
     public UserAdminService(UserRepository userRepository,
@@ -79,6 +82,7 @@ public class UserAdminService {
                             DepartmentRepository departmentRepository,
                             AuthorizationService authorizationService,
                             TenantAdministrationAccessService access,
+                            TenantRoleProvisioner roleProvisioner,
                             AuditService auditService) {
         this.userRepository = userRepository;
         this.userService = userService;
@@ -90,11 +94,13 @@ public class UserAdminService {
         this.departmentRepository = departmentRepository;
         this.authorizationService = authorizationService;
         this.access = access;
+        this.roleProvisioner = roleProvisioner;
         this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<UserResponse> list(UUID organizationId, String status, int page, int size) {
+    public PageResponse<UserResponse> list(UUID organizationId, String status, UUID branchId,
+                                           String roleCode, int page, int size) {
         access.permission("USER_VIEW");
         UUID scopedOrganizationId = access.currentOrganizationOrAll();
         if (scopedOrganizationId != null) {
@@ -106,6 +112,39 @@ public class UserAdminService {
                 Sort.by(Sort.Direction.ASC, PropertyPaths.path(User::getFirstName))
                         .and(Sort.by(Sort.Direction.ASC, PropertyPaths.path(User::getLastName))));
         boolean hasStatus = status != null && !status.isBlank();
+        String normalizedRoleCode = roleCode == null || roleCode.isBlank() ? null : roleCode.trim();
+
+        // Hospital administrators only ever see accounts within their assigned branches.
+        if (isHospitalAdministrator()) {
+            if (organizationId == null) {
+                organizationId = authorizationService.requireOrganizationId();
+            }
+            Set<UUID> scopedBranches = callerBranchIds();
+            if (scopedBranches.isEmpty()) {
+                return PageResponse.from(Page.empty(pageable), this::toResponse);
+            }
+            if (branchId != null && !scopedBranches.contains(branchId)) {
+                throw new AuthorizationException("BRANCH_ACCESS_DENIED", "Branch access denied");
+            }
+            if (branchId != null) {
+                scopedBranches = Set.of(branchId);
+            }
+            Page<User> results = hasStatus
+                    ? userRepository.findBranchScopedByStatus(organizationId, scopedBranches, status, pageable)
+                    : userRepository.findBranchScoped(organizationId, scopedBranches, pageable);
+            return PageResponse.from(results, this::toResponse);
+        }
+
+        if (normalizedRoleCode != null) {
+            if (organizationId == null) {
+                throw new BusinessValidationException("USER_ROLE_FILTER_REQUIRED",
+                        "An organization is required when filtering users by role");
+            }
+            return PageResponse.from(
+                    userRepository.findByOrganizationIdAndRoleCode(organizationId, normalizedRoleCode, pageable),
+                    this::toResponse);
+        }
+
         Page<User> results;
         if (organizationId != null && hasStatus) {
             results = userRepository.findByOrganizationIdAndStatus(organizationId, status, pageable);
@@ -124,6 +163,7 @@ public class UserAdminService {
         access.permission("USER_VIEW");
         User user = require(userId);
         access.requireOrganization(user.getOrganizationId());
+        enforceTargetUserBranchScope(user);
         return toResponse(user);
     }
 
@@ -134,6 +174,10 @@ public class UserAdminService {
                 ? request.organizationId()
                 : authorizationService.requireOrganizationId();
         access.requireOrganization(organizationId);
+
+        UUID branchId = resolveTargetBranch(organizationId, request.branchId());
+        String roleCode = resolveStaffRoleCode(request.roleCode());
+
         User user = userService.createUser(
                 organizationId,
                 request.firstName(),
@@ -146,7 +190,67 @@ public class UserAdminService {
                 request.password(),
                 Boolean.TRUE.equals(request.mustChangePassword()));
         auditService.record(AuditService.AuditEntry.of(MODULE, "USER_CREATE", "User", user.getId()));
+
+        if (roleCode != null) {
+            Role role = roleProvisioner.ensureRole(organizationId, roleCode);
+            roleProvisioner.ensureRoleAssignment(user.getId(), organizationId, role.getId(), null,
+                    authorizationService.currentUserId());
+            auditService.record(AuditService.AuditEntry.of(MODULE, "USER_ROLE_ASSIGN", "User", user.getId()));
+        }
+        if (branchId != null) {
+            roleProvisioner.ensureBranchAssignment(user.getId(), organizationId, branchId,
+                    authorizationService.currentUserId());
+            auditService.record(AuditService.AuditEntry.of(MODULE, "USER_BRANCH_ASSIGN", "User", user.getId()));
+        }
         return toResponse(user);
+    }
+
+    /**
+     * Resolves and authorizes the branch a newly created account is assigned to. Hospital
+     * administrators must target a branch within their own scope; owners and platform
+     * administrators may target any branch belonging to the organization.
+     */
+    private UUID resolveTargetBranch(UUID organizationId, UUID requestedBranchId) {
+        if (isHospitalAdministrator()) {
+            Set<UUID> scopedBranches = callerBranchIds();
+            UUID branchId = requestedBranchId != null ? requestedBranchId
+                    : authorizationService.currentUser().branch().orElse(null);
+            if (branchId == null) {
+                throw new BusinessValidationException("USER_BRANCH_REQUIRED",
+                        "A branch is required when creating a staff account");
+            }
+            if (!scopedBranches.contains(branchId)) {
+                throw new AuthorizationException("BRANCH_ACCESS_DENIED", "Branch access denied");
+            }
+            requireBranchInOrganization(organizationId, branchId);
+            return branchId;
+        }
+        if (requestedBranchId != null) {
+            requireBranchInOrganization(organizationId, requestedBranchId);
+        }
+        return requestedBranchId;
+    }
+
+    private String resolveStaffRoleCode(String roleCode) {
+        if (roleCode == null || roleCode.isBlank()) {
+            return null;
+        }
+        String normalized = roleCode.trim();
+        if (TenantRoleProvisioner.PRIVILEGED_ROLE_CODES.contains(normalized)) {
+            throw new AuthorizationException("ROLE_ASSIGN_FORBIDDEN",
+                    "Privileged roles cannot be assigned through staff creation");
+        }
+        if (!TenantRoleProvisioner.isStaffRole(normalized)) {
+            throw new BusinessValidationException("STAFF_ROLE_INVALID",
+                    "Unsupported staff role: " + normalized);
+        }
+        return normalized;
+    }
+
+    private void requireBranchInOrganization(UUID organizationId, UUID branchId) {
+        branchRepository.findByIdAndOrganizationId(branchId, organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("BRANCH_NOT_FOUND",
+                        "Branch not found for this organization"));
     }
 
     @Transactional
@@ -154,6 +258,7 @@ public class UserAdminService {
         access.permission("USER_UPDATE");
         User user = require(userId);
         access.requireOrganization(user.getOrganizationId());
+        enforceTargetUserBranchScope(user);
         String normalizedEmail = UserService.normalizeEmail(request.email());
         if (!normalizedEmail.equalsIgnoreCase(user.getEmail())
                 && userRepository.existsByEmailIgnoreCaseAndOrganizationId(
@@ -176,6 +281,7 @@ public class UserAdminService {
     public UserResponse changeStatus(UUID userId, UserStatusRequest request) {
         User user = require(userId);
         access.requireOrganization(user.getOrganizationId());
+        enforceTargetUserBranchScope(user);
         String status = request.status() == null ? null : request.status().trim().toUpperCase(Locale.ROOT);
         if (!STATUS_ACTIVE.equals(status) && !STATUS_INACTIVE.equals(status)) {
             throw new BusinessValidationException("USER_STATUS_INVALID", "Status must be ACTIVE or INACTIVE");
@@ -194,6 +300,7 @@ public class UserAdminService {
         access.permission("USER_UPDATE");
         User user = require(userId);
         access.requireOrganization(user.getOrganizationId());
+        enforceTargetUserBranchScope(user);
         userService.setPassword(userId, request.newPassword(), Boolean.TRUE.equals(request.mustChangePassword()));
         auditService.record(AuditService.AuditEntry.of(MODULE, "USER_PASSWORD_RESET", "User", user.getId()));
     }
@@ -203,6 +310,7 @@ public class UserAdminService {
         access.permission("USER_UPDATE");
         User user = require(userId);
         access.requireOrganization(user.getOrganizationId());
+        enforceTargetUserBranchScope(user);
         userService.unlockAccount(userId);
         auditService.record(AuditService.AuditEntry.of(MODULE, "USER_ACCOUNT_UNLOCKED", "User", user.getId()));
         return toResponse(user);
@@ -213,9 +321,11 @@ public class UserAdminService {
         access.permission("USER_UPDATE");
         User user = require(userId);
         access.requireOrganization(user.getOrganizationId());
+        enforceTargetUserBranchScope(user);
         if (!branchRepository.existsById(branchId)) {
             throw new ResourceNotFoundException("BRANCH_NOT_FOUND", "Branch not found");
         }
+        requireBranchInCallerScope(branchId);
         if (userBranchRepository.existsByUserIdAndBranchIdAndStatus(userId, branchId, STATUS_ACTIVE)) {
             throw new ConflictException("USER_BRANCH_EXISTS", "User is already assigned to this branch");
         }
@@ -236,6 +346,8 @@ public class UserAdminService {
         access.permission("USER_UPDATE");
         User user = require(userId);
         access.requireOrganization(user.getOrganizationId());
+        enforceTargetUserBranchScope(user);
+        requireBranchInCallerScope(branchId);
         UserBranch assignment = userBranchRepository.findFirstByUserIdAndBranchId(userId, branchId)
                 .orElseThrow(() -> new ResourceNotFoundException("USER_BRANCH_NOT_FOUND",
                         "User is not assigned to this branch"));
@@ -249,6 +361,7 @@ public class UserAdminService {
         access.permission("USER_UPDATE");
         User user = require(userId);
         access.requireOrganization(user.getOrganizationId());
+        enforceTargetUserBranchScope(user);
         if (!departmentRepository.existsById(departmentId)) {
             throw new ResourceNotFoundException("DEPARTMENT_NOT_FOUND", "Department not found");
         }
@@ -270,6 +383,7 @@ public class UserAdminService {
         access.permission("USER_UPDATE");
         User user = require(userId);
         access.requireOrganization(user.getOrganizationId());
+        enforceTargetUserBranchScope(user);
         UserDepartment assignment = userDepartmentRepository.findFirstByUserIdAndDepartmentId(userId, departmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("USER_DEPARTMENT_NOT_FOUND",
                         "User is not assigned to this department"));
@@ -313,6 +427,45 @@ public class UserAdminService {
 
     private UserRoleSummary toRoleSummary(Role role) {
         return new UserRoleSummary(role.getId(), role.getCode(), role.getName());
+    }
+
+    /** True when the caller is a branch-scoped hospital administrator (and not an owner/platform admin). */
+    private boolean isHospitalAdministrator() {
+        return authorizationService.hasRole("HOSPITAL_ADMIN")
+                && !authorizationService.hasRole("HOSPITAL_OWNER")
+                && !authorizationService.hasRole("SUPER_ADMIN")
+                && !authorizationService.hasRole("COMPANY_ADMIN");
+    }
+
+    private Set<UUID> callerBranchIds() {
+        return userBranchRepository
+                .findByUserIdAndStatus(authorizationService.currentUserId(), STATUS_ACTIVE)
+                .stream().map(UserBranch::getBranchId).collect(java.util.stream.Collectors.toSet());
+    }
+
+    private void requireBranchInCallerScope(UUID branchId) {
+        if (isHospitalAdministrator() && !callerBranchIds().contains(branchId)) {
+            throw new AuthorizationException("BRANCH_ACCESS_DENIED", "Branch access denied");
+        }
+    }
+
+    /**
+     * Hospital administrators may only read/modify accounts that share at least one of their
+     * assigned branches. Owners and platform administrators are not branch-restricted.
+     */
+    private void enforceTargetUserBranchScope(User user) {
+        if (!isHospitalAdministrator()) {
+            return;
+        }
+        Set<UUID> scopedBranches = callerBranchIds();
+        if (scopedBranches.isEmpty()) {
+            throw new AuthorizationException("BRANCH_ACCESS_DENIED", "Branch access denied");
+        }
+        boolean inScope = userBranchRepository.findByUserIdAndStatus(user.getId(), STATUS_ACTIVE)
+                .stream().anyMatch(assignment -> scopedBranches.contains(assignment.getBranchId()));
+        if (!inScope) {
+            throw new AuthorizationException("BRANCH_ACCESS_DENIED", "Branch access denied");
+        }
     }
 
     private User require(UUID userId) {

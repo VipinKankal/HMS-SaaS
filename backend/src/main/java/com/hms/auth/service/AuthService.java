@@ -90,8 +90,11 @@ public class AuthService {
         // Email is organization scoped. Never select an arbitrary account when
         // multiple organizations use the same address.
         List<User> matches = request.organizationId() == null
-                ? userRepository.findTop2ByEmailIgnoreCase(email)
+                ? userRepository.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull(email)
                 : userRepository.findTop2ByEmailIgnoreCaseAndOrganizationId(email, request.organizationId());
+        if (matches.isEmpty() && request.organizationId() == null) {
+            matches = userRepository.findTop2ByEmailIgnoreCase(email);
+        }
         User user = matches.size() == 1 ? matches.get(0) : null;
         if (user == null) {
             loginAuditService.record(null, null, email, "LOGIN", false, "INVALID_CREDENTIALS");

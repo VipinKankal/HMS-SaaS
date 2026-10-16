@@ -15,6 +15,8 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
 
     List<Branch> findByOrganizationIdOrderByNameAsc(UUID organizationId);
 
+    List<Branch> findByOrganizationIdAndStatusOrderByNameAsc(UUID organizationId, String status);
+
     Page<Branch> findByOrganizationId(UUID organizationId, Pageable pageable);
 
     Page<Branch> findByStatus(String status, Pageable pageable);

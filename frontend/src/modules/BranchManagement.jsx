@@ -1,0 +1,1 @@
+export default function BranchManagement() { return <div className="p-4">Branch Management</div>; }

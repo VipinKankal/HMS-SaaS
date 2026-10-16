@@ -1,0 +1,1 @@
+export default function PatientBillingPortal() { return <div className="p-4">Patient Billing Portal</div>; }

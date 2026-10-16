@@ -47,6 +47,15 @@ public class CompanyController {
                 service.list(status, page, size), "Companies retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "get current Company", description = "Returns the company bound to the authenticated principal (from the validated token).")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @GetMapping("/current")
+    public ResponseEntity<ApiResponse<CompanyResponse>> current(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.current(), "Current company retrieved", requestId));
+    }
+
     @io.swagger.v3.oas.annotations.Operation(summary = "get Company", description = "get Company. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")

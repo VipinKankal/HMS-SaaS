@@ -60,9 +60,16 @@ public class SubscriptionFeatureService {
         var branch = branchRepository.findById(branchId).orElse(null);
         if (branch == null || !"ACTIVE".equals(branch.getStatus()) || branch.getOrganization() == null
                 || !organizationId.equals(branch.getOrganization().getId())) return false;
+        var now = java.time.Instant.now();
         Optional<Subscription> subscription = subscriptionRepository
                 .findFirstByOrganizationIdAndBranchIdAndStatusInOrderByStartAtDesc(organizationId, branchId, ACTIVE_SUBSCRIPTION_STATUSES);
-        if (subscription.isEmpty() || !SubscriptionAccessPolicy.isCurrent(subscription.get(), java.time.Instant.now())) {
+        // Fall back to an organization-wide (single-branch) subscription when the branch has none.
+        if (subscription.isEmpty() || !SubscriptionAccessPolicy.isCurrent(subscription.get(), now)) {
+            subscription = subscriptionRepository
+                    .findFirstByOrganizationIdAndBranchIdIsNullAndStatusInOrderByStartAtDesc(
+                            organizationId, ACTIVE_SUBSCRIPTION_STATUSES);
+        }
+        if (subscription.isEmpty() || !SubscriptionAccessPolicy.isCurrent(subscription.get(), now)) {
             return false;
         }
         var plan = planRepository.findById(subscription.get().getPlanId()).orElse(null);

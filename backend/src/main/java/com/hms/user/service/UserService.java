@@ -74,6 +74,28 @@ public class UserService {
         return saved;
     }
 
+    /** Creates the deployment-level operator account; never expose this through a public API. */
+    @Transactional
+    public User createPlatformUser(String firstName, String lastName, String email, String rawPassword) {
+        passwordPolicy.validate(rawPassword);
+        String normalizedEmail = normalizeEmail(email);
+        if (userRepository.findFirstByEmailIgnoreCaseAndOrganizationIdIsNull(normalizedEmail).isPresent()) {
+            throw new ConflictException("PLATFORM_USER_EMAIL_EXISTS", "A platform user with this email already exists");
+        }
+        Instant now = Instant.now();
+        User user = new User();
+        user.setOrganizationId(null);
+        user.setFirstName(firstName);
+        user.setLastName(lastName);
+        user.setEmail(normalizedEmail);
+        user.setStatus("ACTIVE");
+        user.setCreatedAt(now);
+        user.setUpdatedAt(now);
+        User saved = userRepository.save(user);
+        saveNewCredential(saved.getId(), rawPassword, true);
+        return saved;
+    }
+
     @Transactional
     public void setPassword(UUID userId, String rawPassword, boolean mustChangePassword) {
         passwordPolicy.validate(rawPassword);

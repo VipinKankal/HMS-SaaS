@@ -32,7 +32,7 @@ public class JwtIdentityService {
         try {
             UUID userId = requiredUuid(jwt.getClaimAsString("userId"));
             if (!userId.toString().equals(jwt.getSubject())) throw invalid();
-            UUID organizationId = requiredUuid(jwt.getClaimAsString("organizationId"));
+            UUID organizationId = optionalUuid(jwt.getClaimAsString("organizationId"));
             UUID companyId = requiredUuid(jwt.getClaimAsString("companyId"));
             UUID branchId = optionalUuid(jwt.getClaimAsString("branchId"));
             Object rawVersion = jwt.getClaim("tokenVersion");
@@ -40,7 +40,7 @@ public class JwtIdentityService {
                     || version.doubleValue() != version.longValue()) throw invalid();
             User user = users.findById(userId).orElseThrow(JwtIdentityService::invalid);
             UserCredential credential = credentials.findByUserId(userId).orElseThrow(JwtIdentityService::invalid);
-            if (!"ACTIVE".equals(user.getStatus()) || !organizationId.equals(user.getOrganizationId())
+            if (!"ACTIVE".equals(user.getStatus()) || !Objects.equals(organizationId, user.getOrganizationId())
                     || credential.getTokenVersion() != version.longValue()) throw invalid();
             AccessContextService.UserAccessContext context = contexts.resolve(user, branchId);
             if (!companyId.equals(context.companyId()) || !Objects.equals(branchId, context.branchId())) throw invalid();

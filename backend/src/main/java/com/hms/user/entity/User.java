@@ -16,7 +16,7 @@ public class User {
     @Id
     private UUID id;
 
-    @Column(name = "organization_id", nullable = false, columnDefinition = "UUID")
+    @Column(name = "organization_id", nullable = true, columnDefinition = "UUID")
     private UUID organizationId;
 
     @Column(name = "first_name", nullable = false, columnDefinition = "VARCHAR(100)")

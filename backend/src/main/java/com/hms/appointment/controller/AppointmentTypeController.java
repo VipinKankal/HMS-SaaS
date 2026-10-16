@@ -14,7 +14,6 @@ import com.hms.appointment.service.AppointmentTypeService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "03 Receptionist - Appointment Management")
 @RestController
 @RequestMapping("/api/v1/appointment-types")
 public class AppointmentTypeController {

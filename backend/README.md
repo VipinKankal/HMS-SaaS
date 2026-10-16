@@ -32,6 +32,23 @@ For integration validation, `DatabaseFoundationIntegrationTests` uses PostgreSQL
 
 The `staging` and `prod` profiles require externally supplied `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. `DB_URL` must be a PostgreSQL JDBC URL, for example `jdbc:postgresql://db-host:5432/database-name`. Supply credentials through the deployment environment or secret manager; never commit credential values. The JWT private key location remains externally configured through `HMS_JWT_PRIVATE_KEY_LOCATION`.
 
+## First platform login (SUPER_ADMIN)
+
+The SaaS Company is deployment configuration, not a public registration. To create the first platform account, set the following environment variables **only for the first application startup**:
+
+| Variable | Example purpose |
+| --- | --- |
+| `HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED` | `true` enables the one-time bootstrap runner |
+| `HMS_BOOTSTRAP_COMPANY_NAME` | Fixed platform company name |
+| `HMS_BOOTSTRAP_COMPANY_CODE` | Fixed platform company code |
+| `HMS_BOOTSTRAP_COMPANY_EMAIL` | Platform company contact email |
+| `HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL` | Login email for the first SUPER_ADMIN |
+| `HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD` | Temporary password; use a secret manager/environment, never source control |
+| `HMS_BOOTSTRAP_SUPER_ADMIN_FIRST_NAME` | Optional; defaults to `Platform` |
+| `HMS_BOOTSTRAP_SUPER_ADMIN_LAST_NAME` | Optional; defaults to `Administrator` |
+
+The runner is idempotent: it reuses the configured Company and platform user if they already exist, and it never logs the password. The initial account is marked `must_change_password=true`. After the account has been created, set `HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED=false` and remove the temporary password from the runtime environment. The user then signs in through the normal `/login` page and creates Hospitals (Organizations), not SaaS Companies.
+
 ## Flyway and schema generation
 
 Flyway is enabled at application startup in all profiles. V1 is an infrastructure-only baseline; V2–V7 create the 103 business tables; V8 applies forward corrections without rewriting historical migration files. Hibernate schema generation is disabled (`ddl-auto: none`). Future schema changes must be versioned under `src/main/resources/db/migration`. The canonical document leaves nullability unspecified for many columns; those columns are nullable in the initial DDL until their field-level decision is approved. Only foreign keys explicitly listed in table definitions are created; relationship-map candidates still need review. See `../docs/Database-V8-Deployment-Preflight.md` before any persistent-environment migration.

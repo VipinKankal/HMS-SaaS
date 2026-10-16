@@ -32,6 +32,10 @@ public class UserRoleService {
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String MODULE = "RBAC";
 
+    /** Role codes that only a platform super administrator may assign. */
+    private static final java.util.Set<String> PRIVILEGED_ROLE_CODES = java.util.Set.of(
+            "SUPER_ADMIN", "COMPANY_ADMIN", "HOSPITAL_OWNER", "HOSPITAL_ADMIN");
+
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserRoleRepository userRoleRepository;
@@ -121,7 +125,9 @@ public class UserRoleService {
     private Role requireRole(UUID roleId) {
         Role role = roleRepository.findById(roleId).orElseThrow(() ->
                 new ResourceNotFoundException("ROLE_NOT_FOUND", "Role not found"));
-        if (java.util.Set.of("SUPER_ADMIN", "COMPANY_ADMIN").contains(role.getCode() == null ? "" : role.getCode())) authorizationService.requireRole("SUPER_ADMIN");
+        if (PRIVILEGED_ROLE_CODES.contains(role.getCode() == null ? "" : role.getCode())) {
+            authorizationService.requireRole("SUPER_ADMIN");
+        }
         if (!authorizationService.hasRole("SUPER_ADMIN") && role.getOrganizationId() != null) authorizationService.requireOrganizationMatch(role.getOrganizationId());
         return role;
     }

@@ -1,5 +1,6 @@
 package com.hms.common.config;
 
+import com.hms.common.response.ApiError;
 import com.hms.common.response.ApiErrorResponse;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Components;
@@ -41,6 +42,7 @@ public class OpenApiConfiguration {
                         .in(SecurityScheme.In.HEADER).name("X-Webhook-Signature")
                         .description("Hex HMAC-SHA256 of timestamp + '.' + exact request bytes. Also supply X-Webhook-Timestamp (epoch seconds, within 300 seconds)."));
         ModelConverters.getInstance().read(ApiErrorResponse.class).forEach(components::addSchemas);
+        ModelConverters.getInstance().read(ApiError.class).forEach(components::addSchemas);
         return new OpenAPI().components(components)
                 .info(new Info().title("HMS SaaS API").version(version)
                         .description("Hospital management modular monolith. Staff APIs require tenant-scoped JWTs and service permissions; patient portal sessions and signed webhooks use separate authentication. Examples are synthetic."))
@@ -130,7 +132,13 @@ public class OpenApiConfiguration {
 
     @Bean
     OpenApiCustomizer hmsSecurityAndErrors() {
-        return api -> api.getPaths().forEach((path, item) -> item.readOperations().forEach(operation -> {
+        return api -> {
+            if (api.getComponents() == null) {
+                api.setComponents(new Components());
+            }
+            ModelConverters.getInstance().read(ApiErrorResponse.class).forEach(api.getComponents()::addSchemas);
+            ModelConverters.getInstance().read(ApiError.class).forEach(api.getComponents()::addSchemas);
+            api.getPaths().forEach((path, item) -> item.readOperations().forEach(operation -> {
             String scheme = PUBLIC.contains(path) ? null : path.startsWith("/api/v1/webhooks/")
                     ? "webhookSignature" : path.startsWith("/api/v1/portal/") ? "portalSession" : "staffJwt";
             operation.setSecurity(scheme == null ? List.of() : List.of(new SecurityRequirement().addList(scheme)));
@@ -150,7 +158,8 @@ public class OpenApiConfiguration {
                                             .example(Map.of("success", false, "error", Map.of("code", errorCode(status),
                                                     "message", description, "details", List.of()),
                                                     "timestamp", "2030-01-01T00:00:00Z", "requestId", "example-request-id"))))));
-        }));
+            }));
+        };
     }
 
     private static String errorCode(String status) {

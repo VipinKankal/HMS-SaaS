@@ -10,6 +10,7 @@ import com.hms.common.security.HmsJwtAuthenticationConverter;
 import com.hms.common.web.RequestIdFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -43,13 +44,16 @@ import static org.mockito.Mockito.mock;
 class OpenApiDocumentationTest {
     @Autowired Environment environment;
     @Autowired ObjectMapper mapper;
-    @Autowired RequestMappingHandlerMapping mappings;
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    RequestMappingHandlerMapping mappings;
 
     @Configuration(proxyBeanMethods = false)
     @Profile("openapi-doc-test")
     @EnableAutoConfiguration
     @ComponentScan(basePackages = "com.hms", useDefaultFilters = false,
-            includeFilters = @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = RestController.class))
+            includeFilters = @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = RestController.class),
+            excludeFilters = @ComponentScan.Filter(type = FilterType.REGEX, pattern = ".*Tests?\\$\\w+"))
     @Import({OpenApiConfiguration.class, SecurityFoundationConfig.class, JacksonConfiguration.class,
             ApiErrorResponseWriter.class, RequestIdFilter.class})
     static class DocumentationApplication {
@@ -60,7 +64,8 @@ class OpenApiDocumentationTest {
             return factory -> {
                 for (String name : factory.getBeanDefinitionNames()) {
                     Class<?> type = factory.getType(name, false);
-                    if (type == null || !type.isAnnotationPresent(RestController.class)) continue;
+                    if (type == null || !type.getName().startsWith("com.hms")
+                            || !type.isAnnotationPresent(RestController.class)) continue;
                     for (var constructor : type.getConstructors()) {
                         for (Class<?> dependency : constructor.getParameterTypes()) {
                             if (factory.getBeanNamesForType(dependency, true, false).length == 0) {
@@ -99,7 +104,8 @@ class OpenApiDocumentationTest {
             spec.path("paths").properties().forEach(entry -> entry.getValue().properties().forEach(verb -> {
                 actual.add(verb.getKey().toUpperCase() + " " + entry.getKey());
                 JsonNode operation = verb.getValue();
-                assertThat(operation.path("summary").asText()).isNotBlank();
+                assertThat(operation.path("summary").asText())
+                        .as("summary for %s %s", verb.getKey().toUpperCase(), entry.getKey()).isNotBlank();
                 assertThat(operation.path("description").asText()).isNotBlank();
                 assertThat(operation.path("tags").size()).isEqualTo(1);
                 assertThat(ids.add(operation.path("operationId").asText())).isTrue();

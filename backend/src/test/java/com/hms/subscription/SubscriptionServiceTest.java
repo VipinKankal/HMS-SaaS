@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -80,6 +81,57 @@ class SubscriptionServiceTest {
         assertThat(response.currencyCode()).isEqualTo("USD");
         assertThat(response.startAt()).isNotNull();
         assertThat(response.trialEndAt()).isNotNull();
+    }
+
+    @Test
+    void createOrganizationLevelSubscriptionLeavesBranchUnset() {
+        UUID planId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        Plan plan = mock(Plan.class);
+        when(plan.getId()).thenReturn(planId);
+        when(plan.getPrice()).thenReturn(new BigDecimal("99.0000"));
+        when(plan.getCurrencyCode()).thenReturn("INR");
+        when(plan.getTrialDays()).thenReturn(0);
+        when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
+        when(repository.save(any(Subscription.class))).thenAnswer(invocation -> {
+            Subscription entity = invocation.getArgument(0);
+            entity.setId(UUID.randomUUID());
+            return entity;
+        });
+
+        SubscriptionResponse response = service.create(new SubscriptionRequest(
+                organizationId, null, planId, "TRIAL",
+                null, null, null, null, null, null));
+
+        assertThat(response.organizationId()).isEqualTo(organizationId);
+        assertThat(response.branchId()).isNull();
+        assertThat(response.status()).isEqualTo("TRIAL");
+        verify(access, never()).requireBranch(any(), any());
+    }
+
+    @Test
+    void createBranchLevelSubscriptionValidatesBranch() {
+        UUID planId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Plan plan = mock(Plan.class);
+        when(plan.getId()).thenReturn(planId);
+        when(plan.getPrice()).thenReturn(new BigDecimal("99.0000"));
+        when(plan.getCurrencyCode()).thenReturn("INR");
+        when(plan.getTrialDays()).thenReturn(0);
+        when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
+        when(repository.save(any(Subscription.class))).thenAnswer(invocation -> {
+            Subscription entity = invocation.getArgument(0);
+            entity.setId(UUID.randomUUID());
+            return entity;
+        });
+
+        SubscriptionResponse response = service.create(new SubscriptionRequest(
+                organizationId, branchId, planId, "TRIAL",
+                null, null, null, null, null, null));
+
+        assertThat(response.branchId()).isEqualTo(branchId);
+        verify(access).requireBranch(organizationId, branchId);
     }
 
     @Test

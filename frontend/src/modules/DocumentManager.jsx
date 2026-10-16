@@ -1,0 +1,1 @@
+export default function DocumentManager() { return <div className="p-4">Document Manager</div>; }

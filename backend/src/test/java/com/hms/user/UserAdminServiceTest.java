@@ -32,8 +32,10 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.security.AuthorizationService;
 import com.hms.common.security.TenantAdministrationAccessService;
 import com.hms.master.repository.DepartmentRepository;
+import com.hms.rbac.entity.Role;
 import com.hms.rbac.repository.RoleRepository;
 import com.hms.rbac.repository.UserRoleRepository;
+import com.hms.rbac.service.TenantRoleProvisioner;
 import com.hms.user.dto.request.UserCreateRequest;
 import com.hms.user.dto.request.UserStatusRequest;
 import com.hms.user.dto.request.UserUpdateRequest;
@@ -79,6 +81,9 @@ class UserAdminServiceTest {
     private TenantAdministrationAccessService access;
 
     @Mock
+    private TenantRoleProvisioner roleProvisioner;
+
+    @Mock
     private AuditService auditService;
 
     @InjectMocks
@@ -93,8 +98,7 @@ class UserAdminServiceTest {
     }
 
     @Test
-    void createDelegatesToUserServiceAndReturnsSummary() {
-        UUID organizationId = UUID.randomUUID();
+    void createDelegatesToUserServiceAndReturnsSummary() {        UUID organizationId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
         User user = new User();
         user.setId(userId);
@@ -108,13 +112,86 @@ class UserAdminServiceTest {
                 .thenReturn(user);
 
         UserResponse response = service.create(new UserCreateRequest(organizationId, "Jane", null, "Doe",
-                "jane@example.com", null, null, null, "secret123", null));
+                "jane@example.com", null, null, null, "secret123", null, null, null));
 
         assertThat(response.id()).isEqualTo(userId);
         assertThat(response.email()).isEqualTo("jane@example.com");
         assertThat(response.roles()).isEmpty();
         assertThat(response.branches()).isEmpty();
         verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void hospitalAdminCreatesStaffAssignedToOwnBranchAndRole() {
+        UUID organizationId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID roleId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_ADMIN")).thenReturn(true);
+        when(authorizationService.currentUserId()).thenReturn(adminId);
+        when(userBranchRepository.findByUserIdAndStatus(adminId, "ACTIVE"))
+                .thenReturn(List.of(branch(branchId)));
+        when(branchRepository.findByIdAndOrganizationId(branchId, organizationId))
+                .thenReturn(Optional.of(new com.hms.branch.entity.Branch()));
+        when(userService.createUser(eq(organizationId), eq("Sam"), isNull(), eq("Nurse"),
+                eq("sam@example.com"), isNull(), isNull(), isNull(), eq("secret123"), eq(false)))
+                .thenReturn(user);
+        Role role = new Role();
+        role.setId(roleId);
+        role.setCode("DOCTOR");
+        when(roleProvisioner.ensureRole(organizationId, "DOCTOR")).thenReturn(role);
+
+        UserResponse response = service.create(new UserCreateRequest(organizationId, "Sam", null, "Nurse",
+                "sam@example.com", null, null, null, "secret123", null, "DOCTOR", branchId));
+
+        assertThat(response.id()).isEqualTo(userId);
+        verify(roleProvisioner).ensureRoleAssignment(userId, organizationId, roleId, null, adminId);
+        verify(roleProvisioner).ensureBranchAssignment(userId, organizationId, branchId, adminId);
+    }
+
+    @Test
+    void hospitalAdminCannotCreateStaffOutsideOwnBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        UUID ownBranch = UUID.randomUUID();
+        UUID otherBranch = UUID.randomUUID();
+        when(authorizationService.hasRole("HOSPITAL_ADMIN")).thenReturn(true);
+        when(authorizationService.currentUserId()).thenReturn(adminId);
+        when(userBranchRepository.findByUserIdAndStatus(adminId, "ACTIVE"))
+                .thenReturn(List.of(branch(ownBranch)));
+
+        assertThatThrownBy(() -> service.create(new UserCreateRequest(organizationId, "Sam", null, "Nurse",
+                "sam@example.com", null, null, null, "secret123", null, "DOCTOR", otherBranch)))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        verify(userService, never()).createUser(any(), any(), any(), any(), any(), any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void staffCreationRejectsPrivilegedRole() {
+        UUID organizationId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        when(authorizationService.hasRole("HOSPITAL_ADMIN")).thenReturn(true);
+        when(authorizationService.currentUserId()).thenReturn(adminId);
+        when(userBranchRepository.findByUserIdAndStatus(adminId, "ACTIVE"))
+                .thenReturn(List.of(branch(branchId)));
+        when(branchRepository.findByIdAndOrganizationId(branchId, organizationId))
+                .thenReturn(Optional.of(new com.hms.branch.entity.Branch()));
+
+        assertThatThrownBy(() -> service.create(new UserCreateRequest(organizationId, "Sam", null, "Nurse",
+                "sam@example.com", null, null, null, "secret123", null, "HOSPITAL_ADMIN", branchId)))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        verify(userService, never()).createUser(any(), any(), any(), any(), any(), any(), any(), any(), any(), anyBoolean());
+    }
+
+    private static UserBranch branch(UUID branchId) {
+        UserBranch assignment = new UserBranch();
+        assignment.setBranchId(branchId);
+        return assignment;
     }
 
     @Test

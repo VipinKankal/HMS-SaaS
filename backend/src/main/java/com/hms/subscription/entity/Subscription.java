@@ -22,7 +22,7 @@ public class Subscription {
     @Column(name = "organization_id", nullable = false, columnDefinition = "UUID")
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, columnDefinition = "UUID")
+    @Column(name = "branch_id", nullable = true, columnDefinition = "UUID")
     private UUID branchId;
 
     @Column(name = "plan_id", nullable = false, columnDefinition = "UUID")

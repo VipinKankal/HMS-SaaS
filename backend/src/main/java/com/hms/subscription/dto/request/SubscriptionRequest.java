@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public record SubscriptionRequest(
         @NotNull UUID organizationId,
-        @NotNull UUID branchId,
+        UUID branchId,
         @NotNull UUID planId,
         @Size(max = 30) String status,
         Instant startAt,

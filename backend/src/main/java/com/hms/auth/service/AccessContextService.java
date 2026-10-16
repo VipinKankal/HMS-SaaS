@@ -13,12 +13,14 @@ import java.util.UUID;
 
 import com.hms.branch.entity.Branch;
 import com.hms.branch.repository.BranchRepository;
+import com.hms.company.repository.CompanyRepository;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.organization.entity.Organization;
 import com.hms.organization.repository.OrganizationRepository;
 import com.hms.rbac.entity.Permission;
 import com.hms.rbac.entity.Role;
 import com.hms.rbac.entity.RolePermission;
+import com.hms.rbac.entity.UserRole;
 import com.hms.rbac.repository.PermissionRepository;
 import com.hms.rbac.repository.RolePermissionRepository;
 import com.hms.rbac.repository.RoleRepository;
@@ -42,6 +44,7 @@ public class AccessContextService {
     static final String STATUS_ACTIVE = "ACTIVE";
 
     private final OrganizationRepository organizationRepository;
+    private final CompanyRepository companyRepository;
     private final UserRoleRepository userRoleRepository;
     private final RoleRepository roleRepository;
     private final RolePermissionRepository rolePermissionRepository;
@@ -53,6 +56,7 @@ public class AccessContextService {
     private final FeatureRepository featureRepository;
 
     public AccessContextService(OrganizationRepository organizationRepository,
+                                CompanyRepository companyRepository,
                                 UserRoleRepository userRoleRepository,
                                 RoleRepository roleRepository,
                                 RolePermissionRepository rolePermissionRepository,
@@ -63,6 +67,7 @@ public class AccessContextService {
                                 PlanFeatureRepository planFeatureRepository,
                                 FeatureRepository featureRepository) {
         this.organizationRepository = organizationRepository;
+        this.companyRepository = companyRepository;
         this.userRoleRepository = userRoleRepository;
         this.roleRepository = roleRepository;
         this.rolePermissionRepository = rolePermissionRepository;
@@ -81,7 +86,8 @@ public class AccessContextService {
 
     @Transactional(readOnly = true, noRollbackFor = UnauthorizedException.class)
     public UserAccessContext resolve(User user, UUID selectedBranchId) {
-        if (!STATUS_ACTIVE.equals(user.getStatus()) || user.getOrganizationId() == null) throw invalidContext();
+        if (!STATUS_ACTIVE.equals(user.getStatus())) throw invalidContext();
+        if (user.getOrganizationId() == null) return resolvePlatformUser(user, selectedBranchId);
         Organization organization = organizationRepository.findById(user.getOrganizationId())
                 .orElseThrow(AccessContextService::invalidContext);
         if (!STATUS_ACTIVE.equals(organization.getStatus()) || organization.getCompany() == null
@@ -105,8 +111,36 @@ public class AccessContextService {
         Set<UUID> activeRoleIds = new LinkedHashSet<>();
         activeRoles.forEach(role -> { roles.add(role.getCode()); activeRoleIds.add(role.getId()); });
         Set<String> permissions = permissionsForRoleIds(activeRoleIds);
-        Set<String> features = branchId == null ? Set.of() : resolveFeatures(branchId);
+        Set<String> features = branchId == null ? Set.of() : resolveFeatures(user.getOrganizationId(), branchId);
         return new UserAccessContext(user, organization, companyId, branchId, roles, permissions, branches, features);
+    }
+
+    private UserAccessContext resolvePlatformUser(User user, UUID selectedBranchId) {
+        if (selectedBranchId != null) throw invalidContext();
+        List<UserRole> assignments = userRoleRepository.findByUserIdAndStatus(user.getId(), STATUS_ACTIVE).stream()
+                .filter(assignment -> assignment.getOrganizationId() == null && assignment.getBranchId() == null)
+                .toList();
+        if (assignments.isEmpty()) throw invalidContext();
+        Set<UUID> roleIds = new LinkedHashSet<>();
+        assignments.forEach(assignment -> roleIds.add(assignment.getRoleId()));
+        List<Role> roles = roleRepository.findByIdIn(roleIds).stream()
+                .filter(role -> STATUS_ACTIVE.equals(role.getStatus()))
+                .filter(role -> role.getOrganizationId() == null)
+                .filter(role -> !"PATIENT".equals(role.getCode()))
+                .toList();
+        if (roles.isEmpty()) throw invalidContext();
+        Set<UUID> companyIds = new LinkedHashSet<>();
+        roles.forEach(role -> { if (role.getCompanyId() != null) companyIds.add(role.getCompanyId()); });
+        if (companyIds.size() != 1) throw invalidContext();
+        UUID companyId = companyIds.iterator().next();
+        if (companyRepository.findById(companyId).filter(company -> STATUS_ACTIVE.equals(company.getStatus())).isEmpty()) {
+            throw invalidContext();
+        }
+        Set<String> roleCodes = new LinkedHashSet<>();
+        Set<UUID> activeRoleIds = new LinkedHashSet<>();
+        roles.forEach(role -> { roleCodes.add(role.getCode()); activeRoleIds.add(role.getId()); });
+        return new UserAccessContext(user, null, companyId, null, roleCodes,
+                permissionsForRoleIds(activeRoleIds), List.of(), Set.of());
     }
 
     private static UnauthorizedException invalidContext() {
@@ -148,10 +182,18 @@ public class AccessContextService {
         return branches;
     }
 
-    private Set<String> resolveFeatures(UUID branchId) {
+    private Set<String> resolveFeatures(UUID organizationId, UUID branchId) {
+        List<String> statuses = List.of("TRIAL", "ACTIVE");
+        java.time.Instant now = java.time.Instant.now();
         Optional<Subscription> subscription = subscriptionRepository.findFirstByBranchIdAndStatusIn(
-                branchId, List.of("TRIAL", "ACTIVE"));
-        if (subscription.isEmpty() || !SubscriptionAccessPolicy.isCurrent(subscription.get(), java.time.Instant.now())) {
+                branchId, statuses);
+        // Fall back to an organization-wide (single-branch) subscription when the branch has none.
+        if (subscription.isEmpty() || !SubscriptionAccessPolicy.isCurrent(subscription.get(), now)) {
+            subscription = subscriptionRepository
+                    .findFirstByOrganizationIdAndBranchIdIsNullAndStatusInOrderByStartAtDesc(
+                            organizationId, statuses);
+        }
+        if (subscription.isEmpty() || !SubscriptionAccessPolicy.isCurrent(subscription.get(), now)) {
             return Set.of();
         }
         List<PlanFeature> planFeatures = planFeatureRepository.findByPlanIdAndEnabledTrue(
@@ -173,7 +215,13 @@ public class AccessContextService {
 
     @Transactional(readOnly = true)
     public Set<String> featuresForBranch(UUID branchId) {
-        return branchId == null ? Set.of() : resolveFeatures(branchId);
+        if (branchId == null) {
+            return Set.of();
+        }
+        UUID organizationId = branchRepository.findById(branchId)
+                .map(branch -> branch.getOrganization() == null ? null : branch.getOrganization().getId())
+                .orElse(null);
+        return organizationId == null ? Set.of() : resolveFeatures(organizationId, branchId);
     }
 
     @Transactional(readOnly = true)

@@ -54,7 +54,8 @@ public class AuthorizationService {
     }
 
     public boolean hasPermission(String permission) {
-        return currentUser().hasPermission(permission);
+        AuthenticatedUser user = currentUser();
+        return user.hasRole("SUPER_ADMIN") || user.hasPermission(permission);
     }
 
     public boolean hasRole(String role) {

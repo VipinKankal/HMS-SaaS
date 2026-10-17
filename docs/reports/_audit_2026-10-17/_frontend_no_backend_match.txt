@@ -1,0 +1,28 @@
+﻿GET|/api/v1/clinical-notes/${visitId}|services\opd.js|PUT /api/v1/clinical-notes/{noteId}
+GET|/api/v1/diagnoses/search|services\opd.js|DELETE /api/v1/diagnoses/{diagnosisId};PUT /api/v1/diagnoses/{diagnosisId}
+GET|/api/v1/ipd/dashboard|modules\IpdDashboard.jsx|
+GET|/api/v1/opd-queue|services\opd.js|
+GET|/api/v1/patientbilling/bills/${id}|services\billing.js|
+GET|/api/v1/patientbilling/bills|services\billing.js|
+GET|/api/v1/patients/${uhid}/timeline|services\patient.js|
+GET|/api/v1/radiology-orders/${id}|services\radiology.js|
+GET|/api/v1/radiology-orders|services\radiology.js|
+GET|/api/v1/rbac/roles|modules\RoleManagement.jsx|
+GET|/api/v1/saasbilling/subscriptions|modules\SaaSBilling.jsx|
+PATCH|/api/v1/appointments/${id}|services\appointment.js|GET /api/v1/appointments/{id};PUT /api/v1/appointments/{id}
+PATCH|/api/v1/appointments/${id}|services\doctor.js|GET /api/v1/appointments/{id};PUT /api/v1/appointments/{id}
+PATCH|/api/v1/patients/${uhid}|services\patient.js|GET /api/v1/patients/{patientId};PUT /api/v1/patients/{patientId}
+POST|/api/v1/clinical-notes/draft|services\opd.js|PUT /api/v1/clinical-notes/{noteId}
+POST|/api/v1/clinical-notes/finalize|services\opd.js|PUT /api/v1/clinical-notes/{noteId}
+POST|/api/v1/lab-orders/${orderId}/collect-sample|services\laboratory.js|
+POST|/api/v1/lab-orders/${orderId}/finalize|services\laboratory.js|
+POST|/api/v1/lab-orders/${orderId}/results|services\laboratory.js|
+POST|/api/v1/lab-orders/${orderId}/verify|services\laboratory.js|
+POST|/api/v1/opd-queue/${token}/call|services\opd.js|
+POST|/api/v1/opd-queue/${token}/start-consultation|services\opd.js|
+POST|/api/v1/patientbilling/bills/${billId}/payments|services\billing.js|
+POST|/api/v1/patientbilling/bills|services\billing.js|
+POST|/api/v1/patientbilling/refunds|services\billing.js|
+POST|/api/v1/radiology-orders/${orderId}/finalize|services\radiology.js|
+POST|/api/v1/radiology-orders/${orderId}/report|services\radiology.js|
+POST|/api/v1/radiology-orders/${orderId}/viewer|services\radiology.js|

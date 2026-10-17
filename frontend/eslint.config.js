@@ -6,7 +6,9 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import prettier from 'eslint-config-prettier';
 
 export default [
-  { ignores: ['dist', 'coverage', 'node_modules'] },
+  // Test output is generated third-party code, not application source.  Linting it
+  // produces false hook-rule violations and obscures actual frontend defects.
+  { ignores: ['dist', 'coverage', 'node_modules', 'playwright-report', 'test-results'] },
   {
     files: ['**/*.{js,jsx}'],
     ...js.configs.recommended,

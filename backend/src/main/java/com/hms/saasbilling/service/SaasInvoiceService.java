@@ -328,7 +328,7 @@ public class SaasInvoiceService {
     }
 
     void requireInvoiceAccess(SaasInvoice invoice) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         var user = authorizationService.currentUser();
         if (!user.hasRole("SUPER_ADMIN")) {
             if (user.companyId() == null || invoice.getCompanyId() == null
@@ -339,7 +339,7 @@ public class SaasInvoiceService {
     }
 
     UUID resolveListCompanyFilter(UUID requestedCompanyId) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         var user = authorizationService.currentUser();
         if (user.hasRole("SUPER_ADMIN")) {
             return requestedCompanyId;
@@ -354,7 +354,7 @@ public class SaasInvoiceService {
     }
 
     private Scope resolveScope(UUID requestedCompanyId, UUID requestedOrganizationId) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         var user = authorizationService.currentUser();
         UUID companyId;
         if (user.hasRole("SUPER_ADMIN")) {

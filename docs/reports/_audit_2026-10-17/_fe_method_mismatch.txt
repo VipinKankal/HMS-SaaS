@@ -1,0 +1,4 @@
+﻿GET|/clinical-notes/${visitId}|services\opd.js|path_exists_for: PUT
+PATCH|/appointments/${id}|services\appointment.js|path_exists_for: GET/PUT
+PATCH|/appointments/${id}|services\doctor.js|path_exists_for: GET/PUT
+PATCH|/patients/${uhid}|services\patient.js|path_exists_for: GET/PUT

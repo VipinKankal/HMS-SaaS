@@ -1,0 +1,522 @@
+﻿DELETE|/api/v1/admissions/{id}/doctors/{doctorId}|removeDoctor|Inpatient Care
+DELETE|/api/v1/auth/sessions/{sessionId}|revokeSession|Shared - Authentication
+DELETE|/api/v1/departments/{id}|delete_13|Master Data
+DELETE|/api/v1/diagnoses/{diagnosisId}|delete_12|06 Doctor - Consultation
+DELETE|/api/v1/doctors/{doctorId}/blocked-slots/{slotId}|delete_16|02 Doctor - Profile & Settings
+DELETE|/api/v1/doctors/{doctorId}/leaves/{leaveId}|delete_15|02 Doctor - Profile & Settings
+DELETE|/api/v1/doctors/{doctorId}/schedules/{scheduleId}|delete_11|02 Doctor - Profile & Settings
+DELETE|/api/v1/holidays/{id}|delete_10|Organizations
+DELETE|/api/v1/lab/tests/{id}|delete_9|Laboratory
+DELETE|/api/v1/lab-test-masters/{id}|delete_8|Laboratory
+DELETE|/api/v1/patients/{patientId}/contacts/{contactId}|delete_7|05 Doctor - Patient Management
+DELETE|/api/v1/patients/{patientId}/identifiers/{identifierId}|delete_14|05 Doctor - Patient Management
+DELETE|/api/v1/payment-methods/{id}|delete_6|Patient Billing
+DELETE|/api/v1/radiology/modalities/{id}|delete_5|Radiology
+DELETE|/api/v1/radiology/procedure-categories/{id}|delete_4|Radiology
+DELETE|/api/v1/radiology/procedures/{id}|delete_3|Radiology
+DELETE|/api/v1/refund-methods/{id}|delete_2|Patient Billing
+DELETE|/api/v1/roles/{roleId}|delete_1|Roles & Permissions
+DELETE|/api/v1/sample-types/{id}|delete|Laboratory
+DELETE|/api/v1/security/break-glass/{id}|revoke_2|Emergency Access
+DELETE|/api/v1/users/{userId}/branches/{branchId}|removeBranch|Users
+DELETE|/api/v1/users/{userId}/departments/{departmentId}|removeDepartment|Users
+DELETE|/api/v1/users/{userId}/roles/{roleId}|remove|Roles & Permissions
+GET|/api/v1/admissions/{id}/discharge|getDischarge|Inpatient Care
+GET|/api/v1/admissions/{id}/doctors|listDoctors|Inpatient Care
+GET|/api/v1/admissions/{id}|get_37|Inpatient Care
+GET|/api/v1/admissions|list_60|Inpatient Care
+GET|/api/v1/admission-types/{id}|get_38|Inpatient Care
+GET|/api/v1/admission-types|list_61|Inpatient Care
+GET|/api/v1/appointments/{id}|get_35|04 Doctor - Appointments
+GET|/api/v1/appointments|list_58|04 Doctor - Appointments
+GET|/api/v1/appointment-types/{id}|get_36|03 Receptionist - Appointment Management
+GET|/api/v1/appointment-types|list_59|03 Receptionist - Appointment Management
+GET|/api/v1/audit-logs|list_78|Audit
+GET|/api/v1/auth/sessions|sessions|Shared - Authentication
+GET|/api/v1/beds/{id}|get_34|Inpatient Care
+GET|/api/v1/beds/available|available|Inpatient Care
+GET|/api/v1/beds|list_57|Inpatient Care
+GET|/api/v1/blood-group-masters/{id}|get_33|Master Data
+GET|/api/v1/blood-group-masters|list_56|Master Data
+GET|/api/v1/branches/{branchId}/settings|get_32|Branches
+GET|/api/v1/branches/{id}|get_31|Branches
+GET|/api/v1/branches|list_55|Branches
+GET|/api/v1/companies/{id}|get_30|Companies
+GET|/api/v1/companies/current|current|Companies
+GET|/api/v1/companies|list_54|Companies
+GET|/api/v1/consultations/{consultationId}/notes|listByConsultation|06 Doctor - Consultation
+GET|/api/v1/consultations/{consultationId}|get_29|06 Doctor - Consultation
+GET|/api/v1/departments/{id}|get_28|Master Data
+GET|/api/v1/departments|list_53|Master Data
+GET|/api/v1/diagnosis-masters/{id}|get_27|06 Admin - Master Data Management
+GET|/api/v1/diagnosis-masters|list_52|06 Admin - Master Data Management
+GET|/api/v1/dicom/health|health|DICOM & PACS
+GET|/api/v1/dicom/series/{seriesId}/instances|listInstancesBySeries|DICOM & PACS
+GET|/api/v1/dicom/studies/{dicomStudyId}/series/{seriesInstanceUid}/instances|listInstances|DICOM & PACS
+GET|/api/v1/dicom/studies/{dicomStudyId}/series|listSeries|DICOM & PACS
+GET|/api/v1/dicom/studies/{dicomStudyId}/viewer|getViewerUrl|DICOM & PACS
+GET|/api/v1/dicom/studies/{dicomStudyId}|getStudy|DICOM & PACS
+GET|/api/v1/dicom/studies|listByRadiologyStudy_1|DICOM & PACS
+GET|/api/v1/doctors/{doctorId}/blocked-slots|list_51|02 Doctor - Profile & Settings
+GET|/api/v1/doctors/{doctorId}/fees|list_50|02 Doctor - Profile & Settings
+GET|/api/v1/doctors/{doctorId}/leaves|list_49|02 Doctor - Profile & Settings
+GET|/api/v1/doctors/{doctorId}/schedules|list_48|02 Doctor - Profile & Settings
+GET|/api/v1/doctors/{id}|get_26|02 Doctor - Profile & Settings
+GET|/api/v1/doctors|list_47|02 Doctor - Profile & Settings
+GET|/api/v1/documents/{documentId}/content|content_1|Documents
+GET|/api/v1/documents/{documentId}/download|download|Documents
+GET|/api/v1/documents/{documentId}/versions|listVersions|Documents
+GET|/api/v1/documents/{documentId}|get_56|Documents
+GET|/api/v1/documents/entity|listForEntity|Documents
+GET|/api/v1/documents/patients/{patientId}|listForPatient|Documents
+GET|/api/v1/documents|list_46|Documents
+GET|/api/v1/features/{id}|get_25|Subscriptions
+GET|/api/v1/features|list_45|Subscriptions
+GET|/api/v1/gender-masters/{id}|get_24|Master Data
+GET|/api/v1/gender-masters|list_44|Master Data
+GET|/api/v1/holidays/{id}|get_23|Organizations
+GET|/api/v1/holidays|list_43|Organizations
+GET|/api/v1/invitations/validate|validate|Hospital Owner Invitations
+GET|/api/v1/invitations|list_42|Hospital Owner Invitations
+GET|/api/v1/lab/order/{labOrderId}|listByOrder_1|Laboratory
+GET|/api/v1/lab/order-item/{labOrderItemId}|getByOrderItem|Laboratory
+GET|/api/v1/lab/orders/{id}|get_55|Laboratory
+GET|/api/v1/lab/orders/{labOrderId}/report|getByOrder_1|Laboratory
+GET|/api/v1/lab/orders/{labOrderId}/results|listByOrder_2|Laboratory
+GET|/api/v1/lab/orders|list_41|Laboratory
+GET|/api/v1/lab/samples|list_76|Laboratory
+GET|/api/v1/lab/tests/{id}|get_22|Laboratory
+GET|/api/v1/lab/tests|list_39|Laboratory
+GET|/api/v1/lab-orders/{id}|get_54|Laboratory
+GET|/api/v1/lab-orders|list_40|Laboratory
+GET|/api/v1/lab-reports/order/{labOrderId}|getByOrder_2|Laboratory
+GET|/api/v1/lab-reports/orders/{labOrderId}/report|getByOrder|Laboratory
+GET|/api/v1/lab-results/order/{labOrderId}|listByOrder_3|Laboratory
+GET|/api/v1/lab-results/order-item/{labOrderItemId}|getByOrderItem_1|Laboratory
+GET|/api/v1/lab-results/orders/{labOrderId}/results|listByOrder_4|Laboratory
+GET|/api/v1/lab-samples/order/{labOrderId}|listByOrder|Laboratory
+GET|/api/v1/lab-samples/samples|list_77|Laboratory
+GET|/api/v1/lab-test-masters/{id}|get_21|Laboratory
+GET|/api/v1/lab-test-masters|list_38|Laboratory
+GET|/api/v1/me/branches|branches|Shared - User Profile (Me)
+GET|/api/v1/me/features|features|Shared - User Profile (Me)
+GET|/api/v1/me/permissions|permissions_1|Shared - User Profile (Me)
+GET|/api/v1/me|me|Shared - User Profile (Me)
+GET|/api/v1/notification-logs|listLogs|Notifications
+GET|/api/v1/notifications/{id}|get_53|Notifications
+GET|/api/v1/notifications|list_37|Notifications
+GET|/api/v1/notification-templates|listTemplates|Notifications
+GET|/api/v1/opd/queue|getQueue|Outpatient Care
+GET|/api/v1/opd/visits/{id}|get_19|Outpatient Care
+GET|/api/v1/opd/visits/{visitId}/clinical-notes|listByVisit|06 Doctor - Consultation
+GET|/api/v1/opd/visits/{visitId}/consultation|list_35|06 Doctor - Consultation
+GET|/api/v1/opd/visits/{visitId}/diagnoses|list_33|06 Doctor - Consultation
+GET|/api/v1/opd/visits/{visitId}/prescriptions|list_30|07 Doctor - Prescriptions
+GET|/api/v1/opd/visits|listLegacy|Outpatient Care
+GET|/api/v1/opd-visits/{id}|get_20|Outpatient Care
+GET|/api/v1/opd-visits/{visitId}/consultations|list_34|06 Doctor - Consultation
+GET|/api/v1/opd-visits/{visitId}/diagnoses|list_32|06 Doctor - Consultation
+GET|/api/v1/opd-visits/{visitId}/prescriptions|list_31|07 Doctor - Prescriptions
+GET|/api/v1/opd-visits|list_36|Outpatient Care
+GET|/api/v1/organizations/{id}|get_18|Organizations
+GET|/api/v1/organizations/{organizationId}/settings|get_17|Organizations
+GET|/api/v1/organizations|list_29|Organizations
+GET|/api/v1/pacs/health|health_1|DICOM & PACS
+GET|/api/v1/pacs/series/{seriesId}/instances|listInstancesBySeries_1|DICOM & PACS
+GET|/api/v1/pacs/studies/{dicomStudyId}/series/{seriesInstanceUid}/instances|listInstances_1|DICOM & PACS
+GET|/api/v1/pacs/studies/{dicomStudyId}/series|listSeries_1|DICOM & PACS
+GET|/api/v1/pacs/studies/{dicomStudyId}/viewer|getViewerUrl_1|DICOM & PACS
+GET|/api/v1/pacs/studies/{dicomStudyId}|getStudy_1|DICOM & PACS
+GET|/api/v1/pacs/studies|listByRadiologyStudy|DICOM & PACS
+GET|/api/v1/patient-bills/{id}|get_52|Patient Billing
+GET|/api/v1/patient-bills|list_28|Patient Billing
+GET|/api/v1/patient-charges/{id}|get_51|Patient Billing
+GET|/api/v1/patient-charges|list_27|Patient Billing
+GET|/api/v1/patient-payments/{paymentId}/transactions|listTransactions|Patient Billing
+GET|/api/v1/patient-payments/{paymentId}|get_50|Patient Billing
+GET|/api/v1/patient-payments|list_75|Patient Billing
+GET|/api/v1/patient-receipts/{receiptId}/pdf|pdf|Patient Billing
+GET|/api/v1/patient-receipts/{receiptId}|get_49|Patient Billing
+GET|/api/v1/patient-receipts|list_74|Patient Billing
+GET|/api/v1/patient-refunds/{refundId}|get_48|Patient Billing
+GET|/api/v1/patient-refunds|list_26|Patient Billing
+GET|/api/v1/patients/{patientId}/consents|list_25|05 Doctor - Patient Management
+GET|/api/v1/patients/{patientId}/contacts|list_24|05 Doctor - Patient Management
+GET|/api/v1/patients/{patientId}/identifiers|list_23|05 Doctor - Patient Management
+GET|/api/v1/patients/{patientId}/vitals|list_22|05 Doctor - Patient Management
+GET|/api/v1/patients/{patientId}|get_16|05 Doctor - Patient Management
+GET|/api/v1/patients|list_21|05 Doctor - Patient Management
+GET|/api/v1/payment-methods/{id}|get_15|Patient Billing
+GET|/api/v1/payment-methods|list_20|Patient Billing
+GET|/api/v1/permissions/{permissionId}|get_47|Roles & Permissions
+GET|/api/v1/permissions|list_73|Roles & Permissions
+GET|/api/v1/plans/{id}|get_14|Subscriptions
+GET|/api/v1/plans/{planId}/features|list|Subscriptions
+GET|/api/v1/plans|list_19|Subscriptions
+GET|/api/v1/portal/appointments|appointments_1|Patient Portal
+GET|/api/v1/portal/bills|bills|Patient Portal
+GET|/api/v1/portal/dicom|list_72|Patient Portal
+GET|/api/v1/portal/discharges|list_66|Patient Portal
+GET|/api/v1/portal/documents|documents|Patient Portal
+GET|/api/v1/portal/lab-orders|labOrders|Patient Portal
+GET|/api/v1/portal/lab-reports|list_71|Patient Portal
+GET|/api/v1/portal/me|profile|Patient Portal
+GET|/api/v1/portal/notifications|list_68|Patient Portal
+GET|/api/v1/portal/payments|list_67|Patient Portal
+GET|/api/v1/portal/prescriptions|prescriptions|Patient Portal
+GET|/api/v1/portal/radiology-reports|list_69|Patient Portal
+GET|/api/v1/portal/receipts|list_70|Patient Portal
+GET|/api/v1/portal/visits|visits|Patient Portal
+GET|/api/v1/prescriptions/{prescriptionId}|get_13|07 Doctor - Prescriptions
+GET|/api/v1/radiology/modalities/{id}|get_12|Radiology
+GET|/api/v1/radiology/modalities|list_18|Radiology
+GET|/api/v1/radiology/orders/{id}|get_46|Radiology
+GET|/api/v1/radiology/orders|list_17|Radiology
+GET|/api/v1/radiology/procedure-categories/{id}|get_11|Radiology
+GET|/api/v1/radiology/procedure-categories|list_16|Radiology
+GET|/api/v1/radiology/procedures/{id}|get_10|Radiology
+GET|/api/v1/radiology/procedures|list_15|Radiology
+GET|/api/v1/radiology/studies/{studyId}/report|getReport|Radiology
+GET|/api/v1/radiology/studies/{studyId}|get_45|Radiology
+GET|/api/v1/radiology/studies|list_65|Radiology
+GET|/api/v1/refund-methods/{id}|get_9|Patient Billing
+GET|/api/v1/refund-methods|list_14|Patient Billing
+GET|/api/v1/reports/{code}|run|Reports
+GET|/api/v1/reports/appointments|appointments|Reports
+GET|/api/v1/reports/exports/{exportId}/content|content|Reports
+GET|/api/v1/reports/exports/{exportId}|getExport|Reports
+GET|/api/v1/reports/exports|listExports|Reports
+GET|/api/v1/reports/ipd|ipd|Reports
+GET|/api/v1/reports/laboratory|laboratory|Reports
+GET|/api/v1/reports/occupancy|occupancy|Reports
+GET|/api/v1/reports/opd|opd|Reports
+GET|/api/v1/reports/outstanding|outstanding_1|Reports
+GET|/api/v1/reports/patient-billing|patientBilling|Reports
+GET|/api/v1/reports/patients|patients|Reports
+GET|/api/v1/reports/payments|payments_1|Reports
+GET|/api/v1/reports/radiology|radiology|Reports
+GET|/api/v1/reports/refunds|refunds_1|Reports
+GET|/api/v1/reports|definitions|Reports
+GET|/api/v1/roles/{roleId}/permissions|permissions|Roles & Permissions
+GET|/api/v1/roles/{roleId}|get_8|Roles & Permissions
+GET|/api/v1/roles|list_13|Roles & Permissions
+GET|/api/v1/rooms/{id}|get_7|Inpatient Care
+GET|/api/v1/rooms|list_12|Inpatient Care
+GET|/api/v1/saas/coupons/{id}/usages|listUsages|SaaS Billing
+GET|/api/v1/saas/coupons/{id}|get_6|SaaS Billing
+GET|/api/v1/saas/coupons|list_11|SaaS Billing
+GET|/api/v1/saas/invoices/{id}|get_43|SaaS Billing
+GET|/api/v1/saas/invoices/{invoiceId}/payments|listByInvoice_1|SaaS Billing
+GET|/api/v1/saas/invoices|list_9|SaaS Billing
+GET|/api/v1/saas/payments/{paymentId}|get_41|SaaS Billing
+GET|/api/v1/saas/payments|list_64|SaaS Billing
+GET|/api/v1/saas/refunds|list_7|SaaS Billing
+GET|/api/v1/saas/reports/coupons|coupons|SaaS Billing
+GET|/api/v1/saas/reports/invoices|invoices|SaaS Billing
+GET|/api/v1/saas/reports/outstanding|outstanding|SaaS Billing
+GET|/api/v1/saas/reports/payments|payments|SaaS Billing
+GET|/api/v1/saas/reports/refunds|refunds|SaaS Billing
+GET|/api/v1/saas/reports/subscriptions|subscriptions|SaaS Billing
+GET|/api/v1/saas-coupons/{id}/usages|listUsages_1|SaaS Billing
+GET|/api/v1/saas-coupons/{id}|get_5|SaaS Billing
+GET|/api/v1/saas-coupons|list_10|SaaS Billing
+GET|/api/v1/saas-invoices/{id}|get_44|SaaS Billing
+GET|/api/v1/saas-invoices/{invoiceId}/payments|listByInvoice|SaaS Billing
+GET|/api/v1/saas-invoices/{invoiceId}/receipts|listByInvoice_2|SaaS Billing
+GET|/api/v1/saas-invoices|list_8|SaaS Billing
+GET|/api/v1/saas-payments/{paymentId}|get_42|SaaS Billing
+GET|/api/v1/saas-payments|list_63|SaaS Billing
+GET|/api/v1/saas-receipts/{id}|get_40|SaaS Billing
+GET|/api/v1/saas-receipts|list_62|SaaS Billing
+GET|/api/v1/sample-types/{id}|get_4|Laboratory
+GET|/api/v1/sample-types|list_6|Laboratory
+GET|/api/v1/security/break-glass/active|active|Emergency Access
+GET|/api/v1/service-masters/{id}|get_3|Master Data
+GET|/api/v1/service-masters|list_5|Master Data
+GET|/api/v1/subscriptions/{id}|get_39|Subscriptions
+GET|/api/v1/subscriptions|list_4|Subscriptions
+GET|/api/v1/users/{userId}|get_2|Users
+GET|/api/v1/users|list_3|Users
+GET|/api/v1/visit-types/{id}|get_1|Outpatient Care
+GET|/api/v1/visit-types|list_2|Outpatient Care
+GET|/api/v1/wards/{id}|get|Inpatient Care
+GET|/api/v1/wards|list_1|Inpatient Care
+PATCH|/api/v1/branches/{id}/status|changeStatus_6|Branches
+PATCH|/api/v1/companies/{id}/status|changeStatus_5|Companies
+PATCH|/api/v1/departments/{id}/status|changeStatus_4|Master Data
+PATCH|/api/v1/doctors/{doctorId}/fees/{feeId}/status|updateStatus_9|02 Doctor - Profile & Settings
+PATCH|/api/v1/doctors/{id}/status|updateStatus_8|02 Doctor - Profile & Settings
+PATCH|/api/v1/lab/tests/{id}/status|updateStatus_7|Laboratory
+PATCH|/api/v1/lab-test-masters/{id}/status|updateStatus_6|Laboratory
+PATCH|/api/v1/notifications/{id}/cancel|cancel_7|Notifications
+PATCH|/api/v1/organizations/{id}/status|changeStatus_3|Organizations
+PATCH|/api/v1/patients/{patientId}/archive|archive_1|05 Doctor - Patient Management
+PATCH|/api/v1/saas/coupons/{id}/status|updateStatus_5|SaaS Billing
+PATCH|/api/v1/saas-coupons/{id}/status|updateStatus_4|SaaS Billing
+PATCH|/api/v1/users/{userId}/status|changeStatus_2|Users
+POST|/api/v1/admissions/{id}/bed-assignment|assignBed|Inpatient Care
+POST|/api/v1/admissions/{id}/bed-release|releaseBed|Inpatient Care
+POST|/api/v1/admissions/{id}/bed-transfer|transferBed|Inpatient Care
+POST|/api/v1/admissions/{id}/discharge|createDischarge|Inpatient Care
+POST|/api/v1/admissions/{id}/doctors|addDoctor|Inpatient Care
+POST|/api/v1/admissions/{id}/status|changeStatus_1|Inpatient Care
+POST|/api/v1/admissions|create_62|Inpatient Care
+POST|/api/v1/admission-types|create_63|Inpatient Care
+POST|/api/v1/appointments/{id}/cancel|cancel_6|04 Doctor - Appointments
+POST|/api/v1/appointments/{id}/check-in|checkIn_1|04 Doctor - Appointments
+POST|/api/v1/appointments/{id}/complete|complete_4|04 Doctor - Appointments
+POST|/api/v1/appointments/{id}/confirm|confirm|04 Doctor - Appointments
+POST|/api/v1/appointments/{id}/no-show|noShow|04 Doctor - Appointments
+POST|/api/v1/appointments/{id}/status|updateStatus_3|04 Doctor - Appointments
+POST|/api/v1/appointments|create_60|04 Doctor - Appointments
+POST|/api/v1/appointment-types|create_61|07 Admin - Master Data Management
+POST|/api/v1/auth/change-password|changePassword|Shared - Authentication
+POST|/api/v1/auth/forgot-password|forgotPassword|Shared - Authentication
+POST|/api/v1/auth/login|login_1|Shared - Authentication
+POST|/api/v1/auth/logout|logout_1|Shared - Authentication
+POST|/api/v1/auth/logout-all|logoutAll|Shared - Authentication
+POST|/api/v1/auth/mfa/disable|disableMfa|Shared - Authentication
+POST|/api/v1/auth/mfa/enable|enableMfa|Shared - Authentication
+POST|/api/v1/auth/mfa/recovery-codes|generateRecoveryCodes|Shared - Authentication
+POST|/api/v1/auth/mfa/setup|setupMfa|Shared - Authentication
+POST|/api/v1/auth/refresh|refresh|Shared - Authentication
+POST|/api/v1/auth/reset-password|resetPassword_1|Shared - Authentication
+POST|/api/v1/beds|create_59|Inpatient Care
+POST|/api/v1/blood-group-masters|create_58|Master Data
+POST|/api/v1/branches|create_57|Branches
+POST|/api/v1/clinical-notes/{noteId}/amend|amend_10|06 Doctor - Consultation
+POST|/api/v1/clinical-notes/{noteId}/finalize|finalize_10|06 Doctor - Consultation
+POST|/api/v1/companies|create_56|Companies
+POST|/api/v1/consultations/{consultationId}/amend|amend_9|06 Doctor - Consultation
+POST|/api/v1/consultations/{consultationId}/complete|complete_3|06 Doctor - Consultation
+POST|/api/v1/consultations/{consultationId}/notes|create_55|06 Doctor - Consultation
+POST|/api/v1/departments|create_54|Master Data
+POST|/api/v1/diagnosis-masters|create_53|06 Admin - Master Data Management
+POST|/api/v1/dicom/studies/{dicomStudyId}/instances|fetchInstance_1|DICOM & PACS
+POST|/api/v1/dicom/studies/{dicomStudyId}/sync|syncStudy|DICOM & PACS
+POST|/api/v1/dicom/studies|registerStudy_1|DICOM & PACS
+POST|/api/v1/discharges/{dischargeId}/finalize|finalize_9|Inpatient Care
+POST|/api/v1/doctors/{doctorId}/blocked-slots|create_52|02 Doctor - Profile & Settings
+POST|/api/v1/doctors/{doctorId}/fees|create_51|02 Doctor - Profile & Settings
+POST|/api/v1/doctors/{doctorId}/leaves|create_50|02 Doctor - Profile & Settings
+POST|/api/v1/doctors/{doctorId}/schedules|create_49|02 Doctor - Profile & Settings
+POST|/api/v1/doctors|create_48|02 Doctor - Profile & Settings
+POST|/api/v1/documents/{documentId}/archive|archive|Documents
+POST|/api/v1/documents/{documentId}/download|issueDownload_1|Documents
+POST|/api/v1/documents/{documentId}/versions|addVersion|Documents
+POST|/api/v1/documents|create_47|Documents
+POST|/api/v1/features|create_46|Subscriptions
+POST|/api/v1/gender-masters|create_45|Master Data
+POST|/api/v1/holidays|create_44|Organizations
+POST|/api/v1/invitations/{id}/revoke|revoke_1|Hospital Owner Invitations
+POST|/api/v1/invitations/accept|accept|Hospital Owner Invitations
+POST|/api/v1/invitations|create_43|Hospital Owner Invitations
+POST|/api/v1/lab/{id}/amend|amend_4|Laboratory
+POST|/api/v1/lab/{id}/finalize|finalize_2|Laboratory
+POST|/api/v1/lab/{id}/receive|receive|Laboratory
+POST|/api/v1/lab/{id}/reject|reject_6|Laboratory
+POST|/api/v1/lab/{id}/verify|verify_4|Laboratory
+POST|/api/v1/lab/order/{labOrderId}/generate|generate_3|Laboratory
+POST|/api/v1/lab/order/{labOrderId}|collect_3|Laboratory
+POST|/api/v1/lab/order-item/{labOrderItemId}/enter|enter_2|Laboratory
+POST|/api/v1/lab/order-items/{labOrderItemId}/results|enter_3|Laboratory
+POST|/api/v1/lab/orders/{id}/cancel|cancel_5|Laboratory
+POST|/api/v1/lab/orders/{labOrderId}/report/generate|generate_1|Laboratory
+POST|/api/v1/lab/orders/{labOrderId}/samples|collect_2|Laboratory
+POST|/api/v1/lab/orders|create_42|Laboratory
+POST|/api/v1/lab/reports/{reportId}/amend|amendReport_1|Laboratory
+POST|/api/v1/lab/reports/{reportId}/finalize|finalizeReport_1|Laboratory
+POST|/api/v1/lab/results/{id}/amend|amend_6|Laboratory
+POST|/api/v1/lab/results/{id}/finalize|finalize|Laboratory
+POST|/api/v1/lab/results/{id}/verify|verify|Laboratory
+POST|/api/v1/lab/samples/{id}/receive|receive_4|Laboratory
+POST|/api/v1/lab/samples/{id}/reject|reject|Laboratory
+POST|/api/v1/lab/samples/{sampleId}/collect|markCollected_1|Laboratory
+POST|/api/v1/lab/tests|create_40|Laboratory
+POST|/api/v1/lab-orders/{id}/cancel|cancel_4|Laboratory
+POST|/api/v1/lab-orders|create_41|Laboratory
+POST|/api/v1/lab-reports/order/{labOrderId}/generate|generate_2|Laboratory
+POST|/api/v1/lab-reports/orders/{labOrderId}/report/generate|generate|Laboratory
+POST|/api/v1/lab-reports/reports/{reportId}/amend|amendReport|Laboratory
+POST|/api/v1/lab-reports/reports/{reportId}/finalize|finalizeReport|Laboratory
+POST|/api/v1/lab-results/{id}/amend|amend_2|Laboratory
+POST|/api/v1/lab-results/{id}/finalize|finalize_6|Laboratory
+POST|/api/v1/lab-results/{id}/verify|verify_2|Laboratory
+POST|/api/v1/lab-results/order-item/{labOrderItemId}/enter|enter_1|Laboratory
+POST|/api/v1/lab-results/order-items/{labOrderItemId}/results|enter|Laboratory
+POST|/api/v1/lab-results/results/{id}/amend|amend|Laboratory
+POST|/api/v1/lab-results/results/{id}/finalize|finalize_4|Laboratory
+POST|/api/v1/lab-results/results/{id}/verify|verify_6|Laboratory
+POST|/api/v1/lab-samples/{id}/receive|receive_2|Laboratory
+POST|/api/v1/lab-samples/{id}/reject|reject_4|Laboratory
+POST|/api/v1/lab-samples/order/{labOrderId}|collect|Laboratory
+POST|/api/v1/lab-samples/orders/{labOrderId}/samples|collect_1|Laboratory
+POST|/api/v1/lab-samples/samples/{id}/receive|receive_6|Laboratory
+POST|/api/v1/lab-samples/samples/{id}/reject|reject_2|Laboratory
+POST|/api/v1/lab-samples/samples/{sampleId}/collect|markCollected|Laboratory
+POST|/api/v1/lab-test-masters|create_39|Laboratory
+POST|/api/v1/me/branches/{branchId}/select|selectBranch|Shared - User Profile (Me)
+POST|/api/v1/notifications/{id}/dispatch|dispatch|Notifications
+POST|/api/v1/notifications/{id}/read|markRead|Notifications
+POST|/api/v1/notifications/read-all|markAllRead|Notifications
+POST|/api/v1/notifications|create_38|Notifications
+POST|/api/v1/notification-templates|createTemplate|Notifications
+POST|/api/v1/opd/queue/{visitId}/call|call|Outpatient Care
+POST|/api/v1/opd/queue/{visitId}/start|start_1|Outpatient Care
+POST|/api/v1/opd/visits/{id}/check-in|checkIn|Outpatient Care
+POST|/api/v1/opd/visits/{id}/complete|complete_2|Outpatient Care
+POST|/api/v1/opd/visits/{visitId}/clinical-notes|createByVisit|06 Doctor - Consultation
+POST|/api/v1/opd/visits/{visitId}/consultation|create_35|06 Doctor - Consultation
+POST|/api/v1/opd/visits/{visitId}/diagnoses|create_33|06 Doctor - Consultation
+POST|/api/v1/opd/visits/{visitId}/prescriptions|create_30|07 Doctor - Prescriptions
+POST|/api/v1/opd/visits|create_36|Outpatient Care
+POST|/api/v1/opd-visits/{id}/status|updateStatus_2|Outpatient Care
+POST|/api/v1/opd-visits/{visitId}/consultations|create_34|06 Doctor - Consultation
+POST|/api/v1/opd-visits/{visitId}/diagnoses|create_32|06 Doctor - Consultation
+POST|/api/v1/opd-visits/{visitId}/prescriptions|create_31|07 Doctor - Prescriptions
+POST|/api/v1/opd-visits|create_37|Outpatient Care
+POST|/api/v1/organizations|create_29|Organizations
+POST|/api/v1/pacs/studies/{dicomStudyId}/instances|fetchInstance|DICOM & PACS
+POST|/api/v1/pacs/studies/{dicomStudyId}/sync|syncStudy_1|DICOM & PACS
+POST|/api/v1/pacs/studies|registerStudy|DICOM & PACS
+POST|/api/v1/patient-bills/{billId}/issue|issue_2|Patient Billing
+POST|/api/v1/patient-bills/{billId}/payments|create_28|Patient Billing
+POST|/api/v1/patient-bills|create_27|Patient Billing
+POST|/api/v1/patient-charges|create_26|Patient Billing
+POST|/api/v1/patient-payments/{paymentId}/transactions|createTransaction|Patient Billing
+POST|/api/v1/patient-refunds/{refundId}/approve|approve_1|Patient Billing
+POST|/api/v1/patient-refunds/{refundId}/process|process_1|Patient Billing
+POST|/api/v1/patient-refunds|request|Patient Billing
+POST|/api/v1/patients/{patientId}/consents/{consentId}/revoke|revoke|05 Doctor - Patient Management
+POST|/api/v1/patients/{patientId}/consents|create_25|05 Doctor - Patient Management
+POST|/api/v1/patients/{patientId}/contacts|create_24|05 Doctor - Patient Management
+POST|/api/v1/patients/{patientId}/identifiers|create_23|05 Doctor - Patient Management
+POST|/api/v1/patients/{patientId}/vitals|record|05 Doctor - Patient Management
+POST|/api/v1/patients|create_22|05 Doctor - Patient Management
+POST|/api/v1/payment-methods|create_21|Patient Billing
+POST|/api/v1/plans|create_20|Subscriptions
+POST|/api/v1/portal/auth/login|login|Patient Portal
+POST|/api/v1/portal/auth/logout|logout|Patient Portal
+POST|/api/v1/prescriptions/{id}/activate|activate_1|07 Doctor - Prescriptions
+POST|/api/v1/prescriptions/{id}/cancel|cancel_3|07 Doctor - Prescriptions
+POST|/api/v1/prescriptions/{id}/complete|complete_1|07 Doctor - Prescriptions
+POST|/api/v1/radiology/modalities|create_19|Radiology
+POST|/api/v1/radiology/orders/{orderId}/schedule|schedule|Radiology
+POST|/api/v1/radiology/orders|create_18|Radiology
+POST|/api/v1/radiology/procedure-categories|create_17|Radiology
+POST|/api/v1/radiology/procedures|create_16|Radiology
+POST|/api/v1/radiology/reports/{reportId}/amend|amend_8|Radiology
+POST|/api/v1/radiology/reports/{reportId}/finalize|finalize_8|Radiology
+POST|/api/v1/radiology/studies/{studyId}/complete|complete|Radiology
+POST|/api/v1/radiology/studies/{studyId}/report|createReport|Radiology
+POST|/api/v1/radiology/studies/{studyId}/start|start|Radiology
+POST|/api/v1/refund-methods|create_15|Patient Billing
+POST|/api/v1/reports/{code}/exports|requestExport|Reports
+POST|/api/v1/reports/exports/{exportId}/download|issueDownload|Reports
+POST|/api/v1/roles|create_14|Roles & Permissions
+POST|/api/v1/rooms|create_13|Inpatient Care
+POST|/api/v1/saas/coupons|create_12|SaaS Billing
+POST|/api/v1/saas/invoices/{id}/cancel|cancel_1|SaaS Billing
+POST|/api/v1/saas/invoices/{id}/issue|issue|SaaS Billing
+POST|/api/v1/saas/invoices/{invoiceId}/payments|create_8|SaaS Billing
+POST|/api/v1/saas/invoices|create_10|SaaS Billing
+POST|/api/v1/saas/refunds/{refundId}/approve|approve|SaaS Billing
+POST|/api/v1/saas/refunds/{refundId}/process|process|SaaS Billing
+POST|/api/v1/saas/refunds|create_6|SaaS Billing
+POST|/api/v1/saas-coupons|create_11|SaaS Billing
+POST|/api/v1/saas-invoices/{id}/cancel|cancel_2|SaaS Billing
+POST|/api/v1/saas-invoices/{id}/issue|issue_1|SaaS Billing
+POST|/api/v1/saas-invoices/{invoiceId}/payments|create_7|SaaS Billing
+POST|/api/v1/saas-invoices|create_9|SaaS Billing
+POST|/api/v1/sample-types|create_5|Laboratory
+POST|/api/v1/security/break-glass|grant|Emergency Access
+POST|/api/v1/service-masters|create_4|Master Data
+POST|/api/v1/subscriptions/{id}/activate|activate|Subscriptions
+POST|/api/v1/subscriptions/{id}/cancel|cancel|Subscriptions
+POST|/api/v1/subscriptions/{id}/pause|pause|Subscriptions
+POST|/api/v1/subscriptions/{id}/resume|resume|Subscriptions
+POST|/api/v1/subscriptions/{id}/status|changeStatus|Subscriptions
+POST|/api/v1/subscriptions|create_3|Subscriptions
+POST|/api/v1/users/{userId}/branches/{branchId}|assignBranch|Users
+POST|/api/v1/users/{userId}/departments/{departmentId}|assignDepartment|Users
+POST|/api/v1/users/{userId}/reset-password|resetPassword|Users
+POST|/api/v1/users/{userId}/roles|assign|Roles & Permissions
+POST|/api/v1/users/{userId}/unlock|unlock|Users
+POST|/api/v1/users|create_2|Users
+POST|/api/v1/visit-types|create_1|Outpatient Care
+POST|/api/v1/wards|create|Inpatient Care
+POST|/api/v1/webhooks/pacs|processNotification|DICOM & PACS
+POST|/api/v1/webhooks/payments/patient|processPayment_1|Patient Billing
+POST|/api/v1/webhooks/payments/saas|processPayment|SaaS Billing
+PUT|/api/v1/admissions/{id}|update_45|Inpatient Care
+PUT|/api/v1/admission-types/{id}|update_46|Inpatient Care
+PUT|/api/v1/appointments/{id}|update_43|04 Doctor - Appointments
+PUT|/api/v1/appointment-types/{id}|update_44|07 Admin - Master Data Management
+PUT|/api/v1/beds/{id}|update_42|Inpatient Care
+PUT|/api/v1/blood-group-masters/{id}|update_41|Master Data
+PUT|/api/v1/branches/{branchId}/settings|update_40|Branches
+PUT|/api/v1/branches/{id}|update_39|Branches
+PUT|/api/v1/clinical-notes/{noteId}|update_38|06 Doctor - Consultation
+PUT|/api/v1/companies/{id}|update_37|Companies
+PUT|/api/v1/consultations/{consultationId}|update_36|06 Doctor - Consultation
+PUT|/api/v1/departments/{id}|update_35|Master Data
+PUT|/api/v1/diagnoses/{diagnosisId}|update_34|06 Doctor - Consultation
+PUT|/api/v1/diagnosis-masters/{id}|update_33|06 Admin - Master Data Management
+PUT|/api/v1/doctors/{doctorId}/fees/{feeId}|update_32|02 Doctor - Profile & Settings
+PUT|/api/v1/doctors/{doctorId}/schedules/{scheduleId}|update_31|02 Doctor - Profile & Settings
+PUT|/api/v1/doctors/{id}|update_30|02 Doctor - Profile & Settings
+PUT|/api/v1/features/{id}|update_29|Subscriptions
+PUT|/api/v1/gender-masters/{id}|update_28|Master Data
+PUT|/api/v1/holidays/{id}|update_27|Organizations
+PUT|/api/v1/lab/{id}/amend|amend_5|Laboratory
+PUT|/api/v1/lab/{id}/finalize|finalize_3|Laboratory
+PUT|/api/v1/lab/{id}/receive|receive_1|Laboratory
+PUT|/api/v1/lab/{id}/reject|reject_7|Laboratory
+PUT|/api/v1/lab/{id}/verify|verify_5|Laboratory
+PUT|/api/v1/lab/orders/{id}/status|updateStatus_1|Laboratory
+PUT|/api/v1/lab/results/{id}/amend|amend_7|Laboratory
+PUT|/api/v1/lab/results/{id}/finalize|finalize_1|Laboratory
+PUT|/api/v1/lab/results/{id}/verify|verify_1|Laboratory
+PUT|/api/v1/lab/results/{resultId}|update_25|Laboratory
+PUT|/api/v1/lab/samples/{id}/receive|receive_5|Laboratory
+PUT|/api/v1/lab/samples/{id}/reject|reject_1|Laboratory
+PUT|/api/v1/lab/tests/{id}|update_24|Laboratory
+PUT|/api/v1/lab-orders/{id}/status|updateStatus|Laboratory
+PUT|/api/v1/lab-results/{id}/amend|amend_3|Laboratory
+PUT|/api/v1/lab-results/{id}/finalize|finalize_7|Laboratory
+PUT|/api/v1/lab-results/{id}/verify|verify_3|Laboratory
+PUT|/api/v1/lab-results/results/{id}/amend|amend_1|Laboratory
+PUT|/api/v1/lab-results/results/{id}/finalize|finalize_5|Laboratory
+PUT|/api/v1/lab-results/results/{id}/verify|verify_7|Laboratory
+PUT|/api/v1/lab-results/results/{resultId}|update_26|Laboratory
+PUT|/api/v1/lab-samples/{id}/receive|receive_3|Laboratory
+PUT|/api/v1/lab-samples/{id}/reject|reject_5|Laboratory
+PUT|/api/v1/lab-samples/samples/{id}/receive|receive_7|Laboratory
+PUT|/api/v1/lab-samples/samples/{id}/reject|reject_3|Laboratory
+PUT|/api/v1/lab-test-masters/{id}|update_23|Laboratory
+PUT|/api/v1/notification-templates/{templateId}|updateTemplate|Notifications
+PUT|/api/v1/opd/visits/{id}|update_21|Outpatient Care
+PUT|/api/v1/opd-visits/{id}|update_22|Outpatient Care
+PUT|/api/v1/organizations/{id}|update_20|Organizations
+PUT|/api/v1/organizations/{organizationId}/settings|update_19|Organizations
+PUT|/api/v1/patients/{patientId}/contacts/{contactId}|update_18|05 Doctor - Patient Management
+PUT|/api/v1/patients/{patientId}|update_17|05 Doctor - Patient Management
+PUT|/api/v1/payment-methods/{id}|update_16|Patient Billing
+PUT|/api/v1/plans/{id}|update_15|Subscriptions
+PUT|/api/v1/plans/{planId}/features|replace|Subscriptions
+PUT|/api/v1/prescriptions/{prescriptionId}|update_14|07 Doctor - Prescriptions
+PUT|/api/v1/radiology/modalities/{id}|update_13|Radiology
+PUT|/api/v1/radiology/procedure-categories/{id}|update_12|Radiology
+PUT|/api/v1/radiology/procedures/{id}|update_11|Radiology
+PUT|/api/v1/radiology/reports/{reportId}|update_10|Radiology
+PUT|/api/v1/refund-methods/{id}|update_9|Patient Billing
+PUT|/api/v1/roles/{roleId}/permissions|replacePermissions|Roles & Permissions
+PUT|/api/v1/roles/{roleId}|update_8|Roles & Permissions
+PUT|/api/v1/rooms/{id}|update_7|Inpatient Care
+PUT|/api/v1/saas/coupons/{id}|update_6|SaaS Billing
+PUT|/api/v1/saas-coupons/{id}|update_5|SaaS Billing
+PUT|/api/v1/sample-types/{id}|update_4|Laboratory
+PUT|/api/v1/service-masters/{id}|update_3|Master Data
+PUT|/api/v1/users/{userId}|update_2|Users
+PUT|/api/v1/visit-types/{id}|update_1|Outpatient Care
+PUT|/api/v1/wards/{id}|update|Inpatient Care

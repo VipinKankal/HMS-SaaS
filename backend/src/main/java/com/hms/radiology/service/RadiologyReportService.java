@@ -157,7 +157,9 @@ public class RadiologyReportService {
     }
 
     private RadiologyReport require(UUID reportId) {
-        return repository.findById(reportId).orElseThrow(() ->
+        RadiologyReport report = repository.findById(reportId).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology report not found"));
+        orderFor(report);
+        return report;
     }
 }

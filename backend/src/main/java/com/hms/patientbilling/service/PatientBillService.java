@@ -173,8 +173,6 @@ private static final String CHARGE_LIMIT_EXCEEDED_CODE = "PATIENT_CHARGE_LIMIT_E
             totalTax = totalTax.add(tax);
             if (Boolean.TRUE.equals(service.getTaxApplicable()) && tax.signum() > 0) {
                 PatientTaxRecord taxRecord = new PatientTaxRecord();
-                taxRecord.setPatientBillId(bill.getId());
-                taxRecord.setPatientBillItemId(item.getId());
                 taxRecord.setTaxName(service.getTaxCode() == null ? "TAX" : service.getTaxCode());
                 taxRecord.setTaxCode(service.getTaxCode());
                 taxRecord.setRate(taxRate);
@@ -202,7 +200,13 @@ private static final String CHARGE_LIMIT_EXCEEDED_CODE = "PATIENT_CHARGE_LIMIT_E
             item.setPatientBillId(savedBill.getId());
         }
         itemRepository.saveAll(items);
-        taxRecordRepository.saveAll(taxRecords);
+        if (!taxRecords.isEmpty()) {
+            for (int i = 0; i < taxRecords.size(); i++) {
+                taxRecords.get(i).setPatientBillId(savedBill.getId());
+                taxRecords.get(i).setPatientBillItemId(items.get(i).getId());
+            }
+            taxRecordRepository.saveAll(taxRecords);
+        }
 
         if (totalDiscount.signum() > 0) {
             PatientDiscount discount = new PatientDiscount();

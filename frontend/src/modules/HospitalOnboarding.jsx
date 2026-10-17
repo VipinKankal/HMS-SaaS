@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { companyService } from '../services/company';
 import { planService } from '../services/plan';
 import { organizationService } from '../services/organization';
@@ -12,6 +12,7 @@ import { Input } from '../components/Input';
 import { Select } from '../components/Select';
 import AccessDenied from '../components/AccessDenied';
 import { useSession } from '../hooks/useSession';
+import { useNavigate } from 'react-router-dom';
 
 const STEPS = [
   'My Company',
@@ -66,13 +67,13 @@ const emptyHospital = () => ({
 
 export default function HospitalOnboarding() {
   const { roles } = useSession();
-  const canManage =
-    roles.includes('SUPER_ADMIN') || roles.includes('COMPANY_ADMIN');
+  const canManage = roles.includes('SUPER_ADMIN');
 
   const [step, setStep] = useState(0);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState(null);
+  const [completedFlow, setCompletedFlow] = useState(null);
 
   // Wizard data
   const [plan, setPlan] = useState(null);
@@ -85,6 +86,7 @@ export default function HospitalOnboarding() {
   const [subscriptions, setSubscriptions] = useState([]);
   const [inviteEmail, setInviteEmail] = useState('');
   const [createdInvitation, setCreatedInvitation] = useState(null);
+  const navigate = useNavigate();
 
   const companyQuery = useQuery({
     queryKey: ['company', 'current'],
@@ -245,6 +247,9 @@ export default function HospitalOnboarding() {
       });
       setCreatedInvitation(invitation);
       setInfo('Invitation sent. The owner can accept it via the link below.');
+      // After sending owner invitation, transition to admin invitation step
+      // or navigate to owner dashboard depending on flow
+      setStep(5);
     } catch (err) {
       setError(err.message || 'Failed to send invitation.');
     } finally {

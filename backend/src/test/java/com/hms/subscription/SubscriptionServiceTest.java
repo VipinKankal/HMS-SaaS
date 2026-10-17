@@ -135,6 +135,22 @@ class SubscriptionServiceTest {
     }
 
     @Test
+    void createRejectsDuplicateOrganizationLevelLiveSubscription() {
+        UUID organizationId = UUID.randomUUID();
+        UUID planId = UUID.randomUUID();
+        Plan plan = mock(Plan.class);
+        when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
+        when(repository.existsByOrganizationIdAndBranchIdIsNullAndStatusIn(
+                organizationId, java.util.Set.of("TRIAL", "ACTIVE"))).thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(new SubscriptionRequest(
+                organizationId, null, planId, "TRIAL", null, null, null, null, null, null)))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .satisfies(error -> assertThat(((com.hms.common.exception.BusinessValidationException) error).getCode())
+                        .isEqualTo("SUBSCRIPTION_ALREADY_ACTIVE"));
+    }
+
+    @Test
     void createThrowsResourceNotFoundWhenPlanMissing() {
         UUID planId = UUID.randomUUID();
         when(planRepository.findById(planId)).thenReturn(Optional.empty());

@@ -21,7 +21,8 @@ hms:
       enabled: false
     token-cleanup:
       enabled: false
-
-logging:
-  level:
-    com.hms: WARN
+  logging:
+    level:
+      com.hms: WARN
+  mail:
+    enabled: ${HMS_MAIL_ENABLED:false}

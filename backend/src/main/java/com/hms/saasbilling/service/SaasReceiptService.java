@@ -55,7 +55,7 @@ public class SaasReceiptService {
     }
 
     private UUID resolveListCompanyFilter(UUID requestedCompanyId) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         var user = authorizationService.currentUser();
         if (user.hasRole("SUPER_ADMIN")) {
             return requestedCompanyId;
@@ -69,7 +69,7 @@ public class SaasReceiptService {
 
     @Transactional(readOnly = true)
     public List<SaasReceiptResponse> listByInvoice(UUID invoiceId) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasInvoice invoice = requireInvoice(invoiceId);
         requireInvoiceAccess(invoice);
         List<UUID> paymentIds = paymentRepository.findBySaasInvoiceId(invoiceId).stream()
@@ -83,7 +83,7 @@ public class SaasReceiptService {
 
     @Transactional(readOnly = true)
     public SaasReceiptResponse get(UUID id) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasReceipt receipt = repository.findById(id).orElseThrow(() ->
                 new ResourceNotFoundException(RECEIPT_NOT_FOUND_CODE, "SaaS receipt not found"));
         SaasPayment payment = paymentRepository.findById(receipt.getSaasPaymentId()).orElseThrow(() ->

@@ -34,7 +34,7 @@ hms:
       code: ${HMS_BOOTSTRAP_COMPANY_CODE:HMS}
       email: ${HMS_BOOTSTRAP_COMPANY_EMAIL:contact@hms.com}
     super-admin:
-      enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:false}
+      enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:true}
       email: ${HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL:admin@hms.com}
       password: ${HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD:vishu@123}
       first-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_FIRST_NAME:Platform}
@@ -57,11 +57,20 @@ hms:
       enabled: ${HMS_SECURITY_MFA_ENABLED:false}
       encryption-key: ${HMS_SECURITY_MFA_ENCRYPTION_KEY:}
       issuer: ${HMS_SECURITY_MFA_ISSUER:HMS SaaS}
-      required-roles: ${HMS_SECURITY_MFA_REQUIRED_ROLES:SUPER_ADMIN,COMPANY_ADMIN,HOSPITAL_OWNER,HOSPITAL_ADMIN}
+      required-roles: ${HMS_SECURITY_MFA_REQUIRED_ROLES:SUPER_ADMIN,HOSPITAL_OWNER,HOSPITAL_ADMIN}
     break-glass:
       default-ttl-minutes: ${HMS_BREAK_GLASS_DEFAULT_TTL_MINUTES:30}
       min-ttl-minutes: ${HMS_BREAK_GLASS_MIN_TTL_MINUTES:15}
       max-ttl-minutes: ${HMS_BREAK_GLASS_MAX_TTL_MINUTES:60}
+  mail:
+    enabled: ${HMS_MAIL_ENABLED:false}
+    host: ${HMS_MAIL_HOST:}
+    port: ${HMS_MAIL_PORT:587}
+    username: ${HMS_MAIL_USERNAME:}
+    password: ${HMS_MAIL_PASSWORD:}
+    from: ${HMS_MAIL_FROM:}
+    from-name: ${HMS_MAIL_FROM_NAME:HMS SaaS}
+    starttls: ${HMS_MAIL_STARTTLS:true}
   invitation:
     token-ttl-hours: ${HMS_INVITATION_TOKEN_TTL_HOURS:72}
     accept-url-template: ${HMS_INVITATION_ACCEPT_URL_TEMPLATE:https://app.hms-saas.local/accept-invitation?token=__TOKEN__}

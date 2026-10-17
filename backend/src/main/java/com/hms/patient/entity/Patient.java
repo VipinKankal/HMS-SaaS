@@ -61,10 +61,10 @@ public class Patient {
     @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
     private Instant updatedAt;
 
-    @OneToMany(mappedBy = "patientId")
+    @OneToMany(mappedBy = "patient")
     private List<PatientContact> contacts;
 
-    @OneToMany(mappedBy = "patientId")
+    @OneToMany(mappedBy = "patient")
     private List<PatientIdentifier> identifiers;
 
     @PrePersist

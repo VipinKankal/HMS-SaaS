@@ -18,7 +18,7 @@ public class PlatformAccessService {
                                  com.hms.branch.repository.BranchRepository branches) {
         this.auth=auth; this.organizations=organizations; this.branches=branches;
     }
-    public void requireAdministrator() { auth.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN"); }
+    public void requireAdministrator() { auth.requireAnyRole("SUPER_ADMIN"); }
     public void requireSuperAdministrator() { auth.requireRole("SUPER_ADMIN"); }
     public UUID currentCompanyOrAll() {
         requireAdministrator();
@@ -26,6 +26,18 @@ public class PlatformAccessService {
         UUID company = auth.currentUser().companyId();
         if (company == null) throw new AuthorizationException("COMPANY_CONTEXT_REQUIRED", "Company context is required");
         return company;
+    }
+    /**
+     * Returns the caller's organization when it is a hospital-scoped identity (owner or
+     * administrator), or {@code null} for a platform administrator / unauthenticated caller.
+     * Used to scope read-only operations (e.g. subscription lookup) to the caller's own hospital
+     * without granting platform administration.
+     */
+    public UUID currentOrganizationOrNull() {
+        return auth.currentUserOptional()
+                .filter(user -> !user.hasRole("SUPER_ADMIN"))
+                .flatMap(user -> user.organization())
+                .orElse(null);
     }
     public void requireCompany(UUID company) {
         requireAdministrator();

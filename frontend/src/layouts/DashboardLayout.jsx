@@ -213,14 +213,14 @@ function DashboardSidebar({
       label: 'SaaS Companies',
       icon: 'Settings',
       permission: null,
-      roles: ['SUPER_ADMIN', 'COMPANY_ADMIN'],
+      roles: ['SUPER_ADMIN'],
     },
     {
       key: 'saas/onboarding',
       label: 'Hospital Onboarding',
       icon: 'Rocket',
       permission: null,
-      roles: ['SUPER_ADMIN', 'COMPANY_ADMIN'],
+      roles: ['SUPER_ADMIN'],
     },
   ];
 

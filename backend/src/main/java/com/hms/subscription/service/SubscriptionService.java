@@ -44,15 +44,23 @@ public class SubscriptionService {
         this.planRepository = planRepository;
         this.organizationRepository = organizationRepository;
         this.transitionPolicy = transitionPolicy;
-        this.access=access; this.audit=audit;
+        this.access = access; this.audit = audit;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<SubscriptionResponse> list(UUID companyId, UUID organizationId, String status, int page, int size) {
-        access.requireAdministrator();
-        if (organizationId != null) access.requireOrganization(organizationId);
-        if (companyId != null) access.requireCompany(companyId);
-        else if (organizationId == null) companyId=access.currentCompanyOrAll();
+        // Platform administrators may read any scope. Hospital-scoped identities (owner or
+        // administrator) may read only their own organization's subscriptions.
+        UUID callerOrganization = access.currentOrganizationOrNull();
+        if (callerOrganization == null) {
+            access.requireAdministrator();
+            if (organizationId != null) access.requireOrganization(organizationId);
+            if (companyId != null) access.requireCompany(companyId);
+            else if (organizationId == null) companyId=access.currentCompanyOrAll();
+        } else {
+            organizationId = callerOrganization;
+            companyId = null;
+        }
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(Subscription::getCreatedAt)));
         boolean hasStatus = status != null && !status.isBlank();
         Page<Subscription> results;
@@ -103,9 +111,23 @@ public class SubscriptionService {
             trialEndAt = Instant.now().plusSeconds(plan.getTrialDays() * 86400L);
         }
 
+        UUID orgId = request.organizationId();
+        UUID branchId = request.branchId();
+        var liveStatuses = java.util.Set.of("TRIAL", "ACTIVE");
+        boolean duplicate = branchId == null
+                ? repository.existsByOrganizationIdAndBranchIdIsNullAndStatusIn(orgId, liveStatuses)
+                : repository.existsByOrganizationIdAndBranchIdAndStatusIn(orgId, branchId, liveStatuses);
+        if (duplicate) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "SUBSCRIPTION_ALREADY_ACTIVE",
+                    branchId == null
+                            ? "The organization already has an active or trial organization-level subscription"
+                            : "The branch already has an active or trial subscription");
+        }
+
         Subscription subscription = new Subscription();
-        subscription.setOrganizationId(request.organizationId());
-        subscription.setBranchId(request.branchId());
+        subscription.setOrganizationId(orgId);
+        subscription.setBranchId(branchId);
         subscription.setPlanId(plan.getId());
         subscription.setStatus(request.status() == null || request.status().isBlank() ? "TRIAL" : request.status());
         subscription.setStartAt(request.startAt() == null ? Instant.now() : request.startAt());

@@ -57,7 +57,7 @@ public class SaasCouponService {
 
     @Transactional
     public SaasCouponResponse create(SaasCouponRequest request) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         UUID companyId = resolveCompanyScope(request.companyId());
         String code = request.code().trim();
         String discountType = request.discountType() == null
@@ -104,7 +104,7 @@ public class SaasCouponService {
 
     @Transactional(readOnly = true)
     public SaasCouponResponse get(UUID id) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasCoupon coupon = require(id);
         requireCouponAccess(coupon);
         return SaasCouponMapper.toResponse(coupon);
@@ -112,7 +112,7 @@ public class SaasCouponService {
 
     @Transactional
     public SaasCouponResponse update(UUID id, SaasCouponRequest request) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasCoupon coupon = require(id);
         requireCouponAccess(coupon);
         String discountType = request.discountType() == null
@@ -145,7 +145,7 @@ public class SaasCouponService {
 
     @Transactional
     public SaasCouponResponse setStatus(UUID id, String status) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasCoupon coupon = require(id);
         requireCouponAccess(coupon);
         coupon.setStatus(normalizeStatus(status));
@@ -158,7 +158,7 @@ public class SaasCouponService {
 
     @Transactional(readOnly = true)
     public java.util.List<SaasCouponUsageResponse> listUsages(UUID id) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasCoupon coupon = require(id);
         requireCouponAccess(coupon);
         return usageRepository.findByCouponIdOrderByUsedAtDesc(id).stream()
@@ -200,7 +200,7 @@ public class SaasCouponService {
     }
 
     private UUID resolveListCompanyFilter(UUID requestedCompanyId) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         var user = authorizationService.currentUser();
         if (user.hasRole("SUPER_ADMIN")) {
             return requestedCompanyId;

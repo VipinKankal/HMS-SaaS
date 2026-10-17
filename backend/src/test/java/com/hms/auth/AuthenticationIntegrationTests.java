@@ -270,13 +270,19 @@ class AuthenticationIntegrationTests {
     @Test void forgotPasswordNeverEnumeratesAccountsOrCreatesTokensForUnknownEmail() throws Exception {
         String email = "nobody-" + UUID.randomUUID() + "@example.test";
         Integer tokensBefore = jdbc.queryForObject("SELECT count(*) FROM password_reset_tokens", Integer.class);
+        // Scope the audit assertion to this test's own delta: the shared integration database may
+        // already hold ACCOUNT_NOT_FOUND rows from earlier tests, so an absolute count is not
+        // idempotent across repeated or reordered executions.
+        Integer auditBefore = jdbc.queryForObject("SELECT count(*) FROM login_audit_logs WHERE event_type = 'PASSWORD_RESET_REQUEST'"
+                + " AND success = false AND failure_reason = 'ACCOUNT_NOT_FOUND'", Integer.class);
         mvc.perform(post("/api/v1/auth/forgot-password").contentType("application/json")
                         .content(mapper.writeValueAsString(Map.of("email", email))))
                 .andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM password_reset_tokens", Integer.class))
                 .isEqualTo(tokensBefore);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM login_audit_logs WHERE event_type = 'PASSWORD_RESET_REQUEST'"
-                + " AND success = false AND failure_reason = 'ACCOUNT_NOT_FOUND'", Integer.class)).isEqualTo(1);
+                + " AND success = false AND failure_reason = 'ACCOUNT_NOT_FOUND'", Integer.class))
+                .isEqualTo(auditBefore + 1);
     }
 
     @Test void activeSessionsCanBeListedAndRevokedIndividually() throws Exception {

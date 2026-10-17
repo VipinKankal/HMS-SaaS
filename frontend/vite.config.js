@@ -23,6 +23,8 @@ export default defineConfig(({ mode }) => {
       globals: true,
       setupFiles: './src/test/setup.js',
       css: true,
+      include: ['src/**/*.{test,spec}.{js,jsx}'],
+      exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
       coverage: {
         reporter: ['text', 'html'],
         exclude: ['src/test/**'],

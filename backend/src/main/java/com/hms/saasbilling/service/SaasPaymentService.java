@@ -82,7 +82,7 @@ public class SaasPaymentService {
 
     @Transactional
     public SaasPaymentResponse create(UUID invoiceId, SaasPaymentRequest request) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasInvoice invoice = invoiceRepository.findForUpdate(invoiceId).orElseThrow(() ->
                 new ResourceNotFoundException(INVOICE_NOT_FOUND_CODE, "SaaS invoice not found"));
         requireInvoiceAccess(invoice);
@@ -133,7 +133,7 @@ public class SaasPaymentService {
 
     @Transactional(readOnly = true)
     public List<SaasPaymentResponse> listByInvoice(UUID invoiceId) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasInvoice invoice = requireInvoice(invoiceId);
         requireInvoiceAccess(invoice);
         return repository.findBySaasInvoiceId(invoiceId).stream()
@@ -142,7 +142,7 @@ public class SaasPaymentService {
 
     @Transactional(readOnly = true)
     public SaasPaymentResponse get(UUID paymentId) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasPayment payment = require(paymentId);
         SaasInvoice invoice = requireInvoice(payment.getSaasInvoiceId());
         requireInvoiceAccess(invoice);

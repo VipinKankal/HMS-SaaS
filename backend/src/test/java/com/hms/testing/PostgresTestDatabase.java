@@ -5,8 +5,24 @@ import org.testcontainers.DockerClientFactory;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/** Uses an explicitly supplied disposable PostgreSQL database or a Testcontainer. */
+/**
+ * Uses an explicitly supplied disposable PostgreSQL database or a Testcontainer.
+ *
+ * <p>Every {@code @DynamicPropertySource} test class produces a distinct Spring context cache
+ * key, so a full suite run caches one context (and one Hikari pool) per integration test class.
+ * The default Hikari pool (max/min-idle 10) therefore opened ~10 connections per class and, on a
+ * suite of a dozen-plus classes, exhausted the server's connection limit
+ * ({@code FATAL: sorry, too many clients already}). Tests bind a deliberately small, self-cleaning
+ * pool ({@link #TEST_POOL_SIZE} idle-releasing connections per context) and the container allows
+ * additional headroom, so the whole suite runs in a single JVM without manual cleanup.</p>
+ */
 public final class PostgresTestDatabase implements AutoCloseable {
+
+    /** Upper bound for each cached test context's connection pool. */
+    private static final int TEST_POOL_SIZE = 8;
+    /** PostgreSQL {@code max_connections} for the disposable Testcontainer. */
+    private static final int TEST_MAX_CONNECTIONS = 200;
+
     private static PostgreSQLContainer container;
     private PostgresTestDatabase() { }
 
@@ -35,7 +51,10 @@ public final class PostgresTestDatabase implements AutoCloseable {
                 container = container.withDatabaseName("hms_test");
                 container = container.withUsername("hms_test");
                 container = container.withPassword("hms_test");
+                container = container.withCommand("postgres", "-c",
+                        "max_connections=" + TEST_MAX_CONNECTIONS);
                 container.start();
+                Runtime.getRuntime().addShutdownHook(new Thread(PostgresTestDatabase::closeAll));
             }
             registry.add("spring.datasource.url", container::getJdbcUrl);
             registry.add("spring.datasource.username", container::getUsername);
@@ -45,6 +64,12 @@ public final class PostgresTestDatabase implements AutoCloseable {
             registry.add("spring.flyway.password", container::getPassword);
         }
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        // Bound and self-clean each cached context's pool so the suite cannot exhaust connections.
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> TEST_POOL_SIZE);
+        registry.add("spring.datasource.hikari.minimum-idle", () -> 1);
+        registry.add("spring.datasource.hikari.idle-timeout", () -> 10_000);
+        registry.add("spring.datasource.hikari.max-lifetime", () -> 60_000);
+        registry.add("spring.datasource.hikari.connection-timeout", () -> 30_000);
     }
 
     public static synchronized void closeAll() {

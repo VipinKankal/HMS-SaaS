@@ -34,7 +34,7 @@ public class UserRoleService {
 
     /** Role codes that only a platform super administrator may assign. */
     private static final java.util.Set<String> PRIVILEGED_ROLE_CODES = java.util.Set.of(
-            "SUPER_ADMIN", "COMPANY_ADMIN", "HOSPITAL_OWNER", "HOSPITAL_ADMIN");
+            "SUPER_ADMIN", "HOSPITAL_OWNER", "HOSPITAL_ADMIN");
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -97,7 +97,17 @@ public class UserRoleService {
         entity.setStatus(STATUS_ACTIVE);
         entity.setAssignedAt(now);
         entity.setAssignedBy(authorizationService.currentUserId());
-        UserRole saved = userRoleRepository.save(entity);
+        UserRole saved;
+        try {
+            saved = userRoleRepository.save(entity);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            var existing = userRoleRepository.findFirstByUserIdAndRoleIdAndStatus(userId, role.getId(), STATUS_ACTIVE);
+            if (existing.isPresent()) {
+                saved = existing.get();
+            } else {
+                throw e;
+            }
+        }
         auditService.record(AuditService.AuditEntry.of(MODULE, "USER_ROLE_ASSIGN", "UserRole", saved.getId()));
         return toResponse(saved);
     }

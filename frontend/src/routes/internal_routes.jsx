@@ -172,6 +172,21 @@ const internalRoutes = [
     meta: { requiresAuth: true },
   },
   {
+    path: 'owner/dashboard',
+    lazy: lazyComponent(() => import('../modules/OwnerDashboard')),
+    meta: { requiresAuth: true, permission: 'ORGANIZATION_VIEW' },
+  },
+  {
+    path: 'owner/invite-admin',
+    lazy: lazyComponent(() => import('../modules/OwnerInviteAdmin')),
+    meta: { requiresAuth: true, permission: 'ORGANIZATION_VIEW' },
+  },
+  {
+    path: 'admin/dashboard',
+    lazy: lazyComponent(() => import('../modules/HospitalAdminDashboard')),
+    meta: { requiresAuth: true, permission: 'HOSPITAL_ADMIN_DASHBOARD' },
+  },
+  {
     path: 'saas/billing',
     lazy: lazyComponent(() => import('../modules/SaaSBilling')),
     meta: { requiresAuth: true, permission: 'SAAS_ADMIN' },

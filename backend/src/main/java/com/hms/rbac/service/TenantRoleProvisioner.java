@@ -58,7 +58,7 @@ public class TenantRoleProvisioner {
             Map.entry(HOSPITAL_OWNER, new RoleDefinition("Hospital Owner",
                     "Owns a hospital organization and manages its administrators and staff",
                     Set.of("ORGANIZATION_VIEW", "BRANCH_VIEW", "USER_VIEW", "USER_CREATE",
-                            "USER_UPDATE", "USER_DISABLE", "REPORT_QUERY", "AUDIT_READ"))),
+                            "USER_UPDATE", "USER_DISABLE", "REPORT_QUERY", "AUDIT_VIEW"))),
             Map.entry(HOSPITAL_ADMIN, new RoleDefinition("Hospital Administrator",
                     "Administers a hospital branch and its staff accounts",
                     Set.of("ORGANIZATION_VIEW", "BRANCH_VIEW", "USER_VIEW", "USER_CREATE",
@@ -141,7 +141,16 @@ public class TenantRoleProvisioner {
         role.setStatus(STATUS_ACTIVE);
         role.setCreatedAt(now);
         role.setUpdatedAt(now);
-        Role saved = roleRepository.save(role);
+        Role saved;
+        try {
+            saved = roleRepository.save(role);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            Optional<Role> existingRole = roleRepository.findFirstByOrganizationIdAndCode(organizationId, roleCode);
+            if (existingRole.isPresent()) {
+                return existingRole.get();
+            }
+            throw new IllegalStateException("Role creation race condition: " + e.getMessage());
+        }
         linkPermissions(saved, definition.permissionCodes(), now);
         return saved;
     }
@@ -163,7 +172,13 @@ public class TenantRoleProvisioner {
         assignment.setStatus(STATUS_ACTIVE);
         assignment.setAssignedAt(Instant.now());
         assignment.setAssignedBy(assignedBy);
-        return userRoleRepository.save(assignment);
+        try {
+            return userRoleRepository.save(assignment);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            Optional<UserRole> existingAssignment =
+                    userRoleRepository.findFirstByUserIdAndRoleIdAndStatus(userId, roleId, STATUS_ACTIVE);
+            return existingAssignment.orElseThrow(() -> e);
+        }
     }
 
     /** Ensures an active {@link UserBranch} assignment exists for the user at the branch. */

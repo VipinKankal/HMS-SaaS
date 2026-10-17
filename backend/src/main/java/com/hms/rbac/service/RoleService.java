@@ -109,7 +109,14 @@ public class RoleService {
         Instant now = Instant.now();
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
-        Role saved = roleRepository.save(entity);
+        Role saved;
+        try {
+            saved = roleRepository.save(entity);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            saved = roleRepository
+                    .findFirstByOrganizationIdAndCode(entity.getOrganizationId(), entity.getCode())
+                    .orElseThrow(() -> e);
+        }
         auditService.record(AuditService.AuditEntry.of(MODULE, "ROLE_CREATE", "Role", saved.getId()));
         return RoleMapper.toResponse(saved);
     }
@@ -250,7 +257,7 @@ public class RoleService {
     private void requireRequestedScope(RoleRequest request) {
         if (!authorization.hasRole("SUPER_ADMIN")) {
             authorization.requireOrganizationMatch(request.organizationId());
-            if (request.organizationId() == null || java.util.Set.of("SUPER_ADMIN", "COMPANY_ADMIN").contains(request.code())
+            if (request.organizationId() == null || java.util.Set.of("SUPER_ADMIN").contains(request.code())
                     || !"ORGANIZATION".equals(request.scopeType())) authorization.requireRole("SUPER_ADMIN");
         }
     }

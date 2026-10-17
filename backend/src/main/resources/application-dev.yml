@@ -1,4 +1,10 @@
-﻿spring:
+# Development settings use the profile chosen by the launcher.
+# No Spring profile/config key is declared here.
+    # The active profile is selected by the launcher/environment.
+
+spring:
+  config:
+    import: optional:file:./.env[.properties]
   datasource:
     url: ${HMS_DB_URL}
     username: ${HMS_DB_USERNAME}
@@ -11,10 +17,24 @@
     locations: classpath:db/migration
 
 hms:
+  bootstrap:
+    super-admin:
+      enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:false}
+      email: ${HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL:}
+      password: ${HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD:}
+      first-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_FIRST_NAME:Platform}
+      last-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_LAST_NAME:Administrator}
+    company:
+      name: HMS Healthcare
+      code: HMS
+      email: contact@hms.com
   security:
-    jwt:
-      private-key-location: ${HMS_JWT_PRIVATE_KEY_LOCATION:}
-
-logging:
-  level:
-    com.hms: DEBUG
+    cors:
+      allowed-origins: http://localhost:5173,http://localhost:8080
+    refresh-token-lifetime-days: 30
+    access-token-ttl-minutes: 15
+  mail:
+    enabled: false
+  invitation:
+    token-ttl-hours: 72
+    accept-url-template: https://app.hms-saas.local/accept-invitation?token=__TOKEN__

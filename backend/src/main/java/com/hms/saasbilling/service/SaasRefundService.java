@@ -62,7 +62,7 @@ public class SaasRefundService {
 
     @Transactional
     public SaasRefundResponse create(SaasRefundRequest request) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasPayment payment = paymentRepository.findById(request.saasPaymentId()).orElseThrow(() ->
                 new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "SaaS payment not found"));
         requirePaymentAccess(payment);
@@ -98,7 +98,7 @@ public class SaasRefundService {
 
     @Transactional
     public SaasRefundResponse approve(UUID refundId) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasRefund refund = require(refundId);
         requireRefundAccess(refund);
         if (!STATUS_REQUESTED.equals(refund.getStatus())) {
@@ -116,7 +116,7 @@ public class SaasRefundService {
 
     @Transactional
     public SaasRefundResponse process(UUID refundId) {
-        authorizationService.requireAnyRole("SUPER_ADMIN", "COMPANY_ADMIN");
+        authorizationService.requireAnyRole("SUPER_ADMIN");
         SaasRefund refund = require(refundId);
         requireRefundAccess(refund);
         if (!STATUS_APPROVED.equals(refund.getStatus())) {

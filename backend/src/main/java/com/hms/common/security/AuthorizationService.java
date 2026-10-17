@@ -70,6 +70,9 @@ public class AuthorizationService {
 
     public void requireAnyPermission(String... permissions) {
         AuthenticatedUser user = currentUser();
+        if (user.hasRole("SUPER_ADMIN")) {
+            return;
+        }
         for (String permission : permissions) {
             if (user.hasPermission(permission)) {
                 return;

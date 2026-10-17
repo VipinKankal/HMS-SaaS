@@ -110,7 +110,7 @@ class DatabaseFoundationIntegrationTests {
         assertThat(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
 
         var appliedMigrations = flyway.info().applied();
-        assertThat(appliedMigrations).hasSize(30);
+        assertThat(appliedMigrations).hasSize(34);
         assertThat(appliedMigrations).allSatisfy(migration ->
                 assertThat(migration.getState()).isEqualTo(MigrationState.SUCCESS));
 
@@ -436,14 +436,18 @@ class DatabaseFoundationIntegrationTests {
                 WHERE table_schema.nspname = current_schema()
                   AND table_relation.relname IN (%s)
                   AND owning_constraint.oid IS NULL
-                  AND index_relation.relname NOT IN ('uq_clinical_note_correction', 'uq_refresh_tokens_hash', 'ix_refresh_tokens_active_user', 'ix_audit_logs_tenant_time',
-                      'uq_numbering_org_branch', 'uq_numbering_org', 'uq_numbering_branch', 'uq_numbering_global',
-                      'uq_patient_gateway_reference', 'uq_patient_receipt_payment',
-                      'idx_notifications_dispatch', 'idx_notifications_organization_created', 'idx_notification_logs_notification',
-                      'ix_subscriptions_organization_status', 'ix_subscriptions_branch_status',
-                      'ix_subscriptions_organization_branch_null', 'uq_subscriptions_organization_active_scope',
-                      'uq_roles_company_global_code')
-                """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
+                   AND index_relation.relname NOT IN ('uq_clinical_note_correction', 'uq_refresh_tokens_hash', 'ix_refresh_tokens_active_user', 'ix_audit_logs_tenant_time',
+                       'uq_numbering_org_branch', 'uq_numbering_org', 'uq_numbering_branch', 'uq_numbering_global',
+                       'uq_patient_gateway_reference', 'uq_patient_receipt_payment',
+                       'idx_notifications_dispatch', 'idx_notifications_organization_created', 'idx_notification_logs_notification',
+                       'ix_subscriptions_organization_status', 'ix_subscriptions_branch_status',
+                       'ix_subscriptions_organization_branch_null', 'uq_subscriptions_organization_active_scope',
+                       'uq_subscriptions_organization_branch_active',
+                       'uq_subscriptions_organization_scope_active',
+                       'uq_roles_company_global_code',
+                       'uq_roles_organization_code',
+                       'uq_user_roles_user_role_active')
+                 """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(extraIndexes).isEmpty();
     }
 

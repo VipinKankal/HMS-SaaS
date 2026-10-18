@@ -42,6 +42,8 @@ public class SecurityFoundationConfig {
                         "/api/v1/auth/reset-password",
                         "/api/v1/invitations/validate",
                         "/api/v1/invitations/accept",
+                        "/api/v1/staff/invitations/validate",
+                        "/api/v1/staff/invitations/accept",
                         "/api/v1/portal/auth/login",
                         "/api/v1/portal/auth/refresh",
                         "/api/v1/portal/**",

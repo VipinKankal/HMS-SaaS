@@ -61,6 +61,7 @@ public class BedAssignmentService {
     @Transactional
     public BedAssignmentResponse assignBed(UUID admissionId, BedAssignmentRequest request) {
         Admission admission = requireAdmission(admissionId);
+        requireTenantScope(admission);
         requireAssignable(admission);
         authorizationService.requirePermission("IPD_BED_ASSIGN");
         if (repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, ACTIVE).isPresent()) {
@@ -79,6 +80,7 @@ public class BedAssignmentService {
     @Transactional
     public BedAssignmentResponse transferBed(UUID admissionId, BedAssignmentRequest request) {
         Admission admission = requireAdmission(admissionId);
+        requireTenantScope(admission);
         requireAssignable(admission);
         authorizationService.requirePermission("IPD_BED_TRANSFER");
         BedAssignment current = repository
@@ -105,6 +107,7 @@ public class BedAssignmentService {
     @Transactional
     public BedAssignmentResponse releaseBed(UUID admissionId, BedReleaseRequest request) {
         Admission admission = requireAdmission(admissionId);
+        requireTenantScope(admission);
         BedAssignment current = repository
                 .findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, ACTIVE)
                 .orElseThrow(() -> new ConflictException(NO_ACTIVE_ASSIGNMENT_CODE,
@@ -180,6 +183,11 @@ public class BedAssignmentService {
         }
         Bed bed = bedRepository.findForUpdate(bedId).orElseThrow(() ->
                 new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Bed not found"));
+        authorizationService.requireOrganizationMatch(bed.getOrganizationId());
+        if (!authorizationService.requireBranchId().equals(bed.getBranchId())) {
+            throw new com.hms.common.exception.AuthorizationException("BRANCH_ACCESS_DENIED",
+                    "Bed belongs to a different branch");
+        }
         if (!BED_AVAILABLE.equals(bed.getStatus())
                 || repository.existsByBedIdAndStatus(bedId, ACTIVE)) {
             throw new ConflictException(BED_NOT_AVAILABLE_CODE, "Bed is not available for assignment");
@@ -197,6 +205,14 @@ public class BedAssignmentService {
     private Admission requireAdmission(UUID admissionId) {
         return admissionRepository.findById(admissionId).orElseThrow(() ->
                 new ResourceNotFoundException(ADMISSION_NOT_FOUND_CODE, "Admission not found"));
+    }
+
+    private void requireTenantScope(Admission admission) {
+        authorizationService.requireOrganizationMatch(admission.getOrganizationId());
+        if (!authorizationService.requireBranchId().equals(admission.getBranchId())) {
+            throw new com.hms.common.exception.AuthorizationException("BRANCH_ACCESS_DENIED",
+                    "Admission belongs to a different branch");
+        }
     }
 
     private UUID currentUserId() {

@@ -97,8 +97,8 @@ public class SubscriptionService {
         Plan plan = planRepository.findById(request.planId()).orElseThrow(() ->
                 new ResourceNotFoundException(PLAN_NOT_FOUND_CODE, "Plan not found"));
         access.requirePlanOrganization(plan,request.organizationId());
-        if (request.status()!=null && !java.util.Set.of("TRIAL","ACTIVE").contains(request.status()))
-            throw new com.hms.common.exception.BusinessValidationException("SUBSCRIPTION_STATUS_INVALID","New subscriptions must be trial or active");
+        if (request.status()!=null && !java.util.Set.of("TRIAL","ACTIVE","PENDING").contains(request.status()))
+            throw new com.hms.common.exception.BusinessValidationException("SUBSCRIPTION_STATUS_INVALID","New subscriptions must be trial, active, or pending");
         if (request.currentPeriodEnd()!=null && request.currentPeriodStart()!=null && !request.currentPeriodEnd().isAfter(request.currentPeriodStart()))
             throw new com.hms.common.exception.BusinessValidationException("SUBSCRIPTION_PERIOD_INVALID","Subscription period end must follow its start");
 

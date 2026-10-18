@@ -67,11 +67,45 @@ public class UserService {
         user.setPhone(phone);
         user.setEmployeeCode(employeeCode);
         user.setStatus(status == null ? "ACTIVE" : status);
+        user.setAccountStatus("ACTIVE");
         user.setCreatedAt(now);
         user.setUpdatedAt(now);
         User saved = userRepository.save(user);
         saveNewCredential(saved.getId(), rawPassword, mustChangePassword);
         return saved;
+    }
+
+    /**
+     * Creates a staff account in {@code PENDING_ACTIVATION} state with no credential yet. The
+     * credential is created when the invited staff member accepts and sets their initial password,
+     * so an administrator never learns or sets the staff password.
+     */
+    @Transactional
+    public User createPendingStaffUser(UUID organizationId,
+                                       String firstName,
+                                       String middleName,
+                                       String lastName,
+                                       String email,
+                                       String phone,
+                                       String employeeCode) {
+        String normalizedEmail = normalizeEmail(email);
+        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organizationId)) {
+            throw new ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists");
+        }
+        Instant now = Instant.now();
+        User user = new User();
+        user.setOrganizationId(organizationId);
+        user.setFirstName(firstName);
+        user.setMiddleName(middleName);
+        user.setLastName(lastName);
+        user.setEmail(normalizedEmail);
+        user.setPhone(phone);
+        user.setEmployeeCode(employeeCode);
+        user.setStatus("ACTIVE");
+        user.setAccountStatus("PENDING_ACTIVATION");
+        user.setCreatedAt(now);
+        user.setUpdatedAt(now);
+        return userRepository.save(user);
     }
 
     /** Creates the deployment-level operator account; never expose this through a public API. */
@@ -89,6 +123,7 @@ public class UserService {
         user.setLastName(lastName);
         user.setEmail(normalizedEmail);
         user.setStatus("ACTIVE");
+        user.setAccountStatus("ACTIVE");
         user.setCreatedAt(now);
         user.setUpdatedAt(now);
         User saved = userRepository.save(user);
@@ -209,6 +244,27 @@ public class UserService {
         credential.setLockedUntil(null);
         credential.setUpdatedAt(Instant.now());
         credentialRepository.save(credential);
+    }
+
+    /** Transitions the authentication lifecycle state of an account. */
+    @Transactional
+    public void setAccountStatus(UUID userId, String accountStatus) {
+        User user = userRepository.findById(userId).orElseThrow(() ->
+                new ResourceNotFoundException("USER_NOT_FOUND", "User not found"));
+        user.setAccountStatus(accountStatus);
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
+    }
+
+    /** Sets the initial staff password and activates the account (invitation acceptance). */
+    @Transactional
+    public void activateAccountWithPassword(UUID userId, String rawPassword) {
+        setPassword(userId, rawPassword, false);
+        User user = userRepository.findById(userId).orElseThrow(() ->
+                new ResourceNotFoundException("USER_NOT_FOUND", "User not found"));
+        user.setAccountStatus("ACTIVE");
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
     }
 
     private void saveNewCredential(UUID userId, String rawPassword, boolean mustChangePassword) {

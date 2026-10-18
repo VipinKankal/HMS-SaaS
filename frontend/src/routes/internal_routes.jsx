@@ -183,7 +183,7 @@ const internalRoutes = [
   },
   {
     path: 'admin/dashboard',
-    lazy: lazyComponent(() => import('../modules/HospitalAdminDashboard')),
+    lazy: lazyComponent(() => import('../modules/HospitalAdminZip')),
     meta: { requiresAuth: true, permission: 'HOSPITAL_ADMIN_DASHBOARD' },
   },
   {

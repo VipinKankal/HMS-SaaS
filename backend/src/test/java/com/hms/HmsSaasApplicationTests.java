@@ -49,7 +49,10 @@ import com.hms.common.security.JwtAccessTokenService;
 import com.hms.common.security.JwtIdentityService;
 import com.hms.user.service.RecoveryCodeService;
 import com.hms.testing.RepositoryMockRegistrar;
-@SpringBootTest(properties = "hms.security.cors.allowed-origins=https://portal.example.test")
+@SpringBootTest(properties = {
+        "hms.security.cors.allowed-origins=https://portal.example.test",
+        "hms.bootstrap.super-admin.enabled=false"
+})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import({HmsSaasApplicationTests.ProtectedTestEndpoint.class, RepositoryMockRegistrar.class})

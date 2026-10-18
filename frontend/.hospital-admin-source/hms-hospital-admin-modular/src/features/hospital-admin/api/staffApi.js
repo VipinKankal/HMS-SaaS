@@ -1,0 +1,3 @@
+// Integration reference only. Not called in demo mode. Reuse the parent app's authenticated Axios client in production.
+const base='/api/v1/staff';
+export const staffRoutes={dashboard:`${base}/dashboard`,directory:`${base}/directory`,onboarding:`${base}/onboarding`,invitations:`${base}/invitations`,roleOptions:`${base}/roles/options`,shiftDefinitions:`${base}/shifts/definitions`,weekSchedule:`${base}/shifts/week-schedule`,documents:`${base}/documents`,audit:`${base}/audit`,recentAudit:`${base}/audit/recent`,profile:id=>`${base}/${encodeURIComponent(id)}/profile`,access:id=>`${base}/${encodeURIComponent(id)}/access`,role:id=>`${base}/${encodeURIComponent(id)}/role`,checklist:id=>`${base}/${encodeURIComponent(id)}/checklist`};

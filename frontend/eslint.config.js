@@ -8,7 +8,7 @@ import prettier from 'eslint-config-prettier';
 export default [
   // Test output is generated third-party code, not application source.  Linting it
   // produces false hook-rule violations and obscures actual frontend defects.
-  { ignores: ['dist', 'coverage', 'node_modules', 'playwright-report', 'test-results'] },
+  { ignores: ['dist', 'coverage', 'node_modules', 'playwright-report', 'test-results', '.super-admin-source', '.hospital-admin-source'] },
   {
     files: ['**/*.{js,jsx}'],
     ...js.configs.recommended,

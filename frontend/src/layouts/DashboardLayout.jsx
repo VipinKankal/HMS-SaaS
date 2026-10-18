@@ -222,6 +222,13 @@ function DashboardSidebar({
       permission: null,
       roles: ['SUPER_ADMIN'],
     },
+    {
+      key: 'super-admin/overview',
+      label: 'Super Admin Center',
+      icon: 'Rocket',
+      permission: null,
+      roles: ['SUPER_ADMIN'],
+    },
   ];
 
   return (
@@ -263,7 +270,7 @@ function DashboardSidebar({
             <div
               key={item.key}
               className={`flex items-center gap-3 px-2 py-2 rounded-md hover:bg-slate-50 transition-colors ${location.pathname.startsWith(`/internal/${item.key}`) ? 'bg-brand-50 text-brand-600' : 'text-slate-600'}`}
-              onClick={() => navigate(`/internal/${item.key}`)}
+              onClick={() => navigate(item.key === 'super-admin/overview' ? '/super-admin/overview' : `/internal/${item.key}`)}
               aria-label={item.label}
             >
               <IconComponent className="h-4 w-4" />

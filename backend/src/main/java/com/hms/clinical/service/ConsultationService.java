@@ -20,10 +20,13 @@ public class ConsultationService {
 
     private final ConsultationRepository repository;
     private final ClinicalAccessService access;
+    private final com.hms.metering.service.VisitMeteringService meteringService;
 
-    public ConsultationService(ConsultationRepository repository, ClinicalAccessService access) {
+    public ConsultationService(ConsultationRepository repository, ClinicalAccessService access,
+                               com.hms.metering.service.VisitMeteringService meteringService) {
         this.repository = repository;
         this.access = access;
+        this.meteringService = meteringService;
     }
 
     @Transactional(readOnly = true)
@@ -84,8 +87,12 @@ public class ConsultationService {
         entity.setStatus("COMPLETED");
         entity.setCompletedAt(now);
         entity.setUpdatedAt(now);
-        access.audit("CONSULTATION_COMPLETED", "Consultation", id, visit.getPatientId(), null, ConsultationMapper.toResponse(entity));
-        return ConsultationMapper.toResponse(repository.save(entity));
+        Consultation saved = repository.save(entity);
+        // Visit metering: idempotent +1 per completed independent consultation.
+        // Amendment corrections (previousConsultationId != null) are not metered.
+        meteringService.meterConsultation(saved.getId());
+        access.audit("CONSULTATION_COMPLETED", "Consultation", id, visit.getPatientId(), null, ConsultationMapper.toResponse(saved));
+        return ConsultationMapper.toResponse(saved);
     }
 
     @Transactional
@@ -102,6 +109,7 @@ public class ConsultationService {
         Consultation correction = new Consultation();
         org.springframework.beans.BeanUtils.copyProperties(entity, correction, "id", "completedAt", "amendedAt", "createdAt", "updatedAt");
         correction.setStatus("DRAFT");
+        correction.setPreviousConsultationId(entity.getId());
         correction.setCreatedAt(now);
         correction.setUpdatedAt(now);
         Consultation saved = repository.save(correction);

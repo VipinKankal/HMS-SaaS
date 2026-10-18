@@ -52,6 +52,7 @@ public class SaasPaymentService {
     private static final String STATUS_PARTIALLY_PAID = "PARTIALLY_PAID";
     private static final String STATUS_PAID = "PAID";
     private static final String STATUS_SUCCESS = "SUCCESS";
+    private static final String STATUS_FAILED = "FAILED";
 
     private final SaasPaymentRepository repository;
     private final SaasInvoiceRepository invoiceRepository;
@@ -61,6 +62,7 @@ public class SaasPaymentService {
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final SaasPaymentTransactionRepository transactionRepository;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public SaasPaymentService(SaasPaymentRepository repository,
                               SaasInvoiceRepository invoiceRepository,
@@ -69,7 +71,8 @@ public class SaasPaymentService {
                               NumberingService numberingService,
                               AuthorizationService authorizationService,
                               AuditService auditService,
-                              SaasPaymentTransactionRepository transactionRepository) {
+                              SaasPaymentTransactionRepository transactionRepository,
+                              org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.repository = repository;
         this.invoiceRepository = invoiceRepository;
         this.receiptRepository = receiptRepository;
@@ -78,6 +81,7 @@ public class SaasPaymentService {
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.transactionRepository = transactionRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -179,7 +183,14 @@ public class SaasPaymentService {
         transaction.setUpdatedAt(Instant.now());
         if (!"PENDING".equals(request.status())) transaction.setCompletedAt(Instant.now());
         transactionRepository.save(transaction);
-        if (!STATUS_SUCCESS.equals(request.status())) return SaasPaymentMapper.toResponse(payment);
+        if (!STATUS_SUCCESS.equals(request.status())) {
+            if (STATUS_FAILED.equals(request.status())) {
+                // Notify listeners (e.g. branch onboarding) that the linked payment failed.
+                eventPublisher.publishEvent(new com.hms.onboarding.event.PaymentVerifiedEvent(
+                        payment.getId(), invoice.getId(), invoice.getOrganizationId(), STATUS_FAILED));
+            }
+            return SaasPaymentMapper.toResponse(payment);
+        }
         if (!STATUS_ISSUED.equals(invoice.getStatus()) && !STATUS_PARTIALLY_PAID.equals(invoice.getStatus()) || invoice.getOutstandingAmount() == null
                 || payment.getAmount().compareTo(invoice.getOutstandingAmount()) > 0) {
             throw new ConflictException("SAAS_PAYMENT_EXCEEDS_OUTSTANDING", "Payment cannot exceed the issued invoice's outstanding amount");
@@ -192,6 +203,9 @@ public class SaasPaymentService {
         issueReceipt(saved, invoice, Instant.now());
         auditService.record(new AuditService.AuditEntry(AUDIT_MODULE, "SAAS_PAYMENT_WEBHOOK", AUDIT_ENTITY_TYPE,
                 saved.getId(), null, invoice.getCompanyId(), invoice.getBranchId(), null, null, null));
+        // Publish verified payment event so listeners (e.g. branch onboarding) can activate entitlements.
+        eventPublisher.publishEvent(new com.hms.onboarding.event.PaymentVerifiedEvent(
+                saved.getId(), invoice.getId(), invoice.getOrganizationId(), STATUS_SUCCESS));
         return SaasPaymentMapper.toResponse(saved);
     }
 

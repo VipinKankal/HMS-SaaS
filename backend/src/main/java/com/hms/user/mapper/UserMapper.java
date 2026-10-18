@@ -27,6 +27,7 @@ public final class UserMapper {
                 branches == null ? List.of() : branches,
                 entity.getLastLoginAt(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getAccountStatus());
     }
 }

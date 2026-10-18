@@ -105,6 +105,12 @@ public class AuthService {
                     "ACCOUNT_" + user.getStatus());
             throw new UnauthorizedException("AUTH_ACCOUNT_LOCKED", "Account is not active");
         }
+        String accountStatus = user.getAccountStatus();
+        if (accountStatus != null && !STATUS_ACTIVE.equals(accountStatus)) {
+            loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false,
+                    "ACCOUNT_" + accountStatus);
+            throw new UnauthorizedException("AUTH_ACCOUNT_LOCKED", "Account is not active");
+        }
         UserCredential credential = userService.credentialForUpdate(user.getId());
         if (credential.getLockedUntil() != null && credential.getLockedUntil().isAfter(Instant.now())) {
             loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false, "ACCOUNT_LOCKED");

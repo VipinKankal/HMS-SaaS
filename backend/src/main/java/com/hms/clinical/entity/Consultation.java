@@ -46,6 +46,10 @@ public class Consultation {
     @Column(name = "amended_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant amendedAt;
 
+    /** Links an amendment correction to the original completed consultation. Set during amend. */
+    @Column(name = "previous_consultation_id", nullable = true, columnDefinition = "UUID")
+    private UUID previousConsultationId;
+
     @Column(name = "created_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
 
@@ -93,6 +97,9 @@ public class Consultation {
 
     public Instant getAmendedAt() { return amendedAt; }
     public void setAmendedAt(Instant amendedAt) { this.amendedAt = amendedAt; }
+
+    public UUID getPreviousConsultationId() { return previousConsultationId; }
+    public void setPreviousConsultationId(UUID previousConsultationId) { this.previousConsultationId = previousConsultationId; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

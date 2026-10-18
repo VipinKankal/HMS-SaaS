@@ -24,8 +24,9 @@ class PlatformSecurityTest {
         authenticate("HOSPITAL_ADMIN"); assertThatThrownBy(access::requireAdministrator).isInstanceOf(AuthorizationException.class);
     }
     @Test void companyAdminCannotAccessForeignCompanyOrGlobalFeatures() {
-        authenticate("COMPANY_ADMIN"); assertThat(access.currentCompanyOrAll()).isEqualTo(company);
-        assertThatThrownBy(() -> access.requireCompany(UUID.randomUUID())).isInstanceOf(AuthorizationException.class);
+        authenticate("COMPANY_ADMIN");
+        assertThatThrownBy(access::currentCompanyOrAll).isInstanceOf(AuthorizationException.class);
+        assertThatThrownBy(() -> access.requireCompany(company)).isInstanceOf(AuthorizationException.class);
         assertThatThrownBy(access::requireSuperAdministrator).isInstanceOf(AuthorizationException.class);
     }
     @Test void superAdminCanManageCompanies() {

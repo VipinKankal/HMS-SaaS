@@ -43,7 +43,7 @@ public class TenantRoleProvisioner {
 
     /** Staff roles a hospital owner/administrator may assign directly. */
     public static final Set<String> STAFF_ROLE_CODES = Set.of(
-            "DOCTOR", "RECEPTIONIST", "LAB_TECHNICIAN", "RADIOLOGIST", "ACCOUNTANT");
+            "DOCTOR", "NURSE", "RECEPTIONIST", "LAB_TECHNICIAN", "RADIOLOGIST", "ACCOUNTANT");
 
     /** Roles that may only ever be assigned by a platform super administrator. */
     public static final Set<String> PRIVILEGED_ROLE_CODES = Set.of(
@@ -58,21 +58,36 @@ public class TenantRoleProvisioner {
             Map.entry(HOSPITAL_OWNER, new RoleDefinition("Hospital Owner",
                     "Owns a hospital organization and manages its administrators and staff",
                     Set.of("ORGANIZATION_VIEW", "BRANCH_VIEW", "USER_VIEW", "USER_CREATE",
-                            "USER_UPDATE", "USER_DISABLE", "REPORT_QUERY", "AUDIT_VIEW"))),
+                            "USER_UPDATE", "USER_DISABLE", "REPORT_QUERY", "AUDIT_VIEW",
+                            "HOSPITAL_ADMIN_DASHBOARD", "STAFF_AUDIT_VIEW",
+                            "DOCUMENT_VIEW", "DOCUMENT_UPLOAD", "DOCUMENT_DOWNLOAD", "DOCUMENT_DELETE"))),
             Map.entry(HOSPITAL_ADMIN, new RoleDefinition("Hospital Administrator",
                     "Administers a hospital branch and its staff accounts",
                     Set.of("ORGANIZATION_VIEW", "BRANCH_VIEW", "USER_VIEW", "USER_CREATE",
-                            "USER_UPDATE", "USER_DISABLE", "REPORT_QUERY"))),
+                            "USER_UPDATE", "USER_DISABLE", "REPORT_QUERY",
+                            "HOSPITAL_ADMIN_DASHBOARD", "STAFF_AUDIT_VIEW",
+                            "DOCUMENT_VIEW", "DOCUMENT_UPLOAD", "DOCUMENT_DOWNLOAD", "DOCUMENT_DELETE"))),
             Map.entry("DOCTOR", new RoleDefinition("Doctor", "Clinical practitioner",
                     Set.of("OPD_VIEW", "PATIENT_IDENTIFIER_VIEW", "PATIENT_VITAL_VIEW",
                             "PATIENT_VITAL_CREATE", "PATIENT_VITAL_UPDATE", "DOCTOR_VIEW",
                             "APPOINTMENT_VIEW", "CLINICAL_CONSULTATION_VIEW",
                             "CLINICAL_DIAGNOSIS_VIEW", "CLINICAL_PRESCRIPTION_VIEW",
                             "CLINICAL_NOTE_VIEW"))),
-            Map.entry("RECEPTIONIST", new RoleDefinition("Receptionist", "Front-desk registration and scheduling",
+            Map.entry("NURSE", new RoleDefinition("Nurse", "Nursing care practitioner",
+                    Set.of("OPD_VIEW", "PATIENT_IDENTIFIER_VIEW", "PATIENT_VITAL_VIEW",
+                            "PATIENT_VITAL_CREATE", "PATIENT_VITAL_UPDATE",
+                            "APPOINTMENT_VIEW", "CLINICAL_NOTE_VIEW"))),
+            Map.entry("RECEPTIONIST", new RoleDefinition("Receptionist", "Front-desk registration, scheduling, and patient services",
                     Set.of("PATIENT_IDENTIFIER_VIEW", "PATIENT_IDENTIFIER_CREATE",
                             "PATIENT_IDENTIFIER_UPDATE", "APPOINTMENT_VIEW", "APPOINTMENT_CREATE",
-                            "APPOINTMENT_UPDATE", "APPOINTMENT_CANCEL", "APPOINTMENT_CHECK_IN"))),
+                            "APPOINTMENT_UPDATE", "APPOINTMENT_CANCEL", "APPOINTMENT_CHECK_IN",
+                            "RECEP_DASHBOARD_VIEW", "RECEP_PATIENT_VIEW", "RECEP_PATIENT_CREATE",
+                            "RECEP_PATIENT_UPDATE", "RECEP_ADMISSION_VIEW", "RECEP_ADMISSION_CREATE",
+                            "RECEP_BED_VIEW", "RECEP_DISCHARGE_VIEW",
+                            "RECEP_BILL_VIEW", "RECEP_PAYMENT_VIEW", "RECEP_PAYMENT_CREATE",
+                            "RECEP_REFUND_REQUEST", "RECEP_DOCUMENT_VIEW",
+                            "RECEP_QUEUE_VIEW", "RECEP_TASK_VIEW", "RECEP_WORKLIST_VIEW",
+                            "RECEP_HANDOVER_VIEW"))),
             Map.entry("LAB_TECHNICIAN", new RoleDefinition("Lab Technician", "Laboratory operations",
                     Set.of("LAB_ORDER_VIEW", "LAB_ORDER_CREATE", "LAB_RESULT_VIEW"))),
             Map.entry("RADIOLOGIST", new RoleDefinition("Radiologist", "Radiology operations",

@@ -18,5 +18,6 @@ public record UserResponse(
         List<UserBranchSummary> branches,
         Instant lastLoginAt,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String accountStatus
 ) { }

@@ -40,6 +40,10 @@ public class User {
     @Column(name = "status", nullable = false, columnDefinition = "VARCHAR(30)")
     private String status;
 
+    /** Authentication lifecycle, independent from employment {@code status}. */
+    @Column(name = "account_status", nullable = false, columnDefinition = "VARCHAR(30)")
+    private String accountStatus;
+
     @Column(name = "last_login_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant lastLoginAt;
 
@@ -84,6 +88,9 @@ public class User {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getAccountStatus() { return accountStatus; }
+    public void setAccountStatus(String accountStatus) { this.accountStatus = accountStatus; }
 
     public Instant getLastLoginAt() { return lastLoginAt; }
     public void setLastLoginAt(Instant lastLoginAt) { this.lastLoginAt = lastLoginAt; }

@@ -27,7 +27,8 @@ import com.hms.opd.entity.OpdVisit;
 class ClinicalWorkflowSecurityTest {
     final ConsultationRepository consultations = mock(ConsultationRepository.class);
     final ClinicalAccessService access = mock(ClinicalAccessService.class);
-    final ConsultationService service = new ConsultationService(consultations, access);
+    final com.hms.metering.service.VisitMeteringService meteringService = mock(com.hms.metering.service.VisitMeteringService.class);
+    final ConsultationService service = new ConsultationService(consultations, access, meteringService);
     final UUID visitId = UUID.randomUUID(), id = UUID.randomUUID();
 
     Consultation completed() {

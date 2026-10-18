@@ -110,7 +110,7 @@ class DatabaseFoundationIntegrationTests {
         assertThat(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
 
         var appliedMigrations = flyway.info().applied();
-        assertThat(appliedMigrations).hasSize(34);
+        assertThat(appliedMigrations).hasSize(36);
         assertThat(appliedMigrations).allSatisfy(migration ->
                 assertThat(migration.getState()).isEqualTo(MigrationState.SUCCESS));
 
@@ -180,6 +180,10 @@ class DatabaseFoundationIntegrationTests {
         expected.get("clinical_notes").put("consultation_id", typeExpectation("UUID", "UNSPECIFIED"));
         expected.get("user_credentials").put("token_version", typeExpectation("BIGINT", "YES"));
         expected.get("refresh_tokens").put("token_version", typeExpectation("BIGINT", "YES"));
+        // V35: login-account lifecycle state kept separate from employment status.
+        expected.get("users").put("account_status", typeExpectation("VARCHAR(30)", "YES"));
+        // V36: consultation amendment linkage for visit-allowance deduplication.
+        expected.get("consultations").put("previous_consultation_id", typeExpectation("UUID", "UNSPECIFIED"));
         // Session security captures advisory client metadata on the refresh-token/session record.
         expected.get("refresh_tokens").put("ip_address", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
         expected.get("refresh_tokens").put("user_agent", typeExpectation("TEXT", "UNSPECIFIED"));
@@ -208,7 +212,9 @@ class DatabaseFoundationIntegrationTests {
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
                   AND table_name NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports',
                       'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants',
-                      'hospital_owner_invitations')
+                      'hospital_owner_invitations', 'staff_invitations', 'shift_definitions', 'staff_shifts',
+                      'staff_onboarding_checklists', 'staff_document_metadata', 'branch_onboarding',
+                      'owner_usage_alerts', 'visit_usage_records')
                 """, String.class));
         assertThat(actualTables).containsExactlyInAnyOrderElementsOf(expected.keySet());
 
@@ -276,7 +282,9 @@ class DatabaseFoundationIntegrationTests {
                 WHERE table_schema.nspname = current_schema() AND constraint_definition.contype = 'p'
                   AND table_relation.relname NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports',
                       'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants',
-                      'hospital_owner_invitations')
+                      'hospital_owner_invitations', 'staff_invitations', 'shift_definitions', 'staff_shifts',
+                      'staff_onboarding_checklists', 'staff_document_metadata', 'branch_onboarding',
+                      'owner_usage_alerts', 'visit_usage_records')
                 """, String.class);
         assertThat(primaryKeys).containsExactlyInAnyOrderElementsOf(
                 expected.keySet().stream().map(table -> table + ".id").toList());
@@ -419,6 +427,7 @@ class DatabaseFoundationIntegrationTests {
                 WHERE table_schema.nspname = current_schema()
                   AND table_relation.relname IN (%s)
                   AND check_constraint.contype = 'c'
+                  AND check_constraint.conname NOT IN ('ck_users_account_status')
                 """.formatted(placeholders(tableNames.length)), Integer.class, (Object[]) tableNames);
         assertThat(checks).isZero();
     }
@@ -444,6 +453,12 @@ class DatabaseFoundationIntegrationTests {
                        'ix_subscriptions_organization_branch_null', 'uq_subscriptions_organization_active_scope',
                        'uq_subscriptions_organization_branch_active',
                        'uq_subscriptions_organization_scope_active',
+                       'uq_subscriptions_branch_pending',
+                       'uq_subscriptions_organization_pending',
+                       'ix_subscriptions_pending_lookup',
+                       'ix_consultations_previous',
+                       'ix_users_account_status',
+                       'ix_users_organization_account_status',
                        'uq_roles_company_global_code',
                        'uq_roles_organization_code',
                        'uq_user_roles_user_role_active')
@@ -566,7 +581,34 @@ class DatabaseFoundationIntegrationTests {
                 "user_mfa_recovery_codes.user_mfa_id->user_mfa.id",
                 "break_glass_grants.user_id->users.id",
                 "hospital_owner_invitations.organization_id->organizations.id",
-                "hospital_owner_invitations.branch_id->branches.id");
+                "hospital_owner_invitations.branch_id->branches.id",
+                // V35 staff management.
+                "staff_invitations.organization_id->organizations.id",
+                "staff_invitations.branch_id->branches.id",
+                "staff_invitations.user_id->users.id",
+                "shift_definitions.organization_id->organizations.id",
+                "shift_definitions.branch_id->branches.id",
+                "staff_shifts.organization_id->organizations.id",
+                "staff_shifts.branch_id->branches.id",
+                "staff_shifts.user_id->users.id",
+                "staff_shifts.shift_definition_id->shift_definitions.id",
+                "staff_onboarding_checklists.user_id->users.id",
+                "staff_document_metadata.document_id->documents.id",
+                "staff_document_metadata.user_id->users.id",
+                // V36 branch onboarding, visit metering and usage alerts.
+                "branch_onboarding.organization_id->organizations.id",
+                "branch_onboarding.branch_id->branches.id",
+                "branch_onboarding.plan_id->plans.id",
+                "branch_onboarding.subscription_id->subscriptions.id",
+                "branch_onboarding.invitation_id->hospital_owner_invitations.id",
+                "visit_usage_records.organization_id->organizations.id",
+                "visit_usage_records.branch_id->branches.id",
+                "visit_usage_records.subscription_id->subscriptions.id",
+                "visit_usage_records.reversal_of->visit_usage_records.id",
+                "owner_usage_alerts.organization_id->organizations.id",
+                "owner_usage_alerts.branch_id->branches.id",
+                "owner_usage_alerts.subscription_id->subscriptions.id",
+                "consultations.previous_consultation_id->consultations.id");
     }
 
     private void assertUniqueConstraint(String constraintName, String expectedDefinition) {

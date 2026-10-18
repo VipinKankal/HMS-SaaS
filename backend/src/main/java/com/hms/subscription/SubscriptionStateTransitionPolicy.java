@@ -11,6 +11,7 @@ import com.hms.common.exception.InvalidStateTransitionException;
 public class SubscriptionStateTransitionPolicy {
 
     private static final Map<String, Set<String>> ALLOWED_TRANSITIONS = Map.of(
+            "PENDING", Set.of("ACTIVE", "CANCELLED"),
             "TRIAL", Set.of("ACTIVE"),
             "ACTIVE", Set.of("PAUSED", "EXPIRED", "CANCELLED"),
             "PAUSED", Set.of("ACTIVE", "EXPIRED", "CANCELLED"),

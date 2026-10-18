@@ -137,11 +137,20 @@ class RadiologyReportServiceTest {
     @Test
     void updateRequiresNonFinalizedStatus() {
         UUID reportId = UUID.randomUUID();
+        UUID studyId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
         RadiologyReport report = new RadiologyReport();
         report.setId(reportId);
-        report.setRadiologyStudyId(UUID.randomUUID());
+        report.setRadiologyStudyId(studyId);
         report.setStatus("FINALIZED");
+        RadiologyStudy study = new RadiologyStudy();
+        study.setId(studyId);
+        study.setRadiologyOrderId(orderId);
+        RadiologyOrder order = new RadiologyOrder();
+        order.setId(orderId);
         when(repository.findById(reportId)).thenReturn(Optional.of(report));
+        when(studyService.requireStudy(studyId)).thenReturn(study);
+        when(orderService.requireOrder(orderId)).thenReturn(order);
 
         RadiologyReportRequest request = new RadiologyReportRequest("new findings", "impression");
 

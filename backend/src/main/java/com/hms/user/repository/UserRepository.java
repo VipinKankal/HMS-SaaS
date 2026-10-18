@@ -28,6 +28,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmailIgnoreCaseAndOrganizationId(String email, UUID organizationId);
 
+    boolean existsByOrganizationIdAndEmployeeCodeIgnoreCase(UUID organizationId, String employeeCode);
+
     Page<User> findByStatus(String status, Pageable pageable);
 
     Page<User> findByOrganizationId(UUID organizationId, Pageable pageable);
@@ -56,4 +58,50 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Page<User> findByOrganizationIdAndRoleCode(@Param("organizationId") UUID organizationId,
                                                @Param("roleCode") String roleCode,
                                                Pageable pageable);
+
+    Page<User> findByOrganizationIdAndAccountStatus(UUID organizationId, String accountStatus, Pageable pageable);
+
+    long countByOrganizationIdAndAccountStatus(UUID organizationId, String accountStatus);
+
+    @Query("select distinct u from User u, UserBranch ub "
+            + "where ub.userId = u.id and ub.status = 'ACTIVE' "
+            + "and u.organizationId = :organizationId and ub.branchId in :branchIds "
+            + "and (:accountStatus is null or u.accountStatus = :accountStatus) "
+            + "and (:status is null or u.status = :status) "
+            + "and (lower(concat(coalesce(u.firstName, ''), ' ', coalesce(u.lastName, ''))) like :query "
+            + "or lower(u.email) like :query "
+            + "or lower(coalesce(u.employeeCode, '')) like :query)")
+    Page<User> searchBranchScoped(@Param("organizationId") UUID organizationId,
+                                  @Param("branchIds") Collection<UUID> branchIds,
+                                  @Param("accountStatus") String accountStatus,
+                                  @Param("status") String status,
+                                  @Param("query") String query,
+                                  Pageable pageable);
+
+    @Query("select count(distinct u) from User u, UserBranch ub "
+            + "where ub.userId = u.id and ub.status = 'ACTIVE' "
+            + "and ub.branchId in :branchIds")
+    long countByBranchIdIn(@Param("branchIds") Collection<UUID> branchIds);
+
+    @Query("select count(distinct u) from User u, UserBranch ub "
+            + "where ub.userId = u.id and ub.status = 'ACTIVE' "
+            + "and u.organizationId = :organizationId and ub.branchId in :branchIds")
+    long countBranchScoped(@Param("organizationId") UUID organizationId,
+                           @Param("branchIds") Collection<UUID> branchIds);
+
+    @Query("select count(distinct u) from User u, UserBranch ub "
+            + "where ub.userId = u.id and ub.status = 'ACTIVE' "
+            + "and u.organizationId = :organizationId and ub.branchId in :branchIds "
+            + "and u.accountStatus = :accountStatus")
+    long countBranchScopedByAccountStatus(@Param("organizationId") UUID organizationId,
+                                          @Param("branchIds") Collection<UUID> branchIds,
+                                          @Param("accountStatus") String accountStatus);
+
+    @Query("select count(distinct u) from User u, UserBranch ub "
+            + "where ub.userId = u.id and ub.status = 'ACTIVE' "
+            + "and u.organizationId = :organizationId and ub.branchId in :branchIds "
+            + "and u.status = :status")
+    long countBranchScopedByStatus(@Param("organizationId") UUID organizationId,
+                                   @Param("branchIds") Collection<UUID> branchIds,
+                                   @Param("status") String status);
 }

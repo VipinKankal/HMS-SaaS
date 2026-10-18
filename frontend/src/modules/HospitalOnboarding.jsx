@@ -3,10 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router-dom';
 import { companyService } from '../services/company';
 import { planService } from '../services/plan';
-import { organizationService } from '../services/organization';
-import { branchService } from '../services/branch';
-import { subscriptionService } from '../services/subscription';
-import { invitationService } from '../services/invitation';
+import { hospitalProvisioningService } from '../services/hospitalProvisioning';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 import { Select } from '../components/Select';
@@ -137,19 +134,10 @@ export default function HospitalOnboarding() {
       setError('Hospital name, code and email are required.');
       return;
     }
-    setBusy(true);
-    try {
-      const created = await organizationService.create({
-        ...trimmed,
-        companyId: company.id,
-      });
-      setOrganization(created);
-      setStep(3);
-    } catch (err) {
-      setError(err.message || 'Failed to create hospital.');
-    } finally {
-      setBusy(false);
-    }
+    // Keep the draft only. The complete hospital, branches, pending subscription and initial
+    // owner invitation are committed by the single atomic provisioning endpoint below.
+    setOrganization(trimmed);
+    setStep(3);
   };
 
   // ---- Step 4: create branches + subscription(s) ------------------------------
@@ -176,52 +164,9 @@ export default function HospitalOnboarding() {
         return;
       }
 
-      // Create branches
-      const created = [];
-      for (const b of toCreate) {
-        const createdBranch = await branchService.create({
-          organizationId: organization.id,
-          name: b.name.trim(),
-          code: b.code.trim().toUpperCase(),
-          email: b.email?.trim() || undefined,
-          phone: b.phone?.trim() || undefined,
-          city: b.city?.trim() || undefined,
-          timezone: b.timezone,
-          status: b.status || 'ACTIVE',
-        });
-        created.push(createdBranch);
-      }
-      setCreatedBranches(created);
-
-      // Create subscription(s) per the resolved scope
-      if (plan) {
-        const subs = [];
-        if (branchMode === 'multiple') {
-          for (const b of created) {
-            subs.push(
-              await subscriptionService.create({
-                organizationId: organization.id,
-                branchId: b.id,
-                planId: plan.id,
-                status: 'TRIAL',
-                startAt: new Date().toISOString(),
-              })
-            );
-          }
-        } else {
-          // Single branch scope: hospital-level, do NOT require branchId.
-          subs.push(
-            await subscriptionService.create({
-              organizationId: organization.id,
-              branchId: null,
-              planId: plan.id,
-              status: 'TRIAL',
-              startAt: new Date().toISOString(),
-            })
-          );
-        }
-        setSubscriptions(subs);
-      }
+      const staged = toCreate.map((b) => ({ ...b, name: b.name.trim(), code: b.code.trim().toUpperCase() }));
+      setCreatedBranches(staged);
+      setSubscriptions(plan ? [{ id: 'pending', status: 'PENDING' }] : []);
       setStep(4);
     } catch (err) {
       setError(err.message || 'Failed to create branches / subscription.');
@@ -240,13 +185,21 @@ export default function HospitalOnboarding() {
     }
     setBusy(true);
     try {
-      const invitation = await invitationService.create({
-        organizationId: organization.id,
-        email: inviteEmail.trim(),
-        roleCode: 'HOSPITAL_OWNER',
-      });
-      setCreatedInvitation(invitation);
-      setInfo('Invitation sent. The owner can accept it via the link below.');
+      const flow = branchMode === 'multiple' ? 'FLOW-02' : 'FLOW-01';
+      const payload = {
+        companyId: company.id, name: organization.name, code: organization.code,
+        email: organization.email, phone: organization.phone || null,
+        addressLine1: organization.addressLine1 || null, city: organization.city || null,
+        state: organization.state || null, country: organization.country || null,
+        flow, planId: flow === 'FLOW-01' ? plan?.id : null, ownerEmail: inviteEmail.trim(),
+        branches: createdBranches.map((branch) => ({
+          name: branch.name, code: branch.code, planId: flow === 'FLOW-02' ? plan?.id : null,
+        })),
+      };
+      const provisioned = await hospitalProvisioningService.create(payload, crypto.randomUUID());
+      setCreatedInvitation({ email: inviteEmail.trim(), status: provisioned.invitationDeliveryStatus,
+        hospitalLoginUrl: provisioned.hospitalLoginUrl, id: provisioned.ownerInvitationId });
+      setInfo('Hospital created. The owner invitation is queued for delivery after the transaction committed.');
       // After sending owner invitation, transition to admin invitation step
       // or navigate to owner dashboard depending on flow
       setStep(5);
@@ -655,7 +608,7 @@ function StepSuccess({ organization, plan, branches, subscriptions, branchMode, 
   return (
     <section>
       <div className="rounded-md bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-700 mb-6">
-        Hospital created successfully.
+        Review the hospital setup before it is provisioned atomically.
       </div>
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
         <Field label="Hospital" value={organization?.name} />
@@ -689,7 +642,7 @@ function StepSuccess({ organization, plan, branches, subscriptions, branchMode, 
 
       <div className="flex justify-end">
         <Button variant="primary" onClick={onNext}>
-          Continue to Owner Invitation
+          Continue to owner invitation
         </Button>
       </div>
     </section>
@@ -700,7 +653,7 @@ function StepInvite({ email, onEmailChange, invitation, busy, onSubmit, onSkip }
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(invitation.inviteUrl);
+      await navigator.clipboard.writeText(invitation.hospitalLoginUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -734,12 +687,12 @@ function StepInvite({ email, onEmailChange, invitation, busy, onSubmit, onSkip }
       {invitation && (
         <div>
           <p className="text-sm text-slate-600 mb-3">
-            Invitation sent to <span className="font-medium">{invitation.email}</span>.
+            Invitation delivery for <span className="font-medium">{invitation.email}</span>: <strong>{invitation.status}</strong>.
           </p>
           <div className="rounded-md bg-slate-50 border border-slate-200 px-4 py-3 flex items-center gap-3">
-            <code className="text-xs break-all text-slate-700">{invitation.inviteUrl}</code>
+            <code className="text-xs break-all text-slate-700">{invitation.hospitalLoginUrl}</code>
             <Button variant="secondary" size="sm" type="button" onClick={copy}>
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? 'Copied' : 'Copy hospital URL'}
             </Button>
           </div>
           <div className="mt-6">

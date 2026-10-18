@@ -113,7 +113,8 @@ export default function AcceptInvitation() {
         description: 'You can now sign in with your new password.',
         type: 'success',
       });
-      navigate('/login');
+      // The validated invitation is bound to this hospital; direct the owner to its tenant URL.
+      window.location.assign(invitation.hospitalLoginUrl || '/login');
     } catch (err) {
       setError(err.message || 'Could not accept the invitation.');
     } finally {

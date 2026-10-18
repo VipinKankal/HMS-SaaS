@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
@@ -20,6 +21,7 @@ import com.hms.subscription.dto.response.PlanResponse;
 import com.hms.subscription.entity.Plan;
 import com.hms.subscription.mapper.PlanMapper;
 import com.hms.subscription.repository.PlanRepository;
+import com.hms.subscription.repository.SubscriptionRepository;
 @Service
 public class PlanService {
 
@@ -30,11 +32,14 @@ public class PlanService {
     private final PlanRepository repository;
     private final CompanyRepository companyRepository;
     private final com.hms.common.security.PlatformAccessService access;
+    private final SubscriptionRepository subscriptionRepository;
 
-    public PlanService(PlanRepository repository, CompanyRepository companyRepository, com.hms.common.security.PlatformAccessService access) {
+    public PlanService(PlanRepository repository, CompanyRepository companyRepository, com.hms.common.security.PlatformAccessService access,
+                       SubscriptionRepository subscriptionRepository) {
         this.repository = repository;
         this.companyRepository = companyRepository;
         this.access=access;
+        this.subscriptionRepository = subscriptionRepository;
     }
 
     @Transactional(readOnly = true)
@@ -80,6 +85,15 @@ public class PlanService {
         PlanMapper.apply(plan, request);
         plan.setCompany(requireCompany(request.companyId()));
         return PlanMapper.toResponse(repository.save(plan));
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        Plan plan = require(id);
+        if (subscriptionRepository.countByPlanId(id) > 0) {
+            throw new BusinessValidationException("PLAN_IN_USE", "Plans referenced by subscriptions cannot be deleted; deactivate the plan instead");
+        }
+        repository.delete(plan);
     }
 
     private void ensureUniqueCompanyCode(UUID companyId, String code, UUID excludeId) {

@@ -5,13 +5,14 @@ import CreateHospital from '../pages/super-admin/CreateHospital';
 import Subscriptions from '../pages/super-admin/Subscriptions';
 import Alerts from '../pages/super-admin/Alerts';
 import LiveDataPage from '../pages/super-admin/LiveDataPage';
+import HospitalDetails from '../pages/super-admin/HospitalDetails';
 
 export default function DashboardRouter({ current, go }) {
   switch (current) {
     case 'overview': return <Overview go={go}/>;
     case 'hospitals': return <Hospitals go={go}/>;
     case 'create-hospital': return <CreateHospital go={go}/>;
-    case 'hospital-details': return <LiveDataPage kind="hospital-details"/>;
+    case 'hospital-details': return <HospitalDetails go={go}/>;
     case 'subscriptions': return <Subscriptions go={go}/>;
     case 'storage': return <LiveDataPage kind="storage"/>;
     case 'alerts': return <Alerts go={go}/>;

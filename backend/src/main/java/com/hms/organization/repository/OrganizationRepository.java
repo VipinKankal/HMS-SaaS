@@ -26,4 +26,7 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
     Optional<Organization> findByCompanyIdAndCode(UUID companyId, String code);
 
     boolean existsByCompanyIdAndCode(UUID companyId, String code);
+
+    boolean existsBySlug(String slug);
+    Optional<Organization> findBySlugAndStatus(String slug, String status);
 }

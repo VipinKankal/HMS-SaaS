@@ -4,32 +4,33 @@ import { organizationService } from '../../../../src/services/organization';
 import { branchService } from '../../../../src/services/branch';
 import { planService } from '../../../../src/services/plan';
 import { subscriptionService } from '../../../../src/services/subscription';
-import { userService } from '../../../../src/services/user';
 import { getSession } from '../../../../src/lib/session';
 
 const StoreContext = createContext(null);
 export const useStore = () => useContext(StoreContext);
 const content = (value) => value?.content || value?.items || [];
+const total = (value) => Number(value?.totalElements ?? content(value).length);
 const statusLabel = (value) => String(value || 'UNKNOWN').replaceAll('_', ' ');
 const get = async (path, params) => unwrapApiResponse(await apiClient.get(path, { params }));
 
-function toHospital(organization, branches, subscriptions, plans, users) {
+function toHospital(organization, branches, subscriptions, plans) {
   const related = subscriptions.filter((item) => item.organizationId === organization.id);
   const mappedBranches = branches.filter((item) => item.organizationId === organization.id).map((branch) => {
-    const subscription = related.find((item) => item.branchId === branch.id);
+    // FLOW-01 has one organization subscription (branchId null); display it for the main
+    // branch instead of incorrectly saying there is no plan.
+    const subscription = related.find((item) => item.branchId === branch.id) || related.find((item) => !item.branchId);
     const plan = plans.find((item) => item.id === subscription?.planId);
-    return { ...branch, plan: plan?.name || 'No active plan', subscription };
+    return { ...branch, plan: plan?.name || (subscription ? 'Selected plan unavailable' : 'No subscription'), subscription };
   });
   return {
-    ...organization, slug: organization.code, branches: mappedBranches,
+    ...organization, branches: mappedBranches,
     subscription: related.find((item) => !item.branchId),
     flow: related.some((item) => !item.branchId) ? 'FLOW-01' : 'FLOW-02',
-    owner: users.find((user) => user.organizationId === organization.id && (user.roles || []).some((role) => role.code === 'HOSPITAL_OWNER')),
   };
 }
 
 export function StoreProvider({ children }) {
-  const [state, setState] = useState({ hospitals: [], plans: [], subscriptions: [], users: [], audit: [], alerts: [], profile: null, loading: true, error: null });
+  const [state, setState] = useState({ hospitals: [], plans: [], subscriptions: [], users: [], audit: [], alerts: [], totals: {}, availability: {}, profile: null, loading: true, error: null });
   const [selectedId, setSelectedId] = useState(null);
   const [toast, setToast] = useState('');
   const refresh = useCallback(async () => {
@@ -37,18 +38,25 @@ export function StoreProvider({ children }) {
     const requests = await Promise.allSettled([
       organizationService.list({ page: 0, size: 200 }), branchService.list({ page: 0, size: 500 }),
       planService.list({ page: 0, size: 200 }), subscriptionService.list({ page: 0, size: 500 }),
-      userService.list({ page: 0, size: 500 }), get('/audit-logs', { page: 0, size: 100 }),
-      get('/notifications', { page: 0, size: 100 }), get('/me'),
+      get('/me'), get('/audit-logs', { page: 0, size: 10 }), get('/notifications', { page: 0, size: 100 }),
     ]);
     const value = (index, fallback = []) => requests[index].status === 'fulfilled' ? content(requests[index].value) : fallback;
-    const organizations = value(0); const branches = value(1); const plans = value(2); const subscriptions = value(3); const users = value(4);
-    const rawProfile = requests[7].status === 'fulfilled' ? requests[7].value : getSession()?.auth?.user || null;
+    const organizations = value(0); const branches = value(1); const plans = value(2); const subscriptions = value(3);
+    const rawProfile = requests[4].status === 'fulfilled' ? requests[4].value : getSession()?.auth?.user || null;
     const profile = rawProfile ? { ...rawProfile, name: rawProfile.name || [rawProfile.firstName, rawProfile.lastName].filter(Boolean).join(' ') || rawProfile.email } : null;
+    const optional = (index) => requests[index].status === 'fulfilled';
     setState({
-      hospitals: organizations.map((organization) => toHospital(organization, branches, subscriptions, plans, users)),
-      plans, subscriptions, users, audit: value(5), alerts: value(6),
+      hospitals: organizations.map((organization) => toHospital(organization, branches, subscriptions, plans)),
+      plans, subscriptions, users: [],
+      audit: optional(5) ? content(requests[5].value) : [],
+      alerts: optional(6) ? content(requests[6].value) : [],
+      totals: { hospitals: total(requests[0].value), branches: total(requests[1].value), plans: total(requests[2].value), subscriptions: total(requests[3].value) },
+      availability: { audit: optional(5), alerts: optional(6) },
       profile,
-      loading: false, error: requests.some((result) => result.status === 'rejected') ? 'Some platform data could not be loaded. Check your access and retry.' : null,
+      loading: false,
+      // Directory data is usable when its four required APIs succeeded. Profile is optional.
+      error: requests.slice(0, 4).some((result) => result.status === 'rejected')
+        ? 'Hospital directory data could not be loaded. Check access and retry.' : null,
     });
   }, []);
   useEffect(() => { refresh(); }, [refresh]);

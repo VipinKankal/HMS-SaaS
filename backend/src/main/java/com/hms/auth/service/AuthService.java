@@ -86,13 +86,21 @@ public class AuthService {
 
     @Transactional(noRollbackFor = {InvalidCredentialsException.class, UnauthorizedException.class})
     public AuthResponse login(LoginRequest request) {
+        return login(request, null);
+    }
+    @Transactional(noRollbackFor = {InvalidCredentialsException.class, UnauthorizedException.class})
+    public AuthResponse login(LoginRequest request, UUID trustedOrganizationId) {
+        if (trustedOrganizationId != null && request.organizationId() != null && !trustedOrganizationId.equals(request.organizationId())) {
+            throw new UnauthorizedException("AUTH_TENANT_MISMATCH", "This login URL belongs to another hospital");
+        }
         String email = UserService.normalizeEmail(request.email());
         // Email is organization scoped. Never select an arbitrary account when
         // multiple organizations use the same address.
-        List<User> matches = request.organizationId() == null
+        UUID organizationId = trustedOrganizationId == null ? request.organizationId() : trustedOrganizationId;
+        List<User> matches = organizationId == null
                 ? userRepository.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull(email)
-                : userRepository.findTop2ByEmailIgnoreCaseAndOrganizationId(email, request.organizationId());
-        if (matches.isEmpty() && request.organizationId() == null) {
+                : userRepository.findTop2ByEmailIgnoreCaseAndOrganizationId(email, organizationId);
+        if (matches.isEmpty() && organizationId == null) {
             matches = userRepository.findTop2ByEmailIgnoreCase(email);
         }
         User user = matches.size() == 1 ? matches.get(0) : null;

@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.util.Locale;
+import java.util.Set;
 
 import com.hms.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
@@ -33,6 +35,7 @@ public class OrganizationService {
     private static final String STATUS_INACTIVE = "INACTIVE";
     private static final String AUDIT_MODULE = "ORGANIZATION";
     private static final String AUDIT_ENTITY_TYPE = "Organization";
+    private static final Set<String> RESERVED_SLUGS = Set.of("admin", "api", "www");
 
     private final OrganizationRepository repository;
     private final CompanyRepository companyRepository;
@@ -80,6 +83,13 @@ public class OrganizationService {
         return OrganizationMapper.toResponse(require(id));
     }
 
+    /** Internal routing helper; provisioning has already established platform authorization. */
+    @Transactional(readOnly = true)
+    public String slugFor(UUID id) {
+        return repository.findById(id).map(Organization::getSlug).orElseThrow(() ->
+                new ResourceNotFoundException(NOT_FOUND_CODE, "Organization not found"));
+    }
+
     @Transactional
     public OrganizationResponse create(OrganizationRequest request) {
         access.permission("ORGANIZATION_CREATE"); access.requireOrganizationCreation(request.companyId());
@@ -89,6 +99,7 @@ public class OrganizationService {
         }
         Organization entity = new Organization();
         OrganizationMapper.apply(entity, request, company);
+        entity.setSlug(uniqueSlug(slugify(request.name()), null));
         return OrganizationMapper.toResponse(repository.save(entity));
     }
 
@@ -105,6 +116,7 @@ public class OrganizationService {
             throw new ConflictException(DUPLICATE_CODE, "Organization code already exists for this company");
         }
         OrganizationMapper.apply(entity, request, company);
+        // Slugs are routing identities; retain them across ordinary organization edits.
         return OrganizationMapper.toResponse(repository.save(entity));
     }
 
@@ -138,5 +150,23 @@ public class OrganizationService {
     private Company requireCompany(UUID companyId) {
         return companyRepository.findById(companyId).orElseThrow(() ->
                 new ResourceNotFoundException(COMPANY_NOT_FOUND_CODE, "Company not found"));
+    }
+
+    private String uniqueSlug(String slug, UUID existingId) {
+        if (slug == null || slug.isBlank() || RESERVED_SLUGS.contains(slug)) {
+            throw new BusinessValidationException("ORGANIZATION_SLUG_INVALID", "Hospital name produces a reserved or invalid login subdomain");
+        }
+        if (repository.existsBySlug(slug)) {
+            throw new ConflictException("ORGANIZATION_SLUG_ALREADY_EXISTS", "Hospital login subdomain is already in use");
+        }
+        return slug;
+    }
+
+    public static String slugify(String value) {
+        if (value == null) return null;
+        String slug = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFKD)
+                .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-").replaceAll("(^-+|-+$)", "");
+        return slug.length() > 63 ? slug.substring(0, 63).replaceAll("-+$", "") : slug;
     }
 }

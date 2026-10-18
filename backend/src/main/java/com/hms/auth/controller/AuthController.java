@@ -26,6 +26,8 @@ import com.hms.auth.dto.response.MfaRecoveryCodesResponse;
 import com.hms.auth.dto.response.MfaSetupResponse;
 import com.hms.auth.dto.response.SessionResponse;
 import com.hms.auth.service.AuthService;
+import com.hms.auth.service.TenantHostResolver;
+import jakarta.servlet.http.HttpServletRequest;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
@@ -36,9 +38,10 @@ public class AuthController {
 
     private final AuthService authService;
     private final AuthorizationService authorizationService;
+    private final TenantHostResolver tenantHostResolver;
 
-    public AuthController(AuthService authService, AuthorizationService authorizationService) {
-        this.authService = authService;
+    public AuthController(AuthService authService, AuthorizationService authorizationService, TenantHostResolver tenantHostResolver) {
+        this.authService = authService; this.tenantHostResolver = tenantHostResolver;
         this.authorizationService = authorizationService;
     }
 
@@ -48,9 +51,10 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(
             @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                authService.login(request), "Login successful", requestId));
+                authService.login(request, tenantHostResolver.organizationFor(httpRequest.getServerName())), "Login successful", requestId));
     }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "refresh Auth", description = "refresh Auth.")

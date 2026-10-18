@@ -51,6 +51,36 @@ public class IdempotencyService {
         return response;
     }
 
+    /**
+     * Idempotency for a platform operation which deliberately has no organization or branch yet.
+     * The authenticated actor is part of the scope so one administrator can never replay another
+     * administrator's result by choosing the same client key.
+     */
+    @Transactional
+    public <T> T executePlatform(String key, String operation, java.util.UUID companyId,
+                                 Object request, Class<T> responseType, Supplier<T> action) {
+        authorization.requireRole("SUPER_ADMIN");
+        if (companyId == null) throw new BusinessValidationException("COMPANY_REQUIRED", "A company is required");
+        if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}")) {
+            throw new BusinessValidationException("INVALID_IDEMPOTENCY_KEY", "Idempotency-Key must contain 1 to 128 letters, digits, dots, underscores, colons or hyphens");
+        }
+        String scope = "PLATFORM:COMPANY:" + companyId + ":USER:" + authorization.currentUserId() + ":" + operation;
+        String hash = hash(serialize(request));
+        jdbc.queryForObject("SELECT count(*) FROM pg_advisory_xact_lock(hashtextextended(?, 0))", Long.class, scope + ":" + key);
+        var rows = jdbc.queryForList("SELECT request_hash, response_body FROM idempotency_records WHERE scope=? AND request_key=?", scope, key);
+        if (!rows.isEmpty()) {
+            if (!hash.equals(rows.getFirst().get("request_hash"))) {
+                throw new ConflictException("IDEMPOTENCY_KEY_REUSED", "Idempotency-Key was already used for a different request");
+            }
+            try { return mapper.readValue((String) rows.getFirst().get("response_body"), responseType); }
+            catch (JsonProcessingException exception) { throw new IllegalStateException("Stored idempotent response is invalid", exception); }
+        }
+        T response = action.get();
+        jdbc.update("INSERT INTO idempotency_records(scope, request_key, request_hash, response_body) VALUES (?, ?, ?, ?)",
+                scope, key, hash, serialize(response));
+        return response;
+    }
+
     private String serialize(Object value) {
         try { return mapper.writeValueAsString(value); }
         catch (JsonProcessingException exception) { throw new IllegalStateException("Cannot serialize idempotent operation", exception); }

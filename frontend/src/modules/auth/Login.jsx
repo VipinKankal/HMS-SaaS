@@ -9,7 +9,7 @@ export default function Login() {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [rememberMe, setRememberMe] = useState(false); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
   const navigate = useNavigate(); const { showToast } = useToast();
   const submit = async (event) => { event.preventDefault(); setLoading(true); setError(''); try { const auth = await loginApi({ email, password, rememberMe }); setAuthenticatedSession(auth); const roles = auth.roles || []; const permissions = auth.permissions || []; const landing = roles.includes('SUPER_ADMIN') || permissions.includes('SAAS_ADMIN') ? '/super-admin/overview'
-    : roles.includes('HOSPITAL_OWNER') ? '/workspace/owner'
+    : roles.includes('HOSPITAL_OWNER') ? '/internal/owner/dashboard'
     : roles.includes('HOSPITAL_ADMIN') || permissions.includes('HOSPITAL_ADMIN_DASHBOARD') ? '/workspace/admin'
     : roles.includes('RECEPTIONIST') ? '/workspace/receptionist'
     : roles.includes('DOCTOR') ? '/workspace/doctor'

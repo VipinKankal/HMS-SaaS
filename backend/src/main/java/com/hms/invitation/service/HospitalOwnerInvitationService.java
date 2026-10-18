@@ -1,6 +1,7 @@
 package com.hms.invitation.service;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -85,7 +86,9 @@ public class HospitalOwnerInvitationService {
     private final TenantRoleProvisioner roleProvisioner;
     private final Duration tokenLifetime;
     private final String inviteUrlTemplate;
+    private final String hospitalLoginUrlTemplate;
 
+    @Autowired
     public HospitalOwnerInvitationService(HospitalOwnerInvitationRepository repository,
                                           OrganizationRepository organizationRepository,
                                           BranchRepository branchRepository,
@@ -99,7 +102,8 @@ public class HospitalOwnerInvitationService {
                                           @Value("${hms.invitation.token-ttl-hours:72}") long tokenTtlHours,
                                           @Value("${hms.invitation.accept-url-template:"
                                                   + "https://app.hms-saas.local/accept-invitation?token=__TOKEN__}")
-                                          String inviteUrlTemplate) {
+                                          String inviteUrlTemplate,
+                                          @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate) {
         if (tokenTtlHours < 1 || tokenTtlHours > 720) {
             throw new IllegalArgumentException("Invitation token TTL must be 1 to 720 hours");
         }
@@ -118,6 +122,25 @@ public class HospitalOwnerInvitationService {
         this.roleProvisioner = roleProvisioner;
         this.tokenLifetime = Duration.ofHours(tokenTtlHours);
         this.inviteUrlTemplate = inviteUrlTemplate;
+        this.hospitalLoginUrlTemplate = hospitalLoginUrlTemplate;
+    }
+
+    /** Compatibility constructor for focused service tests and non-Spring callers. */
+    public HospitalOwnerInvitationService(HospitalOwnerInvitationRepository repository,
+                                          OrganizationRepository organizationRepository,
+                                          BranchRepository branchRepository,
+                                          UserRepository userRepository,
+                                          PlatformAccessService access,
+                                          AuthorizationService authorization,
+                                          NotificationEventPublisher notificationPublisher,
+                                          AuditService auditService,
+                                          UserService userService,
+                                          TenantRoleProvisioner roleProvisioner,
+                                          long tokenTtlHours,
+                                          String inviteUrlTemplate) {
+        this(repository, organizationRepository, branchRepository, userRepository, access, authorization,
+                notificationPublisher, auditService, userService, roleProvisioner, tokenTtlHours,
+                inviteUrlTemplate, "http://{slug}.vishukankal.com/login");
     }
 
     @Transactional
@@ -202,6 +225,41 @@ public class HospitalOwnerInvitationService {
         return HospitalOwnerInvitationMapper.toResponse(saved, inviteUrl);
     }
 
+    /**
+     * Persists the owner-invitation intent during payment-gated provisioning without publishing an
+     * email. A later verified-payment workflow may revoke and issue the deliverable invitation.
+     * Keeping this separate prevents the provisioning transaction from performing an external
+     * side effect before payment is verified.
+     */
+    @Transactional
+    public HospitalOwnerInvitationResponse createPaymentGatedIntent(HospitalOwnerInvitationRequest request) {
+        access.requireAdministrator();
+        access.requireOrganization(request.organizationId());
+        Organization organization = organizationRepository.findById(request.organizationId()).orElseThrow(() ->
+                new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
+        String email = UserService.normalizeEmail(request.email());
+        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(email, organization.getId())) {
+            throw new com.hms.common.exception.ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists in this hospital");
+        }
+        String raw = generateRawToken();
+        Instant now = Instant.now();
+        HospitalOwnerInvitation invitation = new HospitalOwnerInvitation();
+        invitation.setOrganizationId(organization.getId());
+        invitation.setEmail(email);
+        invitation.setRoleCode(ROLE_HOSPITAL_OWNER);
+        invitation.setBranchId(null);
+        invitation.setTokenHash(hash(raw));
+        invitation.setStatus("PENDING_PAYMENT");
+        invitation.setExpiresAt(now.plus(tokenLifetime));
+        invitation.setCreatedBy(authorization.currentUserId());
+        invitation.setCreatedAt(now);
+        invitation.setUpdatedAt(now);
+        HospitalOwnerInvitation saved = repository.save(invitation);
+        auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "HOSPITAL_OWNER_INVITATION_INTENDED",
+                        AUDIT_ENTITY_TYPE, saved.getId()).withOrganization(organization.getId()));
+        return HospitalOwnerInvitationMapper.toResponse(saved, null);
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<HospitalOwnerInvitationResponse> list(UUID organizationId, String status, int page, int size) {
         requireInvitationAccess(organizationId);
@@ -266,7 +324,8 @@ public class HospitalOwnerInvitationService {
                 effectiveRole(invitation),
                 invitation.getStatus(),
                 invitation.getExpiresAt(),
-                valid);
+                valid,
+                loginUrlFor(organization));
     }
 
     /**
@@ -376,6 +435,11 @@ public class HospitalOwnerInvitationService {
 
     private static String effectiveRole(HospitalOwnerInvitation invitation) {
         return invitation.getRoleCode() == null ? ROLE_HOSPITAL_OWNER : invitation.getRoleCode();
+    }
+
+    private String loginUrlFor(Organization organization) {
+        return organization == null || organization.getSlug() == null || organization.getSlug().isBlank()
+                ? null : hospitalLoginUrlTemplate.replace("{slug}", organization.getSlug());
     }
 
     private static String templateFor(String roleCode) {

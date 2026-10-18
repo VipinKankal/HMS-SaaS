@@ -32,6 +32,9 @@ public class Organization extends ApplicationAssignedUuidAuditEntity {
     @Column(nullable = false, length = 50)
     private String code;
 
+    @Column(nullable = false, length = 63, unique = true)
+    private String slug;
+
     @Column(name = "registration_number", length = 100)
     private String registrationNumber;
 
@@ -80,6 +83,9 @@ public class Organization extends ApplicationAssignedUuidAuditEntity {
 
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }
+
+    public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
 
     public String getRegistrationNumber() { return registrationNumber; }
     public void setRegistrationNumber(String registrationNumber) { this.registrationNumber = registrationNumber; }

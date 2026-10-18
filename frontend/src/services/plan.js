@@ -20,4 +20,9 @@ export const planService = {
     const response = await apiClient.put(`/plans/${id}`, plan);
     return unwrapApiResponse(response);
   },
+
+  async delete(id) {
+    const response = await apiClient.delete(`/plans/${id}`);
+    return unwrapApiResponse(response);
+  },
 };

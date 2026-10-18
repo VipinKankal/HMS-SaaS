@@ -17,5 +17,6 @@ public record InvitationValidateResponse(
         String roleCode,
         String status,
         Instant expiresAt,
-        boolean valid
+        boolean valid,
+        String hospitalLoginUrl
 ) { }

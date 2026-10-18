@@ -28,7 +28,8 @@ public final class OrganizationMapper {
                 entity.getCurrencyCode(),
                 entity.getStatus(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getSlug());
     }
 
     public static void apply(Organization entity, OrganizationRequest request, Company company) {

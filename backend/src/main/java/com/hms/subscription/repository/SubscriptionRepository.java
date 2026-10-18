@@ -13,6 +13,8 @@ import java.util.UUID;
 import com.hms.subscription.entity.Subscription;
 public interface SubscriptionRepository extends JpaRepository<Subscription, UUID> {
 
+    long countByPlanId(UUID planId);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select s from Subscription s where s.id=:id")
     Optional<Subscription> findForUpdate(@org.springframework.data.repository.query.Param("id") UUID id);

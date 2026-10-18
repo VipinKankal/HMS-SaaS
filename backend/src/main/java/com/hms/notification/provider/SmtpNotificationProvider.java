@@ -16,6 +16,7 @@ import org.springframework.util.unit.DataSize;
 
 import java.io.UnsupportedEncodingException;
 import java.util.Properties;
+import java.util.regex.Pattern;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -103,9 +104,8 @@ public class SmtpNotificationProvider implements NotificationProvider {
         props.put("mail.smtp.port", String.valueOf(port));
         props.put("mail.smtp.starttls.enable", String.valueOf(starttls));
         props.put("mail.smtp.ssl.protocols", "TLSv1.2");
-        props.put("mail.smtp.socketFactory.class", "jakarta.mail SSLSocketFactory");
-        props.put("mail.smtp.socketFactory.port", String.valueOf(port));
-        props.put("mail.smtp.socketFactory.fallback", "false");
+        // Port 587 is explicit STARTTLS, not implicit TLS. An SSL socket factory here
+        // would attempt TLS before Gmail accepts STARTTLS.
 
         if (username != null && !username.isBlank()) {
             props.put("mail.smtp.auth", "true");
@@ -136,7 +136,10 @@ public class SmtpNotificationProvider implements NotificationProvider {
         message.setHeader("X-Notification-Id", UUID.randomUUID().toString());
         message.setHeader("X-Channel", channel);
 
-        Transport.send(message);
+        try (Transport transport = session.getTransport("smtp")) {
+            transport.connect(host, port, username, password);
+            transport.sendMessage(message, message.getAllRecipients());
+        }
     }
 
     private String redact(String input) {
@@ -144,8 +147,8 @@ public class SmtpNotificationProvider implements NotificationProvider {
             return null;
         }
         String result = input;
-        result = result.replaceAll(username, "***REDACTED***");
-        result = result.replaceAll(password, "***REDACTED***");
+        if (username != null && !username.isBlank()) result = result.replaceAll(Pattern.quote(username), "***REDACTED***");
+        if (password != null && !password.isBlank()) result = result.replaceAll(Pattern.quote(password), "***REDACTED***");
         result = result.replaceAll("\\S+@\\S+", "***EMAIL***");
         return result;
     }

@@ -76,6 +76,14 @@ export const router = createBrowserRouter([
     children: internalRoutes,
   },
   {
+    path: '/super-admin/hospital-details/:organizationId',
+    element: (
+      <SuperAdminRoute>
+        <ZipSuperAdminLayout />
+      </SuperAdminRoute>
+    ),
+  },
+  {
     path: '/super-admin/:page',
     element: (
       <SuperAdminRoute>

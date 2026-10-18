@@ -1,7 +1,9 @@
 import { apiClient, unwrapApiResponse } from '../lib/axios';
 
-export async function login({ email, password, rememberMe }) {
-  const response = await apiClient.post('/auth/login', { email, password, rememberMe });
+export async function login({ email, password, rememberMe, organizationId, mfaCode }) {
+  // The backend derives the organization from the trusted hospital hostname. `organizationId`
+  // is retained only for the platform login and can never override a hospital hostname.
+  const response = await apiClient.post('/auth/login', { email, password, organizationId, mfaCode });
   const authData = unwrapApiResponse(response);
   return authData;
 }

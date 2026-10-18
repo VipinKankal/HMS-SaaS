@@ -30,11 +30,14 @@ hms:
       email: contact@hms.com
   security:
     cors:
-      allowed-origins: http://localhost:5173,http://localhost:8080
+      allowed-origins: ${HMS_SECURITY_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8080,http://city-care.vishukankal.com:5173}
     refresh-token-lifetime-days: 30
     access-token-ttl-minutes: 15
   mail:
-    enabled: false
+    enabled: ${HMS_MAIL_ENABLED:false}
   invitation:
     token-ttl-hours: 72
-    accept-url-template: https://app.hms-saas.local/accept-invitation?token=__TOKEN__
+    accept-url-template: ${HMS_INVITATION_ACCEPT_URL_TEMPLATE:http://city-care.vishukankal.com:5173/accept-invitation?token=__TOKEN__}
+  tenant:
+    base-domain: ${HMS_TENANT_BASE_DOMAIN:vishukankal.com}
+    login-url-template: ${HMS_TENANT_LOGIN_URL_TEMPLATE:http://{slug}.vishukankal.com:5173/login}

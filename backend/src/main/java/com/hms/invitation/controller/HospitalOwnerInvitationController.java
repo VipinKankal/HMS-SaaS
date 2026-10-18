@@ -89,4 +89,11 @@ public class HospitalOwnerInvitationController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.revoke(id), "Invitation revoked", requestId));
     }
+
+    @PostMapping("/{id}/resend")
+    public ResponseEntity<ApiResponse<HospitalOwnerInvitationResponse>> resend(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.resend(id), "Invitation reissued", requestId));
+    }
 }

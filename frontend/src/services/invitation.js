@@ -16,6 +16,11 @@ export const invitationService = {
     return unwrapApiResponse(response);
   },
 
+  async resend(id) {
+    const response = await apiClient.post(`/invitations/${id}/resend`);
+    return unwrapApiResponse(response);
+  },
+
   async validate(token) {
     const response = await apiClient.get('/invitations/validate', { params: { token } });
     return unwrapApiResponse(response);

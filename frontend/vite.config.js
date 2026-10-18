@@ -8,12 +8,16 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
+      // lvh.me resolves every subdomain to 127.0.0.1. Keep this allow-list narrow so
+      // the development server does not accept arbitrary Host headers.
+      allowedHosts: ['admin.lvh.me', '.lvh.me'],
       port: 5173,
       strictPort: true,
       proxy: {
         '/api': {
           target,
-          changeOrigin: true,
+          // Preserve the tenant hostname for backend tenant resolution.
+          changeOrigin: false,
           secure: false,
         },
       },

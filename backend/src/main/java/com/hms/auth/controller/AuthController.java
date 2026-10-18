@@ -54,7 +54,15 @@ public class AuthController {
             HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                authService.login(request, tenantHostResolver.organizationFor(httpRequest.getServerName())), "Login successful", requestId));
+                authService.login(request, tenantHostResolver.requireKnownOrganizationForLogin(httpRequest.getServerName())), "Login successful", requestId));
+    }
+
+    @GetMapping("/tenant-context")
+    public ResponseEntity<ApiResponse<TenantHostResolver.TenantHostContext>> tenantContext(
+            HttpServletRequest httpRequest,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(tenantHostResolver.loginContext(httpRequest.getServerName()),
+                "Tenant login context retrieved", requestId));
     }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "refresh Auth", description = "refresh Auth.")

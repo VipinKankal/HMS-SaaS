@@ -73,6 +73,7 @@ public class HospitalOwnerInvitationService {
     private static final String ROLE_HOSPITAL_OWNER = TenantRoleProvisioner.HOSPITAL_OWNER;
     private static final String ROLE_HOSPITAL_ADMIN = TenantRoleProvisioner.HOSPITAL_ADMIN;
     private static final String STATUS_ACTIVE = "ACTIVE";
+    private static final Duration RESEND_MIN_INTERVAL = Duration.ofMinutes(5);
 
     private final HospitalOwnerInvitationRepository repository;
     private final OrganizationRepository organizationRepository;
@@ -210,7 +211,7 @@ public class HospitalOwnerInvitationService {
         invitation.setUpdatedAt(now);
         HospitalOwnerInvitation saved = repository.save(invitation);
 
-        String inviteUrl = inviteUrlTemplate.replace(TOKEN_PLACEHOLDER, raw);
+        String inviteUrl = inviteUrlFor(organization, raw);
         long expiresInDays = Math.max(1L, (long) Math.ceil(tokenLifetime.toHours() / 24.0));
         String templateCode = templateFor(roleCode);
         notificationPublisher.publish(new NotificationEvent(
@@ -289,6 +290,39 @@ public class HospitalOwnerInvitationService {
                         AUDIT_MODULE, "INVITATION_REVOKED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withOrganization(saved.getOrganizationId()));
         return HospitalOwnerInvitationMapper.toResponse(saved, null);
+    }
+
+    /**
+     * Reissues a pending owner/admin invitation with a rotated token. The previous row is revoked
+     * first, preserving a complete audit trail and ensuring only one pending invitation exists for
+     * the recipient and organization. SMTP remains an after-commit outbox side effect.
+     */
+    @Transactional
+    public HospitalOwnerInvitationResponse resend(UUID id) {
+        HospitalOwnerInvitation invitation = repository.findById(id).orElseThrow(() ->
+                new ResourceNotFoundException(NOT_FOUND_CODE, "Invitation not found"));
+        requireInvitationAccess(invitation.getOrganizationId());
+        if (!HospitalOwnerInvitation.STATUS_PENDING.equals(invitation.getStatus())) {
+            throw new BusinessValidationException("INVITATION_NOT_RESENDABLE",
+                    "Only a pending invitation can be resent");
+        }
+        if (invitation.getCreatedAt().plus(RESEND_MIN_INTERVAL).isAfter(Instant.now())) {
+            throw new BusinessValidationException("INVITATION_RESEND_RATE_LIMITED",
+                    "Please wait before resending this invitation");
+        }
+        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(invitation.getEmail(), invitation.getOrganizationId())) {
+            throw new BusinessValidationException("INVITATION_ACCOUNT_EXISTS",
+                    "The recipient already has an account in this hospital");
+        }
+        invitation.setStatus(HospitalOwnerInvitation.STATUS_REVOKED);
+        invitation.setRevokedAt(Instant.now());
+        invitation.setUpdatedAt(Instant.now());
+        repository.save(invitation);
+        HospitalOwnerInvitationResponse resent = create(new HospitalOwnerInvitationRequest(
+                invitation.getOrganizationId(), invitation.getEmail(), invitation.getRoleCode(), invitation.getBranchId()));
+        auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "INVITATION_REISSUED", AUDIT_ENTITY_TYPE, resent.id())
+                .withOrganization(invitation.getOrganizationId()));
+        return resent;
     }
 
     /**
@@ -440,6 +474,12 @@ public class HospitalOwnerInvitationService {
     private String loginUrlFor(Organization organization) {
         return organization == null || organization.getSlug() == null || organization.getSlug().isBlank()
                 ? null : hospitalLoginUrlTemplate.replace("{slug}", organization.getSlug());
+    }
+
+    private String inviteUrlFor(Organization organization, String rawToken) {
+        String url = inviteUrlTemplate.replace(TOKEN_PLACEHOLDER, rawToken);
+        return organization == null || organization.getSlug() == null ? url
+                : url.replace("{slug}", organization.getSlug());
     }
 
     private static String templateFor(String roleCode) {

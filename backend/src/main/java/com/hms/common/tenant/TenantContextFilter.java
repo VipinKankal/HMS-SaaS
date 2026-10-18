@@ -13,11 +13,23 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerMapping;
 import java.io.IOException;
 import java.util.Map;
+import java.util.UUID;
 
 import com.hms.common.security.AuthenticatedUser;
+import com.hms.auth.service.TenantHostResolver;
 /** Binds validated identity only after bearer authentication; always clears pooled threads. */
 public class TenantContextFilter extends OncePerRequestFilter {
     private static final Logger LOG = LoggerFactory.getLogger(TenantContextFilter.class);
+    private final TenantHostResolver tenantHostResolver;
+
+    public TenantContextFilter(TenantHostResolver tenantHostResolver) {
+        this.tenantHostResolver = tenantHostResolver;
+    }
+
+    /** Retained for focused legacy filter tests that do not exercise host resolution. */
+    public TenantContextFilter() {
+        this.tenantHostResolver = null;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -29,6 +41,13 @@ public class TenantContextFilter extends OncePerRequestFilter {
             TenantContextHolder.clear();
             if (authentication != null && authentication.isAuthenticated()
                     && authentication.getPrincipal() instanceof AuthenticatedUser user) {
+                UUID hostOrganizationId = tenantHostResolver == null ? null
+                        : tenantHostResolver.requireKnownOrganizationForLogin(request.getServerName());
+                if (hostOrganizationId != null && !hostOrganizationId.equals(user.organizationId())) {
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                            "Tenant host does not match the authenticated user");
+                    return;
+                }
                 TenantContextHolder.set(user.tenant());
                 put("userId", user.userId());
                 put("companyId", user.companyId());

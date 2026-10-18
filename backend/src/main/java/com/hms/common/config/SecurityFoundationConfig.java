@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.hms.common.response.ApiErrorResponseWriter;
 import com.hms.common.security.HmsJwtAuthenticationConverter;
+import com.hms.auth.service.TenantHostResolver;
 @Configuration
 @EnableMethodSecurity
 public class SecurityFoundationConfig {
@@ -25,7 +26,8 @@ public class SecurityFoundationConfig {
     SecurityFilterChain foundationSecurityFilterChain(
             HttpSecurity http,
             ApiErrorResponseWriter errorResponseWriter,
-            HmsJwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+            HmsJwtAuthenticationConverter jwtAuthenticationConverter,
+            TenantHostResolver tenantHostResolver) throws Exception {
         http.authorizeHttpRequests(authorize -> authorize
                 .requestMatchers(
                         "/actuator/health",
@@ -37,6 +39,7 @@ public class SecurityFoundationConfig {
                         "/api-docs",
                         "/swagger-ui/**",
                         "/api/v1/auth/login",
+                        "/api/v1/auth/tenant-context",
                         "/api/v1/auth/refresh",
                         "/api/v1/auth/forgot-password",
                         "/api/v1/auth/reset-password",
@@ -58,7 +61,7 @@ public class SecurityFoundationConfig {
                         new org.springframework.security.web.header.writers.StaticHeadersWriter(
                                 "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")))
                 .referrerPolicy(policy -> policy.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
-        http.addFilterAfter(new com.hms.common.tenant.TenantContextFilter(),
+        http.addFilterAfter(new com.hms.common.tenant.TenantContextFilter(tenantHostResolver),
                 org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class);
         http.exceptionHandling(errors -> errors
                 .authenticationEntryPoint((request, response, exception) -> errorResponseWriter.write(

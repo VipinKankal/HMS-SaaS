@@ -32,7 +32,6 @@ public class BedController {
     public BedController(BedService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Bed", description = "list Bed. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -46,7 +45,6 @@ public class BedController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(roomId, wardId, status, page, size), "Beds retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "available Bed", description = "available Bed. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/available")
@@ -59,7 +57,6 @@ public class BedController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listAvailable(roomId, wardId, page, size), "Available beds retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Bed", description = "get Bed. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -69,7 +66,6 @@ public class BedController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Bed retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Bed", description = "create Bed. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -79,7 +75,6 @@ public class BedController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Bed created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Bed", description = "update Bed. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")

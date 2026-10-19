@@ -68,6 +68,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             + "and u.organizationId = :organizationId and ub.branchId in :branchIds "
             + "and (:accountStatus is null or u.accountStatus = :accountStatus) "
             + "and (:status is null or u.status = :status) "
+            + "and (:roleCode is null or u.id in (select ur.userId from UserRole ur, Role r "
+            + "where ur.roleId = r.id and ur.status = 'ACTIVE' and r.code = :roleCode)) "
+            + "and (:departmentId is null or u.id in (select ud.userId from UserDepartment ud "
+            + "where ud.departmentId = :departmentId and ud.status = 'ACTIVE')) "
             + "and (lower(concat(coalesce(u.firstName, ''), ' ', coalesce(u.lastName, ''))) like :query "
             + "or lower(u.email) like :query "
             + "or lower(coalesce(u.employeeCode, '')) like :query)")
@@ -75,6 +79,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
                                   @Param("branchIds") Collection<UUID> branchIds,
                                   @Param("accountStatus") String accountStatus,
                                   @Param("status") String status,
+                                  @Param("roleCode") String roleCode,
+                                  @Param("departmentId") UUID departmentId,
                                   @Param("query") String query,
                                   Pageable pageable);
 

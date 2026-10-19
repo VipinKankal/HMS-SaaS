@@ -28,7 +28,6 @@ public class OpdQueueController {
     public OpdQueueController(OpdQueueService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Queue Opd Queue", description = "get Queue Opd Queue. Service authorization checks include OPD_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -41,7 +40,6 @@ public class OpdQueueController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getQueue(branchId, status, page, size), "OPD queue retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "call Opd Queue", description = "call Opd Queue. Service authorization checks include COMPLETED. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{visitId}/call")
@@ -51,7 +49,6 @@ public class OpdQueueController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.call(visitId), "Patient called", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "start Opd Queue", description = "start Opd Queue. Service authorization checks include COMPLETED. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{visitId}/start")

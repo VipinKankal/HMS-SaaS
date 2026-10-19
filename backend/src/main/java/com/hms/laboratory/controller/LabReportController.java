@@ -25,7 +25,6 @@ public class LabReportController {
     public LabReportController(LabReportService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get By Order Lab Report", description = "get By Order Lab Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/order/{labOrderId}", "/orders/{labOrderId}/report"})
@@ -35,7 +34,6 @@ public class LabReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getByOrder(labOrderId), "Lab report retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "generate Lab Report", description = "generate Lab Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping({"/order/{labOrderId}/generate", "/orders/{labOrderId}/report/generate"})
@@ -45,7 +43,6 @@ public class LabReportController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.generate(labOrderId), "Lab report generated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "finalize Report Lab Report", description = "finalize Report Lab Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/reports/{reportId}/finalize")
@@ -55,7 +52,6 @@ public class LabReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.finalize(reportId), "Lab report finalized", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "amend Report Lab Report", description = "amend Report Lab Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/reports/{reportId}/amend")

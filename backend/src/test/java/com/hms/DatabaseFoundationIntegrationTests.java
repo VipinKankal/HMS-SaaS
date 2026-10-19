@@ -110,7 +110,13 @@ class DatabaseFoundationIntegrationTests {
         assertThat(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
 
         var appliedMigrations = flyway.info().applied();
-        assertThat(appliedMigrations).hasSize(36);
+        long declaredMigrationCount;
+        try (var migrationFiles = Files.list(Path.of("src", "main", "resources", "db", "migration"))) {
+            declaredMigrationCount = migrationFiles
+                    .filter(path -> path.getFileName().toString().matches("V\\d+__.+\\.sql"))
+                    .count();
+        }
+        assertThat(appliedMigrations).hasSize((int) declaredMigrationCount);
         assertThat(appliedMigrations).allSatisfy(migration ->
                 assertThat(migration.getState()).isEqualTo(MigrationState.SUCCESS));
 
@@ -182,6 +188,8 @@ class DatabaseFoundationIntegrationTests {
         expected.get("refresh_tokens").put("token_version", typeExpectation("BIGINT", "YES"));
         // V35: login-account lifecycle state kept separate from employment status.
         expected.get("users").put("account_status", typeExpectation("VARCHAR(30)", "YES"));
+        // V41: globally unique tenant-host routing identity.
+        expected.get("organizations").put("slug", typeExpectation("VARCHAR(63)", "UNSPECIFIED"));
         // V36: consultation amendment linkage for visit-allowance deduplication.
         expected.get("consultations").put("previous_consultation_id", typeExpectation("UUID", "UNSPECIFIED"));
         // Session security captures advisory client metadata on the refresh-token/session record.
@@ -207,6 +215,21 @@ class DatabaseFoundationIntegrationTests {
         // Backend reporting/export adds a durable export job table outside the 103-table catalog.
         String[] canonicalTables = expected.keySet().toArray(String[]::new);
 
+        Set<String> approvedExtensionTables = Set.of(
+                "idempotency_records", "report_exports", "password_reset_tokens", "user_mfa",
+                "user_mfa_recovery_codes", "break_glass_grants", "hospital_owner_invitations",
+                "staff_invitations", "shift_definitions", "staff_shifts", "staff_onboarding_checklists",
+                "staff_document_metadata", "branch_onboarding", "owner_usage_alerts", "visit_usage_records",
+                "admission_requests", "admission_request_status_history", "doctor_admission_advice",
+                "discharge_clearances", "bed_transfer_requests", "attendant_passes", "receptionist_tasks",
+                "shift_handovers", "service_price_versions");
+        Set<String> allApplicationTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
+                SELECT table_name FROM information_schema.tables
+                WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
+                  AND table_name <> 'flyway_schema_history'
+                """, String.class));
+        assertThat(allApplicationTables).containsAll(approvedExtensionTables);
+
         Set<String> actualTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
@@ -214,7 +237,10 @@ class DatabaseFoundationIntegrationTests {
                       'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants',
                       'hospital_owner_invitations', 'staff_invitations', 'shift_definitions', 'staff_shifts',
                       'staff_onboarding_checklists', 'staff_document_metadata', 'branch_onboarding',
-                      'owner_usage_alerts', 'visit_usage_records')
+                      'owner_usage_alerts', 'visit_usage_records', 'admission_requests',
+                      'admission_request_status_history', 'doctor_admission_advice', 'discharge_clearances',
+                      'bed_transfer_requests', 'attendant_passes', 'receptionist_tasks', 'shift_handovers',
+                      'service_price_versions')
                 """, String.class));
         assertThat(actualTables).containsExactlyInAnyOrderElementsOf(expected.keySet());
 
@@ -284,7 +310,10 @@ class DatabaseFoundationIntegrationTests {
                       'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants',
                       'hospital_owner_invitations', 'staff_invitations', 'shift_definitions', 'staff_shifts',
                       'staff_onboarding_checklists', 'staff_document_metadata', 'branch_onboarding',
-                      'owner_usage_alerts', 'visit_usage_records')
+                      'owner_usage_alerts', 'visit_usage_records', 'admission_requests',
+                      'admission_request_status_history', 'doctor_admission_advice', 'discharge_clearances',
+                      'bed_transfer_requests', 'attendant_passes', 'receptionist_tasks', 'shift_handovers',
+                      'service_price_versions')
                 """, String.class);
         assertThat(primaryKeys).containsExactlyInAnyOrderElementsOf(
                 expected.keySet().stream().map(table -> table + ".id").toList());
@@ -449,6 +478,7 @@ class DatabaseFoundationIntegrationTests {
                        'uq_numbering_org_branch', 'uq_numbering_org', 'uq_numbering_branch', 'uq_numbering_global',
                        'uq_patient_gateway_reference', 'uq_patient_receipt_payment',
                        'idx_notifications_dispatch', 'idx_notifications_organization_created', 'idx_notification_logs_notification',
+                       'ix_notifications_event_type',
                        'ix_subscriptions_organization_status', 'ix_subscriptions_branch_status',
                        'ix_subscriptions_organization_branch_null', 'uq_subscriptions_organization_active_scope',
                        'uq_subscriptions_organization_branch_active',
@@ -608,6 +638,25 @@ class DatabaseFoundationIntegrationTests {
                 "owner_usage_alerts.organization_id->organizations.id",
                 "owner_usage_alerts.branch_id->branches.id",
                 "owner_usage_alerts.subscription_id->subscriptions.id",
+                // V37 receptionist workflows.
+                "admission_requests.organization_id->organizations.id",
+                "admission_requests.branch_id->branches.id",
+                "admission_requests.patient_id->patients.id",
+                "admission_requests.doctor_id->doctor_profiles.id",
+                "admission_request_status_history.admission_request_id->admission_requests.id",
+                "doctor_admission_advice.organization_id->organizations.id",
+                "doctor_admission_advice.patient_id->patients.id",
+                "doctor_admission_advice.doctor_id->doctor_profiles.id",
+                "discharge_clearances.organization_id->organizations.id",
+                "discharge_clearances.admission_id->admissions.id",
+                "bed_transfer_requests.organization_id->organizations.id",
+                "bed_transfer_requests.admission_id->admissions.id",
+                "attendant_passes.organization_id->organizations.id",
+                "attendant_passes.admission_id->admissions.id",
+                "attendant_passes.patient_id->patients.id",
+                "receptionist_tasks.organization_id->organizations.id",
+                "receptionist_tasks.patient_id->patients.id",
+                "shift_handovers.organization_id->organizations.id",
                 "consultations.previous_consultation_id->consultations.id");
     }
 

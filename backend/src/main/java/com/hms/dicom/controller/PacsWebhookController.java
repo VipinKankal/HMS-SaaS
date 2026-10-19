@@ -35,7 +35,6 @@ public class PacsWebhookController {
         this.signatures = signatures;
         this.mapper = mapper;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "process Notification Pacs Webhook", description = "process Notification Pacs Webhook. Service authorization checks include PACS_STUDY_SYNC. Checks may depend on request data and tenant scope. Signed callback: HMAC-SHA256 over timestamp + dot + exact JSON bytes; timestamp must be within 300 seconds.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping

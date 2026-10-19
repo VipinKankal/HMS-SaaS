@@ -31,7 +31,6 @@ public class ServiceMasterController {
     public ServiceMasterController(ServiceMasterService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Service Master", description = "list Service Master. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -44,7 +43,6 @@ public class ServiceMasterController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, departmentId, page, size), "Service masters retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Service Master", description = "get Service Master. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -54,7 +52,6 @@ public class ServiceMasterController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Service master retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Service Master", description = "create Service Master. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -64,7 +61,6 @@ public class ServiceMasterController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Service master created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Service Master", description = "update Service Master. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")

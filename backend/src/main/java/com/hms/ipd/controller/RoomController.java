@@ -32,7 +32,6 @@ public class RoomController {
     public RoomController(RoomService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Room", description = "list Room. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -45,7 +44,6 @@ public class RoomController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(wardId, status, page, size), "Rooms retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Room", description = "get Room. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -55,7 +53,6 @@ public class RoomController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Room retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Room", description = "create Room. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -65,7 +62,6 @@ public class RoomController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Room created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Room", description = "update Room. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")

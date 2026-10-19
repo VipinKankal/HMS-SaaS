@@ -18,4 +18,12 @@ public interface ServiceMasterRepository extends JpaRepository<ServiceMaster, UU
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);
 
     boolean existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(UUID organizationId, String code, UUID id);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select s.id from ServiceMaster s
+            where s.organizationId = :org
+              and lower(s.code) = lower(:code)
+            """)
+    java.util.List<UUID> findBillableIdsByCode(@org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("code") String code);
 }

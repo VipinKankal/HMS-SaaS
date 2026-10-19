@@ -23,7 +23,6 @@ public class SaasReportController {
     public SaasReportController(SaasReportService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "subscriptions Saas Report", description = "subscriptions Saas Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/subscriptions")
@@ -33,7 +32,6 @@ public class SaasReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.subscriptions(companyId), "SaaS subscriptions report generated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "invoices Saas Report", description = "invoices Saas Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/invoices")
@@ -44,7 +42,6 @@ public class SaasReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.invoices(companyId, status), "SaaS invoices report generated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "payments Saas Report", description = "payments Saas Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/payments")
@@ -55,7 +52,6 @@ public class SaasReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.payments(companyId, status), "SaaS payments report generated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "outstanding Saas Report", description = "outstanding Saas Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/outstanding")
@@ -65,7 +61,6 @@ public class SaasReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.outstanding(companyId), "SaaS outstanding report generated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "refunds Saas Report", description = "refunds Saas Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/refunds")
@@ -76,7 +71,6 @@ public class SaasReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.refunds(companyId, status), "SaaS refunds report generated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "coupons Saas Report", description = "coupons Saas Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/coupons")

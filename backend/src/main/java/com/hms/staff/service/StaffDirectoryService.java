@@ -105,6 +105,7 @@ public class StaffDirectoryService {
 
     @Transactional(readOnly = true)
     public PageResponse<StaffSummaryResponse> list(UUID branchId, String status, String accountStatus,
+                                                   String roleCode, UUID departmentId,
                                                    String query, int page, int size) {
         authorizationService.requirePermission("USER_VIEW");
         UUID organizationId = scope.organizationId();
@@ -125,7 +126,8 @@ public class StaffDirectoryService {
                 PropertyPaths.path(User::getFirstName)).and(Sort.by(Sort.Direction.ASC,
                 PropertyPaths.path(User::getLastName))));
         Page<User> users = userRepository.searchBranchScoped(organizationId, scopedBranches,
-                blankToNull(accountStatus), blankToNull(status), likePattern, pageable);
+                blankToNull(accountStatus), blankToNull(status), blankToNull(roleCode),
+                departmentId, likePattern, pageable);
         List<UUID> userIds = users.getContent().stream().map(User::getId).toList();
         Map<UUID, List<String>> roleCodes = resolveRoleCodes(userIds);
         Map<UUID, List<UUID>> branchIds = resolveBranchIds(userIds);

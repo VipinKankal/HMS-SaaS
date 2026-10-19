@@ -226,6 +226,14 @@
   {
     "module": "Authentication",
     "method": "GET",
+    "endpoint": "/api/v1/auth/tenant-context",
+    "auth": "Staff JWT",
+    "description": "tenant Context Auth. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "AuthController.tenantContext"
+  },
+  {
+    "module": "Authentication",
+    "method": "GET",
     "endpoint": "/api/v1/me",
     "auth": "Staff JWT",
     "description": "me Me. Subject to service authorization, tenant scope and subscription feature checks.",
@@ -596,7 +604,7 @@
     "method": "GET",
     "endpoint": "/api/v1/companies",
     "auth": "Staff JWT",
-    "description": "list Company. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "list Company. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "CompanyController.list"
   },
   {
@@ -606,14 +614,6 @@
     "auth": "Staff JWT",
     "description": "create Company. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "CompanyController.create"
-  },
-  {
-    "module": "Companies",
-    "method": "GET",
-    "endpoint": "/api/v1/companies/current",
-    "auth": "Staff JWT",
-    "description": "get current Company. Returns the company bound to the authenticated principal (from the validated token).",
-    "handler": "CompanyController.current"
   },
   {
     "module": "Companies",
@@ -638,6 +638,14 @@
     "auth": "Staff JWT",
     "description": "change Status Company. Subject to service authorization, tenant scope and subscription feature checks.",
     "handler": "CompanyController.changeStatus"
+  },
+  {
+    "module": "Companies",
+    "method": "GET",
+    "endpoint": "/api/v1/companies/current",
+    "auth": "Staff JWT",
+    "description": "current Company. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "CompanyController.current"
   },
   {
     "module": "DICOM & PACS",
@@ -1072,46 +1080,6 @@
     "handler": "BreakGlassController.active"
   },
   {
-    "module": "Invitations",
-    "method": "GET",
-    "endpoint": "/api/v1/invitations",
-    "auth": "Staff JWT",
-    "description": "list Invitations. Service authorization checks include ORGANIZATION_ADMIN. Checks may depend on request data and tenant scope.",
-    "handler": "HospitalOwnerInvitationController.list"
-  },
-  {
-    "module": "Invitations",
-    "method": "POST",
-    "endpoint": "/api/v1/invitations",
-    "auth": "Staff JWT",
-    "description": "create Invitation. Service authorization checks include ORGANIZATION_ADMIN. Checks may depend on request data and tenant scope.",
-    "handler": "HospitalOwnerInvitationController.create"
-  },
-  {
-    "module": "Invitations",
-    "method": "GET",
-    "endpoint": "/api/v1/invitations/validate",
-    "auth": "Public",
-    "description": "validate Invitation. Publicly validates an invitation token and returns a safe preview of the invitation.",
-    "handler": "HospitalOwnerInvitationController.validate"
-  },
-  {
-    "module": "Invitations",
-    "method": "POST",
-    "endpoint": "/api/v1/invitations/accept",
-    "auth": "Public",
-    "description": "accept Invitation. Publicly accepts an invitation, creating and activating the recipient account.",
-    "handler": "HospitalOwnerInvitationController.accept"
-  },
-  {
-    "module": "Invitations",
-    "method": "POST",
-    "endpoint": "/api/v1/invitations/{id}/revoke",
-    "auth": "Staff JWT",
-    "description": "revoke Invitation. Service authorization checks include ORGANIZATION_ADMIN. Checks may depend on request data and tenant scope.",
-    "handler": "HospitalOwnerInvitationController.revoke"
-  },
-  {
     "module": "Inpatient Care",
     "method": "GET",
     "endpoint": "/api/v1/admission-types",
@@ -1358,6 +1326,54 @@
     "auth": "Staff JWT",
     "description": "update Ward. Subject to service authorization, tenant scope and subscription feature checks.",
     "handler": "WardController.update"
+  },
+  {
+    "module": "invitation",
+    "method": "GET",
+    "endpoint": "/api/v1/invitations",
+    "auth": "Staff JWT",
+    "description": "list Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "HospitalOwnerInvitationController.list"
+  },
+  {
+    "module": "invitation",
+    "method": "POST",
+    "endpoint": "/api/v1/invitations",
+    "auth": "Staff JWT",
+    "description": "create Hospital Owner Invitation. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "HospitalOwnerInvitationController.create"
+  },
+  {
+    "module": "invitation",
+    "method": "POST",
+    "endpoint": "/api/v1/invitations/{id}/resend",
+    "auth": "Staff JWT",
+    "description": "resend Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "HospitalOwnerInvitationController.resend"
+  },
+  {
+    "module": "invitation",
+    "method": "POST",
+    "endpoint": "/api/v1/invitations/{id}/revoke",
+    "auth": "Staff JWT",
+    "description": "revoke Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "HospitalOwnerInvitationController.revoke"
+  },
+  {
+    "module": "invitation",
+    "method": "POST",
+    "endpoint": "/api/v1/invitations/accept",
+    "auth": "Staff JWT",
+    "description": "accept Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "HospitalOwnerInvitationController.accept"
+  },
+  {
+    "module": "invitation",
+    "method": "GET",
+    "endpoint": "/api/v1/invitations/validate",
+    "auth": "Staff JWT",
+    "description": "validate Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "HospitalOwnerInvitationController.validate"
   },
   {
     "module": "Laboratory",
@@ -2400,6 +2416,62 @@
     "handler": "NotificationController.markAllRead"
   },
   {
+    "module": "onboarding",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/onboarding",
+    "auth": "Staff JWT",
+    "description": "list Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.list"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding",
+    "auth": "Staff JWT",
+    "description": "create Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.create"
+  },
+  {
+    "module": "onboarding",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/onboarding/{id}",
+    "auth": "Staff JWT",
+    "description": "get Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.get"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/{id}/cancel",
+    "auth": "Staff JWT",
+    "description": "cancel Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.cancel"
+  },
+  {
+    "module": "onboarding",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/onboarding/{id}/invitation",
+    "auth": "Staff JWT",
+    "description": "get Invitation Status Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.getInvitationStatus"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/{id}/invitation",
+    "auth": "Staff JWT",
+    "description": "send Invitation Branch Onboarding. Service authorization checks include HOSPITAL_OWNER, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.sendInvitation"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/{id}/payment",
+    "auth": "Staff JWT",
+    "description": "initiate Payment Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.initiatePayment"
+  },
+  {
     "module": "Organizations",
     "method": "GET",
     "endpoint": "/api/v1/holidays",
@@ -2454,6 +2526,14 @@
     "auth": "Staff JWT",
     "description": "create Organization. Service authorization checks include ORGANIZATION_CREATE. Checks may depend on request data and tenant scope.",
     "handler": "OrganizationController.create"
+  },
+  {
+    "module": "Organizations",
+    "method": "DELETE",
+    "endpoint": "/api/v1/organizations/{id}",
+    "auth": "Staff JWT",
+    "description": "delete Organization. Service authorization checks include ORGANIZATION_DELETE, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "OrganizationController.delete"
   },
   {
     "module": "Organizations",
@@ -2638,6 +2718,110 @@
     "auth": "Staff JWT",
     "description": "update Visit Type. Service authorization checks include VISIT_TYPE_MANAGE. Checks may depend on request data and tenant scope.",
     "handler": "VisitTypeController.update"
+  },
+  {
+    "module": "owner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/alerts",
+    "auth": "Staff JWT",
+    "description": "alerts Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.alerts"
+  },
+  {
+    "module": "owner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/dashboard",
+    "auth": "Staff JWT",
+    "description": "dashboard Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.dashboard"
+  },
+  {
+    "module": "owner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/monitoring/doctors",
+    "auth": "Staff JWT",
+    "description": "doctors Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerMonitoringController.doctors"
+  },
+  {
+    "module": "owner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/monitoring/opd-ipd",
+    "auth": "Staff JWT",
+    "description": "opd Ipd Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerMonitoringController.opdIpd"
+  },
+  {
+    "module": "owner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/organization",
+    "auth": "Staff JWT",
+    "description": "organization Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.organization"
+  },
+  {
+    "module": "owner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/pricing/catalog",
+    "auth": "Staff JWT",
+    "description": "catalog Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.catalog"
+  },
+  {
+    "module": "owner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/pricing/versions",
+    "auth": "Staff JWT",
+    "description": "versions Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.versions"
+  },
+  {
+    "module": "owner",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/pricing/versions",
+    "auth": "Staff JWT",
+    "description": "create Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.create"
+  },
+  {
+    "module": "owner",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/pricing/versions/{versionId}/cancel",
+    "auth": "Staff JWT",
+    "description": "cancel Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.cancel"
+  },
+  {
+    "module": "owner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/pricing/versions/{versionId}/impact",
+    "auth": "Staff JWT",
+    "description": "impact Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.impact"
+  },
+  {
+    "module": "owner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/reports",
+    "auth": "Staff JWT",
+    "description": "reports Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.reports"
+  },
+  {
+    "module": "owner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/subscriptions",
+    "auth": "Staff JWT",
+    "description": "subscriptions Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.subscriptions"
+  },
+  {
+    "module": "owner",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/subscriptions/{subscriptionId}/renew",
+    "auth": "Staff JWT",
+    "description": "renew Owner Subscription. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
+    "handler": "OwnerSubscriptionController.renew"
   },
   {
     "module": "Patient Billing",
@@ -3152,6 +3336,14 @@
     "handler": "PatientVitalController.record"
   },
   {
+    "module": "provisioning",
+    "method": "POST",
+    "endpoint": "/api/v1/super-admin/hospital-provisioning",
+    "auth": "Staff JWT",
+    "description": "provision Hospital Provisioning. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "HospitalProvisioningController.provision"
+  },
+  {
     "module": "Radiology",
     "method": "GET",
     "endpoint": "/api/v1/radiology/modalities",
@@ -3374,6 +3566,310 @@
     "auth": "Staff JWT",
     "description": "start Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.",
     "handler": "RadiologyStudyController.start"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/admission-requests",
+    "auth": "Staff JWT",
+    "description": "list Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "AdmissionRequestController.list"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/admission-requests",
+    "auth": "Staff JWT",
+    "description": "create Admission Request. Service authorization checks include RECEP_ADMISSION_CREATE. Checks may depend on request data and tenant scope.",
+    "handler": "AdmissionRequestController.create"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/admission-requests/{id}",
+    "auth": "Staff JWT",
+    "description": "get Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "AdmissionRequestController.get"
+  },
+  {
+    "module": "receptionist",
+    "method": "PUT",
+    "endpoint": "/api/v1/admission-requests/{id}",
+    "auth": "Staff JWT",
+    "description": "update Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "AdmissionRequestController.update"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/admission-requests/{id}/admission-slip",
+    "auth": "Staff JWT",
+    "description": "admission Slip Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "AdmissionRequestController.admissionSlip"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/admission-requests/{id}/approve",
+    "auth": "Staff JWT",
+    "description": "approve Admission Request. Service authorization checks include IPD_ADMISSION_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "AdmissionRequestController.approve"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/admission-requests/{id}/cancel",
+    "auth": "Staff JWT",
+    "description": "cancel Admission Request. Service authorization checks include RECEP_ADMISSION_CREATE. Checks may depend on request data and tenant scope.",
+    "handler": "AdmissionRequestController.cancel"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/admission-requests/{id}/finalize",
+    "auth": "Staff JWT",
+    "description": "finalize Admission Admission Request. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "AdmissionRequestController.finalizeAdmission"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/admission-requests/{id}/reject",
+    "auth": "Staff JWT",
+    "description": "reject Admission Request. Service authorization checks include IPD_ADMISSION_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "AdmissionRequestController.reject"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/admission-requests/{id}/submit",
+    "auth": "Staff JWT",
+    "description": "submit Admission Request. Service authorization checks include RECEP_ADMISSION_CREATE. Checks may depend on request data and tenant scope.",
+    "handler": "AdmissionRequestController.submit"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/attendant-passes",
+    "auth": "Staff JWT",
+    "description": "list Attendant Pass. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "AttendantPassController.list"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/attendant-passes",
+    "auth": "Staff JWT",
+    "description": "issue Attendant Pass. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "AttendantPassController.issue"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/attendant-passes/{id}",
+    "auth": "Staff JWT",
+    "description": "get Attendant Pass. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "AttendantPassController.get"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/attendant-passes/{id}/revoke",
+    "auth": "Staff JWT",
+    "description": "revoke Attendant Pass. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "AttendantPassController.revoke"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/bed-transfer-requests",
+    "auth": "Staff JWT",
+    "description": "list Bed Transfer Request. Service authorization checks include RECEP_BED_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "BedTransferRequestController.list"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/bed-transfer-requests",
+    "auth": "Staff JWT",
+    "description": "create Bed Transfer Request. Service authorization checks include RECEP_BED_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "BedTransferRequestController.create"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/bed-transfer-requests/{id}",
+    "auth": "Staff JWT",
+    "description": "get Bed Transfer Request. Service authorization checks include RECEP_BED_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "BedTransferRequestController.get"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/bed-transfer-requests/{id}/approve",
+    "auth": "Staff JWT",
+    "description": "approve Bed Transfer Request. Service authorization checks include IPD_BED_TRANSFER. Checks may depend on request data and tenant scope.",
+    "handler": "BedTransferRequestController.approve"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/bed-transfer-requests/{id}/reject",
+    "auth": "Staff JWT",
+    "description": "reject Bed Transfer Request. Service authorization checks include IPD_BED_TRANSFER. Checks may depend on request data and tenant scope.",
+    "handler": "BedTransferRequestController.reject"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/discharge-clearances/admission/{admissionId}",
+    "auth": "Staff JWT",
+    "description": "list For Admission Discharge Clearance. Service authorization checks include RECEP_DISCHARGE_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "DischargeClearanceController.listForAdmission"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/discharge-clearances/admission/{admissionId}/clear",
+    "auth": "Staff JWT",
+    "description": "clear Discharge Clearance. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "DischargeClearanceController.clear"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/discharge-clearances/admission/{admissionId}/complete",
+    "auth": "Staff JWT",
+    "description": "is Complete Discharge Clearance. Service authorization checks include RECEP_DISCHARGE_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "DischargeClearanceController.isComplete"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/discharge-clearances/admission/{admissionId}/pending",
+    "auth": "Staff JWT",
+    "description": "list Pending Discharge Clearance. Service authorization checks include RECEP_DISCHARGE_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "DischargeClearanceController.listPending"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/doctor-advice/{id}",
+    "auth": "Staff JWT",
+    "description": "get Doctor Advice. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "DoctorAdviceController.get"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/doctor-advice/patient/{patientId}",
+    "auth": "Staff JWT",
+    "description": "list For Patient Doctor Advice. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "DoctorAdviceController.listForPatient"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/receptionist-tasks",
+    "auth": "Staff JWT",
+    "description": "list Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ReceptionistTaskController.list"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/receptionist-tasks",
+    "auth": "Staff JWT",
+    "description": "create Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ReceptionistTaskController.create"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/receptionist-tasks/{id}",
+    "auth": "Staff JWT",
+    "description": "get Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ReceptionistTaskController.get"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/receptionist-tasks/{id}/cancel",
+    "auth": "Staff JWT",
+    "description": "cancel Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ReceptionistTaskController.cancel"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/receptionist-tasks/{id}/complete",
+    "auth": "Staff JWT",
+    "description": "complete Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ReceptionistTaskController.complete"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/receptionist/dashboard",
+    "auth": "Staff JWT",
+    "description": "dashboard Receptionist Dashboard. Service authorization checks include RECEP_DASHBOARD_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ReceptionistDashboardController.dashboard"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/receptionist/patient-profile/{patientId}",
+    "auth": "Staff JWT",
+    "description": "get Profile Patient Profile. Service authorization checks include RECEP_PATIENT_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "PatientProfileController.getProfile"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/receptionist/worklist",
+    "auth": "Staff JWT",
+    "description": "get Worklist Daily Worklist. Service authorization checks include RECEP_WORKLIST_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "DailyWorklistController.getWorklist"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/shift-handovers",
+    "auth": "Staff JWT",
+    "description": "list Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ShiftHandoverController.list"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/shift-handovers",
+    "auth": "Staff JWT",
+    "description": "create Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ShiftHandoverController.create"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/shift-handovers/{id}",
+    "auth": "Staff JWT",
+    "description": "get Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ShiftHandoverController.get"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/shift-handovers/{id}/acknowledge",
+    "auth": "Staff JWT",
+    "description": "acknowledge Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ShiftHandoverController.acknowledge"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/shift-handovers/{id}/submit",
+    "auth": "Staff JWT",
+    "description": "submit Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "ShiftHandoverController.submit"
   },
   {
     "module": "Reports",
@@ -3620,7 +4116,7 @@
     "method": "POST",
     "endpoint": "/api/v1/saas-coupons",
     "auth": "Staff JWT",
-    "description": "create Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "create Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasCouponController.create"
   },
   {
@@ -3628,7 +4124,7 @@
     "method": "GET",
     "endpoint": "/api/v1/saas-coupons/{id}",
     "auth": "Staff JWT",
-    "description": "get Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "get Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasCouponController.get"
   },
   {
@@ -3636,7 +4132,7 @@
     "method": "PUT",
     "endpoint": "/api/v1/saas-coupons/{id}",
     "auth": "Staff JWT",
-    "description": "update Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "update Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasCouponController.update"
   },
   {
@@ -3644,7 +4140,7 @@
     "method": "PATCH",
     "endpoint": "/api/v1/saas-coupons/{id}/status",
     "auth": "Staff JWT",
-    "description": "update Status Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "update Status Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasCouponController.updateStatus"
   },
   {
@@ -3652,7 +4148,7 @@
     "method": "GET",
     "endpoint": "/api/v1/saas-coupons/{id}/usages",
     "auth": "Staff JWT",
-    "description": "list Usages Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "list Usages Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasCouponController.listUsages"
   },
   {
@@ -3700,7 +4196,7 @@
     "method": "GET",
     "endpoint": "/api/v1/saas-invoices/{invoiceId}/payments",
     "auth": "Staff JWT",
-    "description": "list By Invoice Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "list By Invoice Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasPaymentController.listByInvoice"
   },
   {
@@ -3708,7 +4204,7 @@
     "method": "POST",
     "endpoint": "/api/v1/saas-invoices/{invoiceId}/payments",
     "auth": "Staff JWT",
-    "description": "create Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "create Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasPaymentController.create"
   },
   {
@@ -3716,7 +4212,7 @@
     "method": "GET",
     "endpoint": "/api/v1/saas-invoices/{invoiceId}/receipts",
     "auth": "Staff JWT",
-    "description": "list By Invoice Saas Receipt. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "list By Invoice Saas Receipt. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasReceiptController.listByInvoice"
   },
   {
@@ -3732,7 +4228,7 @@
     "method": "GET",
     "endpoint": "/api/v1/saas-payments/{paymentId}",
     "auth": "Staff JWT",
-    "description": "get Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "get Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasPaymentController.get"
   },
   {
@@ -3748,7 +4244,7 @@
     "method": "GET",
     "endpoint": "/api/v1/saas-receipts/{id}",
     "auth": "Staff JWT",
-    "description": "get Saas Receipt. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "get Saas Receipt. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasReceiptController.get"
   },
   {
@@ -3764,7 +4260,7 @@
     "method": "POST",
     "endpoint": "/api/v1/saas/coupons",
     "auth": "Staff JWT",
-    "description": "create Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "create Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasCouponController.create"
   },
   {
@@ -3772,7 +4268,7 @@
     "method": "GET",
     "endpoint": "/api/v1/saas/coupons/{id}",
     "auth": "Staff JWT",
-    "description": "get Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "get Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasCouponController.get"
   },
   {
@@ -3780,7 +4276,7 @@
     "method": "PUT",
     "endpoint": "/api/v1/saas/coupons/{id}",
     "auth": "Staff JWT",
-    "description": "update Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "update Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasCouponController.update"
   },
   {
@@ -3788,7 +4284,7 @@
     "method": "PATCH",
     "endpoint": "/api/v1/saas/coupons/{id}/status",
     "auth": "Staff JWT",
-    "description": "update Status Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "update Status Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasCouponController.updateStatus"
   },
   {
@@ -3796,7 +4292,7 @@
     "method": "GET",
     "endpoint": "/api/v1/saas/coupons/{id}/usages",
     "auth": "Staff JWT",
-    "description": "list Usages Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "list Usages Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasCouponController.listUsages"
   },
   {
@@ -3844,7 +4340,7 @@
     "method": "GET",
     "endpoint": "/api/v1/saas/invoices/{invoiceId}/payments",
     "auth": "Staff JWT",
-    "description": "list By Invoice Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "list By Invoice Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasPaymentController.listByInvoice"
   },
   {
@@ -3852,7 +4348,7 @@
     "method": "POST",
     "endpoint": "/api/v1/saas/invoices/{invoiceId}/payments",
     "auth": "Staff JWT",
-    "description": "create Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "create Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasPaymentController.create"
   },
   {
@@ -3868,7 +4364,7 @@
     "method": "GET",
     "endpoint": "/api/v1/saas/payments/{paymentId}",
     "auth": "Staff JWT",
-    "description": "get Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "get Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasPaymentController.get"
   },
   {
@@ -3884,7 +4380,7 @@
     "method": "POST",
     "endpoint": "/api/v1/saas/refunds",
     "auth": "Staff JWT",
-    "description": "create Saas Refund. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "create Saas Refund. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasRefundController.create"
   },
   {
@@ -3892,7 +4388,7 @@
     "method": "POST",
     "endpoint": "/api/v1/saas/refunds/{refundId}/approve",
     "auth": "Staff JWT",
-    "description": "approve Saas Refund. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "approve Saas Refund. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasRefundController.approve"
   },
   {
@@ -3900,7 +4396,7 @@
     "method": "POST",
     "endpoint": "/api/v1/saas/refunds/{refundId}/process",
     "auth": "Staff JWT",
-    "description": "process Saas Refund. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "process Saas Refund. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SaasRefundController.process"
   },
   {
@@ -3960,11 +4456,291 @@
     "handler": "SaasPaymentWebhookController.processPayment"
   },
   {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/{staffId}/access",
+    "auth": "Staff JWT",
+    "description": "get Access Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.getAccess"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/{staffId}/access/password-reset",
+    "auth": "Staff JWT",
+    "description": "send Password Reset Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.sendPasswordReset"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/{staffId}/access/revoke-sessions",
+    "auth": "Staff JWT",
+    "description": "revoke Sessions Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.revokeSessions"
+  },
+  {
+    "module": "staff",
+    "method": "PATCH",
+    "endpoint": "/api/v1/staff/{staffId}/access/status",
+    "auth": "Staff JWT",
+    "description": "update Account Status Staff. Service authorization checks include USER_DISABLE, USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.updateAccountStatus"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/{staffId}/access/unlock",
+    "auth": "Staff JWT",
+    "description": "unlock Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.unlock"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/{staffId}/checklist",
+    "auth": "Staff JWT",
+    "description": "get Checklist Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.getChecklist"
+  },
+  {
+    "module": "staff",
+    "method": "PATCH",
+    "endpoint": "/api/v1/staff/{staffId}/checklist",
+    "auth": "Staff JWT",
+    "description": "update Checklist Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.updateChecklist"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/{staffId}/onboarding-summary",
+    "auth": "Staff JWT",
+    "description": "onboarding Summary Staff. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "StaffController.onboardingSummary"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/{staffId}/profile",
+    "auth": "Staff JWT",
+    "description": "get Profile Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.getProfile"
+  },
+  {
+    "module": "staff",
+    "method": "PATCH",
+    "endpoint": "/api/v1/staff/{staffId}/profile",
+    "auth": "Staff JWT",
+    "description": "update Profile Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.updateProfile"
+  },
+  {
+    "module": "staff",
+    "method": "PATCH",
+    "endpoint": "/api/v1/staff/{staffId}/role",
+    "auth": "Staff JWT",
+    "description": "change Role Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.changeRole"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/audit",
+    "auth": "Staff JWT",
+    "description": "audit History Staff. Service authorization checks include STAFF_AUDIT_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.auditHistory"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/audit/recent",
+    "auth": "Staff JWT",
+    "description": "recent Audit Staff. Service authorization checks include STAFF_AUDIT_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.recentAudit"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/dashboard",
+    "auth": "Staff JWT",
+    "description": "dashboard Staff. Service authorization checks include HOSPITAL_ADMIN_DASHBOARD. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.dashboard"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/directory",
+    "auth": "Staff JWT",
+    "description": "list Directory Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.listDirectory"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/documents",
+    "auth": "Staff JWT",
+    "description": "list Documents Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.listDocuments"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/documents",
+    "auth": "Staff JWT",
+    "description": "upload Document Staff. Service authorization checks include DOCUMENT_UPLOAD, USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.uploadDocument"
+  },
+  {
+    "module": "staff",
+    "method": "DELETE",
+    "endpoint": "/api/v1/staff/documents/{metadataId}",
+    "auth": "Staff JWT",
+    "description": "delete Document Staff. Service authorization checks include DOCUMENT_DELETE, USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.deleteDocument"
+  },
+  {
+    "module": "staff",
+    "method": "PATCH",
+    "endpoint": "/api/v1/staff/documents/{metadataId}/verify",
+    "auth": "Staff JWT",
+    "description": "verify Document Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.verifyDocument"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/invitations",
+    "auth": "Staff JWT",
+    "description": "list Invitations Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.listInvitations"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/invitations/{id}",
+    "auth": "Staff JWT",
+    "description": "get Invitation Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.getInvitation"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/invitations/{id}/resend",
+    "auth": "Staff JWT",
+    "description": "resend Invitation Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.resendInvitation"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/invitations/{id}/revoke",
+    "auth": "Staff JWT",
+    "description": "revoke Invitation Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.revokeInvitation"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/invitations/accept",
+    "auth": "Staff JWT",
+    "description": "accept Invitation Staff. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "StaffController.acceptInvitation"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/invitations/validate",
+    "auth": "Staff JWT",
+    "description": "validate Invitation Staff. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "StaffController.validateInvitation"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/onboarding",
+    "auth": "Staff JWT",
+    "description": "onboard Staff. Service authorization checks include USER_CREATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.onboard"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/roles/options",
+    "auth": "Staff JWT",
+    "description": "list Role Options Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.listRoleOptions"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/shifts/assignments",
+    "auth": "Staff JWT",
+    "description": "assign Shift Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.assignShift"
+  },
+  {
+    "module": "staff",
+    "method": "PATCH",
+    "endpoint": "/api/v1/staff/shifts/assignments/{shiftId}",
+    "auth": "Staff JWT",
+    "description": "update Shift Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.updateShift"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/shifts/assignments/{shiftId}/cancel",
+    "auth": "Staff JWT",
+    "description": "cancel Shift Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.cancelShift"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/shifts/definitions",
+    "auth": "Staff JWT",
+    "description": "list Definitions Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.listDefinitions"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/shifts/definitions",
+    "auth": "Staff JWT",
+    "description": "create Definition Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.createDefinition"
+  },
+  {
+    "module": "staff",
+    "method": "PATCH",
+    "endpoint": "/api/v1/staff/shifts/definitions/{definitionId}",
+    "auth": "Staff JWT",
+    "description": "update Definition Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.updateDefinition"
+  },
+  {
+    "module": "staff",
+    "method": "POST",
+    "endpoint": "/api/v1/staff/shifts/definitions/{definitionId}/deactivate",
+    "auth": "Staff JWT",
+    "description": "deactivate Definition Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.deactivateDefinition"
+  },
+  {
+    "module": "staff",
+    "method": "GET",
+    "endpoint": "/api/v1/staff/shifts/week-schedule",
+    "auth": "Staff JWT",
+    "description": "week Schedule Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
+    "handler": "StaffController.weekSchedule"
+  },
+  {
     "module": "Subscriptions",
     "method": "GET",
     "endpoint": "/api/v1/features",
     "auth": "Staff JWT",
-    "description": "list Feature. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "list Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "FeatureController.list"
   },
   {
@@ -3980,7 +4756,7 @@
     "method": "GET",
     "endpoint": "/api/v1/features/{id}",
     "auth": "Staff JWT",
-    "description": "get Feature. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "get Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "FeatureController.get"
   },
   {
@@ -3996,7 +4772,7 @@
     "method": "GET",
     "endpoint": "/api/v1/plans",
     "auth": "Staff JWT",
-    "description": "list Plan. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "list Plan. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "PlanController.list"
   },
   {
@@ -4006,6 +4782,14 @@
     "auth": "Staff JWT",
     "description": "create Plan. Subject to service authorization, tenant scope and subscription feature checks.",
     "handler": "PlanController.create"
+  },
+  {
+    "module": "Subscriptions",
+    "method": "DELETE",
+    "endpoint": "/api/v1/plans/{id}",
+    "auth": "Staff JWT",
+    "description": "delete Plan. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "PlanController.delete"
   },
   {
     "module": "Subscriptions",
@@ -4044,7 +4828,7 @@
     "method": "GET",
     "endpoint": "/api/v1/subscriptions",
     "auth": "Staff JWT",
-    "description": "list Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "list Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SubscriptionController.list"
   },
   {
@@ -4052,7 +4836,7 @@
     "method": "POST",
     "endpoint": "/api/v1/subscriptions",
     "auth": "Staff JWT",
-    "description": "create Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "create Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SubscriptionController.create"
   },
   {
@@ -4068,7 +4852,7 @@
     "method": "POST",
     "endpoint": "/api/v1/subscriptions/{id}/activate",
     "auth": "Staff JWT",
-    "description": "activate Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "activate Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SubscriptionController.activate"
   },
   {
@@ -4076,7 +4860,7 @@
     "method": "POST",
     "endpoint": "/api/v1/subscriptions/{id}/cancel",
     "auth": "Staff JWT",
-    "description": "cancel Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "cancel Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SubscriptionController.cancel"
   },
   {
@@ -4084,7 +4868,7 @@
     "method": "POST",
     "endpoint": "/api/v1/subscriptions/{id}/pause",
     "auth": "Staff JWT",
-    "description": "pause Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "pause Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SubscriptionController.pause"
   },
   {
@@ -4092,7 +4876,7 @@
     "method": "POST",
     "endpoint": "/api/v1/subscriptions/{id}/resume",
     "auth": "Staff JWT",
-    "description": "resume Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "resume Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SubscriptionController.resume"
   },
   {
@@ -4100,7 +4884,7 @@
     "method": "POST",
     "endpoint": "/api/v1/subscriptions/{id}/status",
     "auth": "Staff JWT",
-    "description": "change Status Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "description": "change Status Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "SubscriptionController.changeStatus"
   },
   {
@@ -4190,373 +4974,5 @@
     "auth": "Staff JWT",
     "description": "unlock User. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
     "handler": "UserController.unlock"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/onboarding",
-    "auth": "Staff JWT",
-    "description": "onboard Staff. Service authorization checks include USER_CREATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.onboard"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/invitations",
-    "auth": "Staff JWT",
-    "description": "list Staff Invitations. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.listInvitations"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/invitations/validate",
-    "auth": "Public",
-    "description": "validate Staff Invitation. Public single-use invitation token preview.",
-    "handler": "StaffController.validateInvitation"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/invitations/accept",
-    "auth": "Public",
-    "description": "accept Staff Invitation. Public single-use invitation acceptance activating the login account.",
-    "handler": "StaffController.acceptInvitation"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/invitations/{id}",
-    "auth": "Staff JWT",
-    "description": "get Staff Invitation. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.getInvitation"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/invitations/{id}/resend",
-    "auth": "Staff JWT",
-    "description": "resend Staff Invitation. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.resendInvitation"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/invitations/{id}/revoke",
-    "auth": "Staff JWT",
-    "description": "revoke Staff Invitation. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.revokeInvitation"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/dashboard",
-    "auth": "Staff JWT",
-    "description": "Staff Dashboard. Service authorization checks include HOSPITAL_ADMIN_DASHBOARD. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.dashboard"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/directory",
-    "auth": "Staff JWT",
-    "description": "list Staff Directory. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.listDirectory"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/{staffId}/profile",
-    "auth": "Staff JWT",
-    "description": "get Staff Profile. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.getProfile"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/{staffId}/access",
-    "auth": "Staff JWT",
-    "description": "get Staff Account Access. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.getAccess"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "PATCH",
-    "endpoint": "/api/v1/staff/{staffId}/access/status",
-    "auth": "Staff JWT",
-    "description": "update Staff Account Status. Service authorization checks include USER_DISABLE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.updateAccountStatus"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/{staffId}/access/unlock",
-    "auth": "Staff JWT",
-    "description": "unlock Staff Account. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.unlock"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/{staffId}/access/password-reset",
-    "auth": "Staff JWT",
-    "description": "send Staff Password Reset. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.sendPasswordReset"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/{staffId}/access/revoke-sessions",
-    "auth": "Staff JWT",
-    "description": "revoke Staff Sessions. Service authorization checks include USER_DISABLE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.revokeSessions"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/roles/options",
-    "auth": "Staff JWT",
-    "description": "list Staff Role Options. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.listRoleOptions"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "PATCH",
-    "endpoint": "/api/v1/staff/{staffId}/role",
-    "auth": "Staff JWT",
-    "description": "change Staff Role. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.changeRole"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/shifts/definitions",
-    "auth": "Staff JWT",
-    "description": "list Shift Definitions. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.listDefinitions"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/shifts/definitions",
-    "auth": "Staff JWT",
-    "description": "create Shift Definition. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.createDefinition"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "PATCH",
-    "endpoint": "/api/v1/staff/shifts/definitions/{definitionId}",
-    "auth": "Staff JWT",
-    "description": "update Shift Definition. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.updateDefinition"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/shifts/definitions/{definitionId}/deactivate",
-    "auth": "Staff JWT",
-    "description": "deactivate Shift Definition. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.deactivateDefinition"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/shifts/assignments",
-    "auth": "Staff JWT",
-    "description": "assign Staff Shift. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.assignShift"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "PATCH",
-    "endpoint": "/api/v1/staff/shifts/assignments/{shiftId}",
-    "auth": "Staff JWT",
-    "description": "update Staff Shift. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.updateShift"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/shifts/assignments/{shiftId}/cancel",
-    "auth": "Staff JWT",
-    "description": "cancel Staff Shift. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.cancelShift"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/shifts/week-schedule",
-    "auth": "Staff JWT",
-    "description": "Staff Week Schedule. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.weekSchedule"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/{staffId}/checklist",
-    "auth": "Staff JWT",
-    "description": "get Staff Onboarding Checklist. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.getChecklist"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "PATCH",
-    "endpoint": "/api/v1/staff/{staffId}/checklist",
-    "auth": "Staff JWT",
-    "description": "update Staff Onboarding Checklist. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.updateChecklist"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/{staffId}/onboarding-summary",
-    "auth": "Staff JWT",
-    "description": "Staff Onboarding Summary. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.onboardingSummary"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "POST",
-    "endpoint": "/api/v1/staff/documents",
-    "auth": "Staff JWT",
-    "description": "upload Staff Document metadata. Service authorization checks include DOCUMENT_UPLOAD. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.uploadDocument"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/documents",
-    "auth": "Staff JWT",
-    "description": "list Staff Documents. Service authorization checks include DOCUMENT_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.listDocuments"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "PATCH",
-    "endpoint": "/api/v1/staff/documents/{metadataId}/verify",
-    "auth": "Staff JWT",
-    "description": "verify Staff Document. Service authorization checks include DOCUMENT_VERIFY. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.verifyDocument"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "DELETE",
-    "endpoint": "/api/v1/staff/documents/{metadataId}",
-    "auth": "Staff JWT",
-    "description": "delete Staff Document metadata. Service authorization checks include DOCUMENT_DELETE. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.deleteDocument"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/audit",
-    "auth": "Staff JWT",
-    "description": "Staff Audit History. Service authorization checks include STAFF_AUDIT_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.auditHistory"
-  },
-  {
-    "module": "Hospital Admin Staff",
-    "method": "GET",
-    "endpoint": "/api/v1/staff/audit/recent",
-    "auth": "Staff JWT",
-    "description": "recent Staff Audit events. Service authorization checks include STAFF_AUDIT_VIEW. Checks may depend on request data and tenant scope.",
-    "handler": "StaffController.recentAudit"
-  },
-  {
-    "module": "Hospital Owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/dashboard",
-    "auth": "Staff JWT",
-    "description": "Hospital Owner dashboard. Organization-scoped dashboard aggregates.",
-    "handler": "OwnerDashboardController.dashboard"
-  },
-  {
-    "module": "Hospital Owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/organization",
-    "auth": "Staff JWT",
-    "description": "Hospital Owner organization profile. Organization-scoped profile.",
-    "handler": "OwnerDashboardController.organization"
-  },
-  {
-    "module": "Hospital Owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/subscriptions",
-    "auth": "Staff JWT",
-    "description": "Hospital Owner subscriptions. Organization-scoped subscriptions.",
-    "handler": "OwnerDashboardController.subscriptions"
-  },
-  {
-    "module": "Hospital Owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/reports",
-    "auth": "Staff JWT",
-    "description": "Hospital Owner reports and analytics. Organization-scoped reports.",
-    "handler": "OwnerDashboardController.reports"
-  },
-  {
-    "module": "Hospital Owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/alerts",
-    "auth": "Staff JWT",
-    "description": "Hospital Owner alerts and notifications. Organization-scoped alerts.",
-    "handler": "OwnerDashboardController.alerts"
-  },
-  {
-    "module": "Owner Branch Onboarding",
-    "method": "POST",
-    "endpoint": "/api/v1/owner/onboarding",
-    "auth": "Staff JWT",
-    "description": "create Branch Onboarding. Requires HOSPITAL_OWNER role.",
-    "handler": "BranchOnboardingController.create"
-  },
-  {
-    "module": "Owner Branch Onboarding",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/onboarding",
-    "auth": "Staff JWT",
-    "description": "list Branch Onboardings. Requires HOSPITAL_OWNER role.",
-    "handler": "BranchOnboardingController.list"
-  },
-  {
-    "module": "Owner Branch Onboarding",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/onboarding/{id}",
-    "auth": "Staff JWT",
-    "description": "get Branch Onboarding. Requires HOSPITAL_OWNER role.",
-    "handler": "BranchOnboardingController.get"
-  },
-  {
-    "module": "Owner Branch Onboarding",
-    "method": "POST",
-    "endpoint": "/api/v1/owner/onboarding/{id}/payment",
-    "auth": "Staff JWT",
-    "description": "initiate subscription payment. Requires HOSPITAL_OWNER role.",
-    "handler": "BranchOnboardingController.initiatePayment"
-  },
-  {
-    "module": "Owner Branch Onboarding",
-    "method": "POST",
-    "endpoint": "/api/v1/owner/onboarding/{id}/invitation",
-    "auth": "Staff JWT",
-    "description": "send admin invitation. Requires HOSPITAL_OWNER role and verified payment.",
-    "handler": "BranchOnboardingController.sendInvitation"
-  },
-  {
-    "module": "Owner Branch Onboarding",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/onboarding/{id}/invitation",
-    "auth": "Staff JWT",
-    "description": "get invitation status. Requires HOSPITAL_OWNER role.",
-    "handler": "BranchOnboardingController.getInvitationStatus"
-  },
-  {
-    "module": "Owner Branch Onboarding",
-    "method": "POST",
-    "endpoint": "/api/v1/owner/onboarding/{id}/cancel",
-    "auth": "Staff JWT",
-    "description": "cancel Branch Onboarding. Requires HOSPITAL_OWNER role.",
-    "handler": "BranchOnboardingController.cancel"
   }
 ]

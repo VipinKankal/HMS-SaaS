@@ -9,7 +9,7 @@ This applies only to the `dev` profile. Production retains its own environment-o
 $env:SPRING_PROFILES_ACTIVE='dev'
 $env:HMS_MAIL_ENABLED='true'
 $env:HMS_MAIL_PASSWORD='<Gmail app password>'
-$env:HMS_INVITATION_ACCEPT_URL_TEMPLATE='http://city-care.vishukankal.com:5173/accept-invitation?token=__TOKEN__'
+$env:HMS_INVITATION_ACCEPT_URL_TEMPLATE='http://{slug}.lvh.me:5173/accept-invitation?token=__TOKEN__'
 $env:HMS_TENANT_LOGIN_URL_TEMPLATE='http://{slug}.vishukankal.com:5173/login'
 ```
 

@@ -32,7 +32,6 @@ public class RefundMethodController {
     public RefundMethodController(RefundMethodService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Refund Method", description = "list Refund Method. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -44,7 +43,6 @@ public class RefundMethodController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Refund methods retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Refund Method", description = "get Refund Method. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -54,7 +52,6 @@ public class RefundMethodController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Refund method retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Refund Method", description = "create Refund Method. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -64,7 +61,6 @@ public class RefundMethodController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Refund method created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Refund Method", description = "update Refund Method. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
@@ -75,7 +71,6 @@ public class RefundMethodController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Refund method updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "delete Refund Method", description = "delete Refund Method. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")

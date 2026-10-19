@@ -31,7 +31,6 @@ public class SaasPaymentWebhookController {
         this.mapper = mapper;
         this.validator = validator;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "process Payment Saas Payment Webhook", description = "process Payment Saas Payment Webhook. Signed callback: HMAC-SHA256 over timestamp + dot + exact JSON bytes; timestamp must be within 300 seconds.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping

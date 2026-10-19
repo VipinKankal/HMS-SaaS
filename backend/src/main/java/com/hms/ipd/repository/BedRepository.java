@@ -46,4 +46,13 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
                                    @Param("roomId") UUID roomId,
                                    @Param("status") String status,
                                    Pageable pageable);
+
+    @Query("""
+            select b.status, count(b) from Bed b
+            where b.organizationId = :organizationId
+              and (:branchId is null or b.branchId = :branchId)
+            group by b.status
+            """)
+    java.util.List<Object[]> countStatusForOwner(@Param("organizationId") UUID organizationId,
+                                                 @Param("branchId") UUID branchId);
 }

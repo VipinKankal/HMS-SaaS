@@ -18,10 +18,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-
+@io.swagger.v3.oas.annotations.tags.Tag(name = "owner")
 @RestController
 @RequestMapping("/api/v1/owner")
-@Tag(name = "Hospital Owner", description = "Hospital Owner dashboard, organization, subscriptions, reports, and alerts")
 public class OwnerDashboardController {
 
     private final OwnerDashboardService service;
@@ -29,37 +28,33 @@ public class OwnerDashboardController {
     public OwnerDashboardController(OwnerDashboardService service) {
         this.service = service;
     }
-
+    @io.swagger.v3.oas.annotations.Operation(summary = "dashboard Owner Dashboard", description = "dashboard Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/dashboard")
-    @Operation(summary = "Hospital Owner dashboard (FLOW-03 Page 01)",
-            description = "Returns the Hospital Owner dashboard aggregates for the caller's organization.")
     public ResponseEntity<ApiResponse<OwnerDashboardResponse>> dashboard(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getDashboard(), "Dashboard loaded", requestId));
     }
-
+    @io.swagger.v3.oas.annotations.Operation(summary = "organization Owner Dashboard", description = "organization Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/organization")
-    @Operation(summary = "Hospital Owner organization profile (FLOW-03 Page 02)",
-            description = "Returns the Hospital Owner organization profile for the caller's organization.")
     public ResponseEntity<ApiResponse<OwnerOrganizationResponse>> organization(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getOrganization(), "Organization loaded", requestId));
     }
-
+    @io.swagger.v3.oas.annotations.Operation(summary = "subscriptions Owner Dashboard", description = "subscriptions Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/subscriptions")
-    @Operation(summary = "Hospital Owner subscriptions (FLOW-03 Page 05)",
-            description = "Returns the subscriptions across the caller's organization branches.")
     public ResponseEntity<ApiResponse<List<OwnerSubscriptionResponse>>> subscriptions(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getSubscriptions(), "Subscriptions loaded", requestId));
     }
-
+    @io.swagger.v3.oas.annotations.Operation(summary = "reports Owner Dashboard", description = "reports Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/reports")
-    @Operation(summary = "Hospital Owner reports and analytics (FLOW-03 Page 08)",
-            description = "Returns report and analytics aggregates for the caller's organization, optional period filters.")
     public ResponseEntity<ApiResponse<OwnerReportResponse>> reports(
             @RequestParam(required = false) String periodStart,
             @RequestParam(required = false) String periodEnd,
@@ -67,10 +62,9 @@ public class OwnerDashboardController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getReports(periodStart, periodEnd), "Reports loaded", requestId));
     }
-
+    @io.swagger.v3.oas.annotations.Operation(summary = "alerts Owner Dashboard", description = "alerts Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/alerts")
-    @Operation(summary = "Hospital Owner alerts and notifications (FLOW-03 Page 09)",
-            description = "Returns the alerts and notifications scoped to the caller's organization.")
     public ResponseEntity<ApiResponse<OwnerAlertsResponse>> alerts(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(

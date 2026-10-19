@@ -32,7 +32,6 @@ public class RadiologyProcedureController {
     public RadiologyProcedureController(RadiologyProcedureService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Radiology Procedure", description = "list Radiology Procedure. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -44,7 +43,6 @@ public class RadiologyProcedureController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Radiology procedures retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Radiology Procedure", description = "get Radiology Procedure. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -54,7 +52,6 @@ public class RadiologyProcedureController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Radiology procedure retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Radiology Procedure", description = "create Radiology Procedure. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -64,7 +61,6 @@ public class RadiologyProcedureController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Radiology procedure created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Radiology Procedure", description = "update Radiology Procedure. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
@@ -75,7 +71,6 @@ public class RadiologyProcedureController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Radiology procedure updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "delete Radiology Procedure", description = "delete Radiology Procedure. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")

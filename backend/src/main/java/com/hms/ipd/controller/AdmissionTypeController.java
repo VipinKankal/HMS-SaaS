@@ -32,7 +32,6 @@ public class AdmissionTypeController {
     public AdmissionTypeController(AdmissionTypeService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Admission Type", description = "list Admission Type. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -44,7 +43,6 @@ public class AdmissionTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Admission types retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Admission Type", description = "get Admission Type. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -54,7 +52,6 @@ public class AdmissionTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Admission type retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Admission Type", description = "create Admission Type. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -64,7 +61,6 @@ public class AdmissionTypeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Admission type created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Admission Type", description = "update Admission Type. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")

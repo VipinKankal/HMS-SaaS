@@ -32,8 +32,7 @@ public class FeatureController {
     public FeatureController(FeatureService service) {
         this.service = service;
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Feature", description = "list Feature. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Feature", description = "list Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<FeatureResponse>>> list(
@@ -45,8 +44,7 @@ public class FeatureController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, category, page, size), "Features retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Feature", description = "get Feature. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Feature", description = "get Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<FeatureResponse>> get(
@@ -55,7 +53,6 @@ public class FeatureController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Feature retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Feature", description = "create Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -65,7 +62,6 @@ public class FeatureController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Feature created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Feature", description = "update Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")

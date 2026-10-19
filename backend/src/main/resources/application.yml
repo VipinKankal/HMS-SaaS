@@ -73,7 +73,7 @@ hms:
     starttls: ${HMS_MAIL_STARTTLS:true}
   invitation:
     token-ttl-hours: ${HMS_INVITATION_TOKEN_TTL_HOURS:72}
-    accept-url-template: ${HMS_INVITATION_ACCEPT_URL_TEMPLATE:https://app.hms-saas.local/accept-invitation?token=__TOKEN__}
+    accept-url-template: ${HMS_INVITATION_ACCEPT_URL_TEMPLATE:https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__}
   tenant:
     base-domain: ${HMS_TENANT_BASE_DOMAIN:vishukankal.com}
     login-url-template: ${HMS_TENANT_LOGIN_URL_TEMPLATE:http://{slug}.vishukankal.com/login}

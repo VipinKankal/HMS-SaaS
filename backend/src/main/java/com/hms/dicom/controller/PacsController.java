@@ -39,7 +39,6 @@ public class PacsController {
     public PacsController(PacsService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "register Study Pacs", description = "register Study Pacs. Service authorization checks include PACS_STUDY_CREATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/studies")
@@ -49,7 +48,6 @@ public class PacsController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.registerStudy(request), "PACS study registered", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list By Radiology Study Pacs", description = "list By Radiology Study Pacs. Service authorization checks include PACS_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/studies")
@@ -61,7 +59,6 @@ public class PacsController {
                 : service.listByRadiologyStudy(radiologyStudyId);
         return ResponseEntity.ok(ApiResponse.success(studies, "PACS studies retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Study Pacs", description = "get Study Pacs. Service authorization checks include PACS_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/studies/{dicomStudyId}")
@@ -71,7 +68,6 @@ public class PacsController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getStudy(dicomStudyId), "PACS study retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "sync Study Pacs", description = "sync Study Pacs. Service authorization checks include PACS_STUDY_SYNC. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/studies/{dicomStudyId}/sync")
@@ -81,7 +77,6 @@ public class PacsController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.syncStudy(dicomStudyId), "PACS study synchronized", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Series Pacs", description = "list Series Pacs. Service authorization checks include PACS_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/studies/{dicomStudyId}/series")
@@ -91,7 +86,6 @@ public class PacsController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listSeries(dicomStudyId), "DICOM series retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Instances Pacs", description = "list Instances Pacs. Service authorization checks include PACS_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/studies/{dicomStudyId}/series/{seriesInstanceUid}/instances")
@@ -102,7 +96,6 @@ public class PacsController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listInstances(dicomStudyId, seriesInstanceUid), "DICOM instances retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Instances By Series Pacs", description = "list Instances By Series Pacs. Service authorization checks include PACS_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/series/{seriesId}/instances")
@@ -112,7 +105,6 @@ public class PacsController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listInstancesBySeries(seriesId), "DICOM instances retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "fetch Instance Pacs", description = "fetch Instance Pacs. Service authorization checks include PACS_STUDY_SYNC. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/studies/{dicomStudyId}/instances")
@@ -124,7 +116,6 @@ public class PacsController {
                 service.fetchInstance(dicomStudyId, request.seriesInstanceUid(), request.sopInstanceUid()),
                 "DICOM instance retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Viewer Url Pacs", description = "get Viewer Url Pacs. Service authorization checks include PACS_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/studies/{dicomStudyId}/viewer")
@@ -134,7 +125,6 @@ public class PacsController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getViewerUrl(dicomStudyId), "PACS viewer access granted", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "health Pacs", description = "health Pacs. Service authorization checks include PACS_HEALTH_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/health")

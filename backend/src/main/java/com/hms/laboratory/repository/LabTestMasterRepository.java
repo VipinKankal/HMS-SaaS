@@ -13,4 +13,17 @@ public interface LabTestMasterRepository extends JpaRepository<LabTestMaster, UU
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);
 
     boolean existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(UUID organizationId, String code, UUID id);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select t from LabTestMaster t
+            where t.organizationId = :org
+              and (:status is null or t.status = :status)
+              and (:search is null or lower(t.name) like lower(concat('%', :search, '%'))
+                   or lower(t.code) like lower(concat('%', :search, '%')))
+            order by t.name
+            """)
+    java.util.List<LabTestMaster> listForOwner(
+            @org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("status") String status,
+            @org.springframework.data.repository.query.Param("search") String search);
 }

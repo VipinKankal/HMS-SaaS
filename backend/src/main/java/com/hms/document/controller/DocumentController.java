@@ -43,7 +43,6 @@ public class DocumentController {
     public DocumentController(DocumentService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Document", description = "create Document. Service authorization checks include DOCUMENT_UPLOAD. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -53,7 +52,6 @@ public class DocumentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Document created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "add Version Document", description = "add Version Document. Service authorization checks include DOCUMENT_UPLOAD. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/{documentId}/versions")
@@ -64,7 +62,6 @@ public class DocumentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.addVersion(documentId, request), "Document version added", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Document", description = "list Document. Service authorization checks include DOCUMENT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -75,7 +72,6 @@ public class DocumentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(page, size), "Documents retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Document", description = "get Document. Service authorization checks include DOCUMENT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{documentId}")
@@ -85,7 +81,6 @@ public class DocumentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(documentId), "Document retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list For Patient Document", description = "list For Patient Document. Service authorization checks include DOCUMENT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/patients/{patientId}")
@@ -95,7 +90,6 @@ public class DocumentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listForPatient(patientId), "Patient documents retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list For Entity Document", description = "list For Entity Document. Service authorization checks include DOCUMENT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/entity")
@@ -106,7 +100,6 @@ public class DocumentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listForEntity(entityType, entityId), "Entity documents retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "archive Document", description = "archive Document. Service authorization checks include DOCUMENT_DELETE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{documentId}/archive")
@@ -116,7 +109,6 @@ public class DocumentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.archive(documentId), "Document archived", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "issue Download Document", description = "issue Download Document. Service authorization checks include DOCUMENT_DOWNLOAD. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{documentId}/download")
@@ -126,7 +118,6 @@ public class DocumentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.issueDownload(documentId), "Document access granted", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "download Document", description = "download Document. Service authorization checks include DOCUMENT_DOWNLOAD. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{documentId}/download")
@@ -136,7 +127,6 @@ public class DocumentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.issueDownload(documentId), "Document access granted", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Versions Document", description = "list Versions Document. Service authorization checks include DOCUMENT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{documentId}/versions")
@@ -146,7 +136,6 @@ public class DocumentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listVersions(documentId), "Document versions retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "content Document", description = "content Document. Service authorization checks include DOCUMENT_DOWNLOAD. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{documentId}/content")

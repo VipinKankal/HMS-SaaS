@@ -11,8 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-
-@Tag(name = "07 Receptionist - Doctor Advice")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "receptionist")
 @RestController
 @RequestMapping("/api/v1/doctor-advice")
 public class DoctorAdviceController {
@@ -22,8 +21,8 @@ public class DoctorAdviceController {
     public DoctorAdviceController(DoctorAdviceService service) {
         this.service = service;
     }
-
-    @Operation(summary = "List active admission advice for patient")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list For Patient Doctor Advice", description = "list For Patient Doctor Advice. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/patient/{patientId}")
     public ResponseEntity<ApiResponse<List<DoctorAdviceResponse>>> listForPatient(
             @PathVariable UUID patientId,
@@ -31,8 +30,8 @@ public class DoctorAdviceController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listActiveAdviceForPatient(patientId), "Advice retrieved", requestId));
     }
-
-    @Operation(summary = "Get doctor advice")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Doctor Advice", description = "get Doctor Advice. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<DoctorAdviceResponse>> get(
             @PathVariable UUID id,

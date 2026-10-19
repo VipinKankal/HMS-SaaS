@@ -29,6 +29,7 @@ import com.hms.staff.dto.request.StaffDocumentVerifyRequest;
 import com.hms.staff.dto.request.StaffDocumentUploadRequest;
 import com.hms.staff.dto.request.StaffInvitationAcceptRequest;
 import com.hms.staff.dto.request.StaffOnboardRequest;
+import com.hms.staff.dto.request.StaffProfileUpdateRequest;
 import com.hms.staff.dto.request.StaffRoleChangeRequest;
 import com.hms.staff.dto.request.StaffShiftAssignRequest;
 import com.hms.staff.dto.request.StaffShiftUpdateRequest;
@@ -58,8 +59,7 @@ import com.hms.staff.service.StaffOnboardingService;
 import com.hms.staff.service.StaffRoleChangeService;
 import com.hms.staff.service.StaffScopeService;
 import com.hms.staff.service.StaffShiftService;
-
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Hospital Admin Staff")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "staff")
 @RestController
 @RequestMapping("/api/v1/staff")
 public class StaffController {
@@ -101,9 +101,7 @@ public class StaffController {
     }
 
     // ------------------------------------------------------------------ onboarding ----
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "onboard Staff",
-            description = "creates a pending staff profile in the caller's branch scope and issues a single-use staff invitation.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "onboard Staff", description = "onboard Staff. Service authorization checks include USER_CREATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/onboarding")
     public ResponseEntity<ApiResponse<StaffOnboardResponse>> onboard(
@@ -114,9 +112,7 @@ public class StaffController {
     }
 
     // --------------------------------------------------------------- invitations ----
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Staff Invitations",
-            description = "lists staff invitations for branches in the caller's scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Invitations Staff", description = "list Invitations Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/invitations")
     public ResponseEntity<ApiResponse<PageResponse<StaffInvitationResponse>>> listInvitations(
@@ -128,9 +124,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 invitationService.list(branchId, status, page, size), "Staff invitations retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "validate Staff Invitation",
-            description = "publicly validates a staff invitation token and returns a safe preview.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "validate Invitation Staff", description = "validate Invitation Staff. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/invitations/validate")
     public ResponseEntity<ApiResponse<StaffInvitationValidateResponse>> validateInvitation(
@@ -139,9 +133,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 invitationService.validate(token), "Invitation validated", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "accept Staff Invitation",
-            description = "publicly accepts a staff invitation, activating the staff login account. Single-use.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "accept Invitation Staff", description = "accept Invitation Staff. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/invitations/accept")
     public ResponseEntity<ApiResponse<StaffInvitationAcceptResponse>> acceptInvitation(
@@ -150,9 +142,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 invitationService.accept(request), "Invitation accepted", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Staff Invitation",
-            description = "returns a single staff invitation visible in the caller's branch scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Invitation Staff", description = "get Invitation Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/invitations/{id}")
     public ResponseEntity<ApiResponse<StaffInvitationResponse>> getInvitation(
@@ -161,9 +151,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 invitationService.get(id), "Staff invitation retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "resend Staff Invitation",
-            description = "re-issues the invitation token and re-delivers the invitation email, rate limited.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "resend Invitation Staff", description = "resend Invitation Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/invitations/{id}/resend")
     public ResponseEntity<ApiResponse<StaffInvitationResponse>> resendInvitation(
@@ -172,9 +160,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 invitationService.resend(id), "Invitation resent", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "revoke Staff Invitation",
-            description = "revokes a non-accepted staff invitation.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "revoke Invitation Staff", description = "revoke Invitation Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/invitations/{id}/revoke")
     public ResponseEntity<ApiResponse<StaffInvitationResponse>> revokeInvitation(
@@ -185,9 +171,7 @@ public class StaffController {
     }
 
     // ----------------------------------------------------------------- dashboard ----
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "Staff Dashboard",
-            description = "branch-scoped staff dashboard aggregates for hospital administrators.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "dashboard Staff", description = "dashboard Staff. Service authorization checks include HOSPITAL_ADMIN_DASHBOARD. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/dashboard")
     public ResponseEntity<ApiResponse<StaffDashboardResponse>> dashboard(
@@ -197,26 +181,24 @@ public class StaffController {
     }
 
     // ----------------------------------------------------------------- directory ----
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Staff Directory",
-            description = "lists staff profiles for branches in the caller's scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Directory Staff", description = "list Directory Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/directory")
     public ResponseEntity<ApiResponse<PageResponse<StaffSummaryResponse>>> listDirectory(
             @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String accountStatus,
+            @RequestParam(required = false) String roleCode,
+            @RequestParam(required = false) UUID departmentId,
             @RequestParam(required = false) String query,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                directoryService.list(branchId, status, accountStatus, query, page, size),
+                directoryService.list(branchId, status, accountStatus, roleCode, departmentId, query, page, size),
                 "Staff directory retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Staff Profile",
-            description = "returns the full staff profile for a staff member in the caller's branch scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Profile Staff", description = "get Profile Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{staffId}/profile")
     public ResponseEntity<ApiResponse<StaffProfileResponse>> getProfile(
@@ -225,11 +207,19 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 directoryService.getProfile(staffId), "Staff profile retrieved", requestId));
     }
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Profile Staff", description = "update Profile Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
+    @PatchMapping("/{staffId}/profile")
+    public ResponseEntity<ApiResponse<StaffProfileResponse>> updateProfile(
+            @PathVariable UUID staffId,
+            @Valid @RequestBody StaffProfileUpdateRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                directoryService.updateProfile(staffId, request), "Staff profile updated", requestId));
+    }
 
     // ------------------------------------------------------------ account access ----
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Staff Account Access",
-            description = "returns the account lifecycle state for a staff member in scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Access Staff", description = "get Access Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{staffId}/access")
     public ResponseEntity<ApiResponse<StaffAccountAccessResponse>> getAccess(
@@ -238,9 +228,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 accessService.getAccess(staffId), "Staff account access retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Staff Account Status",
-            description = "activates, suspends or disables a staff login account within the caller's scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Account Status Staff", description = "update Account Status Staff. Service authorization checks include USER_DISABLE, USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{staffId}/access/status")
     public ResponseEntity<ApiResponse<StaffAccountAccessResponse>> updateAccountStatus(
@@ -250,9 +238,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 accessService.updateAccountStatus(staffId, request), "Staff account status updated", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "unlock Staff Account",
-            description = "clears the failed-login lockout for a staff account in scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "unlock Staff", description = "unlock Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{staffId}/access/unlock")
     public ResponseEntity<ApiResponse<StaffAccountAccessResponse>> unlock(
@@ -261,9 +247,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 accessService.unlock(staffId), "Staff account unlocked", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "send Staff Password Reset",
-            description = "dispatches a password-reset email to a staff account in scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "send Password Reset Staff", description = "send Password Reset Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{staffId}/access/password-reset")
     public ResponseEntity<ApiResponse<Void>> sendPasswordReset(
@@ -272,9 +256,7 @@ public class StaffController {
         accessService.sendPasswordReset(staffId);
         return ResponseEntity.ok(ApiResponse.success(null, "Password reset email sent", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "revoke Staff Sessions",
-            description = "revokes every active session for a staff account in scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "revoke Sessions Staff", description = "revoke Sessions Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{staffId}/access/revoke-sessions")
     public ResponseEntity<ApiResponse<StaffAccountAccessResponse>> revokeSessions(
@@ -285,9 +267,7 @@ public class StaffController {
     }
 
     // --------------------------------------------------------------------- roles ----
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Staff Role Options",
-            description = "lists the assignable non-privileged staff roles.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Role Options Staff", description = "list Role Options Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/roles/options")
     public ResponseEntity<ApiResponse<List<StaffRoleOption>>> listRoleOptions(
@@ -295,9 +275,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 roleChangeService.listRoleOptions(), "Staff role options retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "change Staff Role",
-            description = "re-provisions the staff role within the caller's scope. Privileged roles are rejected.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "change Role Staff", description = "change Role Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{staffId}/role")
     public ResponseEntity<ApiResponse<List<StaffRoleOption>>> changeRole(
@@ -309,9 +287,7 @@ public class StaffController {
     }
 
     // -------------------------------------------------------------------- shifts ----
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Shift Definitions",
-            description = "lists shift definitions for a branch in the caller's scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Definitions Staff", description = "list Definitions Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/shifts/definitions")
     public ResponseEntity<ApiResponse<List<ShiftDefinitionResponse>>> listDefinitions(
@@ -320,9 +296,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 shiftService.listDefinitions(branchId), "Shift definitions retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Shift Definition",
-            description = "creates a shift definition for a branch in the caller's scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Definition Staff", description = "create Definition Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/shifts/definitions")
     public ResponseEntity<ApiResponse<ShiftDefinitionResponse>> createDefinition(
@@ -332,9 +306,7 @@ public class StaffController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 shiftService.createDefinition(branchId, request), "Shift definition created", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Shift Definition",
-            description = "updates a shift definition in the caller's branch scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Definition Staff", description = "update Definition Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/shifts/definitions/{definitionId}")
     public ResponseEntity<ApiResponse<ShiftDefinitionResponse>> updateDefinition(
@@ -344,9 +316,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 shiftService.updateDefinition(definitionId, request), "Shift definition updated", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "deactivate Shift Definition",
-            description = "deactivates a shift definition in the caller's branch scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "deactivate Definition Staff", description = "deactivate Definition Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/shifts/definitions/{definitionId}/deactivate")
     public ResponseEntity<ApiResponse<ShiftDefinitionResponse>> deactivateDefinition(
@@ -355,9 +325,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 shiftService.deactivateDefinition(definitionId), "Shift definition deactivated", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "assign Staff Shift",
-            description = "assigns a staff member to a shift for a branch in the caller's scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "assign Shift Staff", description = "assign Shift Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/shifts/assignments")
     public ResponseEntity<ApiResponse<StaffShiftResponse>> assignShift(
@@ -367,9 +335,7 @@ public class StaffController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 shiftService.assign(branchId, request), "Staff shift assigned", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Staff Shift",
-            description = "updates a staff shift assignment in the caller's branch scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Shift Staff", description = "update Shift Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/shifts/assignments/{shiftId}")
     public ResponseEntity<ApiResponse<StaffShiftResponse>> updateShift(
@@ -379,9 +345,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 shiftService.update(shiftId, request), "Staff shift updated", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "cancel Staff Shift",
-            description = "cancels a staff shift assignment in the caller's branch scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "cancel Shift Staff", description = "cancel Shift Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/shifts/assignments/{shiftId}/cancel")
     public ResponseEntity<ApiResponse<StaffShiftResponse>> cancelShift(
@@ -390,9 +354,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 shiftService.cancel(shiftId), "Staff shift cancelled", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "Staff Week Schedule",
-            description = "returns the weekly shift schedule for a branch in the caller's scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "week Schedule Staff", description = "week Schedule Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/shifts/week-schedule")
     public ResponseEntity<ApiResponse<StaffWeekScheduleResponse>> weekSchedule(
@@ -404,9 +366,7 @@ public class StaffController {
     }
 
     // ----------------------------------------------------------------- checklist ----
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Staff Onboarding Checklist",
-            description = "returns the onboarding checklist for a staff member in scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Checklist Staff", description = "get Checklist Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{staffId}/checklist")
     public ResponseEntity<ApiResponse<StaffChecklistResponse>> getChecklist(
@@ -415,9 +375,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 checklistService.get(staffId), "Staff checklist retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Staff Onboarding Checklist",
-            description = "updates manual checklist checkpoints for a staff member in scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Checklist Staff", description = "update Checklist Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{staffId}/checklist")
     public ResponseEntity<ApiResponse<StaffChecklistResponse>> updateChecklist(
@@ -427,9 +385,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 checklistService.update(staffId, request), "Staff checklist updated", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "Staff Onboarding Summary",
-            description = "returns the derived onboarding progress summary for a staff member in scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "onboarding Summary Staff", description = "onboarding Summary Staff. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{staffId}/onboarding-summary")
     public ResponseEntity<ApiResponse<StaffProfileResponse.OnboardingSummary>> onboardingSummary(
@@ -440,9 +396,7 @@ public class StaffController {
     }
 
     // ----------------------------------------------------------------- documents ----
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "upload Staff Document metadata",
-            description = "registers staff document metadata for an uploaded document in scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "upload Document Staff", description = "upload Document Staff. Service authorization checks include DOCUMENT_UPLOAD, USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/documents")
     public ResponseEntity<ApiResponse<StaffDocumentResponse>> uploadDocument(
@@ -451,9 +405,7 @@ public class StaffController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 documentService.upload(request), "Staff document registered", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Staff Documents",
-            description = "lists staff document metadata for a staff member in scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Documents Staff", description = "list Documents Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/documents")
     public ResponseEntity<ApiResponse<List<StaffDocumentResponse>>> listDocuments(
@@ -462,9 +414,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 documentService.list(staffId), "Staff documents retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "verify Staff Document",
-            description = "records the verification decision for staff document metadata in scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "verify Document Staff", description = "verify Document Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/documents/{metadataId}/verify")
     public ResponseEntity<ApiResponse<StaffDocumentResponse>> verifyDocument(
@@ -474,9 +424,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 documentService.verify(metadataId, request), "Staff document verified", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "delete Staff Document metadata",
-            description = "removes staff document metadata in the caller's branch scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "delete Document Staff", description = "delete Document Staff. Service authorization checks include DOCUMENT_DELETE, USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/documents/{metadataId}")
     public ResponseEntity<ApiResponse<Void>> deleteDocument(
@@ -487,27 +435,30 @@ public class StaffController {
     }
 
     // --------------------------------------------------------------------- audit ----
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "Staff Audit History",
-            description = "returns the paginated staff audit history visible to the caller (STAFF_AUDIT_VIEW).")
+    @io.swagger.v3.oas.annotations.Operation(summary = "audit History Staff", description = "audit History Staff. Service authorization checks include STAFF_AUDIT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/audit")
     public ResponseEntity<ApiResponse<PageResponse<AuditLogResponse>>> auditHistory(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String module,
+            @RequestParam(required = false) String action,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                auditHistoryService.history(page, size), "Staff audit history retrieved", requestId));
+                auditHistoryService.history(page, size, branchId, from, to, module, action),
+                "Staff audit history retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "recent Staff Audit events",
-            description = "returns the most recent staff audit events visible to the caller.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "recent Audit Staff", description = "recent Audit Staff. Service authorization checks include STAFF_AUDIT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/audit/recent")
     public ResponseEntity<ApiResponse<List<AuditLogResponse>>> recentAudit(
             @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(required = false) UUID branchId,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                auditHistoryService.recent(limit), "Recent staff activity retrieved", requestId));
+                auditHistoryService.recent(limit, branchId), "Recent staff activity retrieved", requestId));
     }
 }

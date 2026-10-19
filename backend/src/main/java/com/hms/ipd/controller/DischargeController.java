@@ -24,7 +24,6 @@ public class DischargeController {
     public DischargeController(DischargeService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "finalize Discharge", description = "finalize Discharge. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{dischargeId}/finalize")

@@ -32,7 +32,6 @@ public class SampleTypeController {
     public SampleTypeController(SampleTypeService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Sample Type", description = "list Sample Type. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -44,7 +43,6 @@ public class SampleTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Sample types retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Sample Type", description = "get Sample Type. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -54,7 +52,6 @@ public class SampleTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Sample type retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Sample Type", description = "create Sample Type. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -64,7 +61,6 @@ public class SampleTypeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Sample type created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Sample Type", description = "update Sample Type. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
@@ -75,7 +71,6 @@ public class SampleTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Sample type updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "delete Sample Type", description = "delete Sample Type. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")

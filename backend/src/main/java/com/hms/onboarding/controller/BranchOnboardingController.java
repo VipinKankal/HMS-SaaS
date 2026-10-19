@@ -28,7 +28,7 @@ import com.hms.onboarding.service.BranchOnboardingService;
  * FLOW-03 Hospital Owner branch onboarding endpoints. All endpoints require
  * the HOSPITAL_OWNER role and are scoped to the caller's organization.
  */
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Owner Branch Onboarding")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "onboarding")
 @RestController
 @RequestMapping("/api/v1/owner/onboarding")
 public class BranchOnboardingController {
@@ -38,12 +38,7 @@ public class BranchOnboardingController {
     public BranchOnboardingController(BranchOnboardingService service) {
         this.service = service;
     }
-
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "Create branch onboarding",
-            description = "Atomically creates a new branch, pending subscription, and saves the immutable "
-                    + "admin invitation email. Requires HOSPITAL_OWNER role. If the organization already has "
-                    + "an active paid subscription, the branch is activated immediately without payment.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Branch Onboarding", description = "create Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> create(
@@ -52,10 +47,7 @@ public class BranchOnboardingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Branch onboarding created", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "List branch onboardings",
-            description = "Lists all branch onboardings for the caller's organization. Requires HOSPITAL_OWNER role.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Branch Onboarding", description = "list Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<List<BranchOnboardingResponse>>> list(
@@ -64,10 +56,7 @@ public class BranchOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status), "Branch onboardings retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "Get branch onboarding",
-            description = "Returns a single onboarding record including the immutable admin email. Requires HOSPITAL_OWNER role.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Branch Onboarding", description = "get Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> get(
@@ -76,12 +65,7 @@ public class BranchOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Branch onboarding retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "Initiate subscription payment",
-            description = "Creates an invoice and pending payment for the onboarding. "
-                    + "Payment verification occurs server-side through the trusted webhook. "
-                    + "Requires HOSPITAL_OWNER role.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "initiate Payment Branch Onboarding", description = "initiate Payment Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/{id}/payment")
     public ResponseEntity<ApiResponse<BranchOnboardingPaymentResponse>> initiatePayment(
@@ -90,12 +74,7 @@ public class BranchOnboardingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.initiatePayment(id), "Payment initiated", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "Send admin invitation",
-            description = "Sends the hospital administrator invitation to the SAVED immutable email "
-                    + "from the onboarding record. The recipient is derived server-side and cannot be "
-                    + "supplied by the client. Requires HOSPITAL_OWNER role and verified payment.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "send Invitation Branch Onboarding", description = "send Invitation Branch Onboarding. Service authorization checks include HOSPITAL_OWNER, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/invitation")
     public ResponseEntity<ApiResponse<BranchOnboardingInvitationStatusResponse>> sendInvitation(
@@ -104,11 +83,7 @@ public class BranchOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.sendInvitation(id), "Invitation sent", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "Get invitation status",
-            description = "Returns the invitation lock status and the immutable saved admin email. "
-                    + "Requires HOSPITAL_OWNER role.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Invitation Status Branch Onboarding", description = "get Invitation Status Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}/invitation")
     public ResponseEntity<ApiResponse<BranchOnboardingInvitationStatusResponse>> getInvitationStatus(
@@ -117,11 +92,7 @@ public class BranchOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getInvitationStatus(id), "Invitation status retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(
-            summary = "Cancel branch onboarding",
-            description = "Cancels a non-terminal onboarding, deactivating the branch and pending subscription. "
-                    + "Requires HOSPITAL_OWNER role.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "cancel Branch Onboarding", description = "cancel Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/cancel")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> cancel(

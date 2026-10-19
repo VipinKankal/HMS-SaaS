@@ -35,7 +35,6 @@ public class RadiologyOrderController {
         this.service = service;
         this.studyService = studyService;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Radiology Order", description = "list Radiology Order. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -50,7 +49,6 @@ public class RadiologyOrderController {
                 service.list(patientId, procedureId, status, page, size),
                 "Radiology orders retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Radiology Order", description = "get Radiology Order. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -60,7 +58,6 @@ public class RadiologyOrderController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Radiology order retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Radiology Order", description = "create Radiology Order. Service authorization checks include RADIOLOGY_ORDER_CREATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -70,7 +67,6 @@ public class RadiologyOrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Radiology order created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "schedule Radiology Order", description = "schedule Radiology Order. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{orderId}/schedule")

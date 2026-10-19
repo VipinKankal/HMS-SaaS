@@ -31,7 +31,6 @@ public class BreakGlassController {
         this.service = service;
         this.authorization = authorization;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "grant Break Glass", description = "grant Break Glass. Service authorization checks include BREAK_GLASS_REQUEST. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping
@@ -41,7 +40,6 @@ public class BreakGlassController {
         return ApiResponse.success(service.grant(authorization.currentUserId(), request),
                 "Break-glass access granted", requestId);
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "active Break Glass", description = "active Break Glass. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/active")
@@ -50,7 +48,6 @@ public class BreakGlassController {
         return ApiResponse.success(service.activeGrants(authorization.currentUserId()),
                 "Active break-glass grants", requestId);
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "revoke Break Glass", description = "revoke Break Glass. Service authorization checks include BREAK_GLASS_REQUEST. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")

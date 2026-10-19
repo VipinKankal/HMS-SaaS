@@ -34,7 +34,6 @@ public class LabTestMasterController {
     public LabTestMasterController(LabTestMasterService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Lab Test Master", description = "list Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -46,7 +45,6 @@ public class LabTestMasterController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Lab test masters retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Lab Test Master", description = "get Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -56,7 +54,6 @@ public class LabTestMasterController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Lab test master retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Lab Test Master", description = "create Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -66,7 +63,6 @@ public class LabTestMasterController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Lab test master created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Lab Test Master", description = "update Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
@@ -77,7 +73,6 @@ public class LabTestMasterController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Lab test master updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Status Lab Test Master", description = "update Status Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")
@@ -88,7 +83,6 @@ public class LabTestMasterController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.setStatus(id, request.status()), "Lab test master status updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "delete Lab Test Master", description = "delete Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")

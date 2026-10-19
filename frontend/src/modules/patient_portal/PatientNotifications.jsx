@@ -1,1 +1,0 @@
-export default function PatientNotifications() { return <div className="p-4">Patient Notifications</div>; }

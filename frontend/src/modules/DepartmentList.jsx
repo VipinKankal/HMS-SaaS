@@ -1,1 +1,0 @@
-export default function DepartmentList() { return <div className="p-4">Department List</div>; }

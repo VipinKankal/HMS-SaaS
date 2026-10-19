@@ -29,7 +29,6 @@ public class PlanFeatureController {
     public PlanFeatureController(PlanFeatureService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Plan Feature", description = "list Plan Feature. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -39,7 +38,6 @@ public class PlanFeatureController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(planId), "Plan features retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "replace Plan Feature", description = "replace Plan Feature. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping

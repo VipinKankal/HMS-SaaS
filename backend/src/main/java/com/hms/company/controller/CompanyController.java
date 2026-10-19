@@ -34,8 +34,7 @@ public class CompanyController {
     public CompanyController(CompanyService service) {
         this.service = service;
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Company", description = "list Company. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Company", description = "list Company. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<CompanyResponse>>> list(
@@ -46,8 +45,7 @@ public class CompanyController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Companies retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "get current Company", description = "Returns the company bound to the authenticated principal (from the validated token).")
+    @io.swagger.v3.oas.annotations.Operation(summary = "current Company", description = "current Company. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/current")
     public ResponseEntity<ApiResponse<CompanyResponse>> current(
@@ -55,7 +53,6 @@ public class CompanyController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.current(), "Current company retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Company", description = "get Company. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -65,7 +62,6 @@ public class CompanyController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Company retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Company", description = "create Company. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -75,7 +71,6 @@ public class CompanyController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Company created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Company", description = "update Company. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
@@ -86,7 +81,6 @@ public class CompanyController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Company updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "change Status Company", description = "change Status Company. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")

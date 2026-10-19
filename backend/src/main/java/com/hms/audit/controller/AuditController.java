@@ -13,7 +13,6 @@ import com.hms.common.web.RequestIdFilter;
 public class AuditController {
     private final AuditQueryService service;
     public AuditController(AuditQueryService service) { this.service = service; }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Audit", description = "list Audit. Service authorization checks include AUDIT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping

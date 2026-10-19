@@ -15,8 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
-
-@Tag(name = "07 Receptionist - Admission Requests")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "receptionist")
 @RestController
 @RequestMapping("/api/v1/admission-requests")
 public class AdmissionRequestController {
@@ -26,8 +25,8 @@ public class AdmissionRequestController {
     public AdmissionRequestController(AdmissionRequestService service) {
         this.service = service;
     }
-
-    @Operation(summary = "List admission requests", description = "Paginated list of admission requests for the authenticated branch")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Admission Request", description = "list Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<AdmissionRequestResponse>>> list(
             @RequestParam(required = false) String status,
@@ -37,8 +36,8 @@ public class AdmissionRequestController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Admission requests retrieved", requestId));
     }
-
-    @Operation(summary = "Get admission request", description = "Get a single admission request by ID")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Admission Request", description = "get Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<AdmissionRequestResponse>> get(
             @PathVariable UUID id,
@@ -46,8 +45,8 @@ public class AdmissionRequestController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Admission request retrieved", requestId));
     }
-
-    @Operation(summary = "Create admission request", description = "Step 1-5: Create a new admission request (draft)")
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Admission Request", description = "create Admission Request. Service authorization checks include RECEP_ADMISSION_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<AdmissionRequestResponse>> create(
             @Valid @RequestBody AdmissionRequestCreateRequest request,
@@ -55,8 +54,8 @@ public class AdmissionRequestController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Admission request created", requestId));
     }
-
-    @Operation(summary = "Update admission request", description = "Update a draft admission request")
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Admission Request", description = "update Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<AdmissionRequestResponse>> update(
             @PathVariable UUID id,
@@ -65,8 +64,8 @@ public class AdmissionRequestController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Admission request updated", requestId));
     }
-
-    @Operation(summary = "Submit admission request for approval", description = "Transition from DRAFT to PENDING_APPROVAL")
+    @io.swagger.v3.oas.annotations.Operation(summary = "submit Admission Request", description = "submit Admission Request. Service authorization checks include RECEP_ADMISSION_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/submit")
     public ResponseEntity<ApiResponse<AdmissionRequestResponse>> submit(
             @PathVariable UUID id,
@@ -74,34 +73,38 @@ public class AdmissionRequestController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.submitForApproval(id), "Admission request submitted", requestId));
     }
-
+    @io.swagger.v3.oas.annotations.Operation(summary = "approve Admission Request", description = "approve Admission Request. Service authorization checks include IPD_ADMISSION_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/approve")
     public ResponseEntity<ApiResponse<AdmissionRequestResponse>> approve(@PathVariable UUID id,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.approve(id), "Admission request approved", requestId));
     }
-
+    @io.swagger.v3.oas.annotations.Operation(summary = "reject Admission Request", description = "reject Admission Request. Service authorization checks include IPD_ADMISSION_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/reject")
     public ResponseEntity<ApiResponse<AdmissionRequestResponse>> reject(@PathVariable UUID id,
             @RequestBody(required = false) String reason,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.reject(id, reason), "Admission request rejected", requestId));
     }
-
+    @io.swagger.v3.oas.annotations.Operation(summary = "finalize Admission Admission Request", description = "finalize Admission Admission Request. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/finalize")
     public ResponseEntity<ApiResponse<AdmissionRequestResponse>> finalizeAdmission(@PathVariable UUID id,
             @RequestHeader(name = "Idempotency-Key") String idempotencyKey,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.finalizeAdmissionIdempotent(id, idempotencyKey), "Admission finalized", requestId));
     }
-
+    @io.swagger.v3.oas.annotations.Operation(summary = "admission Slip Admission Request", description = "admission Slip Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}/admission-slip")
     public ResponseEntity<ApiResponse<com.hms.receptionist.dto.response.AdmissionSlipResponse>> admissionSlip(@PathVariable UUID id,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.admissionSlip(id), "Admission slip retrieved", requestId));
     }
-
-    @Operation(summary = "Cancel admission request", description = "Cancel a pending or draft admission request")
+    @io.swagger.v3.oas.annotations.Operation(summary = "cancel Admission Request", description = "cancel Admission Request. Service authorization checks include RECEP_ADMISSION_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/cancel")
     public ResponseEntity<ApiResponse<AdmissionRequestResponse>> cancel(
             @PathVariable UUID id,

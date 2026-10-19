@@ -21,10 +21,12 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.hms.audit.service.AuditService;
+import com.hms.auth.service.TenantHostResolver;
 import com.hms.branch.entity.Branch;
 import com.hms.branch.repository.BranchRepository;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
@@ -88,6 +90,7 @@ public class HospitalOwnerInvitationService {
     private final Duration tokenLifetime;
     private final String inviteUrlTemplate;
     private final String hospitalLoginUrlTemplate;
+    private final TenantHostResolver tenantHostResolver;
 
     @Autowired
     public HospitalOwnerInvitationService(HospitalOwnerInvitationRepository repository,
@@ -102,14 +105,16 @@ public class HospitalOwnerInvitationService {
                                           TenantRoleProvisioner roleProvisioner,
                                           @Value("${hms.invitation.token-ttl-hours:72}") long tokenTtlHours,
                                           @Value("${hms.invitation.accept-url-template:"
-                                                  + "https://app.hms-saas.local/accept-invitation?token=__TOKEN__}")
+                                                  + "https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__}")
                                           String inviteUrlTemplate,
-                                          @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate) {
+                                          @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate,
+                                          TenantHostResolver tenantHostResolver) {
         if (tokenTtlHours < 1 || tokenTtlHours > 720) {
             throw new IllegalArgumentException("Invitation token TTL must be 1 to 720 hours");
         }
-        if (inviteUrlTemplate == null || !inviteUrlTemplate.contains(TOKEN_PLACEHOLDER)) {
-            throw new IllegalArgumentException("Invitation URL template must contain " + TOKEN_PLACEHOLDER);
+        if (inviteUrlTemplate == null || !inviteUrlTemplate.contains(TOKEN_PLACEHOLDER)
+                || !inviteUrlTemplate.contains("{slug}")) {
+            throw new IllegalArgumentException("Invitation URL template must contain {slug} and " + TOKEN_PLACEHOLDER);
         }
         this.repository = repository;
         this.organizationRepository = organizationRepository;
@@ -124,6 +129,7 @@ public class HospitalOwnerInvitationService {
         this.tokenLifetime = Duration.ofHours(tokenTtlHours);
         this.inviteUrlTemplate = inviteUrlTemplate;
         this.hospitalLoginUrlTemplate = hospitalLoginUrlTemplate;
+        this.tenantHostResolver = tenantHostResolver;
     }
 
     /** Compatibility constructor for focused service tests and non-Spring callers. */
@@ -141,7 +147,7 @@ public class HospitalOwnerInvitationService {
                                           String inviteUrlTemplate) {
         this(repository, organizationRepository, branchRepository, userRepository, access, authorization,
                 notificationPublisher, auditService, userService, roleProvisioner, tokenTtlHours,
-                inviteUrlTemplate, "http://{slug}.vishukankal.com/login");
+                inviteUrlTemplate, "http://{slug}.vishukankal.com/login", null);
     }
 
     @Transactional
@@ -332,11 +338,16 @@ public class HospitalOwnerInvitationService {
      */
     @Transactional
     public InvitationValidateResponse validate(String rawToken) {
+        return validate(rawToken, null);
+    }
+
+    public InvitationValidateResponse validate(String rawToken, String requestHost) {
         if (rawToken == null || rawToken.isBlank()) {
             throw new BusinessValidationException("INVITATION_TOKEN_REQUIRED", "An invitation token is required");
         }
         HospitalOwnerInvitation invitation = repository.findByTokenHash(hash(rawToken))
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Invitation not found"));
+        requireInvitationTenant(requestHost, invitation.getOrganizationId());
         Instant now = Instant.now();
         if (HospitalOwnerInvitation.STATUS_PENDING.equals(invitation.getStatus())
                 && !invitation.getExpiresAt().isAfter(now)) {
@@ -369,9 +380,15 @@ public class HospitalOwnerInvitationService {
      */
     @Transactional
     public InvitationAcceptResponse accept(InvitationAcceptRequest request) {
+        return accept(request, null);
+    }
+
+    @Transactional
+    public InvitationAcceptResponse accept(InvitationAcceptRequest request, String requestHost) {
         String normalizedEmail = UserService.normalizeEmail(request.email());
         HospitalOwnerInvitation invitation = repository.findByTokenHashForUpdate(hash(request.token()))
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Invitation not found"));
+        requireInvitationTenant(requestHost, invitation.getOrganizationId());
         Instant now = Instant.now();
         if (!HospitalOwnerInvitation.STATUS_PENDING.equals(invitation.getStatus())) {
             throw new BusinessValidationException("INVITATION_NOT_PENDING",
@@ -474,6 +491,21 @@ public class HospitalOwnerInvitationService {
     private String loginUrlFor(Organization organization) {
         return organization == null || organization.getSlug() == null || organization.getSlug().isBlank()
                 ? null : hospitalLoginUrlTemplate.replace("{slug}", organization.getSlug());
+    }
+
+    /**
+     * A bearer link is valid only from its organization host. Non-tenant hosts remain supported
+     * for platform/API workflows; a tenant hostname must resolve to the invitation's organization.
+     */
+    private void requireInvitationTenant(String requestHost, UUID invitationOrganizationId) {
+        if (tenantHostResolver == null || !tenantHostResolver.isTenantHost(requestHost)) {
+            return;
+        }
+        UUID hostOrganizationId = tenantHostResolver.requireKnownOrganizationForLogin(requestHost);
+        if (!invitationOrganizationId.equals(hostOrganizationId)) {
+            throw new UnauthorizedException("INVITATION_TENANT_MISMATCH",
+                    "This invitation does not belong to this hospital URL");
+        }
     }
 
     private String inviteUrlFor(Organization organization, String rawToken) {

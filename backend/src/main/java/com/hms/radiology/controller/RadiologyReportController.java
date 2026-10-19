@@ -27,7 +27,6 @@ public class RadiologyReportController {
     public RadiologyReportController(RadiologyReportService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Radiology Report", description = "update Radiology Report. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping
@@ -38,7 +37,6 @@ public class RadiologyReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(reportId, request), "Radiology report updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "finalize Radiology Report", description = "finalize Radiology Report. Service authorization checks include RADIOLOGY_REPORT_FINALIZE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/finalize")
@@ -48,7 +46,6 @@ public class RadiologyReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.finalize(reportId), "Radiology report finalized", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "amend Radiology Report", description = "amend Radiology Report. Service authorization checks include RADIOLOGY_REPORT_AMEND. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/amend")

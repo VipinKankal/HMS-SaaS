@@ -36,7 +36,6 @@ public class PatientPortalController {
         this.authService = authService;
         this.portalService = portalService;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "login Patient Portal", description = "login Patient Portal.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/auth/login")
@@ -46,7 +45,6 @@ public class PatientPortalController {
         return ResponseEntity.status(HttpStatus.OK).body(ApiResponse.success(
                 authService.login(request), "Portal login successful", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "logout Patient Portal", description = "logout Patient Portal. Uses an opaque patient portal session token, not a staff JWT.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/auth/logout")
@@ -56,7 +54,6 @@ public class PatientPortalController {
         authService.logout(authorization);
         return ResponseEntity.ok(ApiResponse.success(null, "Portal logout successful", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "profile Patient Portal", description = "profile Patient Portal. Uses an opaque patient portal session token, not a staff JWT.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/me")
@@ -66,7 +63,6 @@ public class PatientPortalController {
         PortalSession session = authService.requireSession(authorization);
         return ResponseEntity.ok(ApiResponse.success(portalService.profile(session), "Profile retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "appointments Patient Portal", description = "appointments Patient Portal. Uses an opaque patient portal session token, not a staff JWT.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/appointments")
@@ -79,7 +75,6 @@ public class PatientPortalController {
         return ResponseEntity.ok(ApiResponse.success(
                 portalService.appointments(session, page, size), "Appointments retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "visits Patient Portal", description = "visits Patient Portal. Uses an opaque patient portal session token, not a staff JWT.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/visits")
@@ -92,7 +87,6 @@ public class PatientPortalController {
         return ResponseEntity.ok(ApiResponse.success(
                 portalService.visits(session, page, size), "Visits retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "prescriptions Patient Portal", description = "prescriptions Patient Portal. Uses an opaque patient portal session token, not a staff JWT.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/prescriptions")
@@ -103,7 +97,6 @@ public class PatientPortalController {
         return ResponseEntity.ok(ApiResponse.success(
                 portalService.prescriptions(session), "Prescriptions retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "lab Orders Patient Portal", description = "lab Orders Patient Portal. Uses an opaque patient portal session token, not a staff JWT.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/lab-orders")
@@ -116,7 +109,6 @@ public class PatientPortalController {
         return ResponseEntity.ok(ApiResponse.success(
                 portalService.labOrders(session, page, size), "Lab orders retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "bills Patient Portal", description = "bills Patient Portal. Uses an opaque patient portal session token, not a staff JWT.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/bills")
@@ -129,7 +121,6 @@ public class PatientPortalController {
         return ResponseEntity.ok(ApiResponse.success(
                 portalService.bills(session, page, size), "Bills retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "documents Patient Portal", description = "documents Patient Portal. Uses an opaque patient portal session token, not a staff JWT.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/documents")

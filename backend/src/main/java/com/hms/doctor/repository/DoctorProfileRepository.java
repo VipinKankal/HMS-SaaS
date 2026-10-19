@@ -18,4 +18,13 @@ public interface DoctorProfileRepository extends JpaRepository<DoctorProfile, UU
 Page<DoctorProfile> findByStatus(String status, Pageable pageable);
 
     Page<DoctorProfile> findBySpecialization(String specialization, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select d from DoctorProfile d, User u
+            where d.userId = u.id and u.organizationId = :org
+              and (:status is null or d.status = :status)
+            order by u.lastName, u.firstName
+            """)
+    java.util.List<DoctorProfile> findByOrganization(@org.springframework.data.repository.query.Param("org") UUID organization,
+            @org.springframework.data.repository.query.Param("status") String status);
 }

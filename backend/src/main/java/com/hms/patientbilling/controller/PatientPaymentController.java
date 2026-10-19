@@ -41,7 +41,6 @@ public class PatientPaymentController {
         this.transactionService = transactionService;
         this.idempotency = idempotency;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Patient Payment", description = "list Patient Payment. Service authorization checks include PATIENT_PAYMENT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/patient-payments")
@@ -54,7 +53,6 @@ public class PatientPaymentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(patientId, status, page, size), "Patient payments retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Patient Payment", description = "create Patient Payment. Service authorization checks include PATIENT_PAYMENT_CREATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/patient-bills/{billId}/payments")
@@ -69,7 +67,6 @@ public class PatientPaymentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 response, "Patient payment recorded", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Patient Payment", description = "get Patient Payment. Service authorization checks include PATIENT_PAYMENT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/patient-payments/{paymentId}")
@@ -79,7 +76,6 @@ public class PatientPaymentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(paymentId), "Patient payment retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Transaction Patient Payment", description = "create Transaction Patient Payment. Service authorization checks include PATIENT_PAYMENT_CREATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/patient-payments/{paymentId}/transactions")
@@ -90,7 +86,6 @@ public class PatientPaymentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 transactionService.create(paymentId, request), "Payment transaction recorded", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Transactions Patient Payment", description = "list Transactions Patient Payment. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/patient-payments/{paymentId}/transactions")

@@ -1,1 +1,0 @@
-export default function PatientDashboard() { return <div className="p-4">Patient Dashboard</div>; }

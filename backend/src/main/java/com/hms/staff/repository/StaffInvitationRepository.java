@@ -37,6 +37,10 @@ public interface StaffInvitationRepository extends JpaRepository<StaffInvitation
 
     long countByBranchIdInAndStatus(Collection<UUID> branchIds, String status);
 
+    long countByBranchIdInAndStatusInAndExpiresAtBefore(Collection<UUID> branchIds,
+                                                        Collection<String> statuses,
+                                                        Instant cutoff);
+
     long countByBranchIdAndStatus(UUID branchId, String status);
 
     List<StaffInvitation> findByStatusAndExpiresAtBefore(String status, Instant cutoff);

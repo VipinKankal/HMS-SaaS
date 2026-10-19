@@ -133,6 +133,24 @@ public class OrganizationService {
         return OrganizationMapper.toResponse(saved);
     }
 
+    /**
+     * Hard deletion is deliberately delegated to database referential integrity. A hospital with
+     * any retained operational data (owners, invitations, branches, subscriptions, etc.) cannot
+     * be removed; callers must not use this endpoint as a way to bypass tenant history.
+     */
+    @Transactional
+    public void delete(UUID id, String confirmedOrganizationName) {
+        access.requireSuperAdministrator();
+        access.permission("ORGANIZATION_DELETE");
+        Organization entity = require(id);
+        if (!entity.getName().equals(confirmedOrganizationName)) {
+            throw new BusinessValidationException("ORGANIZATION_DELETE_CONFIRMATION_MISMATCH",
+                    "Type the selected hospital name exactly to confirm permanent deletion");
+        }
+        repository.delete(entity);
+        repository.flush();
+    }
+
     private static String normalizeStatus(String raw) {
         String status = raw == null ? null : raw.trim().toUpperCase(java.util.Locale.ROOT);
         if (!STATUS_ACTIVE.equals(status) && !STATUS_INACTIVE.equals(status)) {

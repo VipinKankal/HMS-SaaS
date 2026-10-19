@@ -11,6 +11,9 @@ export default defineConfig(({ mode }) => {
       // lvh.me resolves every subdomain to 127.0.0.1. Keep this allow-list narrow so
       // the development server does not accept arbitrary Host headers.
       allowedHosts: ['admin.lvh.me', '.lvh.me'],
+      // lvh.me resolves development tenant hosts to IPv4 loopback. Binding explicitly
+      // prevents Vite from selecting IPv6-only ::1, which is unreachable at those hosts.
+      host: '127.0.0.1',
       port: 5173,
       strictPort: true,
       proxy: {

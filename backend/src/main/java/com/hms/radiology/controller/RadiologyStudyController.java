@@ -34,7 +34,6 @@ public class RadiologyStudyController {
         this.service = service;
         this.reportService = reportService;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Radiology Study", description = "list Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -47,7 +46,6 @@ public class RadiologyStudyController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(orderId, status, page, size), "Radiology studies retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Radiology Study", description = "get Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{studyId}")
@@ -57,7 +55,6 @@ public class RadiologyStudyController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(studyId), "Radiology study retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "start Radiology Study", description = "start Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{studyId}/start")
@@ -67,7 +64,6 @@ public class RadiologyStudyController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.start(studyId), "Radiology study started", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "complete Radiology Study", description = "complete Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{studyId}/complete")
@@ -77,7 +73,6 @@ public class RadiologyStudyController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.complete(studyId), "Radiology study completed", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Report Radiology Study", description = "get Report Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{studyId}/report")
@@ -87,7 +82,6 @@ public class RadiologyStudyController {
         return ResponseEntity.ok(ApiResponse.success(
                 reportService.getByStudy(studyId), "Radiology report retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Report Radiology Study", description = "create Report Radiology Study. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/{studyId}/report")

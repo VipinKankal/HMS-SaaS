@@ -10,8 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
-
-@Tag(name = "07 Receptionist - Patient Profile")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "receptionist")
 @RestController
 @RequestMapping("/api/v1/receptionist/patient-profile")
 public class PatientProfileController {
@@ -21,8 +20,8 @@ public class PatientProfileController {
     public PatientProfileController(PatientProfileService service) {
         this.service = service;
     }
-
-    @Operation(summary = "Get patient profile", description = "Aggregated patient profile: info, visits, admissions, documents")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Profile Patient Profile", description = "get Profile Patient Profile. Service authorization checks include RECEP_PATIENT_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{patientId}")
     public ResponseEntity<ApiResponse<PatientProfileResponse>> getProfile(
             @PathVariable UUID patientId,

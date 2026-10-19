@@ -12,6 +12,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.hms.audit.service.AuditService;
@@ -48,10 +49,13 @@ class BedAssignmentServiceTest {
 
     private BedAssignmentService service;
 
+    private final UUID branchId = UUID.randomUUID();
+
     @BeforeEach
     void setUp() {
         service = new BedAssignmentService(repository, bedRepository, admissionRepository,
                 authorizationService, auditService);
+        lenient().when(authorizationService.requireBranchId()).thenReturn(branchId);
     }
 
     @Test
@@ -191,18 +195,20 @@ class BedAssignmentServiceTest {
                         .isEqualTo("ADMISSION_NOT_FOUND"));
     }
 
-    private static Admission admission(UUID id, String status) {
+    private Admission admission(UUID id, String status) {
         Admission admission = new Admission();
         admission.setId(id);
         admission.setPatientId(UUID.randomUUID());
         admission.setStatus(status);
+        admission.setBranchId(branchId);
         return admission;
     }
 
-    private static Bed bed(UUID id, String status) {
+    private Bed bed(UUID id, String status) {
         Bed bed = new Bed();
         bed.setId(id);
         bed.setStatus(status);
+        bed.setBranchId(branchId);
         return bed;
     }
 }

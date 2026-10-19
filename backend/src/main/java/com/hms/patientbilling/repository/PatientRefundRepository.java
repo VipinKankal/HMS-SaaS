@@ -32,4 +32,13 @@ public interface PatientRefundRepository extends JpaRepository<PatientRefund, UU
                                @Param("status") String status,
                                @Param("branchId") UUID branchId,
                                Pageable pageable);
+
+    @Query("""
+            select coalesce(sum(r.amount), 0) from PatientRefund r
+            join PatientPayment p on r.patientPaymentId = p.id
+            where p.patientBillId = :billId
+              and r.status in :statuses
+            """)
+    java.math.BigDecimal sumCommittedByBillId(@Param("billId") UUID billId,
+                                              @Param("statuses") java.util.Collection<String> statuses);
 }

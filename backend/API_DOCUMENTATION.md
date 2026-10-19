@@ -24,7 +24,7 @@ Configure the development database and signing keys as described in the project 
 
 ## Coverage and verification
 
-The inventory below contains 518 method/path operations, including every alias of multi-path mappings. Regenerate annotations/inventory with `node tools/document-api.cjs`. Runtime coverage is verified by `mvn -Dtest=OpenApiDocumentationTest test`, comparing the OpenAPI document to Spring MVC's registered handlers with mocked business dependencies and the real security configuration. This test also exports JSON/YAML to `docs/`.
+The inventory below contains 622 method/path operations, including every alias of multi-path mappings. Regenerate annotations/inventory with `node tools/document-api.cjs`. Runtime coverage is verified by `mvn -Dtest=OpenApiDocumentationTest test`, comparing the OpenAPI document to Spring MVC's registered handlers with mocked business dependencies and the real security configuration. This test also exports JSON/YAML to `docs/`.
 
 Reusable error schemas describe the shared exception/security envelope; listed error statuses are possible platform errors, not a guarantee every operation raises every status. Permission descriptions identify source-visible checks, including dependent access services; conditional checks, ownership, tenant boundaries and feature subscriptions remain enforced by services. Map-based responses intentionally retain flexible object schemas because their implementation has no fixed DTO contract. No authenticated business workflow is claimed as tested by the documentation suite. Full deployment startup and database-backed behavior require the configured PostgreSQL and external services.
 
@@ -72,6 +72,7 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Authentication | POST | `/api/v1/auth/reset-password` | Public | reset Password Auth. |
 | Authentication | GET | `/api/v1/auth/sessions` | Staff JWT | sessions Auth. Subject to service authorization, tenant scope and subscription feature checks. |
 | Authentication | DELETE | `/api/v1/auth/sessions/{sessionId}` | Staff JWT | revoke Session Auth. Subject to service authorization, tenant scope and subscription feature checks. |
+| Authentication | GET | `/api/v1/auth/tenant-context` | Staff JWT | tenant Context Auth. Subject to service authorization, tenant scope and subscription feature checks. |
 | Authentication | GET | `/api/v1/me` | Staff JWT | me Me. Subject to service authorization, tenant scope and subscription feature checks. |
 | Authentication | GET | `/api/v1/me/branches` | Staff JWT | branches Me. Subject to service authorization, tenant scope and subscription feature checks. |
 | Authentication | POST | `/api/v1/me/branches/{branchId}/select` | Staff JWT | select Branch Me. Subject to service authorization, tenant scope and subscription feature checks. |
@@ -133,11 +134,12 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 
 | Module | Method | Endpoint | Authentication | Description |
 |---|---|---|---|---|
-| Companies | GET | `/api/v1/companies` | Staff JWT | list Company. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Companies | GET | `/api/v1/companies` | Staff JWT | list Company. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | Companies | POST | `/api/v1/companies` | Staff JWT | create Company. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | Companies | GET | `/api/v1/companies/{id}` | Staff JWT | get Company. Subject to service authorization, tenant scope and subscription feature checks. |
 | Companies | PUT | `/api/v1/companies/{id}` | Staff JWT | update Company. Subject to service authorization, tenant scope and subscription feature checks. |
 | Companies | PATCH | `/api/v1/companies/{id}/status` | Staff JWT | change Status Company. Subject to service authorization, tenant scope and subscription feature checks. |
+| Companies | GET | `/api/v1/companies/current` | Staff JWT | current Company. Subject to service authorization, tenant scope and subscription feature checks. |
 
 ### DICOM & PACS
 
@@ -248,6 +250,17 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Inpatient Care | POST | `/api/v1/wards` | Staff JWT | create Ward. Subject to service authorization, tenant scope and subscription feature checks. |
 | Inpatient Care | GET | `/api/v1/wards/{id}` | Staff JWT | get Ward. Subject to service authorization, tenant scope and subscription feature checks. |
 | Inpatient Care | PUT | `/api/v1/wards/{id}` | Staff JWT | update Ward. Subject to service authorization, tenant scope and subscription feature checks. |
+
+### invitation
+
+| Module | Method | Endpoint | Authentication | Description |
+|---|---|---|---|---|
+| invitation | GET | `/api/v1/invitations` | Staff JWT | list Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks. |
+| invitation | POST | `/api/v1/invitations` | Staff JWT | create Hospital Owner Invitation. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| invitation | POST | `/api/v1/invitations/{id}/resend` | Staff JWT | resend Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks. |
+| invitation | POST | `/api/v1/invitations/{id}/revoke` | Staff JWT | revoke Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks. |
+| invitation | POST | `/api/v1/invitations/accept` | Staff JWT | accept Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks. |
+| invitation | GET | `/api/v1/invitations/validate` | Staff JWT | validate Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks. |
 
 ### Laboratory
 
@@ -394,6 +407,18 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Notifications | POST | `/api/v1/notifications/{id}/read` | Staff JWT | mark Read Notification. Subject to service authorization, tenant scope and subscription feature checks. |
 | Notifications | POST | `/api/v1/notifications/read-all` | Staff JWT | mark All Read Notification. Subject to service authorization, tenant scope and subscription feature checks. |
 
+### onboarding
+
+| Module | Method | Endpoint | Authentication | Description |
+|---|---|---|---|---|
+| onboarding | GET | `/api/v1/owner/onboarding` | Staff JWT | list Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
+| onboarding | POST | `/api/v1/owner/onboarding` | Staff JWT | create Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
+| onboarding | GET | `/api/v1/owner/onboarding/{id}` | Staff JWT | get Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
+| onboarding | POST | `/api/v1/owner/onboarding/{id}/cancel` | Staff JWT | cancel Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
+| onboarding | GET | `/api/v1/owner/onboarding/{id}/invitation` | Staff JWT | get Invitation Status Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
+| onboarding | POST | `/api/v1/owner/onboarding/{id}/invitation` | Staff JWT | send Invitation Branch Onboarding. Service authorization checks include HOSPITAL_OWNER, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| onboarding | POST | `/api/v1/owner/onboarding/{id}/payment` | Staff JWT | initiate Payment Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
+
 ### Organizations
 
 | Module | Method | Endpoint | Authentication | Description |
@@ -405,6 +430,7 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Organizations | PUT | `/api/v1/holidays/{id}` | Staff JWT | update Holiday. Service authorization checks include ORGANIZATION_UPDATE. Checks may depend on request data and tenant scope. |
 | Organizations | GET | `/api/v1/organizations` | Staff JWT | list Organization. Service authorization checks include ORGANIZATION_VIEW. Checks may depend on request data and tenant scope. |
 | Organizations | POST | `/api/v1/organizations` | Staff JWT | create Organization. Service authorization checks include ORGANIZATION_CREATE. Checks may depend on request data and tenant scope. |
+| Organizations | DELETE | `/api/v1/organizations/{id}` | Staff JWT | delete Organization. Service authorization checks include ORGANIZATION_DELETE, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | Organizations | GET | `/api/v1/organizations/{id}` | Staff JWT | get Organization. Service authorization checks include ORGANIZATION_VIEW. Checks may depend on request data and tenant scope. |
 | Organizations | PUT | `/api/v1/organizations/{id}` | Staff JWT | update Organization. Service authorization checks include ORGANIZATION_UPDATE. Checks may depend on request data and tenant scope. |
 | Organizations | PATCH | `/api/v1/organizations/{id}/status` | Staff JWT | change Status Organization. Service authorization checks include ORGANIZATION_UPDATE. Checks may depend on request data and tenant scope. |
@@ -433,6 +459,24 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Outpatient Care | POST | `/api/v1/visit-types` | Staff JWT | create Visit Type. Service authorization checks include VISIT_TYPE_MANAGE. Checks may depend on request data and tenant scope. |
 | Outpatient Care | GET | `/api/v1/visit-types/{id}` | Staff JWT | get Visit Type. Service authorization checks include OPD_VIEW. Checks may depend on request data and tenant scope. |
 | Outpatient Care | PUT | `/api/v1/visit-types/{id}` | Staff JWT | update Visit Type. Service authorization checks include VISIT_TYPE_MANAGE. Checks may depend on request data and tenant scope. |
+
+### owner
+
+| Module | Method | Endpoint | Authentication | Description |
+|---|---|---|---|---|
+| owner | GET | `/api/v1/owner/alerts` | Staff JWT | alerts Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | GET | `/api/v1/owner/dashboard` | Staff JWT | dashboard Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | GET | `/api/v1/owner/monitoring/doctors` | Staff JWT | doctors Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | GET | `/api/v1/owner/monitoring/opd-ipd` | Staff JWT | opd Ipd Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | GET | `/api/v1/owner/organization` | Staff JWT | organization Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | GET | `/api/v1/owner/pricing/catalog` | Staff JWT | catalog Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | GET | `/api/v1/owner/pricing/versions` | Staff JWT | versions Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | POST | `/api/v1/owner/pricing/versions` | Staff JWT | create Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | POST | `/api/v1/owner/pricing/versions/{versionId}/cancel` | Staff JWT | cancel Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | GET | `/api/v1/owner/pricing/versions/{versionId}/impact` | Staff JWT | impact Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | GET | `/api/v1/owner/reports` | Staff JWT | reports Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | GET | `/api/v1/owner/subscriptions` | Staff JWT | subscriptions Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+| owner | POST | `/api/v1/owner/subscriptions/{subscriptionId}/renew` | Staff JWT | renew Owner Subscription. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
 
 ### Patient Billing
 
@@ -513,6 +557,12 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Patients | GET | `/api/v1/patients/{patientId}/vitals` | Staff JWT | list Patient Vital. Subject to service authorization, tenant scope and subscription feature checks. |
 | Patients | POST | `/api/v1/patients/{patientId}/vitals` | Staff JWT | record Patient Vital. Subject to service authorization, tenant scope and subscription feature checks. |
 
+### provisioning
+
+| Module | Method | Endpoint | Authentication | Description |
+|---|---|---|---|---|
+| provisioning | POST | `/api/v1/super-admin/hospital-provisioning` | Staff JWT | provision Hospital Provisioning. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+
 ### Radiology
 
 | Module | Method | Endpoint | Authentication | Description |
@@ -545,6 +595,49 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Radiology | GET | `/api/v1/radiology/studies/{studyId}/report` | Staff JWT | get Report Radiology Study. Subject to service authorization, tenant scope and subscription feature checks. |
 | Radiology | POST | `/api/v1/radiology/studies/{studyId}/report` | Staff JWT | create Report Radiology Study. Subject to service authorization, tenant scope and subscription feature checks. |
 | Radiology | POST | `/api/v1/radiology/studies/{studyId}/start` | Staff JWT | start Radiology Study. Subject to service authorization, tenant scope and subscription feature checks. |
+
+### receptionist
+
+| Module | Method | Endpoint | Authentication | Description |
+|---|---|---|---|---|
+| receptionist | GET | `/api/v1/admission-requests` | Staff JWT | list Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/admission-requests` | Staff JWT | create Admission Request. Service authorization checks include RECEP_ADMISSION_CREATE. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/admission-requests/{id}` | Staff JWT | get Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | PUT | `/api/v1/admission-requests/{id}` | Staff JWT | update Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/admission-requests/{id}/admission-slip` | Staff JWT | admission Slip Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/admission-requests/{id}/approve` | Staff JWT | approve Admission Request. Service authorization checks include IPD_ADMISSION_UPDATE. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/admission-requests/{id}/cancel` | Staff JWT | cancel Admission Request. Service authorization checks include RECEP_ADMISSION_CREATE. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/admission-requests/{id}/finalize` | Staff JWT | finalize Admission Admission Request. Subject to service authorization, tenant scope and subscription feature checks. |
+| receptionist | POST | `/api/v1/admission-requests/{id}/reject` | Staff JWT | reject Admission Request. Service authorization checks include IPD_ADMISSION_UPDATE. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/admission-requests/{id}/submit` | Staff JWT | submit Admission Request. Service authorization checks include RECEP_ADMISSION_CREATE. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/attendant-passes` | Staff JWT | list Attendant Pass. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/attendant-passes` | Staff JWT | issue Attendant Pass. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/attendant-passes/{id}` | Staff JWT | get Attendant Pass. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/attendant-passes/{id}/revoke` | Staff JWT | revoke Attendant Pass. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/bed-transfer-requests` | Staff JWT | list Bed Transfer Request. Service authorization checks include RECEP_BED_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/bed-transfer-requests` | Staff JWT | create Bed Transfer Request. Service authorization checks include RECEP_BED_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/bed-transfer-requests/{id}` | Staff JWT | get Bed Transfer Request. Service authorization checks include RECEP_BED_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/bed-transfer-requests/{id}/approve` | Staff JWT | approve Bed Transfer Request. Service authorization checks include IPD_BED_TRANSFER. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/bed-transfer-requests/{id}/reject` | Staff JWT | reject Bed Transfer Request. Service authorization checks include IPD_BED_TRANSFER. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/discharge-clearances/admission/{admissionId}` | Staff JWT | list For Admission Discharge Clearance. Service authorization checks include RECEP_DISCHARGE_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/discharge-clearances/admission/{admissionId}/clear` | Staff JWT | clear Discharge Clearance. Subject to service authorization, tenant scope and subscription feature checks. |
+| receptionist | GET | `/api/v1/discharge-clearances/admission/{admissionId}/complete` | Staff JWT | is Complete Discharge Clearance. Service authorization checks include RECEP_DISCHARGE_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/discharge-clearances/admission/{admissionId}/pending` | Staff JWT | list Pending Discharge Clearance. Service authorization checks include RECEP_DISCHARGE_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/doctor-advice/{id}` | Staff JWT | get Doctor Advice. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/doctor-advice/patient/{patientId}` | Staff JWT | list For Patient Doctor Advice. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/receptionist-tasks` | Staff JWT | list Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/receptionist-tasks` | Staff JWT | create Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/receptionist-tasks/{id}` | Staff JWT | get Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/receptionist-tasks/{id}/cancel` | Staff JWT | cancel Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/receptionist-tasks/{id}/complete` | Staff JWT | complete Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/receptionist/dashboard` | Staff JWT | dashboard Receptionist Dashboard. Service authorization checks include RECEP_DASHBOARD_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/receptionist/patient-profile/{patientId}` | Staff JWT | get Profile Patient Profile. Service authorization checks include RECEP_PATIENT_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/receptionist/worklist` | Staff JWT | get Worklist Daily Worklist. Service authorization checks include RECEP_WORKLIST_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/shift-handovers` | Staff JWT | list Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/shift-handovers` | Staff JWT | create Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/shift-handovers/{id}` | Staff JWT | get Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/shift-handovers/{id}/acknowledge` | Staff JWT | acknowledge Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | POST | `/api/v1/shift-handovers/{id}/submit` | Staff JWT | submit Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope. |
 
 ### Reports
 
@@ -590,42 +683,42 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Module | Method | Endpoint | Authentication | Description |
 |---|---|---|---|---|
 | SaaS Billing | GET | `/api/v1/saas-coupons` | Staff JWT | list Saas Coupon. Subject to service authorization, tenant scope and subscription feature checks. |
-| SaaS Billing | POST | `/api/v1/saas-coupons` | Staff JWT | create Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | GET | `/api/v1/saas-coupons/{id}` | Staff JWT | get Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | PUT | `/api/v1/saas-coupons/{id}` | Staff JWT | update Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | PATCH | `/api/v1/saas-coupons/{id}/status` | Staff JWT | update Status Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | GET | `/api/v1/saas-coupons/{id}/usages` | Staff JWT | list Usages Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | POST | `/api/v1/saas-coupons` | Staff JWT | create Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | GET | `/api/v1/saas-coupons/{id}` | Staff JWT | get Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | PUT | `/api/v1/saas-coupons/{id}` | Staff JWT | update Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | PATCH | `/api/v1/saas-coupons/{id}/status` | Staff JWT | update Status Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | GET | `/api/v1/saas-coupons/{id}/usages` | Staff JWT | list Usages Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | SaaS Billing | GET | `/api/v1/saas-invoices` | Staff JWT | list Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | POST | `/api/v1/saas-invoices` | Staff JWT | create Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | GET | `/api/v1/saas-invoices/{id}` | Staff JWT | get Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | POST | `/api/v1/saas-invoices/{id}/cancel` | Staff JWT | cancel Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | POST | `/api/v1/saas-invoices/{id}/issue` | Staff JWT | issue Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks. |
-| SaaS Billing | GET | `/api/v1/saas-invoices/{invoiceId}/payments` | Staff JWT | list By Invoice Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | POST | `/api/v1/saas-invoices/{invoiceId}/payments` | Staff JWT | create Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | GET | `/api/v1/saas-invoices/{invoiceId}/receipts` | Staff JWT | list By Invoice Saas Receipt. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | GET | `/api/v1/saas-invoices/{invoiceId}/payments` | Staff JWT | list By Invoice Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | POST | `/api/v1/saas-invoices/{invoiceId}/payments` | Staff JWT | create Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | GET | `/api/v1/saas-invoices/{invoiceId}/receipts` | Staff JWT | list By Invoice Saas Receipt. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | SaaS Billing | GET | `/api/v1/saas-payments` | Staff JWT | list Saas Payment. Subject to service authorization, tenant scope and subscription feature checks. |
-| SaaS Billing | GET | `/api/v1/saas-payments/{paymentId}` | Staff JWT | get Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | GET | `/api/v1/saas-payments/{paymentId}` | Staff JWT | get Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | SaaS Billing | GET | `/api/v1/saas-receipts` | Staff JWT | list Saas Receipt. Subject to service authorization, tenant scope and subscription feature checks. |
-| SaaS Billing | GET | `/api/v1/saas-receipts/{id}` | Staff JWT | get Saas Receipt. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | GET | `/api/v1/saas-receipts/{id}` | Staff JWT | get Saas Receipt. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | SaaS Billing | GET | `/api/v1/saas/coupons` | Staff JWT | list Saas Coupon. Subject to service authorization, tenant scope and subscription feature checks. |
-| SaaS Billing | POST | `/api/v1/saas/coupons` | Staff JWT | create Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | GET | `/api/v1/saas/coupons/{id}` | Staff JWT | get Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | PUT | `/api/v1/saas/coupons/{id}` | Staff JWT | update Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | PATCH | `/api/v1/saas/coupons/{id}/status` | Staff JWT | update Status Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | GET | `/api/v1/saas/coupons/{id}/usages` | Staff JWT | list Usages Saas Coupon. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | POST | `/api/v1/saas/coupons` | Staff JWT | create Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | GET | `/api/v1/saas/coupons/{id}` | Staff JWT | get Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | PUT | `/api/v1/saas/coupons/{id}` | Staff JWT | update Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | PATCH | `/api/v1/saas/coupons/{id}/status` | Staff JWT | update Status Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | GET | `/api/v1/saas/coupons/{id}/usages` | Staff JWT | list Usages Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | SaaS Billing | GET | `/api/v1/saas/invoices` | Staff JWT | list Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | POST | `/api/v1/saas/invoices` | Staff JWT | create Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | GET | `/api/v1/saas/invoices/{id}` | Staff JWT | get Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | POST | `/api/v1/saas/invoices/{id}/cancel` | Staff JWT | cancel Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | POST | `/api/v1/saas/invoices/{id}/issue` | Staff JWT | issue Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks. |
-| SaaS Billing | GET | `/api/v1/saas/invoices/{invoiceId}/payments` | Staff JWT | list By Invoice Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | POST | `/api/v1/saas/invoices/{invoiceId}/payments` | Staff JWT | create Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | GET | `/api/v1/saas/invoices/{invoiceId}/payments` | Staff JWT | list By Invoice Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | POST | `/api/v1/saas/invoices/{invoiceId}/payments` | Staff JWT | create Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | SaaS Billing | GET | `/api/v1/saas/payments` | Staff JWT | list Saas Payment. Subject to service authorization, tenant scope and subscription feature checks. |
-| SaaS Billing | GET | `/api/v1/saas/payments/{paymentId}` | Staff JWT | get Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | GET | `/api/v1/saas/payments/{paymentId}` | Staff JWT | get Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | SaaS Billing | GET | `/api/v1/saas/refunds` | Staff JWT | list Saas Refund. Subject to service authorization, tenant scope and subscription feature checks. |
-| SaaS Billing | POST | `/api/v1/saas/refunds` | Staff JWT | create Saas Refund. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | POST | `/api/v1/saas/refunds/{refundId}/approve` | Staff JWT | approve Saas Refund. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| SaaS Billing | POST | `/api/v1/saas/refunds/{refundId}/process` | Staff JWT | process Saas Refund. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | POST | `/api/v1/saas/refunds` | Staff JWT | create Saas Refund. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | POST | `/api/v1/saas/refunds/{refundId}/approve` | Staff JWT | approve Saas Refund. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| SaaS Billing | POST | `/api/v1/saas/refunds/{refundId}/process` | Staff JWT | process Saas Refund. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | SaaS Billing | GET | `/api/v1/saas/reports/coupons` | Staff JWT | coupons Saas Report. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | GET | `/api/v1/saas/reports/invoices` | Staff JWT | invoices Saas Report. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | GET | `/api/v1/saas/reports/outstanding` | Staff JWT | outstanding Saas Report. Subject to service authorization, tenant scope and subscription feature checks. |
@@ -634,28 +727,69 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | SaaS Billing | GET | `/api/v1/saas/reports/subscriptions` | Staff JWT | subscriptions Saas Report. Subject to service authorization, tenant scope and subscription feature checks. |
 | SaaS Billing | POST | `/api/v1/webhooks/payments/saas` | Signed HMAC callback | process Payment Saas Payment Webhook. Signed callback: HMAC-SHA256 over timestamp + dot + exact JSON bytes; timestamp must be within 300 seconds. |
 
+### staff
+
+| Module | Method | Endpoint | Authentication | Description |
+|---|---|---|---|---|
+| staff | GET | `/api/v1/staff/{staffId}/access` | Staff JWT | get Access Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/{staffId}/access/password-reset` | Staff JWT | send Password Reset Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/{staffId}/access/revoke-sessions` | Staff JWT | revoke Sessions Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | PATCH | `/api/v1/staff/{staffId}/access/status` | Staff JWT | update Account Status Staff. Service authorization checks include USER_DISABLE, USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/{staffId}/access/unlock` | Staff JWT | unlock Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/{staffId}/checklist` | Staff JWT | get Checklist Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
+| staff | PATCH | `/api/v1/staff/{staffId}/checklist` | Staff JWT | update Checklist Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/{staffId}/onboarding-summary` | Staff JWT | onboarding Summary Staff. Subject to service authorization, tenant scope and subscription feature checks. |
+| staff | GET | `/api/v1/staff/{staffId}/profile` | Staff JWT | get Profile Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
+| staff | PATCH | `/api/v1/staff/{staffId}/profile` | Staff JWT | update Profile Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | PATCH | `/api/v1/staff/{staffId}/role` | Staff JWT | change Role Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/audit` | Staff JWT | audit History Staff. Service authorization checks include STAFF_AUDIT_VIEW. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/audit/recent` | Staff JWT | recent Audit Staff. Service authorization checks include STAFF_AUDIT_VIEW. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/dashboard` | Staff JWT | dashboard Staff. Service authorization checks include HOSPITAL_ADMIN_DASHBOARD. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/directory` | Staff JWT | list Directory Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/documents` | Staff JWT | list Documents Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/documents` | Staff JWT | upload Document Staff. Service authorization checks include DOCUMENT_UPLOAD, USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | DELETE | `/api/v1/staff/documents/{metadataId}` | Staff JWT | delete Document Staff. Service authorization checks include DOCUMENT_DELETE, USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | PATCH | `/api/v1/staff/documents/{metadataId}/verify` | Staff JWT | verify Document Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/invitations` | Staff JWT | list Invitations Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/invitations/{id}` | Staff JWT | get Invitation Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/invitations/{id}/resend` | Staff JWT | resend Invitation Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/invitations/{id}/revoke` | Staff JWT | revoke Invitation Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/invitations/accept` | Staff JWT | accept Invitation Staff. Subject to service authorization, tenant scope and subscription feature checks. |
+| staff | GET | `/api/v1/staff/invitations/validate` | Staff JWT | validate Invitation Staff. Subject to service authorization, tenant scope and subscription feature checks. |
+| staff | POST | `/api/v1/staff/onboarding` | Staff JWT | onboard Staff. Service authorization checks include USER_CREATE. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/roles/options` | Staff JWT | list Role Options Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/shifts/assignments` | Staff JWT | assign Shift Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | PATCH | `/api/v1/staff/shifts/assignments/{shiftId}` | Staff JWT | update Shift Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/shifts/assignments/{shiftId}/cancel` | Staff JWT | cancel Shift Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/shifts/definitions` | Staff JWT | list Definitions Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/shifts/definitions` | Staff JWT | create Definition Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | PATCH | `/api/v1/staff/shifts/definitions/{definitionId}` | Staff JWT | update Definition Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | POST | `/api/v1/staff/shifts/definitions/{definitionId}/deactivate` | Staff JWT | deactivate Definition Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | GET | `/api/v1/staff/shifts/week-schedule` | Staff JWT | week Schedule Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
+
 ### Subscriptions
 
 | Module | Method | Endpoint | Authentication | Description |
 |---|---|---|---|---|
-| Subscriptions | GET | `/api/v1/features` | Staff JWT | list Feature. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | GET | `/api/v1/features` | Staff JWT | list Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | Subscriptions | POST | `/api/v1/features` | Staff JWT | create Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| Subscriptions | GET | `/api/v1/features/{id}` | Staff JWT | get Feature. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | GET | `/api/v1/features/{id}` | Staff JWT | get Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | Subscriptions | PUT | `/api/v1/features/{id}` | Staff JWT | update Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| Subscriptions | GET | `/api/v1/plans` | Staff JWT | list Plan. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | GET | `/api/v1/plans` | Staff JWT | list Plan. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | Subscriptions | POST | `/api/v1/plans` | Staff JWT | create Plan. Subject to service authorization, tenant scope and subscription feature checks. |
+| Subscriptions | DELETE | `/api/v1/plans/{id}` | Staff JWT | delete Plan. Subject to service authorization, tenant scope and subscription feature checks. |
 | Subscriptions | GET | `/api/v1/plans/{id}` | Staff JWT | get Plan. Subject to service authorization, tenant scope and subscription feature checks. |
 | Subscriptions | PUT | `/api/v1/plans/{id}` | Staff JWT | update Plan. Subject to service authorization, tenant scope and subscription feature checks. |
 | Subscriptions | GET | `/api/v1/plans/{planId}/features` | Staff JWT | list Plan Feature. Subject to service authorization, tenant scope and subscription feature checks. |
 | Subscriptions | PUT | `/api/v1/plans/{planId}/features` | Staff JWT | replace Plan Feature. Subject to service authorization, tenant scope and subscription feature checks. |
-| Subscriptions | GET | `/api/v1/subscriptions` | Staff JWT | list Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| Subscriptions | POST | `/api/v1/subscriptions` | Staff JWT | create Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | GET | `/api/v1/subscriptions` | Staff JWT | list Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | POST | `/api/v1/subscriptions` | Staff JWT | create Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | Subscriptions | GET | `/api/v1/subscriptions/{id}` | Staff JWT | get Subscription. Subject to service authorization, tenant scope and subscription feature checks. |
-| Subscriptions | POST | `/api/v1/subscriptions/{id}/activate` | Staff JWT | activate Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| Subscriptions | POST | `/api/v1/subscriptions/{id}/cancel` | Staff JWT | cancel Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| Subscriptions | POST | `/api/v1/subscriptions/{id}/pause` | Staff JWT | pause Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| Subscriptions | POST | `/api/v1/subscriptions/{id}/resume` | Staff JWT | resume Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
-| Subscriptions | POST | `/api/v1/subscriptions/{id}/status` | Staff JWT | change Status Subscription. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | POST | `/api/v1/subscriptions/{id}/activate` | Staff JWT | activate Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | POST | `/api/v1/subscriptions/{id}/cancel` | Staff JWT | cancel Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | POST | `/api/v1/subscriptions/{id}/pause` | Staff JWT | pause Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | POST | `/api/v1/subscriptions/{id}/resume` | Staff JWT | resume Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | POST | `/api/v1/subscriptions/{id}/status` | Staff JWT | change Status Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 
 ### Users
 

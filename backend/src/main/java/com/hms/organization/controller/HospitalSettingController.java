@@ -27,7 +27,6 @@ public class HospitalSettingController {
     public HospitalSettingController(HospitalSettingService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Hospital Setting", description = "get Hospital Setting. Service authorization checks include ORGANIZATION_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -37,7 +36,6 @@ public class HospitalSettingController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(organizationId), "Hospital settings retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Hospital Setting", description = "update Hospital Setting. Service authorization checks include ORGANIZATION_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping

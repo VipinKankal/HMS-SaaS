@@ -33,7 +33,6 @@ public class PatientRefundController {
         this.service = service;
         this.idempotency = idempotency;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Patient Refund", description = "list Patient Refund. Service authorization checks include PATIENT_REFUND_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -46,7 +45,6 @@ public class PatientRefundController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(patientId, status, page, size), "Patient refunds retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Patient Refund", description = "get Patient Refund. Service authorization checks include PATIENT_REFUND_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{refundId}")
@@ -56,7 +54,6 @@ public class PatientRefundController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(refundId), "Patient refund retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "request Patient Refund", description = "request Patient Refund. Service authorization checks include PATIENT_REFUND_REQUEST. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -70,7 +67,6 @@ public class PatientRefundController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 response, "Patient refund requested", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "approve Patient Refund", description = "approve Patient Refund. Service authorization checks include PATIENT_REFUND_APPROVE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{refundId}/approve")
@@ -80,7 +76,6 @@ public class PatientRefundController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.approve(refundId), "Patient refund approved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "process Patient Refund", description = "process Patient Refund. Service authorization checks include PATIENT_REFUND_PROCESS. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{refundId}/process")

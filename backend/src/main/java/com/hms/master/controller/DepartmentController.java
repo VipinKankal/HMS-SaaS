@@ -35,7 +35,6 @@ public class DepartmentController {
     public DepartmentController(DepartmentService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Department", description = "list Department. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -48,7 +47,6 @@ public class DepartmentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(branchId, status, page, size), "Departments retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Department", description = "get Department. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -58,7 +56,6 @@ public class DepartmentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Department retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Department", description = "create Department. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -68,7 +65,6 @@ public class DepartmentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Department created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Department", description = "update Department. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
@@ -79,7 +75,6 @@ public class DepartmentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Department updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "delete Department", description = "delete Department. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")
@@ -89,7 +84,6 @@ public class DepartmentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.delete(id), "Department deleted", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "change Status Department", description = "change Status Department. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")

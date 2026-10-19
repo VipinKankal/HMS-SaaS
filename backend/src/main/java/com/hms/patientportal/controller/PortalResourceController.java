@@ -17,7 +17,6 @@ public class PortalResourceController {
     public PortalResourceController(PatientPortalAuthService auth, PortalResourceService resources) {
         this.auth = auth; this.resources = resources;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Portal Resource", description = "list Portal Resource. Uses an opaque patient portal session token, not a staff JWT.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/lab-reports", "/radiology-reports", "/dicom", "/discharges", "/payments", "/receipts", "/notifications"})

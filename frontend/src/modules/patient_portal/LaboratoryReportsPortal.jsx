@@ -1,1 +1,0 @@
-export default function LaboratoryReportsPortal() { return <div className="p-4">Laboratory Reports Portal</div>; }

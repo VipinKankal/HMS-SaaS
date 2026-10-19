@@ -30,6 +30,7 @@ import com.hms.organization.controller.OrganizationController;
 import com.hms.organization.dto.request.OrganizationRequest;
 import com.hms.organization.dto.request.OrganizationStatusRequest;
 import com.hms.organization.dto.response.OrganizationResponse;
+import com.hms.organization.service.HospitalPermanentDeletionService;
 import com.hms.organization.service.OrganizationService;
 @ExtendWith(MockitoExtension.class)
 class OrganizationControllerWebTest {
@@ -37,11 +38,14 @@ class OrganizationControllerWebTest {
     @Mock
     private OrganizationService service;
 
+    @Mock
+    private HospitalPermanentDeletionService permanentDeletionService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new OrganizationController(service))
+        mockMvc = MockMvcBuilders.standaloneSetup(new OrganizationController(service, permanentDeletionService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

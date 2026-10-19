@@ -22,7 +22,7 @@ import com.hms.clinical.dto.response.DiagnosisResponse;
 import com.hms.clinical.service.DiagnosisService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "06 Doctor - Consultation")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Clinical Care")
 @RestController
 @RequestMapping("/api/v1")
 public class DiagnosisController {
@@ -32,10 +32,8 @@ public class DiagnosisController {
     public DiagnosisController(DiagnosisService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Diagnosis", description = "list Diagnosis. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @io.swagger.v3.oas.annotations.tags.Tag(name = "06 Doctor - Consultation")
     @GetMapping({"/opd-visits/{visitId}/diagnoses", "/opd/visits/{visitId}/diagnoses"})
     public ResponseEntity<ApiResponse<List<DiagnosisResponse>>> list(
             @PathVariable UUID visitId,
@@ -43,10 +41,8 @@ public class DiagnosisController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listByVisit(visitId), "Diagnoses retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Diagnosis", description = "create Diagnosis. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
-    @io.swagger.v3.oas.annotations.tags.Tag(name = "06 Doctor - Consultation")
     @PostMapping({"/opd-visits/{visitId}/diagnoses", "/opd/visits/{visitId}/diagnoses"})
     public ResponseEntity<ApiResponse<DiagnosisResponse>> create(
             @PathVariable UUID visitId,
@@ -55,10 +51,8 @@ public class DiagnosisController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(visitId, request), "Diagnosis created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Diagnosis", description = "update Diagnosis. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @io.swagger.v3.oas.annotations.tags.Tag(name = "06 Doctor - Consultation")
     @PutMapping("/diagnoses/{diagnosisId}")
     public ResponseEntity<ApiResponse<DiagnosisResponse>> update(
             @PathVariable UUID diagnosisId,
@@ -67,10 +61,8 @@ public class DiagnosisController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(diagnosisId, request), "Diagnosis updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "delete Diagnosis", description = "delete Diagnosis. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @io.swagger.v3.oas.annotations.tags.Tag(name = "06 Doctor - Consultation")
     @DeleteMapping("/diagnoses/{diagnosisId}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @PathVariable UUID diagnosisId,

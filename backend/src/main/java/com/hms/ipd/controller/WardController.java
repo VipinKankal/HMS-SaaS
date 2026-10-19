@@ -32,7 +32,6 @@ public class WardController {
     public WardController(WardService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Ward", description = "list Ward. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -45,7 +44,6 @@ public class WardController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(branchId, status, page, size), "Wards retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Ward", description = "get Ward. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -55,7 +53,6 @@ public class WardController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Ward retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Ward", description = "create Ward. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -65,7 +62,6 @@ public class WardController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Ward created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Ward", description = "update Ward. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")

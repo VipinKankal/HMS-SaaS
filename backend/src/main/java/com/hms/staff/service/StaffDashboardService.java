@@ -5,6 +5,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import com.hms.audit.entity.AuditLog;
 import com.hms.audit.repository.AuditLogRepository;
 import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.security.AuthorizationService;
+import com.hms.rbac.repository.UserRoleRepository;
 import com.hms.staff.dto.response.StaffDashboardResponse;
 import com.hms.staff.entity.ShiftDefinition;
 import com.hms.staff.entity.StaffDocumentMetadata;
@@ -49,6 +51,7 @@ public class StaffDashboardService {
     private final ShiftDefinitionRepository shiftDefinitionRepository;
     private final AuditLogRepository auditLogRepository;
     private final AuthorizationService authorizationService;
+    private final UserRoleRepository userRoleRepository;
 
     public StaffDashboardService(StaffScopeService scope,
                                  UserRepository userRepository,
@@ -58,7 +61,8 @@ public class StaffDashboardService {
                                  StaffShiftRepository shiftRepository,
                                  ShiftDefinitionRepository shiftDefinitionRepository,
                                  AuditLogRepository auditLogRepository,
-                                 AuthorizationService authorizationService) {
+                                 AuthorizationService authorizationService,
+                                 UserRoleRepository userRoleRepository) {
         this.scope = scope;
         this.userRepository = userRepository;
         this.invitationRepository = invitationRepository;
@@ -68,6 +72,7 @@ public class StaffDashboardService {
         this.shiftDefinitionRepository = shiftDefinitionRepository;
         this.auditLogRepository = auditLogRepository;
         this.authorizationService = authorizationService;
+        this.userRoleRepository = userRoleRepository;
     }
 
     @Transactional(readOnly = true)
@@ -77,7 +82,7 @@ public class StaffDashboardService {
         Set<UUID> branches = scope.scopedBranchIds();
         if (branches.isEmpty()) {
             return new StaffDashboardResponse(organizationId, List.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                    List.of(), List.of());
+                    List.of(), List.of(), 0, 0, 0, List.of());
         }
 
         long totalStaff = userRepository.countBranchScoped(organizationId, branches);
@@ -93,6 +98,13 @@ public class StaffDashboardService {
         long pendingInvitations = invitationRepository.countByBranchIdInAndStatus(branches,
                 StaffInvitation.STATUS_SENT)
                 + invitationRepository.countByBranchIdInAndStatus(branches, StaffInvitation.STATUS_PENDING);
+        long expiredInvitations = invitationRepository.countByBranchIdInAndStatus(branches,
+                StaffInvitation.STATUS_EXPIRED)
+                + invitationRepository.countByBranchIdInAndStatusInAndExpiresAtBefore(branches,
+                        List.of(StaffInvitation.STATUS_PENDING, StaffInvitation.STATUS_SENT),
+                        Instant.now());
+        long failedInvitations = invitationRepository.countByBranchIdInAndStatus(branches,
+                StaffInvitation.STATUS_FAILED);
         long pendingDocuments = documentRepository.countByBranchIdInAndVerificationStatus(branches,
                 StaffDocumentMetadata.VERIFICATION_UNVERIFIED);
         long incompleteOnboarding = checklistRepository.countByBranchIdInAndOrientationCompletedFalse(branches);
@@ -110,7 +122,22 @@ public class StaffDashboardService {
                 pendingDocuments,
                 incompleteOnboarding,
                 shiftDistribution(branches),
-                recentActivity(organizationId, branches));
+                recentActivity(organizationId, branches),
+                Math.max(0, totalStaff - activeStaff),
+                expiredInvitations,
+                failedInvitations,
+                roleDistribution(organizationId, branches));
+    }
+
+    private List<StaffDashboardResponse.RoleDistribution> roleDistribution(UUID organizationId,
+                                                                          Set<UUID> branches) {
+        List<StaffDashboardResponse.RoleDistribution> distribution = new ArrayList<>();
+        for (Object[] row : userRoleRepository.countDistinctStaffByRoleCode(organizationId, branches)) {
+            String roleCode = (String) row[0];
+            long count = ((Number) row[1]).longValue();
+            distribution.add(new StaffDashboardResponse.RoleDistribution(roleCode, count));
+        }
+        return distribution;
     }
 
     private List<StaffDashboardResponse.ShiftDistribution> shiftDistribution(Set<UUID> branches) {

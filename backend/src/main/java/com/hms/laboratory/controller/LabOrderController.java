@@ -32,7 +32,6 @@ public class LabOrderController {
     public LabOrderController(LabOrderService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Lab Order", description = "list Lab Order. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -45,7 +44,6 @@ public class LabOrderController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(patientId, status, page, size), "Lab orders retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Lab Order", description = "get Lab Order. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -55,7 +53,6 @@ public class LabOrderController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Lab order retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Lab Order", description = "create Lab Order. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -65,7 +62,6 @@ public class LabOrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Lab order created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Status Lab Order", description = "update Status Lab Order. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}/status")
@@ -76,7 +72,6 @@ public class LabOrderController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.updateStatus(id, request.status()), "Lab order status updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "cancel Lab Order", description = "cancel Lab Order. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/cancel")

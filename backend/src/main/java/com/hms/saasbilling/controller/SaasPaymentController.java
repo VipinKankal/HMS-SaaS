@@ -34,7 +34,6 @@ public class SaasPaymentController {
         this.service = service;
         this.idempotency = idempotency;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Saas Payment", description = "list Saas Payment. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/saas-payments", "/saas/payments"})
@@ -49,8 +48,7 @@ public class SaasPaymentController {
                 service.list(companyId, organizationId, status, page, size),
                 "SaaS payments retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Saas Payment", description = "get Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "get Saas Payment", description = "get Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/saas-payments/{paymentId}", "/saas/payments/{paymentId}"})
     public ResponseEntity<ApiResponse<SaasPaymentResponse>> get(
@@ -59,8 +57,7 @@ public class SaasPaymentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(paymentId), "SaaS payment retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "list By Invoice Saas Payment", description = "list By Invoice Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list By Invoice Saas Payment", description = "list By Invoice Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/saas-invoices/{invoiceId}/payments", "/saas/invoices/{invoiceId}/payments"})
     public ResponseEntity<ApiResponse<List<SaasPaymentResponse>>> listByInvoice(
@@ -69,8 +66,7 @@ public class SaasPaymentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listByInvoice(invoiceId), "SaaS invoice payments retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Saas Payment", description = "create Saas Payment. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Saas Payment", description = "create Saas Payment. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping({"/saas-invoices/{invoiceId}/payments", "/saas/invoices/{invoiceId}/payments"})
     public ResponseEntity<ApiResponse<SaasPaymentResponse>> create(

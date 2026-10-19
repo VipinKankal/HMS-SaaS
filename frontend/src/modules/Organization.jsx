@@ -1,1 +1,0 @@
-export default function Organization() { return <div className="p-4">Organization</div>; }

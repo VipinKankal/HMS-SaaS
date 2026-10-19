@@ -41,4 +41,16 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
 
     boolean existsByDoctorIdAndScheduledStartAtAndStatusNotIn(UUID doctorId, Instant startAt,
                                                               List<String> excludedStatuses);
+
+    @Query("""
+            select count(a) from Appointment a
+            where a.organizationId = :org
+              and (:branchId is null or a.branchId = :branchId)
+              and (:doctorId is null or a.doctorId = :doctorId)
+              and (:status is null or a.status = :status)
+              and a.scheduledStartAt >= :start and a.scheduledStartAt < :end
+            """)
+    long countForOwner(@Param("org") UUID org, @Param("branchId") UUID branchId,
+                       @Param("doctorId") UUID doctorId, @Param("status") String status,
+                       @Param("start") Instant start, @Param("end") Instant end);
 }

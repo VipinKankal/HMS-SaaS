@@ -36,4 +36,50 @@ public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
                                           @Param("patientId") UUID patientId,
                                           @Param("admissionTypeId") UUID admissionTypeId,
                                           Pageable pageable);
+
+    @Query("""
+            select count(a) from Admission a
+            where a.organizationId = :organizationId
+              and (:branchId is null or a.branchId = :branchId)
+              and (:status is null or a.status = :status)
+            """)
+    long countForOwner(@Param("organizationId") UUID organizationId,
+                       @Param("branchId") UUID branchId,
+                       @Param("status") String status);
+
+    @Query("""
+            select count(a) from Admission a
+            where a.organizationId = :organizationId
+              and (:branchId is null or a.branchId = :branchId)
+              and a.admittedAt >= :start and a.admittedAt < :end
+            """)
+    long countAdmittedBetween(@Param("organizationId") UUID organizationId,
+                              @Param("branchId") UUID branchId,
+                              @Param("start") java.time.Instant start,
+                              @Param("end") java.time.Instant end);
+
+    @Query("""
+            select count(a) from Admission a
+            where a.organizationId = :organizationId
+              and (:branchId is null or a.branchId = :branchId)
+              and a.status = :status
+              and a.dischargeAt >= :start and a.dischargeAt < :end
+            """)
+    long countDischargedBetween(@Param("organizationId") UUID organizationId,
+                                @Param("branchId") UUID branchId,
+                                @Param("status") String status,
+                                @Param("start") java.time.Instant start,
+                                @Param("end") java.time.Instant end);
+
+    @Query("""
+            select count(a) from Admission a
+            where a.organizationId = :organizationId
+              and (:branchId is null or a.branchId = :branchId)
+              and a.admittingDoctorId = :doctorId
+              and (:status is null or a.status = :status)
+            """)
+    long countForOwnerAndDoctor(@Param("organizationId") UUID organizationId,
+                                @Param("branchId") UUID branchId,
+                                @Param("doctorId") UUID doctorId,
+                                @Param("status") String status);
 }

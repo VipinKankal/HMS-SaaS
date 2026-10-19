@@ -14,4 +14,17 @@ public interface RadiologyProcedureRepository extends JpaRepository<RadiologyPro
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);
 
     boolean existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(UUID organizationId, String code, UUID id);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select p from RadiologyProcedure p
+            where p.organizationId = :org
+              and (:status is null or p.status = :status)
+              and (:search is null or lower(p.name) like lower(concat('%', :search, '%'))
+                   or lower(p.code) like lower(concat('%', :search, '%')))
+            order by p.name
+            """)
+    java.util.List<RadiologyProcedure> listForOwner(
+            @org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("status") String status,
+            @org.springframework.data.repository.query.Param("search") String search);
 }

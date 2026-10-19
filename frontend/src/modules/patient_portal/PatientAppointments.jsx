@@ -1,1 +1,0 @@
-export default function PatientAppointments() { return <div className="p-4">Patient Appointments</div>; }

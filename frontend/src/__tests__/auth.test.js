@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { classNames } from '../lib/utils';
+import { createRequestId } from '../lib/axios';
+import { clearSession, getSession, setAuthenticatedSession } from '../lib/session';
 
 describe('Session Utilities', () => {
   it('classNames utility works correctly', () => {
@@ -22,5 +24,32 @@ describe('Auth Guard Logic', () => {
     const hasFeature = (feat) => features.includes(feat);
     expect(hasFeature('OPD')).toBe(true);
     expect(hasFeature('RADIOLOGY')).toBe(false);
+  });
+});
+
+describe('API request IDs', () => {
+  it('creates a canonical UUID v4 accepted by the backend request-ID filter', () => {
+    expect(createRequestId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  });
+});
+
+describe('Session persistence', () => {
+  beforeEach(() => clearSession());
+
+  it('keeps an authenticated session available to route guards after a reload-safe rehydration', () => {
+    setAuthenticatedSession({
+      accessToken: 'test-access-token', refreshToken: 'test-refresh-token',
+      user: { id: 'user-id' }, organization: { slug: 'sveea', name: 'SVEAA' },
+      roles: ['HOSPITAL_OWNER'], permissions: [], branches: [], features: [], expiresIn: 900,
+    });
+    expect(getSession().auth.organization.slug).toBe('sveea');
+    expect(window.sessionStorage.getItem('hms.auth.session.v1')).toBeTruthy();
+  });
+
+  it('removes persisted authentication on logout', () => {
+    setAuthenticatedSession({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token', user: {}, organization: {}, roles: [], permissions: [], branches: [], features: [] });
+    clearSession();
+    expect(getSession().accessToken).toBeNull();
+    expect(window.sessionStorage.getItem('hms.auth.session.v1')).toBeNull();
   });
 });

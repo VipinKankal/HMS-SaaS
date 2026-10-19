@@ -1,1 +1,0 @@
-export default function FeatureManagement() { return <div className="p-4">Feature Management</div>; }

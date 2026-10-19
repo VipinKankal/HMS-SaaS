@@ -15,6 +15,7 @@ public class TenantAdministrationAccessService {
         this.branches=branches;
     }
     public void permission(String permission) { auth.requirePermission(permission); }
+    public void requireSuperAdministrator() { platform.requireSuperAdministrator(); }
     public UUID currentOrganizationOrAll() {
         return auth.hasRole("SUPER_ADMIN") ? null : auth.requireOrganizationId();
     }

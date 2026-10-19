@@ -31,7 +31,6 @@ public class PatientBillController {
     public PatientBillController(PatientBillService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Patient Bill", description = "list Patient Bill. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -44,7 +43,6 @@ public class PatientBillController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(patientId, status, page, size), "Patient bills retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Patient Bill", description = "get Patient Bill. Service authorization checks include PATIENT_BILL_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -54,7 +52,6 @@ public class PatientBillController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Patient bill retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Patient Bill", description = "create Patient Bill. Service authorization checks include PATIENT_BILL_CREATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -64,7 +61,6 @@ public class PatientBillController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Patient bill created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "issue Patient Bill", description = "issue Patient Bill. Service authorization checks include PATIENT_BILL_CREATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{billId}/issue")

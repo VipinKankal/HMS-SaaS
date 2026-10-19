@@ -34,7 +34,6 @@ public class BranchController {
     public BranchController(BranchService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Branch", description = "list Branch. Service authorization checks include BRANCH_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -47,7 +46,6 @@ public class BranchController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(organizationId, status, page, size), "Branches retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Branch", description = "get Branch. Service authorization checks include BRANCH_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -57,7 +55,6 @@ public class BranchController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Branch retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Branch", description = "create Branch. Service authorization checks include BRANCH_CREATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -67,7 +64,6 @@ public class BranchController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Branch created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Branch", description = "update Branch. Service authorization checks include BRANCH_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
@@ -78,7 +74,6 @@ public class BranchController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Branch updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "change Status Branch", description = "change Status Branch. Service authorization checks include BRANCH_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")

@@ -48,7 +48,13 @@ function permissions(type,method,seen=new Set(),depth=0) {
 }
 const inventory=[];
 for(const file of files.filter(f=>sources.get(path.basename(f,'.java')).includes('@RestController\n') || sources.get(path.basename(f,'.java')).includes('@RestController\r\n'))) {
-  let source=fs.readFileSync(file,'utf8').replace(/    @io\.swagger\.v3\.oas\.annotations\.Operation\([^\n]*\)\r?\n/g,'').replace(/    @io\.swagger\.v3\.oas\.annotations\.responses\.ApiResponse\([^\n]*\)\r?\n/g,'').replace(/@io\.swagger\.v3\.oas\.annotations\.tags\.Tag\([^\n]*\)\r?\n/g,'');
+  // Regeneration must replace, not accumulate, annotations. Existing project
+  // annotations may be multi-line (notably descriptions); a line-only matcher
+  // creates duplicate non-repeatable @Operation annotations at runtime.
+  let source=fs.readFileSync(file,'utf8')
+    .replace(/\s*@(?:io\.swagger\.v3\.oas\.annotations\.)?Operation\((?:[^()]|\([^()]*\))*\)\s*/g,'\n    ')
+    .replace(/\s*@(?:io\.swagger\.v3\.oas\.annotations\.responses\.)?ApiResponse\((?:[^()]|\([^()]*\))*\)\s*/g,'\n    ')
+    .replace(/\s*@(?:io\.swagger\.v3\.oas\.annotations\.tags\.)?Tag\((?:[^()]|\([^()]*\))*\)\s*/g,'\n');
   const module=source.match(/package com\.hms\.(\w+)/)[1], label=labels[module]||words(module), name=path.basename(file,'.java');
   const baseMapping=source.match(/@RequestMapping\(([^\n]*)\)/)?.[1];
   const bases=baseMapping?[...baseMapping.matchAll(/"([^"]+)"/g)].map(m=>m[1]):[];

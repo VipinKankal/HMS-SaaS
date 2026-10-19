@@ -23,4 +23,18 @@ public interface RadiologyOrderRepository extends JpaRepository<RadiologyOrder, 
                                 @Param("status") String status,
                                 @Param("branchId") UUID branchId,
                                 Pageable pageable);
+
+    @Query("""
+            select count(o) from RadiologyOrder o
+            where o.procedureId = :procedureId
+              and o.organizationId = :org
+              and (:branchId is null or o.branchId = :branchId)
+              and (:start is null or o.orderedAt >= :start)
+              and (:end is null or o.orderedAt < :end)
+            """)
+    long countForOwner(@Param("procedureId") UUID procedureId,
+                       @Param("org") UUID org,
+                       @Param("branchId") UUID branchId,
+                       @Param("start") java.time.Instant start,
+                       @Param("end") java.time.Instant end);
 }

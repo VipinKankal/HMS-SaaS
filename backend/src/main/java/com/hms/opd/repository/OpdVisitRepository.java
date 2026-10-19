@@ -36,4 +36,59 @@ public interface OpdVisitRepository extends JpaRepository<OpdVisit, UUID> {
     Page<OpdVisit> findByPatientIdAndStatus(UUID patientId, String status, Pageable pageable);
 
     Page<OpdVisit> findByDoctorIdAndStatus(UUID doctorId, String status, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select v.status, count(v) from OpdVisit v
+            where v.organizationId = :org
+              and (:branchId is null or v.branchId = :branchId)
+              and (:start is null or v.createdAt >= :start)
+              and (:end is null or v.createdAt < :end)
+            group by v.status
+            """)
+    java.util.List<Object[]> countStatusForOwner(@org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("branchId") UUID branchId,
+            @org.springframework.data.repository.query.Param("start") java.time.Instant start,
+            @org.springframework.data.repository.query.Param("end") java.time.Instant end);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select v from OpdVisit v
+            where v.organizationId = :org
+              and (:branchId is null or v.branchId = :branchId)
+              and (:status is null or v.status = :status)
+            order by v.createdAt desc
+            """)
+    java.util.List<OpdVisit> findRecentForOwner(@org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("branchId") UUID branchId,
+            @org.springframework.data.repository.query.Param("status") String status,
+            org.springframework.data.domain.Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select count(v) from OpdVisit v
+            where v.organizationId = :org
+              and (:branchId is null or v.branchId = :branchId)
+              and v.doctorId = :doctorId
+              and (:status is null or v.status = :status)
+              and (:start is null or v.createdAt >= :start)
+              and (:end is null or v.createdAt < :end)
+            """)
+    long countForOwner(@org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("branchId") UUID branchId,
+            @org.springframework.data.repository.query.Param("doctorId") UUID doctorId,
+            @org.springframework.data.repository.query.Param("status") String status,
+            @org.springframework.data.repository.query.Param("start") java.time.Instant start,
+            @org.springframework.data.repository.query.Param("end") java.time.Instant end);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select count(v) from OpdVisit v
+            where v.organizationId = :org
+              and (:branchId is null or v.branchId = :branchId)
+              and v.doctorId = :doctorId
+              and v.status in :statuses
+              and (:start is null or v.createdAt >= :start)
+            """)
+    long countForOwnerAndStatuses(@org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("branchId") UUID branchId,
+            @org.springframework.data.repository.query.Param("doctorId") UUID doctorId,
+            @org.springframework.data.repository.query.Param("statuses") java.util.Collection<String> statuses,
+            @org.springframework.data.repository.query.Param("start") java.time.Instant start);
 }

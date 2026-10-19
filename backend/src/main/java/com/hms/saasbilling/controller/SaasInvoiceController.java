@@ -33,7 +33,6 @@ public class SaasInvoiceController {
         this.service = service;
         this.idempotency = idempotency;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Saas Invoice", description = "list Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -48,7 +47,6 @@ public class SaasInvoiceController {
                 service.list(companyId, organizationId, status, page, size),
                 "SaaS invoices retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Saas Invoice", description = "get Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -58,7 +56,6 @@ public class SaasInvoiceController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "SaaS invoice retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Saas Invoice", description = "create Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -72,7 +69,6 @@ public class SaasInvoiceController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 response, "SaaS invoice created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "issue Saas Invoice", description = "issue Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/issue")
@@ -82,7 +78,6 @@ public class SaasInvoiceController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.issue(id), "SaaS invoice issued", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "cancel Saas Invoice", description = "cancel Saas Invoice. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/cancel")

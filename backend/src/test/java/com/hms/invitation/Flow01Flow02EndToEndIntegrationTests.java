@@ -440,8 +440,9 @@ class Flow01Flow02EndToEndIntegrationTests {
                         + " now(), now())", planId, company, "STD-" + code(company));
 
         String platformToken = login(platformEmail);
+        String hospitalName = "City General Hospital " + company.toString().substring(0, 8);
         UUID organization = UUID.fromString(created(postJson("/api/v1/organizations", platformToken,
-                body("companyId", company, "name", "City General Hospital", "code", code(company),
+                body("companyId", company, "name", hospitalName, "code", code(company),
                         "email", "hospital@example.test", "timezone", "UTC", "currencyCode", "INR", "status", "ACTIVE")))
                 .path("id").asText());
         UUID branchA = createBranch(platformToken, organization, "Main Campus");

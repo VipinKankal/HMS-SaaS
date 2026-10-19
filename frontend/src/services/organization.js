@@ -25,4 +25,9 @@ export const organizationService = {
     const response = await apiClient.patch(`/organizations/${id}/status`, { status });
     return unwrapApiResponse(response);
   },
+
+  async delete(id, organizationName) {
+    const response = await apiClient.delete(`/organizations/${id}`, { data: { organizationName } });
+    return unwrapApiResponse(response);
+  },
 };

@@ -30,7 +30,6 @@ public class SaasRefundController {
     public SaasRefundController(SaasRefundService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Saas Refund", description = "list Saas Refund. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -43,8 +42,7 @@ public class SaasRefundController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(companyId, status, page, size), "SaaS refunds retrieved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Saas Refund", description = "create Saas Refund. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Saas Refund", description = "create Saas Refund. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<SaasRefundResponse>> create(
@@ -53,8 +51,7 @@ public class SaasRefundController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "SaaS refund requested", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "approve Saas Refund", description = "approve Saas Refund. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "approve Saas Refund", description = "approve Saas Refund. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{refundId}/approve")
     public ResponseEntity<ApiResponse<SaasRefundResponse>> approve(
@@ -63,8 +60,7 @@ public class SaasRefundController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.approve(refundId), "SaaS refund approved", requestId));
     }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "process Saas Refund", description = "process Saas Refund. Service authorization checks include COMPANY_ADMIN, SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "process Saas Refund", description = "process Saas Refund. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{refundId}/process")
     public ResponseEntity<ApiResponse<SaasRefundResponse>> process(

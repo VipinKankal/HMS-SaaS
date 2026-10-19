@@ -10,9 +10,20 @@ import {
 
 const runtimeConfig = getRuntimeConfig();
 
-function createRequestId() {
-  if (typeof crypto?.randomUUID === 'function') return crypto.randomUUID();
-  return `hms-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+export function createRequestId() {
+  const webCrypto = globalThis.crypto;
+  if (typeof webCrypto?.randomUUID === 'function') return webCrypto.randomUUID();
+  if (typeof webCrypto?.getRandomValues !== 'function') {
+    throw new Error('Secure Web Crypto is required to create request IDs.');
+  }
+
+  // RFC 4122 UUID v4. getRandomValues remains available where randomUUID is not,
+  // including local HTTP development hosts such as *.lvh.me.
+  const bytes = webCrypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export const apiClient = axios.create({

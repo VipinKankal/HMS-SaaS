@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 
 import java.util.List;
 import java.util.Objects;
@@ -74,6 +75,12 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiErrorResponse> handleResourceNotFound(HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiErrorResponse.failure(
                 "RESOURCE_NOT_FOUND", "The requested resource was not found", requestId(request)));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ApiErrorResponse> handleMethodNotSupported(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(ApiErrorResponse.failure(
+                "METHOD_NOT_ALLOWED", "This HTTP method is not supported for the requested resource", requestId(request)));
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

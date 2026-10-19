@@ -35,7 +35,6 @@ public class SaasCouponController {
     public SaasCouponController(SaasCouponService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Saas Coupon", description = "list Saas Coupon. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -47,7 +46,6 @@ public class SaasCouponController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(companyId, page, size), "SaaS coupons retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Saas Coupon", description = "get Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -57,7 +55,6 @@ public class SaasCouponController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "SaaS coupon retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Saas Coupon", description = "create Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
@@ -67,7 +64,6 @@ public class SaasCouponController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "SaaS coupon created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Saas Coupon", description = "update Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
@@ -78,7 +74,6 @@ public class SaasCouponController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "SaaS coupon updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Status Saas Coupon", description = "update Status Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")
@@ -89,7 +84,6 @@ public class SaasCouponController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.setStatus(id, request.status()), "SaaS coupon status updated", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Usages Saas Coupon", description = "list Usages Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}/usages")

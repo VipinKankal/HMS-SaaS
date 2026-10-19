@@ -27,7 +27,6 @@ public class PatientReceiptController {
     public PatientReceiptController(PatientReceiptService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Patient Receipt", description = "list Patient Receipt. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -39,7 +38,6 @@ public class PatientReceiptController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(patientId, page, size), "Patient receipts retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Patient Receipt", description = "get Patient Receipt. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{receiptId}")
@@ -49,7 +47,6 @@ public class PatientReceiptController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(receiptId), "Patient receipt retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "pdf Patient Receipt", description = "pdf Patient Receipt. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{receiptId}/pdf")

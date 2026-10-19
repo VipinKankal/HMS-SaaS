@@ -28,7 +28,6 @@ public class BranchSettingController {
     public BranchSettingController(BranchSettingService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "get Branch Setting", description = "get Branch Setting. Service authorization checks include BRANCH_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
@@ -38,7 +37,6 @@ public class BranchSettingController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(branchId), "Branch settings retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "update Branch Setting", description = "update Branch Setting. Service authorization checks include BRANCH_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping

@@ -22,7 +22,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.patient.dto.request.PatientIdentifierRequest;
 import com.hms.patient.dto.response.PatientIdentifierResponse;
 import com.hms.patient.service.PatientIdentifierService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "05 Doctor - Patient Management")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Patients")
 @RestController
 @RequestMapping("/api/v1/patients/{patientId}/identifiers")
 public class PatientIdentifierController {
@@ -32,10 +32,8 @@ public class PatientIdentifierController {
     public PatientIdentifierController(PatientIdentifierService service) {
         this.service = service;
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "list Patient Identifier", description = "list Patient Identifier. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @io.swagger.v3.oas.annotations.tags.Tag(name = "05 Doctor - Patient Management")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<PatientIdentifierResponse>>> list(
             @PathVariable UUID patientId,
@@ -45,10 +43,8 @@ public class PatientIdentifierController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(patientId, page, size), "Patient identifiers retrieved", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "create Patient Identifier", description = "create Patient Identifier. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
-    @io.swagger.v3.oas.annotations.tags.Tag(name = "05 Doctor - Patient Management")
     @PostMapping
     public ResponseEntity<ApiResponse<PatientIdentifierResponse>> create(
             @PathVariable UUID patientId,
@@ -57,10 +53,8 @@ public class PatientIdentifierController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(patientId, request), "Patient identifier created", requestId));
     }
-
     @io.swagger.v3.oas.annotations.Operation(summary = "delete Patient Identifier", description = "delete Patient Identifier. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @io.swagger.v3.oas.annotations.tags.Tag(name = "05 Doctor - Patient Management")
     @DeleteMapping("/{identifierId}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @PathVariable UUID patientId,

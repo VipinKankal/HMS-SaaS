@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -22,9 +23,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.audit.service.AuditService;
+import com.hms.auth.service.TenantHostResolver;
 import com.hms.branch.entity.Branch;
 import com.hms.branch.repository.BranchRepository;
 import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.security.AuthorizationService;
 import com.hms.common.security.PlatformAccessService;
 import com.hms.invitation.dto.request.HospitalOwnerInvitationRequest;
@@ -58,6 +61,7 @@ class HospitalOwnerInvitationServiceTest {
     @Mock private AuditService auditService;
     @Mock private UserService userService;
     @Mock private TenantRoleProvisioner roleProvisioner;
+    @Mock private TenantHostResolver tenantHostResolver;
 
     private HospitalOwnerInvitationService service;
 
@@ -68,7 +72,7 @@ class HospitalOwnerInvitationServiceTest {
                 access, authorization, notificationPublisher, auditService,
                 userService, roleProvisioner,
                 72L,
-                "https://app.hms-saas.local/accept-invitation?token=__TOKEN__");
+                "https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__");
     }
 
     @Test
@@ -78,6 +82,7 @@ class HospitalOwnerInvitationServiceTest {
         Organization organization = mock(Organization.class);
         when(organization.getId()).thenReturn(organizationId);
         when(organization.getName()).thenReturn("City General Hospital");
+        when(organization.getSlug()).thenReturn("10922");
         when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
         when(authorization.currentUserId()).thenReturn(createdBy);
         when(repository.save(any(HospitalOwnerInvitation.class))).thenAnswer(invocation -> {
@@ -99,7 +104,7 @@ class HospitalOwnerInvitationServiceTest {
         assertThat(response.status()).isEqualTo(HospitalOwnerInvitation.STATUS_PENDING);
         assertThat(response.roleCode()).isEqualTo("HOSPITAL_OWNER");
         assertThat(response.expiresAt()).isAfter(java.time.Instant.now());
-        assertThat(response.inviteUrl()).startsWith("https://app.hms-saas.local/accept-invitation?token=");
+        assertThat(response.inviteUrl()).startsWith("https://10922.app.hms-saas.local/accept-invitation?token=");
         assertThat(response.inviteUrl()).doesNotContain("null");
     }
 
@@ -180,6 +185,13 @@ class HospitalOwnerInvitationServiceTest {
     }
 
     @Test
+    void hostBoundAcceptanceIsTransactionalForItsPessimisticTokenLock() throws Exception {
+        assertThat(HospitalOwnerInvitationService.class
+                .getMethod("accept", InvitationAcceptRequest.class, String.class)
+                .isAnnotationPresent(Transactional.class)).isTrue();
+    }
+
+    @Test
     void acceptRejectsEmailMismatch() {
         UUID organizationId = UUID.randomUUID();
         HospitalOwnerInvitation invitation = pendingInvitation(organizationId, "owner@example.com", null, null);
@@ -250,6 +262,44 @@ class HospitalOwnerInvitationServiceTest {
 
         assertThat(response.valid()).isFalse();
         assertThat(invitation.getStatus()).isEqualTo(HospitalOwnerInvitation.STATUS_EXPIRED);
+    }
+
+    @Test
+    void validateRejectsTokenOnAnotherTenantHost() {
+        UUID invitationOrganization = UUID.randomUUID();
+        HospitalOwnerInvitation invitation = pendingInvitation(invitationOrganization, "owner@example.com", null, null);
+        when(repository.findByTokenHash(any())).thenReturn(Optional.of(invitation));
+        when(tenantHostResolver.isTenantHost("other.lvh.me")).thenReturn(true);
+        when(tenantHostResolver.requireKnownOrganizationForLogin("other.lvh.me")).thenReturn(UUID.randomUUID());
+
+        HospitalOwnerInvitationService tenantBoundService = new HospitalOwnerInvitationService(
+                repository, organizationRepository, branchRepository, userRepository, access, authorization,
+                notificationPublisher, auditService, userService, roleProvisioner, 72L,
+                "http://{slug}.lvh.me:5173/accept-invitation?token=__TOKEN__",
+                "http://{slug}.lvh.me:5173/login", tenantHostResolver);
+
+        assertThatThrownBy(() -> tenantBoundService.validate("raw-token", "other.lvh.me"))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    void acceptRejectsTokenOnAnotherTenantHostBeforeCreatingAnAccount() {
+        UUID invitationOrganization = UUID.randomUUID();
+        HospitalOwnerInvitation invitation = pendingInvitation(invitationOrganization, "owner@example.com", null, null);
+        when(repository.findByTokenHashForUpdate(any())).thenReturn(Optional.of(invitation));
+        when(tenantHostResolver.isTenantHost("other.lvh.me")).thenReturn(true);
+        when(tenantHostResolver.requireKnownOrganizationForLogin("other.lvh.me")).thenReturn(UUID.randomUUID());
+
+        HospitalOwnerInvitationService tenantBoundService = new HospitalOwnerInvitationService(
+                repository, organizationRepository, branchRepository, userRepository, access, authorization,
+                notificationPublisher, auditService, userService, roleProvisioner, 72L,
+                "http://{slug}.lvh.me:5173/accept-invitation?token=__TOKEN__",
+                "http://{slug}.lvh.me:5173/login", tenantHostResolver);
+
+        assertThatThrownBy(() -> tenantBoundService.accept(new InvitationAcceptRequest(
+                "raw-token", "owner@example.com", "Jane", null, "Doe", null, "Secret123!"), "other.lvh.me"))
+                .isInstanceOf(UnauthorizedException.class);
+        verify(userService, never()).createUser(any(), any(), any(), any(), any(), any(), any(), any(), any(), anyBoolean());
     }
 
     private static HospitalOwnerInvitation pendingInvitation(UUID organizationId, String email,

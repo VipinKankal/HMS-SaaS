@@ -3,6 +3,7 @@ package com.hms.owner.controller;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.owner.dto.request.ServicePriceVersionCreateRequest;
+import com.hms.owner.dto.request.BulkPriceVersionCreateRequest;
 import com.hms.owner.dto.response.PricingCatalogResponse;
 import com.hms.owner.dto.response.PricingImpactResponse;
 import com.hms.owner.dto.response.ServicePriceVersionResponse;
@@ -70,6 +71,13 @@ public class OwnerPricingController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Price version created", requestId));
+    }
+    @PostMapping("/versions/bulk")
+    public ResponseEntity<ApiResponse<List<ServicePriceVersionResponse>>> createBulk(
+            @Valid @RequestBody BulkPriceVersionCreateRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                service.createBulk(request.updates()), "Bulk price versions created", requestId));
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "cancel Owner Pricing", description = "cancel Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")

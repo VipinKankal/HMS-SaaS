@@ -41,6 +41,16 @@ export async function getOwnerPricingCatalog(params) {
   return unwrapApiResponse(response);
 }
 
+export async function createLabTest(payload) {
+  const response = await apiClient.post('/lab-test-masters', payload);
+  return unwrapApiResponse(response);
+}
+
+export async function createRadiologyProcedure(payload) {
+  const response = await apiClient.post('/radiology/procedures', payload);
+  return unwrapApiResponse(response);
+}
+
 export async function getOwnerPriceVersions(params) {
   const response = await apiClient.get('/owner/pricing/versions', { params });
   return unwrapApiResponse(response);
@@ -48,6 +58,11 @@ export async function getOwnerPriceVersions(params) {
 
 export async function createOwnerPriceVersion(payload) {
   const response = await apiClient.post('/owner/pricing/versions', payload);
+  return unwrapApiResponse(response);
+}
+
+export async function createOwnerPriceVersionsBulk(updates) {
+  const response = await apiClient.post('/owner/pricing/versions/bulk', { updates });
   return unwrapApiResponse(response);
 }
 

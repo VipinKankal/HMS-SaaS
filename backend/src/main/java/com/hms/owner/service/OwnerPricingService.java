@@ -271,6 +271,16 @@ public class OwnerPricingService {
             catalogPrice = procedure.getPrice();
         }
 
+        if (versionRepository.findVersions(organizationId, kind, request.serviceId(), branchId,
+                ServicePriceVersion.STATUS_SCHEDULED).stream()
+                .anyMatch(existing -> existing.getAppointmentTypeId() == null
+                        ? request.appointmentTypeId() == null && existing.getEffectiveFrom().equals(effectiveFrom)
+                        : existing.getAppointmentTypeId().equals(request.appointmentTypeId())
+                                && existing.getEffectiveFrom().equals(effectiveFrom))) {
+            throw new BusinessValidationException("PRICING_EFFECTIVE_TIME_CONFLICT",
+                    "A scheduled price version already exists for this service at the selected effective time");
+        }
+
         ServicePriceVersion active = versionRepository
                 .findActive(kind, request.serviceId(), appointmentTypeId, branchId,
                         ServicePriceVersion.STATUS_ACTIVE)
@@ -314,6 +324,15 @@ public class OwnerPricingService {
         return toResponse(saved, serviceName, serviceCode,
                 branchId == null ? null : branchRepository.findById(branchId)
                         .map(Branch::getName).orElse(null));
+    }
+
+    @Transactional
+    public List<ServicePriceVersionResponse> createBulk(List<ServicePriceVersionCreateRequest> updates) {
+        requireOwnerAndOrg();
+        if (updates == null || updates.isEmpty()) {
+            throw new BusinessValidationException("PRICING_BULK_EMPTY", "At least one price update is required");
+        }
+        return updates.stream().map(this::create).toList();
     }
 
     @Transactional

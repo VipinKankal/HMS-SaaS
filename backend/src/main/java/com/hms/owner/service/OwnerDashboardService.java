@@ -27,6 +27,8 @@ import com.hms.owner.dto.response.OwnerSubscriptionResponse;
 import com.hms.rbac.repository.RoleRepository;
 import com.hms.rbac.repository.UserRoleRepository;
 import com.hms.subscription.entity.Plan;
+import com.hms.subscription.dto.response.PlanResponse;
+import com.hms.subscription.mapper.PlanMapper;
 import com.hms.subscription.entity.Subscription;
 import com.hms.subscription.repository.PlanRepository;
 import com.hms.subscription.repository.SubscriptionRepository;
@@ -158,6 +160,20 @@ public class OwnerDashboardService {
                 branchSummaries,
                 trends,
                 alerts);
+    }
+
+    /** Active plans available to this owner's company for a new branch request. */
+    @Transactional(readOnly = true)
+    public List<PlanResponse> getAvailableBranchPlans() {
+        requireOwner();
+        Organization organization = organizationRepository.findById(authorization.requireOrganizationId())
+                .orElseThrow(() -> new AuthorizationException("ORGANIZATION_NOT_FOUND", "Organization not found"));
+        if (organization.getCompany() == null) {
+            return List.of();
+        }
+        return planRepository.findByCompanyIdAndStatus(organization.getCompany().getId(), "ACTIVE",
+                        org.springframework.data.domain.Pageable.unpaged())
+                .getContent().stream().map(PlanMapper::toResponse).toList();
     }
 
     // ------------------------------------------------------- Page 02: My Organization

@@ -2,6 +2,7 @@ package com.hms.onboarding.dto.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -31,6 +32,32 @@ public record BranchOnboardingResponse(
         Instant activatedAt,
         Instant invitedAt,
         Instant cancelledAt,
+        UUID reviewedBy,
+        Instant reviewedAt,
+        String rejectionReason,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String hospitalName,
+        String branchCode,
+        String branchType,
+        String branchPhone,
+        String branchEmail,
+        String addressLine1,
+        String city,
+        String state,
+        String postalCode,
+        String registrationNumber,
+        String mapsLink,
+        Integer expectedDoctors,
+        Integer expectedStaff,
+        Integer bedCapacity,
+        String facilities,
+        LocalDate expectedOpeningDate,
+        String visitContactName,
+        String visitContactMobile,
+        LocalDate preferredVisitDate,
+        LocalDate scheduledVisitDate,
+        String visitStatus,
+        Instant visitCompletedAt,
+        String superAdminNotes
 ) { }

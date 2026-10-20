@@ -15,7 +15,6 @@ import {
   LoadingState,
   Pagination,
   PageHead,
-  ConfirmDialog,
   inputClass,
 } from '../components/ui';
 
@@ -28,8 +27,7 @@ export default function DirectoryPage() {
   const [departmentId, setDepartmentId] = useState('');
   const [accountStatus, setAccountStatus] = useState('');
   const [page, setPage] = useState(0);
-  const [confirmTarget, setConfirmTarget] = useState(null);
-  const [confirmError, setConfirmError] = useState('');
+  const [statusError, setStatusError] = useState('');
 
   const roleOptions = useQuery({ queryKey: ['hospital-admin', 'role-options'], queryFn: getStaffRoleOptions });
   const departments = useQuery({
@@ -49,16 +47,10 @@ export default function DirectoryPage() {
         accountStatus: accountStatus || undefined,
       }),
   });
-
-  const statusMutation = useMutation({
-    mutationFn: ({ staffId, status }) => setStaffAccessStatus(staffId, status),
-    onSuccess: () => {
-      setConfirmTarget(null);
-      setConfirmError('');
-      queryClient.invalidateQueries({ queryKey: ['hospital-admin', 'directory'] });
-      queryClient.invalidateQueries({ queryKey: ['hospital-admin', 'staff-dashboard'] });
-    },
-    onError: (err) => setConfirmError(err?.message || 'Unable to update the account status.'),
+  const suspend = useMutation({
+    mutationFn: ({ staffId, reason }) => setStaffAccessStatus(staffId, 'SUSPENDED', reason),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['hospital-admin', 'directory'] }),
+    onError: (error) => setStatusError(error?.message || 'Unable to suspend this account.'),
   });
 
   const data = directory.data;
@@ -203,35 +195,17 @@ export default function DirectoryPage() {
                       <Badge status={staff.accountStatus} />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <Link
+                      <div className="inline-flex items-center justify-end gap-1.5"><Link
                           to={`/hospital-admin/directory/${staff.id}`}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           <Eye size={13} />
                           Profile
                         </Link>
-                        {staff.accountStatus === 'ACTIVE' && (
-                          <button
-                            type="button"
-                            onClick={() => { setConfirmError(''); setConfirmTarget({ staff, nextStatus: 'SUSPENDED' }); }}
-                            className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                          >
-                            Suspend
-                          </button>
-                        )}
-                        {(staff.accountStatus === 'SUSPENDED' || staff.accountStatus === 'DISABLED') && (
-                          <button
-                            type="button"
-                            onClick={() => { setConfirmError(''); setConfirmTarget({ staff, nextStatus: 'ACTIVE' }); }}
-                            className="rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
-                          >
-                            Activate
-                          </button>
-                        )}
-                        {staff.accountStatus === 'PENDING_ACTIVATION' && (
-                          <span className="px-2 py-1 text-xs text-slate-400">Awaiting acceptance</span>
-                        )}
+                        {staff.accountStatus === 'ACTIVE' && <button type="button" disabled={suspend.isPending} onClick={() => {
+                          const reason = window.prompt(`Remark required to suspend ${staff.firstName} ${staff.lastName}:`);
+                          if (reason?.trim()) { setStatusError(''); suspend.mutate({ staffId: staff.id, reason: reason.trim() }); }
+                        }} className="rounded-lg border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Suspend</button>}
                       </div>
                     </td>
                   </tr>
@@ -242,26 +216,7 @@ export default function DirectoryPage() {
         )}
         <Pagination page={page} totalPages={totalPages} totalElements={data?.totalElements} onPage={setPage} />
       </section>
-
-      <ConfirmDialog
-        open={Boolean(confirmTarget)}
-        danger={confirmTarget?.nextStatus !== 'ACTIVE'}
-        title={confirmTarget?.nextStatus === 'ACTIVE' ? 'Reactivate account' : 'Suspend account'}
-        message={
-          confirmTarget
-            ? `${confirmTarget.staff.firstName} ${confirmTarget.staff.lastName} (${confirmTarget.staff.email}) will be ${
-                confirmTarget.nextStatus === 'ACTIVE' ? 'restored and able to sign in again' : 'blocked from signing in'
-              }.`
-            : ''
-        }
-        confirmLabel={confirmTarget?.nextStatus === 'ACTIVE' ? 'Reactivate' : 'Suspend'}
-        busy={statusMutation.isPending}
-        error={confirmError}
-        onConfirm={() =>
-          statusMutation.mutate({ staffId: confirmTarget.staff.id, status: confirmTarget.nextStatus })
-        }
-        onCancel={() => { setConfirmTarget(null); setConfirmError(''); }}
-      />
+      {statusError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{statusError}</p>}
     </div>
   );
 }

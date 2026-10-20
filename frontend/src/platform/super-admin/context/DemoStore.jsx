@@ -15,12 +15,19 @@ const get = async (path, params) => unwrapApiResponse(await apiClient.get(path, 
 
 function toHospital(organization, branches, subscriptions, plans) {
   const related = subscriptions.filter((item) => item.organizationId === organization.id);
+  const currentFirst = (items) => [...items].sort((left, right) => {
+    const rank = (item) => ({ ACTIVE: 0, TRIAL: 0, PENDING: 1, PAUSED: 2, EXPIRED: 3, CANCELLED: 4 }[item.status] ?? 5);
+    const statusOrder = rank(left) - rank(right);
+    if (statusOrder) return statusOrder;
+    return new Date(right.updatedAt || right.startAt || 0) - new Date(left.updatedAt || left.startAt || 0);
+  })[0];
   const mappedBranches = branches.filter((item) => item.organizationId === organization.id).map((branch) => {
     // FLOW-01 has one organization subscription (branchId null); display it for the main
     // branch instead of incorrectly saying there is no plan.
-    const subscription = related.find((item) => item.branchId === branch.id) || related.find((item) => !item.branchId);
+    const subscription = currentFirst(related.filter((item) => item.branchId === branch.id))
+      || currentFirst(related.filter((item) => !item.branchId));
     const plan = plans.find((item) => item.id === subscription?.planId);
-    return { ...branch, plan: plan?.name || (subscription ? 'Selected plan unavailable' : 'No subscription'), subscription };
+    return { ...branch, plan: plan?.name || (subscription ? 'Historical plan unavailable' : 'No subscription'), subscription };
   });
   return {
     ...organization, branches: mappedBranches,

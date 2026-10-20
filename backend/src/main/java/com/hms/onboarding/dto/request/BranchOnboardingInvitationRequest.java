@@ -1,15 +1,13 @@
 package com.hms.onboarding.dto.request;
 
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
-import java.util.UUID;
-
-/**
- * Request to send the hospital administrator invitation for an activated onboarding
- * (FLOW-03 Page 07). The recipient email is always derived from the saved onboarding
- * record and is NOT accepted from the client, enforcing the immutable admin email rule.
- */
+/** Administrator email selected by the Hospital Owner after the branch is activated. */
 public record BranchOnboardingInvitationRequest(
-        @NotNull(message = "onboardingId is required")
-        UUID onboardingId
+        @NotBlank(message = "Hospital Admin email is required")
+        @Email(message = "Enter a valid Hospital Admin email")
+        @Size(max = 255)
+        String email
 ) { }

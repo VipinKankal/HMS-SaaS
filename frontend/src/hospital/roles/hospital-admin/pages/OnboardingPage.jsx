@@ -1,11 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { MailPlus, UserRound } from 'lucide-react';
 import {
   getStaffRoleOptions,
   listDepartments,
-  listBranches,
   listShiftDefinitions,
   onboardStaff,
 } from '../../../../services/staff';
@@ -22,25 +21,37 @@ const EMPTY_FORM = {
   roleCode: '',
   branchId: '',
   departmentId: '',
+  doctorLevel: '',
   shiftDefinitionId: '',
 };
 
 export default function OnboardingPage() {
-  const { branches: sessionBranches } = useSession();
+  const { branches: sessionBranches, selectedBranch } = useSession();
   const [form, setForm] = useState(EMPTY_FORM);
   const [created, setCreated] = useState(null);
 
   const roleOptions = useQuery({ queryKey: ['hospital-admin', 'role-options'], queryFn: getStaffRoleOptions });
-  const branches = useQuery({
-    queryKey: ['hospital-admin', 'branches'],
-    queryFn: () => listBranches({ page: 0, size: 100 }),
-  });
   const departments = useQuery({
-    queryKey: ['hospital-admin', 'departments'],
-    queryFn: () => listDepartments({ page: 0, size: 100 }),
+    queryKey: ['hospital-admin', 'departments', selectedBranch],
+    queryFn: () => listDepartments({ branchId: selectedBranch, status: 'ACTIVE', page: 0, size: 100 }),
+    enabled: form.roleCode === 'DOCTOR' && Boolean(selectedBranch),
   });
 
-  const branchList = branches.data?.content || sessionBranches || [];
+  const currentBranch = (sessionBranches || []).find((branch) => branch.id === selectedBranch);
+
+  // A Hospital Admin may onboard staff only for the branch currently selected
+  // in their workspace. Keep the submitted branch fixed to that scope.
+  useEffect(() => {
+    setForm((previous) => {
+      if (previous.branchId === (selectedBranch || '')) return previous;
+      return {
+        ...previous,
+        branchId: selectedBranch || '',
+        departmentId: '',
+        shiftDefinitionId: '',
+      };
+    });
+  }, [selectedBranch]);
 
   const shifts = useQuery({
     queryKey: ['hospital-admin', 'shift-definitions', form.branchId],
@@ -49,6 +60,17 @@ export default function OnboardingPage() {
   });
 
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
+  const setRole = (event) => {
+    const roleCode = event.target.value;
+    setForm((previous) => ({
+      ...previous,
+      roleCode,
+      // A department applies only to doctors; never retain a previous value
+      // when the administrator switches to another staff role.
+      departmentId: roleCode === 'DOCTOR' ? previous.departmentId : '',
+      doctorLevel: roleCode === 'DOCTOR' ? previous.doctorLevel : '',
+    }));
+  };
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -61,7 +83,8 @@ export default function OnboardingPage() {
         employeeCode: form.employeeCode.trim() || undefined,
         roleCode: form.roleCode,
         branchId: form.branchId || undefined,
-        departmentId: form.departmentId || undefined,
+        departmentId: form.roleCode === 'DOCTOR' ? form.departmentId || undefined : undefined,
+        doctorLevel: form.roleCode === 'DOCTOR' ? form.doctorLevel || undefined : undefined,
         shiftDefinitionId: form.shiftDefinitionId || undefined,
       }),
     onSuccess: (staff) => setCreated(staff),
@@ -107,7 +130,14 @@ export default function OnboardingPage() {
   return (
     <div className="space-y-5">
       <PageHead
-        title="Add Staff"
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            Add Staff
+            <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+              {currentBranch ? `Branch: ${currentBranch.name}` : 'Loading branch…'}
+            </span>
+          </span>
+        }
         subtitle="Create a pending staff profile and send a single-use invitation email."
         actions={
           <Link
@@ -156,29 +186,33 @@ export default function OnboardingPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Role" required>
-              <select required value={form.roleCode} onChange={set('roleCode')} className={inputClass}>
+              <select required value={form.roleCode} onChange={setRole} className={inputClass}>
                 <option value="">Select role</option>
                 {(roleOptions.data || []).map((role) => (
                   <option key={role.code} value={role.code}>{role.name}</option>
                 ))}
               </select>
             </Field>
-            <Field label="Branch" required hint="Must be inside your assigned branch scope">
-              <select required value={form.branchId} onChange={set('branchId')} className={inputClass}>
-                <option value="">Select branch</option>
-                {branchList.map((branch) => (
-                  <option key={branch.id} value={branch.id}>{branch.name}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Department">
-              <select value={form.departmentId} onChange={set('departmentId')} className={inputClass}>
-                <option value="">No department</option>
-                {(departments.data?.content || []).map((dept) => (
-                  <option key={dept.id} value={dept.id}>{dept.name}</option>
-                ))}
-              </select>
-            </Field>
+            {form.roleCode === 'DOCTOR' && (
+              <Field label="Doctor level">
+                <select value={form.doctorLevel} onChange={set('doctorLevel')} className={inputClass}>
+                  <option value="">Select doctor level</option>
+                  {['Junior Assistant', 'Senior Assistant', 'Junior Resident', 'Senior Resident', 'Registrar', 'Junior Consultant', 'Consultant', 'Senior Consultant', 'Assistant Professor', 'Associate Professor', 'Professor', 'Head of Department'].map((level) => (
+                    <option key={level} value={level}>{level}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {form.roleCode === 'DOCTOR' && (
+              <Field label="Department">
+                <select value={form.departmentId} onChange={set('departmentId')} className={inputClass}>
+                  <option value="">No department</option>
+                  {(departments.data?.content || []).map((dept) => (
+                    <option key={dept.id} value={dept.id}>{dept.name}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

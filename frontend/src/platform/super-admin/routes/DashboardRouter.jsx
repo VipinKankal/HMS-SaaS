@@ -6,6 +6,7 @@ import Subscriptions from '../pages/super-admin/Subscriptions';
 import Alerts from '../pages/super-admin/Alerts';
 import LiveDataPage from '../pages/super-admin/LiveDataPage';
 import HospitalDetails from '../pages/super-admin/HospitalDetails';
+import BranchManagementPage from '../pages/super-admin/BranchManagementPage';
 
 export default function DashboardRouter({ current, go }) {
   switch (current) {
@@ -14,6 +15,7 @@ export default function DashboardRouter({ current, go }) {
     case 'create-hospital': return <CreateHospital go={go}/>;
     case 'hospital-details': return <HospitalDetails go={go}/>;
     case 'subscriptions': return <Subscriptions go={go}/>;
+    case 'branch-requests': return <BranchManagementPage/>;
     case 'storage': return <LiveDataPage kind="storage"/>;
     case 'alerts': return <Alerts go={go}/>;
     case 'backups': return <LiveDataPage kind="backups"/>;

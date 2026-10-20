@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
-  CalendarDays,
+  Bell,
   ClipboardList,
   FileBarChart,
   LayoutDashboard,
@@ -21,9 +21,9 @@ const NAV_SECTIONS = [
     items: [
       { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, to: '/hospital-owner/dashboard', enabled: true },
       { key: 'branches', label: 'Branches', icon: Building2, to: '/hospital-owner/branches', enabled: true },
-      { key: 'staff', label: 'Staff & Roles', icon: Users, to: '/hospital-owner/staff', enabled: true },
       { key: 'my-organization', label: 'My Organization', icon: Building2, to: '/hospital-owner/organization', enabled: true },
       { key: 'subscriptions', label: 'Subscriptions', icon: FileBarChart, to: '/hospital-owner/subscriptions', enabled: true },
+      { key: 'reports', label: 'Reports & Analytics', icon: FileBarChart, to: '/hospital-owner/reports', enabled: true },
     ],
   },
   {
@@ -46,9 +46,11 @@ const NAV_SECTIONS = [
     ],
   },
   {
-    label: 'Alerts',
+    label: 'Operations',
     items: [
-      { key: 'alerts', label: 'Alerts', icon: Notification, enabled: false },
+      { key: 'staff-overview', label: 'Staff Overview', icon: Users, to: '/hospital-owner/staff', enabled: true },
+      { key: 'alerts', label: 'Alerts & Notifications', icon: Bell, to: '/hospital-owner/alerts', enabled: true },
+      { key: 'profile-security', label: 'Profile & Security', icon: Settings, to: '/hospital-owner/profile-security', enabled: true },
     ],
   },
 ];

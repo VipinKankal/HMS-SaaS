@@ -1,5 +1,50 @@
 # HOSPITAL-OWNER-COMPLETE-IMPLEMENTATION-REPORT.md
 
+> Verification update — 20 October 2026 (Asia/Kolkata)
+>
+> The current checkout adds the missing Owner navigation and routes for Reports & Analytics, Alerts & Notifications, Profile & Security, a strictly view-only Staff Overview, plus real API integration for organization, subscription renewal, monitoring and immutable pricing versions.  The focused owner backend suite passed **21/21** tests; production frontend build and the owner route suite passed (**15/15**). `eslint` completed with **0 errors** and four existing warnings in non-owner files.
+>
+> **Current production gate:** not approved. Payment-provider webhook confirmation and the requested authenticated browser flows FLOW-01 through FLOW-08 were not run against a live configured environment in this verification update. They are therefore **BLOCKED / not PASS**, not assumed successful. In addition, subscription renewal presently extends an existing subscription without a payment capture flow, as documented below; that does not meet a payment-gated renewal/top-up requirement.
+
+## Current module status
+
+| Module | Status | Evidence |
+| --- | --- | --- |
+| Dashboard | Implemented | `/owner/dashboard` |
+| My Organization | Implemented | `/owner/organization` page/API |
+| All Branches / Create Branch | Implemented | Existing onboarding wizard, payment-gated invitation calls |
+| Subscriptions | Partial | List and renewal endpoint/UI; no verified payment capture/top-up checkout |
+| Hospital Admins | Partial | Existing staff invitation page is reused; dedicated branch-admin replacement E2E not run |
+| Reports & Analytics | Implemented | `/owner/reports` route/API |
+| Alerts & Notifications | Implemented | `/owner/alerts` route/API |
+| OPD & IPD Monitoring | Implemented, view-only | `/owner/monitoring/opd-ipd` |
+| Doctor Monitoring | Implemented, view-only | `/owner/monitoring/doctors` |
+| Staff Overview | Implemented, view-only | New `OwnerStaffOverview.jsx` has no mutation controls |
+| Profile & Security | Partial | Account/security guidance and secure logout; no dedicated owner session-management UI |
+| Logout | Implemented | Clears session and redirects to login |
+| Service & Pricing Management | Implemented | Immutable create/version/cancel/impact API integration; historical list |
+
+## Verification executed in this update
+
+| Command | Result |
+| --- | --- |
+| `frontend: npm run build` | PASS (Vite production build) |
+| `frontend: npm test -- --run src/__tests__/owner-route.test.jsx` | PASS (15 tests) |
+| `frontend: npm run lint` | PASS, 0 errors; 4 pre-existing warnings outside owner files |
+| `backend: mvn --batch-mode "-Dtest=OwnerSubscriptionServiceTest,OwnerPricingServiceTest,OwnerPricingImpactServiceTest,OwnerMonitoringServiceTest" test` | PASS (21 tests) |
+
+## Flow verification status
+
+FLOW-01, FLOW-02, FLOW-03, FLOW-04, FLOW-05, FLOW-06, FLOW-07 and FLOW-08: **BLOCKED** for full browser/payment verification because no live E2E credentials, payment webhook event, or configured test tenant was supplied/runnable in this update. Focused service tests cover pricing, monitoring and subscription rules, but are not a substitute for the full workflows.
+
+## Files changed in this update
+
+- `frontend/src/app/router.jsx`
+- `frontend/src/hospital/roles/hospital-owner/layouts/OwnerLayout.jsx`
+- `frontend/src/hospital/roles/hospital-owner/pages/OwnerManagementPages.jsx`
+- `frontend/src/hospital/roles/hospital-owner/pages/OwnerStaffOverview.jsx`
+- `frontend/src/services/owner.js`
+
 ## Overview
 This report documents the complete implementation of the Hospital Owner workspace across 14 modules (FLOW-01 through FLOW-08) in the HMS SaaS system, covering both backend API/migrations and frontend React pages.
 

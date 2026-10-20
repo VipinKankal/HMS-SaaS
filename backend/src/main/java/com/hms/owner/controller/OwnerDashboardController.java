@@ -7,6 +7,7 @@ import com.hms.owner.dto.response.OwnerDashboardResponse;
 import com.hms.owner.dto.response.OwnerOrganizationResponse;
 import com.hms.owner.dto.response.OwnerReportResponse;
 import com.hms.owner.dto.response.OwnerSubscriptionResponse;
+import com.hms.subscription.dto.response.PlanResponse;
 import com.hms.owner.service.OwnerDashboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -51,6 +52,11 @@ public class OwnerDashboardController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getSubscriptions(), "Subscriptions loaded", requestId));
+    }
+    @GetMapping("/available-branch-plans")
+    public ResponseEntity<ApiResponse<List<PlanResponse>>> availableBranchPlans(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.getAvailableBranchPlans(), "Available branch plans loaded", requestId));
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "reports Owner Dashboard", description = "reports Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")

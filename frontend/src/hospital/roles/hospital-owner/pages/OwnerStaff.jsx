@@ -151,7 +151,7 @@ export default function OwnerStaff() {
   const branchesQuery = useQuery({ queryKey: ['owner', 'branches'], queryFn: () => listBranches({ page: 0, size: 100 }) });
 
   const statusMutation = useMutation({
-    mutationFn: ({ staffId, status }) => setStaffAccessStatus(staffId, status),
+    mutationFn: ({ staffId, status, reason }) => setStaffAccessStatus(staffId, status, reason),
     onSuccess: () => {
       setStatusError('');
       queryClient.invalidateQueries({ queryKey: ['owner', 'staff'] });
@@ -161,6 +161,7 @@ export default function OwnerStaff() {
 
   const data = directory.data;
   const rows = data?.content || [];
+  const branchNames = new Map((branchesQuery.data?.content || []).map((branch) => [branch.id, branch.name]));
   const totalPages = Math.max(1, data?.totalPages || 1);
 
   return (
@@ -212,6 +213,7 @@ export default function OwnerStaff() {
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <th className="px-4 py-2.5">Staff</th>
                   <th className="px-4 py-2.5">Role</th>
+                  <th className="px-4 py-2.5">Branch</th>
                   <th className="px-4 py-2.5">Account</th>
                   <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
@@ -224,14 +226,14 @@ export default function OwnerStaff() {
                       <p className="text-xs text-slate-500">{staff.email}{staff.employeeCode ? ` · ${staff.employeeCode}` : ''}</p>
                     </td>
                     <td className="px-4 py-3 text-slate-700">{(staff.roleCodes || []).map((c) => c.replaceAll('_', ' ')).join(', ') || '—'}</td>
+                    <td className="px-4 py-3 text-slate-700">{(staff.branchIds || []).map((id) => branchNames.get(id) || 'Unknown branch').join(', ') || '—'}</td>
                     <td className="px-4 py-3"><AccountBadge status={staff.accountStatus} /></td>
                     <td className="px-4 py-3 text-right">
 <div className="inline-flex gap-1.5">
-                        {staff.accountStatus === 'ACTIVE' && (
-                          <span className="px-2.5 py-1 text-xs font-medium rounded bg-slate-100 text-slate-700">
-                            ACTIVE
-                          </span>
-                        )}
+                        {staff.accountStatus === 'ACTIVE' && <button type="button" disabled={statusMutation.isPending} onClick={() => {
+                          const reason = window.prompt(`Owner remark required to suspend ${staff.firstName} ${staff.lastName}:`);
+                          if (reason?.trim()) statusMutation.mutate({ staffId: staff.id, status: 'SUSPENDED', reason: reason.trim() });
+                        }} className="rounded border border-red-300 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">Suspend</button>}
                         {(staff.accountStatus === 'SUSPENDED' || staff.accountStatus === 'DISABLED') && (
                           <span className="px-2.5 py-1 text-xs font-medium rounded bg-orange-100 text-orange-700">
                             SUSPENDED

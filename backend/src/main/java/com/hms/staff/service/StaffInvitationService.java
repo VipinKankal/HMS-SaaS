@@ -124,7 +124,7 @@ public class StaffInvitationService {
      */
     @Transactional
     public StaffInvitation issue(UUID organizationId, UUID branchId, UUID userId, String email,
-                                 String roleCode, UUID departmentId) {
+                                 String roleCode, UUID departmentId, String doctorLevel) {
         Instant now = Instant.now();
         StaffInvitation invitation = new StaffInvitation();
         String raw = generateRawToken();
@@ -134,6 +134,7 @@ public class StaffInvitationService {
         invitation.setEmail(email);
         invitation.setRoleCode(roleCode);
         invitation.setDepartmentId(departmentId);
+        invitation.setDoctorLevel(doctorLevel);
         invitation.setTokenHash(hash(raw));
         invitation.setStatus(StaffInvitation.STATUS_PENDING);
         invitation.setResendCount(0);

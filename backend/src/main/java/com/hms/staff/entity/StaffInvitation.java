@@ -49,6 +49,9 @@ public class StaffInvitation {
     @Column(name = "department_id", nullable = true, columnDefinition = "UUID")
     private UUID departmentId;
 
+    @Column(name = "doctor_level", nullable = true, length = 100)
+    private String doctorLevel;
+
     @Column(name = "token_hash", nullable = false, length = 64)
     private String tokenHash;
 
@@ -108,6 +111,9 @@ public class StaffInvitation {
 
     public UUID getDepartmentId() { return departmentId; }
     public void setDepartmentId(UUID departmentId) { this.departmentId = departmentId; }
+
+    public String getDoctorLevel() { return doctorLevel; }
+    public void setDoctorLevel(String doctorLevel) { this.doctorLevel = doctorLevel; }
 
     public String getTokenHash() { return tokenHash; }
     public void setTokenHash(String tokenHash) { this.tokenHash = tokenHash; }

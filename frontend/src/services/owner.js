@@ -16,6 +16,61 @@ export async function getOwnerSubscriptions() {
   return unwrapApiResponse(response);
 }
 
+export async function getOwnerAvailableBranchPlans() {
+  const response = await apiClient.get('/owner/available-branch-plans');
+  return unwrapApiResponse(response);
+}
+
+export async function getOwnerOrganization() {
+  const response = await apiClient.get('/owner/organization');
+  return unwrapApiResponse(response);
+}
+
+export async function getOwnerReports(params = {}) {
+  const response = await apiClient.get('/owner/reports', { params });
+  return unwrapApiResponse(response);
+}
+
+export async function renewOwnerSubscription(subscriptionId) {
+  const response = await apiClient.post(`/owner/subscriptions/${subscriptionId}/renew`);
+  return unwrapApiResponse(response);
+}
+
+export async function getOwnerPricingCatalog(params) {
+  const response = await apiClient.get('/owner/pricing/catalog', { params });
+  return unwrapApiResponse(response);
+}
+
+export async function getOwnerPriceVersions(params) {
+  const response = await apiClient.get('/owner/pricing/versions', { params });
+  return unwrapApiResponse(response);
+}
+
+export async function createOwnerPriceVersion(payload) {
+  const response = await apiClient.post('/owner/pricing/versions', payload);
+  return unwrapApiResponse(response);
+}
+
+export async function cancelOwnerPriceVersion(versionId) {
+  const response = await apiClient.post(`/owner/pricing/versions/${versionId}/cancel`);
+  return unwrapApiResponse(response);
+}
+
+export async function getOwnerPricingImpact(versionId, params = {}) {
+  const response = await apiClient.get(`/owner/pricing/versions/${versionId}/impact`, { params });
+  return unwrapApiResponse(response);
+}
+
+export async function getOwnerOpdIpdMonitoring(params = {}) {
+  const response = await apiClient.get('/owner/monitoring/opd-ipd', { params });
+  return unwrapApiResponse(response);
+}
+
+export async function getOwnerDoctorMonitoring(params = {}) {
+  const response = await apiClient.get('/owner/monitoring/doctors', { params });
+  return unwrapApiResponse(response);
+}
+
 // Branches (org-scoped reads)
 export async function listBranches(params = {}) {
   const response = await apiClient.get('/branches', { params });
@@ -43,8 +98,8 @@ export async function payOnboarding(id, payload = {}) {
   return unwrapApiResponse(response);
 }
 
-export async function sendOnboardingInvitation(id) {
-  const response = await apiClient.post(`/owner/onboarding/${id}/invitation`);
+export async function sendOnboardingInvitation({ id, email }) {
+  const response = await apiClient.post(`/owner/onboarding/${id}/invitation`, { email });
   return unwrapApiResponse(response);
 }
 
@@ -54,6 +109,13 @@ export async function getOnboardingInvitation(id) {
 }
 
 export async function cancelOnboarding(id) {
+  const response = await apiClient.post(`/owner/onboarding/${id}/cancel`);
+  return unwrapApiResponse(response);
+}
+
+// A removal is a safe withdrawal of a pending setup request. The server retains its
+// audit history and cancels only the provisional branch/subscription records.
+export async function removeBranchSetupRequest(id) {
   const response = await apiClient.post(`/owner/onboarding/${id}/cancel`);
   return unwrapApiResponse(response);
 }

@@ -81,9 +81,20 @@ public class StaffAccessService {
     @Transactional
     public StaffAccountAccessResponse updateAccountStatus(UUID staffId, StaffAccountStatusRequest request) {
         String target = request.status().toUpperCase(java.util.Locale.ROOT);
+        boolean hospitalOwner = authorizationService.hasRole("HOSPITAL_OWNER");
+        if (STATUS_SUSPENDED.equals(target)) {
+            // A Hospital Owner or Hospital Admin may suspend a staff account
+            // in their authorized scope, but never themselves. A reason is
+            // mandatory for the audit trail.
+            authorizationService.requireAnyRole("HOSPITAL_OWNER", "HOSPITAL_ADMIN");
+            if (request.reason() == null || request.reason().isBlank()) {
+                throw new BusinessValidationException("SUSPENSION_REMARK_REQUIRED",
+                        "A suspension remark is required");
+            }
+        }
         if (STATUS_ACTIVE.equals(target)) {
             authorizationService.requirePermission("USER_UPDATE");
-        } else {
+        } else if (!hospitalOwner) {
             authorizationService.requirePermission("USER_DISABLE");
         }
         User staff = scope.requireStaff(staffId);
@@ -123,7 +134,8 @@ public class StaffAccessService {
                         AUDIT_MODULE, "STAFF_ACCOUNT_STATUS_CHANGED", ENTITY_TYPE, staffId)
                 .withOrganization(staff.getOrganizationId())
                 .withSnapshot(java.util.Map.of("from", current == null ? "" : current),
-                        java.util.Map.of("to", staff.getAccountStatus())));
+                        java.util.Map.of("to", staff.getAccountStatus(),
+                                "ownerRemark", request.reason() == null ? "" : request.reason().trim())));
 
         return toResponse(scope.requireStaff(staffId));
     }

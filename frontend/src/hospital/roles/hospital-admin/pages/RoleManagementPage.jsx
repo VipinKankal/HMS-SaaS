@@ -1,14 +1,12 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw, Search, ShieldCheck, UserCog } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import {
-  changeStaffRole,
   getStaffDirectory,
   getStaffRoleOptions,
 } from '../../../../services/staff';
 import {
   Badge,
-  ConfirmDialog,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -21,13 +19,9 @@ import {
 const SIZE = 10;
 
 export default function RoleManagementPage() {
-  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [roleCode, setRoleCode] = useState('');
   const [page, setPage] = useState(0);
-  const [target, setTarget] = useState(null);
-  const [nextRole, setNextRole] = useState('');
-  const [error, setError] = useState('');
 
   const roleOptions = useQuery({ queryKey: ['hospital-admin', 'role-options'], queryFn: getStaffRoleOptions });
 
@@ -42,17 +36,6 @@ export default function RoleManagementPage() {
       }),
   });
 
-  const changeMutation = useMutation({
-    mutationFn: ({ staffId, role }) => changeStaffRole(staffId, role),
-    onSuccess: () => {
-      setTarget(null);
-      setError('');
-      queryClient.invalidateQueries({ queryKey: ['hospital-admin', 'role-directory'] });
-      queryClient.invalidateQueries({ queryKey: ['hospital-admin', 'staff-dashboard'] });
-    },
-    onError: (err) => setError(err?.message || 'Unable to change the role.'),
-  });
-
   const data = directory.data;
   const rows = data?.content || [];
   const totalPages = Math.max(1, data?.totalPages || 1);
@@ -61,7 +44,7 @@ export default function RoleManagementPage() {
     <div className="space-y-5">
       <PageHead
         title="Role Management"
-        subtitle="Review role assignments and move staff between roles."
+        subtitle="Review the current role assignments for staff."
         actions={
           <button
             type="button"
@@ -116,7 +99,7 @@ export default function RoleManagementPage() {
         </select>
       </div>
 
-      <Panel description="Role changes take effect on the staff member's next request.">
+      <Panel description="Role assignments are view-only in the Hospital Admin workspace.">
         {directory.isLoading && <LoadingState label="Loading staff…" />}
         {directory.isError && (
           <ErrorState
@@ -134,7 +117,6 @@ export default function RoleManagementPage() {
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <th className="px-4 py-2.5">Staff</th>
                   <th className="px-4 py-2.5">Current roles</th>
-                  <th className="px-4 py-2.5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -152,20 +134,6 @@ export default function RoleManagementPage() {
                         ))}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setError('');
-                          setNextRole(staff.roleCodes?.[0] || '');
-                          setTarget(staff);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        <UserCog size={13} />
-                        Change role
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -174,35 +142,6 @@ export default function RoleManagementPage() {
         )}
         <Pagination page={page} totalPages={totalPages} totalElements={data?.totalElements} onPage={setPage} />
       </Panel>
-
-      <ConfirmDialog
-        open={Boolean(target)}
-        title="Change role"
-        message={
-          target
-            ? `${target.firstName} ${target.lastName} will move to ${
-                nextRole ? nextRole.replaceAll('_', ' ') : 'the selected role'
-              }.`
-            : ''
-        }
-        confirmLabel="Change role"
-        busy={changeMutation.isPending}
-        error={error}
-        onConfirm={() => changeMutation.mutate({ staffId: target.id, role: nextRole })}
-        onCancel={() => { if (!changeMutation.isPending) { setTarget(null); setError(''); } }}
-      >
-        <select
-          value={nextRole}
-          onChange={(event) => setNextRole(event.target.value)}
-          aria-label="New role"
-          className={inputClass}
-        >
-          <option value="">Select new role</option>
-          {(roleOptions.data || []).map((role) => (
-            <option key={role.code} value={role.code}>{role.name}</option>
-          ))}
-        </select>
-      </ConfirmDialog>
     </div>
   );
 }

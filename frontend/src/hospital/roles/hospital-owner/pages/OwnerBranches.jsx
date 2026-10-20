@@ -1,328 +1,38 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, CreditCard, MailCheck, Plus, RefreshCw, Send, X } from 'lucide-react';
-import {
-  cancelOnboarding,
-  createOnboarding,
-  getOwnerSubscriptions,
-  getOnboardingInvitation,
-  listBranches,
-  listOnboardings,
-  payOnboarding,
-  sendOnboardingInvitation,
-} from '../../../../services/owner';
+import { Building2, Check, CheckCircle2, Info, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { createOnboarding, getOwnerAvailableBranchPlans, listBranches, listOnboardings, removeBranchSetupRequest } from '../../../../services/owner';
 
-const STATUS_STYLES = {
-  ACTIVE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  PENDING_PAYMENT: 'bg-amber-50 text-amber-700 border-amber-200',
-  PAYMENT_FAILED: 'bg-red-50 text-red-700 border-red-200',
-  PENDING: 'bg-amber-50 text-amber-700 border-amber-200',
-  INVITED: 'bg-blue-50 text-blue-700 border-blue-200',
-  CANCELLED: 'bg-slate-100 text-slate-600 border-slate-200',
-  COMPLETED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-};
+const styles = { ACTIVE: 'bg-emerald-50 text-emerald-700 border-emerald-200', PENDING_APPROVAL: 'bg-amber-50 text-amber-700 border-amber-200', APPROVED: 'bg-emerald-50 text-emerald-700 border-emerald-200', REJECTED: 'bg-red-50 text-red-700 border-red-200', INVITED: 'bg-blue-50 text-blue-700 border-blue-200', CANCELLED: 'bg-slate-100 text-slate-600 border-slate-200' };
+const label = (value) => (value || 'UNKNOWN').replaceAll('_', ' ');
+const price = (plan) => plan.price == null ? 'Price on request' : new Intl.NumberFormat(undefined, { style: 'currency', currency: plan.currencyCode || 'USD' }).format(plan.price);
+const Badge = ({ status }) => <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${styles[status] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>{label(status)}</span>;
+const Field = ({ label: text, required, ...props }) => <label className="text-sm font-medium text-slate-700">{text}<input required={required} {...props} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5"/></label>;
+const Select = ({ label: text, value, onChange, options }) => <label className="text-sm font-medium text-slate-700">{text}<select value={value} onChange={onChange} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5">{options.map((option) => <option key={option} value={option}>{label(option)}</option>)}</select></label>;
 
-function StatusBadge({ status }) {
-  const style = STATUS_STYLES[status] || 'bg-slate-100 text-slate-600 border-slate-200';
-  return (
-    <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${style}`}>
-      {(status || 'UNKNOWN').replaceAll('_', ' ')}
-    </span>
-  );
+function PlanCard({ plan, selected, onSelect }) {
+  const features = [plan.description, plan.billingCycle && `${label(plan.billingCycle)} billing`, plan.trialDays ? `${plan.trialDays} trial days` : null].filter(Boolean);
+  return <button type="button" onClick={() => onSelect(plan.id)} className={`relative flex min-h-72 flex-col rounded-2xl border p-5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${selected ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-100' : 'border-slate-200 bg-white'}`}>
+    {plan.mostPopular === true && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-blue-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white">Most Popular</span>}
+    {selected && <span className="absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-white"><Check size={15}/></span>}
+    <p className="pr-8 text-lg font-bold text-slate-900">{plan.name}</p><p className="mt-2 text-2xl font-bold text-blue-700">{price(plan)}</p><p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{label(plan.billingCycle)}</p>
+    <p className="mt-4 min-h-10 text-sm text-slate-600">{plan.description || 'Plan details supplied by your hospital platform.'}</p>
+    <ul className="mt-4 space-y-2 text-sm text-slate-700">{features.map((feature) => <li key={feature} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600"/>{feature}</li>)}</ul>
+    <span className={`mt-auto block rounded-lg px-3 py-2.5 text-center text-sm font-semibold ${selected ? 'bg-blue-600 text-white' : 'border border-blue-200 text-blue-700'}`}>{selected ? 'Selected plan' : 'Select plan'}</span>
+  </button>;
 }
 
-function OnboardingWizard({ planOptions, onClose }) {
-  const queryClient = useQueryClient();
-  const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ branchName: '', branchCode: '', adminEmail: '', planId: '' });
-  const [created, setCreated] = useState(null);
-  const [error, setError] = useState('');
-
-  const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
-
-  const createMutation = useMutation({
-    mutationFn: () => createOnboarding({ ...form, planId: form.planId }),
-    onSuccess: (onboarding) => { setCreated(onboarding); setError(''); setStep(2); },
-    onError: (err) => setError(err?.message || 'Unable to start onboarding.'),
-  });
-
-  const payMutation = useMutation({
-    mutationFn: () => payOnboarding(created.id),
-    onSuccess: () => { setError(''); setStep(3); },
-    onError: (err) => setError(err?.message || 'Payment initiation failed.'),
-  });
-
-  const inviteMutation = useMutation({
-    mutationFn: () => sendOnboardingInvitation(created.id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['owner', 'onboarding'] });
-      queryClient.invalidateQueries({ queryKey: ['owner', 'branches'] });
-      setError(''); setStep(4);
-    },
-    onError: (err) => setError(err?.message || 'Unable to send invitation.'),
-  });
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-6">
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl">
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Add a new branch</h2>
-            <p className="mt-1 text-sm text-slate-500">Step {step} of 4</p>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="mt-4 flex gap-1.5">
-          {[1, 2, 3, 4].map((n) => (
-            <span key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? 'bg-blue-600' : 'bg-slate-200'}`} />
-          ))}
-        </div>
-
-        {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-
-        {step === 1 && (
-          <form
-            className="mt-5 space-y-4"
-            onSubmit={(event) => { event.preventDefault(); setError(''); createMutation.mutate(); }}
-          >
-            <label className="block text-sm font-medium text-slate-700">
-              Branch name *
-              <input required value={form.branchName} onChange={set('branchName')} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none" placeholder="City Center Clinic" />
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Branch code * <span className="font-normal text-slate-400">(unique)</span>
-              <input required value={form.branchCode} onChange={set('branchCode')} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none" placeholder="CCC-01" />
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Branch admin email * <span className="font-normal text-slate-400">(invitation will be sent here)</span>
-              <input required type="email" value={form.adminEmail} onChange={set('adminEmail')} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none" placeholder="admin@branch.com" />
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Subscription plan *
-              {planOptions.length === 0 ? (
-                <p className="mt-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-normal text-amber-800">
-                  No existing plan reference found on your subscriptions. Reuse of an existing planId is required to onboard a branch — ask your platform administrator for the plan ID.
-                </p>
-              ) : (
-                <select required value={form.planId} onChange={set('planId')} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none">
-                  <option value="">Select a plan</option>
-                  {planOptions.map((plan) => (
-                    <option key={plan.planId} value={plan.planId}>{plan.planName || plan.planId}</option>
-                  ))}
-                </select>
-              )}
-            </label>
-            <button
-              type="submit"
-              disabled={createMutation.isPending || planOptions.length === 0}
-              className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              {createMutation.isPending ? 'Creating…' : 'Continue'}
-            </button>
-          </form>
-        )}
-
-        {step === 2 && created && (
-          <div className="mt-5 space-y-4">
-            <p className="text-sm text-slate-600">
-              Branch <strong>{created.branchName || form.branchName}</strong> created. Payment is required to activate the branch and unlock the admin invitation.
-            </p>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-              <p className="font-medium text-slate-900">Status</p>
-              <div className="mt-1"><StatusBadge status={created.status} /></div>
-              {created.invoiceNumber && <p className="mt-2 text-xs text-slate-500">Invoice: {created.invoiceNumber}</p>}
-              {created.amount != null && <p className="text-xs text-slate-500">Amount: {created.amount} {created.currencyCode}</p>}
-            </div>
-            <button
-              type="button"
-              onClick={() => payMutation.mutate()}
-              disabled={payMutation.isPending}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              <CreditCard size={16} />
-              {payMutation.isPending ? 'Initiating payment…' : 'Proceed to payment'}
-            </button>
-          </div>
-        )}
-
-        {step === 3 && created && (
-          <div className="mt-5 space-y-4">
-            <p className="text-sm text-slate-600">
-              Payment verification is processed securely on our side. Once verified, the branch activates and you can send the admin invitation.
-            </p>
-            <button
-              type="button"
-              onClick={() => inviteMutation.mutate()}
-              disabled={inviteMutation.isPending}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              <Send size={16} />
-              {inviteMutation.isPending ? 'Sending…' : 'Send admin invitation'}
-            </button>
-            <p className="text-xs text-slate-400">If activation is still pending, wait a moment and try again.</p>
-          </div>
-        )}
-
-        {step === 4 && (
-          <div className="mt-5 space-y-4 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-              <MailCheck size={22} />
-            </span>
-            <p className="text-sm font-medium text-slate-900">Admin invitation sent to {created?.adminEmail || form.adminEmail}</p>
-            <p className="text-xs text-slate-500">They can accept it from the secure link in their email.</p>
-            <button type="button" onClick={onClose} className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-              Done
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+export function Wizard({ onClose }) {
+  const cache = useQueryClient(); const [step, setStep] = useState(1); const [form, setForm] = useState({ branchName: '', branchCode: '', branchType: 'Hospital', phone: '', email: '', addressLine1: '', city: '', state: '', postalCode: '', mapsLink: '', registrationNumber: '', visitContactName: '', visitContactMobile: '', preferredVisitDate: '', notes: '', planId: '' }); const [result, setResult] = useState(null);
+  const plans = useQuery({ queryKey: ['owner', 'available-branch-plans'], queryFn: getOwnerAvailableBranchPlans });
+  const submit = useMutation({ mutationFn: () => createOnboarding(Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''))), onSuccess: (data) => { setResult(data); cache.invalidateQueries({ queryKey: ['owner', 'onboarding'] }); cache.invalidateQueries({ queryKey: ['owner', 'branches'] }); setStep(3); } });
+  const set = (field) => (event) => setForm((old) => ({ ...old, [field]: event.target.value }));
+  return <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-6"><div className="max-h-[94vh] w-full max-w-5xl overflow-y-auto rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl"><div className="flex justify-between gap-3"><div><h2 className="text-xl font-bold text-slate-900">Add a new branch</h2><p className="mt-1 text-sm text-slate-500">Request branch setup with an authorized subscription plan.</p></div><button onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X size={20}/></button></div><div className="mt-6 grid grid-cols-3 gap-2">{[['1', 'Branch details'], ['2', 'Select subscription'], ['3', 'Submitted']].map(([number, text], index) => <div key={number} className="flex items-center gap-2"><span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${step >= index + 1 ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{step > index + 1 ? <Check size={15}/> : number}</span><span className={`hidden text-xs font-semibold sm:block ${step >= index + 1 ? 'text-blue-700' : 'text-slate-500'}`}>{text}</span></div>)}</div>{submit.isError && <div role="alert" className="mt-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><p>{submit.error?.message || 'Unable to submit branch request.'}</p>{submit.error?.details?.length > 0 && <ul className="mt-2 list-disc pl-5">{submit.error.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>}</div>}
+    {step === 1 && <form className="mt-6 space-y-6" onSubmit={(event) => { event.preventDefault(); setStep(2); }}><section><h3 className="font-bold text-slate-900">Branch Information</h3><div className="mt-3 grid gap-4 sm:grid-cols-2"><Field label="Branch Name *" required value={form.branchName} onChange={set('branchName')}/><Select label="Branch Type *" value={form.branchType} onChange={set('branchType')} options={['Hospital', 'Clinic', 'Diagnostic Center', 'Other']}/><Field label="Contact Number *" required value={form.phone} onChange={set('phone')}/><Field label="Official Email" type="email" value={form.email} onChange={set('email')}/></div></section><section><h3 className="font-bold text-slate-900">Branch Address</h3><div className="mt-3 grid gap-4 sm:grid-cols-2"><Field label="Complete Address *" required value={form.addressLine1} onChange={set('addressLine1')}/><Field label="City *" required value={form.city} onChange={set('city')}/><Field label="State *" required value={form.state} onChange={set('state')}/><Field label="PIN Code *" required value={form.postalCode} onChange={set('postalCode')}/><Field label="Google Maps Link" value={form.mapsLink} onChange={set('mapsLink')}/><Field label="Registration Number" value={form.registrationNumber} onChange={set('registrationNumber')}/></div></section><section><h3 className="font-bold text-slate-900">Setup Visit Contact</h3><div className="mt-3 grid gap-4 sm:grid-cols-2"><Field label="Contact Person Name *" required value={form.visitContactName} onChange={set('visitContactName')}/><Field label="Contact Mobile *" required value={form.visitContactMobile} onChange={set('visitContactMobile')}/><Field label="Preferred Visit Date" type="date" value={form.preferredVisitDate} onChange={set('preferredVisitDate')}/></div><label className="mt-3 block text-sm font-medium text-slate-700">Additional Requirements / Notes<textarea value={form.notes} onChange={set('notes')} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5" rows="3"/></label></section><button className="w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700">Continue to subscription</button></form>}
+    {step === 2 && <div className="mt-6"><div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-lg font-bold text-slate-900">Select subscription</h3><p className="text-sm text-slate-500">Live plans and prices are loaded from the authorized catalog.</p></div><button type="button" onClick={() => setStep(1)} className="text-sm font-semibold text-blue-700 underline">Back to details</button></div>{plans.isLoading && <p className="rounded-lg border p-5 text-sm text-slate-500">Loading available plans…</p>}{plans.isError && <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">Unable to load available subscriptions.</p>}{!plans.isLoading && !plans.isError && !plans.data?.length && <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">No active branch plans are available for your hospital company. Contact Super Admin.</p>}{Boolean(plans.data?.length) && <div className="grid gap-4 md:grid-cols-3">{plans.data.map((plan) => <PlanCard key={plan.id} plan={plan} selected={form.planId === plan.id} onSelect={(planId) => setForm((old) => ({ ...old, planId }))}/>)}</div>}<div className="mt-6 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-slate-700"><div className="flex gap-3"><Info className="mt-0.5 shrink-0 text-blue-700" size={20}/><p>Our <strong>SUPER_ADMIN</strong> team will visit your branch and assist you with the setup. We will contact you soon to discuss the next steps.</p></div></div><button type="button" disabled={!form.planId || submit.isPending} onClick={() => submit.mutate()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"><Send size={16}/>{submit.isPending ? 'Submitting request…' : 'Submit request'}</button></div>}
+    {step === 3 && <div className="mx-auto max-w-lg py-12 text-center"><span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><CheckCircle2 size={32}/></span><h3 className="mt-5 text-2xl font-bold text-slate-900">Branch Request Submitted Successfully!</h3><p className="mt-3 text-sm leading-6 text-slate-600">Your request has been received. Our SUPER_ADMIN team will contact you shortly to assist with your branch setup.</p><p className="mt-3 text-xs text-slate-500">Request status: {label(result?.status)}</p><button onClick={onClose} className="mt-6 rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Done</button></div>}</div></div>;
 }
 
-function OnboardingRow({ item }) {
-  const queryClient = useQueryClient();
-  const [error, setError] = useState('');
+function RequestRow({ item }) { const cache = useQueryClient(); const remove = useMutation({ mutationFn: () => removeBranchSetupRequest(item.id), onSuccess: () => { cache.invalidateQueries({ queryKey: ['owner', 'onboarding'] }); cache.invalidateQueries({ queryKey: ['owner', 'branches'] }); } }); const requestRemoval = () => { if (window.confirm(`Remove the setup request for ${item.branchName}? This cannot be restored.`)) remove.mutate(); }; return <div className="rounded-lg border border-slate-200 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium text-slate-900">{item.branchName}</p><p className="text-xs text-slate-500">{item.planName || 'Selected plan'}</p>{item.status === 'REJECTED' && <p className="mt-1 text-xs text-red-700">Reason: {item.rejectionReason || 'Not provided'}</p>}{remove.isError && <p role="alert" className="mt-1 text-xs text-red-700">{remove.error?.message || 'Unable to remove this request.'}</p>}</div><div className="flex items-center gap-2"><Badge status={item.status}/>{item.status === 'PENDING_APPROVAL' && <button onClick={requestRemoval} disabled={remove.isPending} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 size={14}/>{remove.isPending ? 'Removing…' : 'Remove'}</button>}</div></div></div>; }
 
-  const payMutation = useMutation({
-    mutationFn: () => payOnboarding(item.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['owner', 'onboarding'] }),
-    onError: (err) => setError(err?.message || 'Payment initiation failed.'),
-  });
-  const inviteMutation = useMutation({
-    mutationFn: () => sendOnboardingInvitation(item.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['owner', 'onboarding'] }),
-    onError: (err) => setError(err?.message || 'Unable to send invitation.'),
-  });
-  const cancelMutation = useMutation({
-    mutationFn: () => cancelOnboarding(item.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['owner', 'onboarding'] }),
-    onError: (err) => setError(err?.message || 'Unable to cancel.'),
-  });
-
-  const payable = item.status === 'PENDING_PAYMENT' || item.status === 'PAYMENT_FAILED';
-  const invitable = item.status === 'ACTIVATED' || item.status === 'INVITED' || item.status === 'INVITATION_SENT';
-  const cancellable = !['CANCELLED', 'COMPLETED', 'ACTIVATED'].includes(item.status);
-
-  return (
-    <div className="rounded-lg border border-slate-200 p-4">
-      {error && <p role="alert" className="mb-2 text-xs text-red-600">{error}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-slate-900">{item.branchName || 'Branch onboarding'}</p>
-          <p className="text-xs text-slate-500">{item.adminEmail}{item.planName ? ` · ${item.planName}` : ''}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <StatusBadge status={item.status} />
-          {payable && (
-            <button type="button" onClick={() => payMutation.mutate()} disabled={payMutation.isPending}
-              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-              Pay
-            </button>
-          )}
-          {invitable && (
-            <button type="button" onClick={() => inviteMutation.mutate()} disabled={inviteMutation.isPending}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-              {item.status === 'INVITED' ? 'Resend invite' : 'Send invite'}
-            </button>
-          )}
-          {cancellable && (
-            <button type="button" onClick={() => cancelMutation.mutate()} disabled={cancelMutation.isPending}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-50 disabled:opacity-50">
-              Cancel
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export default function OwnerBranches() {
-  const [wizardOpen, setWizardOpen] = useState(false);
-
-  const branches = useQuery({ queryKey: ['owner', 'branches'], queryFn: () => listBranches({ page: 0, size: 50 }) });
-  const onboardings = useQuery({ queryKey: ['owner', 'onboarding'], queryFn: listOnboardings });
-  const subscriptions = useQuery({ queryKey: ['owner', 'subscriptions'], queryFn: getOwnerSubscriptions });
-
-  const planOptions = [];
-  const seenPlans = new Set();
-  for (const sub of subscriptions.data || []) {
-    if (sub.planId && !seenPlans.has(sub.planId)) {
-      seenPlans.add(sub.planId);
-      planOptions.push({ planId: sub.planId, planName: sub.planName });
-    }
-  }
-
-  const branchList = branches.data?.content || [];
-
-  return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Branches</h1>
-          <p className="mt-1 text-sm text-slate-500">Manage your hospital branches and onboarding.</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setWizardOpen(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-        >
-          <Plus size={16} />
-          Add branch
-        </button>
-      </div>
-
-      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-900">Active branches</h2>
-          <button type="button" onClick={() => branches.refetch()} aria-label="Refresh" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">
-            <RefreshCw size={15} className={branches.isFetching ? 'animate-spin' : ''} />
-          </button>
-        </div>
-        {branches.isLoading && <p className="mt-4 text-sm text-slate-500">Loading branches…</p>}
-        {branches.isError && <p className="mt-4 text-sm text-red-600">Unable to load branches.</p>}
-        {!branches.isLoading && !branches.isError && branchList.length === 0 && (
-          <p className="mt-4 text-sm text-slate-500">No branches found.</p>
-        )}
-        {branchList.length > 0 && (
-          <ul className="mt-4 divide-y divide-slate-100">
-            {branchList.map((branch) => (
-              <li key={branch.id} className="flex items-center gap-3 py-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-                  <Building2 size={17} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-900">{branch.name}</p>
-                  <p className="text-xs text-slate-500">{branch.code}{branch.city ? ` · ${branch.city}` : ''}</p>
-                </div>
-                <StatusBadge status={branch.status} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">Onboarding</h2>
-        {onboardings.isLoading && <p className="mt-4 text-sm text-slate-500">Loading…</p>}
-        {onboardings.isError && <p className="mt-4 text-sm text-red-600">Unable to load onboarding records.</p>}
-        {!onboardings.isLoading && !onboardings.isError && (onboardings.data || []).length === 0 && (
-          <p className="mt-4 text-sm text-slate-500">No onboarding records. Use “Add branch” to start one.</p>
-        )}
-        <div className="mt-4 space-y-3">
-          {(onboardings.data || []).map((item) => (
-            <OnboardingRow key={item.id} item={item} />
-          ))}
-        </div>
-      </section>
-
-      {wizardOpen && (
-        <OnboardingWizard planOptions={planOptions} onClose={() => setWizardOpen(false)} />
-      )}
-    </div>
-  );
-}
+export default function OwnerBranches() { const [open, setOpen] = useState(false); const branches = useQuery({ queryKey: ['owner', 'branches'], queryFn: () => listBranches({ page: 0, size: 50 }) }); const onboardings = useQuery({ queryKey: ['owner', 'onboarding'], queryFn: listOnboardings }); const rows = branches.data?.content || []; const visibleOnboardings = (onboardings.data || []).filter((item) => item.status !== 'CANCELLED'); return <div><div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold text-slate-900">Branches</h1><p className="mt-1 text-sm text-slate-500">Manage your hospital branches and setup requests.</p></div><button onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"><Plus size={16}/>Add branch</button></div><section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex justify-between"><h2 className="font-semibold">Active branches</h2><button onClick={() => branches.refetch()} className="text-slate-500"><RefreshCw size={16} className={branches.isFetching ? 'animate-spin' : ''}/></button></div>{branches.isLoading && <p className="mt-4 text-sm text-slate-500">Loading branches…</p>}{rows.map((branch) => <div key={branch.id} className="mt-3 flex items-center gap-3 border-t pt-3"><Building2 size={18} className="text-slate-500"/><div className="flex-1"><p className="font-medium">{branch.name}</p><p className="text-xs text-slate-500">{branch.code}</p></div><Badge status={branch.status}/></div>)}</section><section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="font-semibold">Branch setup requests</h2>{onboardings.isLoading && <p className="mt-4 text-sm text-slate-500">Loading requests…</p>}{!onboardings.isLoading && !visibleOnboardings.length && <p className="mt-4 text-sm text-slate-500">No branch requests yet.</p>}<div className="mt-4 space-y-3">{visibleOnboardings.map((item) => <RequestRow key={item.id} item={item}/>)}</div></section>{open && <Wizard onClose={() => setOpen(false)}/>}</div>; }

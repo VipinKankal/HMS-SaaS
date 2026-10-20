@@ -10,8 +10,19 @@ import { SuperAdminFeature } from '../platform/super-admin/SuperAdminFeature';
 import OwnerRoute from '../hospital/roles/hospital-owner/routes/OwnerRoute';
 import OwnerLayout from '../hospital/roles/hospital-owner/layouts/OwnerLayout';
 import OwnerDashboard from '../hospital/roles/hospital-owner/pages/OwnerDashboard';
-import OwnerBranches from '../hospital/roles/hospital-owner/pages/OwnerBranches';
-import OwnerStaff from '../hospital/roles/hospital-owner/pages/OwnerStaff';
+import OwnerBranchManagement from '../hospital/roles/hospital-owner/pages/OwnerBranchManagement';
+import OwnerHospitalAdmins from '../hospital/roles/hospital-owner/pages/OwnerHospitalAdmins';
+import OwnerStaffOverview from '../hospital/roles/hospital-owner/pages/OwnerStaffOverview';
+import {
+  OwnerDoctorMonitoringPage,
+  OwnerAlertsPage,
+  OwnerOpdIpdMonitoringPage,
+  OwnerOrganizationPage,
+  OwnerPricingPage,
+  OwnerProfileSecurityPage,
+  OwnerReportsPage,
+  OwnerSubscriptionsPage,
+} from '../hospital/roles/hospital-owner/pages/OwnerManagementPages';
 import HospitalAdminRoute from '../hospital/roles/hospital-admin/routes/HospitalAdminRoute';
 import HospitalAdminLayout from '../hospital/roles/hospital-admin/layouts/HospitalAdminLayout';
 import OverviewPage from '../hospital/roles/hospital-admin/pages/OverviewPage';
@@ -26,6 +37,7 @@ import DocumentsPage from '../hospital/roles/hospital-admin/pages/DocumentsPage'
 import ChecklistPage from '../hospital/roles/hospital-admin/pages/ChecklistPage';
 import AuditPage from '../hospital/roles/hospital-admin/pages/AuditPage';
 import ProfileSecurityPage from '../hospital/roles/hospital-admin/pages/ProfileSecurityPage';
+import DepartmentsPage from '../hospital/roles/hospital-admin/pages/DepartmentsPage';
 
 export const router = createBrowserRouter([
   { path: '/', Component: Outlet, errorElement: <NotFound />, children: [
@@ -42,8 +54,17 @@ export const router = createBrowserRouter([
   { path: '/hospital-owner', element: <OwnerRoute><OwnerLayout /></OwnerRoute>, children: [
     { index: true, element: <Navigate to="dashboard" replace /> },
     { path: 'dashboard', element: <OwnerDashboard /> },
-    { path: 'branches', element: <OwnerBranches /> },
-    { path: 'staff', element: <OwnerStaff /> },
+    { path: 'branches', element: <OwnerBranchManagement /> },
+    { path: 'staff', element: <OwnerStaffOverview /> },
+    { path: 'organization', element: <OwnerOrganizationPage /> },
+    { path: 'subscriptions', element: <OwnerSubscriptionsPage /> },
+    { path: 'hospital-admins', element: <OwnerHospitalAdmins /> },
+    { path: 'service-pricing', element: <OwnerPricingPage /> },
+    { path: 'reports', element: <OwnerReportsPage /> },
+    { path: 'alerts', element: <OwnerAlertsPage /> },
+    { path: 'monitoring/opd-ipd', element: <OwnerOpdIpdMonitoringPage /> },
+    { path: 'monitoring/doctors', element: <OwnerDoctorMonitoringPage /> },
+    { path: 'profile-security', element: <OwnerProfileSecurityPage /> },
   ] },
   { path: '/hospital-admin', element: <HospitalAdminRoute><HospitalAdminLayout /></HospitalAdminRoute>, children: [
     { index: true, element: <Navigate to="overview" replace /> },
@@ -54,6 +75,7 @@ export const router = createBrowserRouter([
     { path: 'invitations', element: <InvitationsPage /> },
     { path: 'access', element: <AccessControlPage /> },
     { path: 'roles', element: <RoleManagementPage /> },
+    { path: 'departments', element: <DepartmentsPage /> },
     { path: 'shifts', element: <ShiftsPage /> },
     { path: 'documents', element: <DocumentsPage /> },
     { path: 'checklist', element: <ChecklistPage /> },

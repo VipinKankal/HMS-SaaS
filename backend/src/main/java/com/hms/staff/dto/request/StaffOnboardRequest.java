@@ -17,6 +17,7 @@ public record StaffOnboardRequest(
         @NotBlank @Size(max = 100) String roleCode,
         UUID branchId,
         UUID departmentId,
+        @Size(max = 100) String doctorLevel,
         UUID shiftDefinitionId
 ) {
     @Override public String toString() { return "StaffOnboardRequest[redacted]"; }

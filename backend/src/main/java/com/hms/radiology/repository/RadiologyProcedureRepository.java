@@ -19,8 +19,9 @@ public interface RadiologyProcedureRepository extends JpaRepository<RadiologyPro
             select p from RadiologyProcedure p
             where p.organizationId = :org
               and (:status is null or p.status = :status)
-              and (:search is null or lower(p.name) like lower(concat('%', :search, '%'))
-                   or lower(p.code) like lower(concat('%', :search, '%')))
+              and (cast(:search as string) is null
+                   or lower(p.name) like lower(concat('%', cast(:search as string), '%'))
+                   or lower(p.code) like lower(concat('%', cast(:search as string), '%')))
             order by p.name
             """)
     java.util.List<RadiologyProcedure> listForOwner(

@@ -22,6 +22,10 @@ public interface BranchOnboardingRepository extends JpaRepository<BranchOnboardi
 
     List<BranchOnboarding> findByOrganizationIdAndStatusOrderByCreatedAtDesc(UUID organizationId, String status);
 
+    List<BranchOnboarding> findByStatusOrderByCreatedAtDesc(String status);
+
+    List<BranchOnboarding> findAllByOrderByCreatedAtDesc();
+
     Optional<BranchOnboarding> findByBranchIdAndStatusNot(UUID branchId, String status);
 
     boolean existsByBranchIdAndStatusNot(UUID branchId, String status);

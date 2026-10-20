@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarDays,
+  Building2,
   ClipboardCheck,
   FileText,
   History,
@@ -35,6 +36,7 @@ const NAV_SECTIONS = [
     label: 'Administration',
     items: [
       { key: 'roles', label: 'Role Management', icon: UserCog, to: '/hospital-admin/roles' },
+      { key: 'departments', label: 'Departments', icon: Building2, to: '/hospital-admin/departments' },
       { key: 'shifts', label: 'Duty & Shifts', icon: CalendarDays, to: '/hospital-admin/shifts' },
       { key: 'documents', label: 'Staff Documents', icon: FileText, to: '/hospital-admin/documents' },
       { key: 'checklist', label: 'Onboarding Checklist', icon: ClipboardCheck, to: '/hospital-admin/checklist' },

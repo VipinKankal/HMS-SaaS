@@ -1,60 +1,37 @@
 package com.hms.onboarding.dto.request;
 
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
-/**
- * Request to atomically create a new branch together with a pending subscription and
- * save the immutable hospital administrator invitation email (FLOW-03 Page 04).
- */
+/** Hospital-owner branch setup request. Tenant identity is derived from the JWT. */
 public record BranchOnboardingCreateRequest(
-        @NotNull(message = "organizationId is required")
         UUID organizationId,
-
-        @NotBlank(message = "branchName is required")
-        @Size(max = 200, message = "branchName must be at most 200 characters")
-        String branchName,
-
-        @NotBlank(message = "branchCode is required")
-        @Size(max = 50, message = "branchCode must be at most 50 characters")
-        String branchCode,
-
-        @Size(max = 255)
-        String addressLine1,
-
-        @Size(max = 255)
-        String addressLine2,
-
-        @Size(max = 100)
-        String city,
-
-        @Size(max = 100)
-        String state,
-
-        @Size(max = 100)
-        String country,
-
-        @Size(max = 20)
-        String postalCode,
-
-        @Size(max = 30)
-        String phone,
-
-        @Size(max = 255)
-        String email,
-
-        @Size(max = 100)
-        String timezone,
-
-        @NotNull(message = "planId is required")
-        UUID planId,
-
-        @NotBlank(message = "adminEmail is required")
-        @Email(message = "adminEmail must be a valid email address")
-        @Size(max = 255, message = "adminEmail must be at most 255 characters")
-        String adminEmail
+        @NotBlank @Size(max = 200) String branchName,
+        @Size(max = 50) String branchCode,
+        @NotBlank @Size(max = 50) String branchType,
+        @NotBlank @Size(max = 30) String phone,
+        @Email @Size(max = 255) String email,
+        @NotBlank @Size(max = 255) String addressLine1,
+        @NotBlank @Size(max = 100) String city,
+        @NotBlank @Size(max = 100) String state,
+        @NotBlank @Size(max = 20) String postalCode,
+        @Size(max = 500) String mapsLink,
+        @Size(max = 30) String setupType,
+        @Min(0) Integer expectedDoctors,
+        @Min(0) Integer expectedStaff,
+        @Min(0) Integer bedCapacity,
+        LocalDate expectedOpeningDate,
+        List<@Size(max = 30) String> facilities,
+        @Size(max = 100) String registrationNumber,
+        @NotBlank @Size(max = 200) String visitContactName,
+        @NotBlank @Size(max = 30) String visitContactMobile,
+        LocalDate preferredVisitDate,
+        @Size(max = 2000) String notes,
+        @NotNull UUID planId
 ) { }

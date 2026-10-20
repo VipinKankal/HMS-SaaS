@@ -18,6 +18,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.onboarding.dto.request.BranchOnboardingCreateRequest;
+import com.hms.onboarding.dto.request.BranchVisitCompletionRequest;
+import com.hms.onboarding.dto.request.BranchVisitScheduleRequest;
+import com.hms.onboarding.dto.request.BranchRequestRejectRequest;
 import com.hms.onboarding.dto.request.BranchOnboardingInvitationRequest;
 import com.hms.onboarding.dto.response.BranchOnboardingInvitationStatusResponse;
 import com.hms.onboarding.dto.response.BranchOnboardingPaymentResponse;
@@ -56,6 +59,65 @@ public class BranchOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status), "Branch onboardings retrieved", requestId));
     }
+
+    @GetMapping("/review-queue")
+    public ResponseEntity<ApiResponse<List<BranchOnboardingResponse>>> reviewQueue(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.listPendingApprovals(), "Pending branch requests retrieved", requestId));
+    }
+
+    @GetMapping("/management")
+    public ResponseEntity<ApiResponse<List<BranchOnboardingResponse>>> managementList(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.listForManagement(), "Branch management records retrieved", requestId));
+    }
+
+    @GetMapping("/management/{id}")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> managementGet(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.getForManagement(id), "Branch management record retrieved", requestId));
+    }
+
+    @PostMapping("/{id}/schedule-visit")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> scheduleVisit(
+            @PathVariable UUID id, @Valid @RequestBody BranchVisitScheduleRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.scheduleVisit(id, request.visitDate(), request.notes()),
+                "Branch setup visit scheduled", requestId));
+    }
+
+    @PostMapping("/{id}/complete-visit")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> completeVisit(
+            @PathVariable UUID id, @Valid @RequestBody BranchVisitCompletionRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.completeVisit(id, request.notes()),
+                "Branch setup visit completed", requestId));
+    }
+
+    @PostMapping("/{id}/activate")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> activate(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.activate(id), "Branch activated", requestId));
+    }
+
+    @PostMapping("/{id}/approve")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> approve(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.approve(id), "Branch request approved", requestId));
+    }
+
+    @PostMapping("/{id}/reject")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> reject(
+            @PathVariable UUID id,
+            @Valid @RequestBody BranchRequestRejectRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.reject(id, request.reason()), "Branch request rejected", requestId));
+    }
     @io.swagger.v3.oas.annotations.Operation(summary = "get Branch Onboarding", description = "get Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
@@ -78,10 +140,10 @@ public class BranchOnboardingController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/invitation")
     public ResponseEntity<ApiResponse<BranchOnboardingInvitationStatusResponse>> sendInvitation(
-            @PathVariable UUID id,
+            @PathVariable UUID id, @Valid @RequestBody BranchOnboardingInvitationRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.sendInvitation(id), "Invitation sent", requestId));
+                service.sendInvitation(id, request.email()), "Invitation sent", requestId));
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "get Invitation Status Branch Onboarding", description = "get Invitation Status Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")

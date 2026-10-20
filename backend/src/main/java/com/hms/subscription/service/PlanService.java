@@ -116,4 +116,5 @@ public class PlanService {
         return companyRepository.findById(companyId).orElseThrow(() ->
                 new ResourceNotFoundException(COMPANY_NOT_FOUND_CODE, "Company not found"));
     }
+
 }

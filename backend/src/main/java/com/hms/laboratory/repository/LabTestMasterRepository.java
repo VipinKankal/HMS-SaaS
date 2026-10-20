@@ -18,8 +18,9 @@ public interface LabTestMasterRepository extends JpaRepository<LabTestMaster, UU
             select t from LabTestMaster t
             where t.organizationId = :org
               and (:status is null or t.status = :status)
-              and (:search is null or lower(t.name) like lower(concat('%', :search, '%'))
-                   or lower(t.code) like lower(concat('%', :search, '%')))
+              and (cast(:search as string) is null
+                   or lower(t.name) like lower(concat('%', cast(:search as string), '%'))
+                   or lower(t.code) like lower(concat('%', cast(:search as string), '%')))
             order by t.name
             """)
     java.util.List<LabTestMaster> listForOwner(

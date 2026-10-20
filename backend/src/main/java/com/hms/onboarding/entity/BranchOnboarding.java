@@ -34,6 +34,9 @@ import java.util.UUID;
 public class BranchOnboarding {
 
     public static final String STATUS_PENDING_PAYMENT = "PENDING_PAYMENT";
+    public static final String STATUS_PENDING_APPROVAL = "PENDING_APPROVAL";
+    public static final String STATUS_APPROVED = "APPROVED";
+    public static final String STATUS_REJECTED = "REJECTED";
     public static final String STATUS_PAYMENT_FAILED = "PAYMENT_FAILED";
     public static final String STATUS_PAID = "PAID";
     public static final String STATUS_ACTIVATED = "ACTIVATED";
@@ -64,7 +67,7 @@ public class BranchOnboarding {
     private UUID paymentId;
 
     /** Immutable after insert. The invitation recipient is always derived from this value. */
-    @Column(name = "admin_email", nullable = false, length = 255)
+    @Column(name = "admin_email", length = 255)
     private String adminEmail;
 
     @Column(name = "status", nullable = false, length = 30)
@@ -97,6 +100,32 @@ public class BranchOnboarding {
 
     @Column(name = "cancelled_at", columnDefinition = "TIMESTAMPTZ")
     private Instant cancelledAt;
+
+    @Column(name = "reviewed_by", columnDefinition = "UUID")
+    private UUID reviewedBy;
+
+    @Column(name = "reviewed_at", columnDefinition = "TIMESTAMPTZ")
+    private Instant reviewedAt;
+
+    @Column(name = "rejection_reason", length = 500)
+    private String rejectionReason;
+
+    @Column(name = "branch_type", length = 50) private String branchType;
+    @Column(name = "maps_link", length = 500) private String mapsLink;
+    @Column(name = "setup_type", length = 30) private String setupType;
+    @Column(name = "expected_doctors") private Integer expectedDoctors;
+    @Column(name = "expected_staff") private Integer expectedStaff;
+    @Column(name = "bed_capacity") private Integer bedCapacity;
+    @Column(name = "expected_opening_date") private java.time.LocalDate expectedOpeningDate;
+    @Column(name = "facilities", columnDefinition = "TEXT") private String facilities;
+    @Column(name = "visit_contact_name", length = 200) private String visitContactName;
+    @Column(name = "visit_contact_mobile", length = 30) private String visitContactMobile;
+    @Column(name = "preferred_visit_date") private java.time.LocalDate preferredVisitDate;
+    @Column(name = "setup_notes", length = 2000) private String setupNotes;
+    @Column(name = "scheduled_visit_date") private java.time.LocalDate scheduledVisitDate;
+    @Column(name = "visit_status", nullable = false, length = 30) private String visitStatus;
+    @Column(name = "visit_completed_at", columnDefinition = "TIMESTAMPTZ") private Instant visitCompletedAt;
+    @Column(name = "super_admin_notes", length = 2000) private String superAdminNotes;
 
     @Column(name = "created_by", columnDefinition = "UUID")
     private UUID createdBy;
@@ -170,6 +199,45 @@ public class BranchOnboarding {
     public Instant getCancelledAt() { return cancelledAt; }
     public void setCancelledAt(Instant cancelledAt) { this.cancelledAt = cancelledAt; }
 
+    public UUID getReviewedBy() { return reviewedBy; }
+    public void setReviewedBy(UUID reviewedBy) { this.reviewedBy = reviewedBy; }
+    public Instant getReviewedAt() { return reviewedAt; }
+    public void setReviewedAt(Instant reviewedAt) { this.reviewedAt = reviewedAt; }
+    public String getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+    public void setBranchType(String value) { branchType = value; }
+    public void setMapsLink(String value) { mapsLink = value; }
+    public void setSetupType(String value) { setupType = value; }
+    public void setExpectedDoctors(Integer value) { expectedDoctors = value; }
+    public void setExpectedStaff(Integer value) { expectedStaff = value; }
+    public void setBedCapacity(Integer value) { bedCapacity = value; }
+    public void setExpectedOpeningDate(java.time.LocalDate value) { expectedOpeningDate = value; }
+    public void setFacilities(String value) { facilities = value; }
+    public void setVisitContactName(String value) { visitContactName = value; }
+    public void setVisitContactMobile(String value) { visitContactMobile = value; }
+    public void setPreferredVisitDate(java.time.LocalDate value) { preferredVisitDate = value; }
+    public void setSetupNotes(String value) { setupNotes = value; }
+    public String getBranchType() { return branchType; }
+    public String getMapsLink() { return mapsLink; }
+    public String getSetupType() { return setupType; }
+    public Integer getExpectedDoctors() { return expectedDoctors; }
+    public Integer getExpectedStaff() { return expectedStaff; }
+    public Integer getBedCapacity() { return bedCapacity; }
+    public java.time.LocalDate getExpectedOpeningDate() { return expectedOpeningDate; }
+    public String getFacilities() { return facilities; }
+    public String getVisitContactName() { return visitContactName; }
+    public String getVisitContactMobile() { return visitContactMobile; }
+    public java.time.LocalDate getPreferredVisitDate() { return preferredVisitDate; }
+    public String getSetupNotes() { return setupNotes; }
+    public java.time.LocalDate getScheduledVisitDate() { return scheduledVisitDate; }
+    public void setScheduledVisitDate(java.time.LocalDate value) { scheduledVisitDate = value; }
+    public String getVisitStatus() { return visitStatus; }
+    public void setVisitStatus(String value) { visitStatus = value; }
+    public Instant getVisitCompletedAt() { return visitCompletedAt; }
+    public void setVisitCompletedAt(Instant value) { visitCompletedAt = value; }
+    public String getSuperAdminNotes() { return superAdminNotes; }
+    public void setSuperAdminNotes(String value) { superAdminNotes = value; }
+
     public UUID getCreatedBy() { return createdBy; }
     public void setCreatedBy(UUID createdBy) { this.createdBy = createdBy; }
 
@@ -179,9 +247,10 @@ public class BranchOnboarding {
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 
-    /** The invitation is unlocked only after verified payment (or inherited entitlement). */
+    /** The invitation is unlocked only after Super Admin approval and branch activation. */
     public boolean isInvitationUnlocked() {
-        return STATUS_ACTIVATED.equals(status)
+        return STATUS_APPROVED.equals(status)
+                || STATUS_ACTIVATED.equals(status)
                 || STATUS_INVITED.equals(status)
                 || STATUS_ACCEPTED.equals(status);
     }

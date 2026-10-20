@@ -84,12 +84,18 @@ public class StaffOnboardingService {
 
     @Transactional
     public StaffOnboardResponse onboard(StaffOnboardRequest request) {
+        if (!authorizationService.hasRole("HOSPITAL_ADMIN")
+                && !authorizationService.hasRole("SUPER_ADMIN")) {
+            throw new AuthorizationException("STAFF_ONBOARDING_FORBIDDEN",
+                    "Only Hospital Admins can onboard staff");
+        }
         authorizationService.requirePermission("USER_CREATE");
         UUID organizationId = scope.organizationId();
         UUID branchId = resolveBranch(request.branchId());
 
         String roleCode = resolveStaffRoleCode(request.roleCode());
-        UUID departmentId = resolveDepartment(organizationId, branchId, request.departmentId());
+        UUID departmentId = resolveDepartment(organizationId, branchId, roleCode, request.departmentId());
+        String doctorLevel = resolveDoctorLevel(roleCode, request.doctorLevel());
         validateShift(branchId, request.shiftDefinitionId());
 
         if (request.employeeCode() != null && !request.employeeCode().isBlank()
@@ -132,7 +138,7 @@ public class StaffOnboardingService {
         ensureChecklist(organizationId, branchId, staff.getId());
 
         StaffInvitation invitation = invitationService.issue(
-                organizationId, branchId, staff.getId(), email, roleCode, departmentId);
+                organizationId, branchId, staff.getId(), email, roleCode, departmentId, doctorLevel);
 
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "STAFF_ONBOARDED", ENTITY_TYPE, staff.getId())
@@ -178,15 +184,30 @@ public class StaffOnboardingService {
         return normalized;
     }
 
-    private UUID resolveDepartment(UUID organizationId, UUID branchId, UUID departmentId) {
+    private UUID resolveDepartment(UUID organizationId, UUID branchId, String roleCode, UUID departmentId) {
         if (departmentId == null) {
             return null;
+        }
+        if (!"DOCTOR".equals(roleCode)) {
+            throw new BusinessValidationException("STAFF_DEPARTMENT_DOCTOR_ONLY",
+                    "A department can be assigned only when onboarding a doctor");
         }
         if (!departmentRepository.existsByIdAndOrganizationIdAndBranchId(departmentId, organizationId, branchId)) {
             throw new ResourceNotFoundException("DEPARTMENT_NOT_FOUND",
                     "Department not found for this branch");
         }
         return departmentId;
+    }
+
+    private String resolveDoctorLevel(String roleCode, String doctorLevel) {
+        if (doctorLevel == null || doctorLevel.isBlank()) {
+            return null;
+        }
+        if (!"DOCTOR".equals(roleCode)) {
+            throw new BusinessValidationException("STAFF_DOCTOR_LEVEL_DOCTOR_ONLY",
+                    "A doctor level can be assigned only when onboarding a doctor");
+        }
+        return doctorLevel.trim();
     }
 
     private void validateShift(UUID branchId, UUID shiftDefinitionId) {

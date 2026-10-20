@@ -226,3 +226,8 @@ export async function listDepartments(params = {}) {
   const response = await apiClient.get('/departments', { params });
   return unwrapApiResponse(response);
 }
+
+export async function createDepartment(payload) {
+  const response = await apiClient.post('/departments', payload);
+  return unwrapApiResponse(response);
+}

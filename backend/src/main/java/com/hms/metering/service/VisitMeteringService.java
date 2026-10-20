@@ -226,8 +226,6 @@ public class VisitMeteringService {
      */
     @Transactional(readOnly = true)
     public long consumedVisits(UUID organizationId, UUID branchId, Instant periodStart, Instant periodEnd) {
-        long count = usageRepository.countByOrganizationIdAndBranchIdAndMeteredAtBetween(
-                organizationId, branchId, periodStart, periodEnd);
         // Subtract reversals (negative visit_count rows).
         var reversals = usageRepository.findByOrganizationIdAndBranchIdAndMeteredAtBetweenOrderByMeteredAtAsc(
                 organizationId, branchId, periodStart, periodEnd);
@@ -243,8 +241,6 @@ public class VisitMeteringService {
      */
     @Transactional(readOnly = true)
     public long consumedVisitsForOrganization(UUID organizationId, Instant periodStart, Instant periodEnd) {
-        var records = usageRepository.findByOrganizationIdAndBranchIdAndMeteredAtBetweenOrderByMeteredAtAsc(
-                organizationId, null, periodStart, periodEnd);
         // This method requires branchId; use aggregate count instead.
         return usageRepository.countByOrganizationIdAndMeteredAtBetween(organizationId, periodStart, periodEnd);
     }

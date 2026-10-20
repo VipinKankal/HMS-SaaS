@@ -25,7 +25,6 @@ import com.hms.branch.entity.Branch;
 import com.hms.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.pagination.PropertyPaths;
@@ -260,7 +259,7 @@ public class StaffInvitationService {
         boolean valid = pending && invitation.getExpiresAt().isAfter(now);
         Organization organization = organizationRepository.findById(invitation.getOrganizationId()).orElse(null);
         String branchName = branchRepository.findById(invitation.getBranchId())
-                .map(Branch::getName).orElse(null);
+.map(branch -> branch.getName()).orElse(null);
         return new StaffInvitationValidateResponse(
                 invitation.getOrganizationId(),
                 organization == null ? null : organization.getName(),

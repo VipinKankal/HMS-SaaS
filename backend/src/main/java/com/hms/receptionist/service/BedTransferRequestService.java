@@ -6,7 +6,6 @@ import com.hms.common.response.PageResponse;
 import com.hms.common.security.AuthorizationService;
 import com.hms.ipd.entity.BedAssignment;
 import com.hms.ipd.repository.BedAssignmentRepository;
-import com.hms.ipd.repository.BedRepository;
 import com.hms.ipd.service.BedAssignmentService;
 import com.hms.receptionist.dto.request.BedTransferRequestCreate;
 import com.hms.receptionist.dto.response.BedTransferResponse;
@@ -29,18 +28,15 @@ public class BedTransferRequestService {
 
     private final BedTransferRequestRepository transferRequestRepository;
     private final BedAssignmentRepository bedAssignmentRepository;
-    private final BedRepository bedRepository;
     private final BedAssignmentService bedAssignmentService;
     private final AuthorizationService authorizationService;
 
     public BedTransferRequestService(BedTransferRequestRepository transferRequestRepository,
                                      BedAssignmentRepository bedAssignmentRepository,
-                                     BedRepository bedRepository,
                                      BedAssignmentService bedAssignmentService,
                                      AuthorizationService authorizationService) {
         this.transferRequestRepository = transferRequestRepository;
         this.bedAssignmentRepository = bedAssignmentRepository;
-        this.bedRepository = bedRepository;
         this.bedAssignmentService = bedAssignmentService;
         this.authorizationService = authorizationService;
     }

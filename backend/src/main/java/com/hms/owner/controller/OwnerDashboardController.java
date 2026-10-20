@@ -9,8 +9,6 @@ import com.hms.owner.dto.response.OwnerReportResponse;
 import com.hms.owner.dto.response.OwnerSubscriptionResponse;
 import com.hms.subscription.dto.response.PlanResponse;
 import com.hms.owner.service.OwnerDashboardService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;

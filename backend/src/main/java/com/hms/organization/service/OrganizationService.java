@@ -86,7 +86,7 @@ public class OrganizationService {
     /** Internal routing helper; provisioning has already established platform authorization. */
     @Transactional(readOnly = true)
     public String slugFor(UUID id) {
-        return repository.findById(id).map(Organization::getSlug).orElseThrow(() ->
+        return repository.findById(id).map(organization -> organization.getSlug()).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Organization not found"));
     }
 

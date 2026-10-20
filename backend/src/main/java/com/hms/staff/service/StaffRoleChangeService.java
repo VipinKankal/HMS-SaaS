@@ -14,7 +14,6 @@ import java.util.stream.Collectors;
 import com.hms.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.security.AuthorizationService;
 import com.hms.rbac.entity.Role;
 import com.hms.rbac.entity.UserRole;
@@ -24,7 +23,6 @@ import com.hms.rbac.service.TenantRoleProvisioner;
 import com.hms.staff.dto.request.StaffRoleChangeRequest;
 import com.hms.staff.dto.response.StaffRoleOption;
 import com.hms.user.entity.User;
-import com.hms.user.entity.UserBranch;
 import com.hms.user.repository.UserBranchRepository;
 import com.hms.user.service.SessionManagementService;
 
@@ -78,7 +76,7 @@ public class StaffRoleChangeService {
         authorizationService.requirePermission("USER_VIEW");
         return TenantRoleProvisioner.STAFF_ROLE_CODES.stream()
                 .map(code -> new StaffRoleOption(code, displayName(code), "Assignable staff role"))
-                .sorted(Comparator.comparing(StaffRoleOption::name))
+                .sorted(Comparator.comparing(option -> option.name()))
                 .toList();
     }
 
@@ -95,14 +93,14 @@ public class StaffRoleChangeService {
 
         List<UserRole> currentAssignments = userRoleRepository.findByUserIdAndStatus(staffId, STATUS_ACTIVE);
         Set<String> previousCodes = roleRepository.findByIdIn(
-                        currentAssignments.stream().map(UserRole::getRoleId).collect(Collectors.toSet()))
-                .stream().map(Role::getCode).collect(Collectors.toSet());
+currentAssignments.stream().map(userRole -> userRole.getRoleId()).collect(Collectors.toSet()))
+.stream().map(role -> role.getCode()).collect(Collectors.toSet());
 
         Instant now = Instant.now();
-        UUID actingBranch = currentAssignments.stream().map(UserRole::getBranchId)
+UUID actingBranch = currentAssignments.stream().map(userRole -> userRole.getBranchId())
                 .filter(java.util.Objects::nonNull).findFirst()
                 .orElseGet(() -> userBranchRepository.findByUserIdAndStatus(staffId, STATUS_ACTIVE).stream()
-                        .map(UserBranch::getBranchId).findFirst()
+.map(userBranch -> userBranch.getBranchId()).findFirst()
                         .orElse(authorizationService.currentUser().branch().orElse(null)));
 
         for (UserRole assignment : currentAssignments) {

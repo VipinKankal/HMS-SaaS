@@ -9,8 +9,6 @@ import java.util.stream.Collectors;
 
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.security.AuthorizationService;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.entity.UserRole;
 import com.hms.rbac.repository.RoleRepository;
 import com.hms.rbac.repository.UserRoleRepository;
 import com.hms.rbac.service.TenantRoleProvisioner;
@@ -61,12 +59,12 @@ public class StaffTargetGuard {
     @Transactional(readOnly = true)
     public boolean hasPrivilegedRole(UUID userId) {
         Set<UUID> roleIds = userRoleRepository.findByUserIdAndStatus(userId, STATUS_ACTIVE).stream()
-                .map(UserRole::getRoleId).collect(Collectors.toSet());
+.map(userRole -> userRole.getRoleId()).collect(Collectors.toSet());
         if (roleIds.isEmpty()) {
             return false;
         }
         return roleRepository.findByIdIn(roleIds).stream()
-                .map(Role::getCode)
+.map(role -> role.getCode())
                 .anyMatch(TenantRoleProvisioner.PRIVILEGED_ROLE_CODES::contains);
     }
 }

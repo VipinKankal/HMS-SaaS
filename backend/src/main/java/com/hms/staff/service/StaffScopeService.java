@@ -13,7 +13,6 @@ import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.security.AuthorizationService;
 import com.hms.user.entity.User;
-import com.hms.user.entity.UserBranch;
 import com.hms.user.repository.UserBranchRepository;
 import com.hms.user.repository.UserRepository;
 
@@ -61,7 +60,7 @@ public class StaffScopeService {
     public Set<UUID> callerBranchIds() {
         return userBranchRepository
                 .findByUserIdAndStatus(authorizationService.currentUserId(), STATUS_ACTIVE)
-                .stream().map(UserBranch::getBranchId).collect(java.util.stream.Collectors.toSet());
+.stream().map(userBranch -> userBranch.getBranchId()).collect(java.util.stream.Collectors.toSet());
     }
 
     /**

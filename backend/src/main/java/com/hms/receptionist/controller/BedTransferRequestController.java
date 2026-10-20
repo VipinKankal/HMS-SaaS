@@ -6,8 +6,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.receptionist.dto.request.BedTransferRequestCreate;
 import com.hms.receptionist.dto.response.BedTransferResponse;
 import com.hms.receptionist.service.BedTransferRequestService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

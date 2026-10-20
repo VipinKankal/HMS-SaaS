@@ -4,8 +4,6 @@ import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.receptionist.service.DischargeClearanceService;
 import com.hms.receptionist.entity.DischargeClearance;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,7 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "receptionist")
 @RestController
-@RequestMapping("/api/v1/discharge-clearances")
+@RequestMapping("/api/v1/discharge-clearances/admission/{admissionId}")
 public class DischargeClearanceController {
 
     private final DischargeClearanceService service;
@@ -24,7 +22,7 @@ public class DischargeClearanceController {
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "list For Admission Discharge Clearance", description = "list For Admission Discharge Clearance. Service authorization checks include RECEP_DISCHARGE_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @GetMapping("/admission/{admissionId}")
+    @GetMapping
     public ResponseEntity<ApiResponse<List<DischargeClearance>>> listForAdmission(
             @PathVariable UUID admissionId,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -33,7 +31,7 @@ public class DischargeClearanceController {
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "list Pending Discharge Clearance", description = "list Pending Discharge Clearance. Service authorization checks include RECEP_DISCHARGE_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @GetMapping("/admission/{admissionId}/pending")
+    @GetMapping("/pending")
     public ResponseEntity<ApiResponse<List<DischargeClearance>>> listPending(
             @PathVariable UUID admissionId,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -42,7 +40,7 @@ public class DischargeClearanceController {
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "clear Discharge Clearance", description = "clear Discharge Clearance. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @PostMapping("/admission/{admissionId}/clear")
+    @PostMapping("/clear")
     public ResponseEntity<ApiResponse<DischargeClearance>> clear(
             @PathVariable UUID admissionId,
             @RequestBody Map<String, String> body,
@@ -54,7 +52,7 @@ public class DischargeClearanceController {
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "is Complete Discharge Clearance", description = "is Complete Discharge Clearance. Service authorization checks include RECEP_DISCHARGE_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @GetMapping("/admission/{admissionId}/complete")
+    @GetMapping("/complete")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> isComplete(
             @PathVariable UUID admissionId,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {

@@ -22,10 +22,7 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.security.AuthorizationService;
 import com.hms.invitation.dto.request.HospitalOwnerInvitationRequest;
 import com.hms.invitation.dto.response.HospitalOwnerInvitationResponse;
-import com.hms.invitation.entity.HospitalOwnerInvitation;
 import com.hms.invitation.service.HospitalOwnerInvitationService;
-import com.hms.notification.event.NotificationEvent;
-import com.hms.notification.event.NotificationEventPublisher;
 import com.hms.onboarding.dto.request.BranchOnboardingCreateRequest;
 import com.hms.onboarding.dto.response.BranchOnboardingInvitationStatusResponse;
 import com.hms.onboarding.dto.response.BranchOnboardingPaymentResponse;
@@ -44,7 +41,6 @@ import com.hms.subscription.entity.Plan;
 import com.hms.subscription.entity.Subscription;
 import com.hms.subscription.repository.PlanRepository;
 import com.hms.subscription.repository.SubscriptionRepository;
-import com.hms.user.repository.UserRepository;
 import com.hms.user.service.UserService;
 
 /**
@@ -66,7 +62,6 @@ public class BranchOnboardingService {
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String STATUS_INACTIVE = "INACTIVE";
     private static final String ROLE_HOSPITAL_ADMIN = "HOSPITAL_ADMIN";
-    private static final List<String> LIVE_SUBSCRIPTION_STATUSES = List.of("TRIAL", "ACTIVE");
 
     private final BranchOnboardingRepository repository;
     private final BranchRepository branchRepository;
@@ -77,12 +72,10 @@ public class BranchOnboardingService {
     private final SaasInvoiceRepository invoiceRepository;
     private final SaasPaymentRepository paymentRepository;
     private final SaasPaymentTransactionRepository paymentTransactionRepository;
-    private final UserRepository userRepository;
     private final AuthorizationService authorization;
     private final HospitalOwnerInvitationService invitationService;
     private final com.hms.invitation.repository.HospitalOwnerInvitationRepository invitationRepository;
     private final AuditService auditService;
-    private final NotificationEventPublisher notificationPublisher;
 
     public BranchOnboardingService(BranchOnboardingRepository repository,
                                    BranchRepository branchRepository,
@@ -93,12 +86,10 @@ public class BranchOnboardingService {
                                    SaasInvoiceRepository invoiceRepository,
                                    SaasPaymentRepository paymentRepository,
                                    SaasPaymentTransactionRepository paymentTransactionRepository,
-                                   UserRepository userRepository,
                                    AuthorizationService authorization,
                                    HospitalOwnerInvitationService invitationService,
                                    com.hms.invitation.repository.HospitalOwnerInvitationRepository invitationRepository,
-                                   AuditService auditService,
-                                   NotificationEventPublisher notificationPublisher) {
+                                   AuditService auditService) {
         this.repository = repository;
         this.branchRepository = branchRepository;
         this.branchSettingRepository = branchSettingRepository;
@@ -108,12 +99,10 @@ public class BranchOnboardingService {
         this.invoiceRepository = invoiceRepository;
         this.paymentRepository = paymentRepository;
         this.paymentTransactionRepository = paymentTransactionRepository;
-        this.userRepository = userRepository;
         this.authorization = authorization;
         this.invitationService = invitationService;
         this.invitationRepository = invitationRepository;
         this.auditService = auditService;
-        this.notificationPublisher = notificationPublisher;
     }
 
     // ------------------------------------------------------------------ Page 04: Create Branch
@@ -777,7 +766,7 @@ public class BranchOnboardingService {
 
     private String findInvitationStatus(UUID invitationId) {
         return invitationRepository.findById(invitationId)
-                .map(HospitalOwnerInvitation::getStatus)
+.map(hospitalOwnerInvitation -> hospitalOwnerInvitation.getStatus())
                 .orElse(null);
     }
 
@@ -836,10 +825,4 @@ public class BranchOnboardingService {
                 onboarding.getSuperAdminNotes());
     }
 
-    private static String normalizeEmail(String email) {
-        if (email == null || email.isBlank()) {
-            throw new BusinessValidationException("EMAIL_REQUIRED", "Admin email is required");
-        }
-        return email.trim().toLowerCase(java.util.Locale.ROOT);
-    }
 }

@@ -128,7 +128,7 @@ public class StaffDirectoryService {
         Page<User> users = userRepository.searchBranchScoped(organizationId, scopedBranches,
                 blankToNull(accountStatus), blankToNull(status), blankToNull(roleCode),
                 departmentId, likePattern, pageable);
-        List<UUID> userIds = users.getContent().stream().map(User::getId).toList();
+List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toList();
         Map<UUID, List<String>> roleCodes = resolveRoleCodes(userIds);
         Map<UUID, List<UUID>> branchIds = resolveBranchIds(userIds);
         return PageResponse.from(users, user -> toSummary(user, roleCodes, branchIds));
@@ -205,7 +205,7 @@ public class StaffDirectoryService {
 
     private void replaceDepartment(User staff, UUID departmentId) {
         UUID branchId = userBranchRepository.findByUserIdAndStatus(staff.getId(), STATUS_ACTIVE).stream()
-                .map(UserBranch::getBranchId).findFirst().orElse(null);
+.map(userBranch -> userBranch.getBranchId()).findFirst().orElse(null);
         if (branchId == null || !departmentRepository.existsByIdAndOrganizationIdAndBranchId(
                 departmentId, staff.getOrganizationId(), branchId)) {
             throw new ResourceNotFoundException("DEPARTMENT_NOT_FOUND", "Department not found for this branch");
@@ -261,7 +261,7 @@ public class StaffDirectoryService {
             return Map.of();
         }
         List<UserRole> assignments = userRoleRepository.findByUserIdInAndStatus(userIds, STATUS_ACTIVE);
-        Set<UUID> roleIds = assignments.stream().map(UserRole::getRoleId).collect(Collectors.toSet());
+Set<UUID> roleIds = assignments.stream().map(userRole -> userRole.getRoleId()).collect(Collectors.toSet());
         Map<UUID, String> codeById = roleRepository.findByIdIn(roleIds).stream()
                 .collect(Collectors.toMap(Role::getId, Role::getCode));
         Map<UUID, List<String>> result = new java.util.HashMap<>();

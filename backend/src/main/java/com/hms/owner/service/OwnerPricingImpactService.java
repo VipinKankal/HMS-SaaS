@@ -135,7 +135,7 @@ public class OwnerPricingImpactService {
         } else {
             usageLabel = "completed OPD visits by the doctor";
             UUID doctorUserId = doctorProfileRepository.findById(serviceId)
-                    .map(DoctorProfile::getUserId)
+.map(doctorProfile -> doctorProfile.getUserId())
                     .orElse(null);
             if (doctorUserId != null) {
                 usageCount = opdVisitRepository.countForOwner(
@@ -176,7 +176,7 @@ public class OwnerPricingImpactService {
                     BigDecimal itemTotal = toMoney(row[1]);
                     billIds.add(billId);
                     billed = billed.add(itemTotal);
-                    serviceTotalByBill.merge(billId, itemTotal, BigDecimal::add);
+                    serviceTotalByBill.merge(billId, itemTotal, (left, right) -> left.add(right));
                     grandTotalByBill.put(billId, toMoney(row[2]));
                     paidByBill.put(billId, toMoney(row[3]));
                 }

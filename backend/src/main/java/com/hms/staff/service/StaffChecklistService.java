@@ -128,7 +128,7 @@ public class StaffChecklistService {
         checkpoints.add(new StaffChecklistResponse.Checkpoint("ORIENTATION_COMPLETED", "Orientation completed",
                 orientationCompleted, false, orientationAt));
 
-        long completed = checkpoints.stream().filter(StaffChecklistResponse.Checkpoint::completed).count();
+        long completed = checkpoints.stream().filter(checkpoint -> checkpoint.completed()).count();
         int percent = (int) Math.round(completed * 100.0 / checkpoints.size());
 
         return new StaffChecklistResponse(

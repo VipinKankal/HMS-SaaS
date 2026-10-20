@@ -7,8 +7,6 @@ import com.hms.receptionist.dto.request.AdmissionRequestCreateRequest;
 import com.hms.receptionist.dto.request.AdmissionRequestUpdateRequest;
 import com.hms.receptionist.dto.response.AdmissionRequestResponse;
 import com.hms.receptionist.service.AdmissionRequestService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

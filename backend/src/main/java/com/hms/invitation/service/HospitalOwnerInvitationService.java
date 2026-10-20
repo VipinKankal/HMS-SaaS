@@ -359,7 +359,7 @@ public class HospitalOwnerInvitationService {
                 && invitation.getExpiresAt().isAfter(now);
         Organization organization = organizationRepository.findById(invitation.getOrganizationId()).orElse(null);
         String branchName = invitation.getBranchId() == null ? null
-                : branchRepository.findById(invitation.getBranchId()).map(Branch::getName).orElse(null);
+: branchRepository.findById(invitation.getBranchId()).map(branch -> branch.getName()).orElse(null);
         return new InvitationValidateResponse(
                 invitation.getOrganizationId(),
                 organization == null ? null : organization.getName(),
@@ -418,7 +418,7 @@ public class HospitalOwnerInvitationService {
         if (ROLE_HOSPITAL_OWNER.equals(roleCode)) {
             branchIds = branchRepository
                     .findByOrganizationIdAndStatusOrderByNameAsc(organization.getId(), STATUS_ACTIVE)
-                    .stream().map(Branch::getId).toList();
+.stream().map(branch -> branch.getId()).toList();
         } else {
             if (invitationBranchId == null) {
                 throw new BusinessValidationException("INVITATION_BRANCH_REQUIRED",

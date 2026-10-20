@@ -1,24 +1,15 @@
 package com.hms.owner.service;
 
-import com.hms.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.security.AuthorizationService;
 import com.hms.owner.dto.response.OwnerSubscriptionRenewResponse;
-import com.hms.subscription.entity.Plan;
 import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.PlanRepository;
 import com.hms.subscription.repository.SubscriptionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-import java.time.Period;
-import java.time.ZoneOffset;
-import java.time.temporal.TemporalAmount;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,17 +26,11 @@ public class OwnerSubscriptionService {
 
     private final AuthorizationService authorization;
     private final SubscriptionRepository subscriptionRepository;
-    private final PlanRepository planRepository;
-    private final AuditService auditService;
 
     public OwnerSubscriptionService(AuthorizationService authorization,
-                                    SubscriptionRepository subscriptionRepository,
-                                    PlanRepository planRepository,
-                                    AuditService auditService) {
+                                    SubscriptionRepository subscriptionRepository) {
         this.authorization = authorization;
         this.subscriptionRepository = subscriptionRepository;
-        this.planRepository = planRepository;
-        this.auditService = auditService;
     }
 
     @Transactional
@@ -124,15 +109,4 @@ public class OwnerSubscriptionService {
         */
     }
 
-    private static TemporalAmount cycleOf(String billingCycle) {
-        String cycle = billingCycle == null ? "" : billingCycle.trim().toUpperCase(java.util.Locale.ROOT);
-        return switch (cycle) {
-            case "WEEKLY" -> Period.ofWeeks(1);
-            case "DAILY", "DAY" -> Period.ofDays(1);
-            case "QUARTERLY" -> Period.ofMonths(3);
-            case "HALF_YEARLY", "SEMI_ANNUAL", "SEMIANNUAL" -> Period.ofMonths(6);
-            case "ANNUAL", "YEARLY", "YEAR" -> Period.ofYears(1);
-            default -> Period.ofMonths(1);
-        };
-    }
 }

@@ -5,8 +5,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.owner.dto.response.OwnerDoctorMonitoringResponse;
 import com.hms.owner.dto.response.OwnerMonitoringResponse;
 import com.hms.owner.service.OwnerMonitoringService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;

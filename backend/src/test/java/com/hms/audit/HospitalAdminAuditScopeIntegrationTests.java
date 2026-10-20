@@ -17,7 +17,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.hms.audit.dto.response.AuditLogResponse;
 import com.hms.audit.service.AuditQueryService;
 import com.hms.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
@@ -96,7 +95,7 @@ class HospitalAdminAuditScopeIntegrationTests {
 
         authenticate(org, branchA, user, Set.of("HOSPITAL_OWNER"), Set.of("AUDIT_VIEW"));
         List<UUID> visible = queries.list(0, 100).content().stream()
-                .map(AuditLogResponse::entityId).toList();
+.map(auditLog -> auditLog.entityId()).toList();
         assertThat(visible).contains(rowA).doesNotContain(rowB, rowOther);
     }
 
@@ -142,7 +141,7 @@ class HospitalAdminAuditScopeIntegrationTests {
 
         authenticate(org, branchA, admin, Set.of("HOSPITAL_ADMIN"), Set.of("STAFF_AUDIT_VIEW"));
         List<UUID> visible = staffAudit.history(0, 100).content().stream()
-                .map(AuditLogResponse::entityId).toList();
+.map(auditLog -> auditLog.entityId()).toList();
         assertThat(visible).contains(rowA).doesNotContain(rowB);
     }
 

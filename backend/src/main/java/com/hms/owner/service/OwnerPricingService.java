@@ -18,7 +18,6 @@ import com.hms.pricing.entity.ServicePriceVersion;
 import com.hms.pricing.repository.ServicePriceVersionRepository;
 import com.hms.branch.entity.Branch;
 import com.hms.branch.repository.BranchRepository;
-import com.hms.organization.entity.Organization;
 import com.hms.organization.repository.OrganizationRepository;
 import com.hms.radiology.entity.RadiologyProcedure;
 import com.hms.radiology.repository.RadiologyProcedureRepository;
@@ -196,7 +195,7 @@ public class OwnerPricingService {
             String branchName = null;
             if (version.getBranchId() != null) {
                 branchName = branches.computeIfAbsent(version.getBranchId(), id ->
-                        branchRepository.findById(id).map(Branch::getName).orElse(null));
+branchRepository.findById(id).map(branch -> branch.getName()).orElse(null));
             }
             responses.add(toResponse(version, name[0], name[1], branchName));
         }
@@ -245,7 +244,7 @@ public class OwnerPricingService {
             catalogPrice = doctorFeeRepository
                     .findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdIsNullOrAppointmentTypeId(
                             doctor.getId(), branchId, appointmentTypeId)
-                    .map(DoctorFee::getFee)
+.map(doctorFee -> doctorFee.getFee())
                     .orElse(null);
         } else if (ServicePriceVersion.KIND_LAB_TEST.equals(kind)) {
             LabTestMaster test = labTestMasterRepository.findById(request.serviceId())
@@ -323,7 +322,7 @@ public class OwnerPricingService {
 
         return toResponse(saved, serviceName, serviceCode,
                 branchId == null ? null : branchRepository.findById(branchId)
-                        .map(Branch::getName).orElse(null));
+.map(branch -> branch.getName()).orElse(null));
     }
 
     @Transactional
@@ -354,7 +353,7 @@ public class OwnerPricingService {
                 .withOrganization(organizationId));
         return toResponse(saved, name[0], name[1],
                 saved.getBranchId() == null ? null : branchRepository.findById(saved.getBranchId())
-                        .map(Branch::getName).orElse(null));
+.map(branch -> branch.getName()).orElse(null));
     }
 
     // ------------------------------------------------------------------- Impact
@@ -480,7 +479,7 @@ public class OwnerPricingService {
 
     private String currencyOf(UUID organizationId) {
         return organizationRepository.findById(organizationId)
-                .map(Organization::getCurrencyCode)
+.map(organization -> organization.getCurrencyCode())
                 .orElse(null);
     }
 
@@ -518,7 +517,7 @@ public class OwnerPricingService {
                         ((u.getFirstName() == null ? "" : u.getFirstName()) + " "
                                 + (u.getLastName() == null ? "" : u.getLastName())).trim(),
                         doctorProfileRepository.findById(serviceId)
-                                .map(DoctorProfile::getMedicalRegistrationNumber).orElse(null)})
+.map(doctorProfile -> doctorProfile.getMedicalRegistrationNumber()).orElse(null)})
                 .orElse(new String[]{null, null});
     }
 

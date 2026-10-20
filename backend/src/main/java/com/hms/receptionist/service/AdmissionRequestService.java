@@ -4,11 +4,6 @@ import com.hms.common.exception.BusinessRuleException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
 import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.entity.AdmissionType;
-import com.hms.ipd.entity.Ward;
-import com.hms.ipd.repository.AdmissionTypeRepository;
-import com.hms.ipd.repository.WardRepository;
-import com.hms.opd.service.NumberingService;
 import com.hms.patient.entity.Patient;
 import com.hms.patient.repository.PatientRepository;
 import com.hms.receptionist.dto.request.AdmissionRequestCreateRequest;
@@ -16,7 +11,6 @@ import com.hms.receptionist.dto.request.AdmissionRequestUpdateRequest;
 import com.hms.receptionist.dto.response.AdmissionRequestResponse;
 import com.hms.receptionist.entity.AdmissionRequest;
 import com.hms.receptionist.repository.AdmissionRequestRepository;
-import com.hms.doctor.entity.DoctorProfile;
 import com.hms.doctor.repository.DoctorProfileRepository;
 import com.hms.receptionist.entity.DoctorAdmissionAdvice;
 import com.hms.receptionist.repository.DoctorAdmissionAdviceRepository;
@@ -52,10 +46,7 @@ public class AdmissionRequestService {
     private final AdmissionRequestRepository admissionRequestRepository;
     private final PatientRepository patientRepository;
     private final DoctorProfileRepository doctorRepository;
-    private final AdmissionTypeRepository admissionTypeRepository;
-    private final WardRepository wardRepository;
     private final AuthorizationService authorizationService;
-    private final NumberingService numberingService;
     private final DoctorAdmissionAdviceRepository adviceRepository;
     private final AdmissionService admissionService;
     private final IdempotencyService idempotencyService;
@@ -66,10 +57,7 @@ public class AdmissionRequestService {
     public AdmissionRequestService(AdmissionRequestRepository admissionRequestRepository,
                                    PatientRepository patientRepository,
                                    DoctorProfileRepository doctorRepository,
-                                   AdmissionTypeRepository admissionTypeRepository,
-                                   WardRepository wardRepository,
                                    AuthorizationService authorizationService,
-                                   NumberingService numberingService,
                                    DoctorAdmissionAdviceRepository adviceRepository,
                                    AdmissionService admissionService,
                                    IdempotencyService idempotencyService,
@@ -79,10 +67,7 @@ public class AdmissionRequestService {
         this.admissionRequestRepository = admissionRequestRepository;
         this.patientRepository = patientRepository;
         this.doctorRepository = doctorRepository;
-        this.admissionTypeRepository = admissionTypeRepository;
-        this.wardRepository = wardRepository;
         this.authorizationService = authorizationService;
-        this.numberingService = numberingService;
         this.adviceRepository = adviceRepository;
         this.admissionService = admissionService;
         this.idempotencyService = idempotencyService;
@@ -127,7 +112,7 @@ public class AdmissionRequestService {
                 .orElseThrow(() -> new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found"));
         authorizationService.requireOrganizationMatch(patient.getOrganizationId());
 
-        DoctorProfile doctor = doctorRepository.findById(request.getDoctorId())
+        doctorRepository.findById(request.getDoctorId())
                 .orElseThrow(() -> new ResourceNotFoundException("DOCTOR_NOT_FOUND", "Doctor not found"));
         DoctorAdmissionAdvice advice = adviceRepository.findByIdAndOrganizationId(request.getDoctorAdviceId(), orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("ADVICE_NOT_FOUND", "Admission advice not found"));

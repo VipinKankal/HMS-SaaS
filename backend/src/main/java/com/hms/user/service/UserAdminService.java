@@ -440,7 +440,7 @@ public class UserAdminService {
     private Set<UUID> callerBranchIds() {
         return userBranchRepository
                 .findByUserIdAndStatus(authorizationService.currentUserId(), STATUS_ACTIVE)
-                .stream().map(UserBranch::getBranchId).collect(java.util.stream.Collectors.toSet());
+                .stream().map(userBranch -> userBranch.getBranchId()).collect(java.util.stream.Collectors.toSet());
     }
 
     private void requireBranchInCallerScope(UUID branchId) {

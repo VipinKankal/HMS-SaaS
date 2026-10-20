@@ -1,6 +1,5 @@
 package com.hms.notification.provider;
 
-import jakarta.mail.Address;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
@@ -12,13 +11,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
-import org.springframework.util.unit.DataSize;
 
 import java.io.UnsupportedEncodingException;
 import java.util.Properties;
 import java.util.regex.Pattern;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 import com.hms.notification.dto.request.NotificationPayload;
 
@@ -40,10 +37,6 @@ public class SmtpNotificationProvider implements NotificationProvider {
     private static final Logger log = LoggerFactory.getLogger(SmtpNotificationProvider.class);
 
     private static final String CHANNEL = "EMAIL";
-
-    private static final int CONNECT_TIMEOUT_MS = 10_000;
-    private static final int READ_TIMEOUT_MS = 10_000;
-    private static final int WRITE_TIMEOUT_MS = 10_000;
 
     private final String host;
     private final int port;

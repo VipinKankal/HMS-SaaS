@@ -100,7 +100,7 @@ public class OwnerMonitoringService {
         List<OpdVisit> recentVisits = opdVisitRepository.findRecentForOwner(
                 organizationId, branch, null, PageRequest.of(0, RECENT_LIMIT));
         Map<UUID, Patient> patients = loadPatients(recentVisits.stream()
-                .map(OpdVisit::getPatientId).filter(java.util.Objects::nonNull)
+.map(opdVisit -> opdVisit.getPatientId()).filter(java.util.Objects::nonNull)
                 .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new)));
         List<OwnerMonitoringResponse.VisitRow> visitRows = new ArrayList<>();
         for (OpdVisit visit : recentVisits) {
@@ -143,7 +143,7 @@ public class OwnerMonitoringService {
                 organizationId, branch, "ADMITTED", null, null,
                 PageRequest.of(0, RECENT_LIMIT)).getContent();
         Map<UUID, Patient> admissionPatients = loadPatients(recentAdmissions.stream()
-                .map(Admission::getPatientId).filter(java.util.Objects::nonNull)
+.map(admission -> admission.getPatientId()).filter(java.util.Objects::nonNull)
                 .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new)));
         List<OwnerMonitoringResponse.AdmissionRow> admissionRows = new ArrayList<>();
         for (Admission admission : recentAdmissions) {
@@ -224,8 +224,8 @@ public class OwnerMonitoringService {
                     completedVisits30d,
                     activeAdmissions));
         }
-        rows.sort(Comparator.comparing(OwnerDoctorMonitoringResponse.DoctorRow::name,
-                Comparator.nullsLast(String::compareToIgnoreCase)));
+        rows.sort(Comparator.comparing(row -> row.name(),
+                Comparator.nullsLast((left, right) -> left.compareToIgnoreCase(right))));
         return new OwnerDoctorMonitoringResponse(organizationId, branch, now, rows);
     }
 

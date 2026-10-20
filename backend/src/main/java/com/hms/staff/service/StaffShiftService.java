@@ -277,7 +277,7 @@ public class StaffShiftService {
 
     private ZoneId zone(UUID branchId) {
         return branchRepository.findById(branchId)
-                .map(Branch::getTimezone)
+.map(branch -> branch.getTimezone())
                 .filter(value -> value != null && !value.isBlank())
                 .map(value -> {
                     try {

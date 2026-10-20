@@ -8,7 +8,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import com.hms.audit.service.AuditService;
 import com.hms.common.exception.ResourceNotFoundException;
@@ -22,7 +21,6 @@ import com.hms.staff.dto.response.StaffDocumentResponse;
 import com.hms.staff.entity.StaffDocumentMetadata;
 import com.hms.staff.repository.StaffDocumentMetadataRepository;
 import com.hms.user.entity.User;
-import com.hms.user.entity.UserBranch;
 import com.hms.user.repository.UserBranchRepository;
 
 /**
@@ -140,7 +138,7 @@ public class StaffDocumentService {
 
     private UUID primaryBranch(UUID staffId) {
         return userBranchRepository.findByUserIdAndStatus(staffId, STATUS_ACTIVE).stream()
-                .map(UserBranch::getBranchId).findFirst()
+.map(userBranch -> userBranch.getBranchId()).findFirst()
                 .orElseGet(() -> authorizationService.currentUser().branch().orElse(null));
     }
 

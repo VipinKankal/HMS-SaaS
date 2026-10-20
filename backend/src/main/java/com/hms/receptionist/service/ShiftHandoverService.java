@@ -5,7 +5,6 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.security.AuthorizationService;
 import com.hms.receptionist.dto.request.ShiftHandoverCreateRequest;
 import com.hms.receptionist.dto.response.ShiftHandoverResponse;
-import com.hms.receptionist.entity.ReceptionistTask;
 import com.hms.receptionist.entity.ShiftHandover;
 import com.hms.receptionist.repository.ReceptionistTaskRepository;
 import com.hms.receptionist.repository.ShiftHandoverRepository;

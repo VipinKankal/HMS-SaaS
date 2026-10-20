@@ -79,7 +79,7 @@ public class StaffAuditHistoryService {
                 fromInstant, toInstant, normalizedAction, pageable);
         List<AuditLogResponse> content = source.getContent().stream()
                 .filter(log -> log.getBranchId() == null || branches.contains(log.getBranchId()))
-                .map(AuditLogResponse::from)
+                .map(auditLog -> AuditLogResponse.from(auditLog))
                 .toList();
         return PageResponse.of(content, source.getNumber(), source.getSize(),
                 source.getTotalElements(), source.getTotalPages());
@@ -104,7 +104,7 @@ public class StaffAuditHistoryService {
                 .getContent().stream()
                 .filter(log -> log.getBranchId() == null || branches.contains(log.getBranchId()))
                 .limit(Math.max(1, Math.min(limit, 100)))
-                .map(AuditLogResponse::from)
+                .map(auditLog -> AuditLogResponse.from(auditLog))
                 .toList();
     }
 

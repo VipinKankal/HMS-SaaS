@@ -242,7 +242,7 @@ public class OwnerDashboardService {
         for (Subscription sub : subscriptions) {
             Plan plan = planRepository.findById(sub.getPlanId()).orElse(null);
             String branchName = sub.getBranchId() == null ? "(Organization-wide)"
-                    : branchRepository.findById(sub.getBranchId()).map(Branch::getName).orElse("Unknown");
+: branchRepository.findById(sub.getBranchId()).map(branch -> branch.getName()).orElse("Unknown");
 
             long allowance = plan != null ? planVisitAllowance(plan.getId()) : VISIT_ALLOWANCE_FALLBACK;
             long consumed = 0;
@@ -407,7 +407,7 @@ public class OwnerDashboardService {
             long percent = (consumed * 100) / allowance;
             String branchName = sub.getBranchId() == null ? "Organization"
                     : branches.stream().filter(b -> b.getId().equals(sub.getBranchId()))
-                            .map(Branch::getName).findFirst().orElse("Branch");
+.map(branch -> branch.getName()).findFirst().orElse("Branch");
 
             for (int threshold : USAGE_THRESHOLDS) {
                 if (percent >= threshold) {

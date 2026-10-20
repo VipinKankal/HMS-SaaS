@@ -16,7 +16,6 @@ import com.hms.provisioning.dto.request.HospitalProvisioningRequest;
 import com.hms.provisioning.dto.request.ProvisioningBranchRequest;
 import com.hms.provisioning.dto.response.HospitalProvisioningResponse;
 import com.hms.subscription.dto.request.SubscriptionRequest;
-import com.hms.subscription.dto.response.SubscriptionResponse;
 import com.hms.subscription.service.SubscriptionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,7 +69,7 @@ public class HospitalProvisioningService {
         // send an owner invitation; idempotent retries return before this action is repeated.
         HospitalOwnerInvitationResponse invitation = invitations.create(
                 new HospitalOwnerInvitationRequest(organization.id(), request.ownerEmail(), "HOSPITAL_OWNER", null));
-        return new HospitalProvisioningResponse(organization.id(), savedBranches.stream().map(BranchResponse::id).toList(),
+return new HospitalProvisioningResponse(organization.id(), savedBranches.stream().map(branch -> branch.id()).toList(),
                 subscriptionIds, invitation.id(), request.flow(), "PENDING",
                 hospitalLoginUrlTemplate.replace("{slug}", organizationsSlug(organization.id())), "QUEUED");
     }

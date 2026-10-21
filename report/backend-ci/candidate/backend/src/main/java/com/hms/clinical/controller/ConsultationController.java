@@ -1,4 +1,4 @@
-package com.hms.clinical.controller;
+package com.hms.modules.clinical.controller;
 
 
 import jakarta.validation.Valid;
@@ -16,9 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.clinical.dto.request.ConsultationRequest;
-import com.hms.clinical.dto.response.ConsultationResponse;
-import com.hms.clinical.service.ConsultationService;
+import com.hms.modules.clinical.dto.request.ConsultationRequest;
+import com.hms.modules.clinical.dto.response.ConsultationResponse;
+import com.hms.modules.clinical.service.ConsultationService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Clinical Care")

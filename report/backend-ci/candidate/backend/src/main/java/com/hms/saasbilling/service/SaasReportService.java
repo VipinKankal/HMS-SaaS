@@ -1,4 +1,4 @@
-package com.hms.saasbilling.service;
+package com.hms.modules.saasbilling.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,19 +14,19 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.hms.common.exception.AuthorizationException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.saasbilling.dto.response.SaasReportSummary;
-import com.hms.saasbilling.entity.SaasCoupon;
-import com.hms.saasbilling.entity.SaasInvoice;
-import com.hms.saasbilling.entity.SaasPayment;
-import com.hms.saasbilling.entity.SaasRefund;
-import com.hms.saasbilling.repository.SaasCouponRepository;
-import com.hms.saasbilling.repository.SaasInvoiceRepository;
-import com.hms.saasbilling.repository.SaasPaymentRepository;
-import com.hms.saasbilling.repository.SaasRefundRepository;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.SubscriptionRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.saasbilling.dto.response.SaasReportSummary;
+import com.hms.modules.saasbilling.entity.SaasCoupon;
+import com.hms.modules.saasbilling.entity.SaasInvoice;
+import com.hms.modules.saasbilling.entity.SaasPayment;
+import com.hms.modules.saasbilling.entity.SaasRefund;
+import com.hms.modules.saasbilling.repository.SaasCouponRepository;
+import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
+import com.hms.modules.saasbilling.repository.SaasPaymentRepository;
+import com.hms.modules.saasbilling.repository.SaasRefundRepository;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
 /**
  * Read-only SaaS (platform revenue) reporting. These reports cover subscription/SaaS billing only
  * and must never be merged with patient revenue (spec 67). Access is restricted to SUPER_ADMIN and

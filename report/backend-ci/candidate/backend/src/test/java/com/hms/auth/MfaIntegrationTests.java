@@ -1,4 +1,4 @@
-package com.hms.auth;
+package com.hms.modules.auth;
 
 
 
@@ -29,9 +29,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.hms.auth.dto.request.LoginRequest;
-import com.hms.auth.dto.response.AuthResponse;
-import com.hms.auth.service.AuthService;
+import com.hms.modules.auth.dto.request.LoginRequest;
+import com.hms.modules.auth.dto.response.AuthResponse;
+import com.hms.modules.auth.service.AuthService;
 import com.hms.common.exception.UnauthorizedException;
 /**
  * End-to-end SEC-046 coverage with the feature enabled and a configured (synthetic, test-only)

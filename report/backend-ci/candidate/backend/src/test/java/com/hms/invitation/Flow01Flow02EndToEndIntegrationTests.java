@@ -1,11 +1,11 @@
-package com.hms.invitation;
+package com.hms.modules.invitation;
 
 import com.hms.testing.PostgresTestDatabase;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hms.invitation.dto.request.InvitationAcceptRequest;
-import com.hms.invitation.service.HospitalOwnerInvitationService;
+import com.hms.modules.invitation.dto.request.InvitationAcceptRequest;
+import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;

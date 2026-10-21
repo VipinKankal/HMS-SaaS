@@ -1,4 +1,4 @@
-package com.hms.patientportal.service;
+package com.hms.modules.patientportal.service;
 
 import org.springframework.data.domain.PageImpl;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -9,7 +9,7 @@ import java.util.Map;
 
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.patientportal.entity.PortalSession;
+import com.hms.modules.patientportal.entity.PortalSession;
 /** Explicit column projections: credentials, gateway payloads and PACS credentials never leave the server. */
 @Service
 public class PortalResourceService {

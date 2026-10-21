@@ -1,7 +1,7 @@
-package com.hms.saasbilling.mapper;
+package com.hms.modules.saasbilling.mapper;
 
-import com.hms.saasbilling.dto.response.SaasPaymentResponse;
-import com.hms.saasbilling.entity.SaasPayment;
+import com.hms.modules.saasbilling.dto.response.SaasPaymentResponse;
+import com.hms.modules.saasbilling.entity.SaasPayment;
 public final class SaasPaymentMapper {
 
     private SaasPaymentMapper() { }

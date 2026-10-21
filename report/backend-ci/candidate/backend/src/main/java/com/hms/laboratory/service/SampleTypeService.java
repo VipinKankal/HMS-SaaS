@@ -1,4 +1,4 @@
-package com.hms.laboratory.service;
+package com.hms.modules.laboratory.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,17 +10,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.laboratory.dto.request.SampleTypeRequest;
-import com.hms.laboratory.dto.response.SampleTypeResponse;
-import com.hms.laboratory.entity.SampleType;
-import com.hms.laboratory.mapper.SampleTypeMapper;
-import com.hms.laboratory.repository.SampleTypeRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.laboratory.dto.request.SampleTypeRequest;
+import com.hms.modules.laboratory.dto.response.SampleTypeResponse;
+import com.hms.modules.laboratory.entity.SampleType;
+import com.hms.modules.laboratory.mapper.SampleTypeMapper;
+import com.hms.modules.laboratory.repository.SampleTypeRepository;
 @Service
 public class SampleTypeService {
 

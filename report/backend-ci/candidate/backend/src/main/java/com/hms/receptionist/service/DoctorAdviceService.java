@@ -1,10 +1,10 @@
-package com.hms.receptionist.service;
+package com.hms.modules.receptionist.service;
 
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.receptionist.dto.response.DoctorAdviceResponse;
-import com.hms.receptionist.entity.DoctorAdmissionAdvice;
-import com.hms.receptionist.repository.DoctorAdmissionAdviceRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.receptionist.dto.response.DoctorAdviceResponse;
+import com.hms.modules.receptionist.entity.DoctorAdmissionAdvice;
+import com.hms.modules.receptionist.repository.DoctorAdmissionAdviceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

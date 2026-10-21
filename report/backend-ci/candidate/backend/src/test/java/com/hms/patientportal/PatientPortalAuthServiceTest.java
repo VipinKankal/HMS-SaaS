@@ -1,4 +1,4 @@
-package com.hms.patientportal;
+package com.hms.modules.patientportal;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,19 +21,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.patientportal.config.PatientPortalProperties;
-import com.hms.patientportal.dto.request.PatientPortalLoginRequest;
-import com.hms.patientportal.dto.response.PortalLoginResponse;
-import com.hms.patientportal.entity.PatientPortalAccount;
-import com.hms.patientportal.entity.PatientPortalCredential;
-import com.hms.patientportal.entity.PatientPortalSession;
-import com.hms.patientportal.entity.PortalSession;
-import com.hms.patientportal.repository.PatientPortalAccountRepository;
-import com.hms.patientportal.repository.PatientPortalCredentialRepository;
-import com.hms.patientportal.repository.PatientPortalSessionRepository;
-import com.hms.patientportal.service.PatientPortalAuthService;
+import com.hms.modules.patientportal.config.PatientPortalProperties;
+import com.hms.modules.patientportal.dto.request.PatientPortalLoginRequest;
+import com.hms.modules.patientportal.dto.response.PortalLoginResponse;
+import com.hms.modules.patientportal.entity.PatientPortalAccount;
+import com.hms.modules.patientportal.entity.PatientPortalCredential;
+import com.hms.modules.patientportal.entity.PatientPortalSession;
+import com.hms.modules.patientportal.entity.PortalSession;
+import com.hms.modules.patientportal.repository.PatientPortalAccountRepository;
+import com.hms.modules.patientportal.repository.PatientPortalCredentialRepository;
+import com.hms.modules.patientportal.repository.PatientPortalSessionRepository;
+import com.hms.modules.patientportal.service.PatientPortalAuthService;
 @ExtendWith(MockitoExtension.class)
 class PatientPortalAuthServiceTest {
 

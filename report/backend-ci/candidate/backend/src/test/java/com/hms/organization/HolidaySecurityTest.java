@@ -1,4 +1,4 @@
-package com.hms.organization;
+package com.hms.modules.organization;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -11,13 +11,13 @@ import static org.mockito.Mockito.*;
 
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.AuthorizationService;
-import com.hms.organization.dto.request.HolidayRequest;
-import com.hms.organization.entity.Holiday;
-import com.hms.organization.repository.HolidayRepository;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.organization.service.HolidayService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.organization.dto.request.HolidayRequest;
+import com.hms.modules.organization.entity.Holiday;
+import com.hms.modules.organization.repository.HolidayRepository;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.organization.service.HolidayService;
 class HolidaySecurityTest {
     final UUID organization = UUID.randomUUID(), branch = UUID.randomUUID();
     final HolidayRepository repository = mock(HolidayRepository.class);

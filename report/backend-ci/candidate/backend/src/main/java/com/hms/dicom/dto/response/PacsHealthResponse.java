@@ -1,4 +1,4 @@
-package com.hms.dicom.dto.response;
+package com.hms.modules.dicom.dto.response;
 
 public record PacsHealthResponse(String status, String detail) {
 

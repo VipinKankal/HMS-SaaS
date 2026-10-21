@@ -1,4 +1,4 @@
-package com.hms.report.dto.request;
+package com.hms.modules.report.dto.request;
 
 import java.time.Instant;
 import java.time.LocalDate;

@@ -1,14 +1,14 @@
-package com.hms.clinical.service;
+package com.hms.modules.clinical.service;
 
 import org.springframework.stereotype.Service;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.entity.OpdVisit;
-import com.hms.opd.repository.OpdVisitRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.opd.entity.OpdVisit;
+import com.hms.modules.opd.repository.OpdVisitRepository;
 @Service
 public class ClinicalAccessService {
     private final AuthorizationService authorization;

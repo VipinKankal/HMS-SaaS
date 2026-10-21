@@ -1,13 +1,13 @@
-package com.hms.dicom;
+package com.hms.modules.dicom;
 
 import java.util.List;
 
-import com.hms.dicom.dto.response.PacsHealth;
-import com.hms.dicom.dto.response.PacsInstanceMetadata;
-import com.hms.dicom.dto.response.PacsSeriesMetadata;
-import com.hms.dicom.dto.response.PacsStudyMetadata;
-import com.hms.dicom.dto.response.PacsStudyReference;
-import com.hms.dicom.entity.PacsStudyRegistration;
+import com.hms.modules.dicom.dto.response.PacsHealth;
+import com.hms.modules.dicom.dto.response.PacsInstanceMetadata;
+import com.hms.modules.dicom.dto.response.PacsSeriesMetadata;
+import com.hms.modules.dicom.dto.response.PacsStudyMetadata;
+import com.hms.modules.dicom.dto.response.PacsStudyReference;
+import com.hms.modules.dicom.entity.PacsStudyRegistration;
 /**
  * Abstraction over the PACS/DICOM store (§33). HMS keeps only metadata/references; the actual
  * image binaries always remain inside the PACS. Implementations must never fabricate a success

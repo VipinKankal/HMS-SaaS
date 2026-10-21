@@ -1,4 +1,4 @@
-package com.hms.laboratory.dto.response;
+package com.hms.modules.laboratory.dto.response;
 
 import java.time.Instant;
 import java.util.List;

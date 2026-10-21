@@ -1,4 +1,4 @@
-package com.hms.user.repository;
+package com.hms.modules.user.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.user.entity.UserBranch;
+import com.hms.modules.user.entity.UserBranch;
 public interface UserBranchRepository extends JpaRepository<UserBranch, UUID> {
 
     List<UserBranch> findByUserIdAndStatus(UUID userId, String status);

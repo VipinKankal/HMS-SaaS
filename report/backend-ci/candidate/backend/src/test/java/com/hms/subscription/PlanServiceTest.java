@@ -1,4 +1,4 @@
-package com.hms.subscription;
+package com.hms.modules.subscription;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,16 +23,16 @@ import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.company.entity.Company;
-import com.hms.company.repository.CompanyRepository;
-import com.hms.subscription.dto.request.PlanRequest;
-import com.hms.subscription.dto.response.PlanResponse;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.repository.PlanRepository;
-import com.hms.subscription.service.PlanService;
+import com.hms.modules.company.entity.Company;
+import com.hms.modules.company.repository.CompanyRepository;
+import com.hms.modules.subscription.dto.request.PlanRequest;
+import com.hms.modules.subscription.dto.response.PlanResponse;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.modules.subscription.service.PlanService;
 @ExtendWith(MockitoExtension.class)
 class PlanServiceTest {
-    @Mock private com.hms.common.security.PlatformAccessService access;
+    @Mock private com.hms.security.PlatformAccessService access;
 
     @Mock
     private PlanRepository repository;

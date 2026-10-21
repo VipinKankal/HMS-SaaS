@@ -1,4 +1,4 @@
-package com.hms.radiology.repository;
+package com.hms.modules.radiology.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.UUID;
 
-import com.hms.radiology.entity.RadiologyProcedureCategory;
+import com.hms.modules.radiology.entity.RadiologyProcedureCategory;
 public interface RadiologyProcedureCategoryRepository extends JpaRepository<RadiologyProcedureCategory, UUID> {
 
     Page<RadiologyProcedureCategory> findByStatus(String status, Pageable pageable);

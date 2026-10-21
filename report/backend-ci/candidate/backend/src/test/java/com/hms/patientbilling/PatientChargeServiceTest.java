@@ -1,4 +1,4 @@
-package com.hms.patientbilling;
+package com.hms.modules.patientbilling;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,15 +18,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.master.entity.ServiceMaster;
-import com.hms.master.repository.ServiceMasterRepository;
-import com.hms.patientbilling.dto.request.PatientChargeRequest;
-import com.hms.patientbilling.dto.response.PatientChargeResponse;
-import com.hms.patientbilling.entity.PatientCharge;
-import com.hms.patientbilling.service.PatientChargeService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.master.entity.ServiceMaster;
+import com.hms.modules.master.repository.ServiceMasterRepository;
+import com.hms.modules.patientbilling.dto.request.PatientChargeRequest;
+import com.hms.modules.patientbilling.dto.response.PatientChargeResponse;
+import com.hms.modules.patientbilling.entity.PatientCharge;
+import com.hms.modules.patientbilling.service.PatientChargeService;
 @ExtendWith(MockitoExtension.class)
 class PatientChargeServiceTest {
 

@@ -1,4 +1,4 @@
-package com.hms.owner;
+package com.hms.modules.owner;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,31 +24,31 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
-import com.hms.branch.entity.Branch;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.doctor.entity.DoctorProfile;
-import com.hms.doctor.repository.DoctorFeeRepository;
-import com.hms.doctor.repository.DoctorProfileRepository;
-import com.hms.laboratory.entity.LabTestMaster;
-import com.hms.laboratory.repository.LabTestMasterRepository;
-import com.hms.owner.dto.request.ServicePriceVersionCreateRequest;
-import com.hms.owner.dto.response.PricingCatalogResponse;
-import com.hms.owner.dto.response.ServicePriceVersionResponse;
-import com.hms.owner.service.OwnerPricingImpactService;
-import com.hms.owner.service.OwnerPricingService;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.pricing.entity.ServicePriceVersion;
-import com.hms.pricing.repository.ServicePriceVersionRepository;
-import com.hms.radiology.repository.RadiologyProcedureRepository;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserRepository;
-import com.hms.appointment.repository.AppointmentTypeRepository;
-import com.hms.staff.repository.StaffInvitationRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.doctor.entity.DoctorProfile;
+import com.hms.modules.doctor.repository.DoctorFeeRepository;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.laboratory.entity.LabTestMaster;
+import com.hms.modules.laboratory.repository.LabTestMasterRepository;
+import com.hms.modules.pricing.dto.request.ServicePriceVersionCreateRequest;
+import com.hms.modules.pricing.dto.response.PricingCatalogResponse;
+import com.hms.modules.pricing.dto.response.ServicePriceVersionResponse;
+import com.hms.modules.pricing.OwnerPricingImpactService;
+import com.hms.modules.pricing.OwnerPricingService;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.pricing.ServicePriceVersion;
+import com.hms.modules.pricing.ServicePriceVersionRepository;
+import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.appointment.repository.AppointmentTypeRepository;
+import com.hms.modules.staff.repository.StaffInvitationRepository;
 
 @ExtendWith(MockitoExtension.class)
 class OwnerPricingServiceTest {

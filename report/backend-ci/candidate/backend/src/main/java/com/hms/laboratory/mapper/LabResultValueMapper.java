@@ -1,7 +1,7 @@
-package com.hms.laboratory.mapper;
+package com.hms.modules.laboratory.mapper;
 
-import com.hms.laboratory.dto.response.LabResultValueResponse;
-import com.hms.laboratory.entity.LabResultValue;
+import com.hms.modules.laboratory.dto.response.LabResultValueResponse;
+import com.hms.modules.laboratory.entity.LabResultValue;
 public final class LabResultValueMapper {
 
     private LabResultValueMapper() { }

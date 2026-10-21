@@ -1,4 +1,4 @@
-package com.hms.patientbilling.controller;
+package com.hms.modules.patientbilling.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -19,9 +19,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.patientbilling.dto.request.PaymentMethodRequest;
-import com.hms.patientbilling.dto.response.PaymentMethodResponse;
-import com.hms.patientbilling.service.PaymentMethodService;
+import com.hms.modules.patientbilling.dto.request.PaymentMethodRequest;
+import com.hms.modules.patientbilling.dto.response.PaymentMethodResponse;
+import com.hms.modules.patientbilling.service.PaymentMethodService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/payment-methods")

@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,20 +8,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.staff.dto.request.StaffChecklistUpdateRequest;
-import com.hms.staff.dto.response.StaffChecklistResponse;
-import com.hms.staff.dto.response.StaffProfileResponse;
-import com.hms.staff.entity.StaffDocumentMetadata;
-import com.hms.staff.entity.StaffOnboardingChecklist;
-import com.hms.staff.repository.StaffDocumentMetadataRepository;
-import com.hms.staff.repository.StaffOnboardingChecklistRepository;
-import com.hms.user.entity.User;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.user.repository.UserBranchRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.staff.dto.request.StaffChecklistUpdateRequest;
+import com.hms.modules.staff.dto.response.StaffChecklistResponse;
+import com.hms.modules.staff.dto.response.StaffProfileResponse;
+import com.hms.modules.staff.entity.StaffDocumentMetadata;
+import com.hms.modules.staff.entity.StaffOnboardingChecklist;
+import com.hms.modules.staff.repository.StaffDocumentMetadataRepository;
+import com.hms.modules.staff.repository.StaffOnboardingChecklistRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.modules.user.repository.UserBranchRepository;
+import com.hms.modules.user.repository.UserRepository;
 
 /**
  * Onboarding checklist. Identity-derived checkpoints (profile, role, branch, account, documents)

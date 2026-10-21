@@ -1,4 +1,4 @@
-package com.hms.laboratory;
+package com.hms.modules.laboratory;
 
 import org.springframework.stereotype.Component;
 

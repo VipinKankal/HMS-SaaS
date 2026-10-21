@@ -1,4 +1,4 @@
-package com.hms.radiology;
+package com.hms.modules.radiology;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,16 +17,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.radiology.dto.request.RadiologyProcedureRequest;
-import com.hms.radiology.dto.response.RadiologyProcedureResponse;
-import com.hms.radiology.entity.RadiologyProcedure;
-import com.hms.radiology.entity.RadiologyProcedureCategory;
-import com.hms.radiology.repository.RadiologyProcedureCategoryRepository;
-import com.hms.radiology.repository.RadiologyProcedureRepository;
-import com.hms.radiology.service.RadiologyProcedureService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.radiology.dto.request.RadiologyProcedureRequest;
+import com.hms.modules.radiology.dto.response.RadiologyProcedureResponse;
+import com.hms.modules.radiology.entity.RadiologyProcedure;
+import com.hms.modules.radiology.entity.RadiologyProcedureCategory;
+import com.hms.modules.radiology.repository.RadiologyProcedureCategoryRepository;
+import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
+import com.hms.modules.radiology.service.RadiologyProcedureService;
 @ExtendWith(MockitoExtension.class)
 class RadiologyProcedureServiceTest {
 

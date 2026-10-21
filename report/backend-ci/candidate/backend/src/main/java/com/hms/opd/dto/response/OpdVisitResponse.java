@@ -1,4 +1,4 @@
-package com.hms.opd.dto.response;
+package com.hms.modules.opd.dto.response;
 
 import java.time.Instant;
 import java.util.UUID;

@@ -1,4 +1,4 @@
-package com.hms.notification;
+package com.hms.modules.notification;
 
 import org.junit.jupiter.api.Test;
 
@@ -6,9 +6,9 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.hms.notification.dto.request.NotificationPayload;
-import com.hms.notification.entity.NotificationTemplate;
-import com.hms.notification.service.NotificationTemplateRenderer;
+import com.hms.modules.notification.dto.request.NotificationPayload;
+import com.hms.modules.notification.entity.NotificationTemplate;
+import com.hms.modules.notification.service.NotificationTemplateRenderer;
 class NotificationTemplateRendererTest {
 
     private final NotificationTemplateRenderer renderer = new NotificationTemplateRenderer();

@@ -1,4 +1,4 @@
-package com.hms.radiology;
+package com.hms.modules.radiology;
 
 import jakarta.validation.constraints.NotNull;
 

@@ -1,4 +1,4 @@
-package com.hms.laboratory.service;
+package com.hms.modules.laboratory.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,22 +8,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.laboratory.dto.request.LabResultRequest;
-import com.hms.laboratory.dto.request.LabResultValueRequest;
-import com.hms.laboratory.dto.response.LabResultResponse;
-import com.hms.laboratory.entity.LabOrder;
-import com.hms.laboratory.entity.LabOrderItem;
-import com.hms.laboratory.entity.LabResult;
-import com.hms.laboratory.entity.LabResultValue;
-import com.hms.laboratory.LabResultTransitionPolicy;
-import com.hms.laboratory.mapper.LabResultMapper;
-import com.hms.laboratory.repository.LabOrderItemRepository;
-import com.hms.laboratory.repository.LabResultRepository;
-import com.hms.laboratory.repository.LabResultValueRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.laboratory.dto.request.LabResultRequest;
+import com.hms.modules.laboratory.dto.request.LabResultValueRequest;
+import com.hms.modules.laboratory.dto.response.LabResultResponse;
+import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.entity.LabOrderItem;
+import com.hms.modules.laboratory.entity.LabResult;
+import com.hms.modules.laboratory.entity.LabResultValue;
+import com.hms.modules.laboratory.LabResultTransitionPolicy;
+import com.hms.modules.laboratory.mapper.LabResultMapper;
+import com.hms.modules.laboratory.repository.LabOrderItemRepository;
+import com.hms.modules.laboratory.repository.LabResultRepository;
+import com.hms.modules.laboratory.repository.LabResultValueRepository;
 @Service
 public class LabResultService {
 
@@ -84,7 +84,7 @@ public class LabResultService {
 
     @Transactional(readOnly = true)
     public List<LabResultResponse> listByOrder(UUID labOrderId) {
-        com.hms.laboratory.entity.LabOrder order = orderService.requireOrder(labOrderId);
+        com.hms.modules.laboratory.entity.LabOrder order = orderService.requireOrder(labOrderId);
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
         List<LabOrderItem> items = itemRepository.findByLabOrderId(labOrderId);
         List<UUID> itemIds = items.stream().map(value -> value.getId()).toList();

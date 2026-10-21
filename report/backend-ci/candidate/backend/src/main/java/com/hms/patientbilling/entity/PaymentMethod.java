@@ -1,4 +1,4 @@
-package com.hms.patientbilling.entity;
+package com.hms.modules.patientbilling.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

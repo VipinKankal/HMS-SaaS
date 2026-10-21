@@ -1,7 +1,7 @@
-package com.hms.radiology.mapper;
+package com.hms.modules.radiology.mapper;
 
-import com.hms.radiology.dto.response.RadiologyStudyResponse;
-import com.hms.radiology.entity.RadiologyStudy;
+import com.hms.modules.radiology.dto.response.RadiologyStudyResponse;
+import com.hms.modules.radiology.entity.RadiologyStudy;
 public final class RadiologyStudyMapper {
 
     private RadiologyStudyMapper() { }

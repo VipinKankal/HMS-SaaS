@@ -1,4 +1,4 @@
-package com.hms.saasbilling.repository;
+package com.hms.modules.saasbilling.repository;
 
 
 import jakarta.persistence.LockModeType;
@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.saasbilling.entity.SaasPayment;
+import com.hms.modules.saasbilling.entity.SaasPayment;
 public interface SaasPaymentRepository extends JpaRepository<SaasPayment, UUID> {
 
     List<SaasPayment> findBySaasInvoiceId(UUID saasInvoiceId);

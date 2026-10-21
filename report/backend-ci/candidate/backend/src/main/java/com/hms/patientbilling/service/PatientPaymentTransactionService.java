@@ -1,4 +1,4 @@
-package com.hms.patientbilling.service;
+package com.hms.modules.patientbilling.service;
 
 
 import org.springframework.stereotype.Service;
@@ -8,19 +8,19 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.patientbilling.dto.request.PatientPaymentTransactionRequest;
-import com.hms.patientbilling.dto.response.PatientPaymentTransactionResponse;
-import com.hms.patientbilling.entity.PatientBill;
-import com.hms.patientbilling.entity.PatientPayment;
-import com.hms.patientbilling.entity.PatientPaymentTransaction;
-import com.hms.patientbilling.mapper.PatientPaymentTransactionMapper;
-import com.hms.patientbilling.repository.PatientBillRepository;
-import com.hms.patientbilling.repository.PatientPaymentRepository;
-import com.hms.patientbilling.repository.PatientPaymentTransactionRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.patientbilling.dto.request.PatientPaymentTransactionRequest;
+import com.hms.modules.patientbilling.dto.response.PatientPaymentTransactionResponse;
+import com.hms.modules.patientbilling.entity.PatientBill;
+import com.hms.modules.patientbilling.entity.PatientPayment;
+import com.hms.modules.patientbilling.entity.PatientPaymentTransaction;
+import com.hms.modules.patientbilling.mapper.PatientPaymentTransactionMapper;
+import com.hms.modules.patientbilling.repository.PatientBillRepository;
+import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
+import com.hms.modules.patientbilling.repository.PatientPaymentTransactionRepository;
 @Service
 public class PatientPaymentTransactionService {
 

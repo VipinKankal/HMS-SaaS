@@ -1,4 +1,4 @@
-package com.hms.patientbilling.controller;
+package com.hms.modules.patientbilling.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -19,9 +19,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.patientbilling.dto.request.RefundMethodRequest;
-import com.hms.patientbilling.dto.response.RefundMethodResponse;
-import com.hms.patientbilling.service.RefundMethodService;
+import com.hms.modules.patientbilling.dto.request.RefundMethodRequest;
+import com.hms.modules.patientbilling.dto.response.RefundMethodResponse;
+import com.hms.modules.patientbilling.service.RefundMethodService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/refund-methods")

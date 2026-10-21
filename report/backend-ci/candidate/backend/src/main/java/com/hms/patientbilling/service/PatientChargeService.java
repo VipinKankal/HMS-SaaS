@@ -1,4 +1,4 @@
-package com.hms.patientbilling.service;
+package com.hms.modules.patientbilling.service;
 
 
 import org.springframework.data.domain.Page;
@@ -13,18 +13,18 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.master.entity.ServiceMaster;
-import com.hms.master.repository.ServiceMasterRepository;
-import com.hms.patientbilling.dto.request.PatientChargeRequest;
-import com.hms.patientbilling.dto.response.PatientChargeResponse;
-import com.hms.patientbilling.entity.PatientCharge;
-import com.hms.patientbilling.mapper.PatientChargeMapper;
-import com.hms.patientbilling.PatientChargeRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.master.entity.ServiceMaster;
+import com.hms.modules.master.repository.ServiceMasterRepository;
+import com.hms.modules.patientbilling.dto.request.PatientChargeRequest;
+import com.hms.modules.patientbilling.dto.response.PatientChargeResponse;
+import com.hms.modules.patientbilling.entity.PatientCharge;
+import com.hms.modules.patientbilling.mapper.PatientChargeMapper;
+import com.hms.modules.patientbilling.PatientChargeRepository;
 @Service
 public class PatientChargeService {
 

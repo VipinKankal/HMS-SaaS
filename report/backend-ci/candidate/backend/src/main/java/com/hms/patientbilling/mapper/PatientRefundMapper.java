@@ -1,7 +1,7 @@
-package com.hms.patientbilling.mapper;
+package com.hms.modules.patientbilling.mapper;
 
-import com.hms.patientbilling.dto.response.PatientRefundResponse;
-import com.hms.patientbilling.entity.PatientRefund;
+import com.hms.modules.patientbilling.dto.response.PatientRefundResponse;
+import com.hms.modules.patientbilling.entity.PatientRefund;
 public final class PatientRefundMapper {
 
     private PatientRefundMapper() { }

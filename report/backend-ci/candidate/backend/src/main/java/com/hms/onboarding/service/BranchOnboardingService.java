@@ -1,4 +1,4 @@
-package com.hms.onboarding.service;
+package com.hms.modules.onboarding.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,37 +11,37 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
-import com.hms.branch.entity.Branch;
-import com.hms.branch.entity.BranchSetting;
-import com.hms.branch.repository.BranchRepository;
-import com.hms.branch.repository.BranchSettingRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.entity.BranchSetting;
+import com.hms.modules.branch.repository.BranchRepository;
+import com.hms.modules.branch.repository.BranchSettingRepository;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.invitation.dto.request.HospitalOwnerInvitationRequest;
-import com.hms.invitation.dto.response.HospitalOwnerInvitationResponse;
-import com.hms.invitation.service.HospitalOwnerInvitationService;
-import com.hms.onboarding.dto.request.BranchOnboardingCreateRequest;
-import com.hms.onboarding.dto.response.BranchOnboardingInvitationStatusResponse;
-import com.hms.onboarding.dto.response.BranchOnboardingPaymentResponse;
-import com.hms.onboarding.dto.response.BranchOnboardingResponse;
-import com.hms.onboarding.entity.BranchOnboarding;
-import com.hms.onboarding.repository.BranchOnboardingRepository;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.saasbilling.entity.SaasInvoice;
-import com.hms.saasbilling.entity.SaasPayment;
-import com.hms.saasbilling.entity.SaasPaymentTransaction;
-import com.hms.saasbilling.repository.SaasInvoiceRepository;
-import com.hms.saasbilling.repository.SaasPaymentRepository;
-import com.hms.saasbilling.repository.SaasPaymentTransactionRepository;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.PlanRepository;
-import com.hms.subscription.repository.SubscriptionRepository;
-import com.hms.user.service.UserService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.invitation.dto.request.HospitalOwnerInvitationRequest;
+import com.hms.modules.invitation.dto.response.HospitalOwnerInvitationResponse;
+import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
+import com.hms.modules.onboarding.dto.request.BranchOnboardingCreateRequest;
+import com.hms.modules.onboarding.dto.response.BranchOnboardingInvitationStatusResponse;
+import com.hms.modules.onboarding.dto.response.BranchOnboardingPaymentResponse;
+import com.hms.modules.onboarding.dto.response.BranchOnboardingResponse;
+import com.hms.modules.onboarding.entity.BranchOnboarding;
+import com.hms.modules.onboarding.repository.BranchOnboardingRepository;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.saasbilling.entity.SaasInvoice;
+import com.hms.modules.saasbilling.entity.SaasPayment;
+import com.hms.modules.saasbilling.entity.SaasPaymentTransaction;
+import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
+import com.hms.modules.saasbilling.repository.SaasPaymentRepository;
+import com.hms.modules.saasbilling.repository.SaasPaymentTransactionRepository;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
+import com.hms.modules.user.service.UserService;
 
 /**
  * FLOW-03 hospital owner branch onboarding workflow.
@@ -74,7 +74,7 @@ public class BranchOnboardingService {
     private final SaasPaymentTransactionRepository paymentTransactionRepository;
     private final AuthorizationService authorization;
     private final HospitalOwnerInvitationService invitationService;
-    private final com.hms.invitation.repository.HospitalOwnerInvitationRepository invitationRepository;
+    private final com.hms.modules.invitation.repository.HospitalOwnerInvitationRepository invitationRepository;
     private final AuditService auditService;
 
     public BranchOnboardingService(BranchOnboardingRepository repository,
@@ -88,7 +88,7 @@ public class BranchOnboardingService {
                                    SaasPaymentTransactionRepository paymentTransactionRepository,
                                    AuthorizationService authorization,
                                    HospitalOwnerInvitationService invitationService,
-                                   com.hms.invitation.repository.HospitalOwnerInvitationRepository invitationRepository,
+                                   com.hms.modules.invitation.repository.HospitalOwnerInvitationRepository invitationRepository,
                                    AuditService auditService) {
         this.repository = repository;
         this.branchRepository = branchRepository;
@@ -488,7 +488,7 @@ public class BranchOnboardingService {
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     @org.springframework.transaction.event.TransactionalEventListener(phase =
             org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT)
-    public void onPaymentVerified(com.hms.onboarding.event.PaymentVerifiedEvent event) {
+    public void onPaymentVerified(com.hms.modules.onboarding.event.PaymentVerifiedEvent event) {
         if (event == null || event.invoiceId() == null) {
             return;
         }

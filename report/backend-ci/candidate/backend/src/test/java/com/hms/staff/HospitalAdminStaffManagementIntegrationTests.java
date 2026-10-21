@@ -1,4 +1,4 @@
-package com.hms.staff;
+package com.hms.modules.staff;
 
 import com.hms.testing.PostgresTestDatabase;
 
@@ -166,7 +166,7 @@ class HospitalAdminStaffManagementIntegrationTests {
                 .andExpect(jsonPath("error.code").value("ACCESS_DENIED"));
         postJsonError("/api/v1/staff/onboarding", doctorToken,
                 body("firstName", "Nope", "lastName", "Nope", "email", "nope-" + UUID.randomUUID() + "@example.test",
-                        "roleCode", "DOCTOR"), 403, "ACCESS_DENIED");
+                        "roleCode", "DOCTOR"), 403, "STAFF_ONBOARDING_FORBIDDEN");
     }
 
     @Test void privilegedAndCrossBranchOnboardingIsRejected() throws Exception {
@@ -194,8 +194,9 @@ class HospitalAdminStaffManagementIntegrationTests {
     @Test void crossBranchAndCrossTenantStaffReadsAreDenied() throws Exception {
         Env owned = withOwner(onboardHospital(2));
         String adminToken = provisionAdministrator(owned, owned.branchA());
-        // A staff member in the other branch, onboarded by the organization-wide owner.
-        UUID branchBStaff = onboardStaff(owned.ownerToken(), owned, owned.branchB(), "DOCTOR");
+        // A branch-B administrator provisions the account within their assigned branch.
+        String branchBAdmin = provisionAdministrator(owned, owned.branchB());
+        UUID branchBStaff = onboardStaff(branchBAdmin, owned, owned.branchB(), "DOCTOR");
 
         // The branch-A administrator is denied direct read access to the branch-B account.
         mvc.perform(get("/api/v1/staff/{id}/profile", branchBStaff).header(HttpHeaders.AUTHORIZATION, bearer(adminToken)))
@@ -214,6 +215,10 @@ class HospitalAdminStaffManagementIntegrationTests {
         // A different tenant cannot see this hospital's staff at all.
         Env other = onboardHospital(1);
         String otherAdmin = provisionAdministrator(other, other.branchA());
+        mvc.perform(get("/api/v1/staff/{id}/profile", branchBStaff)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otherAdmin)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("error.code").value("ORGANIZATION_ACCESS_DENIED"));
         JsonNode isolated = okData(getJson("/api/v1/staff/directory", otherAdmin));
         for (JsonNode row : isolated.path("content")) {
             assertThat(row.path("organizationId").asText()).isEqualTo(other.organization().toString());
@@ -227,6 +232,15 @@ class HospitalAdminStaffManagementIntegrationTests {
         Rig rig = fullRig(owned);
         UUID staffId = onboardStaff(rig.adminToken(), owned, owned.branchA(), "RECEPTIONIST");
         String staffToken = loginAfterAccept(staffEmail(staffId));
+
+        patchJsonError("/api/v1/staff/" + staffId + "/access/status", rig.adminToken(),
+                body("status", "SUSPENDED"), 400, "SUSPENSION_REMARK_REQUIRED");
+        Env otherTenant = onboardHospital(1);
+        String otherTenantAdmin = provisionAdministrator(otherTenant, otherTenant.branchA());
+        mvc.perform(patch("/api/v1/staff/{id}/access/status", staffId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otherTenantAdmin))
+                        .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body("status", "SUSPENDED"))))
+                .andExpect(status().isForbidden());
 
         // Suspend the login account; the sessions are revoked and login is refused.
         JsonNode suspended = okData(patchJson("/api/v1/staff/" + staffId + "/access/status", rig.adminToken(),
@@ -247,10 +261,14 @@ class HospitalAdminStaffManagementIntegrationTests {
         String doctorToken = loginAfterAccept(doctorEmail);
         patchJsonError("/api/v1/staff/" + staffId + "/access/status", doctorToken,
                 body("status", "DISABLED"), 403, "ACCESS_DENIED");
+        patchJsonError("/api/v1/staff/" + staffId + "/access/status", doctorToken,
+                body("status", "SUSPENDED"), 403, "ACCESS_DENIED");
 
         // An administrator can never manage an account holding a privileged role.
         String otherAdminToken = provisionAdministrator(owned, owned.branchA());
         UUID otherAdminId = UUID.fromString(okData(getJson("/api/v1/me", otherAdminToken)).path("id").asText());
+        patchJsonError("/api/v1/staff/" + otherAdminId + "/access/status", rig.adminToken(),
+                body("status", "SUSPENDED", "reason", "security boundary test"), 403, "TARGET_PRIVILEGED_ROLE_FORBIDDEN");
         patchJsonError("/api/v1/staff/" + otherAdminId + "/access/status", rig.adminToken(),
                 body("status", "SUSPENDED"), 403, "TARGET_PRIVILEGED_ROLE_FORBIDDEN");
         assertThat(otherAdminToken).isNotBlank();

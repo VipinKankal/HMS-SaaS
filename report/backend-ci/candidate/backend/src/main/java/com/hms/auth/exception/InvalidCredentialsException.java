@@ -1,4 +1,4 @@
-package com.hms.auth.exception;
+package com.hms.modules.auth.exception;
 
 import com.hms.common.exception.UnauthorizedException;
 /** Allows only a bad-password attempt counter to commit while login is rejected. */

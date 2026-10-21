@@ -1,11 +1,11 @@
-package com.hms.laboratory.repository;
+package com.hms.modules.laboratory.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.UUID;
 
-import com.hms.laboratory.entity.SampleType;
+import com.hms.modules.laboratory.entity.SampleType;
 public interface SampleTypeRepository extends JpaRepository<SampleType, UUID> {
 
     Page<SampleType> findByStatus(String status, Pageable pageable);

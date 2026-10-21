@@ -1,11 +1,11 @@
-package com.hms.patientportal.repository;
+package com.hms.modules.patientportal.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.patientportal.entity.PatientPortalCredential;
+import com.hms.modules.patientportal.entity.PatientPortalCredential;
 public interface PatientPortalCredentialRepository extends JpaRepository<PatientPortalCredential, UUID> {
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

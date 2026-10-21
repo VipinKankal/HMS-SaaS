@@ -1,4 +1,4 @@
-package com.hms.laboratory.service;
+package com.hms.modules.laboratory.service;
 
 import org.springframework.data.domain.Pageable;
 import com.hms.common.pagination.PropertyPaths;
@@ -10,20 +10,20 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.laboratory.dto.request.LabSampleRequest;
-import com.hms.laboratory.dto.response.LabSampleResponse;
-import com.hms.laboratory.entity.LabOrder;
-import com.hms.laboratory.entity.LabSample;
-import com.hms.laboratory.mapper.LabSampleMapper;
-import com.hms.laboratory.repository.LabSampleRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.laboratory.dto.request.LabSampleRequest;
+import com.hms.modules.laboratory.dto.response.LabSampleResponse;
+import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.entity.LabSample;
+import com.hms.modules.laboratory.mapper.LabSampleMapper;
+import com.hms.modules.laboratory.repository.LabSampleRepository;
 @Service
 public class LabSampleService {
 

@@ -1,4 +1,4 @@
-package com.hms.patientbilling.service;
+package com.hms.modules.patientbilling.service;
 
 
 import org.springframework.data.domain.Page;
@@ -15,33 +15,33 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.master.entity.ServiceMaster;
-import com.hms.master.repository.ServiceMasterRepository;
-import com.hms.opd.service.NumberingService;
-import com.hms.patientbilling.dto.request.PatientBillCreateRequest;
-import com.hms.patientbilling.dto.response.PatientBillResponse;
-import com.hms.patientbilling.entity.PatientBill;
-import com.hms.patientbilling.entity.PatientBillItem;
-import com.hms.patientbilling.entity.PatientCharge;
-import com.hms.patientbilling.entity.PatientDiscount;
-import com.hms.patientbilling.entity.PatientTaxRecord;
-import com.hms.patientbilling.mapper.PatientBillMapper;
-import com.hms.patientbilling.PatientBillItemMapper;
-import com.hms.patientbilling.PatientBillStatusTransitionPolicy;
-import com.hms.patientbilling.PatientChargeRepository;
-import com.hms.patientbilling.PatientDiscountResponse;
-import com.hms.patientbilling.PatientTaxRecordResponse;
-import com.hms.patientbilling.repository.PatientBillItemRepository;
-import com.hms.patientbilling.repository.PatientBillRepository;
-import com.hms.patientbilling.repository.PatientDiscountRepository;
-import com.hms.patientbilling.repository.PatientTaxRecordRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.master.entity.ServiceMaster;
+import com.hms.modules.master.repository.ServiceMasterRepository;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest;
+import com.hms.modules.patientbilling.dto.response.PatientBillResponse;
+import com.hms.modules.patientbilling.entity.PatientBill;
+import com.hms.modules.patientbilling.entity.PatientBillItem;
+import com.hms.modules.patientbilling.entity.PatientCharge;
+import com.hms.modules.patientbilling.entity.PatientDiscount;
+import com.hms.modules.patientbilling.entity.PatientTaxRecord;
+import com.hms.modules.patientbilling.mapper.PatientBillMapper;
+import com.hms.modules.patientbilling.PatientBillItemMapper;
+import com.hms.modules.patientbilling.PatientBillStatusTransitionPolicy;
+import com.hms.modules.patientbilling.PatientChargeRepository;
+import com.hms.modules.patientbilling.PatientDiscountResponse;
+import com.hms.modules.patientbilling.PatientTaxRecordResponse;
+import com.hms.modules.patientbilling.repository.PatientBillItemRepository;
+import com.hms.modules.patientbilling.repository.PatientBillRepository;
+import com.hms.modules.patientbilling.repository.PatientDiscountRepository;
+import com.hms.modules.patientbilling.repository.PatientTaxRecordRepository;
 @Service
 public class PatientBillService {
 

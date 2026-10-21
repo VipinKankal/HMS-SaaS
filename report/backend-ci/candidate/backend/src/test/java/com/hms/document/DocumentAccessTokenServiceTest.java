@@ -1,4 +1,4 @@
-package com.hms.document;
+package com.hms.modules.document;
 
 import org.junit.jupiter.api.Test;
 
@@ -8,8 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.document.config.DocumentProperties;
-import com.hms.document.service.DocumentAccessTokenService;
+import com.hms.modules.document.config.DocumentProperties;
+import com.hms.modules.document.service.DocumentAccessTokenService;
 class DocumentAccessTokenServiceTest {
 
     private DocumentAccessTokenService service(long ttlSeconds) {

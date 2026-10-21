@@ -1,2 +1,2 @@
 /** Clinical module placeholder. */
-package com.hms.clinical;
+package com.hms.modules.clinical;

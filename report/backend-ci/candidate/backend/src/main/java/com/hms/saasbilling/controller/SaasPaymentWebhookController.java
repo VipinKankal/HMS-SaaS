@@ -1,4 +1,4 @@
-package com.hms.saasbilling.controller;
+package com.hms.modules.saasbilling.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -9,21 +9,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.saasbilling.dto.request.SaasPaymentWebhookRequest;
-import com.hms.saasbilling.dto.response.SaasPaymentResponse;
-import com.hms.saasbilling.service.SaasPaymentService;
+import com.hms.modules.saasbilling.dto.request.SaasPaymentWebhookRequest;
+import com.hms.modules.saasbilling.dto.response.SaasPaymentResponse;
+import com.hms.modules.saasbilling.service.SaasPaymentService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "SaaS Billing")
 @RestController
 @RequestMapping("/api/v1/webhooks/payments/saas")
 public class SaasPaymentWebhookController {
 
     private final SaasPaymentService service;
-    private final com.hms.patientbilling.security.PaymentWebhookSignatureVerifier signatures;
+    private final com.hms.modules.patientbilling.security.PaymentWebhookSignatureVerifier signatures;
     private final com.fasterxml.jackson.databind.ObjectMapper mapper;
     private final jakarta.validation.Validator validator;
 
     public SaasPaymentWebhookController(SaasPaymentService service,
-                                        com.hms.patientbilling.security.PaymentWebhookSignatureVerifier signatures,
+                                        com.hms.modules.patientbilling.security.PaymentWebhookSignatureVerifier signatures,
                                         com.fasterxml.jackson.databind.ObjectMapper mapper,
                                         jakarta.validation.Validator validator) {
         this.service = service;

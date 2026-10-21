@@ -1,4 +1,4 @@
-package com.hms.organization.controller;
+package com.hms.modules.organization.controller;
 
 
 import jakarta.validation.Valid;
@@ -21,12 +21,12 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.organization.dto.request.OrganizationRequest;
-import com.hms.organization.dto.request.OrganizationStatusRequest;
-import com.hms.organization.dto.request.OrganizationPermanentDeleteRequest;
-import com.hms.organization.dto.response.OrganizationResponse;
-import com.hms.organization.service.OrganizationService;
-import com.hms.organization.service.HospitalPermanentDeletionService;
+import com.hms.modules.organization.dto.request.OrganizationRequest;
+import com.hms.modules.organization.dto.request.OrganizationStatusRequest;
+import com.hms.modules.organization.dto.request.OrganizationPermanentDeleteRequest;
+import com.hms.modules.organization.dto.response.OrganizationResponse;
+import com.hms.modules.organization.service.OrganizationService;
+import com.hms.modules.organization.service.HospitalPermanentDeletionService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Organizations")
 @RestController
 @RequestMapping("/api/v1/organizations")

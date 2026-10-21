@@ -1,4 +1,4 @@
-package com.hms.branch.entity;
+package com.hms.modules.branch.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import com.hms.common.persistence.ApplicationAssignedUuidAuditEntity;
-import com.hms.organization.entity.Organization;
+import com.hms.modules.organization.entity.Organization;
 @Entity
 @Table(name = "branches", uniqueConstraints = @UniqueConstraint(
         name = "uq_branches_organization_code", columnNames = {"organization_id", "code"}))

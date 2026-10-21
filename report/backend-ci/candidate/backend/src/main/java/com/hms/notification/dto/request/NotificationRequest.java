@@ -1,4 +1,4 @@
-package com.hms.notification.dto.request;
+package com.hms.modules.notification.dto.request;
 
 import jakarta.validation.constraints.Size;
 

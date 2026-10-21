@@ -1,9 +1,9 @@
-package com.hms.receptionist.controller;
+package com.hms.roles.receptionist;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.receptionist.dto.response.ReceptionistDashboardResponse;
-import com.hms.receptionist.service.ReceptionistDashboardService;
+import com.hms.roles.receptionist.ReceptionistDashboardResponse;
+import com.hms.roles.receptionist.ReceptionistDashboardService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;

@@ -1,4 +1,4 @@
-package com.hms.user.controller;
+package com.hms.modules.user.controller;
 
 
 
@@ -20,15 +20,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-import com.hms.user.dto.request.ResetPasswordRequest;
+import com.hms.modules.user.dto.request.ResetPasswordRequest;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.user.dto.request.UserCreateRequest;
-import com.hms.user.dto.request.UserStatusRequest;
-import com.hms.user.dto.request.UserUpdateRequest;
-import com.hms.user.dto.response.UserResponse;
-import com.hms.user.service.UserAdminService;
+import com.hms.modules.user.dto.request.UserCreateRequest;
+import com.hms.modules.user.dto.request.UserStatusRequest;
+import com.hms.modules.user.dto.request.UserUpdateRequest;
+import com.hms.modules.user.dto.response.UserResponse;
+import com.hms.modules.user.service.UserAdminService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Users")
 @RestController
 @RequestMapping("/api/v1/users")

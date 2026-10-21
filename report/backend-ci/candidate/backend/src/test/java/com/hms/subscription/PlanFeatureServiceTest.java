@@ -1,4 +1,4 @@
-package com.hms.subscription;
+package com.hms.modules.subscription;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,18 +18,18 @@ import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.subscription.dto.response.PlanFeatureResponse;
-import com.hms.subscription.entity.Feature;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.entity.PlanFeature;
-import com.hms.subscription.entity.PlanFeatureEntry;
-import com.hms.subscription.repository.FeatureRepository;
-import com.hms.subscription.repository.PlanFeatureRepository;
-import com.hms.subscription.repository.PlanRepository;
-import com.hms.subscription.service.PlanFeatureService;
+import com.hms.modules.subscription.dto.response.PlanFeatureResponse;
+import com.hms.modules.subscription.entity.Feature;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.entity.PlanFeature;
+import com.hms.modules.subscription.entity.PlanFeatureEntry;
+import com.hms.modules.subscription.repository.FeatureRepository;
+import com.hms.modules.subscription.repository.PlanFeatureRepository;
+import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.modules.subscription.service.PlanFeatureService;
 @ExtendWith(MockitoExtension.class)
 class PlanFeatureServiceTest {
-    @Mock private com.hms.common.security.PlatformAccessService access;
+    @Mock private com.hms.security.PlatformAccessService access;
 
     @Mock
     private PlanRepository planRepository;

@@ -1,4 +1,4 @@
-package com.hms.radiology.controller;
+package com.hms.modules.radiology.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -19,9 +19,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.radiology.dto.request.RadiologyProcedureRequest;
-import com.hms.radiology.dto.response.RadiologyProcedureResponse;
-import com.hms.radiology.service.RadiologyProcedureService;
+import com.hms.modules.radiology.dto.request.RadiologyProcedureRequest;
+import com.hms.modules.radiology.dto.response.RadiologyProcedureResponse;
+import com.hms.modules.radiology.service.RadiologyProcedureService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Radiology")
 @RestController
 @RequestMapping("/api/v1/radiology/procedures")

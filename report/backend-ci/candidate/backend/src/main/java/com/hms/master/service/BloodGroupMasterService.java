@@ -1,4 +1,4 @@
-package com.hms.master.service;
+package com.hms.modules.master.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -12,11 +12,11 @@ import java.util.UUID;
 
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
-import com.hms.master.dto.request.BloodGroupMasterRequest;
-import com.hms.master.dto.response.BloodGroupMasterResponse;
-import com.hms.master.entity.BloodGroupMaster;
-import com.hms.master.mapper.BloodGroupMasterMapper;
-import com.hms.master.repository.BloodGroupMasterRepository;
+import com.hms.modules.master.dto.request.BloodGroupMasterRequest;
+import com.hms.modules.master.dto.response.BloodGroupMasterResponse;
+import com.hms.modules.master.entity.BloodGroupMaster;
+import com.hms.modules.master.mapper.BloodGroupMasterMapper;
+import com.hms.modules.master.repository.BloodGroupMasterRepository;
 @Service
 public class BloodGroupMasterService {
 
@@ -25,9 +25,9 @@ public class BloodGroupMasterService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final BloodGroupMasterRepository repository;
-    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.security.AuthorizationService authorization;
 
-    public BloodGroupMasterService(BloodGroupMasterRepository repository, com.hms.common.security.AuthorizationService authorization) {
+    public BloodGroupMasterService(BloodGroupMasterRepository repository, com.hms.security.AuthorizationService authorization) {
         this.repository = repository;
         this.authorization = authorization;
     }

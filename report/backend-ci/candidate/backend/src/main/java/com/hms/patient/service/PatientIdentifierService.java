@@ -1,4 +1,4 @@
-package com.hms.patient.service;
+package com.hms.modules.patient.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,18 +10,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.patient.dto.request.PatientIdentifierRequest;
-import com.hms.patient.dto.response.PatientIdentifierResponse;
-import com.hms.patient.entity.Patient;
-import com.hms.patient.entity.PatientIdentifier;
-import com.hms.patient.mapper.PatientIdentifierMapper;
-import com.hms.patient.repository.PatientIdentifierRepository;
-import com.hms.patient.repository.PatientRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.patient.dto.request.PatientIdentifierRequest;
+import com.hms.modules.patient.dto.response.PatientIdentifierResponse;
+import com.hms.modules.patient.entity.Patient;
+import com.hms.modules.patient.entity.PatientIdentifier;
+import com.hms.modules.patient.mapper.PatientIdentifierMapper;
+import com.hms.modules.patient.repository.PatientIdentifierRepository;
+import com.hms.modules.patient.repository.PatientRepository;
 @Service
 public class PatientIdentifierService {
 

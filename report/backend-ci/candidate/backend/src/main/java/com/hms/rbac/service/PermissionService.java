@@ -1,4 +1,4 @@
-package com.hms.rbac.service;
+package com.hms.security.rbac.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,10 +12,10 @@ import java.util.UUID;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.rbac.entity.Permission;
-import com.hms.rbac.mapper.PermissionMapper;
-import com.hms.rbac.PermissionResponse;
-import com.hms.rbac.repository.PermissionRepository;
+import com.hms.security.rbac.entity.Permission;
+import com.hms.security.rbac.mapper.PermissionMapper;
+import com.hms.security.rbac.PermissionResponse;
+import com.hms.security.rbac.repository.PermissionRepository;
 /**
  * Read-only permission catalog.
  */

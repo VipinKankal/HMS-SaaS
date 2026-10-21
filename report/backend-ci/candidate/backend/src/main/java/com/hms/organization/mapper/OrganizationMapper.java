@@ -1,9 +1,9 @@
-package com.hms.organization.mapper;
+package com.hms.modules.organization.mapper;
 
-import com.hms.company.entity.Company;
-import com.hms.organization.dto.request.OrganizationRequest;
-import com.hms.organization.dto.response.OrganizationResponse;
-import com.hms.organization.entity.Organization;
+import com.hms.modules.company.entity.Company;
+import com.hms.modules.organization.dto.request.OrganizationRequest;
+import com.hms.modules.organization.dto.response.OrganizationResponse;
+import com.hms.modules.organization.entity.Organization;
 public final class OrganizationMapper {
 
     private OrganizationMapper() { }

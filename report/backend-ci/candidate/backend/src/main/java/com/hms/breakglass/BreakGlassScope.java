@@ -1,4 +1,4 @@
-package com.hms.breakglass;
+package com.hms.modules.breakglass;
 
 /**
  * The read-only capability a break-glass grant unlocks. New scopes are added explicitly;

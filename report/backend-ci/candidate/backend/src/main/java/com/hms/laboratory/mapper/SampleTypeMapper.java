@@ -1,8 +1,8 @@
-package com.hms.laboratory.mapper;
+package com.hms.modules.laboratory.mapper;
 
-import com.hms.laboratory.dto.request.SampleTypeRequest;
-import com.hms.laboratory.dto.response.SampleTypeResponse;
-import com.hms.laboratory.entity.SampleType;
+import com.hms.modules.laboratory.dto.request.SampleTypeRequest;
+import com.hms.modules.laboratory.dto.response.SampleTypeResponse;
+import com.hms.modules.laboratory.entity.SampleType;
 public final class SampleTypeMapper {
 
     private SampleTypeMapper() { }

@@ -1,4 +1,4 @@
-package com.hms.common.config;
+package com.hms.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;

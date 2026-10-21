@@ -1,4 +1,4 @@
-package com.hms.company;
+package com.hms.modules.company;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,19 +19,19 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.company.dto.request.CompanyRequest;
-import com.hms.company.dto.request.CompanyStatusRequest;
-import com.hms.company.dto.response.CompanyResponse;
-import com.hms.company.entity.Company;
-import com.hms.company.repository.CompanyRepository;
-import com.hms.company.service.CompanyService;
+import com.hms.modules.company.dto.request.CompanyRequest;
+import com.hms.modules.company.dto.request.CompanyStatusRequest;
+import com.hms.modules.company.dto.response.CompanyResponse;
+import com.hms.modules.company.entity.Company;
+import com.hms.modules.company.repository.CompanyRepository;
+import com.hms.modules.company.service.CompanyService;
 @ExtendWith(MockitoExtension.class)
 class CompanyServiceTest {
-    @Mock private com.hms.common.security.PlatformAccessService access;
+    @Mock private com.hms.security.PlatformAccessService access;
 
     @Mock
     private CompanyRepository repository;

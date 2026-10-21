@@ -1,4 +1,4 @@
-package com.hms.patient.service;
+package com.hms.modules.patient.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,19 +10,19 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.patient.dto.request.PatientConsentRequest;
-import com.hms.patient.dto.response.PatientConsentResponse;
-import com.hms.patient.entity.Patient;
-import com.hms.patient.entity.PatientConsent;
-import com.hms.patient.mapper.PatientConsentMapper;
-import com.hms.patient.repository.PatientConsentRepository;
-import com.hms.patient.repository.PatientRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.patient.dto.request.PatientConsentRequest;
+import com.hms.modules.patient.dto.response.PatientConsentResponse;
+import com.hms.modules.patient.entity.Patient;
+import com.hms.modules.patient.entity.PatientConsent;
+import com.hms.modules.patient.mapper.PatientConsentMapper;
+import com.hms.modules.patient.repository.PatientConsentRepository;
+import com.hms.modules.patient.repository.PatientRepository;
 @Service
 public class PatientConsentService {
 

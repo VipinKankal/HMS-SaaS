@@ -1,4 +1,4 @@
-package com.hms.breakglass;
+package com.hms.modules.breakglass;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,15 +19,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
-import com.hms.breakglass.dto.request.BreakGlassRequest;
-import com.hms.breakglass.dto.response.BreakGlassGrantResponse;
-import com.hms.breakglass.entity.BreakGlassGrant;
-import com.hms.breakglass.repository.BreakGlassGrantRepository;
-import com.hms.breakglass.service.BreakGlassService;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.breakglass.dto.request.BreakGlassRequest;
+import com.hms.modules.breakglass.dto.response.BreakGlassGrantResponse;
+import com.hms.modules.breakglass.entity.BreakGlassGrant;
+import com.hms.modules.breakglass.repository.BreakGlassGrantRepository;
+import com.hms.modules.breakglass.service.BreakGlassService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.security.AuthorizationService;
+import com.hms.security.AuthorizationService;
 @ExtendWith(MockitoExtension.class)
 class BreakGlassServiceTest {
 

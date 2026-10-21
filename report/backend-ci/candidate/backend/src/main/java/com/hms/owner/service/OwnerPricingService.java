@@ -1,29 +1,29 @@
-package com.hms.owner.service;
+package com.hms.modules.pricing;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.doctor.entity.DoctorFee;
-import com.hms.doctor.entity.DoctorProfile;
-import com.hms.doctor.repository.DoctorFeeRepository;
-import com.hms.doctor.repository.DoctorProfileRepository;
-import com.hms.laboratory.entity.LabTestMaster;
-import com.hms.laboratory.repository.LabTestMasterRepository;
-import com.hms.owner.dto.request.ServicePriceVersionCreateRequest;
-import com.hms.owner.dto.response.PricingCatalogResponse;
-import com.hms.owner.dto.response.ServicePriceVersionResponse;
-import com.hms.pricing.entity.ServicePriceVersion;
-import com.hms.pricing.repository.ServicePriceVersionRepository;
-import com.hms.branch.entity.Branch;
-import com.hms.branch.repository.BranchRepository;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.radiology.entity.RadiologyProcedure;
-import com.hms.radiology.repository.RadiologyProcedureRepository;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserRepository;
-import com.hms.staff.repository.StaffInvitationRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.doctor.entity.DoctorFee;
+import com.hms.modules.doctor.entity.DoctorProfile;
+import com.hms.modules.doctor.repository.DoctorFeeRepository;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.laboratory.entity.LabTestMaster;
+import com.hms.modules.laboratory.repository.LabTestMasterRepository;
+import com.hms.modules.pricing.dto.request.ServicePriceVersionCreateRequest;
+import com.hms.modules.pricing.dto.response.PricingCatalogResponse;
+import com.hms.modules.pricing.dto.response.ServicePriceVersionResponse;
+import com.hms.modules.pricing.ServicePriceVersion;
+import com.hms.modules.pricing.ServicePriceVersionRepository;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.repository.BranchRepository;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.radiology.entity.RadiologyProcedure;
+import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.staff.repository.StaffInvitationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,7 +64,7 @@ public class OwnerPricingService {
     private final StaffInvitationRepository staffInvitationRepository;
     private final BranchRepository branchRepository;
     private final OrganizationRepository organizationRepository;
-    private final com.hms.appointment.repository.AppointmentTypeRepository appointmentTypeRepository;
+    private final com.hms.modules.appointment.repository.AppointmentTypeRepository appointmentTypeRepository;
     private final OwnerPricingImpactService impactService;
 
     public OwnerPricingService(AuthorizationService authorization,
@@ -78,7 +78,7 @@ public class OwnerPricingService {
                                StaffInvitationRepository staffInvitationRepository,
                                BranchRepository branchRepository,
                                OrganizationRepository organizationRepository,
-                               com.hms.appointment.repository.AppointmentTypeRepository appointmentTypeRepository,
+                               com.hms.modules.appointment.repository.AppointmentTypeRepository appointmentTypeRepository,
                                OwnerPricingImpactService impactService) {
         this.authorization = authorization;
         this.auditService = auditService;
@@ -374,7 +374,7 @@ branchRepository.findById(id).map(branch -> branch.getName()).orElse(null));
     // ------------------------------------------------------------------- Impact
 
     @Transactional
-    public com.hms.owner.dto.response.PricingImpactResponse impact(UUID versionId, Instant from, Instant to) {
+    public com.hms.modules.pricing.dto.response.PricingImpactResponse impact(UUID versionId, Instant from, Instant to) {
         UUID organizationId = requireOwnerAndOrg();
         activateDueVersions(organizationId);
         return impactService.computeImpact(organizationId, versionId, from, to);

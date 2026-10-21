@@ -1,4 +1,4 @@
-package com.hms.dicom;
+package com.hms.modules.dicom;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,15 +21,15 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.hms.common.exception.ExternalServiceException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.dicom.config.PacsClientConfiguration;
-import com.hms.dicom.config.PacsProperties;
-import com.hms.dicom.dto.response.PacsHealth;
-import com.hms.dicom.dto.response.PacsInstanceMetadata;
-import com.hms.dicom.dto.response.PacsSeriesMetadata;
-import com.hms.dicom.dto.response.PacsStudyMetadata;
-import com.hms.dicom.dto.response.PacsStudyReference;
-import com.hms.dicom.entity.PacsStudyRegistration;
-import com.hms.dicom.service.HttpPacsClient;
+import com.hms.modules.dicom.config.PacsClientConfiguration;
+import com.hms.modules.dicom.config.PacsProperties;
+import com.hms.modules.dicom.dto.response.PacsHealth;
+import com.hms.modules.dicom.dto.response.PacsInstanceMetadata;
+import com.hms.modules.dicom.dto.response.PacsSeriesMetadata;
+import com.hms.modules.dicom.dto.response.PacsStudyMetadata;
+import com.hms.modules.dicom.dto.response.PacsStudyReference;
+import com.hms.modules.dicom.entity.PacsStudyRegistration;
+import com.hms.modules.dicom.service.HttpPacsClient;
 class HttpPacsClientTest {
 
     private PacsProperties properties;

@@ -1,4 +1,4 @@
-package com.hms.pricing.repository;
+package com.hms.modules.pricing;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.pricing.entity.ServicePriceVersion;
+import com.hms.modules.pricing.ServicePriceVersion;
 
 public interface ServicePriceVersionRepository extends JpaRepository<ServicePriceVersion, UUID> {
 

@@ -1,4 +1,4 @@
-package com.hms.dicom.dto.request;
+package com.hms.modules.dicom.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 

@@ -1,8 +1,8 @@
-package com.hms.clinical.mapper;
+package com.hms.modules.clinical.mapper;
 
-import com.hms.clinical.dto.request.ClinicalNoteRequest;
-import com.hms.clinical.dto.response.ClinicalNoteResponse;
-import com.hms.clinical.entity.ClinicalNote;
+import com.hms.modules.clinical.dto.request.ClinicalNoteRequest;
+import com.hms.modules.clinical.dto.response.ClinicalNoteResponse;
+import com.hms.modules.clinical.entity.ClinicalNote;
 public final class ClinicalNoteMapper {
 
     private ClinicalNoteMapper() { }

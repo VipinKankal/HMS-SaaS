@@ -1,12 +1,12 @@
-package com.hms.clinical.mapper;
+package com.hms.modules.clinical.mapper;
 
 import java.util.Collections;
 import java.util.stream.Collectors;
 
-import com.hms.clinical.dto.request.PrescriptionRequest;
-import com.hms.clinical.dto.response.PrescriptionResponse;
-import com.hms.clinical.entity.Prescription;
-import com.hms.clinical.entity.PrescriptionItem;
+import com.hms.modules.clinical.dto.request.PrescriptionRequest;
+import com.hms.modules.clinical.dto.response.PrescriptionResponse;
+import com.hms.modules.clinical.entity.Prescription;
+import com.hms.modules.clinical.entity.PrescriptionItem;
 public final class PrescriptionMapper {
 
     private PrescriptionMapper() { }

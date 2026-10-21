@@ -1,2 +1,2 @@
 /** Subscription module placeholder. */
-package com.hms.subscription;
+package com.hms.modules.subscription;

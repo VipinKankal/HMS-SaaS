@@ -1,4 +1,4 @@
-package com.hms.patient.entity;
+package com.hms.modules.patient.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -48,6 +48,19 @@ public class Patient {
 
     @Column(name = "occupation", nullable = true, columnDefinition = "VARCHAR(150)")
     private String occupation;
+
+    @Column(name = "branch_id") private UUID branchId;
+    @Column(name = "registered_by") private UUID registeredBy;
+    @Column(name = "estimated_age_years") private Integer estimatedAgeYears;
+    @Column(name = "address_line") private String addressLine;
+    @Column(name = "city") private String city;
+    @Column(name = "state") private String state;
+    @Column(name = "pin_code") private String pinCode;
+    @Column(name = "emergency_contact_name") private String emergencyContactName;
+    @Column(name = "emergency_contact_number") private String emergencyContactNumber;
+    @Column(name = "emergency_contact_relationship") private String emergencyContactRelationship;
+    @Column(name = "guardian_name") private String guardianName;
+    @Column(name = "registration_path") private String registrationPath;
 
     @Column(name = "status", nullable = false, columnDefinition = "VARCHAR(30)")
     private String status;
@@ -108,6 +121,18 @@ public class Patient {
 
     public String getOccupation() { return occupation; }
     public void setOccupation(String occupation) { this.occupation = occupation; }
+    public UUID getBranchId() { return branchId; } public void setBranchId(UUID v) { branchId=v; }
+    public UUID getRegisteredBy() { return registeredBy; } public void setRegisteredBy(UUID v) { registeredBy=v; }
+    public Integer getEstimatedAgeYears() { return estimatedAgeYears; } public void setEstimatedAgeYears(Integer v) { estimatedAgeYears=v; }
+    public String getAddressLine() { return addressLine; } public void setAddressLine(String v) { addressLine=v; }
+    public String getCity() { return city; } public void setCity(String v) { city=v; }
+    public String getState() { return state; } public void setState(String v) { state=v; }
+    public String getPinCode() { return pinCode; } public void setPinCode(String v) { pinCode=v; }
+    public String getEmergencyContactName() { return emergencyContactName; } public void setEmergencyContactName(String v) { emergencyContactName=v; }
+    public String getEmergencyContactNumber() { return emergencyContactNumber; } public void setEmergencyContactNumber(String v) { emergencyContactNumber=v; }
+    public String getEmergencyContactRelationship() { return emergencyContactRelationship; } public void setEmergencyContactRelationship(String v) { emergencyContactRelationship=v; }
+    public String getGuardianName() { return guardianName; } public void setGuardianName(String v) { guardianName=v; }
+    public String getRegistrationPath() { return registrationPath; } public void setRegistrationPath(String v) { registrationPath=v; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

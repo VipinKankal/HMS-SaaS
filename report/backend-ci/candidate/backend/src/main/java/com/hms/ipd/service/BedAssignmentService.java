@@ -1,4 +1,4 @@
-package com.hms.ipd.service;
+package com.hms.modules.ipd.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,21 +8,21 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.dto.request.BedAssignmentRequest;
-import com.hms.ipd.dto.request.BedReleaseRequest;
-import com.hms.ipd.dto.response.BedAssignmentResponse;
-import com.hms.ipd.entity.Admission;
-import com.hms.ipd.entity.Bed;
-import com.hms.ipd.entity.BedAssignment;
-import com.hms.ipd.mapper.BedAssignmentMapper;
-import com.hms.ipd.repository.AdmissionRepository;
-import com.hms.ipd.repository.BedAssignmentRepository;
-import com.hms.ipd.repository.BedRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
+import com.hms.modules.ipd.dto.request.BedReleaseRequest;
+import com.hms.modules.ipd.dto.response.BedAssignmentResponse;
+import com.hms.modules.ipd.entity.Admission;
+import com.hms.modules.ipd.entity.Bed;
+import com.hms.modules.ipd.entity.BedAssignment;
+import com.hms.modules.ipd.mapper.BedAssignmentMapper;
+import com.hms.modules.ipd.repository.AdmissionRepository;
+import com.hms.modules.ipd.repository.BedAssignmentRepository;
+import com.hms.modules.ipd.repository.BedRepository;
 @Service
 public class BedAssignmentService {
 

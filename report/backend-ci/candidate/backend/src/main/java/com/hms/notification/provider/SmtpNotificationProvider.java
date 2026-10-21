@@ -1,4 +1,4 @@
-package com.hms.notification.provider;
+package com.hms.modules.notification.provider;
 
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -17,7 +17,7 @@ import java.util.Properties;
 import java.util.regex.Pattern;
 import java.util.UUID;
 
-import com.hms.notification.dto.request.NotificationPayload;
+import com.hms.modules.notification.dto.request.NotificationPayload;
 
 /**
  * Production SMTP email provider. Sends email via SMTP (not an HTTP gateway).

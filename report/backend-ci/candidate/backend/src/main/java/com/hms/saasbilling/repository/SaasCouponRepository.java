@@ -1,4 +1,4 @@
-package com.hms.saasbilling.repository;
+package com.hms.modules.saasbilling.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.saasbilling.entity.SaasCoupon;
+import com.hms.modules.saasbilling.entity.SaasCoupon;
 public interface SaasCouponRepository extends JpaRepository<SaasCoupon, UUID> {
 
     Optional<SaasCoupon> findByCompanyIdAndCode(UUID companyId, String code);

@@ -1,4 +1,4 @@
-package com.hms.breakglass.controller;
+package com.hms.modules.breakglass.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,11 +13,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.breakglass.dto.request.BreakGlassRequest;
-import com.hms.breakglass.dto.response.BreakGlassGrantResponse;
-import com.hms.breakglass.service.BreakGlassService;
+import com.hms.modules.breakglass.dto.request.BreakGlassRequest;
+import com.hms.modules.breakglass.dto.response.BreakGlassGrantResponse;
+import com.hms.modules.breakglass.service.BreakGlassService;
 import com.hms.common.response.ApiResponse;
-import com.hms.common.security.AuthorizationService;
+import com.hms.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Emergency Access")
 @RestController

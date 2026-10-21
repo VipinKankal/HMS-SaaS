@@ -1,4 +1,4 @@
-package com.hms.report;
+package com.hms.modules.report;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,10 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import com.hms.opd.entity.OpdVisit;
-import com.hms.opd.repository.OpdVisitRepository;
-import com.hms.report.dto.request.ReportFilters;
-import com.hms.report.service.ReportDataProvider;
+import com.hms.modules.opd.entity.OpdVisit;
+import com.hms.modules.opd.repository.OpdVisitRepository;
+import com.hms.modules.report.dto.request.ReportFilters;
+import com.hms.modules.report.service.ReportDataProvider;
 /**
  * Branch-scoped OPD visit register. Reuses the OPD module's tenant-scoped search.
  */

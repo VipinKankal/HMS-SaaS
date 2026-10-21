@@ -1,4 +1,4 @@
-package com.hms.laboratory.controller;
+package com.hms.modules.laboratory.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,8 +13,8 @@ import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.laboratory.dto.response.LabReportResponse;
-import com.hms.laboratory.service.LabReportService;
+import com.hms.modules.laboratory.dto.response.LabReportResponse;
+import com.hms.modules.laboratory.service.LabReportService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Laboratory")
 @RestController
 @RequestMapping({"/api/v1/lab-reports", "/api/v1/lab"})

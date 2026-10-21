@@ -1,4 +1,4 @@
-package com.hms.laboratory;
+package com.hms.modules.laboratory;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,16 +13,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.laboratory.dto.request.LabSampleRequest;
-import com.hms.laboratory.dto.response.LabSampleResponse;
-import com.hms.laboratory.entity.LabOrder;
-import com.hms.laboratory.entity.LabSample;
-import com.hms.laboratory.repository.LabSampleRepository;
-import com.hms.laboratory.service.LabOrderService;
-import com.hms.laboratory.service.LabSampleService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.laboratory.dto.request.LabSampleRequest;
+import com.hms.modules.laboratory.dto.response.LabSampleResponse;
+import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.entity.LabSample;
+import com.hms.modules.laboratory.repository.LabSampleRepository;
+import com.hms.modules.laboratory.service.LabOrderService;
+import com.hms.modules.laboratory.service.LabSampleService;
 @ExtendWith(MockitoExtension.class)
 class LabSampleServiceTest {
 

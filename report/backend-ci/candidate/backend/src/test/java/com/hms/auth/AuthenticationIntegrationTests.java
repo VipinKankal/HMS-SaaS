@@ -1,4 +1,4 @@
-package com.hms.auth;
+package com.hms.modules.auth;
 
 import com.hms.testing.PostgresTestDatabase;
 
@@ -31,14 +31,14 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.hms.auth.dto.request.LoginRequest;
-import com.hms.auth.dto.request.LogoutRequest;
-import com.hms.auth.dto.request.RefreshRequest;
-import com.hms.auth.dto.response.AuthResponse;
-import com.hms.auth.service.AuthService;
+import com.hms.modules.auth.dto.request.LoginRequest;
+import com.hms.modules.auth.dto.request.LogoutRequest;
+import com.hms.modules.auth.dto.request.RefreshRequest;
+import com.hms.modules.auth.dto.response.AuthResponse;
+import com.hms.modules.auth.service.AuthService;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.common.security.JwtAccessTokenClaims;
-import com.hms.common.security.JwtAccessTokenService;
+import com.hms.security.JwtAccessTokenClaims;
+import com.hms.security.JwtAccessTokenService;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @AutoConfigureMockMvc
 @EnabledIf("databaseAvailable")

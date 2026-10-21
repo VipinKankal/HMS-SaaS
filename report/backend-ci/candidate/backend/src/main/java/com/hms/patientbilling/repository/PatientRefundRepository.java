@@ -1,4 +1,4 @@
-package com.hms.patientbilling.repository;
+package com.hms.modules.patientbilling.repository;
 
 
 
@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.patientbilling.entity.PatientRefund;
+import com.hms.modules.patientbilling.entity.PatientRefund;
 public interface PatientRefundRepository extends JpaRepository<PatientRefund, UUID> {
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

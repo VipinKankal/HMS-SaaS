@@ -1,4 +1,4 @@
-package com.hms.saasbilling.dto.request;
+package com.hms.modules.saasbilling.dto.request;
 
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;

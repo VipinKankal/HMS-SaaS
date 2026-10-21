@@ -1,4 +1,4 @@
-package com.hms.auth.service;
+package com.hms.modules.auth.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,30 +11,30 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.branch.entity.Branch;
-import com.hms.branch.repository.BranchRepository;
-import com.hms.company.repository.CompanyRepository;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.repository.BranchRepository;
+import com.hms.modules.company.repository.CompanyRepository;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.rbac.entity.Permission;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.entity.RolePermission;
-import com.hms.rbac.entity.UserRole;
-import com.hms.rbac.repository.PermissionRepository;
-import com.hms.rbac.repository.RolePermissionRepository;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.subscription.entity.Feature;
-import com.hms.subscription.entity.PlanFeature;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.FeatureRepository;
-import com.hms.subscription.repository.PlanFeatureRepository;
-import com.hms.subscription.repository.SubscriptionRepository;
-import com.hms.subscription.security.SubscriptionAccessPolicy;
-import com.hms.user.entity.User;
-import com.hms.user.entity.UserBranch;
-import com.hms.user.repository.UserBranchRepository;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.security.rbac.entity.Permission;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.entity.RolePermission;
+import com.hms.security.rbac.entity.UserRole;
+import com.hms.security.rbac.repository.PermissionRepository;
+import com.hms.security.rbac.repository.RolePermissionRepository;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.modules.subscription.entity.Feature;
+import com.hms.modules.subscription.entity.PlanFeature;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.FeatureRepository;
+import com.hms.modules.subscription.repository.PlanFeatureRepository;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
+import com.hms.modules.subscription.security.SubscriptionAccessPolicy;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.entity.UserBranch;
+import com.hms.modules.user.repository.UserBranchRepository;
 /**
  * Resolves the trusted access context (roles, permissions, branches, features) for a user.
  */

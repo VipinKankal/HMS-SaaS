@@ -1,9 +1,9 @@
-package com.hms.owner.controller;
+package com.hms.modules.subscription.controller;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.owner.dto.response.OwnerSubscriptionRenewResponse;
-import com.hms.owner.service.OwnerSubscriptionService;
+import com.hms.modules.subscription.dto.response.OwnerSubscriptionRenewResponse;
+import com.hms.modules.subscription.service.OwnerSubscriptionService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,7 +16,7 @@ import java.util.UUID;
 /**
  * Hospital Owner subscription actions. Listing remains on OwnerDashboardController.
  */
-@io.swagger.v3.oas.annotations.tags.Tag(name = "owner")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
 @RestController
 @RequestMapping("/api/v1/owner/subscriptions")
 public class OwnerSubscriptionController {

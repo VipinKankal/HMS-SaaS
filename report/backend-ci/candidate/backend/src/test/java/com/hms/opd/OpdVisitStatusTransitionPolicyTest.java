@@ -1,4 +1,4 @@
-package com.hms.opd;
+package com.hms.modules.opd;
 
 import org.junit.jupiter.api.Test;
 

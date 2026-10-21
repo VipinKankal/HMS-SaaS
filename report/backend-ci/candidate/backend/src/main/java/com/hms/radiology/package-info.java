@@ -1,2 +1,2 @@
 /** Radiology module placeholder. */
-package com.hms.radiology;
+package com.hms.modules.radiology;

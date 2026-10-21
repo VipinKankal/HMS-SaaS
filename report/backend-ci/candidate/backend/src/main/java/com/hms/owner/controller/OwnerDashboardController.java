@@ -1,14 +1,14 @@
-package com.hms.owner.controller;
+package com.hms.roles.hospitalowner;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.owner.dto.response.OwnerAlertsResponse;
-import com.hms.owner.dto.response.OwnerDashboardResponse;
-import com.hms.owner.dto.response.OwnerOrganizationResponse;
-import com.hms.owner.dto.response.OwnerReportResponse;
-import com.hms.owner.dto.response.OwnerSubscriptionResponse;
-import com.hms.subscription.dto.response.PlanResponse;
-import com.hms.owner.service.OwnerDashboardService;
+import com.hms.roles.hospitalowner.OwnerAlertsResponse;
+import com.hms.roles.hospitalowner.OwnerDashboardResponse;
+import com.hms.roles.hospitalowner.OwnerOrganizationResponse;
+import com.hms.roles.hospitalowner.OwnerReportResponse;
+import com.hms.modules.subscription.dto.response.OwnerSubscriptionResponse;
+import com.hms.modules.subscription.dto.response.PlanResponse;
+import com.hms.roles.hospitalowner.OwnerDashboardService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "owner")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "hospitalowner")
 @RestController
 @RequestMapping("/api/v1/owner")
 public class OwnerDashboardController {
@@ -51,6 +51,8 @@ public class OwnerDashboardController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getSubscriptions(), "Subscriptions loaded", requestId));
     }
+    @io.swagger.v3.oas.annotations.Operation(summary = "available Branch Plans Owner Dashboard", description = "available Branch Plans Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/available-branch-plans")
     public ResponseEntity<ApiResponse<List<PlanResponse>>> availableBranchPlans(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {

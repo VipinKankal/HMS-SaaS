@@ -1,9 +1,9 @@
-package com.hms.breakglass.dto.response;
+package com.hms.modules.breakglass.dto.response;
 
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.breakglass.entity.BreakGlassGrant;
+import com.hms.modules.breakglass.entity.BreakGlassGrant;
 public record BreakGlassGrantResponse(
         UUID id,
         String scope,

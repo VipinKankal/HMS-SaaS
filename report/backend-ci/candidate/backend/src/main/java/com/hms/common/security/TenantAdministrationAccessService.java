@@ -1,4 +1,4 @@
-package com.hms.common.security;
+package com.hms.security;
 
 
 import org.springframework.stereotype.Service;
@@ -8,9 +8,9 @@ import java.util.UUID;
 public class TenantAdministrationAccessService {
     private final AuthorizationService auth;
     private final PlatformAccessService platform;
-    private final com.hms.branch.repository.BranchRepository branches;
+    private final com.hms.modules.branch.repository.BranchRepository branches;
     public TenantAdministrationAccessService(AuthorizationService auth, PlatformAccessService platform,
-                                             com.hms.branch.repository.BranchRepository branches) {
+                                             com.hms.modules.branch.repository.BranchRepository branches) {
         this.auth=auth; this.platform=platform;
         this.branches=branches;
     }

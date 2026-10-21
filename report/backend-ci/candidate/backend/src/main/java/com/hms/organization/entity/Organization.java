@@ -1,4 +1,4 @@
-package com.hms.organization.entity;
+package com.hms.modules.organization.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,7 +12,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import com.hms.common.persistence.ApplicationAssignedUuidAuditEntity;
-import com.hms.company.entity.Company;
+import com.hms.modules.company.entity.Company;
 @Entity
 @Table(name = "organizations", uniqueConstraints = @UniqueConstraint(
         name = "uq_organizations_company_code", columnNames = {"company_id", "code"}))

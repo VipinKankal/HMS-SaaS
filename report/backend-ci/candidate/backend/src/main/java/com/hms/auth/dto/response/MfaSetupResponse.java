@@ -1,4 +1,4 @@
-package com.hms.auth.dto.response;
+package com.hms.modules.auth.dto.response;
 
 /**
  * One-time display of a newly generated TOTP secret and its provisioning URI (spec 74).

@@ -1,4 +1,4 @@
-package com.hms.branch;
+package com.hms.modules.branch;
 
 
 import org.junit.jupiter.api.BeforeEach;
@@ -22,11 +22,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.hms.branch.controller.BranchController;
-import com.hms.branch.dto.request.BranchRequest;
-import com.hms.branch.dto.request.BranchStatusRequest;
-import com.hms.branch.dto.response.BranchResponse;
-import com.hms.branch.service.BranchService;
+import com.hms.modules.branch.controller.BranchController;
+import com.hms.modules.branch.dto.request.BranchRequest;
+import com.hms.modules.branch.dto.request.BranchStatusRequest;
+import com.hms.modules.branch.dto.response.BranchResponse;
+import com.hms.modules.branch.service.BranchService;
 import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;

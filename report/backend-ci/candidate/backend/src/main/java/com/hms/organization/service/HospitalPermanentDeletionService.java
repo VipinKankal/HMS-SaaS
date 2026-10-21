@@ -1,4 +1,4 @@
-package com.hms.organization.service;
+package com.hms.modules.organization.service;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,13 +8,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.TenantAdministrationAccessService;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
+import com.hms.security.TenantAdministrationAccessService;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
 
 /**
  * Deletes one selected tenant, never a platform record.  Operational tenant data is

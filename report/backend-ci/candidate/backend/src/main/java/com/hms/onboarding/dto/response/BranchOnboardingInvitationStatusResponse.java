@@ -1,4 +1,4 @@
-package com.hms.onboarding.dto.response;
+package com.hms.modules.onboarding.dto.response;
 
 import java.time.Instant;
 import java.util.UUID;

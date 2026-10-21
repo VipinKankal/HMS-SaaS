@@ -1,4 +1,4 @@
-package com.hms.rbac;
+package com.hms.security.rbac;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,9 +20,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.rbac.entity.Permission;
-import com.hms.rbac.repository.PermissionRepository;
-import com.hms.rbac.service.PermissionService;
+import com.hms.security.rbac.entity.Permission;
+import com.hms.security.rbac.repository.PermissionRepository;
+import com.hms.security.rbac.service.PermissionService;
 @ExtendWith(MockitoExtension.class)
 class PermissionServiceTest {
 

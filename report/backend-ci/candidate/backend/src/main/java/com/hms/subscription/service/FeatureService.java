@@ -1,4 +1,4 @@
-package com.hms.subscription.service;
+package com.hms.modules.subscription.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -13,11 +13,11 @@ import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.subscription.dto.request.FeatureRequest;
-import com.hms.subscription.dto.response.FeatureResponse;
-import com.hms.subscription.entity.Feature;
-import com.hms.subscription.mapper.FeatureMapper;
-import com.hms.subscription.repository.FeatureRepository;
+import com.hms.modules.subscription.dto.request.FeatureRequest;
+import com.hms.modules.subscription.dto.response.FeatureResponse;
+import com.hms.modules.subscription.entity.Feature;
+import com.hms.modules.subscription.mapper.FeatureMapper;
+import com.hms.modules.subscription.repository.FeatureRepository;
 @Service
 public class FeatureService {
 
@@ -25,9 +25,9 @@ public class FeatureService {
     private static final String DUPLICATE_CODE = "FEATURE_CODE_DUPLICATE";
 
     private final FeatureRepository repository;
-    private final com.hms.common.security.PlatformAccessService access;
+    private final com.hms.security.PlatformAccessService access;
 
-    public FeatureService(FeatureRepository repository, com.hms.common.security.PlatformAccessService access) {
+    public FeatureService(FeatureRepository repository, com.hms.security.PlatformAccessService access) {
         this.repository = repository;
         this.access=access;
     }

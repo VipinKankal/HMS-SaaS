@@ -1,4 +1,4 @@
-package com.hms.metering.service;
+package com.hms.modules.metering.service;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -9,17 +9,17 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
-import com.hms.branch.repository.BranchRepository;
-import com.hms.clinical.entity.Consultation;
-import com.hms.clinical.repository.ConsultationRepository;
-import com.hms.metering.entity.VisitUsage;
-import com.hms.metering.repository.VisitUsageRepository;
-import com.hms.opd.entity.OpdVisit;
-import com.hms.opd.repository.OpdVisitRepository;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.SubscriptionRepository;
-import com.hms.subscription.security.SubscriptionAccessPolicy;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.branch.repository.BranchRepository;
+import com.hms.modules.clinical.entity.Consultation;
+import com.hms.modules.clinical.repository.ConsultationRepository;
+import com.hms.modules.metering.entity.VisitUsage;
+import com.hms.modules.metering.repository.VisitUsageRepository;
+import com.hms.modules.opd.entity.OpdVisit;
+import com.hms.modules.opd.repository.OpdVisitRepository;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
+import com.hms.modules.subscription.security.SubscriptionAccessPolicy;
 
 /**
  * Visit-based subscription metering. Counts completed doctor consultations against

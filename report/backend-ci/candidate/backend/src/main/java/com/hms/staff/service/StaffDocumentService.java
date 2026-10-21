@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,19 +9,19 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.document.dto.response.DocumentResponse;
-import com.hms.document.service.DocumentService;
-import com.hms.document.dto.request.DocumentCreateRequest;
-import com.hms.staff.dto.request.StaffDocumentUploadRequest;
-import com.hms.staff.dto.request.StaffDocumentVerifyRequest;
-import com.hms.staff.dto.response.StaffDocumentResponse;
-import com.hms.staff.entity.StaffDocumentMetadata;
-import com.hms.staff.repository.StaffDocumentMetadataRepository;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserBranchRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.document.dto.response.DocumentResponse;
+import com.hms.modules.document.service.DocumentService;
+import com.hms.modules.document.dto.request.DocumentCreateRequest;
+import com.hms.modules.staff.dto.request.StaffDocumentUploadRequest;
+import com.hms.modules.staff.dto.request.StaffDocumentVerifyRequest;
+import com.hms.modules.staff.dto.response.StaffDocumentResponse;
+import com.hms.modules.staff.entity.StaffDocumentMetadata;
+import com.hms.modules.staff.repository.StaffDocumentMetadataRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserBranchRepository;
 
 /**
  * Staff document management layered on the existing document subsystem. Files are stored through

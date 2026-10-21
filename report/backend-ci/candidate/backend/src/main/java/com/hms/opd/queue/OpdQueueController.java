@@ -1,4 +1,4 @@
-package com.hms.opd.queue;
+package com.hms.modules.opd.queue;
 
 
 
@@ -17,7 +17,7 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.opd.dto.response.OpdVisitResponse;
+import com.hms.modules.opd.dto.response.OpdVisitResponse;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Outpatient Care")
 @RestController
 @RequestMapping("/api/v1/opd/queue")

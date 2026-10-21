@@ -1,4 +1,4 @@
-package com.hms.clinical;
+package com.hms.modules.clinical;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,9 +14,9 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.hms.clinical.controller.ClinicalNoteController;
-import com.hms.clinical.dto.response.ClinicalNoteResponse;
-import com.hms.clinical.service.ClinicalNoteService;
+import com.hms.modules.clinical.controller.ClinicalNoteController;
+import com.hms.modules.clinical.dto.response.ClinicalNoteResponse;
+import com.hms.modules.clinical.service.ClinicalNoteService;
 import com.hms.common.exception.GlobalExceptionHandler;
 class ClinicalNoteControllerWebTest {
     ClinicalNoteService service;

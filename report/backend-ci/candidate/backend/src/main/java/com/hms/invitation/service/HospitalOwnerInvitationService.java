@@ -1,4 +1,4 @@
-package com.hms.invitation.service;
+package com.hms.modules.invitation.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,35 +20,35 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
-import com.hms.auth.service.TenantHostResolver;
-import com.hms.branch.entity.Branch;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.auth.service.TenantHostResolver;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.common.security.PlatformAccessService;
-import com.hms.invitation.dto.request.HospitalOwnerInvitationRequest;
-import com.hms.invitation.dto.request.InvitationAcceptRequest;
-import com.hms.invitation.dto.response.HospitalOwnerInvitationResponse;
-import com.hms.invitation.dto.response.InvitationAcceptResponse;
-import com.hms.invitation.dto.response.InvitationValidateResponse;
-import com.hms.invitation.entity.HospitalOwnerInvitation;
-import com.hms.invitation.mapper.HospitalOwnerInvitationMapper;
-import com.hms.invitation.repository.HospitalOwnerInvitationRepository;
-import com.hms.notification.event.NotificationEvent;
-import com.hms.notification.event.NotificationEventPublisher;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.service.TenantRoleProvisioner;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserRepository;
-import com.hms.user.service.UserService;
+import com.hms.security.AuthorizationService;
+import com.hms.security.PlatformAccessService;
+import com.hms.modules.invitation.dto.request.HospitalOwnerInvitationRequest;
+import com.hms.modules.invitation.dto.request.InvitationAcceptRequest;
+import com.hms.modules.invitation.dto.response.HospitalOwnerInvitationResponse;
+import com.hms.modules.invitation.dto.response.InvitationAcceptResponse;
+import com.hms.modules.invitation.dto.response.InvitationValidateResponse;
+import com.hms.modules.invitation.entity.HospitalOwnerInvitation;
+import com.hms.modules.invitation.mapper.HospitalOwnerInvitationMapper;
+import com.hms.modules.invitation.repository.HospitalOwnerInvitationRepository;
+import com.hms.modules.notification.event.NotificationEvent;
+import com.hms.modules.notification.event.NotificationEventPublisher;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.service.TenantRoleProvisioner;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.service.UserService;
 
 /**
  * Issues, validates, accepts and tracks one-time hospital invitations (FLOW-01 owner onboarding

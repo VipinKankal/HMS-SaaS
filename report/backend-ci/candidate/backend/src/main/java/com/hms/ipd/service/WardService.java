@@ -1,4 +1,4 @@
-package com.hms.ipd.service;
+package com.hms.modules.ipd.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,17 +10,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.dto.request.WardRequest;
-import com.hms.ipd.dto.response.WardResponse;
-import com.hms.ipd.entity.Ward;
-import com.hms.ipd.mapper.WardMapper;
-import com.hms.ipd.repository.WardRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.dto.request.WardRequest;
+import com.hms.modules.ipd.dto.response.WardResponse;
+import com.hms.modules.ipd.entity.Ward;
+import com.hms.modules.ipd.mapper.WardMapper;
+import com.hms.modules.ipd.repository.WardRepository;
 @Service
 public class WardService {
 

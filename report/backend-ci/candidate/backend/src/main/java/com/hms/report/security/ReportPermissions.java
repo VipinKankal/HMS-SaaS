@@ -1,4 +1,4 @@
-package com.hms.report.security;
+package com.hms.modules.report.security;
 
 /**
  * Permissions guarding reporting and export operations (§14, §15, §42).

@@ -1,2 +1,2 @@
 /** Patient-portal module placeholder. */
-package com.hms.patientportal;
+package com.hms.modules.patientportal;

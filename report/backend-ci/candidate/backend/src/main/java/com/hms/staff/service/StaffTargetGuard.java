@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,11 +8,11 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.hms.common.exception.AuthorizationException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.rbac.service.TenantRoleProvisioner;
-import com.hms.user.entity.User;
+import com.hms.security.AuthorizationService;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.security.rbac.service.TenantRoleProvisioner;
+import com.hms.modules.user.entity.User;
 
 /**
  * Guards that prevent the hospital-administrator staff surface from being used to escalate or

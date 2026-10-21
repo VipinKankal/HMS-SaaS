@@ -1,4 +1,4 @@
-package com.hms.radiology.dto.request;
+package com.hms.modules.radiology.dto.request;
 
 import jakarta.validation.constraints.Size;
 

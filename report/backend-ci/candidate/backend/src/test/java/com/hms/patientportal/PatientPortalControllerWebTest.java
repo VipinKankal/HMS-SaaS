@@ -1,4 +1,4 @@
-package com.hms.patientportal;
+package com.hms.modules.patientportal;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,12 +23,12 @@ import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.patientportal.controller.PatientPortalController;
-import com.hms.patientportal.dto.request.PatientPortalLoginRequest;
-import com.hms.patientportal.dto.response.PortalLoginResponse;
-import com.hms.patientportal.entity.PortalSession;
-import com.hms.patientportal.service.PatientPortalAuthService;
-import com.hms.patientportal.service.PatientPortalService;
+import com.hms.modules.patientportal.controller.PatientPortalController;
+import com.hms.modules.patientportal.dto.request.PatientPortalLoginRequest;
+import com.hms.modules.patientportal.dto.response.PortalLoginResponse;
+import com.hms.modules.patientportal.entity.PortalSession;
+import com.hms.modules.patientportal.service.PatientPortalAuthService;
+import com.hms.modules.patientportal.service.PatientPortalService;
 @ExtendWith(MockitoExtension.class)
 class PatientPortalControllerWebTest {
 

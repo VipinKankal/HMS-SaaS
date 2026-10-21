@@ -1,4 +1,4 @@
-package com.hms.ipd.controller;
+package com.hms.modules.ipd.controller;
 
 
 import jakarta.validation.Valid;
@@ -19,9 +19,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.ipd.dto.request.RoomRequest;
-import com.hms.ipd.dto.response.RoomResponse;
-import com.hms.ipd.service.RoomService;
+import com.hms.modules.ipd.dto.request.RoomRequest;
+import com.hms.modules.ipd.dto.response.RoomResponse;
+import com.hms.modules.ipd.service.RoomService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Inpatient Care")
 @RestController
 @RequestMapping("/api/v1/rooms")

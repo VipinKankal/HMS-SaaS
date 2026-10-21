@@ -1,4 +1,4 @@
-package com.hms.laboratory.repository;
+package com.hms.modules.laboratory.repository;
 
 
 import org.springframework.data.domain.Page;
@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.laboratory.entity.LabSample;
+import com.hms.modules.laboratory.entity.LabSample;
 public interface LabSampleRepository extends JpaRepository<LabSample, UUID> {
 
     List<LabSample> findByLabOrderId(UUID labOrderId);

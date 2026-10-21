@@ -1,4 +1,4 @@
-package com.hms.common.security;
+package com.hms.security;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,11 +18,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
-import com.hms.auth.service.AccessContextService;
-import com.hms.user.entity.User;
-import com.hms.user.entity.UserCredential;
-import com.hms.user.repository.UserCredentialRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.modules.auth.service.AccessContextService;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.entity.UserCredential;
+import com.hms.modules.user.repository.UserCredentialRepository;
+import com.hms.modules.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class JwtIdentityServiceTest {

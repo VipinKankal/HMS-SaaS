@@ -1,11 +1,11 @@
-package com.hms.subscription.mapper;
+package com.hms.modules.subscription.mapper;
 
 import java.time.Instant;
 
-import com.hms.subscription.dto.request.SubscriptionRequest;
-import com.hms.subscription.dto.response.SubscriptionResponse;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.entity.Subscription;
+import com.hms.modules.subscription.dto.request.SubscriptionRequest;
+import com.hms.modules.subscription.dto.response.SubscriptionResponse;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.entity.Subscription;
 public final class SubscriptionMapper {
 
     private SubscriptionMapper() { }

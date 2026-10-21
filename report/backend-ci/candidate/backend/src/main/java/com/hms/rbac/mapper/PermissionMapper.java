@@ -1,7 +1,7 @@
-package com.hms.rbac.mapper;
+package com.hms.security.rbac.mapper;
 
-import com.hms.rbac.entity.Permission;
-import com.hms.rbac.PermissionResponse;
+import com.hms.security.rbac.entity.Permission;
+import com.hms.security.rbac.PermissionResponse;
 public final class PermissionMapper {
 
     private PermissionMapper() { }

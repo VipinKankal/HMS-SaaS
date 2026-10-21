@@ -1,4 +1,4 @@
-package com.hms.master;
+package com.hms.modules.master;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,14 +19,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.master.dto.request.BloodGroupMasterRequest;
-import com.hms.master.dto.response.BloodGroupMasterResponse;
-import com.hms.master.entity.BloodGroupMaster;
-import com.hms.master.repository.BloodGroupMasterRepository;
-import com.hms.master.service.BloodGroupMasterService;
+import com.hms.modules.master.dto.request.BloodGroupMasterRequest;
+import com.hms.modules.master.dto.response.BloodGroupMasterResponse;
+import com.hms.modules.master.entity.BloodGroupMaster;
+import com.hms.modules.master.repository.BloodGroupMasterRepository;
+import com.hms.modules.master.service.BloodGroupMasterService;
 @ExtendWith(MockitoExtension.class)
 class BloodGroupMasterServiceTest {
-    @Mock private com.hms.common.security.AuthorizationService authorization;
+    @Mock private com.hms.security.AuthorizationService authorization;
 
     @Mock
     private BloodGroupMasterRepository repository;

@@ -1,4 +1,4 @@
-package com.hms.saasbilling;
+package com.hms.modules.saasbilling;
 
 import org.springframework.stereotype.Component;
 

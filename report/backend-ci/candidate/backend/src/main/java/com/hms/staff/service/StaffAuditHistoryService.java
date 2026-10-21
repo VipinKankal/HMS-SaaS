@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -13,15 +13,15 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.dto.response.AuditLogResponse;
-import com.hms.audit.entity.AuditLog;
-import com.hms.audit.repository.AuditLogRepository;
+import com.hms.modules.audit.dto.response.AuditLogResponse;
+import com.hms.modules.audit.entity.AuditLog;
+import com.hms.modules.audit.repository.AuditLogRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
+import com.hms.security.AuthorizationService;
 
 /**
  * Branch-scoped staff audit history. Only staff-management audit modules are exposed, and records

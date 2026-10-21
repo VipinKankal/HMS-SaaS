@@ -1,6 +1,6 @@
-package com.hms.receptionist.repository;
+package com.hms.modules.receptionist.repository;
 
-import com.hms.receptionist.entity.DischargeClearance;
+import com.hms.modules.receptionist.entity.DischargeClearance;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

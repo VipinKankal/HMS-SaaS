@@ -1,4 +1,4 @@
-package com.hms.notification.entity;
+package com.hms.modules.notification.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -1,4 +1,4 @@
-package com.hms.patientbilling.dto.request;
+package com.hms.modules.patientbilling.dto.request;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotEmpty;

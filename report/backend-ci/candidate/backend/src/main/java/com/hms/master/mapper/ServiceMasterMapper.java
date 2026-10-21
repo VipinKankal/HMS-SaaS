@@ -1,8 +1,8 @@
-package com.hms.master.mapper;
+package com.hms.modules.master.mapper;
 
-import com.hms.master.dto.request.ServiceMasterRequest;
-import com.hms.master.dto.response.ServiceMasterResponse;
-import com.hms.master.entity.ServiceMaster;
+import com.hms.modules.master.dto.request.ServiceMasterRequest;
+import com.hms.modules.master.dto.response.ServiceMasterResponse;
+import com.hms.modules.master.entity.ServiceMaster;
 public final class ServiceMasterMapper {
 
     private ServiceMasterMapper() { }

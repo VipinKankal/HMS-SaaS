@@ -1,4 +1,4 @@
-package com.hms.rbac;
+package com.hms.security.rbac;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,22 +20,22 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessRuleException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.rbac.dto.request.RolePermissionUpdateRequest;
-import com.hms.rbac.dto.request.RoleRequest;
-import com.hms.rbac.dto.response.RolePermissionsResponse;
-import com.hms.rbac.dto.response.RoleResponse;
-import com.hms.rbac.entity.Permission;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.repository.PermissionRepository;
-import com.hms.rbac.repository.RolePermissionRepository;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.rbac.service.RoleService;
+import com.hms.security.rbac.dto.request.RolePermissionUpdateRequest;
+import com.hms.security.rbac.dto.request.RoleRequest;
+import com.hms.security.rbac.dto.response.RolePermissionsResponse;
+import com.hms.security.rbac.dto.response.RoleResponse;
+import com.hms.security.rbac.entity.Permission;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.repository.PermissionRepository;
+import com.hms.security.rbac.repository.RolePermissionRepository;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.security.rbac.service.RoleService;
 @ExtendWith(MockitoExtension.class)
 class RoleServiceTest {
 
@@ -53,7 +53,7 @@ class RoleServiceTest {
 
     @Mock
     private AuditService auditService;
-    @Mock private com.hms.common.security.AuthorizationService authorization;
+    @Mock private com.hms.security.AuthorizationService authorization;
 
     @InjectMocks
     private RoleService service;

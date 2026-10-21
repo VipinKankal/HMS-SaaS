@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -13,21 +13,21 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import com.hms.audit.entity.AuditLog;
-import com.hms.audit.repository.AuditLogRepository;
+import com.hms.modules.audit.entity.AuditLog;
+import com.hms.modules.audit.repository.AuditLogRepository;
 import com.hms.common.pagination.PropertyPaths;
-import com.hms.common.security.AuthorizationService;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.staff.dto.response.StaffDashboardResponse;
-import com.hms.staff.entity.ShiftDefinition;
-import com.hms.staff.entity.StaffDocumentMetadata;
-import com.hms.staff.entity.StaffInvitation;
-import com.hms.staff.repository.ShiftDefinitionRepository;
-import com.hms.staff.repository.StaffDocumentMetadataRepository;
-import com.hms.staff.repository.StaffInvitationRepository;
-import com.hms.staff.repository.StaffOnboardingChecklistRepository;
-import com.hms.staff.repository.StaffShiftRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.modules.staff.dto.response.StaffDashboardResponse;
+import com.hms.modules.staff.entity.ShiftDefinition;
+import com.hms.modules.staff.entity.StaffDocumentMetadata;
+import com.hms.modules.staff.entity.StaffInvitation;
+import com.hms.modules.staff.repository.ShiftDefinitionRepository;
+import com.hms.modules.staff.repository.StaffDocumentMetadataRepository;
+import com.hms.modules.staff.repository.StaffInvitationRepository;
+import com.hms.modules.staff.repository.StaffOnboardingChecklistRepository;
+import com.hms.modules.staff.repository.StaffShiftRepository;
+import com.hms.modules.user.repository.UserRepository;
 
 /**
  * Branch-scoped hospital-admin dashboard aggregates. Counts are derived from authoritative records

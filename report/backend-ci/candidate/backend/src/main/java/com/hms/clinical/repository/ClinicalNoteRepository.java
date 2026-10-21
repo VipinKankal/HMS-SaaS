@@ -1,4 +1,4 @@
-package com.hms.clinical.repository;
+package com.hms.modules.clinical.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.hms.clinical.entity.ClinicalNote;
+import com.hms.modules.clinical.entity.ClinicalNote;
 public interface ClinicalNoteRepository extends JpaRepository<ClinicalNote, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -1,4 +1,4 @@
-package com.hms.report.entity;
+package com.hms.modules.report.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

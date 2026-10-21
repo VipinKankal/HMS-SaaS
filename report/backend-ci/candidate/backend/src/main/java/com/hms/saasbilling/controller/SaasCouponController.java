@@ -1,4 +1,4 @@
-package com.hms.saasbilling.controller;
+package com.hms.modules.saasbilling.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -20,11 +20,11 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.saasbilling.dto.request.SaasCouponRequest;
-import com.hms.saasbilling.dto.request.SaasCouponStatusUpdateRequest;
-import com.hms.saasbilling.dto.response.SaasCouponResponse;
-import com.hms.saasbilling.dto.response.SaasCouponUsageResponse;
-import com.hms.saasbilling.service.SaasCouponService;
+import com.hms.modules.saasbilling.dto.request.SaasCouponRequest;
+import com.hms.modules.saasbilling.dto.request.SaasCouponStatusUpdateRequest;
+import com.hms.modules.saasbilling.dto.response.SaasCouponResponse;
+import com.hms.modules.saasbilling.dto.response.SaasCouponUsageResponse;
+import com.hms.modules.saasbilling.service.SaasCouponService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "SaaS Billing")
 @RestController
 @RequestMapping({"/api/v1/saas-coupons", "/api/v1/saas/coupons"})

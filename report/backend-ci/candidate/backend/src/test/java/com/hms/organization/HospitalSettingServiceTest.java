@@ -1,4 +1,4 @@
-package com.hms.organization;
+package com.hms.modules.organization;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,15 +16,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.organization.dto.request.HospitalSettingRequest;
-import com.hms.organization.dto.response.HospitalSettingResponse;
-import com.hms.organization.entity.HospitalSetting;
-import com.hms.organization.repository.HospitalSettingRepository;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.organization.service.HospitalSettingService;
+import com.hms.modules.organization.dto.request.HospitalSettingRequest;
+import com.hms.modules.organization.dto.response.HospitalSettingResponse;
+import com.hms.modules.organization.entity.HospitalSetting;
+import com.hms.modules.organization.repository.HospitalSettingRepository;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.organization.service.HospitalSettingService;
 @ExtendWith(MockitoExtension.class)
 class HospitalSettingServiceTest {
-    @Mock private com.hms.common.security.TenantAdministrationAccessService access;
+    @Mock private com.hms.security.TenantAdministrationAccessService access;
 
     @Mock
     private HospitalSettingRepository repository;

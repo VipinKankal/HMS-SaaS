@@ -1,9 +1,9 @@
-package com.hms.report.mapper;
+package com.hms.modules.report.mapper;
 
-import com.hms.report.dto.response.ReportDefinitionResponse;
-import com.hms.report.dto.response.ReportExportResponse;
-import com.hms.report.entity.ReportDefinition;
-import com.hms.report.entity.ReportExport;
+import com.hms.modules.report.dto.response.ReportDefinitionResponse;
+import com.hms.modules.report.dto.response.ReportExportResponse;
+import com.hms.modules.report.entity.ReportDefinition;
+import com.hms.modules.report.entity.ReportExport;
 public final class ReportMapper {
 
     private ReportMapper() {

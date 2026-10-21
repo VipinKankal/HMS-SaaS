@@ -1,2 +1,2 @@
 /** Audit module placeholder. */
-package com.hms.audit;
+package com.hms.modules.audit;

@@ -1,4 +1,4 @@
-package com.hms.master.controller;
+package com.hms.modules.master.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,9 +18,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.master.dto.request.ServiceMasterRequest;
-import com.hms.master.dto.response.ServiceMasterResponse;
-import com.hms.master.service.ServiceMasterService;
+import com.hms.modules.master.dto.request.ServiceMasterRequest;
+import com.hms.modules.master.dto.response.ServiceMasterResponse;
+import com.hms.modules.master.service.ServiceMasterService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Master Data")
 @RestController
 @RequestMapping("/api/v1/service-masters")

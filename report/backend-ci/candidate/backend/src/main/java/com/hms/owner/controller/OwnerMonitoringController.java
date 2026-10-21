@@ -1,10 +1,10 @@
-package com.hms.owner.controller;
+package com.hms.roles.hospitalowner;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.owner.dto.response.OwnerDoctorMonitoringResponse;
-import com.hms.owner.dto.response.OwnerMonitoringResponse;
-import com.hms.owner.service.OwnerMonitoringService;
+import com.hms.roles.hospitalowner.OwnerDoctorMonitoringResponse;
+import com.hms.roles.hospitalowner.OwnerMonitoringResponse;
+import com.hms.roles.hospitalowner.OwnerMonitoringService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -18,7 +18,7 @@ import java.util.UUID;
  * FLOW-05 / FLOW-06 view-only operational monitoring for the Hospital Owner.
  * Requires HOSPITAL_OWNER; no clinical workflow actions are exposed.
  */
-@io.swagger.v3.oas.annotations.tags.Tag(name = "owner")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "hospitalowner")
 @RestController
 @RequestMapping("/api/v1/owner/monitoring")
 public class OwnerMonitoringController {

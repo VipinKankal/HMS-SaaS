@@ -1,4 +1,4 @@
-package com.hms.company.repository;
+package com.hms.modules.company.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.company.entity.Company;
+import com.hms.modules.company.entity.Company;
 public interface CompanyRepository extends JpaRepository<Company, UUID> {
 
     Page<Company> findByStatus(String status, Pageable pageable);

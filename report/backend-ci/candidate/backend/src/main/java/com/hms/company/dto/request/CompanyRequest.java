@@ -1,4 +1,4 @@
-package com.hms.company.dto.request;
+package com.hms.modules.company.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

@@ -1,6 +1,6 @@
-package com.hms.auth.service;
+package com.hms.modules.auth.service;
 
-import com.hms.organization.repository.OrganizationRepository;
+import com.hms.modules.organization.repository.OrganizationRepository;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;

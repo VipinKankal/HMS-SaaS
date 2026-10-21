@@ -1,4 +1,4 @@
-package com.hms.rbac.controller;
+package com.hms.security.rbac.controller;
 
 
 import jakarta.validation.Valid;
@@ -20,11 +20,11 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.rbac.dto.request.RolePermissionUpdateRequest;
-import com.hms.rbac.dto.request.RoleRequest;
-import com.hms.rbac.dto.response.RolePermissionsResponse;
-import com.hms.rbac.dto.response.RoleResponse;
-import com.hms.rbac.service.RoleService;
+import com.hms.security.rbac.dto.request.RolePermissionUpdateRequest;
+import com.hms.security.rbac.dto.request.RoleRequest;
+import com.hms.security.rbac.dto.response.RolePermissionsResponse;
+import com.hms.security.rbac.dto.response.RoleResponse;
+import com.hms.security.rbac.service.RoleService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Roles & Permissions")
 @RestController
 @RequestMapping("/api/v1/roles")

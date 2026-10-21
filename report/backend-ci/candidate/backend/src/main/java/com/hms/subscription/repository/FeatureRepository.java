@@ -1,4 +1,4 @@
-package com.hms.subscription.repository;
+package com.hms.modules.subscription.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.subscription.entity.Feature;
+import com.hms.modules.subscription.entity.Feature;
 public interface FeatureRepository extends JpaRepository<Feature, UUID> {
 
     List<Feature> findByIdIn(Collection<UUID> ids);

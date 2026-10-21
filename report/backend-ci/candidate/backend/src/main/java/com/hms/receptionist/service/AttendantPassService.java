@@ -1,16 +1,16 @@
-package com.hms.receptionist.service;
+package com.hms.modules.receptionist.service;
 
 import com.hms.common.exception.BusinessRuleException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.entity.BedAssignment;
-import com.hms.ipd.repository.BedAssignmentRepository;
-import com.hms.opd.service.NumberingService;
-import com.hms.receptionist.dto.request.AttendantPassCreateRequest;
-import com.hms.receptionist.dto.response.AttendantPassResponse;
-import com.hms.receptionist.entity.AttendantPass;
-import com.hms.receptionist.repository.AttendantPassRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.entity.BedAssignment;
+import com.hms.modules.ipd.repository.BedAssignmentRepository;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.receptionist.dto.request.AttendantPassCreateRequest;
+import com.hms.modules.receptionist.dto.response.AttendantPassResponse;
+import com.hms.modules.receptionist.entity.AttendantPass;
+import com.hms.modules.receptionist.repository.AttendantPassRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;

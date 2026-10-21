@@ -1,4 +1,4 @@
-package com.hms.patientportal;
+package com.hms.modules.patientportal;
 
 
 import org.junit.jupiter.api.Test;
@@ -22,23 +22,23 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.appointment.entity.Appointment;
-import com.hms.appointment.repository.AppointmentRepository;
-import com.hms.clinical.entity.Prescription;
-import com.hms.clinical.repository.PrescriptionRepository;
+import com.hms.modules.appointment.entity.Appointment;
+import com.hms.modules.appointment.repository.AppointmentRepository;
+import com.hms.modules.clinical.entity.Prescription;
+import com.hms.modules.clinical.repository.PrescriptionRepository;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.document.entity.Document;
-import com.hms.document.repository.DocumentRepository;
-import com.hms.laboratory.entity.LabOrder;
-import com.hms.laboratory.repository.LabOrderRepository;
-import com.hms.opd.entity.OpdVisit;
-import com.hms.opd.repository.OpdVisitRepository;
-import com.hms.patient.entity.Patient;
-import com.hms.patient.repository.PatientRepository;
-import com.hms.patientbilling.entity.PatientBill;
-import com.hms.patientbilling.repository.PatientBillRepository;
-import com.hms.patientportal.entity.PortalSession;
-import com.hms.patientportal.service.PatientPortalService;
+import com.hms.modules.document.entity.Document;
+import com.hms.modules.document.repository.DocumentRepository;
+import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.repository.LabOrderRepository;
+import com.hms.modules.opd.entity.OpdVisit;
+import com.hms.modules.opd.repository.OpdVisitRepository;
+import com.hms.modules.patient.entity.Patient;
+import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.modules.patientbilling.entity.PatientBill;
+import com.hms.modules.patientbilling.repository.PatientBillRepository;
+import com.hms.modules.patientportal.entity.PortalSession;
+import com.hms.modules.patientportal.service.PatientPortalService;
 @ExtendWith(MockitoExtension.class)
 class PatientPortalServiceTest {
 

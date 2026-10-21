@@ -1,4 +1,4 @@
-package com.hms.common.tenant;
+package com.hms.security.tenant;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

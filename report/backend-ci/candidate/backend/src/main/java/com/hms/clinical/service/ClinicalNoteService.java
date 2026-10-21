@@ -1,4 +1,4 @@
-package com.hms.clinical.service;
+package com.hms.modules.clinical.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,19 +7,19 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
-import com.hms.clinical.dto.request.ClinicalNoteRequest;
-import com.hms.clinical.dto.response.ClinicalNoteResponse;
-import com.hms.clinical.entity.ClinicalNote;
-import com.hms.clinical.entity.Consultation;
-import com.hms.clinical.mapper.ClinicalNoteMapper;
-import com.hms.clinical.repository.ClinicalNoteRepository;
-import com.hms.clinical.repository.ConsultationRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.clinical.dto.request.ClinicalNoteRequest;
+import com.hms.modules.clinical.dto.response.ClinicalNoteResponse;
+import com.hms.modules.clinical.entity.ClinicalNote;
+import com.hms.modules.clinical.entity.Consultation;
+import com.hms.modules.clinical.mapper.ClinicalNoteMapper;
+import com.hms.modules.clinical.repository.ClinicalNoteRepository;
+import com.hms.modules.clinical.repository.ConsultationRepository;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.entity.OpdVisit;
-import com.hms.opd.repository.OpdVisitRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.opd.entity.OpdVisit;
+import com.hms.modules.opd.repository.OpdVisitRepository;
 @Service
 public class ClinicalNoteService {
 

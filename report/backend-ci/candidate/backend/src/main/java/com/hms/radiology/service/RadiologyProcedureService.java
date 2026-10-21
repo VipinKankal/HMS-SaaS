@@ -1,4 +1,4 @@
-package com.hms.radiology.service;
+package com.hms.modules.radiology.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,19 +10,19 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.radiology.dto.request.RadiologyProcedureRequest;
-import com.hms.radiology.dto.response.RadiologyProcedureResponse;
-import com.hms.radiology.entity.RadiologyProcedure;
-import com.hms.radiology.entity.RadiologyProcedureCategory;
-import com.hms.radiology.mapper.RadiologyProcedureMapper;
-import com.hms.radiology.repository.RadiologyProcedureCategoryRepository;
-import com.hms.radiology.repository.RadiologyProcedureRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.radiology.dto.request.RadiologyProcedureRequest;
+import com.hms.modules.radiology.dto.response.RadiologyProcedureResponse;
+import com.hms.modules.radiology.entity.RadiologyProcedure;
+import com.hms.modules.radiology.entity.RadiologyProcedureCategory;
+import com.hms.modules.radiology.mapper.RadiologyProcedureMapper;
+import com.hms.modules.radiology.repository.RadiologyProcedureCategoryRepository;
+import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
 @Service
 public class RadiologyProcedureService {
 

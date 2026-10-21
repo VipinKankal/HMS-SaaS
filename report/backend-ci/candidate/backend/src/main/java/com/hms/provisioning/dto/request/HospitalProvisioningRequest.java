@@ -1,4 +1,4 @@
-package com.hms.provisioning.dto.request;
+package com.hms.modules.provisioning.dto.request;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;

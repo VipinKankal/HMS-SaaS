@@ -1,4 +1,4 @@
-package com.hms.clinical.entity;
+package com.hms.modules.clinical.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

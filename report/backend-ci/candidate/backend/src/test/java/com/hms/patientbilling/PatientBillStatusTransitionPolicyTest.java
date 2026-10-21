@@ -1,4 +1,4 @@
-package com.hms.patientbilling;
+package com.hms.modules.patientbilling;
 
 import org.junit.jupiter.api.Test;
 

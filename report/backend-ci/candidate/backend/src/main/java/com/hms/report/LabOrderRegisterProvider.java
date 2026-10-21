@@ -1,4 +1,4 @@
-package com.hms.report;
+package com.hms.modules.report;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,10 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import com.hms.laboratory.entity.LabOrder;
-import com.hms.laboratory.repository.LabOrderRepository;
-import com.hms.report.dto.request.ReportFilters;
-import com.hms.report.service.ReportDataProvider;
+import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.repository.LabOrderRepository;
+import com.hms.modules.report.dto.request.ReportFilters;
+import com.hms.modules.report.service.ReportDataProvider;
 /**
  * Branch-scoped laboratory order register (§30, §42). Reuses the laboratory module's branch-scoped
  * search; when no branch context is present the report yields no rows rather than widening scope.

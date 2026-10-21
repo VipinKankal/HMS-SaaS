@@ -1,12 +1,12 @@
-package com.hms.owner.service;
+package com.hms.modules.subscription.service;
 
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.owner.dto.response.OwnerSubscriptionRenewResponse;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.SubscriptionRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.subscription.dto.response.OwnerSubscriptionRenewResponse;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

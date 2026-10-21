@@ -1,4 +1,4 @@
-package com.hms.patient;
+package com.hms.modules.patient;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,17 +15,17 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.patient.dto.request.PatientConsentRequest;
-import com.hms.patient.dto.response.PatientConsentResponse;
-import com.hms.patient.entity.Patient;
-import com.hms.patient.entity.PatientConsent;
-import com.hms.patient.repository.PatientConsentRepository;
-import com.hms.patient.repository.PatientRepository;
-import com.hms.patient.service.PatientConsentService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.patient.dto.request.PatientConsentRequest;
+import com.hms.modules.patient.dto.response.PatientConsentResponse;
+import com.hms.modules.patient.entity.Patient;
+import com.hms.modules.patient.entity.PatientConsent;
+import com.hms.modules.patient.repository.PatientConsentRepository;
+import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.modules.patient.service.PatientConsentService;
 @ExtendWith(MockitoExtension.class)
 class PatientConsentServiceTest {
 

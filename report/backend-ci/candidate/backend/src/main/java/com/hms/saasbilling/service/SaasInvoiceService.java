@@ -1,4 +1,4 @@
-package com.hms.saasbilling.service;
+package com.hms.modules.saasbilling.service;
 
 
 import org.springframework.data.domain.Page;
@@ -15,37 +15,37 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.service.NumberingService;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.saasbilling.dto.request.SaasInvoiceCreateRequest;
-import com.hms.saasbilling.dto.request.SaasInvoiceItemRequest;
-import com.hms.saasbilling.dto.response.SaasInvoiceItemResponse;
-import com.hms.saasbilling.dto.response.SaasInvoiceResponse;
-import com.hms.saasbilling.dto.response.SaasTaxRecordResponse;
-import com.hms.saasbilling.entity.SaasCoupon;
-import com.hms.saasbilling.entity.SaasCouponUsage;
-import com.hms.saasbilling.entity.SaasDiscount;
-import com.hms.saasbilling.entity.SaasInvoice;
-import com.hms.saasbilling.entity.SaasInvoiceItem;
-import com.hms.saasbilling.entity.SaasTaxRecord;
-import com.hms.saasbilling.mapper.SaasInvoiceItemMapper;
-import com.hms.saasbilling.mapper.SaasInvoiceMapper;
-import com.hms.saasbilling.repository.SaasCouponRepository;
-import com.hms.saasbilling.repository.SaasCouponUsageRepository;
-import com.hms.saasbilling.repository.SaasDiscountRepository;
-import com.hms.saasbilling.repository.SaasInvoiceItemRepository;
-import com.hms.saasbilling.repository.SaasInvoiceRepository;
-import com.hms.saasbilling.repository.SaasTaxRecordRepository;
-import com.hms.saasbilling.SaasDiscountResponse;
-import com.hms.saasbilling.SaasInvoiceStatusTransitionPolicy;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.saasbilling.dto.request.SaasInvoiceCreateRequest;
+import com.hms.modules.saasbilling.dto.request.SaasInvoiceItemRequest;
+import com.hms.modules.saasbilling.dto.response.SaasInvoiceItemResponse;
+import com.hms.modules.saasbilling.dto.response.SaasInvoiceResponse;
+import com.hms.modules.saasbilling.dto.response.SaasTaxRecordResponse;
+import com.hms.modules.saasbilling.entity.SaasCoupon;
+import com.hms.modules.saasbilling.entity.SaasCouponUsage;
+import com.hms.modules.saasbilling.entity.SaasDiscount;
+import com.hms.modules.saasbilling.entity.SaasInvoice;
+import com.hms.modules.saasbilling.entity.SaasInvoiceItem;
+import com.hms.modules.saasbilling.entity.SaasTaxRecord;
+import com.hms.modules.saasbilling.mapper.SaasInvoiceItemMapper;
+import com.hms.modules.saasbilling.mapper.SaasInvoiceMapper;
+import com.hms.modules.saasbilling.repository.SaasCouponRepository;
+import com.hms.modules.saasbilling.repository.SaasCouponUsageRepository;
+import com.hms.modules.saasbilling.repository.SaasDiscountRepository;
+import com.hms.modules.saasbilling.repository.SaasInvoiceItemRepository;
+import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
+import com.hms.modules.saasbilling.repository.SaasTaxRecordRepository;
+import com.hms.modules.saasbilling.SaasDiscountResponse;
+import com.hms.modules.saasbilling.SaasInvoiceStatusTransitionPolicy;
 /**
  * SaaS invoice lifecycle. Access is restricted to SUPER_ADMIN and COMPANY_ADMIN; hospital roles and
  * patient identities are always denied. Amounts are always computed on the server.

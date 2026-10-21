@@ -1,4 +1,4 @@
-package com.hms.doctor.repository;
+package com.hms.modules.doctor.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.doctor.entity.DoctorSchedule;
+import com.hms.modules.doctor.entity.DoctorSchedule;
 public interface DoctorScheduleRepository extends JpaRepository<DoctorSchedule, UUID> {
 
     Page<DoctorSchedule> findByDoctorId(UUID doctorId, Pageable pageable);

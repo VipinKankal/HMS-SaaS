@@ -1,8 +1,8 @@
-package com.hms.doctor.mapper;
+package com.hms.modules.doctor.mapper;
 
-import com.hms.doctor.dto.request.DoctorProfileRequest;
-import com.hms.doctor.dto.response.DoctorProfileResponse;
-import com.hms.doctor.entity.DoctorProfile;
+import com.hms.modules.doctor.dto.request.DoctorProfileRequest;
+import com.hms.modules.doctor.dto.response.DoctorProfileResponse;
+import com.hms.modules.doctor.entity.DoctorProfile;
 public final class DoctorProfileMapper {
 
     private DoctorProfileMapper() {

@@ -1,4 +1,4 @@
-package com.hms.report;
+package com.hms.modules.report;
 
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,15 +27,15 @@ import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.AuthorizationService;
-import com.hms.report.dto.response.ReportColumn;
-import com.hms.report.dto.response.ReportDefinitionResponse;
-import com.hms.report.dto.response.ReportPageResponse;
-import com.hms.report.entity.ReportDefinition;
-import com.hms.report.security.ReportPermissions;
-import com.hms.report.service.ReportDataProvider;
-import com.hms.report.service.ReportQueryService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.report.dto.response.ReportColumn;
+import com.hms.modules.report.dto.response.ReportDefinitionResponse;
+import com.hms.modules.report.dto.response.ReportPageResponse;
+import com.hms.modules.report.entity.ReportDefinition;
+import com.hms.modules.report.security.ReportPermissions;
+import com.hms.modules.report.service.ReportDataProvider;
+import com.hms.modules.report.service.ReportQueryService;
 @ExtendWith(MockitoExtension.class)
 class ReportQueryServiceTest {
 

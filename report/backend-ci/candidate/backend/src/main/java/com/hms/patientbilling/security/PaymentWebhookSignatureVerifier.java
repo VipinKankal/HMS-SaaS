@@ -1,4 +1,4 @@
-package com.hms.patientbilling.security;
+package com.hms.modules.patientbilling.security;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;

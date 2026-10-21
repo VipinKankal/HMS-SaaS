@@ -1,4 +1,4 @@
-package com.hms.radiology.service;
+package com.hms.modules.radiology.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,17 +10,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.radiology.dto.request.RadiologyModalityRequest;
-import com.hms.radiology.dto.response.RadiologyModalityResponse;
-import com.hms.radiology.entity.RadiologyModality;
-import com.hms.radiology.mapper.RadiologyModalityMapper;
-import com.hms.radiology.repository.RadiologyModalityRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.radiology.dto.request.RadiologyModalityRequest;
+import com.hms.modules.radiology.dto.response.RadiologyModalityResponse;
+import com.hms.modules.radiology.entity.RadiologyModality;
+import com.hms.modules.radiology.mapper.RadiologyModalityMapper;
+import com.hms.modules.radiology.repository.RadiologyModalityRepository;
 @Service
 public class RadiologyModalityService {
 

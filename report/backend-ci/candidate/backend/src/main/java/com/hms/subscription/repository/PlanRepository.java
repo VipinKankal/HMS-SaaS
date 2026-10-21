@@ -1,4 +1,4 @@
-package com.hms.subscription.repository;
+package com.hms.modules.subscription.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.subscription.entity.Plan;
+import com.hms.modules.subscription.entity.Plan;
 public interface PlanRepository extends JpaRepository<Plan, UUID> {
 
     Page<Plan> findByCompanyId(UUID companyId, Pageable pageable);

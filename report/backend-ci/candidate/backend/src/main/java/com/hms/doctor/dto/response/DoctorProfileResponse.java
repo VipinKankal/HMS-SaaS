@@ -1,4 +1,4 @@
-package com.hms.doctor.dto.response;
+package com.hms.modules.doctor.dto.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;

@@ -1,4 +1,4 @@
-package com.hms.saasbilling.dto.response;
+package com.hms.modules.saasbilling.dto.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;

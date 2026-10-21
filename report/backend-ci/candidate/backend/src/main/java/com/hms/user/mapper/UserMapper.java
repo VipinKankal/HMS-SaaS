@@ -1,11 +1,11 @@
-package com.hms.user.mapper;
+package com.hms.modules.user.mapper;
 
 import java.util.List;
 
-import com.hms.user.dto.response.UserBranchSummary;
-import com.hms.user.dto.response.UserResponse;
-import com.hms.user.dto.response.UserRoleSummary;
-import com.hms.user.entity.User;
+import com.hms.modules.user.dto.response.UserBranchSummary;
+import com.hms.modules.user.dto.response.UserResponse;
+import com.hms.modules.user.dto.response.UserRoleSummary;
+import com.hms.modules.user.entity.User;
 public final class UserMapper {
 
     private UserMapper() { }

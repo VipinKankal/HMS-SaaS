@@ -1,4 +1,4 @@
-package com.hms.radiology;
+package com.hms.modules.radiology;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,17 +22,17 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.InvalidStateTransitionException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.service.NumberingService;
-import com.hms.radiology.dto.request.RadiologyOrderRequest;
-import com.hms.radiology.dto.response.RadiologyOrderResponse;
-import com.hms.radiology.entity.RadiologyOrder;
-import com.hms.radiology.entity.RadiologyProcedure;
-import com.hms.radiology.repository.RadiologyOrderRepository;
-import com.hms.radiology.repository.RadiologyProcedureRepository;
-import com.hms.radiology.service.RadiologyOrderService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.radiology.dto.request.RadiologyOrderRequest;
+import com.hms.modules.radiology.dto.response.RadiologyOrderResponse;
+import com.hms.modules.radiology.entity.RadiologyOrder;
+import com.hms.modules.radiology.entity.RadiologyProcedure;
+import com.hms.modules.radiology.repository.RadiologyOrderRepository;
+import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
+import com.hms.modules.radiology.service.RadiologyOrderService;
 @ExtendWith(MockitoExtension.class)
 class RadiologyOrderServiceTest {
 
@@ -183,7 +183,7 @@ class RadiologyOrderServiceTest {
         order.setStatus("ORDERED");
         when(repository.findById(order.getId())).thenReturn(Optional.of(order));
         when(authorizationService.currentUser()).thenReturn(
-                new com.hms.common.security.AuthenticatedUser(
+                new com.hms.security.AuthenticatedUser(
                         UUID.randomUUID(), UUID.randomUUID(), organizationId, branchId, Set.of(), Set.of(), 0));
 
         RadiologyOrderResponse response = service.get(order.getId());

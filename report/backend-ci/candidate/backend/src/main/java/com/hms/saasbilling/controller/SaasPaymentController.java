@@ -1,4 +1,4 @@
-package com.hms.saasbilling.controller;
+package com.hms.modules.saasbilling.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,9 +18,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.saasbilling.dto.request.SaasPaymentRequest;
-import com.hms.saasbilling.dto.response.SaasPaymentResponse;
-import com.hms.saasbilling.service.SaasPaymentService;
+import com.hms.modules.saasbilling.dto.request.SaasPaymentRequest;
+import com.hms.modules.saasbilling.dto.response.SaasPaymentResponse;
+import com.hms.modules.saasbilling.service.SaasPaymentService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "SaaS Billing")
 @RestController
 @RequestMapping("/api/v1")

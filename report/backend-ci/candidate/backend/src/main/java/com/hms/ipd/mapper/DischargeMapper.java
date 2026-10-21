@@ -1,8 +1,8 @@
-package com.hms.ipd.mapper;
+package com.hms.modules.ipd.mapper;
 
-import com.hms.ipd.dto.request.DischargeRequest;
-import com.hms.ipd.dto.response.DischargeResponse;
-import com.hms.ipd.entity.Discharge;
+import com.hms.modules.ipd.dto.request.DischargeRequest;
+import com.hms.modules.ipd.dto.response.DischargeResponse;
+import com.hms.modules.ipd.entity.Discharge;
 public final class DischargeMapper {
 
     private DischargeMapper() { }

@@ -1,4 +1,4 @@
-package com.hms.subscription.repository;
+package com.hms.modules.subscription.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.subscription.entity.PlanFeature;
+import com.hms.modules.subscription.entity.PlanFeature;
 public interface PlanFeatureRepository extends JpaRepository<PlanFeature, UUID> {
 
     List<PlanFeature> findByPlanId(UUID planId);

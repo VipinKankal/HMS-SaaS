@@ -1,4 +1,4 @@
-package com.hms.saasbilling.repository;
+package com.hms.modules.saasbilling.repository;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.saasbilling.entity.SaasInvoice;
+import com.hms.modules.saasbilling.entity.SaasInvoice;
 public interface SaasInvoiceRepository extends JpaRepository<SaasInvoice, UUID> {
 
     @Query("""

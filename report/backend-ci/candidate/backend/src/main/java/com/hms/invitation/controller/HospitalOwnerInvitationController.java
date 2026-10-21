@@ -1,4 +1,4 @@
-package com.hms.invitation.controller;
+package com.hms.modules.invitation.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -19,12 +19,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.invitation.dto.request.HospitalOwnerInvitationRequest;
-import com.hms.invitation.dto.request.InvitationAcceptRequest;
-import com.hms.invitation.dto.response.HospitalOwnerInvitationResponse;
-import com.hms.invitation.dto.response.InvitationAcceptResponse;
-import com.hms.invitation.dto.response.InvitationValidateResponse;
-import com.hms.invitation.service.HospitalOwnerInvitationService;
+import com.hms.modules.invitation.dto.request.HospitalOwnerInvitationRequest;
+import com.hms.modules.invitation.dto.request.InvitationAcceptRequest;
+import com.hms.modules.invitation.dto.response.HospitalOwnerInvitationResponse;
+import com.hms.modules.invitation.dto.response.InvitationAcceptResponse;
+import com.hms.modules.invitation.dto.response.InvitationValidateResponse;
+import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "invitation")
 @RestController
 @RequestMapping("/api/v1/invitations")

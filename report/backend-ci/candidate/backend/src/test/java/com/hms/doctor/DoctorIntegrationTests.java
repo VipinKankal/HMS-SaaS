@@ -1,4 +1,4 @@
-package com.hms.doctor;
+package com.hms.modules.doctor;
 
 
 
@@ -32,15 +32,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.doctor.dto.request.DoctorFeeRequest;
-import com.hms.doctor.dto.request.DoctorScheduleRequest;
-import com.hms.doctor.dto.response.DoctorProfileResponse;
-import com.hms.doctor.dto.response.DoctorScheduleResponse;
-import com.hms.doctor.service.DoctorAvailabilityService;
-import com.hms.doctor.service.DoctorFeeService;
-import com.hms.doctor.service.DoctorProfileService;
-import com.hms.doctor.service.DoctorScheduleService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.modules.doctor.dto.request.DoctorFeeRequest;
+import com.hms.modules.doctor.dto.request.DoctorScheduleRequest;
+import com.hms.modules.doctor.dto.response.DoctorProfileResponse;
+import com.hms.modules.doctor.dto.response.DoctorScheduleResponse;
+import com.hms.modules.doctor.service.DoctorAvailabilityService;
+import com.hms.modules.doctor.service.DoctorFeeService;
+import com.hms.modules.doctor.service.DoctorProfileService;
+import com.hms.modules.doctor.service.DoctorScheduleService;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class DoctorIntegrationTests {

@@ -1,4 +1,4 @@
-package com.hms.opd.repository;
+package com.hms.modules.opd.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -9,7 +9,7 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.opd.entity.NumberingSequence;
+import com.hms.modules.opd.entity.NumberingSequence;
 public interface NumberingSequenceRepository extends JpaRepository<NumberingSequence, UUID> {
 
     // Locks the namespace even when its sequence row does not exist yet.

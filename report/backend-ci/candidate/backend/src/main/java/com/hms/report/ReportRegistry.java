@@ -1,4 +1,4 @@
-package com.hms.report;
+package com.hms.modules.report;
 
 
 
@@ -20,9 +20,9 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.report.dto.response.ReportColumn;
-import com.hms.report.entity.ReportDefinition;
-import com.hms.report.security.ReportPermissions;
+import com.hms.modules.report.dto.response.ReportColumn;
+import com.hms.modules.report.entity.ReportDefinition;
+import com.hms.modules.report.security.ReportPermissions;
 /**
  * Catalogue of the authorized reports the platform exposes (§42). A report can only be queried or
  * exported if it is registered here, so clients can never request arbitrary data sources.

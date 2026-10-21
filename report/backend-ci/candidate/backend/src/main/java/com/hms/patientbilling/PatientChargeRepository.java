@@ -1,4 +1,4 @@
-package com.hms.patientbilling;
+package com.hms.modules.patientbilling;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.patientbilling.entity.PatientCharge;
+import com.hms.modules.patientbilling.entity.PatientCharge;
 public interface PatientChargeRepository extends JpaRepository<PatientCharge, UUID> {
 
     @Query("""

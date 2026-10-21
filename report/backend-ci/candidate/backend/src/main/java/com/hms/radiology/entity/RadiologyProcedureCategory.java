@@ -1,4 +1,4 @@
-package com.hms.radiology.entity;
+package com.hms.modules.radiology.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

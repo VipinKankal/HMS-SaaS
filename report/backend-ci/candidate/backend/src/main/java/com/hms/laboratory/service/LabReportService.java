@@ -1,4 +1,4 @@
-package com.hms.laboratory.service;
+package com.hms.modules.laboratory.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,19 +7,19 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.laboratory.dto.response.LabReportResponse;
-import com.hms.laboratory.entity.LabOrder;
-import com.hms.laboratory.entity.LabOrderItem;
-import com.hms.laboratory.entity.LabReport;
-import com.hms.laboratory.mapper.LabReportMapper;
-import com.hms.laboratory.repository.LabOrderItemRepository;
-import com.hms.laboratory.repository.LabOrderRepository;
-import com.hms.laboratory.repository.LabReportRepository;
-import com.hms.opd.service.NumberingService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.laboratory.dto.response.LabReportResponse;
+import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.entity.LabOrderItem;
+import com.hms.modules.laboratory.entity.LabReport;
+import com.hms.modules.laboratory.mapper.LabReportMapper;
+import com.hms.modules.laboratory.repository.LabOrderItemRepository;
+import com.hms.modules.laboratory.repository.LabOrderRepository;
+import com.hms.modules.laboratory.repository.LabReportRepository;
+import com.hms.modules.opd.service.NumberingService;
 @Service
 public class LabReportService {
 

@@ -1,4 +1,4 @@
-package com.hms.patientportal;
+package com.hms.modules.patientportal;
 
 
 import org.junit.jupiter.api.Test;
@@ -17,10 +17,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.patientportal.dto.request.PatientPortalLoginRequest;
-import com.hms.patientportal.entity.PortalSession;
-import com.hms.patientportal.service.PatientPortalAuthService;
-import com.hms.patientportal.service.PortalResourceService;
+import com.hms.modules.patientportal.dto.request.PatientPortalLoginRequest;
+import com.hms.modules.patientportal.entity.PortalSession;
+import com.hms.modules.patientportal.service.PatientPortalAuthService;
+import com.hms.modules.patientportal.service.PortalResourceService;
 import com.hms.testing.PostgresTestDatabase;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @AutoConfigureMockMvc

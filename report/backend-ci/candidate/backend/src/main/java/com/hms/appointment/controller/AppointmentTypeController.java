@@ -1,4 +1,4 @@
-package com.hms.appointment.controller;
+package com.hms.modules.appointment.controller;
 
 
 import jakarta.validation.Valid;
@@ -8,9 +8,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
-import com.hms.appointment.dto.request.AppointmentTypeRequest;
-import com.hms.appointment.dto.response.AppointmentTypeResponse;
-import com.hms.appointment.service.AppointmentTypeService;
+import com.hms.modules.appointment.dto.request.AppointmentTypeRequest;
+import com.hms.modules.appointment.dto.response.AppointmentTypeResponse;
+import com.hms.modules.appointment.service.AppointmentTypeService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;

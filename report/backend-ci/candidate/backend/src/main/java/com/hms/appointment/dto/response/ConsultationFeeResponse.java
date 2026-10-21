@@ -1,4 +1,4 @@
-package com.hms.appointment.dto.response;
+package com.hms.modules.appointment.dto.response;
 
 import java.math.BigDecimal;
 import java.util.UUID;

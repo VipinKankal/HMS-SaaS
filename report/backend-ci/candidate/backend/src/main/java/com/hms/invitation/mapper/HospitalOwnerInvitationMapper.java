@@ -1,7 +1,7 @@
-package com.hms.invitation.mapper;
+package com.hms.modules.invitation.mapper;
 
-import com.hms.invitation.dto.response.HospitalOwnerInvitationResponse;
-import com.hms.invitation.entity.HospitalOwnerInvitation;
+import com.hms.modules.invitation.dto.response.HospitalOwnerInvitationResponse;
+import com.hms.modules.invitation.entity.HospitalOwnerInvitation;
 
 public final class HospitalOwnerInvitationMapper {
 

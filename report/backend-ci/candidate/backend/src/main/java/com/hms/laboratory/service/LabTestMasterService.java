@@ -1,4 +1,4 @@
-package com.hms.laboratory.service;
+package com.hms.modules.laboratory.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,18 +11,18 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.laboratory.dto.request.LabTestMasterRequest;
-import com.hms.laboratory.dto.response.LabTestMasterResponse;
-import com.hms.laboratory.entity.LabTestMaster;
-import com.hms.laboratory.mapper.LabTestMasterMapper;
-import com.hms.laboratory.repository.LabTestMasterRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.laboratory.dto.request.LabTestMasterRequest;
+import com.hms.modules.laboratory.dto.response.LabTestMasterResponse;
+import com.hms.modules.laboratory.entity.LabTestMaster;
+import com.hms.modules.laboratory.mapper.LabTestMasterMapper;
+import com.hms.modules.laboratory.repository.LabTestMasterRepository;
 @Service
 public class LabTestMasterService {
 

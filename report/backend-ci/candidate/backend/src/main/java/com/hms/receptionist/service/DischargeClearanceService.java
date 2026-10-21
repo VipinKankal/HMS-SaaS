@@ -1,9 +1,9 @@
-package com.hms.receptionist.service;
+package com.hms.modules.receptionist.service;
 
 import com.hms.common.exception.BusinessRuleException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.receptionist.entity.DischargeClearance;
-import com.hms.receptionist.repository.DischargeClearanceRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.receptionist.entity.DischargeClearance;
+import com.hms.modules.receptionist.repository.DischargeClearanceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

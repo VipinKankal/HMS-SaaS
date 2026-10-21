@@ -1,4 +1,4 @@
-package com.hms.common.tenant;
+package com.hms.security.tenant;
 
 import java.util.UUID;
 

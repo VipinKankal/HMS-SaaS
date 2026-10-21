@@ -1,4 +1,4 @@
-package com.hms.auth.service;
+package com.hms.modules.auth.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,13 +8,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.auth.dto.response.AuthBranchSummary;
-import com.hms.auth.dto.response.BranchSelectionResponse;
-import com.hms.auth.dto.response.MeResponse;
+import com.hms.modules.auth.dto.response.AuthBranchSummary;
+import com.hms.modules.auth.dto.response.BranchSelectionResponse;
+import com.hms.modules.auth.dto.response.MeResponse;
 import com.hms.common.exception.AuthorizationException;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserBranchRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserBranchRepository;
+import com.hms.modules.user.repository.UserRepository;
 /**
  * Current-user ("me") queries and branch selection.
  */
@@ -26,18 +26,18 @@ public class MeService {
     private final UserRepository userRepository;
     private final UserBranchRepository userBranchRepository;
     private final AccessContextService accessContextService;
-    private final com.hms.common.security.JwtAccessTokenService tokens;
-    private final com.hms.user.service.UserService credentials;
-    private final com.hms.common.security.AuthorizationService authorization;
-    private final com.hms.audit.service.LoginAuditService audit;
+    private final com.hms.security.JwtAccessTokenService tokens;
+    private final com.hms.modules.user.service.UserService credentials;
+    private final com.hms.security.AuthorizationService authorization;
+    private final com.hms.modules.audit.service.LoginAuditService audit;
 
     public MeService(UserRepository userRepository,
                      UserBranchRepository userBranchRepository,
                      AccessContextService accessContextService,
-                     com.hms.common.security.JwtAccessTokenService tokens,
-                     com.hms.user.service.UserService credentials,
-                     com.hms.common.security.AuthorizationService authorization,
-                     com.hms.audit.service.LoginAuditService audit) {
+                     com.hms.security.JwtAccessTokenService tokens,
+                     com.hms.modules.user.service.UserService credentials,
+                     com.hms.security.AuthorizationService authorization,
+                     com.hms.modules.audit.service.LoginAuditService audit) {
         this.userRepository = userRepository;
         this.userBranchRepository = userBranchRepository;
         this.accessContextService = accessContextService;
@@ -101,7 +101,7 @@ public class MeService {
                 .findFirst()
                 .orElseThrow(() -> new AuthorizationException("BRANCH_ACCESS_DENIED",
                         "You do not have access to this branch"));
-        String token = tokens.createAccessToken(new com.hms.common.security.JwtAccessTokenClaims(
+        String token = tokens.createAccessToken(new com.hms.security.JwtAccessTokenClaims(
                 userId.toString(), userId.toString(), context.companyId().toString(), user.getOrganizationId().toString(),
                 branchId.toString(), new ArrayList<>(context.roles()), new ArrayList<>(context.permissions()),
                 credentials.credentialFor(userId).getTokenVersion()));

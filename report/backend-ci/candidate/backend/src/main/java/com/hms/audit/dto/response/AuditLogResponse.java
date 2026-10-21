@@ -1,9 +1,9 @@
-package com.hms.audit.dto.response;
+package com.hms.modules.audit.dto.response;
 
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.entity.AuditLog;
+import com.hms.modules.audit.entity.AuditLog;
 public record AuditLogResponse(UUID id, UUID companyId, UUID organizationId, UUID branchId,
         UUID userId, UUID patientId, String action, String module, String entityType, UUID entityId,
         String oldValues, String newValues, String ipAddress, String userAgent, String requestId, Instant timestamp) {

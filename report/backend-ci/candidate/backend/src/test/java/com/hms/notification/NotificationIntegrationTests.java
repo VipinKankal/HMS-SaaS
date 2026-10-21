@@ -1,6 +1,6 @@
-package com.hms.notification;
+package com.hms.modules.notification;
 
-import com.hms.notification.service.NotificationDeliveryService.DeliveryOutcome;
+import com.hms.modules.notification.service.NotificationDeliveryService.DeliveryOutcome;
 
 import com.hms.testing.PostgresTestDatabase;
 
@@ -27,13 +27,13 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.HmsAuthenticationToken;
-import com.hms.notification.event.NotificationEvent;
-import com.hms.notification.event.NotificationEventPublisher;
-import com.hms.notification.repository.NotificationRepository;
-import com.hms.notification.service.NotificationDeliveryService;
-import com.hms.notification.service.NotificationService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.HmsAuthenticationToken;
+import com.hms.modules.notification.event.NotificationEvent;
+import com.hms.modules.notification.event.NotificationEventPublisher;
+import com.hms.modules.notification.repository.NotificationRepository;
+import com.hms.modules.notification.service.NotificationDeliveryService;
+import com.hms.modules.notification.service.NotificationService;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class NotificationIntegrationTests {

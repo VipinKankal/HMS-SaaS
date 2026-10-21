@@ -1,4 +1,4 @@
-package com.hms.appointment.repository;
+package com.hms.modules.appointment.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,7 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 
-import com.hms.appointment.entity.AppointmentType;
+import com.hms.modules.appointment.entity.AppointmentType;
 public interface AppointmentTypeRepository extends JpaRepository<AppointmentType, UUID> {
 
     @Query("select (count(t) > 0) from AppointmentType t where t.id = :id and t.organizationId = :org and (t.branchId is null or t.branchId = :branch)")

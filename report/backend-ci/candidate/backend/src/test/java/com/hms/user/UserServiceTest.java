@@ -1,4 +1,4 @@
-package com.hms.user;
+package com.hms.modules.user;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,11 +19,11 @@ import static org.mockito.Mockito.verify;
 
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.PasswordPolicy;
-import com.hms.user.entity.UserCredential;
-import com.hms.user.repository.UserCredentialRepository;
-import com.hms.user.repository.UserRepository;
-import com.hms.user.service.UserService;
+import com.hms.security.PasswordPolicy;
+import com.hms.modules.user.entity.UserCredential;
+import com.hms.modules.user.repository.UserCredentialRepository;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.service.UserService;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {

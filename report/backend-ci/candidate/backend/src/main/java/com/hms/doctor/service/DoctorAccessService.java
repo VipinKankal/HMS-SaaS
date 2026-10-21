@@ -1,15 +1,15 @@
-package com.hms.doctor.service;
+package com.hms.modules.doctor.service;
 
 
 import org.springframework.stereotype.Service;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.doctor.entity.DoctorProfile;
-import com.hms.doctor.repository.DoctorProfileRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.doctor.entity.DoctorProfile;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.user.repository.UserRepository;
 @Service
 public class DoctorAccessService {
     private final AuthorizationService auth;

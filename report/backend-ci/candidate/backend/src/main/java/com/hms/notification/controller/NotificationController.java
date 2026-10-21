@@ -1,7 +1,7 @@
-package com.hms.notification.controller;
+package com.hms.modules.notification.controller;
 
 
-import com.hms.notification.service.NotificationDeliveryService.DeliveryOutcome;
+import com.hms.modules.notification.service.NotificationDeliveryService.DeliveryOutcome;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -23,12 +23,12 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.notification.dto.request.NotificationRequest;
-import com.hms.notification.dto.request.NotificationTemplateRequest;
-import com.hms.notification.dto.response.NotificationLogResponse;
-import com.hms.notification.dto.response.NotificationResponse;
-import com.hms.notification.dto.response.NotificationTemplateResponse;
-import com.hms.notification.service.NotificationService;
+import com.hms.modules.notification.dto.request.NotificationRequest;
+import com.hms.modules.notification.dto.request.NotificationTemplateRequest;
+import com.hms.modules.notification.dto.response.NotificationLogResponse;
+import com.hms.modules.notification.dto.response.NotificationResponse;
+import com.hms.modules.notification.dto.response.NotificationTemplateResponse;
+import com.hms.modules.notification.service.NotificationService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Notifications")
 @RestController
 @RequestMapping("/api/v1")

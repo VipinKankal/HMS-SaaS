@@ -1,4 +1,8 @@
-package com.hms.receptionist.dto.response;
+package com.hms.roles.receptionist;
+
+import com.hms.modules.receptionist.dto.response.TodayArrival;
+
+import com.hms.modules.receptionist.dto.response.DoctorQueueSummary;
 
 import java.util.List;
 import java.util.UUID;

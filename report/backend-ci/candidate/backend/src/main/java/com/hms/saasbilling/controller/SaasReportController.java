@@ -1,4 +1,4 @@
-package com.hms.saasbilling.controller;
+package com.hms.modules.saasbilling.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,8 +11,8 @@ import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.saasbilling.dto.response.SaasReportSummary;
-import com.hms.saasbilling.service.SaasReportService;
+import com.hms.modules.saasbilling.dto.response.SaasReportSummary;
+import com.hms.modules.saasbilling.service.SaasReportService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "SaaS Billing")
 @RestController
 @RequestMapping("/api/v1/saas/reports")

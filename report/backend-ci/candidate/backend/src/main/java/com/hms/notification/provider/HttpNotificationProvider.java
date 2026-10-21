@@ -1,4 +1,4 @@
-package com.hms.notification.provider;
+package com.hms.modules.notification.provider;
 
 import jakarta.annotation.PreDestroy;
 
@@ -13,7 +13,7 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Set;
 
-import com.hms.notification.dto.request.NotificationPayload;
+import com.hms.modules.notification.dto.request.NotificationPayload;
 /** Adapter contract: POST JSON to a secured notification gateway; response must contain messageId. */
 @Component
 @ConditionalOnProperty(name = "hms.notification.gateway.enabled", havingValue = "true")

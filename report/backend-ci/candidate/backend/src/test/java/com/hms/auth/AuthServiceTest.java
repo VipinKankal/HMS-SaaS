@@ -1,4 +1,4 @@
-package com.hms.auth;
+package com.hms.modules.auth;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,24 +19,24 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.LoginAuditService;
-import com.hms.auth.dto.request.LoginRequest;
-import com.hms.auth.dto.request.RefreshRequest;
-import com.hms.auth.service.AccessContextService;
-import com.hms.auth.service.AuthService;
+import com.hms.modules.audit.service.LoginAuditService;
+import com.hms.modules.auth.dto.request.LoginRequest;
+import com.hms.modules.auth.dto.request.RefreshRequest;
+import com.hms.modules.auth.service.AccessContextService;
+import com.hms.modules.auth.service.AuthService;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.common.security.JwtAccessTokenService;
-import com.hms.user.entity.RefreshToken;
-import com.hms.user.entity.User;
-import com.hms.user.entity.UserCredential;
-import com.hms.user.entity.UserMfa;
-import com.hms.user.repository.UserRepository;
-import com.hms.user.service.MfaService;
-import com.hms.user.service.PasswordResetService;
-import com.hms.user.service.RecoveryCodeService;
-import com.hms.user.service.RefreshTokenService;
-import com.hms.user.service.SessionManagementService;
-import com.hms.user.service.UserService;
+import com.hms.security.JwtAccessTokenService;
+import com.hms.modules.user.entity.RefreshToken;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.entity.UserCredential;
+import com.hms.modules.user.entity.UserMfa;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.service.MfaService;
+import com.hms.modules.user.service.PasswordResetService;
+import com.hms.modules.user.service.RecoveryCodeService;
+import com.hms.modules.user.service.RefreshTokenService;
+import com.hms.modules.user.service.SessionManagementService;
+import com.hms.modules.user.service.UserService;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {

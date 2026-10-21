@@ -1,4 +1,4 @@
-package com.hms.onboarding.event;
+package com.hms.modules.onboarding.event;
 
 import java.util.UUID;
 

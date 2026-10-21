@@ -1,4 +1,4 @@
-package com.hms.saasbilling.repository;
+package com.hms.modules.saasbilling.repository;
 
 
 
@@ -10,7 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 
-import com.hms.saasbilling.entity.SaasRefund;
+import com.hms.modules.saasbilling.entity.SaasRefund;
 public interface SaasRefundRepository extends JpaRepository<SaasRefund, UUID> {
 
     @Query("""

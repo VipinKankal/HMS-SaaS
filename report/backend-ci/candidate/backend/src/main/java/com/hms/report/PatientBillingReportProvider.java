@@ -1,4 +1,4 @@
-package com.hms.report;
+package com.hms.modules.report;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,10 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import com.hms.patientbilling.entity.PatientBill;
-import com.hms.patientbilling.repository.PatientBillRepository;
-import com.hms.report.dto.request.ReportFilters;
-import com.hms.report.service.ReportDataProvider;
+import com.hms.modules.patientbilling.entity.PatientBill;
+import com.hms.modules.patientbilling.repository.PatientBillRepository;
+import com.hms.modules.report.dto.request.ReportFilters;
+import com.hms.modules.report.service.ReportDataProvider;
 /**
  * Branch-scoped patient billing register. Uses the patient billing module's search.
  */

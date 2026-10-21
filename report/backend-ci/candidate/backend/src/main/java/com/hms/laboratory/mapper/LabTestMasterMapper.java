@@ -1,8 +1,8 @@
-package com.hms.laboratory.mapper;
+package com.hms.modules.laboratory.mapper;
 
-import com.hms.laboratory.dto.request.LabTestMasterRequest;
-import com.hms.laboratory.dto.response.LabTestMasterResponse;
-import com.hms.laboratory.entity.LabTestMaster;
+import com.hms.modules.laboratory.dto.request.LabTestMasterRequest;
+import com.hms.modules.laboratory.dto.response.LabTestMasterResponse;
+import com.hms.modules.laboratory.entity.LabTestMaster;
 public final class LabTestMasterMapper {
 
     private LabTestMasterMapper() { }

@@ -1,2 +1,2 @@
 /** Authentication module placeholder. */
-package com.hms.auth;
+package com.hms.modules.auth;

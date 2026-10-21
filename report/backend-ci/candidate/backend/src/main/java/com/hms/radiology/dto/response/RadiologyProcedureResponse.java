@@ -1,4 +1,4 @@
-package com.hms.radiology.dto.response;
+package com.hms.modules.radiology.dto.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;

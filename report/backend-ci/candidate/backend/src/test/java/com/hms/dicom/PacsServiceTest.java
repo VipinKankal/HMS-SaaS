@@ -1,4 +1,4 @@
-package com.hms.dicom;
+package com.hms.modules.dicom;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,34 +22,34 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.AuthorizationService;
-import com.hms.dicom.dto.request.PacsStudyRegistrationRequest;
-import com.hms.dicom.dto.response.DicomInstanceResponse;
-import com.hms.dicom.dto.response.DicomStudyDetailResponse;
-import com.hms.dicom.dto.response.PacsHealth;
-import com.hms.dicom.dto.response.PacsHealthResponse;
-import com.hms.dicom.dto.response.PacsInstanceMetadata;
-import com.hms.dicom.dto.response.PacsSeriesMetadata;
-import com.hms.dicom.dto.response.PacsStudyReference;
-import com.hms.dicom.dto.response.PacsViewerResponse;
-import com.hms.dicom.entity.DicomInstance;
-import com.hms.dicom.entity.DicomSeries;
-import com.hms.dicom.entity.DicomStudy;
-import com.hms.dicom.entity.PacsStudyRegistration;
-import com.hms.dicom.repository.DicomInstanceRepository;
-import com.hms.dicom.repository.DicomSeriesRepository;
-import com.hms.dicom.repository.DicomStudyRepository;
-import com.hms.dicom.service.PacsService;
-import com.hms.radiology.entity.RadiologyOrder;
-import com.hms.radiology.entity.RadiologyStudy;
-import com.hms.radiology.service.RadiologyOrderService;
-import com.hms.radiology.service.RadiologyStudyService;
-import com.hms.subscription.service.SubscriptionFeatureService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.dicom.dto.request.PacsStudyRegistrationRequest;
+import com.hms.modules.dicom.dto.response.DicomInstanceResponse;
+import com.hms.modules.dicom.dto.response.DicomStudyDetailResponse;
+import com.hms.modules.dicom.dto.response.PacsHealth;
+import com.hms.modules.dicom.dto.response.PacsHealthResponse;
+import com.hms.modules.dicom.dto.response.PacsInstanceMetadata;
+import com.hms.modules.dicom.dto.response.PacsSeriesMetadata;
+import com.hms.modules.dicom.dto.response.PacsStudyReference;
+import com.hms.modules.dicom.dto.response.PacsViewerResponse;
+import com.hms.modules.dicom.entity.DicomInstance;
+import com.hms.modules.dicom.entity.DicomSeries;
+import com.hms.modules.dicom.entity.DicomStudy;
+import com.hms.modules.dicom.entity.PacsStudyRegistration;
+import com.hms.modules.dicom.repository.DicomInstanceRepository;
+import com.hms.modules.dicom.repository.DicomSeriesRepository;
+import com.hms.modules.dicom.repository.DicomStudyRepository;
+import com.hms.modules.dicom.service.PacsService;
+import com.hms.modules.radiology.entity.RadiologyOrder;
+import com.hms.modules.radiology.entity.RadiologyStudy;
+import com.hms.modules.radiology.service.RadiologyOrderService;
+import com.hms.modules.radiology.service.RadiologyStudyService;
+import com.hms.modules.subscription.service.SubscriptionFeatureService;
 @ExtendWith(MockitoExtension.class)
 class PacsServiceTest {
 

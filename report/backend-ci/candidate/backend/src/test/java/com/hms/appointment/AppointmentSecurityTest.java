@@ -1,22 +1,22 @@
-package com.hms.appointment;
+package com.hms.modules.appointment;
 
 import org.junit.jupiter.api.Test;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.hms.appointment.entity.Appointment;
-import com.hms.appointment.repository.AppointmentRepository;
-import com.hms.appointment.service.AppointmentService;
+import com.hms.modules.appointment.entity.Appointment;
+import com.hms.modules.appointment.repository.AppointmentRepository;
+import com.hms.modules.appointment.service.AppointmentService;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
+import com.hms.security.AuthorizationService;
 class AppointmentSecurityTest {
     final AppointmentRepository repository = mock(AppointmentRepository.class);
     final AuthorizationService auth = mock(AuthorizationService.class);
-    final AppointmentService service = new AppointmentService(repository, auth, mock(com.hms.opd.service.NumberingService.class),
-            mock(com.hms.doctor.service.DoctorAvailabilityService.class), mock(org.springframework.jdbc.core.JdbcTemplate.class),
-            mock(com.hms.audit.service.AuditService.class), mock(com.hms.doctor.repository.DoctorFeeRepository.class));
+    final AppointmentService service = new AppointmentService(repository, auth, mock(com.hms.modules.opd.service.NumberingService.class),
+            mock(com.hms.modules.doctor.service.DoctorAvailabilityService.class), mock(org.springframework.jdbc.core.JdbcTemplate.class),
+            mock(com.hms.modules.audit.service.AuditService.class), mock(com.hms.modules.doctor.repository.DoctorFeeRepository.class));
     final UUID organization = UUID.randomUUID(), branch = UUID.randomUUID(), id = UUID.randomUUID();
     Appointment appointment(String status) {
         Appointment a = new Appointment(); a.setId(id); a.setOrganizationId(organization); a.setBranchId(branch); a.setStatus(status);

@@ -1,4 +1,4 @@
-package com.hms.organization.repository;
+package com.hms.modules.organization.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.organization.entity.Organization;
+import com.hms.modules.organization.entity.Organization;
 public interface OrganizationRepository extends JpaRepository<Organization, UUID> {
 
     List<Organization> findByCompanyIdOrderByNameAsc(UUID companyId);

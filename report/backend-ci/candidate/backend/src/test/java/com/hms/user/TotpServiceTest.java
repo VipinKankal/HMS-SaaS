@@ -1,10 +1,10 @@
-package com.hms.user;
+package com.hms.modules.user;
 
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.hms.user.service.TotpService;
+import com.hms.modules.user.service.TotpService;
 class TotpServiceTest {
 
     // RFC 6238 Appendix B shared secret (ASCII "12345678901234567890").

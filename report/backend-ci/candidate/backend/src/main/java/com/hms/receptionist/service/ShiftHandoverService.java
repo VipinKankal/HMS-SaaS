@@ -1,13 +1,13 @@
-package com.hms.receptionist.service;
+package com.hms.modules.receptionist.service;
 
 import com.hms.common.exception.BusinessRuleException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.receptionist.dto.request.ShiftHandoverCreateRequest;
-import com.hms.receptionist.dto.response.ShiftHandoverResponse;
-import com.hms.receptionist.entity.ShiftHandover;
-import com.hms.receptionist.repository.ReceptionistTaskRepository;
-import com.hms.receptionist.repository.ShiftHandoverRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.receptionist.dto.request.ShiftHandoverCreateRequest;
+import com.hms.modules.receptionist.dto.response.ShiftHandoverResponse;
+import com.hms.modules.receptionist.entity.ShiftHandover;
+import com.hms.modules.receptionist.repository.ReceptionistTaskRepository;
+import com.hms.modules.receptionist.repository.ShiftHandoverRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

@@ -1,4 +1,4 @@
-package com.hms.saasbilling.service;
+package com.hms.modules.saasbilling.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,26 +12,26 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.service.NumberingService;
-import com.hms.saasbilling.dto.request.SaasPaymentRequest;
-import com.hms.saasbilling.dto.request.SaasPaymentWebhookRequest;
-import com.hms.saasbilling.dto.response.SaasPaymentResponse;
-import com.hms.saasbilling.entity.SaasInvoice;
-import com.hms.saasbilling.entity.SaasPayment;
-import com.hms.saasbilling.entity.SaasPaymentTransaction;
-import com.hms.saasbilling.entity.SaasReceipt;
-import com.hms.saasbilling.mapper.SaasPaymentMapper;
-import com.hms.saasbilling.repository.SaasInvoiceRepository;
-import com.hms.saasbilling.repository.SaasPaymentRepository;
-import com.hms.saasbilling.repository.SaasPaymentTransactionRepository;
-import com.hms.saasbilling.repository.SaasReceiptRepository;
-import com.hms.saasbilling.SaasInvoiceStatusTransitionPolicy;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.saasbilling.dto.request.SaasPaymentRequest;
+import com.hms.modules.saasbilling.dto.request.SaasPaymentWebhookRequest;
+import com.hms.modules.saasbilling.dto.response.SaasPaymentResponse;
+import com.hms.modules.saasbilling.entity.SaasInvoice;
+import com.hms.modules.saasbilling.entity.SaasPayment;
+import com.hms.modules.saasbilling.entity.SaasPaymentTransaction;
+import com.hms.modules.saasbilling.entity.SaasReceipt;
+import com.hms.modules.saasbilling.mapper.SaasPaymentMapper;
+import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
+import com.hms.modules.saasbilling.repository.SaasPaymentRepository;
+import com.hms.modules.saasbilling.repository.SaasPaymentTransactionRepository;
+import com.hms.modules.saasbilling.repository.SaasReceiptRepository;
+import com.hms.modules.saasbilling.SaasInvoiceStatusTransitionPolicy;
 /**
  * SaaS payment capture against an issued invoice. Only SUPER_ADMIN and COMPANY_ADMIN may pay; the
  * payment amount is validated against the locked invoice outstanding balance.
@@ -186,7 +186,7 @@ public class SaasPaymentService {
         if (!STATUS_SUCCESS.equals(request.status())) {
             if (STATUS_FAILED.equals(request.status())) {
                 // Notify listeners (e.g. branch onboarding) that the linked payment failed.
-                eventPublisher.publishEvent(new com.hms.onboarding.event.PaymentVerifiedEvent(
+                eventPublisher.publishEvent(new com.hms.modules.onboarding.event.PaymentVerifiedEvent(
                         payment.getId(), invoice.getId(), invoice.getOrganizationId(), STATUS_FAILED));
             }
             return SaasPaymentMapper.toResponse(payment);
@@ -204,7 +204,7 @@ public class SaasPaymentService {
         auditService.record(new AuditService.AuditEntry(AUDIT_MODULE, "SAAS_PAYMENT_WEBHOOK", AUDIT_ENTITY_TYPE,
                 saved.getId(), null, invoice.getCompanyId(), invoice.getBranchId(), null, null, null));
         // Publish verified payment event so listeners (e.g. branch onboarding) can activate entitlements.
-        eventPublisher.publishEvent(new com.hms.onboarding.event.PaymentVerifiedEvent(
+        eventPublisher.publishEvent(new com.hms.modules.onboarding.event.PaymentVerifiedEvent(
                 saved.getId(), invoice.getId(), invoice.getOrganizationId(), STATUS_SUCCESS));
         return SaasPaymentMapper.toResponse(saved);
     }

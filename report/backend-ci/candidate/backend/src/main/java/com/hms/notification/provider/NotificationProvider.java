@@ -1,6 +1,6 @@
-package com.hms.notification.provider;
+package com.hms.modules.notification.provider;
 
-import com.hms.notification.dto.request.NotificationPayload;
+import com.hms.modules.notification.dto.request.NotificationPayload;
 /**
  * Transport for a single notification channel (email, SMS, in-app, push). Implementations perform
  * the real provider call; the default development implementation only records the attempt.

@@ -1,2 +1,2 @@
 /** Appointment module placeholder. */
-package com.hms.appointment;
+package com.hms.modules.appointment;

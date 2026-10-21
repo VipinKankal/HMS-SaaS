@@ -1,4 +1,4 @@
-package com.hms.notification;
+package com.hms.modules.notification;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -10,9 +10,9 @@ import java.net.http.HttpClient;
 import java.util.Map;
 import java.util.Objects;
 
-import com.hms.notification.dto.request.NotificationPayload;
-import com.hms.notification.provider.HttpNotificationProvider;
-import com.hms.notification.provider.LoggingNotificationProvider;
+import com.hms.modules.notification.dto.request.NotificationPayload;
+import com.hms.modules.notification.provider.HttpNotificationProvider;
+import com.hms.modules.notification.provider.LoggingNotificationProvider;
 class NotificationExternalDeliveryTest {
     @Test void unconfiguredExternalChannelsNeverReportSuccessfulDelivery() {
         var provider = new LoggingNotificationProvider();

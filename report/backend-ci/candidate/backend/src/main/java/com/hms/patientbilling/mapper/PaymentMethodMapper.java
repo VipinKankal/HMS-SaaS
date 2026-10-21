@@ -1,8 +1,8 @@
-package com.hms.patientbilling.mapper;
+package com.hms.modules.patientbilling.mapper;
 
-import com.hms.patientbilling.dto.request.PaymentMethodRequest;
-import com.hms.patientbilling.dto.response.PaymentMethodResponse;
-import com.hms.patientbilling.entity.PaymentMethod;
+import com.hms.modules.patientbilling.dto.request.PaymentMethodRequest;
+import com.hms.modules.patientbilling.dto.response.PaymentMethodResponse;
+import com.hms.modules.patientbilling.entity.PaymentMethod;
 public final class PaymentMethodMapper {
 
     private PaymentMethodMapper() { }

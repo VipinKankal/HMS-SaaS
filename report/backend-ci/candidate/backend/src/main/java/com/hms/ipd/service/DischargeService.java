@@ -1,4 +1,4 @@
-package com.hms.ipd.service;
+package com.hms.modules.ipd.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,19 +7,19 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.dto.request.DischargeRequest;
-import com.hms.ipd.dto.response.DischargeResponse;
-import com.hms.ipd.entity.Admission;
-import com.hms.ipd.entity.Discharge;
-import com.hms.ipd.mapper.DischargeMapper;
-import com.hms.ipd.repository.AdmissionRepository;
-import com.hms.ipd.repository.DischargeRepository;
-import com.hms.opd.service.NumberingService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.dto.request.DischargeRequest;
+import com.hms.modules.ipd.dto.response.DischargeResponse;
+import com.hms.modules.ipd.entity.Admission;
+import com.hms.modules.ipd.entity.Discharge;
+import com.hms.modules.ipd.mapper.DischargeMapper;
+import com.hms.modules.ipd.repository.AdmissionRepository;
+import com.hms.modules.ipd.repository.DischargeRepository;
+import com.hms.modules.opd.service.NumberingService;
 @Service
 public class DischargeService {
 

@@ -1,9 +1,9 @@
-package com.hms.rbac.dto.response;
+package com.hms.security.rbac.dto.response;
 
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.rbac.PermissionResponse;
+import com.hms.security.rbac.PermissionResponse;
 public record RolePermissionsResponse(
         UUID roleId,
         List<String> codes,

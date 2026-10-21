@@ -1,4 +1,4 @@
-package com.hms.laboratory.controller;
+package com.hms.modules.laboratory.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -20,10 +20,10 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.laboratory.dto.request.LabTestMasterRequest;
-import com.hms.laboratory.dto.request.LabTestMasterStatusUpdateRequest;
-import com.hms.laboratory.dto.response.LabTestMasterResponse;
-import com.hms.laboratory.service.LabTestMasterService;
+import com.hms.modules.laboratory.dto.request.LabTestMasterRequest;
+import com.hms.modules.laboratory.dto.request.LabTestMasterStatusUpdateRequest;
+import com.hms.modules.laboratory.dto.response.LabTestMasterResponse;
+import com.hms.modules.laboratory.service.LabTestMasterService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Laboratory")
 @RestController
 @RequestMapping({"/api/v1/lab-test-masters", "/api/v1/lab/tests"})

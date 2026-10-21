@@ -1,4 +1,4 @@
-package com.hms.staff.controller;
+package com.hms.modules.staff.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -19,46 +19,46 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.dto.response.AuditLogResponse;
+import com.hms.modules.audit.dto.response.AuditLogResponse;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.staff.dto.request.StaffAccountStatusRequest;
-import com.hms.staff.dto.request.StaffChecklistUpdateRequest;
-import com.hms.staff.dto.request.StaffDocumentVerifyRequest;
-import com.hms.staff.dto.request.StaffDocumentUploadRequest;
-import com.hms.staff.dto.request.StaffInvitationAcceptRequest;
-import com.hms.staff.dto.request.StaffOnboardRequest;
-import com.hms.staff.dto.request.StaffProfileUpdateRequest;
-import com.hms.staff.dto.request.StaffRoleChangeRequest;
-import com.hms.staff.dto.request.StaffShiftAssignRequest;
-import com.hms.staff.dto.request.StaffShiftUpdateRequest;
-import com.hms.staff.dto.request.ShiftDefinitionRequest;
-import com.hms.staff.dto.response.ShiftDefinitionResponse;
-import com.hms.staff.dto.response.StaffAccountAccessResponse;
-import com.hms.staff.dto.response.StaffChecklistResponse;
-import com.hms.staff.dto.response.StaffDashboardResponse;
-import com.hms.staff.dto.response.StaffDocumentResponse;
-import com.hms.staff.dto.response.StaffInvitationAcceptResponse;
-import com.hms.staff.dto.response.StaffInvitationResponse;
-import com.hms.staff.dto.response.StaffInvitationValidateResponse;
-import com.hms.staff.dto.response.StaffOnboardResponse;
-import com.hms.staff.dto.response.StaffProfileResponse;
-import com.hms.staff.dto.response.StaffRoleOption;
-import com.hms.staff.dto.response.StaffShiftResponse;
-import com.hms.staff.dto.response.StaffSummaryResponse;
-import com.hms.staff.dto.response.StaffWeekScheduleResponse;
-import com.hms.staff.service.StaffAccessService;
-import com.hms.staff.service.StaffAuditHistoryService;
-import com.hms.staff.service.StaffChecklistService;
-import com.hms.staff.service.StaffDashboardService;
-import com.hms.staff.service.StaffDirectoryService;
-import com.hms.staff.service.StaffDocumentService;
-import com.hms.staff.service.StaffInvitationService;
-import com.hms.staff.service.StaffOnboardingService;
-import com.hms.staff.service.StaffRoleChangeService;
-import com.hms.staff.service.StaffScopeService;
-import com.hms.staff.service.StaffShiftService;
+import com.hms.modules.staff.dto.request.StaffAccountStatusRequest;
+import com.hms.modules.staff.dto.request.StaffChecklistUpdateRequest;
+import com.hms.modules.staff.dto.request.StaffDocumentVerifyRequest;
+import com.hms.modules.staff.dto.request.StaffDocumentUploadRequest;
+import com.hms.modules.staff.dto.request.StaffInvitationAcceptRequest;
+import com.hms.modules.staff.dto.request.StaffOnboardRequest;
+import com.hms.modules.staff.dto.request.StaffProfileUpdateRequest;
+import com.hms.modules.staff.dto.request.StaffRoleChangeRequest;
+import com.hms.modules.staff.dto.request.StaffShiftAssignRequest;
+import com.hms.modules.staff.dto.request.StaffShiftUpdateRequest;
+import com.hms.modules.staff.dto.request.ShiftDefinitionRequest;
+import com.hms.modules.staff.dto.response.ShiftDefinitionResponse;
+import com.hms.modules.staff.dto.response.StaffAccountAccessResponse;
+import com.hms.modules.staff.dto.response.StaffChecklistResponse;
+import com.hms.modules.staff.dto.response.StaffDashboardResponse;
+import com.hms.modules.staff.dto.response.StaffDocumentResponse;
+import com.hms.modules.staff.dto.response.StaffInvitationAcceptResponse;
+import com.hms.modules.staff.dto.response.StaffInvitationResponse;
+import com.hms.modules.staff.dto.response.StaffInvitationValidateResponse;
+import com.hms.modules.staff.dto.response.StaffOnboardResponse;
+import com.hms.modules.staff.dto.response.StaffProfileResponse;
+import com.hms.modules.staff.dto.response.StaffRoleOption;
+import com.hms.modules.staff.dto.response.StaffShiftResponse;
+import com.hms.modules.staff.dto.response.StaffSummaryResponse;
+import com.hms.modules.staff.dto.response.StaffWeekScheduleResponse;
+import com.hms.modules.staff.service.StaffAccessService;
+import com.hms.modules.staff.service.StaffAuditHistoryService;
+import com.hms.modules.staff.service.StaffChecklistService;
+import com.hms.modules.staff.service.StaffDashboardService;
+import com.hms.modules.staff.service.StaffDirectoryService;
+import com.hms.modules.staff.service.StaffDocumentService;
+import com.hms.modules.staff.service.StaffInvitationService;
+import com.hms.modules.staff.service.StaffOnboardingService;
+import com.hms.modules.staff.service.StaffRoleChangeService;
+import com.hms.modules.staff.service.StaffScopeService;
+import com.hms.modules.staff.service.StaffShiftService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "staff")
 @RestController
 @RequestMapping("/api/v1/staff")
@@ -228,7 +228,7 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 accessService.getAccess(staffId), "Staff account access retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Account Status Staff", description = "update Account Status Staff. Service authorization checks include USER_DISABLE, USER_UPDATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Account Status Staff", description = "update Account Status Staff. Service authorization checks include HOSPITAL_ADMIN, HOSPITAL_OWNER, USER_DISABLE, USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{staffId}/access/status")
     public ResponseEntity<ApiResponse<StaffAccountAccessResponse>> updateAccountStatus(

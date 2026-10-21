@@ -1,4 +1,4 @@
-package com.hms.user.service;
+package com.hms.modules.user.service;
 
 import org.springframework.stereotype.Component;
 

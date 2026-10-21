@@ -1,4 +1,4 @@
-package com.hms.dicom.dto.response;
+package com.hms.modules.dicom.dto.response;
 
 /**
  * Result of a PACS reachability probe.

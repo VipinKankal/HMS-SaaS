@@ -1,8 +1,8 @@
-package com.hms.company.mapper;
+package com.hms.modules.company.mapper;
 
-import com.hms.company.dto.request.CompanyRequest;
-import com.hms.company.dto.response.CompanyResponse;
-import com.hms.company.entity.Company;
+import com.hms.modules.company.dto.request.CompanyRequest;
+import com.hms.modules.company.dto.response.CompanyResponse;
+import com.hms.modules.company.entity.Company;
 public final class CompanyMapper {
 
     private CompanyMapper() { }

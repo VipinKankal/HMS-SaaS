@@ -1,4 +1,4 @@
-package com.hms.rbac.service;
+package com.hms.security.rbac.service;
 
 
 import org.springframework.stereotype.Service;
@@ -7,22 +7,22 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.rbac.dto.request.UserRoleAssignmentRequest;
-import com.hms.rbac.dto.response.UserRoleResponse;
-import com.hms.rbac.entity.Permission;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.entity.UserRole;
-import com.hms.rbac.repository.PermissionRepository;
-import com.hms.rbac.repository.RolePermissionRepository;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.security.rbac.dto.request.UserRoleAssignmentRequest;
+import com.hms.security.rbac.dto.response.UserRoleResponse;
+import com.hms.security.rbac.entity.Permission;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.entity.UserRole;
+import com.hms.security.rbac.repository.PermissionRepository;
+import com.hms.security.rbac.repository.RolePermissionRepository;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserRepository;
 /**
  * Assigns and removes roles for users, enforcing organization consistency.
  */

@@ -1,4 +1,4 @@
-package com.hms.laboratory;
+package com.hms.modules.laboratory;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,19 +22,19 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.InvalidStateTransitionException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.laboratory.dto.request.LabOrderItemRequest;
-import com.hms.laboratory.dto.request.LabOrderRequest;
-import com.hms.laboratory.dto.response.LabOrderResponse;
-import com.hms.laboratory.entity.LabOrder;
-import com.hms.laboratory.entity.LabTestMaster;
-import com.hms.laboratory.repository.LabOrderItemRepository;
-import com.hms.laboratory.repository.LabOrderRepository;
-import com.hms.laboratory.repository.LabTestMasterRepository;
-import com.hms.laboratory.service.LabOrderService;
-import com.hms.opd.service.NumberingService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.laboratory.dto.request.LabOrderItemRequest;
+import com.hms.modules.laboratory.dto.request.LabOrderRequest;
+import com.hms.modules.laboratory.dto.response.LabOrderResponse;
+import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.entity.LabTestMaster;
+import com.hms.modules.laboratory.repository.LabOrderItemRepository;
+import com.hms.modules.laboratory.repository.LabOrderRepository;
+import com.hms.modules.laboratory.repository.LabTestMasterRepository;
+import com.hms.modules.laboratory.service.LabOrderService;
+import com.hms.modules.opd.service.NumberingService;
 @ExtendWith(MockitoExtension.class)
 class LabOrderServiceTest {
 

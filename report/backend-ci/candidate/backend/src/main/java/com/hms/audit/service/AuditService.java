@@ -1,4 +1,4 @@
-package com.hms.audit.service;
+package com.hms.modules.audit.service;
 
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -12,10 +12,10 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.entity.AuditLog;
-import com.hms.audit.repository.AuditLogRepository;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.AuthorizationService;
+import com.hms.modules.audit.entity.AuditLog;
+import com.hms.modules.audit.repository.AuditLogRepository;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
 /**
  * Transactional audit writer. A business mutation and its audit event commit together.
@@ -40,7 +40,7 @@ public class AuditService {
         AuditLog log = new AuditLog();
         authorizationService.currentUserOptional().ifPresent(user -> applyIdentity(log, user));
         if (log.getOrganizationId() == null) {
-            com.hms.common.tenant.TenantContextHolder.current().ifPresent(tenant -> {
+            com.hms.security.tenant.TenantContextHolder.current().ifPresent(tenant -> {
                 log.setCompanyId(tenant.companyId());
                 log.setOrganizationId(tenant.organizationId());
                 log.setBranchId(tenant.branchId());

@@ -1,13 +1,13 @@
-package com.hms.dicom.mapper;
+package com.hms.modules.dicom.mapper;
 
 import java.util.List;
 
-import com.hms.dicom.dto.response.DicomInstanceResponse;
-import com.hms.dicom.dto.response.DicomSeriesResponse;
-import com.hms.dicom.dto.response.DicomStudyDetailResponse;
-import com.hms.dicom.entity.DicomInstance;
-import com.hms.dicom.entity.DicomSeries;
-import com.hms.dicom.entity.DicomStudy;
+import com.hms.modules.dicom.dto.response.DicomInstanceResponse;
+import com.hms.modules.dicom.dto.response.DicomSeriesResponse;
+import com.hms.modules.dicom.dto.response.DicomStudyDetailResponse;
+import com.hms.modules.dicom.entity.DicomInstance;
+import com.hms.modules.dicom.entity.DicomSeries;
+import com.hms.modules.dicom.entity.DicomStudy;
 public final class PacsMapper {
 
     private PacsMapper() { }

@@ -1,4 +1,4 @@
-package com.hms.breakglass.entity;
+package com.hms.modules.breakglass.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.breakglass.BreakGlassScope;
+import com.hms.modules.breakglass.BreakGlassScope;
 /**
  * A time-boxed, reason-bound emergency grant (spec §72-73). It expires on its own and can be
  * revoked early; only scoped read-only access is supported.

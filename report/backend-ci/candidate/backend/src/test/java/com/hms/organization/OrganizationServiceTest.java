@@ -1,4 +1,4 @@
-package com.hms.organization;
+package com.hms.modules.organization;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,21 +20,21 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.company.entity.Company;
-import com.hms.company.repository.CompanyRepository;
-import com.hms.organization.dto.request.OrganizationRequest;
-import com.hms.organization.dto.request.OrganizationStatusRequest;
-import com.hms.organization.dto.response.OrganizationResponse;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.organization.service.OrganizationService;
+import com.hms.modules.company.entity.Company;
+import com.hms.modules.company.repository.CompanyRepository;
+import com.hms.modules.organization.dto.request.OrganizationRequest;
+import com.hms.modules.organization.dto.request.OrganizationStatusRequest;
+import com.hms.modules.organization.dto.response.OrganizationResponse;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.organization.service.OrganizationService;
 @ExtendWith(MockitoExtension.class)
 class OrganizationServiceTest {
-    @Mock private com.hms.common.security.TenantAdministrationAccessService access;
+    @Mock private com.hms.security.TenantAdministrationAccessService access;
 
     @Mock
     private OrganizationRepository repository;

@@ -1,8 +1,8 @@
-package com.hms.master.mapper;
+package com.hms.modules.master.mapper;
 
-import com.hms.master.dto.request.GenderMasterRequest;
-import com.hms.master.dto.response.GenderMasterResponse;
-import com.hms.master.entity.GenderMaster;
+import com.hms.modules.master.dto.request.GenderMasterRequest;
+import com.hms.modules.master.dto.response.GenderMasterResponse;
+import com.hms.modules.master.entity.GenderMaster;
 public final class GenderMasterMapper {
 
     private GenderMasterMapper() { }

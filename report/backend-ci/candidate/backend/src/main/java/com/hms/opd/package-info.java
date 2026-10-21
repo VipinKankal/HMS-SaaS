@@ -1,2 +1,2 @@
 /** OPD module placeholder. */
-package com.hms.opd;
+package com.hms.modules.opd;

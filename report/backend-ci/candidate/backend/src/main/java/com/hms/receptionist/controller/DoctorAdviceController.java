@@ -1,9 +1,9 @@
-package com.hms.receptionist.controller;
+package com.hms.modules.receptionist.controller;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.receptionist.dto.response.DoctorAdviceResponse;
-import com.hms.receptionist.service.DoctorAdviceService;
+import com.hms.modules.receptionist.dto.response.DoctorAdviceResponse;
+import com.hms.modules.receptionist.service.DoctorAdviceService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 

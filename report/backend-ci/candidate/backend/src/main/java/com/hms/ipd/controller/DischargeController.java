@@ -1,4 +1,4 @@
-package com.hms.ipd.controller;
+package com.hms.modules.ipd.controller;
 
 
 import org.springframework.http.ResponseEntity;
@@ -12,8 +12,8 @@ import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.ipd.dto.response.DischargeResponse;
-import com.hms.ipd.service.DischargeService;
+import com.hms.modules.ipd.dto.response.DischargeResponse;
+import com.hms.modules.ipd.service.DischargeService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Inpatient Care")
 @RestController
 @RequestMapping("/api/v1/discharges")

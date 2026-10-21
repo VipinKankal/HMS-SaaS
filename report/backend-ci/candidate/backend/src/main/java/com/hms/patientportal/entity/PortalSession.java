@@ -1,4 +1,4 @@
-package com.hms.patientportal.entity;
+package com.hms.modules.patientportal.entity;
 
 import java.util.UUID;
 

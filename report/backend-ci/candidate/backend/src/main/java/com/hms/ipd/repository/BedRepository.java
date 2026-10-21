@@ -1,4 +1,4 @@
-package com.hms.ipd.repository;
+package com.hms.modules.ipd.repository;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.ipd.entity.Bed;
+import com.hms.modules.ipd.entity.Bed;
 public interface BedRepository extends JpaRepository<Bed, UUID> {
 
     Page<Bed> findByRoomId(UUID roomId, Pageable pageable);

@@ -1,8 +1,8 @@
-package com.hms.master.mapper;
+package com.hms.modules.master.mapper;
 
-import com.hms.master.dto.request.BloodGroupMasterRequest;
-import com.hms.master.dto.response.BloodGroupMasterResponse;
-import com.hms.master.entity.BloodGroupMaster;
+import com.hms.modules.master.dto.request.BloodGroupMasterRequest;
+import com.hms.modules.master.dto.response.BloodGroupMasterResponse;
+import com.hms.modules.master.entity.BloodGroupMaster;
 public final class BloodGroupMasterMapper {
 
     private BloodGroupMasterMapper() { }

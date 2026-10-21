@@ -1,4 +1,4 @@
-package com.hms.document.util;
+package com.hms.modules.document.util;
 
 import org.springframework.stereotype.Component;
 

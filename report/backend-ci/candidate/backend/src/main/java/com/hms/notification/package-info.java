@@ -1,2 +1,2 @@
 /** Notification module placeholder. */
-package com.hms.notification;
+package com.hms.modules.notification;

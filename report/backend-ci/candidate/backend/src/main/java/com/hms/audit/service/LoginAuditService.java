@@ -1,4 +1,4 @@
-package com.hms.audit.service;
+package com.hms.modules.audit.service;
 
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,8 +11,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.entity.LoginAuditLog;
-import com.hms.audit.repository.LoginAuditLogRepository;
+import com.hms.modules.audit.entity.LoginAuditLog;
+import com.hms.modules.audit.repository.LoginAuditLogRepository;
 import com.hms.common.web.RequestIdFilter;
 /**
  * Records authentication events (login/logout/refresh/change-password) independently of the

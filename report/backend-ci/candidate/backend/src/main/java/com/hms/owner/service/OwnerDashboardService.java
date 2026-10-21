@@ -1,4 +1,4 @@
-package com.hms.owner.service;
+package com.hms.roles.hospitalowner;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,32 +10,32 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.branch.entity.Branch;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.metering.repository.VisitUsageRepository;
-import com.hms.onboarding.entity.BranchOnboarding;
-import com.hms.onboarding.repository.BranchOnboardingRepository;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.owner.dto.response.OwnerAlertsResponse;
-import com.hms.owner.dto.response.OwnerDashboardResponse;
-import com.hms.owner.dto.response.OwnerOrganizationResponse;
-import com.hms.owner.dto.response.OwnerReportResponse;
-import com.hms.owner.dto.response.OwnerSubscriptionResponse;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.dto.response.PlanResponse;
-import com.hms.subscription.mapper.PlanMapper;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.PlanRepository;
-import com.hms.subscription.repository.SubscriptionRepository;
-import com.hms.subscription.security.SubscriptionAccessPolicy;
-import com.hms.user.repository.UserRepository;
-import com.hms.saasbilling.repository.SaasInvoiceRepository;
-import com.hms.saasbilling.entity.SaasInvoice;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.metering.repository.VisitUsageRepository;
+import com.hms.modules.onboarding.entity.BranchOnboarding;
+import com.hms.modules.onboarding.repository.BranchOnboardingRepository;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.roles.hospitalowner.OwnerAlertsResponse;
+import com.hms.roles.hospitalowner.OwnerDashboardResponse;
+import com.hms.roles.hospitalowner.OwnerOrganizationResponse;
+import com.hms.roles.hospitalowner.OwnerReportResponse;
+import com.hms.modules.subscription.dto.response.OwnerSubscriptionResponse;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.dto.response.PlanResponse;
+import com.hms.modules.subscription.mapper.PlanMapper;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
+import com.hms.modules.subscription.security.SubscriptionAccessPolicy;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
+import com.hms.modules.saasbilling.entity.SaasInvoice;
 
 /**
  * Aggregated data services for the Hospital Owner dashboard, organization profile,

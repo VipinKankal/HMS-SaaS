@@ -1,4 +1,4 @@
-package com.hms.owner;
+package com.hms.modules.owner;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,13 +16,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.owner.service.OwnerSubscriptionService;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.SubscriptionRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.subscription.service.OwnerSubscriptionService;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
 
 @ExtendWith(MockitoExtension.class)
 class OwnerSubscriptionServiceTest {

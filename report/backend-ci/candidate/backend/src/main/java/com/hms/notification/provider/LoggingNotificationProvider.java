@@ -1,4 +1,4 @@
-package com.hms.notification.provider;
+package com.hms.modules.notification.provider;
 
 
 import org.slf4j.Logger;
@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.notification.dto.request.NotificationPayload;
+import com.hms.modules.notification.dto.request.NotificationPayload;
 /**
  * Default development provider. It performs no external call and must be replaced by a real
  * email/SMS provider adapter in a production deployment. It never logs payload bodies or

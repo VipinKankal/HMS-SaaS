@@ -1,4 +1,4 @@
-package com.hms.invitation.entity;
+package com.hms.modules.invitation.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

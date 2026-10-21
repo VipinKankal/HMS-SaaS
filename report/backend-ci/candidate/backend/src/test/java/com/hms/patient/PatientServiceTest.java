@@ -1,4 +1,4 @@
-package com.hms.patient;
+package com.hms.modules.patient;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,14 +19,14 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.service.NumberingService;
-import com.hms.patient.entity.Patient;
-import com.hms.patient.repository.PatientRepository;
-import com.hms.patient.service.PatientService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.patient.entity.Patient;
+import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.modules.patient.service.PatientService;
 @ExtendWith(MockitoExtension.class)
 class PatientServiceTest {
 
@@ -86,13 +86,31 @@ class PatientServiceTest {
     void listScopesToOrganizationWithFilters() {
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        Patient patient = new Patient();
+        patient.setId(UUID.randomUUID());
+        patient.setOrganizationId(organizationId);
+        patient.setUhid("UHID000001");
         when(repository.searchWithContactsAndIdentifiers(eq(organizationId), eq("john"), any(), eq("ACTIVE"), any(), any(),
-                any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+                any(Pageable.class))).thenReturn(new PageImpl<>(List.of(patient)));
 
-        service.list("john", null, "ACTIVE", null, null, 0, 20);
+        var response = service.list("john", null, "ACTIVE", null, null, 0, 20);
+        assertThat(response.totalElements()).isEqualTo(1);
+        assertThat(response.content()).singleElement().satisfies(row -> {
+            assertThat(row.id()).isEqualTo(patient.getId());
+            assertThat(row.organizationId()).isEqualTo(organizationId);
+            assertThat(row.uhid()).isEqualTo("UHID000001");
+        });
 
         verify(repository).searchWithContactsAndIdentifiers(eq(organizationId), eq("john"), any(), eq("ACTIVE"), any(), any(),
                 any(Pageable.class));
+    }
+
+    @Test
+    void unexpectedNullRepositoryPageFailsInsteadOfReportingSuccessfulEmptyResults() {
+        when(authorizationService.requireOrganizationId()).thenReturn(UUID.randomUUID());
+        assertThatThrownBy(() -> service.list("john", null, "ACTIVE", null, null, 0, 20))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Repository page must not be null");
     }
 
     @Test

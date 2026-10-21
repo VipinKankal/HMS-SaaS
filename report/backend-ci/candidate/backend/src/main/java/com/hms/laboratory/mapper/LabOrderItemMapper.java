@@ -1,7 +1,7 @@
-package com.hms.laboratory.mapper;
+package com.hms.modules.laboratory.mapper;
 
-import com.hms.laboratory.dto.response.LabOrderItemResponse;
-import com.hms.laboratory.entity.LabOrderItem;
+import com.hms.modules.laboratory.dto.response.LabOrderItemResponse;
+import com.hms.modules.laboratory.entity.LabOrderItem;
 public final class LabOrderItemMapper {
 
     private LabOrderItemMapper() { }

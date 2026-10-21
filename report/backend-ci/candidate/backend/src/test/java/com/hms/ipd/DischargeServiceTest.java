@@ -1,4 +1,4 @@
-package com.hms.ipd;
+package com.hms.modules.ipd;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,20 +15,20 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.dto.request.DischargeRequest;
-import com.hms.ipd.dto.response.DischargeResponse;
-import com.hms.ipd.entity.Admission;
-import com.hms.ipd.entity.Discharge;
-import com.hms.ipd.repository.AdmissionRepository;
-import com.hms.ipd.repository.DischargeRepository;
-import com.hms.ipd.service.BedAssignmentService;
-import com.hms.ipd.service.DischargeService;
-import com.hms.opd.service.NumberingService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.dto.request.DischargeRequest;
+import com.hms.modules.ipd.dto.response.DischargeResponse;
+import com.hms.modules.ipd.entity.Admission;
+import com.hms.modules.ipd.entity.Discharge;
+import com.hms.modules.ipd.repository.AdmissionRepository;
+import com.hms.modules.ipd.repository.DischargeRepository;
+import com.hms.modules.ipd.service.BedAssignmentService;
+import com.hms.modules.ipd.service.DischargeService;
+import com.hms.modules.opd.service.NumberingService;
 @ExtendWith(MockitoExtension.class)
 class DischargeServiceTest {
 

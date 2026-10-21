@@ -1,4 +1,4 @@
-package com.hms.common.security;
+package com.hms.security;
 
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;

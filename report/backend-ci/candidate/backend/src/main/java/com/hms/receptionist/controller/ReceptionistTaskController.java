@@ -1,11 +1,11 @@
-package com.hms.receptionist.controller;
+package com.hms.modules.receptionist.controller;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.receptionist.dto.request.ReceptionistTaskCreateRequest;
-import com.hms.receptionist.dto.response.ReceptionistTaskResponse;
-import com.hms.receptionist.service.ReceptionistTaskService;
+import com.hms.modules.receptionist.dto.request.ReceptionistTaskCreateRequest;
+import com.hms.modules.receptionist.dto.response.ReceptionistTaskResponse;
+import com.hms.modules.receptionist.service.ReceptionistTaskService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

@@ -1,8 +1,8 @@
-package com.hms.doctor.mapper;
+package com.hms.modules.doctor.mapper;
 
-import com.hms.doctor.dto.request.DoctorLeaveRequest;
-import com.hms.doctor.dto.response.DoctorLeaveResponse;
-import com.hms.doctor.entity.DoctorLeave;
+import com.hms.modules.doctor.dto.request.DoctorLeaveRequest;
+import com.hms.modules.doctor.dto.response.DoctorLeaveResponse;
+import com.hms.modules.doctor.entity.DoctorLeave;
 public final class DoctorLeaveMapper {
 
     private DoctorLeaveMapper() {

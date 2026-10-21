@@ -1,8 +1,8 @@
-package com.hms.ipd.mapper;
+package com.hms.modules.ipd.mapper;
 
-import com.hms.ipd.dto.request.BedRequest;
-import com.hms.ipd.dto.response.BedResponse;
-import com.hms.ipd.entity.Bed;
+import com.hms.modules.ipd.dto.request.BedRequest;
+import com.hms.modules.ipd.dto.response.BedResponse;
+import com.hms.modules.ipd.entity.Bed;
 public final class BedMapper {
 
     private BedMapper() { }

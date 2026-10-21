@@ -1,4 +1,4 @@
-package com.hms.user.service;
+package com.hms.modules.user.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -9,16 +9,16 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.service.LoginAuditService;
-import com.hms.auth.dto.response.MfaSetupResponse;
-import com.hms.auth.service.AccessContextService;
+import com.hms.modules.audit.service.LoginAuditService;
+import com.hms.modules.auth.dto.response.MfaSetupResponse;
+import com.hms.modules.auth.service.AccessContextService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ExternalServiceException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.user.entity.UserMfa;
-import com.hms.user.repository.UserMfaRepository;
+import com.hms.modules.user.entity.UserMfa;
+import com.hms.modules.user.repository.UserMfaRepository;
 /**
  * TOTP multi-factor authentication (spec 74). Globally feature-gated ({@code hms.security.mfa.enabled},
  * default false) and opt-in per user. The shared secret is stored only AES-256-GCM encrypted, and

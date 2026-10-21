@@ -1,2 +1,2 @@
 /** Shared configuration package. */
-package com.hms.common.config;
+package com.hms.config;

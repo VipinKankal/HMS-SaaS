@@ -1,4 +1,4 @@
-package com.hms.doctor.service;
+package com.hms.modules.doctor.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,12 +14,12 @@ import java.util.UUID;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.doctor.dto.request.DoctorLeaveRequest;
-import com.hms.doctor.dto.response.DoctorLeaveResponse;
-import com.hms.doctor.entity.DoctorLeave;
-import com.hms.doctor.mapper.DoctorLeaveMapper;
-import com.hms.doctor.repository.DoctorLeaveRepository;
-import com.hms.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.doctor.dto.request.DoctorLeaveRequest;
+import com.hms.modules.doctor.dto.response.DoctorLeaveResponse;
+import com.hms.modules.doctor.entity.DoctorLeave;
+import com.hms.modules.doctor.mapper.DoctorLeaveMapper;
+import com.hms.modules.doctor.repository.DoctorLeaveRepository;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
 @Service
 public class DoctorLeaveService {
 

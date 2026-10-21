@@ -1,9 +1,9 @@
-package com.hms.saasbilling.mapper;
+package com.hms.modules.saasbilling.mapper;
 
-import com.hms.saasbilling.dto.response.SaasCouponResponse;
-import com.hms.saasbilling.dto.response.SaasCouponUsageResponse;
-import com.hms.saasbilling.entity.SaasCoupon;
-import com.hms.saasbilling.entity.SaasCouponUsage;
+import com.hms.modules.saasbilling.dto.response.SaasCouponResponse;
+import com.hms.modules.saasbilling.dto.response.SaasCouponUsageResponse;
+import com.hms.modules.saasbilling.entity.SaasCoupon;
+import com.hms.modules.saasbilling.entity.SaasCouponUsage;
 public final class SaasCouponMapper {
 
     private SaasCouponMapper() { }

@@ -1,4 +1,4 @@
-package com.hms.owner.dto.response;
+package com.hms.roles.hospitalowner;
 
 import java.time.Instant;
 import java.util.List;

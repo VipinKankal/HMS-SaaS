@@ -1,2 +1,2 @@
 /** Branch module placeholder. */
-package com.hms.branch;
+package com.hms.modules.branch;

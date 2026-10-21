@@ -1,4 +1,4 @@
-package com.hms.user.service;
+package com.hms.modules.user.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -16,10 +16,10 @@ import java.util.UUID;
 
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.web.ClientRequestContext;
-import com.hms.user.entity.RefreshToken;
-import com.hms.user.entity.UserCredential;
-import com.hms.user.repository.RefreshTokenRepository;
-import com.hms.user.repository.UserCredentialRepository;
+import com.hms.modules.user.entity.RefreshToken;
+import com.hms.modules.user.entity.UserCredential;
+import com.hms.modules.user.repository.RefreshTokenRepository;
+import com.hms.modules.user.repository.UserCredentialRepository;
 /**
  * Issues, rotates and revokes hashed refresh tokens. Raw tokens are never persisted.
  */

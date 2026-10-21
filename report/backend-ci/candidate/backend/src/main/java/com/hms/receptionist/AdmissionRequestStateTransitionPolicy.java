@@ -1,4 +1,4 @@
-package com.hms.receptionist;
+package com.hms.modules.receptionist;
 
 import com.hms.common.exception.InvalidStateTransitionException;
 

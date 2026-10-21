@@ -1,4 +1,4 @@
-package com.hms.ipd;
+package com.hms.modules.ipd;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,19 +20,19 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.dto.request.AdmissionRequest;
-import com.hms.ipd.dto.request.BedAssignmentRequest;
-import com.hms.ipd.dto.response.AdmissionResponse;
-import com.hms.ipd.entity.Admission;
-import com.hms.ipd.repository.AdmissionRepository;
-import com.hms.ipd.repository.AdmissionTypeRepository;
-import com.hms.ipd.service.AdmissionService;
-import com.hms.ipd.service.BedAssignmentService;
-import com.hms.opd.service.NumberingService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.dto.request.AdmissionRequest;
+import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
+import com.hms.modules.ipd.dto.response.AdmissionResponse;
+import com.hms.modules.ipd.entity.Admission;
+import com.hms.modules.ipd.repository.AdmissionRepository;
+import com.hms.modules.ipd.repository.AdmissionTypeRepository;
+import com.hms.modules.ipd.service.AdmissionService;
+import com.hms.modules.ipd.service.BedAssignmentService;
+import com.hms.modules.opd.service.NumberingService;
 @ExtendWith(MockitoExtension.class)
 class AdmissionServiceTest {
 

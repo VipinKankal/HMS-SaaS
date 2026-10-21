@@ -1,9 +1,9 @@
-package com.hms.audit.controller;
+package com.hms.modules.audit.controller;
 
 import org.springframework.web.bind.annotation.*;
 
-import com.hms.audit.dto.response.AuditLogResponse;
-import com.hms.audit.service.AuditQueryService;
+import com.hms.modules.audit.dto.response.AuditLogResponse;
+import com.hms.modules.audit.service.AuditQueryService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;

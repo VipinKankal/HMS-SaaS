@@ -1,4 +1,4 @@
-package com.hms.doctor.repository;
+package com.hms.modules.doctor.repository;
 
 
 import org.springframework.data.domain.Page;
@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.UUID;
 
-import com.hms.doctor.entity.DoctorProfile;
+import com.hms.modules.doctor.entity.DoctorProfile;
 public interface DoctorProfileRepository extends JpaRepository<DoctorProfile, UUID> {
 
     boolean existsByUserId(UUID userId);

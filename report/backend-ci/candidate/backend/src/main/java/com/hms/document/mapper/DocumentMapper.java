@@ -1,9 +1,9 @@
-package com.hms.document.mapper;
+package com.hms.modules.document.mapper;
 
-import com.hms.document.dto.response.DocumentResponse;
-import com.hms.document.dto.response.DocumentVersionResponse;
-import com.hms.document.entity.Document;
-import com.hms.document.entity.DocumentVersion;
+import com.hms.modules.document.dto.response.DocumentResponse;
+import com.hms.modules.document.dto.response.DocumentVersionResponse;
+import com.hms.modules.document.entity.Document;
+import com.hms.modules.document.entity.DocumentVersion;
 /**
  * Maps document entities to transport-safe views. Storage keys are deliberately omitted (§46).
  */

@@ -1,4 +1,4 @@
-package com.hms.dicom.controller;
+package com.hms.modules.dicom.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -11,8 +11,8 @@ import java.util.Map;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.dicom.service.PacsService;
-import com.hms.patientbilling.security.PaymentWebhookSignatureVerifier;
+import com.hms.modules.dicom.service.PacsService;
+import com.hms.modules.patientbilling.security.PaymentWebhookSignatureVerifier;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "DICOM & PACS")
 @RestController
 @RequestMapping("/api/v1/webhooks/pacs")

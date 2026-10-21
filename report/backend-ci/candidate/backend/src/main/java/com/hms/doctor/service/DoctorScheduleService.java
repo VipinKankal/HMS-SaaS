@@ -1,4 +1,4 @@
-package com.hms.doctor.service;
+package com.hms.modules.doctor.service;
 
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,13 +17,13 @@ import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.doctor.dto.request.DoctorScheduleRequest;
-import com.hms.doctor.dto.response.DoctorScheduleResponse;
-import com.hms.doctor.entity.DoctorSchedule;
-import com.hms.doctor.mapper.DoctorScheduleMapper;
-import com.hms.doctor.repository.DoctorProfileRepository;
-import com.hms.doctor.repository.DoctorScheduleRepository;
-import com.hms.master.repository.DepartmentRepository;
+import com.hms.modules.doctor.dto.request.DoctorScheduleRequest;
+import com.hms.modules.doctor.dto.response.DoctorScheduleResponse;
+import com.hms.modules.doctor.entity.DoctorSchedule;
+import com.hms.modules.doctor.mapper.DoctorScheduleMapper;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.doctor.repository.DoctorScheduleRepository;
+import com.hms.modules.master.repository.DepartmentRepository;
 @Service
 public class DoctorScheduleService {
 

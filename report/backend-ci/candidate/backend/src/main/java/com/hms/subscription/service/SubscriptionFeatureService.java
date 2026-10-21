@@ -1,4 +1,4 @@
-package com.hms.subscription.service;
+package com.hms.modules.subscription.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,13 +8,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.hms.common.exception.BusinessRuleException;
-import com.hms.subscription.entity.Feature;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.FeatureRepository;
-import com.hms.subscription.repository.PlanFeatureRepository;
-import com.hms.subscription.repository.PlanRepository;
-import com.hms.subscription.repository.SubscriptionRepository;
-import com.hms.subscription.security.SubscriptionAccessPolicy;
+import com.hms.modules.subscription.entity.Feature;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.FeatureRepository;
+import com.hms.modules.subscription.repository.PlanFeatureRepository;
+import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
+import com.hms.modules.subscription.security.SubscriptionAccessPolicy;
 /**
  * Enforces subscription feature entitlements for other modules.
  * Resolves: active subscription -> plan -> plan_features -> feature.
@@ -30,14 +30,14 @@ public class SubscriptionFeatureService {
     private final PlanFeatureRepository planFeatureRepository;
     private final FeatureRepository featureRepository;
     private final PlanRepository planRepository;
-    private final com.hms.branch.repository.BranchRepository branchRepository;
-    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.modules.branch.repository.BranchRepository branchRepository;
+    private final com.hms.security.AuthorizationService authorization;
 
     public SubscriptionFeatureService(SubscriptionRepository subscriptionRepository,
                                       PlanFeatureRepository planFeatureRepository,
                                       FeatureRepository featureRepository, PlanRepository planRepository,
-                                      com.hms.branch.repository.BranchRepository branchRepository,
-                                      com.hms.common.security.AuthorizationService authorization) {
+                                      com.hms.modules.branch.repository.BranchRepository branchRepository,
+                                      com.hms.security.AuthorizationService authorization) {
         this.subscriptionRepository = subscriptionRepository;
         this.planFeatureRepository = planFeatureRepository;
         this.featureRepository = featureRepository;

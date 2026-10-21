@@ -1,4 +1,4 @@
-package com.hms.saasbilling.repository;
+package com.hms.modules.saasbilling.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -9,7 +9,7 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.saasbilling.entity.SaasPaymentTransaction;
+import com.hms.modules.saasbilling.entity.SaasPaymentTransaction;
 public interface SaasPaymentTransactionRepository extends JpaRepository<SaasPaymentTransaction, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

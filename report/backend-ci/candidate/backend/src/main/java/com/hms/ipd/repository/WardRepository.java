@@ -1,4 +1,4 @@
-package com.hms.ipd.repository;
+package com.hms.modules.ipd.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,7 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 
-import com.hms.ipd.entity.Ward;
+import com.hms.modules.ipd.entity.Ward;
 public interface WardRepository extends JpaRepository<Ward, UUID> {
 
     Page<Ward> findByBranchId(UUID branchId, Pageable pageable);

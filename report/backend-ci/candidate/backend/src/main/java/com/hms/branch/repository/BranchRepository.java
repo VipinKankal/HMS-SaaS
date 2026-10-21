@@ -1,4 +1,4 @@
-package com.hms.branch.repository;
+package com.hms.modules.branch.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.branch.entity.Branch;
+import com.hms.modules.branch.entity.Branch;
 public interface BranchRepository extends JpaRepository<Branch, UUID> {
 
     org.springframework.data.domain.Page<Branch> findByOrganizationCompanyId(UUID companyId, org.springframework.data.domain.Pageable pageable);

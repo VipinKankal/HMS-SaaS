@@ -1,4 +1,4 @@
-package com.hms.opd.controller;
+package com.hms.modules.opd.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,9 +18,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.opd.dto.request.VisitTypeRequest;
-import com.hms.opd.dto.response.VisitTypeResponse;
-import com.hms.opd.service.VisitTypeService;
+import com.hms.modules.opd.dto.request.VisitTypeRequest;
+import com.hms.modules.opd.dto.response.VisitTypeResponse;
+import com.hms.modules.opd.service.VisitTypeService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Outpatient Care")
 @RestController
 @RequestMapping("/api/v1/visit-types")

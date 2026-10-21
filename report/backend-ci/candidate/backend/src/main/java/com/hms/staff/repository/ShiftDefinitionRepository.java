@@ -1,4 +1,4 @@
-package com.hms.staff.repository;
+package com.hms.modules.staff.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.staff.entity.ShiftDefinition;
+import com.hms.modules.staff.entity.ShiftDefinition;
 
 public interface ShiftDefinitionRepository extends JpaRepository<ShiftDefinition, UUID> {
 

@@ -1,8 +1,8 @@
-package com.hms.subscription.mapper;
+package com.hms.modules.subscription.mapper;
 
-import com.hms.subscription.dto.request.PlanRequest;
-import com.hms.subscription.dto.response.PlanResponse;
-import com.hms.subscription.entity.Plan;
+import com.hms.modules.subscription.dto.request.PlanRequest;
+import com.hms.modules.subscription.dto.response.PlanResponse;
+import com.hms.modules.subscription.entity.Plan;
 public final class PlanMapper {
 
     private PlanMapper() { }

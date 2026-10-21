@@ -1,10 +1,10 @@
-package com.hms.saasbilling.mapper;
+package com.hms.modules.saasbilling.mapper;
 
-import com.hms.saasbilling.dto.response.SaasInvoiceItemResponse;
-import com.hms.saasbilling.dto.response.SaasInvoiceResponse;
-import com.hms.saasbilling.dto.response.SaasTaxRecordResponse;
-import com.hms.saasbilling.entity.SaasInvoice;
-import com.hms.saasbilling.SaasDiscountResponse;
+import com.hms.modules.saasbilling.dto.response.SaasInvoiceItemResponse;
+import com.hms.modules.saasbilling.dto.response.SaasInvoiceResponse;
+import com.hms.modules.saasbilling.dto.response.SaasTaxRecordResponse;
+import com.hms.modules.saasbilling.entity.SaasInvoice;
+import com.hms.modules.saasbilling.SaasDiscountResponse;
 public final class SaasInvoiceMapper {
 
     private SaasInvoiceMapper() { }

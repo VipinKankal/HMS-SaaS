@@ -1,4 +1,4 @@
-package com.hms.document.service;
+package com.hms.modules.document.service;
 
 
 import org.springframework.stereotype.Service;
@@ -12,25 +12,25 @@ import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.document.DocumentStorage;
-import com.hms.document.dto.request.DocumentCreateRequest;
-import com.hms.document.dto.request.DocumentVersionRequest;
-import com.hms.document.dto.response.DocumentDownloadResponse;
-import com.hms.document.dto.response.DocumentResponse;
-import com.hms.document.dto.response.DocumentVersionResponse;
-import com.hms.document.entity.Document;
-import com.hms.document.entity.DocumentVersion;
-import com.hms.document.mapper.DocumentMapper;
-import com.hms.document.repository.DocumentRepository;
-import com.hms.document.repository.DocumentTypeRepository;
-import com.hms.document.repository.DocumentVersionRepository;
-import com.hms.document.util.StorageKeyFactory;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.document.DocumentStorage;
+import com.hms.modules.document.dto.request.DocumentCreateRequest;
+import com.hms.modules.document.dto.request.DocumentVersionRequest;
+import com.hms.modules.document.dto.response.DocumentDownloadResponse;
+import com.hms.modules.document.dto.response.DocumentResponse;
+import com.hms.modules.document.dto.response.DocumentVersionResponse;
+import com.hms.modules.document.entity.Document;
+import com.hms.modules.document.entity.DocumentVersion;
+import com.hms.modules.document.mapper.DocumentMapper;
+import com.hms.modules.document.repository.DocumentRepository;
+import com.hms.modules.document.repository.DocumentTypeRepository;
+import com.hms.modules.document.repository.DocumentVersionRepository;
+import com.hms.modules.document.util.StorageKeyFactory;
 /**
  * Document management service (§40, §58).
  *
@@ -63,7 +63,7 @@ public class DocumentService {
     private final DocumentAccessTokenService tokenService;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
-    private final com.hms.patient.repository.PatientRepository patientRepository;
+    private final com.hms.modules.patient.repository.PatientRepository patientRepository;
 
     public DocumentService(DocumentRepository documentRepository,
                            DocumentVersionRepository versionRepository,
@@ -73,7 +73,7 @@ public class DocumentService {
                            DocumentAccessTokenService tokenService,
                            AuthorizationService authorizationService,
                            AuditService auditService,
-                           com.hms.patient.repository.PatientRepository patientRepository) {
+                           com.hms.modules.patient.repository.PatientRepository patientRepository) {
         this.documentRepository = documentRepository;
         this.versionRepository = versionRepository;
         this.documentTypeRepository = documentTypeRepository;

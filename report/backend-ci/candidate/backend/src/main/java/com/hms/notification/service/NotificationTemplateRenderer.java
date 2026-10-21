@@ -1,4 +1,4 @@
-package com.hms.notification.service;
+package com.hms.modules.notification.service;
 
 import org.springframework.stereotype.Component;
 
@@ -6,8 +6,8 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.hms.notification.dto.request.NotificationPayload;
-import com.hms.notification.entity.NotificationTemplate;
+import com.hms.modules.notification.dto.request.NotificationPayload;
+import com.hms.modules.notification.entity.NotificationTemplate;
 @Component
 public class NotificationTemplateRenderer {
 

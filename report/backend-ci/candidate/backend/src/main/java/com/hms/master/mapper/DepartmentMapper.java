@@ -1,8 +1,8 @@
-package com.hms.master.mapper;
+package com.hms.modules.master.mapper;
 
-import com.hms.master.dto.request.DepartmentRequest;
-import com.hms.master.dto.response.DepartmentResponse;
-import com.hms.master.entity.Department;
+import com.hms.modules.master.dto.request.DepartmentRequest;
+import com.hms.modules.master.dto.response.DepartmentResponse;
+import com.hms.modules.master.entity.Department;
 public final class DepartmentMapper {
 
     private DepartmentMapper() { }

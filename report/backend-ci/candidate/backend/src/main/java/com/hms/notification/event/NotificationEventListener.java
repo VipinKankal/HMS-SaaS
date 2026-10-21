@@ -1,4 +1,4 @@
-package com.hms.notification.event;
+package com.hms.modules.notification.event;
 
 
 import org.slf4j.Logger;
@@ -11,8 +11,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 
-import com.hms.notification.service.NotificationDispatchService;
-import com.hms.notification.service.NotificationService;
+import com.hms.modules.notification.service.NotificationDispatchService;
+import com.hms.modules.notification.service.NotificationService;
 /**
  * Writes the durable queue in the business transaction. External delivery runs after commit;
  * provider failure cannot roll back business data and process failure cannot lose the queued row.

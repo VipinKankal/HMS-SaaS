@@ -1,8 +1,8 @@
-package com.hms.subscription.mapper;
+package com.hms.modules.subscription.mapper;
 
-import com.hms.subscription.dto.request.FeatureRequest;
-import com.hms.subscription.dto.response.FeatureResponse;
-import com.hms.subscription.entity.Feature;
+import com.hms.modules.subscription.dto.request.FeatureRequest;
+import com.hms.modules.subscription.dto.response.FeatureResponse;
+import com.hms.modules.subscription.entity.Feature;
 public final class FeatureMapper {
 
     private FeatureMapper() { }

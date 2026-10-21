@@ -1,4 +1,4 @@
-package com.hms.patient.controller;
+package com.hms.modules.patient.controller;
 
 
 import jakarta.validation.Valid;
@@ -21,9 +21,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.patient.PatientRequest;
-import com.hms.patient.PatientResponse;
-import com.hms.patient.service.PatientService;
+import com.hms.modules.patient.PatientRequest;
+import com.hms.modules.patient.PatientResponse;
+import com.hms.modules.patient.service.PatientService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Patients")
 @RestController
 @RequestMapping("/api/v1/patients")

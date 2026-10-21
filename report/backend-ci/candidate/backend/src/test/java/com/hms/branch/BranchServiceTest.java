@@ -1,4 +1,4 @@
-package com.hms.branch;
+package com.hms.modules.branch;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,22 +20,22 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
-import com.hms.branch.dto.request.BranchRequest;
-import com.hms.branch.dto.request.BranchStatusRequest;
-import com.hms.branch.dto.response.BranchResponse;
-import com.hms.branch.entity.Branch;
-import com.hms.branch.repository.BranchRepository;
-import com.hms.branch.repository.BranchSettingRepository;
-import com.hms.branch.service.BranchService;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.branch.dto.request.BranchRequest;
+import com.hms.modules.branch.dto.request.BranchStatusRequest;
+import com.hms.modules.branch.dto.response.BranchResponse;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.repository.BranchRepository;
+import com.hms.modules.branch.repository.BranchSettingRepository;
+import com.hms.modules.branch.service.BranchService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
 @ExtendWith(MockitoExtension.class)
 class BranchServiceTest {
-    @Mock private com.hms.common.security.TenantAdministrationAccessService access;
+    @Mock private com.hms.security.TenantAdministrationAccessService access;
 
     @Mock
     private BranchRepository repository;

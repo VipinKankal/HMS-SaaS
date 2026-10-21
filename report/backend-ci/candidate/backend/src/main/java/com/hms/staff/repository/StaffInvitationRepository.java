@@ -1,4 +1,4 @@
-package com.hms.staff.repository;
+package com.hms.modules.staff.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.staff.entity.StaffInvitation;
+import com.hms.modules.staff.entity.StaffInvitation;
 
 public interface StaffInvitationRepository extends JpaRepository<StaffInvitation, UUID> {
 

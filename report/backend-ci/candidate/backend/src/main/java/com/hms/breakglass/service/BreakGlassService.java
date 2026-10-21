@@ -1,4 +1,4 @@
-package com.hms.breakglass.service;
+package com.hms.modules.breakglass.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -10,16 +10,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
-import com.hms.breakglass.BreakGlassScope;
-import com.hms.breakglass.dto.request.BreakGlassRequest;
-import com.hms.breakglass.dto.response.BreakGlassGrantResponse;
-import com.hms.breakglass.entity.BreakGlassGrant;
-import com.hms.breakglass.repository.BreakGlassGrantRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.breakglass.BreakGlassScope;
+import com.hms.modules.breakglass.dto.request.BreakGlassRequest;
+import com.hms.modules.breakglass.dto.response.BreakGlassGrantResponse;
+import com.hms.modules.breakglass.entity.BreakGlassGrant;
+import com.hms.modules.breakglass.repository.BreakGlassGrantRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
+import com.hms.security.AuthorizationService;
 /**
  * Break-glass emergency access (spec §72-73). A grant is explicit, reason-bound, time-boxed and
  * read-only, and every step (grant, use, revoke) is written to the append-only audit log. It is

@@ -1,4 +1,4 @@
-package com.hms.notification.repository;
+package com.hms.modules.notification.repository;
 
 
 import org.springframework.data.domain.Page;
@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 
-import com.hms.notification.entity.NotificationLog;
+import com.hms.modules.notification.entity.NotificationLog;
 public interface NotificationLogRepository extends JpaRepository<NotificationLog, UUID> {
 
     @Query("""

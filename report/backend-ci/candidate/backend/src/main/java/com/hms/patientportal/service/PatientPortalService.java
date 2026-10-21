@@ -1,4 +1,4 @@
-package com.hms.patientportal.service;
+package com.hms.modules.patientportal.service;
 
 
 import org.springframework.stereotype.Service;
@@ -7,18 +7,18 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Function;
 
-import com.hms.appointment.repository.AppointmentRepository;
-import com.hms.clinical.repository.PrescriptionRepository;
+import com.hms.modules.appointment.repository.AppointmentRepository;
+import com.hms.modules.clinical.repository.PrescriptionRepository;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.document.repository.DocumentRepository;
-import com.hms.laboratory.repository.LabOrderRepository;
-import com.hms.opd.repository.OpdVisitRepository;
-import com.hms.patient.repository.PatientRepository;
-import com.hms.patientbilling.repository.PatientBillRepository;
-import com.hms.patientportal.entity.PortalSession;
-import com.hms.patientportal.PortalViews;
+import com.hms.modules.document.repository.DocumentRepository;
+import com.hms.modules.laboratory.repository.LabOrderRepository;
+import com.hms.modules.opd.repository.OpdVisitRepository;
+import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.modules.patientbilling.repository.PatientBillRepository;
+import com.hms.modules.patientportal.entity.PortalSession;
+import com.hms.modules.patientportal.PortalViews;
 /**
  * Self-service portal reads. Every query is derived from the authenticated
  * {@link PortalSession} patient id and organization id, so a portal account can

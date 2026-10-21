@@ -1,4 +1,4 @@
-package com.hms.document.service;
+package com.hms.modules.document.service;
 
 
 import org.springframework.stereotype.Component;
@@ -13,7 +13,7 @@ import java.util.Base64;
 import java.util.UUID;
 
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.document.config.DocumentProperties;
+import com.hms.modules.document.config.DocumentProperties;
 /**
  * Issues and verifies short-lived, signed download tokens for documents (§58).
  *

@@ -1,4 +1,4 @@
-package com.hms.notification;
+package com.hms.modules.notification;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,21 +21,21 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.notification.dto.request.NotificationPayload;
-import com.hms.notification.dto.request.NotificationRequest;
-import com.hms.notification.entity.Notification;
-import com.hms.notification.entity.NotificationTemplate;
-import com.hms.notification.repository.NotificationLogRepository;
-import com.hms.notification.repository.NotificationRepository;
-import com.hms.notification.repository.NotificationTemplateRepository;
-import com.hms.notification.service.NotificationDispatchService;
-import com.hms.notification.service.NotificationService;
-import com.hms.notification.service.NotificationTemplateRenderer;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.notification.dto.request.NotificationPayload;
+import com.hms.modules.notification.dto.request.NotificationRequest;
+import com.hms.modules.notification.entity.Notification;
+import com.hms.modules.notification.entity.NotificationTemplate;
+import com.hms.modules.notification.repository.NotificationLogRepository;
+import com.hms.modules.notification.repository.NotificationRepository;
+import com.hms.modules.notification.repository.NotificationTemplateRepository;
+import com.hms.modules.notification.service.NotificationDispatchService;
+import com.hms.modules.notification.service.NotificationService;
+import com.hms.modules.notification.service.NotificationTemplateRenderer;
 @ExtendWith(MockitoExtension.class)
 class NotificationServiceTest {
 

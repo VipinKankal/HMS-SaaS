@@ -1,4 +1,4 @@
-package com.hms.onboarding.dto.request;
+package com.hms.modules.onboarding.dto.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;

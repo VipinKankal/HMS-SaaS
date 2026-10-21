@@ -1,4 +1,4 @@
-package com.hms.doctor.service;
+package com.hms.modules.doctor.service;
 
 
 import org.springframework.data.domain.Page;
@@ -14,22 +14,22 @@ import java.util.UUID;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.doctor.dto.request.DoctorProfileRequest;
-import com.hms.doctor.dto.response.DoctorProfileResponse;
-import com.hms.doctor.entity.DoctorProfile;
-import com.hms.doctor.mapper.DoctorProfileMapper;
-import com.hms.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.doctor.dto.request.DoctorProfileRequest;
+import com.hms.modules.doctor.dto.response.DoctorProfileResponse;
+import com.hms.modules.doctor.entity.DoctorProfile;
+import com.hms.modules.doctor.mapper.DoctorProfileMapper;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
 @Service
 public class DoctorProfileService {
 
     private static final String NOT_FOUND_CODE = "DOCTOR_NOT_FOUND";
 
     private final DoctorProfileRepository repository;
-    private final com.hms.user.repository.UserRepository userRepository;
+    private final com.hms.modules.user.repository.UserRepository userRepository;
     private final DoctorAccessService access;
 
     public DoctorProfileService(DoctorProfileRepository repository,
-                                com.hms.user.repository.UserRepository userRepository, DoctorAccessService access) {
+                                com.hms.modules.user.repository.UserRepository userRepository, DoctorAccessService access) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.access = access;

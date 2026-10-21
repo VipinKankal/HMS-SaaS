@@ -1,4 +1,4 @@
-package com.hms.clinical.service;
+package com.hms.modules.clinical.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,11 +7,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.clinical.dto.request.ConsultationRequest;
-import com.hms.clinical.dto.response.ConsultationResponse;
-import com.hms.clinical.entity.Consultation;
-import com.hms.clinical.mapper.ConsultationMapper;
-import com.hms.clinical.repository.ConsultationRepository;
+import com.hms.modules.clinical.dto.request.ConsultationRequest;
+import com.hms.modules.clinical.dto.response.ConsultationResponse;
+import com.hms.modules.clinical.entity.Consultation;
+import com.hms.modules.clinical.mapper.ConsultationMapper;
+import com.hms.modules.clinical.repository.ConsultationRepository;
 import com.hms.common.exception.ResourceNotFoundException;
 @Service
 public class ConsultationService {
@@ -20,10 +20,10 @@ public class ConsultationService {
 
     private final ConsultationRepository repository;
     private final ClinicalAccessService access;
-    private final com.hms.metering.service.VisitMeteringService meteringService;
+    private final com.hms.modules.metering.service.VisitMeteringService meteringService;
 
     public ConsultationService(ConsultationRepository repository, ClinicalAccessService access,
-                               com.hms.metering.service.VisitMeteringService meteringService) {
+                               com.hms.modules.metering.service.VisitMeteringService meteringService) {
         this.repository = repository;
         this.access = access;
         this.meteringService = meteringService;

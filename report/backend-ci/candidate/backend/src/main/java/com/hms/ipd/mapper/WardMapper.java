@@ -1,8 +1,8 @@
-package com.hms.ipd.mapper;
+package com.hms.modules.ipd.mapper;
 
-import com.hms.ipd.dto.request.WardRequest;
-import com.hms.ipd.dto.response.WardResponse;
-import com.hms.ipd.entity.Ward;
+import com.hms.modules.ipd.dto.request.WardRequest;
+import com.hms.modules.ipd.dto.response.WardResponse;
+import com.hms.modules.ipd.entity.Ward;
 public final class WardMapper {
 
     private WardMapper() { }

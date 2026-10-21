@@ -1,4 +1,4 @@
-package com.hms.user;
+package com.hms.modules.user;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,11 +22,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.user.entity.RecoveryCode;
-import com.hms.user.entity.UserMfa;
-import com.hms.user.repository.RecoveryCodeRepository;
-import com.hms.user.repository.UserMfaRepository;
-import com.hms.user.service.RecoveryCodeService;
+import com.hms.modules.user.entity.RecoveryCode;
+import com.hms.modules.user.entity.UserMfa;
+import com.hms.modules.user.repository.RecoveryCodeRepository;
+import com.hms.modules.user.repository.UserMfaRepository;
+import com.hms.modules.user.service.RecoveryCodeService;
 @ExtendWith(MockitoExtension.class)
 class RecoveryCodeServiceTest {
 

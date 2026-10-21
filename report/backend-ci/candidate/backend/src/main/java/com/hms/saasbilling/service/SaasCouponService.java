@@ -1,4 +1,4 @@
-package com.hms.saasbilling.service;
+package com.hms.modules.saasbilling.service;
 
 import org.springframework.data.domain.Pageable;
 import com.hms.common.pagination.PropertyPaths;
@@ -11,21 +11,21 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.saasbilling.dto.request.SaasCouponRequest;
-import com.hms.saasbilling.dto.response.SaasCouponResponse;
-import com.hms.saasbilling.dto.response.SaasCouponUsageResponse;
-import com.hms.saasbilling.entity.SaasCoupon;
-import com.hms.saasbilling.mapper.SaasCouponMapper;
-import com.hms.saasbilling.repository.SaasCouponRepository;
-import com.hms.saasbilling.repository.SaasCouponUsageRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.saasbilling.dto.request.SaasCouponRequest;
+import com.hms.modules.saasbilling.dto.response.SaasCouponResponse;
+import com.hms.modules.saasbilling.dto.response.SaasCouponUsageResponse;
+import com.hms.modules.saasbilling.entity.SaasCoupon;
+import com.hms.modules.saasbilling.mapper.SaasCouponMapper;
+import com.hms.modules.saasbilling.repository.SaasCouponRepository;
+import com.hms.modules.saasbilling.repository.SaasCouponUsageRepository;
 /**
  * SaaS (company subscription) coupon catalogue. Access is restricted to SUPER_ADMIN and
  * COMPANY_ADMIN; company admins may only manage their own company's coupons.

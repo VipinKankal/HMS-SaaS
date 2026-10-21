@@ -1,4 +1,4 @@
-package com.hms.patientportal.dto.response;
+package com.hms.modules.patientportal.dto.response;
 
 import java.time.Instant;
 import java.util.UUID;

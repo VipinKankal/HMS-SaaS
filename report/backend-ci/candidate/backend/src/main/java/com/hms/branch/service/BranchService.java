@@ -1,4 +1,4 @@
-package com.hms.branch.service;
+package com.hms.modules.branch.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,22 +10,22 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
-import com.hms.branch.dto.request.BranchRequest;
-import com.hms.branch.dto.request.BranchStatusRequest;
-import com.hms.branch.dto.response.BranchResponse;
-import com.hms.branch.entity.Branch;
-import com.hms.branch.entity.BranchSetting;
-import com.hms.branch.mapper.BranchMapper;
-import com.hms.branch.repository.BranchRepository;
-import com.hms.branch.repository.BranchSettingRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.branch.dto.request.BranchRequest;
+import com.hms.modules.branch.dto.request.BranchStatusRequest;
+import com.hms.modules.branch.dto.response.BranchResponse;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.entity.BranchSetting;
+import com.hms.modules.branch.mapper.BranchMapper;
+import com.hms.modules.branch.repository.BranchRepository;
+import com.hms.modules.branch.repository.BranchSettingRepository;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
 @Service
 public class BranchService {
 
@@ -40,12 +40,12 @@ public class BranchService {
     private final BranchRepository repository;
     private final OrganizationRepository organizationRepository;
     private final BranchSettingRepository branchSettingRepository;
-    private final com.hms.common.security.TenantAdministrationAccessService access;
+    private final com.hms.security.TenantAdministrationAccessService access;
     private final AuditService auditService;
 
     public BranchService(BranchRepository repository, OrganizationRepository organizationRepository,
                          BranchSettingRepository branchSettingRepository,
-                         com.hms.common.security.TenantAdministrationAccessService access,
+                         com.hms.security.TenantAdministrationAccessService access,
                          AuditService auditService) {
         this.repository = repository;
         this.organizationRepository = organizationRepository;

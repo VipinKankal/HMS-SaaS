@@ -1,4 +1,4 @@
-package com.hms.subscription.config;
+package com.hms.modules.subscription.config;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -7,15 +7,15 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import java.util.Map;
 
-import com.hms.common.security.AuthorizationService;
-import com.hms.subscription.service.SubscriptionFeatureService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.subscription.service.SubscriptionFeatureService;
 /** Every HTTP operation in an optional module passes the branch entitlement gate. */
 @Component
 public class FeatureEnforcementInterceptor implements HandlerInterceptor {
     private static final Map<String, String> MODULE_FEATURES = Map.of(
-            "com.hms.laboratory", "LAB_ENABLED",
-            "com.hms.radiology", "RADIOLOGY_ENABLED",
-            "com.hms.ipd", "IPD_ENABLED");
+            "com.hms.modules.laboratory", "LAB_ENABLED",
+            "com.hms.modules.radiology", "RADIOLOGY_ENABLED",
+            "com.hms.modules.ipd", "IPD_ENABLED");
     private final SubscriptionFeatureService features;
     private final AuthorizationService authorization;
 

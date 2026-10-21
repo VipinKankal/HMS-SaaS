@@ -1,4 +1,4 @@
-package com.hms.user.repository;
+package com.hms.modules.user.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.user.entity.RefreshToken;
+import com.hms.modules.user.entity.RefreshToken;
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);

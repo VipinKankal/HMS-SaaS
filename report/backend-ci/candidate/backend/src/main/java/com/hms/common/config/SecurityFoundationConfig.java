@@ -1,4 +1,4 @@
-package com.hms.common.config;
+package com.hms.config;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.context.annotation.Bean;
@@ -11,8 +11,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.hms.common.response.ApiErrorResponseWriter;
-import com.hms.common.security.HmsJwtAuthenticationConverter;
-import com.hms.auth.service.TenantHostResolver;
+import com.hms.security.HmsJwtAuthenticationConverter;
+import com.hms.modules.auth.service.TenantHostResolver;
 @Configuration
 @EnableMethodSecurity
 public class SecurityFoundationConfig {
@@ -61,7 +61,7 @@ public class SecurityFoundationConfig {
                         new org.springframework.security.web.header.writers.StaticHeadersWriter(
                                 "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")))
                 .referrerPolicy(policy -> policy.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
-        http.addFilterAfter(new com.hms.common.tenant.TenantContextFilter(tenantHostResolver),
+        http.addFilterAfter(new com.hms.security.tenant.TenantContextFilter(tenantHostResolver),
                 org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class);
         http.exceptionHandling(errors -> errors
                 .authenticationEntryPoint((request, response, exception) -> errorResponseWriter.write(

@@ -1,8 +1,8 @@
-package com.hms.radiology.mapper;
+package com.hms.modules.radiology.mapper;
 
-import com.hms.radiology.dto.request.RadiologyProcedureRequest;
-import com.hms.radiology.dto.response.RadiologyProcedureResponse;
-import com.hms.radiology.entity.RadiologyProcedure;
+import com.hms.modules.radiology.dto.request.RadiologyProcedureRequest;
+import com.hms.modules.radiology.dto.response.RadiologyProcedureResponse;
+import com.hms.modules.radiology.entity.RadiologyProcedure;
 public final class RadiologyProcedureMapper {
 
     private RadiologyProcedureMapper() { }

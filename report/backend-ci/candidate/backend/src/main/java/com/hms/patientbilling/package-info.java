@@ -1,2 +1,2 @@
 /** Patient-billing module placeholder. */
-package com.hms.patientbilling;
+package com.hms.modules.patientbilling;

@@ -1,4 +1,4 @@
-package com.hms.saasbilling.entity;
+package com.hms.modules.saasbilling.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

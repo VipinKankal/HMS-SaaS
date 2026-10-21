@@ -1,4 +1,4 @@
-package com.hms.doctor.dto.request;
+package com.hms.modules.doctor.dto.request;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;

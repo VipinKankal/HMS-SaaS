@@ -1,4 +1,4 @@
-package com.hms.master;
+package com.hms.modules.master;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,10 +23,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.master.controller.DepartmentController;
-import com.hms.master.dto.request.DepartmentStatusRequest;
-import com.hms.master.dto.response.DepartmentResponse;
-import com.hms.master.service.DepartmentService;
+import com.hms.modules.master.controller.DepartmentController;
+import com.hms.modules.master.dto.request.DepartmentStatusRequest;
+import com.hms.modules.master.dto.response.DepartmentResponse;
+import com.hms.modules.master.service.DepartmentService;
 @ExtendWith(MockitoExtension.class)
 class DepartmentControllerWebTest {
 

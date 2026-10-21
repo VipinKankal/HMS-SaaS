@@ -1,4 +1,4 @@
-package com.hms.organization.controller;
+package com.hms.modules.organization.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -14,9 +14,9 @@ import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.organization.dto.request.HospitalSettingRequest;
-import com.hms.organization.dto.response.HospitalSettingResponse;
-import com.hms.organization.service.HospitalSettingService;
+import com.hms.modules.organization.dto.request.HospitalSettingRequest;
+import com.hms.modules.organization.dto.response.HospitalSettingResponse;
+import com.hms.modules.organization.service.HospitalSettingService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Organizations")
 @RestController
 @RequestMapping("/api/v1/organizations/{organizationId}/settings")

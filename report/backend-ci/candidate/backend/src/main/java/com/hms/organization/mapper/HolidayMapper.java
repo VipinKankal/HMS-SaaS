@@ -1,8 +1,8 @@
-package com.hms.organization.mapper;
+package com.hms.modules.organization.mapper;
 
-import com.hms.organization.dto.request.HolidayRequest;
-import com.hms.organization.dto.response.HolidayResponse;
-import com.hms.organization.entity.Holiday;
+import com.hms.modules.organization.dto.request.HolidayRequest;
+import com.hms.modules.organization.dto.response.HolidayResponse;
+import com.hms.modules.organization.entity.Holiday;
 public final class HolidayMapper {
 
     private HolidayMapper() { }

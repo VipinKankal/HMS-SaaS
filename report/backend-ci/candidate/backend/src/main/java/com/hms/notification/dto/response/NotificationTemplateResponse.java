@@ -1,4 +1,4 @@
-package com.hms.notification.dto.response;
+package com.hms.modules.notification.dto.response;
 
 import java.time.Instant;
 import java.util.UUID;

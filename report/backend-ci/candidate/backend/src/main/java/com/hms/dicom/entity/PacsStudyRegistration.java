@@ -1,4 +1,4 @@
-package com.hms.dicom.entity;
+package com.hms.modules.dicom.entity;
 
 import java.time.LocalDate;
 import java.util.UUID;

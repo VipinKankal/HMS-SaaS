@@ -1,7 +1,7 @@
-package com.hms.staff.mapper;
+package com.hms.modules.staff.mapper;
 
-import com.hms.staff.dto.response.StaffInvitationResponse;
-import com.hms.staff.entity.StaffInvitation;
+import com.hms.modules.staff.dto.response.StaffInvitationResponse;
+import com.hms.modules.staff.entity.StaffInvitation;
 
 public final class StaffInvitationMapper {
 

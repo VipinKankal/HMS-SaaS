@@ -1,11 +1,11 @@
-package com.hms.opd.repository;
+package com.hms.modules.opd.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.UUID;
 
-import com.hms.opd.entity.VisitType;
+import com.hms.modules.opd.entity.VisitType;
 public interface VisitTypeRepository extends JpaRepository<VisitType, UUID> {
 
     @org.springframework.data.jpa.repository.Query("select t from VisitType t where t.organizationId=:org and (:status is null or t.status=:status)")

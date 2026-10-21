@@ -1,4 +1,4 @@
-package com.hms.document;
+package com.hms.modules.document;
 
 /**
  * Object/file storage abstraction (§40, §58). Implementations persist opaque

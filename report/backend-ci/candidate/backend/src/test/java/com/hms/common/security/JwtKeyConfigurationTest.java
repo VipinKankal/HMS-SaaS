@@ -1,4 +1,4 @@
-package com.hms.common.security;
+package com.hms.security;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

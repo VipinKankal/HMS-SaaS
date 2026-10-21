@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -6,19 +6,19 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.staff.dto.request.StaffAccountStatusRequest;
-import com.hms.staff.dto.response.StaffAccountAccessResponse;
-import com.hms.user.entity.User;
-import com.hms.user.entity.UserCredential;
-import com.hms.user.repository.RefreshTokenRepository;
-import com.hms.user.repository.UserCredentialRepository;
-import com.hms.user.service.MfaService;
-import com.hms.user.service.PasswordResetService;
-import com.hms.user.service.SessionManagementService;
-import com.hms.user.service.UserService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.staff.dto.request.StaffAccountStatusRequest;
+import com.hms.modules.staff.dto.response.StaffAccountAccessResponse;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.entity.UserCredential;
+import com.hms.modules.user.repository.RefreshTokenRepository;
+import com.hms.modules.user.repository.UserCredentialRepository;
+import com.hms.modules.user.service.MfaService;
+import com.hms.modules.user.service.PasswordResetService;
+import com.hms.modules.user.service.SessionManagementService;
+import com.hms.modules.user.service.UserService;
 
 /**
  * Login-account access control for staff: suspend, disable, reactivate, unlock, revoke sessions and
@@ -81,24 +81,24 @@ public class StaffAccessService {
     public StaffAccountAccessResponse updateAccountStatus(UUID staffId, StaffAccountStatusRequest request) {
         String target = request.status().toUpperCase(java.util.Locale.ROOT);
         boolean hospitalOwner = authorizationService.hasRole("HOSPITAL_OWNER");
+        User staff = scope.requireStaff(staffId);
+        guard.requireNonPrivilegedTarget(staff);
+        guard.requireNotSelf(staff);
         if (STATUS_SUSPENDED.equals(target)) {
             // A Hospital Owner or Hospital Admin may suspend a staff account
             // in their authorized scope, but never themselves. A reason is
             // mandatory for the audit trail.
             authorizationService.requireAnyRole("HOSPITAL_OWNER", "HOSPITAL_ADMIN");
-            if (request.reason() == null || request.reason().isBlank()) {
-                throw new BusinessValidationException("SUSPENSION_REMARK_REQUIRED",
-                        "A suspension remark is required");
-            }
         }
         if (STATUS_ACTIVE.equals(target)) {
             authorizationService.requirePermission("USER_UPDATE");
         } else if (!hospitalOwner) {
             authorizationService.requirePermission("USER_DISABLE");
         }
-        User staff = scope.requireStaff(staffId);
-        guard.requireNonPrivilegedTarget(staff);
-        guard.requireNotSelf(staff);
+        if (STATUS_SUSPENDED.equals(target) && (request.reason() == null || request.reason().isBlank())) {
+            throw new BusinessValidationException("SUSPENSION_REMARK_REQUIRED",
+                    "A suspension remark is required");
+        }
 
         String current = staff.getAccountStatus();
         switch (target) {

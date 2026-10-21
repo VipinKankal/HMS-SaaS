@@ -1,4 +1,4 @@
-package com.hms.opd;
+package com.hms.modules.opd;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
@@ -17,7 +17,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.*;
 
-import com.hms.opd.service.NumberingService;
+import com.hms.modules.opd.service.NumberingService;
 import com.hms.testing.PostgresTestDatabase;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")

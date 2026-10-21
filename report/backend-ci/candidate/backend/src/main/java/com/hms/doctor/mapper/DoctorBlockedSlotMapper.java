@@ -1,8 +1,8 @@
-package com.hms.doctor.mapper;
+package com.hms.modules.doctor.mapper;
 
-import com.hms.doctor.dto.request.DoctorBlockedSlotRequest;
-import com.hms.doctor.dto.response.DoctorBlockedSlotResponse;
-import com.hms.doctor.entity.DoctorBlockedSlot;
+import com.hms.modules.doctor.dto.request.DoctorBlockedSlotRequest;
+import com.hms.modules.doctor.dto.response.DoctorBlockedSlotResponse;
+import com.hms.modules.doctor.entity.DoctorBlockedSlot;
 public final class DoctorBlockedSlotMapper {
 
     private DoctorBlockedSlotMapper() {

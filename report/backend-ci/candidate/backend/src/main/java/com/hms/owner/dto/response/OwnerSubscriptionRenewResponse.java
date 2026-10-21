@@ -1,4 +1,4 @@
-package com.hms.owner.dto.response;
+package com.hms.modules.subscription.dto.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;

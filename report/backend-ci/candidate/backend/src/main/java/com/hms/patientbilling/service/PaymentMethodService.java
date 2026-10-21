@@ -1,4 +1,4 @@
-package com.hms.patientbilling.service;
+package com.hms.modules.patientbilling.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,17 +10,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.patientbilling.dto.request.PaymentMethodRequest;
-import com.hms.patientbilling.dto.response.PaymentMethodResponse;
-import com.hms.patientbilling.entity.PaymentMethod;
-import com.hms.patientbilling.mapper.PaymentMethodMapper;
-import com.hms.patientbilling.repository.PaymentMethodRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.patientbilling.dto.request.PaymentMethodRequest;
+import com.hms.modules.patientbilling.dto.response.PaymentMethodResponse;
+import com.hms.modules.patientbilling.entity.PaymentMethod;
+import com.hms.modules.patientbilling.mapper.PaymentMethodMapper;
+import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
 @Service
 public class PaymentMethodService {
 

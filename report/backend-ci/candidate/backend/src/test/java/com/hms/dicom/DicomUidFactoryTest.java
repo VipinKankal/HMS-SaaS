@@ -1,4 +1,4 @@
-package com.hms.dicom;
+package com.hms.modules.dicom;
 
 import org.junit.jupiter.api.Test;
 
@@ -7,7 +7,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.hms.dicom.config.PacsProperties;
+import com.hms.modules.dicom.config.PacsProperties;
 class DicomUidFactoryTest {
 
     private DicomUidFactory factory(String root) {

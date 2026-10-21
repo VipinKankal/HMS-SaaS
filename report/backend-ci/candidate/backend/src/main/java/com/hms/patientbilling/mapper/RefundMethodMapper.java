@@ -1,8 +1,8 @@
-package com.hms.patientbilling.mapper;
+package com.hms.modules.patientbilling.mapper;
 
-import com.hms.patientbilling.dto.request.RefundMethodRequest;
-import com.hms.patientbilling.dto.response.RefundMethodResponse;
-import com.hms.patientbilling.entity.RefundMethod;
+import com.hms.modules.patientbilling.dto.request.RefundMethodRequest;
+import com.hms.modules.patientbilling.dto.response.RefundMethodResponse;
+import com.hms.modules.patientbilling.entity.RefundMethod;
 public final class RefundMethodMapper {
 
     private RefundMethodMapper() { }

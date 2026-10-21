@@ -1,4 +1,4 @@
-package com.hms.rbac.dto.request;
+package com.hms.security.rbac.dto.request;
 
 import jakarta.validation.constraints.NotNull;
 

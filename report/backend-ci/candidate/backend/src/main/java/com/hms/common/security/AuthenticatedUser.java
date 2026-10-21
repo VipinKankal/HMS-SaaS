@@ -1,10 +1,10 @@
-package com.hms.common.security;
+package com.hms.security;
 
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.common.tenant.TenantContext;
+import com.hms.security.tenant.TenantContext;
 /**
  * Server-trusted identity derived from the validated access token.
  */

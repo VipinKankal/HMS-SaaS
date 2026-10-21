@@ -1,4 +1,4 @@
-package com.hms.dicom;
+package com.hms.modules.dicom;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,12 +23,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ExternalServiceException;
 import com.hms.common.exception.GlobalExceptionHandler;
-import com.hms.dicom.controller.PacsController;
-import com.hms.dicom.dto.request.PacsStudyRegistrationRequest;
-import com.hms.dicom.dto.response.DicomStudyDetailResponse;
-import com.hms.dicom.dto.response.PacsHealthResponse;
-import com.hms.dicom.dto.response.PacsViewerResponse;
-import com.hms.dicom.service.PacsService;
+import com.hms.modules.dicom.controller.PacsController;
+import com.hms.modules.dicom.dto.request.PacsStudyRegistrationRequest;
+import com.hms.modules.dicom.dto.response.DicomStudyDetailResponse;
+import com.hms.modules.dicom.dto.response.PacsHealthResponse;
+import com.hms.modules.dicom.dto.response.PacsViewerResponse;
+import com.hms.modules.dicom.service.PacsService;
 @ExtendWith(MockitoExtension.class)
 class PacsControllerWebTest {
 

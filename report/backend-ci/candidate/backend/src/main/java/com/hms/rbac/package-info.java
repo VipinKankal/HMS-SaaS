@@ -1,2 +1,2 @@
 /** Role-based access-control module placeholder. */
-package com.hms.rbac;
+package com.hms.security.rbac;

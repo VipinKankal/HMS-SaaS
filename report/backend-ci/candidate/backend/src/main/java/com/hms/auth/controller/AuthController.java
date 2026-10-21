@@ -1,4 +1,4 @@
-package com.hms.auth.controller;
+package com.hms.modules.auth.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -14,22 +14,22 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.auth.dto.request.ChangePasswordRequest;
-import com.hms.auth.dto.request.ForgotPasswordRequest;
-import com.hms.auth.dto.request.LoginRequest;
-import com.hms.auth.dto.request.LogoutRequest;
-import com.hms.auth.dto.request.MfaCodeRequest;
-import com.hms.auth.dto.request.RefreshRequest;
-import com.hms.auth.dto.request.ResetPasswordRequest;
-import com.hms.auth.dto.response.AuthResponse;
-import com.hms.auth.dto.response.MfaRecoveryCodesResponse;
-import com.hms.auth.dto.response.MfaSetupResponse;
-import com.hms.auth.dto.response.SessionResponse;
-import com.hms.auth.service.AuthService;
-import com.hms.auth.service.TenantHostResolver;
+import com.hms.modules.auth.dto.request.ChangePasswordRequest;
+import com.hms.modules.auth.dto.request.ForgotPasswordRequest;
+import com.hms.modules.auth.dto.request.LoginRequest;
+import com.hms.modules.auth.dto.request.LogoutRequest;
+import com.hms.modules.auth.dto.request.MfaCodeRequest;
+import com.hms.modules.auth.dto.request.RefreshRequest;
+import com.hms.modules.auth.dto.request.ResetPasswordRequest;
+import com.hms.modules.auth.dto.response.AuthResponse;
+import com.hms.modules.auth.dto.response.MfaRecoveryCodesResponse;
+import com.hms.modules.auth.dto.response.MfaSetupResponse;
+import com.hms.modules.auth.dto.response.SessionResponse;
+import com.hms.modules.auth.service.AuthService;
+import com.hms.modules.auth.service.TenantHostResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import com.hms.common.response.ApiResponse;
-import com.hms.common.security.AuthorizationService;
+import com.hms.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Authentication")
 @RestController

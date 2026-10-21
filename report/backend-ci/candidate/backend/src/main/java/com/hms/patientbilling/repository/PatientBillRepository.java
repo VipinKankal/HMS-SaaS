@@ -1,4 +1,4 @@
-package com.hms.patientbilling.repository;
+package com.hms.modules.patientbilling.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,7 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 
-import com.hms.patientbilling.entity.PatientBill;
+import com.hms.modules.patientbilling.entity.PatientBill;
 public interface PatientBillRepository extends JpaRepository<PatientBill, UUID> {
 
     org.springframework.data.domain.Page<PatientBill> findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(UUID patientId, UUID organizationId, org.springframework.data.domain.Pageable pageable);

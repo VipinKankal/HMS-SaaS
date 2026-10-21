@@ -1,4 +1,4 @@
-package com.hms.subscription.service;
+package com.hms.modules.subscription.service;
 
 
 import org.springframework.data.domain.Page;
@@ -15,13 +15,13 @@ import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.company.repository.CompanyRepository;
-import com.hms.subscription.dto.request.PlanRequest;
-import com.hms.subscription.dto.response.PlanResponse;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.mapper.PlanMapper;
-import com.hms.subscription.repository.PlanRepository;
-import com.hms.subscription.repository.SubscriptionRepository;
+import com.hms.modules.company.repository.CompanyRepository;
+import com.hms.modules.subscription.dto.request.PlanRequest;
+import com.hms.modules.subscription.dto.response.PlanResponse;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.mapper.PlanMapper;
+import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
 @Service
 public class PlanService {
 
@@ -31,10 +31,10 @@ public class PlanService {
 
     private final PlanRepository repository;
     private final CompanyRepository companyRepository;
-    private final com.hms.common.security.PlatformAccessService access;
+    private final com.hms.security.PlatformAccessService access;
     private final SubscriptionRepository subscriptionRepository;
 
-    public PlanService(PlanRepository repository, CompanyRepository companyRepository, com.hms.common.security.PlatformAccessService access,
+    public PlanService(PlanRepository repository, CompanyRepository companyRepository, com.hms.security.PlatformAccessService access,
                        SubscriptionRepository subscriptionRepository) {
         this.repository = repository;
         this.companyRepository = companyRepository;
@@ -112,7 +112,7 @@ public class PlanService {
         access.requireCompany(plan.getCompany() == null ? null : plan.getCompany().getId()); return plan;
     }
 
-    private com.hms.company.entity.Company requireCompany(UUID companyId) {
+    private com.hms.modules.company.entity.Company requireCompany(UUID companyId) {
         return companyRepository.findById(companyId).orElseThrow(() ->
                 new ResourceNotFoundException(COMPANY_NOT_FOUND_CODE, "Company not found"));
     }

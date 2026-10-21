@@ -1,21 +1,21 @@
-package com.hms.audit.service;
+package com.hms.modules.audit.service;
 
 import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 
-import com.hms.audit.entity.AuditLog;
+import com.hms.modules.audit.entity.AuditLog;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
-import com.hms.audit.dto.response.AuditLogResponse;
-import com.hms.audit.repository.AuditLogRepository;
-import com.hms.breakglass.service.BreakGlassService;
-import com.hms.breakglass.BreakGlassScope;
+import com.hms.modules.audit.dto.response.AuditLogResponse;
+import com.hms.modules.audit.repository.AuditLogRepository;
+import com.hms.modules.breakglass.service.BreakGlassService;
+import com.hms.modules.breakglass.BreakGlassScope;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
+import com.hms.security.AuthorizationService;
 @Service
 public class AuditQueryService {
     private final AuditLogRepository repository;

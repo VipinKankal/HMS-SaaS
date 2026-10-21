@@ -1,4 +1,4 @@
-package com.hms.subscription.controller;
+package com.hms.modules.subscription.controller;
 
 
 import jakarta.validation.Valid;
@@ -18,10 +18,10 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.subscription.dto.request.SubscriptionRequest;
-import com.hms.subscription.dto.request.SubscriptionStatusRequest;
-import com.hms.subscription.dto.response.SubscriptionResponse;
-import com.hms.subscription.service.SubscriptionService;
+import com.hms.modules.subscription.dto.request.SubscriptionRequest;
+import com.hms.modules.subscription.dto.request.SubscriptionStatusRequest;
+import com.hms.modules.subscription.dto.response.SubscriptionResponse;
+import com.hms.modules.subscription.service.SubscriptionService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
 @RestController
 @RequestMapping("/api/v1/subscriptions")

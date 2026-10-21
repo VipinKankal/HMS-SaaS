@@ -1,13 +1,13 @@
-package com.hms.owner.controller;
+package com.hms.modules.pricing;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.owner.dto.request.ServicePriceVersionCreateRequest;
-import com.hms.owner.dto.request.BulkPriceVersionCreateRequest;
-import com.hms.owner.dto.response.PricingCatalogResponse;
-import com.hms.owner.dto.response.PricingImpactResponse;
-import com.hms.owner.dto.response.ServicePriceVersionResponse;
-import com.hms.owner.service.OwnerPricingService;
+import com.hms.modules.pricing.dto.request.ServicePriceVersionCreateRequest;
+import com.hms.modules.pricing.dto.request.BulkPriceVersionCreateRequest;
+import com.hms.modules.pricing.dto.response.PricingCatalogResponse;
+import com.hms.modules.pricing.dto.response.PricingImpactResponse;
+import com.hms.modules.pricing.dto.response.ServicePriceVersionResponse;
+import com.hms.modules.pricing.OwnerPricingService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,7 +29,7 @@ import java.util.UUID;
  * require the HOSPITAL_OWNER role and are scoped to the caller's organization.
  * Fee changes are immutable versions - there is no in-place price update API.
  */
-@io.swagger.v3.oas.annotations.tags.Tag(name = "owner")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "pricing")
 @RestController
 @RequestMapping("/api/v1/owner/pricing")
 public class OwnerPricingController {
@@ -70,6 +70,8 @@ public class OwnerPricingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Price version created", requestId));
     }
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Bulk Owner Pricing", description = "create Bulk Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/versions/bulk")
     public ResponseEntity<ApiResponse<List<ServicePriceVersionResponse>>> createBulk(
             @Valid @RequestBody BulkPriceVersionCreateRequest request,

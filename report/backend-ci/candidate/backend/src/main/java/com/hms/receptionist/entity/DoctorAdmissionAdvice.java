@@ -1,4 +1,4 @@
-package com.hms.receptionist.entity;
+package com.hms.modules.receptionist.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

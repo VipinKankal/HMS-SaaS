@@ -1,7 +1,7 @@
-package com.hms.ipd.mapper;
+package com.hms.modules.ipd.mapper;
 
-import com.hms.ipd.dto.response.AdmissionDoctorResponse;
-import com.hms.ipd.entity.AdmissionDoctor;
+import com.hms.modules.ipd.dto.response.AdmissionDoctorResponse;
+import com.hms.modules.ipd.entity.AdmissionDoctor;
 public final class AdmissionDoctorMapper {
 
     private AdmissionDoctorMapper() { }

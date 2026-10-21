@@ -1,4 +1,4 @@
-package com.hms.doctor.controller;
+package com.hms.modules.doctor.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -10,10 +10,10 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.doctor.dto.request.DoctorFeeRequest;
-import com.hms.doctor.dto.request.DoctorFeeStatusUpdateRequest;
-import com.hms.doctor.dto.response.DoctorFeeResponse;
-import com.hms.doctor.service.DoctorFeeService;
+import com.hms.modules.doctor.dto.request.DoctorFeeRequest;
+import com.hms.modules.doctor.dto.request.DoctorFeeStatusUpdateRequest;
+import com.hms.modules.doctor.dto.response.DoctorFeeResponse;
+import com.hms.modules.doctor.service.DoctorFeeService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Doctors")
 @RestController
 @RequestMapping("/api/v1/doctors/{doctorId}/fees")

@@ -1,4 +1,4 @@
-package com.hms.saasbilling;
+package com.hms.modules.saasbilling;
 
 
 import org.junit.jupiter.api.Test;
@@ -23,27 +23,27 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.service.NumberingService;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.saasbilling.dto.request.SaasInvoiceCreateRequest;
-import com.hms.saasbilling.dto.request.SaasInvoiceItemRequest;
-import com.hms.saasbilling.dto.response.SaasInvoiceResponse;
-import com.hms.saasbilling.entity.SaasCoupon;
-import com.hms.saasbilling.entity.SaasCouponUsage;
-import com.hms.saasbilling.entity.SaasDiscount;
-import com.hms.saasbilling.entity.SaasInvoice;
-import com.hms.saasbilling.entity.SaasTaxRecord;
-import com.hms.saasbilling.repository.SaasCouponRepository;
-import com.hms.saasbilling.repository.SaasCouponUsageRepository;
-import com.hms.saasbilling.repository.SaasDiscountRepository;
-import com.hms.saasbilling.repository.SaasInvoiceItemRepository;
-import com.hms.saasbilling.repository.SaasInvoiceRepository;
-import com.hms.saasbilling.repository.SaasTaxRecordRepository;
-import com.hms.saasbilling.service.SaasInvoiceService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.saasbilling.dto.request.SaasInvoiceCreateRequest;
+import com.hms.modules.saasbilling.dto.request.SaasInvoiceItemRequest;
+import com.hms.modules.saasbilling.dto.response.SaasInvoiceResponse;
+import com.hms.modules.saasbilling.entity.SaasCoupon;
+import com.hms.modules.saasbilling.entity.SaasCouponUsage;
+import com.hms.modules.saasbilling.entity.SaasDiscount;
+import com.hms.modules.saasbilling.entity.SaasInvoice;
+import com.hms.modules.saasbilling.entity.SaasTaxRecord;
+import com.hms.modules.saasbilling.repository.SaasCouponRepository;
+import com.hms.modules.saasbilling.repository.SaasCouponUsageRepository;
+import com.hms.modules.saasbilling.repository.SaasDiscountRepository;
+import com.hms.modules.saasbilling.repository.SaasInvoiceItemRepository;
+import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
+import com.hms.modules.saasbilling.repository.SaasTaxRecordRepository;
+import com.hms.modules.saasbilling.service.SaasInvoiceService;
 @ExtendWith(MockitoExtension.class)
 class SaasInvoiceServiceTest {
 
@@ -95,7 +95,7 @@ class SaasInvoiceServiceTest {
         when(authorizationService.currentUser()).thenReturn(user);
         if (organizationId != null) {
             lenient().when(organizationRepository.findByIdAndCompanyId(organizationId, companyId))
-                    .thenReturn(Optional.of(org.mockito.Mockito.mock(com.hms.organization.entity.Organization.class)));
+                    .thenReturn(Optional.of(org.mockito.Mockito.mock(com.hms.modules.organization.entity.Organization.class)));
         }
     }
 

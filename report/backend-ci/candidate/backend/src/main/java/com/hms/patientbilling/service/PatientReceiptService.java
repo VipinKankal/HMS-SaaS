@@ -1,4 +1,4 @@
-package com.hms.patientbilling.service;
+package com.hms.modules.patientbilling.service;
 
 
 import org.springframework.data.domain.Page;
@@ -13,15 +13,15 @@ import java.util.UUID;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.patientbilling.dto.response.PatientReceiptResponse;
-import com.hms.patientbilling.entity.PatientBill;
-import com.hms.patientbilling.entity.PatientPayment;
-import com.hms.patientbilling.entity.PatientReceipt;
-import com.hms.patientbilling.mapper.PatientReceiptMapper;
-import com.hms.patientbilling.repository.PatientBillRepository;
-import com.hms.patientbilling.repository.PatientPaymentRepository;
-import com.hms.patientbilling.repository.PatientReceiptRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.patientbilling.dto.response.PatientReceiptResponse;
+import com.hms.modules.patientbilling.entity.PatientBill;
+import com.hms.modules.patientbilling.entity.PatientPayment;
+import com.hms.modules.patientbilling.entity.PatientReceipt;
+import com.hms.modules.patientbilling.mapper.PatientReceiptMapper;
+import com.hms.modules.patientbilling.repository.PatientBillRepository;
+import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
+import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
 @Service
 public class PatientReceiptService {
 

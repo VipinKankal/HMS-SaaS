@@ -1,4 +1,4 @@
-package com.hms.organization.service;
+package com.hms.modules.organization.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,20 +11,20 @@ import java.util.UUID;
 import java.util.Locale;
 import java.util.Set;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.company.entity.Company;
-import com.hms.company.repository.CompanyRepository;
-import com.hms.organization.dto.request.OrganizationRequest;
-import com.hms.organization.dto.request.OrganizationStatusRequest;
-import com.hms.organization.dto.response.OrganizationResponse;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.mapper.OrganizationMapper;
-import com.hms.organization.repository.OrganizationRepository;
+import com.hms.modules.company.entity.Company;
+import com.hms.modules.company.repository.CompanyRepository;
+import com.hms.modules.organization.dto.request.OrganizationRequest;
+import com.hms.modules.organization.dto.request.OrganizationStatusRequest;
+import com.hms.modules.organization.dto.response.OrganizationResponse;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.mapper.OrganizationMapper;
+import com.hms.modules.organization.repository.OrganizationRepository;
 @Service
 public class OrganizationService {
 
@@ -39,11 +39,11 @@ public class OrganizationService {
 
     private final OrganizationRepository repository;
     private final CompanyRepository companyRepository;
-    private final com.hms.common.security.TenantAdministrationAccessService access;
+    private final com.hms.security.TenantAdministrationAccessService access;
     private final AuditService auditService;
 
     public OrganizationService(OrganizationRepository repository, CompanyRepository companyRepository,
-                               com.hms.common.security.TenantAdministrationAccessService access,
+                               com.hms.security.TenantAdministrationAccessService access,
                                AuditService auditService) {
         this.repository = repository;
         this.companyRepository = companyRepository;

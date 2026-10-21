@@ -1,4 +1,4 @@
-package com.hms.dicom.controller;
+package com.hms.modules.dicom.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,14 +17,14 @@ import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.dicom.dto.request.PacsInstanceRequest;
-import com.hms.dicom.dto.request.PacsStudyRegistrationRequest;
-import com.hms.dicom.dto.response.DicomInstanceResponse;
-import com.hms.dicom.dto.response.DicomSeriesResponse;
-import com.hms.dicom.dto.response.DicomStudyDetailResponse;
-import com.hms.dicom.dto.response.PacsHealthResponse;
-import com.hms.dicom.dto.response.PacsViewerResponse;
-import com.hms.dicom.service.PacsService;
+import com.hms.modules.dicom.dto.request.PacsInstanceRequest;
+import com.hms.modules.dicom.dto.request.PacsStudyRegistrationRequest;
+import com.hms.modules.dicom.dto.response.DicomInstanceResponse;
+import com.hms.modules.dicom.dto.response.DicomSeriesResponse;
+import com.hms.modules.dicom.dto.response.DicomStudyDetailResponse;
+import com.hms.modules.dicom.dto.response.PacsHealthResponse;
+import com.hms.modules.dicom.dto.response.PacsViewerResponse;
+import com.hms.modules.dicom.service.PacsService;
 /**
  * DICOM/PACS endpoints (§33, §59). All operations are authenticated, tenant-scoped,
  * feature-gated and audited by {@link PacsService}.

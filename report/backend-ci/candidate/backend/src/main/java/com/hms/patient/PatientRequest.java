@@ -1,4 +1,4 @@
-package com.hms.patient;
+package com.hms.modules.patient;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

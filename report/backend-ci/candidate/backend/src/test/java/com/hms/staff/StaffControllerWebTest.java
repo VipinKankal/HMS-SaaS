@@ -1,4 +1,4 @@
-package com.hms.staff;
+package com.hms.modules.staff;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,22 +26,22 @@ import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.staff.controller.StaffController;
-import com.hms.staff.dto.request.StaffInvitationAcceptRequest;
-import com.hms.staff.dto.request.StaffOnboardRequest;
-import com.hms.staff.dto.response.StaffInvitationAcceptResponse;
-import com.hms.staff.dto.response.StaffInvitationResponse;
-import com.hms.staff.dto.response.StaffInvitationValidateResponse;
-import com.hms.staff.dto.response.StaffOnboardResponse;
-import com.hms.staff.service.StaffAccessService;
-import com.hms.staff.service.StaffAuditHistoryService;
-import com.hms.staff.service.StaffChecklistService;
-import com.hms.staff.service.StaffDocumentService;
-import com.hms.staff.service.StaffInvitationService;
-import com.hms.staff.service.StaffOnboardingService;
-import com.hms.staff.service.StaffRoleChangeService;
-import com.hms.staff.service.StaffScopeService;
-import com.hms.staff.service.StaffShiftService;
+import com.hms.modules.staff.controller.StaffController;
+import com.hms.modules.staff.dto.request.StaffInvitationAcceptRequest;
+import com.hms.modules.staff.dto.request.StaffOnboardRequest;
+import com.hms.modules.staff.dto.response.StaffInvitationAcceptResponse;
+import com.hms.modules.staff.dto.response.StaffInvitationResponse;
+import com.hms.modules.staff.dto.response.StaffInvitationValidateResponse;
+import com.hms.modules.staff.dto.response.StaffOnboardResponse;
+import com.hms.modules.staff.service.StaffAccessService;
+import com.hms.modules.staff.service.StaffAuditHistoryService;
+import com.hms.modules.staff.service.StaffChecklistService;
+import com.hms.modules.staff.service.StaffDocumentService;
+import com.hms.modules.staff.service.StaffInvitationService;
+import com.hms.modules.staff.service.StaffOnboardingService;
+import com.hms.modules.staff.service.StaffRoleChangeService;
+import com.hms.modules.staff.service.StaffScopeService;
+import com.hms.modules.staff.service.StaffShiftService;
 
 @ExtendWith(MockitoExtension.class)
 class StaffControllerWebTest {
@@ -53,10 +53,10 @@ class StaffControllerWebTest {
     private StaffInvitationService invitationService;
 
     @Mock
-    private com.hms.staff.service.StaffDashboardService dashboardService;
+    private com.hms.modules.staff.service.StaffDashboardService dashboardService;
 
     @Mock
-    private com.hms.staff.service.StaffDirectoryService directoryService;
+    private com.hms.modules.staff.service.StaffDirectoryService directoryService;
 
     @Mock
     private StaffAccessService accessService;

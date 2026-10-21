@@ -1,9 +1,9 @@
-package com.hms.branch.mapper;
+package com.hms.modules.branch.mapper;
 
-import com.hms.branch.dto.request.BranchRequest;
-import com.hms.branch.dto.response.BranchResponse;
-import com.hms.branch.entity.Branch;
-import com.hms.organization.entity.Organization;
+import com.hms.modules.branch.dto.request.BranchRequest;
+import com.hms.modules.branch.dto.response.BranchResponse;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.organization.entity.Organization;
 public final class BranchMapper {
 
     private BranchMapper() { }

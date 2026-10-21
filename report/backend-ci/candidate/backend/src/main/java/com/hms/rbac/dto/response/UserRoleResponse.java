@@ -1,4 +1,4 @@
-package com.hms.rbac.dto.response;
+package com.hms.security.rbac.dto.response;
 
 import java.time.Instant;
 import java.util.UUID;

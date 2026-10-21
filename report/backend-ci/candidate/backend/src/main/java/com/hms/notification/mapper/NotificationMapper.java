@@ -1,11 +1,11 @@
-package com.hms.notification.mapper;
+package com.hms.modules.notification.mapper;
 
-import com.hms.notification.dto.response.NotificationLogResponse;
-import com.hms.notification.dto.response.NotificationResponse;
-import com.hms.notification.dto.response.NotificationTemplateResponse;
-import com.hms.notification.entity.Notification;
-import com.hms.notification.entity.NotificationLog;
-import com.hms.notification.entity.NotificationTemplate;
+import com.hms.modules.notification.dto.response.NotificationLogResponse;
+import com.hms.modules.notification.dto.response.NotificationResponse;
+import com.hms.modules.notification.dto.response.NotificationTemplateResponse;
+import com.hms.modules.notification.entity.Notification;
+import com.hms.modules.notification.entity.NotificationLog;
+import com.hms.modules.notification.entity.NotificationTemplate;
 public final class NotificationMapper {
 
     private NotificationMapper() { }

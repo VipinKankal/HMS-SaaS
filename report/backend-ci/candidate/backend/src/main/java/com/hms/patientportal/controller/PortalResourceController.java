@@ -1,4 +1,4 @@
-package com.hms.patientportal.controller;
+package com.hms.modules.patientportal.controller;
 
 import org.springframework.web.bind.annotation.*;
 import java.util.Map;
@@ -6,8 +6,8 @@ import java.util.Map;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.patientportal.service.PatientPortalAuthService;
-import com.hms.patientportal.service.PortalResourceService;
+import com.hms.modules.patientportal.service.PatientPortalAuthService;
+import com.hms.modules.patientportal.service.PortalResourceService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Portal")
 @RestController
 @RequestMapping("/api/v1/portal")

@@ -1,4 +1,4 @@
-package com.hms.user;
+package com.hms.modules.user;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,19 +23,19 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.LoginAuditService;
-import com.hms.auth.dto.response.MfaSetupResponse;
-import com.hms.auth.service.AccessContextService;
+import com.hms.modules.audit.service.LoginAuditService;
+import com.hms.modules.auth.dto.response.MfaSetupResponse;
+import com.hms.modules.auth.service.AccessContextService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ExternalServiceException;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.user.entity.UserMfa;
-import com.hms.user.repository.UserMfaRepository;
-import com.hms.user.service.MfaEncryptionService;
-import com.hms.user.service.MfaService;
-import com.hms.user.service.RecoveryCodeService;
-import com.hms.user.service.TotpService;
+import com.hms.modules.user.entity.UserMfa;
+import com.hms.modules.user.repository.UserMfaRepository;
+import com.hms.modules.user.service.MfaEncryptionService;
+import com.hms.modules.user.service.MfaService;
+import com.hms.modules.user.service.RecoveryCodeService;
+import com.hms.modules.user.service.TotpService;
 @ExtendWith(MockitoExtension.class)
 class MfaServiceTest {
 

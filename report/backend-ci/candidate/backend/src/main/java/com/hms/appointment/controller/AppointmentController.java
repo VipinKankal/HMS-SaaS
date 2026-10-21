@@ -1,4 +1,4 @@
-package com.hms.appointment.controller;
+package com.hms.modules.appointment.controller;
 
 
 import jakarta.validation.Valid;
@@ -8,11 +8,11 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
-import com.hms.appointment.dto.request.AppointmentRequest;
-import com.hms.appointment.dto.request.AppointmentStatusUpdateRequest;
-import com.hms.appointment.dto.response.AppointmentResponse;
-import com.hms.appointment.dto.response.ConsultationFeeResponse;
-import com.hms.appointment.service.AppointmentService;
+import com.hms.modules.appointment.dto.request.AppointmentRequest;
+import com.hms.modules.appointment.dto.request.AppointmentStatusUpdateRequest;
+import com.hms.modules.appointment.dto.response.AppointmentResponse;
+import com.hms.modules.appointment.dto.response.ConsultationFeeResponse;
+import com.hms.modules.appointment.service.AppointmentService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
@@ -26,7 +26,8 @@ public class AppointmentController {
     public AppointmentController(AppointmentService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "quote Appointment Consultation Fee", description = "Returns the active doctor consultation fee for the authenticated receptionist branch.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "consultation Fee Appointment", description = "consultation Fee Appointment. Service authorization checks include APPOINTMENT_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/consultation-fee")
     public ResponseEntity<ApiResponse<ConsultationFeeResponse>> consultationFee(
             @RequestParam UUID doctorId,

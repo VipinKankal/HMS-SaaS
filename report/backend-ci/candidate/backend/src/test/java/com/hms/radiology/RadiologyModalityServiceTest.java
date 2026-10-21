@@ -1,4 +1,4 @@
-package com.hms.radiology;
+package com.hms.modules.radiology;
 
 
 import org.junit.jupiter.api.Test;
@@ -21,14 +21,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.radiology.dto.request.RadiologyModalityRequest;
-import com.hms.radiology.dto.response.RadiologyModalityResponse;
-import com.hms.radiology.entity.RadiologyModality;
-import com.hms.radiology.repository.RadiologyModalityRepository;
-import com.hms.radiology.service.RadiologyModalityService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.radiology.dto.request.RadiologyModalityRequest;
+import com.hms.modules.radiology.dto.response.RadiologyModalityResponse;
+import com.hms.modules.radiology.entity.RadiologyModality;
+import com.hms.modules.radiology.repository.RadiologyModalityRepository;
+import com.hms.modules.radiology.service.RadiologyModalityService;
 @ExtendWith(MockitoExtension.class)
 class RadiologyModalityServiceTest {
 

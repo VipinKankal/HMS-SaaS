@@ -1,4 +1,4 @@
-package com.hms.patientbilling.controller;
+package com.hms.modules.patientbilling.controller;
 
 
 import jakarta.validation.Valid;
@@ -18,9 +18,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.patientbilling.dto.request.PatientBillCreateRequest;
-import com.hms.patientbilling.dto.response.PatientBillResponse;
-import com.hms.patientbilling.service.PatientBillService;
+import com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest;
+import com.hms.modules.patientbilling.dto.response.PatientBillResponse;
+import com.hms.modules.patientbilling.service.PatientBillService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/patient-bills")

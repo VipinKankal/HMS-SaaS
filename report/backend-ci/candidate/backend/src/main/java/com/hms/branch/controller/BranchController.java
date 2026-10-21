@@ -1,4 +1,4 @@
-package com.hms.branch.controller;
+package com.hms.modules.branch.controller;
 
 
 import jakarta.validation.Valid;
@@ -17,10 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-import com.hms.branch.dto.request.BranchRequest;
-import com.hms.branch.dto.request.BranchStatusRequest;
-import com.hms.branch.dto.response.BranchResponse;
-import com.hms.branch.service.BranchService;
+import com.hms.modules.branch.dto.request.BranchRequest;
+import com.hms.modules.branch.dto.request.BranchStatusRequest;
+import com.hms.modules.branch.dto.response.BranchResponse;
+import com.hms.modules.branch.service.BranchService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;

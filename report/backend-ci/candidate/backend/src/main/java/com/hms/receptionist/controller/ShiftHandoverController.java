@@ -1,10 +1,10 @@
-package com.hms.receptionist.controller;
+package com.hms.modules.receptionist.controller;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.receptionist.dto.request.ShiftHandoverCreateRequest;
-import com.hms.receptionist.dto.response.ShiftHandoverResponse;
-import com.hms.receptionist.service.ShiftHandoverService;
+import com.hms.modules.receptionist.dto.request.ShiftHandoverCreateRequest;
+import com.hms.modules.receptionist.dto.response.ShiftHandoverResponse;
+import com.hms.modules.receptionist.service.ShiftHandoverService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-
 @io.swagger.v3.oas.annotations.tags.Tag(name = "receptionist")
 @RestController
 @RequestMapping("/api/v1/shift-handovers")

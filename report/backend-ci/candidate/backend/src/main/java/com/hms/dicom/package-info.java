@@ -1,2 +1,2 @@
 /** DICOM module placeholder. */
-package com.hms.dicom;
+package com.hms.modules.dicom;

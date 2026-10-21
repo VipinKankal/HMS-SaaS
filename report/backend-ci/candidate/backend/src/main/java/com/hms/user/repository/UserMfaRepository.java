@@ -1,4 +1,4 @@
-package com.hms.user.repository;
+package com.hms.modules.user.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -7,7 +7,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.user.entity.UserMfa;
+import com.hms.modules.user.entity.UserMfa;
 public interface UserMfaRepository extends JpaRepository<UserMfa, UUID> {
 
     Optional<UserMfa> findByUserId(UUID userId);

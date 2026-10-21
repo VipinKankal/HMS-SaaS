@@ -1,4 +1,4 @@
-package com.hms.organization;
+package com.hms.modules.organization;
 
 
 import org.junit.jupiter.api.BeforeEach;
@@ -26,12 +26,12 @@ import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.organization.controller.OrganizationController;
-import com.hms.organization.dto.request.OrganizationRequest;
-import com.hms.organization.dto.request.OrganizationStatusRequest;
-import com.hms.organization.dto.response.OrganizationResponse;
-import com.hms.organization.service.HospitalPermanentDeletionService;
-import com.hms.organization.service.OrganizationService;
+import com.hms.modules.organization.controller.OrganizationController;
+import com.hms.modules.organization.dto.request.OrganizationRequest;
+import com.hms.modules.organization.dto.request.OrganizationStatusRequest;
+import com.hms.modules.organization.dto.response.OrganizationResponse;
+import com.hms.modules.organization.service.HospitalPermanentDeletionService;
+import com.hms.modules.organization.service.OrganizationService;
 @ExtendWith(MockitoExtension.class)
 class OrganizationControllerWebTest {
 

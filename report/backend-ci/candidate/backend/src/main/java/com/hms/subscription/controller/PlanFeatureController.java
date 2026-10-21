@@ -1,4 +1,4 @@
-package com.hms.subscription.controller;
+package com.hms.modules.subscription.controller;
 
 
 import jakarta.validation.Valid;
@@ -16,9 +16,9 @@ import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.subscription.dto.response.PlanFeatureResponse;
-import com.hms.subscription.entity.PlanFeatureEntry;
-import com.hms.subscription.service.PlanFeatureService;
+import com.hms.modules.subscription.dto.response.PlanFeatureResponse;
+import com.hms.modules.subscription.entity.PlanFeatureEntry;
+import com.hms.modules.subscription.service.PlanFeatureService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
 @RestController
 @RequestMapping("/api/v1/plans/{planId}/features")

@@ -1,4 +1,4 @@
-package com.hms.receptionist;
+package com.hms.modules.receptionist;
 
 public final class ReceptionistErrorCodes {
 

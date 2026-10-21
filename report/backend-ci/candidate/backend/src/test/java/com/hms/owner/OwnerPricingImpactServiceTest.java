@@ -1,4 +1,4 @@
-package com.hms.owner;
+package com.hms.modules.owner;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,23 +20,23 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 
-import com.hms.appointment.repository.AppointmentRepository;
+import com.hms.modules.appointment.repository.AppointmentRepository;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.doctor.repository.DoctorProfileRepository;
-import com.hms.laboratory.entity.LabTestMaster;
-import com.hms.laboratory.repository.LabOrderItemRepository;
-import com.hms.laboratory.repository.LabTestMasterRepository;
-import com.hms.master.repository.ServiceMasterRepository;
-import com.hms.opd.repository.OpdVisitRepository;
-import com.hms.owner.dto.response.PricingImpactResponse;
-import com.hms.owner.service.OwnerPricingImpactService;
-import com.hms.patientbilling.repository.PatientBillItemRepository;
-import com.hms.patientbilling.repository.PatientRefundRepository;
-import com.hms.pricing.entity.ServicePriceVersion;
-import com.hms.pricing.repository.ServicePriceVersionRepository;
-import com.hms.radiology.repository.RadiologyOrderRepository;
-import com.hms.radiology.repository.RadiologyProcedureRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.laboratory.entity.LabTestMaster;
+import com.hms.modules.laboratory.repository.LabOrderItemRepository;
+import com.hms.modules.laboratory.repository.LabTestMasterRepository;
+import com.hms.modules.master.repository.ServiceMasterRepository;
+import com.hms.modules.opd.repository.OpdVisitRepository;
+import com.hms.modules.pricing.dto.response.PricingImpactResponse;
+import com.hms.modules.pricing.OwnerPricingImpactService;
+import com.hms.modules.patientbilling.repository.PatientBillItemRepository;
+import com.hms.modules.patientbilling.repository.PatientRefundRepository;
+import com.hms.modules.pricing.ServicePriceVersion;
+import com.hms.modules.pricing.ServicePriceVersionRepository;
+import com.hms.modules.radiology.repository.RadiologyOrderRepository;
+import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
+import com.hms.modules.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class OwnerPricingImpactServiceTest {

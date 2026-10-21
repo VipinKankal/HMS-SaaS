@@ -1,4 +1,4 @@
-package com.hms.doctor.service;
+package com.hms.modules.doctor.service;
 
 
 import org.springframework.stereotype.Service;
@@ -11,13 +11,13 @@ import java.util.List;
 import java.util.UUID;
 
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.doctor.entity.DoctorBlockedSlot;
-import com.hms.doctor.entity.DoctorLeave;
-import com.hms.doctor.entity.DoctorSchedule;
-import com.hms.doctor.repository.DoctorBlockedSlotRepository;
-import com.hms.doctor.repository.DoctorLeaveRepository;
-import com.hms.doctor.repository.DoctorProfileRepository;
-import com.hms.doctor.repository.DoctorScheduleRepository;
+import com.hms.modules.doctor.entity.DoctorBlockedSlot;
+import com.hms.modules.doctor.entity.DoctorLeave;
+import com.hms.modules.doctor.entity.DoctorSchedule;
+import com.hms.modules.doctor.repository.DoctorBlockedSlotRepository;
+import com.hms.modules.doctor.repository.DoctorLeaveRepository;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.doctor.repository.DoctorScheduleRepository;
 @Service
 public class DoctorAvailabilityService {
 
@@ -26,13 +26,13 @@ public class DoctorAvailabilityService {
     private final DoctorBlockedSlotRepository blockedSlotRepository;
     private final DoctorProfileRepository doctorRepository;
     private final DoctorAccessService access;
-    private final com.hms.branch.repository.BranchRepository branches;
+    private final com.hms.modules.branch.repository.BranchRepository branches;
 
     public DoctorAvailabilityService(DoctorScheduleRepository scheduleRepository,
                                     DoctorLeaveRepository leaveRepository,
                                     DoctorBlockedSlotRepository blockedSlotRepository,
                                     DoctorProfileRepository doctorRepository, DoctorAccessService access,
-                                    com.hms.branch.repository.BranchRepository branches) {
+                                    com.hms.modules.branch.repository.BranchRepository branches) {
         this.scheduleRepository = scheduleRepository;
         this.leaveRepository = leaveRepository;
         this.blockedSlotRepository = blockedSlotRepository;

@@ -1,4 +1,4 @@
-package com.hms.onboarding.controller;
+package com.hms.modules.onboarding.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,15 +17,15 @@ import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.onboarding.dto.request.BranchOnboardingCreateRequest;
-import com.hms.onboarding.dto.request.BranchVisitCompletionRequest;
-import com.hms.onboarding.dto.request.BranchVisitScheduleRequest;
-import com.hms.onboarding.dto.request.BranchRequestRejectRequest;
-import com.hms.onboarding.dto.request.BranchOnboardingInvitationRequest;
-import com.hms.onboarding.dto.response.BranchOnboardingInvitationStatusResponse;
-import com.hms.onboarding.dto.response.BranchOnboardingPaymentResponse;
-import com.hms.onboarding.dto.response.BranchOnboardingResponse;
-import com.hms.onboarding.service.BranchOnboardingService;
+import com.hms.modules.onboarding.dto.request.BranchOnboardingCreateRequest;
+import com.hms.modules.onboarding.dto.request.BranchVisitCompletionRequest;
+import com.hms.modules.onboarding.dto.request.BranchVisitScheduleRequest;
+import com.hms.modules.onboarding.dto.request.BranchRequestRejectRequest;
+import com.hms.modules.onboarding.dto.request.BranchOnboardingInvitationRequest;
+import com.hms.modules.onboarding.dto.response.BranchOnboardingInvitationStatusResponse;
+import com.hms.modules.onboarding.dto.response.BranchOnboardingPaymentResponse;
+import com.hms.modules.onboarding.dto.response.BranchOnboardingResponse;
+import com.hms.modules.onboarding.service.BranchOnboardingService;
 
 /**
  * FLOW-03 Hospital Owner branch onboarding endpoints. All endpoints require
@@ -60,6 +60,8 @@ public class BranchOnboardingController {
                 service.list(status), "Branch onboardings retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "review Queue Branch Onboarding", description = "review Queue Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/review-queue")
     public ResponseEntity<ApiResponse<List<BranchOnboardingResponse>>> reviewQueue(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -67,6 +69,8 @@ public class BranchOnboardingController {
                 service.listPendingApprovals(), "Pending branch requests retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "management List Branch Onboarding", description = "management List Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/management")
     public ResponseEntity<ApiResponse<List<BranchOnboardingResponse>>> managementList(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -74,6 +78,8 @@ public class BranchOnboardingController {
                 service.listForManagement(), "Branch management records retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "management Get Branch Onboarding", description = "management Get Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/management/{id}")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> managementGet(
             @PathVariable UUID id,
@@ -81,6 +87,8 @@ public class BranchOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(service.getForManagement(id), "Branch management record retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "schedule Visit Branch Onboarding", description = "schedule Visit Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/schedule-visit")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> scheduleVisit(
             @PathVariable UUID id, @Valid @RequestBody BranchVisitScheduleRequest request,
@@ -89,6 +97,8 @@ public class BranchOnboardingController {
                 "Branch setup visit scheduled", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "complete Visit Branch Onboarding", description = "complete Visit Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/complete-visit")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> completeVisit(
             @PathVariable UUID id, @Valid @RequestBody BranchVisitCompletionRequest request,
@@ -97,6 +107,8 @@ public class BranchOnboardingController {
                 "Branch setup visit completed", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "activate Branch Onboarding", description = "activate Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/activate")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> activate(
             @PathVariable UUID id,
@@ -104,6 +116,8 @@ public class BranchOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(service.activate(id), "Branch activated", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "approve Branch Onboarding", description = "approve Branch Onboarding. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/approve")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> approve(
             @PathVariable UUID id,
@@ -111,6 +125,8 @@ public class BranchOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(service.approve(id), "Branch request approved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "reject Branch Onboarding", description = "reject Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/reject")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> reject(
             @PathVariable UUID id,

@@ -1,4 +1,4 @@
-package com.hms.clinical.service;
+package com.hms.modules.clinical.service;
 
 
 import org.springframework.data.domain.Page;
@@ -11,11 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.clinical.dto.request.DiagnosisMasterRequest;
-import com.hms.clinical.dto.response.DiagnosisMasterResponse;
-import com.hms.clinical.entity.DiagnosisMaster;
-import com.hms.clinical.mapper.DiagnosisMasterMapper;
-import com.hms.clinical.repository.DiagnosisMasterRepository;
+import com.hms.modules.clinical.dto.request.DiagnosisMasterRequest;
+import com.hms.modules.clinical.dto.response.DiagnosisMasterResponse;
+import com.hms.modules.clinical.entity.DiagnosisMaster;
+import com.hms.modules.clinical.mapper.DiagnosisMasterMapper;
+import com.hms.modules.clinical.repository.DiagnosisMasterRepository;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
 @Service
@@ -26,9 +26,9 @@ public class DiagnosisMasterService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final DiagnosisMasterRepository repository;
-    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.security.AuthorizationService authorization;
 
-    public DiagnosisMasterService(DiagnosisMasterRepository repository, com.hms.common.security.AuthorizationService authorization) {
+    public DiagnosisMasterService(DiagnosisMasterRepository repository, com.hms.security.AuthorizationService authorization) {
         this.repository = repository;
         this.authorization = authorization;
     }

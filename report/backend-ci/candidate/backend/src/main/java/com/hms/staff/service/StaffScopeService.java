@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,14 +7,14 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.branch.entity.Branch;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserBranchRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserBranchRepository;
+import com.hms.modules.user.repository.UserRepository;
 
 /**
  * Central branch-scope resolution for the HOSPITAL_ADMIN staff-management surface.

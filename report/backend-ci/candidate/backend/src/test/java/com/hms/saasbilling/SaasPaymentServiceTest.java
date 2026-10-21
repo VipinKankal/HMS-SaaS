@@ -1,4 +1,4 @@
-package com.hms.saasbilling;
+package com.hms.modules.saasbilling;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,20 +18,20 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.service.NumberingService;
-import com.hms.saasbilling.dto.request.SaasPaymentRequest;
-import com.hms.saasbilling.dto.response.SaasPaymentResponse;
-import com.hms.saasbilling.entity.SaasInvoice;
-import com.hms.saasbilling.entity.SaasPayment;
-import com.hms.saasbilling.entity.SaasReceipt;
-import com.hms.saasbilling.repository.SaasInvoiceRepository;
-import com.hms.saasbilling.repository.SaasPaymentRepository;
-import com.hms.saasbilling.repository.SaasReceiptRepository;
-import com.hms.saasbilling.service.SaasPaymentService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.saasbilling.dto.request.SaasPaymentRequest;
+import com.hms.modules.saasbilling.dto.response.SaasPaymentResponse;
+import com.hms.modules.saasbilling.entity.SaasInvoice;
+import com.hms.modules.saasbilling.entity.SaasPayment;
+import com.hms.modules.saasbilling.entity.SaasReceipt;
+import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
+import com.hms.modules.saasbilling.repository.SaasPaymentRepository;
+import com.hms.modules.saasbilling.repository.SaasReceiptRepository;
+import com.hms.modules.saasbilling.service.SaasPaymentService;
 @ExtendWith(MockitoExtension.class)
 class SaasPaymentServiceTest {
 

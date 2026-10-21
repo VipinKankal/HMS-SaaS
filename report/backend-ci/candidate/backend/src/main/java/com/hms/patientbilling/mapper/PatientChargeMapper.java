@@ -1,7 +1,7 @@
-package com.hms.patientbilling.mapper;
+package com.hms.modules.patientbilling.mapper;
 
-import com.hms.patientbilling.dto.response.PatientChargeResponse;
-import com.hms.patientbilling.entity.PatientCharge;
+import com.hms.modules.patientbilling.dto.response.PatientChargeResponse;
+import com.hms.modules.patientbilling.entity.PatientCharge;
 public final class PatientChargeMapper {
 
     private PatientChargeMapper() { }

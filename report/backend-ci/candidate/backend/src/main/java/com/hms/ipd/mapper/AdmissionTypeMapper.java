@@ -1,8 +1,8 @@
-package com.hms.ipd.mapper;
+package com.hms.modules.ipd.mapper;
 
-import com.hms.ipd.dto.request.AdmissionTypeRequest;
-import com.hms.ipd.dto.response.AdmissionTypeResponse;
-import com.hms.ipd.entity.AdmissionType;
+import com.hms.modules.ipd.dto.request.AdmissionTypeRequest;
+import com.hms.modules.ipd.dto.response.AdmissionTypeResponse;
+import com.hms.modules.ipd.entity.AdmissionType;
 public final class AdmissionTypeMapper {
 
     private AdmissionTypeMapper() { }

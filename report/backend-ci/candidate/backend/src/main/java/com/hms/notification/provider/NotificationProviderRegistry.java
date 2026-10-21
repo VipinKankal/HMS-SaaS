@@ -1,4 +1,4 @@
-package com.hms.notification.provider;
+package com.hms.modules.notification.provider;
 
 import org.springframework.stereotype.Component;
 

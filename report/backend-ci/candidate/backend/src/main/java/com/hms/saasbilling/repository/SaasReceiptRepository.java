@@ -1,4 +1,4 @@
-package com.hms.saasbilling.repository;
+package com.hms.modules.saasbilling.repository;
 
 
 
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.saasbilling.entity.SaasReceipt;
+import com.hms.modules.saasbilling.entity.SaasReceipt;
 public interface SaasReceiptRepository extends JpaRepository<SaasReceipt, UUID> {
 
     Optional<SaasReceipt> findBySaasPaymentId(UUID saasPaymentId);

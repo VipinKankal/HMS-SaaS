@@ -1,4 +1,4 @@
-package com.hms.branch;
+package com.hms.modules.branch;
 
 
 import org.junit.jupiter.api.Test;
@@ -16,16 +16,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-import com.hms.branch.dto.request.BranchSettingRequest;
-import com.hms.branch.dto.response.BranchSettingResponse;
-import com.hms.branch.entity.BranchSetting;
-import com.hms.branch.repository.BranchRepository;
-import com.hms.branch.repository.BranchSettingRepository;
-import com.hms.branch.service.BranchSettingService;
+import com.hms.modules.branch.dto.request.BranchSettingRequest;
+import com.hms.modules.branch.dto.response.BranchSettingResponse;
+import com.hms.modules.branch.entity.BranchSetting;
+import com.hms.modules.branch.repository.BranchRepository;
+import com.hms.modules.branch.repository.BranchSettingRepository;
+import com.hms.modules.branch.service.BranchSettingService;
 import com.hms.common.exception.ResourceNotFoundException;
 @ExtendWith(MockitoExtension.class)
 class BranchSettingServiceTest {
-    @Mock private com.hms.common.security.TenantAdministrationAccessService access;
+    @Mock private com.hms.security.TenantAdministrationAccessService access;
 
     @Mock
     private BranchSettingRepository repository;

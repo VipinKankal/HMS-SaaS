@@ -1,4 +1,4 @@
-package com.hms.laboratory;
+package com.hms.modules.laboratory;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,25 +25,25 @@ import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.laboratory.controller.LabOrderController;
-import com.hms.laboratory.controller.LabReportController;
-import com.hms.laboratory.controller.LabResultController;
-import com.hms.laboratory.controller.LabSampleController;
-import com.hms.laboratory.controller.LabTestMasterController;
-import com.hms.laboratory.controller.SampleTypeController;
-import com.hms.laboratory.dto.request.LabOrderRequest;
-import com.hms.laboratory.dto.request.LabSampleRequest;
-import com.hms.laboratory.dto.request.LabTestMasterRequest;
-import com.hms.laboratory.dto.response.LabOrderResponse;
-import com.hms.laboratory.dto.response.LabReportResponse;
-import com.hms.laboratory.dto.response.LabResultResponse;
-import com.hms.laboratory.dto.response.LabSampleResponse;
-import com.hms.laboratory.service.LabOrderService;
-import com.hms.laboratory.service.LabReportService;
-import com.hms.laboratory.service.LabResultService;
-import com.hms.laboratory.service.LabSampleService;
-import com.hms.laboratory.service.LabTestMasterService;
-import com.hms.laboratory.service.SampleTypeService;
+import com.hms.modules.laboratory.controller.LabOrderController;
+import com.hms.modules.laboratory.controller.LabReportController;
+import com.hms.modules.laboratory.controller.LabResultController;
+import com.hms.modules.laboratory.controller.LabSampleController;
+import com.hms.modules.laboratory.controller.LabTestMasterController;
+import com.hms.modules.laboratory.controller.SampleTypeController;
+import com.hms.modules.laboratory.dto.request.LabOrderRequest;
+import com.hms.modules.laboratory.dto.request.LabSampleRequest;
+import com.hms.modules.laboratory.dto.request.LabTestMasterRequest;
+import com.hms.modules.laboratory.dto.response.LabOrderResponse;
+import com.hms.modules.laboratory.dto.response.LabReportResponse;
+import com.hms.modules.laboratory.dto.response.LabResultResponse;
+import com.hms.modules.laboratory.dto.response.LabSampleResponse;
+import com.hms.modules.laboratory.service.LabOrderService;
+import com.hms.modules.laboratory.service.LabReportService;
+import com.hms.modules.laboratory.service.LabResultService;
+import com.hms.modules.laboratory.service.LabSampleService;
+import com.hms.modules.laboratory.service.LabTestMasterService;
+import com.hms.modules.laboratory.service.SampleTypeService;
 @ExtendWith(MockitoExtension.class)
 class LaboratoryControllerWebTest {
 

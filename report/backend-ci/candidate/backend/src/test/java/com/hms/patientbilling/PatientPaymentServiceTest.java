@@ -1,4 +1,4 @@
-package com.hms.patientbilling;
+package com.hms.modules.patientbilling;
 
 
 import org.junit.jupiter.api.Test;
@@ -19,25 +19,25 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.service.NumberingService;
-import com.hms.patientbilling.dto.request.PatientPaymentRequest;
-import com.hms.patientbilling.dto.request.PatientPaymentWebhookRequest;
-import com.hms.patientbilling.dto.response.PatientPaymentResponse;
-import com.hms.patientbilling.entity.PatientBill;
-import com.hms.patientbilling.entity.PatientPayment;
-import com.hms.patientbilling.entity.PatientPaymentTransaction;
-import com.hms.patientbilling.entity.PatientReceipt;
-import com.hms.patientbilling.entity.PaymentMethod;
-import com.hms.patientbilling.repository.PatientBillRepository;
-import com.hms.patientbilling.repository.PatientPaymentRepository;
-import com.hms.patientbilling.repository.PatientPaymentTransactionRepository;
-import com.hms.patientbilling.repository.PatientReceiptRepository;
-import com.hms.patientbilling.repository.PaymentMethodRepository;
-import com.hms.patientbilling.service.PatientPaymentService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.patientbilling.dto.request.PatientPaymentRequest;
+import com.hms.modules.patientbilling.dto.request.PatientPaymentWebhookRequest;
+import com.hms.modules.patientbilling.dto.response.PatientPaymentResponse;
+import com.hms.modules.patientbilling.entity.PatientBill;
+import com.hms.modules.patientbilling.entity.PatientPayment;
+import com.hms.modules.patientbilling.entity.PatientPaymentTransaction;
+import com.hms.modules.patientbilling.entity.PatientReceipt;
+import com.hms.modules.patientbilling.entity.PaymentMethod;
+import com.hms.modules.patientbilling.repository.PatientBillRepository;
+import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
+import com.hms.modules.patientbilling.repository.PatientPaymentTransactionRepository;
+import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
+import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
+import com.hms.modules.patientbilling.service.PatientPaymentService;
 @ExtendWith(MockitoExtension.class)
 class PatientPaymentServiceTest {
 

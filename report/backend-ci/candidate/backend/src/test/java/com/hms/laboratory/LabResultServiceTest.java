@@ -1,4 +1,4 @@
-package com.hms.laboratory;
+package com.hms.modules.laboratory;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,20 +18,20 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.laboratory.dto.request.LabResultRequest;
-import com.hms.laboratory.dto.request.LabResultValueRequest;
-import com.hms.laboratory.dto.response.LabResultResponse;
-import com.hms.laboratory.entity.LabOrder;
-import com.hms.laboratory.entity.LabOrderItem;
-import com.hms.laboratory.entity.LabResult;
-import com.hms.laboratory.repository.LabOrderItemRepository;
-import com.hms.laboratory.repository.LabResultRepository;
-import com.hms.laboratory.repository.LabResultValueRepository;
-import com.hms.laboratory.service.LabOrderService;
-import com.hms.laboratory.service.LabResultService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.laboratory.dto.request.LabResultRequest;
+import com.hms.modules.laboratory.dto.request.LabResultValueRequest;
+import com.hms.modules.laboratory.dto.response.LabResultResponse;
+import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.entity.LabOrderItem;
+import com.hms.modules.laboratory.entity.LabResult;
+import com.hms.modules.laboratory.repository.LabOrderItemRepository;
+import com.hms.modules.laboratory.repository.LabResultRepository;
+import com.hms.modules.laboratory.repository.LabResultValueRepository;
+import com.hms.modules.laboratory.service.LabOrderService;
+import com.hms.modules.laboratory.service.LabResultService;
 @ExtendWith(MockitoExtension.class)
 class LabResultServiceTest {
 

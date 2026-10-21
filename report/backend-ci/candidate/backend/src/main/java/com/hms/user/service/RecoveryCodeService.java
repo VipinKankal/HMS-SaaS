@@ -1,4 +1,4 @@
-package com.hms.user.service;
+package com.hms.modules.user.service;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -12,10 +12,10 @@ import java.util.stream.Collectors;
 
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.user.entity.RecoveryCode;
-import com.hms.user.entity.UserMfa;
-import com.hms.user.repository.RecoveryCodeRepository;
-import com.hms.user.repository.UserMfaRepository;
+import com.hms.modules.user.entity.RecoveryCode;
+import com.hms.modules.user.entity.UserMfa;
+import com.hms.modules.user.repository.RecoveryCodeRepository;
+import com.hms.modules.user.repository.UserMfaRepository;
 /**
  * Service for managing MFA recovery codes.
  */

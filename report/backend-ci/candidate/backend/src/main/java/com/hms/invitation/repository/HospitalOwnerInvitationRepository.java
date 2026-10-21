@@ -1,4 +1,4 @@
-package com.hms.invitation.repository;
+package com.hms.modules.invitation.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,7 +11,7 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.invitation.entity.HospitalOwnerInvitation;
+import com.hms.modules.invitation.entity.HospitalOwnerInvitation;
 
 public interface HospitalOwnerInvitationRepository extends JpaRepository<HospitalOwnerInvitation, UUID> {
 

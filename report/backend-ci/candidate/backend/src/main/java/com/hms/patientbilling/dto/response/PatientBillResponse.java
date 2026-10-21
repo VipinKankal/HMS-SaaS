@@ -1,13 +1,13 @@
-package com.hms.patientbilling.dto.response;
+package com.hms.modules.patientbilling.dto.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.patientbilling.PatientBillItemResponse;
-import com.hms.patientbilling.PatientDiscountResponse;
-import com.hms.patientbilling.PatientTaxRecordResponse;
+import com.hms.modules.patientbilling.PatientBillItemResponse;
+import com.hms.modules.patientbilling.PatientDiscountResponse;
+import com.hms.modules.patientbilling.PatientTaxRecordResponse;
 public record PatientBillResponse(
         UUID id,
         UUID organizationId,

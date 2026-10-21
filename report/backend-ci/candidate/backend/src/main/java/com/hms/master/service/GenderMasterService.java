@@ -1,4 +1,4 @@
-package com.hms.master.service;
+package com.hms.modules.master.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -12,11 +12,11 @@ import java.util.UUID;
 
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
-import com.hms.master.dto.request.GenderMasterRequest;
-import com.hms.master.dto.response.GenderMasterResponse;
-import com.hms.master.entity.GenderMaster;
-import com.hms.master.mapper.GenderMasterMapper;
-import com.hms.master.repository.GenderMasterRepository;
+import com.hms.modules.master.dto.request.GenderMasterRequest;
+import com.hms.modules.master.dto.response.GenderMasterResponse;
+import com.hms.modules.master.entity.GenderMaster;
+import com.hms.modules.master.mapper.GenderMasterMapper;
+import com.hms.modules.master.repository.GenderMasterRepository;
 @Service
 public class GenderMasterService {
 
@@ -25,9 +25,9 @@ public class GenderMasterService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final GenderMasterRepository repository;
-    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.security.AuthorizationService authorization;
 
-    public GenderMasterService(GenderMasterRepository repository, com.hms.common.security.AuthorizationService authorization) {
+    public GenderMasterService(GenderMasterRepository repository, com.hms.security.AuthorizationService authorization) {
         this.repository = repository;
         this.authorization = authorization;
     }

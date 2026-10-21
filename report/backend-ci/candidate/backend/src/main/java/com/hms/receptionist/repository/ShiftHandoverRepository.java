@@ -1,6 +1,6 @@
-package com.hms.receptionist.repository;
+package com.hms.modules.receptionist.repository;
 
-import com.hms.receptionist.entity.ShiftHandover;
+import com.hms.modules.receptionist.entity.ShiftHandover;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;

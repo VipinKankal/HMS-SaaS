@@ -1,2 +1,2 @@
 /** User module placeholder. */
-package com.hms.user;
+package com.hms.modules.user;

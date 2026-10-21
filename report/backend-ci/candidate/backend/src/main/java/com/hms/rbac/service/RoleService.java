@@ -1,4 +1,4 @@
-package com.hms.rbac.service;
+package com.hms.security.rbac.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,27 +17,27 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessRuleException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.rbac.dto.request.RolePermissionUpdateRequest;
-import com.hms.rbac.dto.request.RoleRequest;
-import com.hms.rbac.dto.response.RolePermissionsResponse;
-import com.hms.rbac.dto.response.RoleResponse;
-import com.hms.rbac.entity.Permission;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.entity.RolePermission;
-import com.hms.rbac.mapper.PermissionMapper;
-import com.hms.rbac.mapper.RoleMapper;
-import com.hms.rbac.PermissionResponse;
-import com.hms.rbac.repository.PermissionRepository;
-import com.hms.rbac.repository.RolePermissionRepository;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
+import com.hms.security.rbac.dto.request.RolePermissionUpdateRequest;
+import com.hms.security.rbac.dto.request.RoleRequest;
+import com.hms.security.rbac.dto.response.RolePermissionsResponse;
+import com.hms.security.rbac.dto.response.RoleResponse;
+import com.hms.security.rbac.entity.Permission;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.entity.RolePermission;
+import com.hms.security.rbac.mapper.PermissionMapper;
+import com.hms.security.rbac.mapper.RoleMapper;
+import com.hms.security.rbac.PermissionResponse;
+import com.hms.security.rbac.repository.PermissionRepository;
+import com.hms.security.rbac.repository.RolePermissionRepository;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
 /**
  * Role catalog management and role-to-permission mapping.
  */
@@ -52,13 +52,13 @@ public class RoleService {
     private final RolePermissionRepository rolePermissionRepository;
     private final UserRoleRepository userRoleRepository;
     private final AuditService auditService;
-    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.security.AuthorizationService authorization;
 
     public RoleService(RoleRepository roleRepository,
                        PermissionRepository permissionRepository,
                        RolePermissionRepository rolePermissionRepository,
                        UserRoleRepository userRoleRepository,
-                       AuditService auditService, com.hms.common.security.AuthorizationService authorization) {
+                       AuditService auditService, com.hms.security.AuthorizationService authorization) {
         this.roleRepository = roleRepository;
         this.permissionRepository = permissionRepository;
         this.rolePermissionRepository = rolePermissionRepository;

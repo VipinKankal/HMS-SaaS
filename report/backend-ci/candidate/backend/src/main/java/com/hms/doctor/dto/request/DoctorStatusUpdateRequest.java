@@ -1,4 +1,4 @@
-package com.hms.doctor.dto.request;
+package com.hms.modules.doctor.dto.request;
 
 
 public record DoctorStatusUpdateRequest(

@@ -1,4 +1,4 @@
-package com.hms.patientbilling;
+package com.hms.modules.patientbilling;
 
 import java.math.BigDecimal;
 import java.time.Instant;

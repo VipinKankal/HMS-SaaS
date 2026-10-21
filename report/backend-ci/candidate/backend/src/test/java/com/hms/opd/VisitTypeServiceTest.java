@@ -1,4 +1,4 @@
-package com.hms.opd;
+package com.hms.modules.opd;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,14 +21,14 @@ import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
-import com.hms.opd.dto.request.VisitTypeRequest;
-import com.hms.opd.dto.response.VisitTypeResponse;
-import com.hms.opd.entity.VisitType;
-import com.hms.opd.repository.VisitTypeRepository;
-import com.hms.opd.service.VisitTypeService;
+import com.hms.modules.opd.dto.request.VisitTypeRequest;
+import com.hms.modules.opd.dto.response.VisitTypeResponse;
+import com.hms.modules.opd.entity.VisitType;
+import com.hms.modules.opd.repository.VisitTypeRepository;
+import com.hms.modules.opd.service.VisitTypeService;
 @ExtendWith(MockitoExtension.class)
 class VisitTypeServiceTest {
-    @Mock private com.hms.common.security.AuthorizationService authorization;
+    @Mock private com.hms.security.AuthorizationService authorization;
 
     @Mock
     private VisitTypeRepository repository;

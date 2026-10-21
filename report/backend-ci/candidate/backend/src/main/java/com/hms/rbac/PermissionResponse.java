@@ -1,4 +1,4 @@
-package com.hms.rbac;
+package com.hms.security.rbac;
 
 import java.time.Instant;
 import java.util.UUID;

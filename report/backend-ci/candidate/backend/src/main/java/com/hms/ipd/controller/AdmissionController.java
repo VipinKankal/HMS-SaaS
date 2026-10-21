@@ -1,4 +1,4 @@
-package com.hms.ipd.controller;
+package com.hms.modules.ipd.controller;
 
 
 
@@ -23,20 +23,20 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.ipd.dto.request.AdmissionDoctorRequest;
-import com.hms.ipd.dto.request.AdmissionRequest;
-import com.hms.ipd.dto.request.AdmissionStatusRequest;
-import com.hms.ipd.dto.request.BedAssignmentRequest;
-import com.hms.ipd.dto.request.BedReleaseRequest;
-import com.hms.ipd.dto.request.DischargeRequest;
-import com.hms.ipd.dto.response.AdmissionDoctorResponse;
-import com.hms.ipd.dto.response.AdmissionResponse;
-import com.hms.ipd.dto.response.BedAssignmentResponse;
-import com.hms.ipd.dto.response.DischargeResponse;
-import com.hms.ipd.service.AdmissionDoctorService;
-import com.hms.ipd.service.AdmissionService;
-import com.hms.ipd.service.BedAssignmentService;
-import com.hms.ipd.service.DischargeService;
+import com.hms.modules.ipd.dto.request.AdmissionDoctorRequest;
+import com.hms.modules.ipd.dto.request.AdmissionRequest;
+import com.hms.modules.ipd.dto.request.AdmissionStatusRequest;
+import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
+import com.hms.modules.ipd.dto.request.BedReleaseRequest;
+import com.hms.modules.ipd.dto.request.DischargeRequest;
+import com.hms.modules.ipd.dto.response.AdmissionDoctorResponse;
+import com.hms.modules.ipd.dto.response.AdmissionResponse;
+import com.hms.modules.ipd.dto.response.BedAssignmentResponse;
+import com.hms.modules.ipd.dto.response.DischargeResponse;
+import com.hms.modules.ipd.service.AdmissionDoctorService;
+import com.hms.modules.ipd.service.AdmissionService;
+import com.hms.modules.ipd.service.BedAssignmentService;
+import com.hms.modules.ipd.service.DischargeService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Inpatient Care")
 @RestController
 @RequestMapping("/api/v1/admissions")

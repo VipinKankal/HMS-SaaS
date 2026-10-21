@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,29 +8,29 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.master.repository.DepartmentRepository;
-import com.hms.doctor.entity.DoctorProfile;
-import com.hms.doctor.repository.DoctorProfileRepository;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.service.TenantRoleProvisioner;
-import com.hms.staff.dto.request.StaffOnboardRequest;
-import com.hms.staff.dto.response.StaffOnboardResponse;
-import com.hms.staff.entity.StaffInvitation;
-import com.hms.staff.entity.StaffOnboardingChecklist;
-import com.hms.staff.repository.ShiftDefinitionRepository;
-import com.hms.staff.repository.StaffInvitationRepository;
-import com.hms.staff.repository.StaffOnboardingChecklistRepository;
-import com.hms.user.entity.User;
-import com.hms.user.entity.UserDepartment;
-import com.hms.user.repository.UserDepartmentRepository;
-import com.hms.user.repository.UserRepository;
-import com.hms.user.service.UserService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.master.repository.DepartmentRepository;
+import com.hms.modules.doctor.entity.DoctorProfile;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.service.TenantRoleProvisioner;
+import com.hms.modules.staff.dto.request.StaffOnboardRequest;
+import com.hms.modules.staff.dto.response.StaffOnboardResponse;
+import com.hms.modules.staff.entity.StaffInvitation;
+import com.hms.modules.staff.entity.StaffOnboardingChecklist;
+import com.hms.modules.staff.repository.ShiftDefinitionRepository;
+import com.hms.modules.staff.repository.StaffInvitationRepository;
+import com.hms.modules.staff.repository.StaffOnboardingChecklistRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.entity.UserDepartment;
+import com.hms.modules.user.repository.UserDepartmentRepository;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.service.UserService;
 
 /**
  * Smart, transactional staff onboarding. Creates the staff profile and login identity in

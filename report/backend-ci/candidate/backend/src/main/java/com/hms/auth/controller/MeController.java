@@ -1,4 +1,4 @@
-package com.hms.auth.controller;
+package com.hms.modules.auth.controller;
 
 
 import org.springframework.http.ResponseEntity;
@@ -13,12 +13,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.auth.dto.response.AuthBranchSummary;
-import com.hms.auth.dto.response.BranchSelectionResponse;
-import com.hms.auth.dto.response.MeResponse;
-import com.hms.auth.service.MeService;
+import com.hms.modules.auth.dto.response.AuthBranchSummary;
+import com.hms.modules.auth.dto.response.BranchSelectionResponse;
+import com.hms.modules.auth.dto.response.MeResponse;
+import com.hms.modules.auth.service.MeService;
 import com.hms.common.response.ApiResponse;
-import com.hms.common.security.AuthorizationService;
+import com.hms.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Authentication")
 @RestController

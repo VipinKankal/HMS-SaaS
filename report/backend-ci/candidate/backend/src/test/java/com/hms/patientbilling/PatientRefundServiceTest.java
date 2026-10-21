@@ -1,4 +1,4 @@
-package com.hms.patientbilling;
+package com.hms.modules.patientbilling;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,21 +19,21 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.patientbilling.dto.request.PatientRefundRequest;
-import com.hms.patientbilling.dto.response.PatientRefundResponse;
-import com.hms.patientbilling.entity.PatientBill;
-import com.hms.patientbilling.entity.PatientPayment;
-import com.hms.patientbilling.entity.PatientRefund;
-import com.hms.patientbilling.entity.RefundMethod;
-import com.hms.patientbilling.repository.PatientBillRepository;
-import com.hms.patientbilling.repository.PatientPaymentRepository;
-import com.hms.patientbilling.repository.PatientRefundRepository;
-import com.hms.patientbilling.repository.RefundMethodRepository;
-import com.hms.patientbilling.service.PatientRefundService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.patientbilling.dto.request.PatientRefundRequest;
+import com.hms.modules.patientbilling.dto.response.PatientRefundResponse;
+import com.hms.modules.patientbilling.entity.PatientBill;
+import com.hms.modules.patientbilling.entity.PatientPayment;
+import com.hms.modules.patientbilling.entity.PatientRefund;
+import com.hms.modules.patientbilling.entity.RefundMethod;
+import com.hms.modules.patientbilling.repository.PatientBillRepository;
+import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
+import com.hms.modules.patientbilling.repository.PatientRefundRepository;
+import com.hms.modules.patientbilling.repository.RefundMethodRepository;
+import com.hms.modules.patientbilling.service.PatientRefundService;
 @ExtendWith(MockitoExtension.class)
 class PatientRefundServiceTest {
 

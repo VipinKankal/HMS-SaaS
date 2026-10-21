@@ -1,4 +1,4 @@
-package com.hms.report;
+package com.hms.modules.report;
 
 import org.junit.jupiter.api.Test;
 
@@ -8,8 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.report.config.ReportProperties;
-import com.hms.report.service.ReportExportTokenService;
+import com.hms.modules.report.config.ReportProperties;
+import com.hms.modules.report.service.ReportExportTokenService;
 class ReportExportTokenServiceTest {
 
     private ReportExportTokenService service(long ttlSeconds, String secret) {

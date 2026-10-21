@@ -1,4 +1,4 @@
-package com.hms.patientportal.config;
+package com.hms.modules.patientportal.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;

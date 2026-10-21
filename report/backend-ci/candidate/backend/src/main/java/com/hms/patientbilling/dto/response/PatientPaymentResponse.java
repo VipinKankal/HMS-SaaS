@@ -1,4 +1,4 @@
-package com.hms.patientbilling.dto.response;
+package com.hms.modules.patientbilling.dto.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;

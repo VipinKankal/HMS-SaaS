@@ -1,4 +1,4 @@
-package com.hms.patientbilling.repository;
+package com.hms.modules.patientbilling.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.patientbilling.entity.PatientPaymentTransaction;
+import com.hms.modules.patientbilling.entity.PatientPaymentTransaction;
 public interface PatientPaymentTransactionRepository extends JpaRepository<PatientPaymentTransaction, UUID> {
 
     List<PatientPaymentTransaction> findByPatientPaymentId(UUID patientPaymentId);

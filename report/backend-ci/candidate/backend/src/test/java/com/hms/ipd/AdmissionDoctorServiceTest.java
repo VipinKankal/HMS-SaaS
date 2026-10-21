@@ -1,4 +1,4 @@
-package com.hms.ipd;
+package com.hms.modules.ipd;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,16 +17,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.dto.request.AdmissionDoctorRequest;
-import com.hms.ipd.dto.response.AdmissionDoctorResponse;
-import com.hms.ipd.entity.AdmissionDoctor;
-import com.hms.ipd.repository.AdmissionDoctorRepository;
-import com.hms.ipd.repository.AdmissionRepository;
-import com.hms.ipd.service.AdmissionDoctorService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.dto.request.AdmissionDoctorRequest;
+import com.hms.modules.ipd.dto.response.AdmissionDoctorResponse;
+import com.hms.modules.ipd.entity.AdmissionDoctor;
+import com.hms.modules.ipd.repository.AdmissionDoctorRepository;
+import com.hms.modules.ipd.repository.AdmissionRepository;
+import com.hms.modules.ipd.service.AdmissionDoctorService;
 @ExtendWith(MockitoExtension.class)
 class AdmissionDoctorServiceTest {
 

@@ -1,16 +1,16 @@
-package com.hms.receptionist.service;
+package com.hms.modules.receptionist.service;
 
 import com.hms.common.exception.BusinessRuleException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.entity.BedAssignment;
-import com.hms.ipd.repository.BedAssignmentRepository;
-import com.hms.ipd.service.BedAssignmentService;
-import com.hms.receptionist.dto.request.BedTransferRequestCreate;
-import com.hms.receptionist.dto.response.BedTransferResponse;
-import com.hms.receptionist.entity.BedTransferRequest;
-import com.hms.receptionist.repository.BedTransferRequestRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.entity.BedAssignment;
+import com.hms.modules.ipd.repository.BedAssignmentRepository;
+import com.hms.modules.ipd.service.BedAssignmentService;
+import com.hms.modules.receptionist.dto.request.BedTransferRequestCreate;
+import com.hms.modules.receptionist.dto.response.BedTransferResponse;
+import com.hms.modules.receptionist.entity.BedTransferRequest;
+import com.hms.modules.receptionist.repository.BedTransferRequestRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -114,7 +114,7 @@ public class BedTransferRequestService {
             throw new BusinessRuleException("INVALID_TRANSITION", "Only pending transfers can be approved");
         }
 
-        var bedRequest = new com.hms.ipd.dto.request.BedAssignmentRequest(request.getToBedId(), "Bed transfer");
+        var bedRequest = new com.hms.modules.ipd.dto.request.BedAssignmentRequest(request.getToBedId(), "Bed transfer");
         bedAssignmentService.transferBed(request.getAdmissionId(), bedRequest);
 
         request.setStatus(STATUS_APPROVED);

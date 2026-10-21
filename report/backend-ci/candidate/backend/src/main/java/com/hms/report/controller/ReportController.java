@@ -1,4 +1,4 @@
-package com.hms.report.controller;
+package com.hms.modules.report.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -22,14 +22,14 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.report.dto.request.ReportExportRequest;
-import com.hms.report.dto.response.ReportDefinitionResponse;
-import com.hms.report.dto.response.ReportDownloadResponse;
-import com.hms.report.dto.response.ReportExportResponse;
-import com.hms.report.dto.response.ReportPageResponse;
-import com.hms.report.ReportRegistry;
-import com.hms.report.service.ReportExportService;
-import com.hms.report.service.ReportQueryService;
+import com.hms.modules.report.dto.request.ReportExportRequest;
+import com.hms.modules.report.dto.response.ReportDefinitionResponse;
+import com.hms.modules.report.dto.response.ReportDownloadResponse;
+import com.hms.modules.report.dto.response.ReportExportResponse;
+import com.hms.modules.report.dto.response.ReportPageResponse;
+import com.hms.modules.report.ReportRegistry;
+import com.hms.modules.report.service.ReportExportService;
+import com.hms.modules.report.service.ReportQueryService;
 /**
  * Reporting and asynchronous export endpoints (§42, §56, §58). Every operation is authenticated,
  * tenant-scoped, permission-guarded and audited by the report services. Export file access is only

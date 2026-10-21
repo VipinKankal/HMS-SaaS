@@ -1,4 +1,4 @@
-package com.hms.organization.service;
+package com.hms.modules.organization.service;
 
 
 import org.springframework.stereotype.Service;
@@ -8,12 +8,12 @@ import java.time.Instant;
 import java.util.UUID;
 
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.organization.dto.request.HospitalSettingRequest;
-import com.hms.organization.dto.response.HospitalSettingResponse;
-import com.hms.organization.entity.HospitalSetting;
-import com.hms.organization.mapper.HospitalSettingMapper;
-import com.hms.organization.repository.HospitalSettingRepository;
-import com.hms.organization.repository.OrganizationRepository;
+import com.hms.modules.organization.dto.request.HospitalSettingRequest;
+import com.hms.modules.organization.dto.response.HospitalSettingResponse;
+import com.hms.modules.organization.entity.HospitalSetting;
+import com.hms.modules.organization.mapper.HospitalSettingMapper;
+import com.hms.modules.organization.repository.HospitalSettingRepository;
+import com.hms.modules.organization.repository.OrganizationRepository;
 @Service
 public class HospitalSettingService {
 
@@ -22,10 +22,10 @@ public class HospitalSettingService {
 
     private final HospitalSettingRepository repository;
     private final OrganizationRepository organizationRepository;
-    private final com.hms.common.security.TenantAdministrationAccessService access;
+    private final com.hms.security.TenantAdministrationAccessService access;
 
     public HospitalSettingService(HospitalSettingRepository repository,
-                                  OrganizationRepository organizationRepository, com.hms.common.security.TenantAdministrationAccessService access) {
+                                  OrganizationRepository organizationRepository, com.hms.security.TenantAdministrationAccessService access) {
         this.repository = repository;
         this.organizationRepository = organizationRepository;
         this.access=access;

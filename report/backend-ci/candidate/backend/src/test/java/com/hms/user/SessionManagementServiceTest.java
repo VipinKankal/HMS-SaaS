@@ -1,4 +1,4 @@
-package com.hms.user;
+package com.hms.modules.user;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,13 +20,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.LoginAuditService;
-import com.hms.auth.dto.response.SessionResponse;
+import com.hms.modules.audit.service.LoginAuditService;
+import com.hms.modules.auth.dto.response.SessionResponse;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.user.entity.RefreshToken;
-import com.hms.user.repository.RefreshTokenRepository;
-import com.hms.user.service.SessionManagementService;
-import com.hms.user.service.UserService;
+import com.hms.modules.user.entity.RefreshToken;
+import com.hms.modules.user.repository.RefreshTokenRepository;
+import com.hms.modules.user.service.SessionManagementService;
+import com.hms.modules.user.service.UserService;
 @ExtendWith(MockitoExtension.class)
 class SessionManagementServiceTest {
 

@@ -1,4 +1,4 @@
-package com.hms.notification.event;
+package com.hms.modules.notification.event;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;

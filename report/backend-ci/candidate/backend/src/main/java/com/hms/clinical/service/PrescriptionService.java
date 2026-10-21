@@ -1,4 +1,4 @@
-package com.hms.clinical.service;
+package com.hms.modules.clinical.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,15 +7,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.clinical.dto.request.PrescriptionItemRequest;
-import com.hms.clinical.dto.request.PrescriptionRequest;
-import com.hms.clinical.dto.response.PrescriptionResponse;
-import com.hms.clinical.entity.Prescription;
-import com.hms.clinical.entity.PrescriptionItem;
-import com.hms.clinical.mapper.PrescriptionItemMapper;
-import com.hms.clinical.mapper.PrescriptionMapper;
-import com.hms.clinical.repository.PrescriptionItemRepository;
-import com.hms.clinical.repository.PrescriptionRepository;
+import com.hms.modules.clinical.dto.request.PrescriptionItemRequest;
+import com.hms.modules.clinical.dto.request.PrescriptionRequest;
+import com.hms.modules.clinical.dto.response.PrescriptionResponse;
+import com.hms.modules.clinical.entity.Prescription;
+import com.hms.modules.clinical.entity.PrescriptionItem;
+import com.hms.modules.clinical.mapper.PrescriptionItemMapper;
+import com.hms.modules.clinical.mapper.PrescriptionMapper;
+import com.hms.modules.clinical.repository.PrescriptionItemRepository;
+import com.hms.modules.clinical.repository.PrescriptionRepository;
 import com.hms.common.exception.ResourceNotFoundException;
 @Service
 public class PrescriptionService {
@@ -25,10 +25,10 @@ public class PrescriptionService {
     private final PrescriptionRepository repository;
     private final PrescriptionItemRepository itemRepository;
     private final ClinicalAccessService access;
-    private final com.hms.opd.service.NumberingService numbering;
+    private final com.hms.modules.opd.service.NumberingService numbering;
 
     public PrescriptionService(PrescriptionRepository repository, PrescriptionItemRepository itemRepository,
-                               ClinicalAccessService access, com.hms.opd.service.NumberingService numbering) {
+                               ClinicalAccessService access, com.hms.modules.opd.service.NumberingService numbering) {
         this.repository = repository;
         this.itemRepository = itemRepository;
         this.access = access;

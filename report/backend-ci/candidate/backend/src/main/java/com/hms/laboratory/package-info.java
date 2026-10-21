@@ -1,2 +1,2 @@
 /** Laboratory module placeholder. */
-package com.hms.laboratory;
+package com.hms.modules.laboratory;

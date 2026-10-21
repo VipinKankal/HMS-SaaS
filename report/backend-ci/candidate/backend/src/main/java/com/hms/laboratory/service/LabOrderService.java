@@ -1,4 +1,4 @@
-package com.hms.laboratory.service;
+package com.hms.modules.laboratory.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,25 +12,25 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.laboratory.dto.request.LabOrderItemRequest;
-import com.hms.laboratory.dto.request.LabOrderRequest;
-import com.hms.laboratory.dto.response.LabOrderResponse;
-import com.hms.laboratory.entity.LabOrder;
-import com.hms.laboratory.entity.LabOrderItem;
-import com.hms.laboratory.entity.LabTestMaster;
-import com.hms.laboratory.LabOrderStatusTransitionPolicy;
-import com.hms.laboratory.mapper.LabOrderMapper;
-import com.hms.laboratory.repository.LabOrderItemRepository;
-import com.hms.laboratory.repository.LabOrderRepository;
-import com.hms.laboratory.repository.LabTestMasterRepository;
-import com.hms.opd.service.NumberingService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.laboratory.dto.request.LabOrderItemRequest;
+import com.hms.modules.laboratory.dto.request.LabOrderRequest;
+import com.hms.modules.laboratory.dto.response.LabOrderResponse;
+import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.entity.LabOrderItem;
+import com.hms.modules.laboratory.entity.LabTestMaster;
+import com.hms.modules.laboratory.LabOrderStatusTransitionPolicy;
+import com.hms.modules.laboratory.mapper.LabOrderMapper;
+import com.hms.modules.laboratory.repository.LabOrderItemRepository;
+import com.hms.modules.laboratory.repository.LabOrderRepository;
+import com.hms.modules.laboratory.repository.LabTestMasterRepository;
+import com.hms.modules.opd.service.NumberingService;
 @Service
 public class LabOrderService {
 

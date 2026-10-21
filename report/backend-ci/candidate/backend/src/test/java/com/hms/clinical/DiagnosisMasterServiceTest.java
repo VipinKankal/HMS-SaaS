@@ -1,4 +1,4 @@
-package com.hms.clinical;
+package com.hms.modules.clinical;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,16 +19,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-import com.hms.clinical.dto.request.DiagnosisMasterRequest;
-import com.hms.clinical.dto.response.DiagnosisMasterResponse;
-import com.hms.clinical.entity.DiagnosisMaster;
-import com.hms.clinical.repository.DiagnosisMasterRepository;
-import com.hms.clinical.service.DiagnosisMasterService;
+import com.hms.modules.clinical.dto.request.DiagnosisMasterRequest;
+import com.hms.modules.clinical.dto.response.DiagnosisMasterResponse;
+import com.hms.modules.clinical.entity.DiagnosisMaster;
+import com.hms.modules.clinical.repository.DiagnosisMasterRepository;
+import com.hms.modules.clinical.service.DiagnosisMasterService;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
 @ExtendWith(MockitoExtension.class)
 class DiagnosisMasterServiceTest {
-    @Mock private com.hms.common.security.AuthorizationService authorization;
+    @Mock private com.hms.security.AuthorizationService authorization;
 
     @Mock
     private DiagnosisMasterRepository repository;

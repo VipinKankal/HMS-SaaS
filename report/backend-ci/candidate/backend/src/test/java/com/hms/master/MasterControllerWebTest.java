@@ -1,4 +1,4 @@
-package com.hms.master;
+package com.hms.modules.master;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,12 +23,12 @@ import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.master.controller.BloodGroupMasterController;
-import com.hms.master.controller.GenderMasterController;
-import com.hms.master.dto.request.GenderMasterRequest;
-import com.hms.master.dto.response.GenderMasterResponse;
-import com.hms.master.service.BloodGroupMasterService;
-import com.hms.master.service.GenderMasterService;
+import com.hms.modules.master.controller.BloodGroupMasterController;
+import com.hms.modules.master.controller.GenderMasterController;
+import com.hms.modules.master.dto.request.GenderMasterRequest;
+import com.hms.modules.master.dto.response.GenderMasterResponse;
+import com.hms.modules.master.service.BloodGroupMasterService;
+import com.hms.modules.master.service.GenderMasterService;
 @ExtendWith(MockitoExtension.class)
 class MasterControllerWebTest {
 

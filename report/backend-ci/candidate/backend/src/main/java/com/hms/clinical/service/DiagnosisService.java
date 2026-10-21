@@ -1,4 +1,4 @@
-package com.hms.clinical.service;
+package com.hms.modules.clinical.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,13 +7,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.clinical.dto.request.DiagnosisRequest;
-import com.hms.clinical.dto.response.DiagnosisResponse;
-import com.hms.clinical.entity.Diagnosis;
-import com.hms.clinical.entity.DiagnosisMaster;
-import com.hms.clinical.mapper.DiagnosisMapper;
-import com.hms.clinical.repository.DiagnosisMasterRepository;
-import com.hms.clinical.repository.DiagnosisRepository;
+import com.hms.modules.clinical.dto.request.DiagnosisRequest;
+import com.hms.modules.clinical.dto.response.DiagnosisResponse;
+import com.hms.modules.clinical.entity.Diagnosis;
+import com.hms.modules.clinical.entity.DiagnosisMaster;
+import com.hms.modules.clinical.mapper.DiagnosisMapper;
+import com.hms.modules.clinical.repository.DiagnosisMasterRepository;
+import com.hms.modules.clinical.repository.DiagnosisRepository;
 import com.hms.common.exception.ResourceNotFoundException;
 @Service
 public class DiagnosisService {

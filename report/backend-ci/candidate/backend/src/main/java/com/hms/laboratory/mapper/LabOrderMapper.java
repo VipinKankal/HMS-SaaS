@@ -1,11 +1,11 @@
-package com.hms.laboratory.mapper;
+package com.hms.modules.laboratory.mapper;
 
 import java.util.List;
 
-import com.hms.laboratory.dto.response.LabOrderItemResponse;
-import com.hms.laboratory.dto.response.LabOrderResponse;
-import com.hms.laboratory.entity.LabOrder;
-import com.hms.laboratory.entity.LabOrderItem;
+import com.hms.modules.laboratory.dto.response.LabOrderItemResponse;
+import com.hms.modules.laboratory.dto.response.LabOrderResponse;
+import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.entity.LabOrderItem;
 public final class LabOrderMapper {
 
     private LabOrderMapper() { }

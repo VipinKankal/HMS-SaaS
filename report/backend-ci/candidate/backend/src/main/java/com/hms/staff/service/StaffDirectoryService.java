@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,8 +16,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import com.hms.audit.service.AuditService;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
@@ -25,26 +25,26 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.master.repository.DepartmentRepository;
-import com.hms.rbac.entity.UserRole;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.staff.dto.request.StaffProfileUpdateRequest;
-import com.hms.staff.dto.response.StaffProfileResponse;
-import com.hms.staff.dto.response.StaffSummaryResponse;
-import com.hms.staff.entity.StaffDocumentMetadata;
-import com.hms.staff.repository.StaffDocumentMetadataRepository;
-import com.hms.staff.repository.StaffInvitationRepository;
-import com.hms.user.entity.User;
-import com.hms.user.entity.UserBranch;
-import com.hms.user.entity.UserCredential;
-import com.hms.user.entity.UserDepartment;
-import com.hms.user.repository.UserBranchRepository;
-import com.hms.user.repository.UserCredentialRepository;
-import com.hms.user.repository.UserDepartmentRepository;
-import com.hms.user.repository.UserRepository;
-import com.hms.user.service.UserService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.master.repository.DepartmentRepository;
+import com.hms.security.rbac.entity.UserRole;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.modules.staff.dto.request.StaffProfileUpdateRequest;
+import com.hms.modules.staff.dto.response.StaffProfileResponse;
+import com.hms.modules.staff.dto.response.StaffSummaryResponse;
+import com.hms.modules.staff.entity.StaffDocumentMetadata;
+import com.hms.modules.staff.repository.StaffDocumentMetadataRepository;
+import com.hms.modules.staff.repository.StaffInvitationRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.entity.UserBranch;
+import com.hms.modules.user.entity.UserCredential;
+import com.hms.modules.user.entity.UserDepartment;
+import com.hms.modules.user.repository.UserBranchRepository;
+import com.hms.modules.user.repository.UserCredentialRepository;
+import com.hms.modules.user.repository.UserDepartmentRepository;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.service.UserService;
 
 /**
  * Branch-scoped staff directory and 360° staff profile. Every read is tenant-scoped; a hospital

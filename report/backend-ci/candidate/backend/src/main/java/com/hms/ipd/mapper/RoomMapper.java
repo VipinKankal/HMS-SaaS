@@ -1,8 +1,8 @@
-package com.hms.ipd.mapper;
+package com.hms.modules.ipd.mapper;
 
-import com.hms.ipd.dto.request.RoomRequest;
-import com.hms.ipd.dto.response.RoomResponse;
-import com.hms.ipd.entity.Room;
+import com.hms.modules.ipd.dto.request.RoomRequest;
+import com.hms.modules.ipd.dto.response.RoomResponse;
+import com.hms.modules.ipd.entity.Room;
 public final class RoomMapper {
 
     private RoomMapper() { }

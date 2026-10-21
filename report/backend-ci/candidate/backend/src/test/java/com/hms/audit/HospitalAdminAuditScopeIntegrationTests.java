@@ -1,4 +1,4 @@
-package com.hms.audit;
+package com.hms.modules.audit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -17,13 +17,13 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.hms.audit.service.AuditQueryService;
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditQueryService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.HmsAuthenticationToken;
-import com.hms.rbac.service.TenantRoleProvisioner;
-import com.hms.staff.service.StaffAuditHistoryService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.HmsAuthenticationToken;
+import com.hms.security.rbac.service.TenantRoleProvisioner;
+import com.hms.modules.staff.service.StaffAuditHistoryService;
 import com.hms.testing.PostgresTestDatabase;
 
 /**

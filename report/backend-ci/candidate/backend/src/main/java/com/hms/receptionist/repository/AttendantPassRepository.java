@@ -1,6 +1,6 @@
-package com.hms.receptionist.repository;
+package com.hms.modules.receptionist.repository;
 
-import com.hms.receptionist.entity.AttendantPass;
+import com.hms.modules.receptionist.entity.AttendantPass;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

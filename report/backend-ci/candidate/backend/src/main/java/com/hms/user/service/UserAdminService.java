@@ -1,4 +1,4 @@
-package com.hms.user.service;
+package com.hms.modules.user.service;
 
 
 
@@ -18,36 +18,36 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
-import com.hms.user.dto.request.ResetPasswordRequest;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.user.dto.request.ResetPasswordRequest;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.common.security.TenantAdministrationAccessService;
-import com.hms.master.repository.DepartmentRepository;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.entity.UserRole;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.rbac.service.TenantRoleProvisioner;
-import com.hms.user.dto.request.UserCreateRequest;
-import com.hms.user.dto.request.UserStatusRequest;
-import com.hms.user.dto.request.UserUpdateRequest;
-import com.hms.user.dto.response.UserBranchSummary;
-import com.hms.user.dto.response.UserResponse;
-import com.hms.user.dto.response.UserRoleSummary;
-import com.hms.user.entity.User;
-import com.hms.user.entity.UserBranch;
-import com.hms.user.entity.UserDepartment;
-import com.hms.user.mapper.UserMapper;
-import com.hms.user.repository.UserBranchRepository;
-import com.hms.user.repository.UserDepartmentRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.security.TenantAdministrationAccessService;
+import com.hms.modules.master.repository.DepartmentRepository;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.entity.UserRole;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.security.rbac.service.TenantRoleProvisioner;
+import com.hms.modules.user.dto.request.UserCreateRequest;
+import com.hms.modules.user.dto.request.UserStatusRequest;
+import com.hms.modules.user.dto.request.UserUpdateRequest;
+import com.hms.modules.user.dto.response.UserBranchSummary;
+import com.hms.modules.user.dto.response.UserResponse;
+import com.hms.modules.user.dto.response.UserRoleSummary;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.entity.UserBranch;
+import com.hms.modules.user.entity.UserDepartment;
+import com.hms.modules.user.mapper.UserMapper;
+import com.hms.modules.user.repository.UserBranchRepository;
+import com.hms.modules.user.repository.UserDepartmentRepository;
+import com.hms.modules.user.repository.UserRepository;
 /**
  * Administrative user management: directory access, profile updates, status changes,
  * password resets and branch/department assignments.

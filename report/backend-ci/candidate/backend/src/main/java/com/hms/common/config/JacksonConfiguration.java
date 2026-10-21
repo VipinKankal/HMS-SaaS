@@ -1,4 +1,4 @@
-package com.hms.common.config;
+package com.hms.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;

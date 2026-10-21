@@ -1,4 +1,4 @@
-package com.hms.report.dto.response;
+package com.hms.modules.report.dto.response;
 
 /**
  * A single column of a report definition, in stable display/export order.

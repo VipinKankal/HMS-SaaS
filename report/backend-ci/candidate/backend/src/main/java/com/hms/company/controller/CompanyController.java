@@ -1,4 +1,4 @@
-package com.hms.company.controller;
+package com.hms.modules.company.controller;
 
 
 import jakarta.validation.Valid;
@@ -20,10 +20,10 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.company.dto.request.CompanyRequest;
-import com.hms.company.dto.request.CompanyStatusRequest;
-import com.hms.company.dto.response.CompanyResponse;
-import com.hms.company.service.CompanyService;
+import com.hms.modules.company.dto.request.CompanyRequest;
+import com.hms.modules.company.dto.request.CompanyStatusRequest;
+import com.hms.modules.company.dto.response.CompanyResponse;
+import com.hms.modules.company.service.CompanyService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Companies")
 @RestController
 @RequestMapping("/api/v1/companies")

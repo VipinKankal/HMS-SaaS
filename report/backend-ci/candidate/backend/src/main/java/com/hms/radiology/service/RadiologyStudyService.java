@@ -1,4 +1,4 @@
-package com.hms.radiology.service;
+package com.hms.modules.radiology.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,21 +10,21 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.radiology.dto.response.RadiologyStudyResponse;
-import com.hms.radiology.entity.RadiologyModality;
-import com.hms.radiology.entity.RadiologyOrder;
-import com.hms.radiology.entity.RadiologyStudy;
-import com.hms.radiology.mapper.RadiologyStudyMapper;
-import com.hms.radiology.RadiologyScheduleRequest;
-import com.hms.radiology.RadiologyStudyStatusTransitionPolicy;
-import com.hms.radiology.repository.RadiologyModalityRepository;
-import com.hms.radiology.repository.RadiologyStudyRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.radiology.dto.response.RadiologyStudyResponse;
+import com.hms.modules.radiology.entity.RadiologyModality;
+import com.hms.modules.radiology.entity.RadiologyOrder;
+import com.hms.modules.radiology.entity.RadiologyStudy;
+import com.hms.modules.radiology.mapper.RadiologyStudyMapper;
+import com.hms.modules.radiology.RadiologyScheduleRequest;
+import com.hms.modules.radiology.RadiologyStudyStatusTransitionPolicy;
+import com.hms.modules.radiology.repository.RadiologyModalityRepository;
+import com.hms.modules.radiology.repository.RadiologyStudyRepository;
 @Service
 public class RadiologyStudyService {
 

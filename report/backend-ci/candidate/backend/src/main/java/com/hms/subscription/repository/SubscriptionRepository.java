@@ -1,4 +1,4 @@
-package com.hms.subscription.repository;
+package com.hms.modules.subscription.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.subscription.entity.Subscription;
+import com.hms.modules.subscription.entity.Subscription;
 public interface SubscriptionRepository extends JpaRepository<Subscription, UUID> {
 
     long countByPlanId(UUID planId);

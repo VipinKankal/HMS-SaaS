@@ -1,7 +1,7 @@
-package com.hms.ipd.mapper;
+package com.hms.modules.ipd.mapper;
 
-import com.hms.ipd.dto.response.BedAssignmentResponse;
-import com.hms.ipd.entity.BedAssignment;
+import com.hms.modules.ipd.dto.response.BedAssignmentResponse;
+import com.hms.modules.ipd.entity.BedAssignment;
 public final class BedAssignmentMapper {
 
     private BedAssignmentMapper() { }

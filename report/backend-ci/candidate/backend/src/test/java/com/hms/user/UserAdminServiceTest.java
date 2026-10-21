@@ -1,4 +1,4 @@
-package com.hms.user;
+package com.hms.modules.user;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,30 +23,30 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
-import com.hms.user.dto.request.ResetPasswordRequest;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.user.dto.request.ResetPasswordRequest;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.common.security.TenantAdministrationAccessService;
-import com.hms.master.repository.DepartmentRepository;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.rbac.service.TenantRoleProvisioner;
-import com.hms.user.dto.request.UserCreateRequest;
-import com.hms.user.dto.request.UserStatusRequest;
-import com.hms.user.dto.request.UserUpdateRequest;
-import com.hms.user.dto.response.UserResponse;
-import com.hms.user.entity.User;
-import com.hms.user.entity.UserBranch;
-import com.hms.user.repository.UserBranchRepository;
-import com.hms.user.repository.UserDepartmentRepository;
-import com.hms.user.repository.UserRepository;
-import com.hms.user.service.UserAdminService;
-import com.hms.user.service.UserService;
+import com.hms.security.AuthorizationService;
+import com.hms.security.TenantAdministrationAccessService;
+import com.hms.modules.master.repository.DepartmentRepository;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.security.rbac.service.TenantRoleProvisioner;
+import com.hms.modules.user.dto.request.UserCreateRequest;
+import com.hms.modules.user.dto.request.UserStatusRequest;
+import com.hms.modules.user.dto.request.UserUpdateRequest;
+import com.hms.modules.user.dto.response.UserResponse;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.entity.UserBranch;
+import com.hms.modules.user.repository.UserBranchRepository;
+import com.hms.modules.user.repository.UserDepartmentRepository;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.service.UserAdminService;
+import com.hms.modules.user.service.UserService;
 @ExtendWith(MockitoExtension.class)
 class UserAdminServiceTest {
 
@@ -136,7 +136,7 @@ class UserAdminServiceTest {
         when(userBranchRepository.findByUserIdAndStatus(adminId, "ACTIVE"))
                 .thenReturn(List.of(branch(branchId)));
         when(branchRepository.findByIdAndOrganizationId(branchId, organizationId))
-                .thenReturn(Optional.of(new com.hms.branch.entity.Branch()));
+                .thenReturn(Optional.of(new com.hms.modules.branch.entity.Branch()));
         when(userService.createUser(eq(organizationId), eq("Sam"), isNull(), eq("Nurse"),
                 eq("sam@example.com"), isNull(), isNull(), isNull(), eq("secret123"), eq(false)))
                 .thenReturn(user);
@@ -180,7 +180,7 @@ class UserAdminServiceTest {
         when(userBranchRepository.findByUserIdAndStatus(adminId, "ACTIVE"))
                 .thenReturn(List.of(branch(branchId)));
         when(branchRepository.findByIdAndOrganizationId(branchId, organizationId))
-                .thenReturn(Optional.of(new com.hms.branch.entity.Branch()));
+                .thenReturn(Optional.of(new com.hms.modules.branch.entity.Branch()));
 
         assertThatThrownBy(() -> service.create(new UserCreateRequest(organizationId, "Sam", null, "Nurse",
                 "sam@example.com", null, null, null, "secret123", null, "HOSPITAL_ADMIN", branchId)))

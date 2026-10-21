@@ -1,11 +1,11 @@
-package com.hms.dicom;
+package com.hms.modules.dicom;
 
 import org.springframework.stereotype.Component;
 
 import java.math.BigInteger;
 import java.util.UUID;
 
-import com.hms.dicom.config.PacsProperties;
+import com.hms.modules.dicom.config.PacsProperties;
 /**
  * Generates globally unique, syntactically valid DICOM UIDs (§34).
  *

@@ -1,4 +1,4 @@
-package com.hms.common.security;
+package com.hms.security;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -9,7 +9,7 @@ import java.util.UUID;
 
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.common.tenant.TenantContext;
+import com.hms.security.tenant.TenantContext;
 /**
  * Central authority evaluation for protected business operations.
  */

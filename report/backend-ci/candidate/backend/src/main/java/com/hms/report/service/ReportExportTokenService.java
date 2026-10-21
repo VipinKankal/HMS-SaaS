@@ -1,4 +1,4 @@
-package com.hms.report.service;
+package com.hms.modules.report.service;
 
 import org.springframework.stereotype.Component;
 
@@ -12,7 +12,7 @@ import java.util.Base64;
 import java.util.UUID;
 
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.report.config.ReportProperties;
+import com.hms.modules.report.config.ReportProperties;
 /**
  * Issues and verifies short-lived, signed download tokens for report exports (§58).
  *

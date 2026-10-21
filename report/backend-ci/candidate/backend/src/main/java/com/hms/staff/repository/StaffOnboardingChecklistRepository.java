@@ -1,4 +1,4 @@
-package com.hms.staff.repository;
+package com.hms.modules.staff.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.staff.entity.StaffOnboardingChecklist;
+import com.hms.modules.staff.entity.StaffOnboardingChecklist;
 
 public interface StaffOnboardingChecklistRepository extends JpaRepository<StaffOnboardingChecklist, UUID> {
 

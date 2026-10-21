@@ -1,4 +1,4 @@
-package com.hms.user.service;
+package com.hms.modules.user.service;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -12,11 +12,11 @@ import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.common.security.PasswordPolicy;
-import com.hms.user.entity.User;
-import com.hms.user.entity.UserCredential;
-import com.hms.user.repository.UserCredentialRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.security.PasswordPolicy;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.entity.UserCredential;
+import com.hms.modules.user.repository.UserCredentialRepository;
+import com.hms.modules.user.repository.UserRepository;
 /**
  * Internal user lifecycle: creation, credentials and password changes.
  */

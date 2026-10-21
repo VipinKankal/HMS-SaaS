@@ -1,4 +1,4 @@
-package com.hms.master;
+package com.hms.modules.master;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -8,19 +8,19 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.hms.clinical.dto.request.DiagnosisMasterRequest;
-import com.hms.clinical.repository.DiagnosisMasterRepository;
-import com.hms.clinical.service.DiagnosisMasterService;
+import com.hms.modules.clinical.dto.request.DiagnosisMasterRequest;
+import com.hms.modules.clinical.repository.DiagnosisMasterRepository;
+import com.hms.modules.clinical.service.DiagnosisMasterService;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.AuthorizationService;
-import com.hms.master.dto.request.BloodGroupMasterRequest;
-import com.hms.master.dto.request.GenderMasterRequest;
-import com.hms.master.repository.BloodGroupMasterRepository;
-import com.hms.master.repository.GenderMasterRepository;
-import com.hms.master.service.BloodGroupMasterService;
-import com.hms.master.service.GenderMasterService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.master.dto.request.BloodGroupMasterRequest;
+import com.hms.modules.master.dto.request.GenderMasterRequest;
+import com.hms.modules.master.repository.BloodGroupMasterRepository;
+import com.hms.modules.master.repository.GenderMasterRepository;
+import com.hms.modules.master.service.BloodGroupMasterService;
+import com.hms.modules.master.service.GenderMasterService;
 class GlobalCatalogSecurityTest {
     final AuthorizationService authorization = new AuthorizationService();
     final GenderMasterRepository genders = mock(GenderMasterRepository.class);

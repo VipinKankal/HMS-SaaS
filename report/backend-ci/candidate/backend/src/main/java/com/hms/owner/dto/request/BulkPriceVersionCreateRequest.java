@@ -1,4 +1,4 @@
-package com.hms.owner.dto.request;
+package com.hms.modules.pricing.dto.request;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;

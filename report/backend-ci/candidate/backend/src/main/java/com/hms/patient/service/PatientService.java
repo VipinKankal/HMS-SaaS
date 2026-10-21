@@ -1,4 +1,4 @@
-package com.hms.patient.service;
+package com.hms.modules.patient.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,18 +12,18 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.opd.service.NumberingService;
-import com.hms.patient.entity.Patient;
-import com.hms.patient.mapper.PatientMapper;
-import com.hms.patient.PatientRequest;
-import com.hms.patient.PatientResponse;
-import com.hms.patient.repository.PatientRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.patient.entity.Patient;
+import com.hms.modules.patient.mapper.PatientMapper;
+import com.hms.modules.patient.PatientRequest;
+import com.hms.modules.patient.PatientResponse;
+import com.hms.modules.patient.repository.PatientRepository;
 @Service
 public class PatientService {
 
@@ -82,7 +82,13 @@ public class PatientService {
             }
             return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
-        Page<Patient> results = repository.findAll(criteria, pageable);
+        // Contacts and permitted identifiers are part of the existing patient-search contract.
+        // This allows authorized reception staff to find a possible shared-mobile match without
+        // treating that match as a duplicate or a relationship.
+        Page<Patient> results = query == null
+                ? repository.findAll(criteria, pageable)
+                : repository.searchWithContactsAndIdentifiers(organizationId, query, patientUhid,
+                        patientStatus, genderId, dateOfBirth, pageable);
         return PageResponse.from(results, PatientMapper::toResponse);
     }
 

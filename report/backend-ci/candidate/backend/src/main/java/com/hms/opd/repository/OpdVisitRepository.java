@@ -1,11 +1,11 @@
-package com.hms.opd.repository;
+package com.hms.modules.opd.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.UUID;
 
-import com.hms.opd.entity.OpdVisit;
+import com.hms.modules.opd.entity.OpdVisit;
 public interface OpdVisitRepository extends JpaRepository<OpdVisit, UUID> {
 
     @org.springframework.data.jpa.repository.Query("select v from OpdVisit v where v.organizationId=:org and v.branchId=:branch and (:patient is null or v.patientId=:patient) and (:doctor is null or v.doctorId=:doctor) and (:status is null or v.status=:status) and (:start is null or v.createdAt>=:start) and (:end is null or v.createdAt<:end)")

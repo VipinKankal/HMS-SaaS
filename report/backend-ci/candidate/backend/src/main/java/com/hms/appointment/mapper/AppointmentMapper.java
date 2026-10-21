@@ -1,8 +1,8 @@
-package com.hms.appointment.mapper;
+package com.hms.modules.appointment.mapper;
 
-import com.hms.appointment.dto.request.AppointmentRequest;
-import com.hms.appointment.dto.response.AppointmentResponse;
-import com.hms.appointment.entity.Appointment;
+import com.hms.modules.appointment.dto.request.AppointmentRequest;
+import com.hms.modules.appointment.dto.response.AppointmentResponse;
+import com.hms.modules.appointment.entity.Appointment;
 public final class AppointmentMapper {
 
     private AppointmentMapper() {

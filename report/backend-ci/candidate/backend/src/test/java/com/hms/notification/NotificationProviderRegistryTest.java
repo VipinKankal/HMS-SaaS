@@ -1,4 +1,4 @@
-package com.hms.notification;
+package com.hms.modules.notification;
 
 import org.junit.jupiter.api.Test;
 
@@ -9,9 +9,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.hms.common.exception.ExternalServiceException;
-import com.hms.notification.dto.request.NotificationPayload;
-import com.hms.notification.provider.NotificationProvider;
-import com.hms.notification.provider.NotificationProviderRegistry;
+import com.hms.modules.notification.dto.request.NotificationPayload;
+import com.hms.modules.notification.provider.NotificationProvider;
+import com.hms.modules.notification.provider.NotificationProviderRegistry;
 class NotificationProviderRegistryTest {
 
     private static NotificationProvider provider(Set<String> channels) {

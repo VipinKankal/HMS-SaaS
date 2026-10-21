@@ -1,4 +1,4 @@
-package com.hms.onboarding.entity;
+package com.hms.modules.onboarding.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -1,4 +1,4 @@
-package com.hms.ipd.service;
+package com.hms.modules.ipd.service;
 
 
 import org.springframework.stereotype.Service;
@@ -8,16 +8,16 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.dto.request.AdmissionDoctorRequest;
-import com.hms.ipd.dto.response.AdmissionDoctorResponse;
-import com.hms.ipd.entity.AdmissionDoctor;
-import com.hms.ipd.mapper.AdmissionDoctorMapper;
-import com.hms.ipd.repository.AdmissionDoctorRepository;
-import com.hms.ipd.repository.AdmissionRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.dto.request.AdmissionDoctorRequest;
+import com.hms.modules.ipd.dto.response.AdmissionDoctorResponse;
+import com.hms.modules.ipd.entity.AdmissionDoctor;
+import com.hms.modules.ipd.mapper.AdmissionDoctorMapper;
+import com.hms.modules.ipd.repository.AdmissionDoctorRepository;
+import com.hms.modules.ipd.repository.AdmissionRepository;
 @Service
 public class AdmissionDoctorService {
 

@@ -1,4 +1,4 @@
-package com.hms.receptionist.dto.request;
+package com.hms.modules.receptionist.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

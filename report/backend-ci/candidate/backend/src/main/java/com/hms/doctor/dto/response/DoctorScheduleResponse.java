@@ -1,4 +1,4 @@
-package com.hms.doctor.dto.response;
+package com.hms.modules.doctor.dto.response;
 
 import java.time.Instant;
 import java.time.LocalDate;

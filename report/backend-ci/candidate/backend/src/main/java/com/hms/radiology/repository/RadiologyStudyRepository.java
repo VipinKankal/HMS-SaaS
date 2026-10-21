@@ -1,4 +1,4 @@
-package com.hms.radiology.repository;
+package com.hms.modules.radiology.repository;
 
 
 import org.springframework.data.domain.Page;
@@ -10,7 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.radiology.entity.RadiologyStudy;
+import com.hms.modules.radiology.entity.RadiologyStudy;
 public interface RadiologyStudyRepository extends JpaRepository<RadiologyStudy, UUID> {
 
     List<RadiologyStudy> findByRadiologyOrderId(UUID radiologyOrderId);

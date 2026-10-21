@@ -1,4 +1,4 @@
-package com.hms.organization.controller;
+package com.hms.modules.organization.controller;
 
 
 import jakarta.validation.Valid;
@@ -20,9 +20,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.organization.dto.request.HolidayRequest;
-import com.hms.organization.dto.response.HolidayResponse;
-import com.hms.organization.service.HolidayService;
+import com.hms.modules.organization.dto.request.HolidayRequest;
+import com.hms.modules.organization.dto.response.HolidayResponse;
+import com.hms.modules.organization.service.HolidayService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Organizations")
 @RestController
 @RequestMapping("/api/v1/holidays")

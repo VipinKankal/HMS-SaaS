@@ -1,2 +1,2 @@
 /** Master-data module placeholder. */
-package com.hms.master;
+package com.hms.modules.master;

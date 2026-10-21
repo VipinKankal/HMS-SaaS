@@ -1,4 +1,4 @@
-package com.hms.master.controller;
+package com.hms.modules.master.controller;
 
 
 import jakarta.validation.Valid;
@@ -21,10 +21,10 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.master.dto.request.DepartmentRequest;
-import com.hms.master.dto.request.DepartmentStatusRequest;
-import com.hms.master.dto.response.DepartmentResponse;
-import com.hms.master.service.DepartmentService;
+import com.hms.modules.master.dto.request.DepartmentRequest;
+import com.hms.modules.master.dto.request.DepartmentStatusRequest;
+import com.hms.modules.master.dto.response.DepartmentResponse;
+import com.hms.modules.master.service.DepartmentService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Master Data")
 @RestController
 @RequestMapping("/api/v1/departments")

@@ -1,11 +1,11 @@
-package com.hms.user.repository;
+package com.hms.modules.user.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.user.entity.UserCredential;
+import com.hms.modules.user.entity.UserCredential;
 public interface UserCredentialRepository extends JpaRepository<UserCredential, UUID> {
 
     Optional<UserCredential> findByUserId(UUID userId);

@@ -1,4 +1,4 @@
-package com.hms.ipd;
+package com.hms.modules.ipd;
 
 import org.junit.jupiter.api.Test;
 

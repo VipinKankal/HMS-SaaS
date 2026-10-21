@@ -1,4 +1,4 @@
-package com.hms.metering.repository;
+package com.hms.modules.metering.repository;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.metering.entity.VisitUsage;
+import com.hms.modules.metering.entity.VisitUsage;
 
 public interface VisitUsageRepository extends JpaRepository<VisitUsage, UUID> {
 

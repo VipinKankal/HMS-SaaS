@@ -1,4 +1,4 @@
-package com.hms.laboratory.repository;
+package com.hms.modules.laboratory.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,7 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 
-import com.hms.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.entity.LabOrder;
 public interface LabOrderRepository extends JpaRepository<LabOrder, UUID> {
 
     org.springframework.data.domain.Page<LabOrder> findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(UUID patientId, UUID organizationId, org.springframework.data.domain.Pageable pageable);

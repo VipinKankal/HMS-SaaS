@@ -1,4 +1,4 @@
-package com.hms.common.security;
+package com.hms.security;
 
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;

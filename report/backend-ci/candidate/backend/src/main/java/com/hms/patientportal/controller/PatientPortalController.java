@@ -1,4 +1,4 @@
-package com.hms.patientportal.controller;
+package com.hms.modules.patientportal.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,12 +17,12 @@ import java.util.List;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.patientportal.dto.request.PatientPortalLoginRequest;
-import com.hms.patientportal.dto.response.PortalLoginResponse;
-import com.hms.patientportal.entity.PortalSession;
-import com.hms.patientportal.PortalViews;
-import com.hms.patientportal.service.PatientPortalAuthService;
-import com.hms.patientportal.service.PatientPortalService;
+import com.hms.modules.patientportal.dto.request.PatientPortalLoginRequest;
+import com.hms.modules.patientportal.dto.response.PortalLoginResponse;
+import com.hms.modules.patientportal.entity.PortalSession;
+import com.hms.modules.patientportal.PortalViews;
+import com.hms.modules.patientportal.service.PatientPortalAuthService;
+import com.hms.modules.patientportal.service.PatientPortalService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Portal")
 @RestController
 @RequestMapping("/api/v1/portal")

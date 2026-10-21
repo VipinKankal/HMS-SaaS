@@ -1,4 +1,4 @@
-package com.hms.user.service;
+package com.hms.modules.user.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,11 +7,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.audit.service.LoginAuditService;
-import com.hms.auth.dto.response.SessionResponse;
+import com.hms.modules.audit.service.LoginAuditService;
+import com.hms.modules.auth.dto.response.SessionResponse;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.user.entity.RefreshToken;
-import com.hms.user.repository.RefreshTokenRepository;
+import com.hms.modules.user.entity.RefreshToken;
+import com.hms.modules.user.repository.RefreshTokenRepository;
 /**
  * Session lifecycle for the authenticated user (spec 39). Refresh tokens double as
  * server-side session records; owner-scoped listing and revocation never reveal another

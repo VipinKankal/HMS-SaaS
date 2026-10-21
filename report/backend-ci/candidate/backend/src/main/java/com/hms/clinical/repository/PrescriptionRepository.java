@@ -1,11 +1,11 @@
-package com.hms.clinical.repository;
+package com.hms.modules.clinical.repository;
 
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.clinical.entity.Prescription;
+import com.hms.modules.clinical.entity.Prescription;
 public interface PrescriptionRepository extends JpaRepository<Prescription, UUID> {
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

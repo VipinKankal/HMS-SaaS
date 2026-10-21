@@ -1,4 +1,4 @@
-package com.hms.provisioning.dto.response;
+package com.hms.modules.provisioning.dto.response;
 
 import java.util.List;
 import java.util.UUID;

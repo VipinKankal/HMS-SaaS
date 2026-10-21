@@ -1,4 +1,4 @@
-package com.hms.organization.service;
+package com.hms.modules.organization.service;
 
 
 import org.springframework.data.domain.Page;
@@ -16,12 +16,12 @@ import java.util.UUID;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.organization.dto.request.HolidayRequest;
-import com.hms.organization.dto.response.HolidayResponse;
-import com.hms.organization.entity.Holiday;
-import com.hms.organization.mapper.HolidayMapper;
-import com.hms.organization.repository.HolidayRepository;
-import com.hms.organization.repository.OrganizationRepository;
+import com.hms.modules.organization.dto.request.HolidayRequest;
+import com.hms.modules.organization.dto.response.HolidayResponse;
+import com.hms.modules.organization.entity.Holiday;
+import com.hms.modules.organization.mapper.HolidayMapper;
+import com.hms.modules.organization.repository.HolidayRepository;
+import com.hms.modules.organization.repository.OrganizationRepository;
 @Service
 public class HolidayService {
 
@@ -30,10 +30,10 @@ public class HolidayService {
 
     private final HolidayRepository repository;
     private final OrganizationRepository organizationRepository;
-    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.security.AuthorizationService authorization;
 
     public HolidayService(HolidayRepository repository, OrganizationRepository organizationRepository,
-                          com.hms.common.security.AuthorizationService authorization) {
+                          com.hms.security.AuthorizationService authorization) {
         this.repository = repository;
         this.organizationRepository = organizationRepository;
         this.authorization = authorization;

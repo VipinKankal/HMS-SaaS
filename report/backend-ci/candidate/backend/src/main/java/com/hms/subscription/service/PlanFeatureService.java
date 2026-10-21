@@ -1,4 +1,4 @@
-package com.hms.subscription.service;
+package com.hms.modules.subscription.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,15 +9,15 @@ import java.util.UUID;
 
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.subscription.dto.response.PlanFeatureResponse;
-import com.hms.subscription.entity.Feature;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.entity.PlanFeature;
-import com.hms.subscription.entity.PlanFeatureEntry;
-import com.hms.subscription.mapper.PlanFeatureMapper;
-import com.hms.subscription.repository.FeatureRepository;
-import com.hms.subscription.repository.PlanFeatureRepository;
-import com.hms.subscription.repository.PlanRepository;
+import com.hms.modules.subscription.dto.response.PlanFeatureResponse;
+import com.hms.modules.subscription.entity.Feature;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.entity.PlanFeature;
+import com.hms.modules.subscription.entity.PlanFeatureEntry;
+import com.hms.modules.subscription.mapper.PlanFeatureMapper;
+import com.hms.modules.subscription.repository.FeatureRepository;
+import com.hms.modules.subscription.repository.PlanFeatureRepository;
+import com.hms.modules.subscription.repository.PlanRepository;
 @Service
 public class PlanFeatureService {
 
@@ -28,11 +28,11 @@ public class PlanFeatureService {
     private final PlanRepository planRepository;
     private final PlanFeatureRepository planFeatureRepository;
     private final FeatureRepository featureRepository;
-    private final com.hms.common.security.PlatformAccessService access;
+    private final com.hms.security.PlatformAccessService access;
 
     public PlanFeatureService(PlanRepository planRepository,
                               PlanFeatureRepository planFeatureRepository,
-                              FeatureRepository featureRepository, com.hms.common.security.PlatformAccessService access) {
+                              FeatureRepository featureRepository, com.hms.security.PlatformAccessService access) {
         this.planRepository = planRepository;
         this.planFeatureRepository = planFeatureRepository;
         this.featureRepository = featureRepository;

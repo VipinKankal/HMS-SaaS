@@ -1,4 +1,4 @@
-package com.hms.subscription.service;
+package com.hms.modules.subscription.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,14 +14,14 @@ import java.util.UUID;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.subscription.dto.request.SubscriptionRequest;
-import com.hms.subscription.dto.response.SubscriptionResponse;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.mapper.SubscriptionMapper;
-import com.hms.subscription.repository.PlanRepository;
-import com.hms.subscription.repository.SubscriptionRepository;
-import com.hms.subscription.SubscriptionStateTransitionPolicy;
+import com.hms.modules.subscription.dto.request.SubscriptionRequest;
+import com.hms.modules.subscription.dto.response.SubscriptionResponse;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.mapper.SubscriptionMapper;
+import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
+import com.hms.modules.subscription.SubscriptionStateTransitionPolicy;
 @Service
 public class SubscriptionService {
 
@@ -30,16 +30,16 @@ public class SubscriptionService {
 
     private final SubscriptionRepository repository;
     private final PlanRepository planRepository;
-    private final com.hms.organization.repository.OrganizationRepository organizationRepository;
+    private final com.hms.modules.organization.repository.OrganizationRepository organizationRepository;
     private final SubscriptionStateTransitionPolicy transitionPolicy;
-    private final com.hms.common.security.PlatformAccessService access;
-    private final com.hms.audit.service.AuditService audit;
+    private final com.hms.security.PlatformAccessService access;
+    private final com.hms.modules.audit.service.AuditService audit;
 
     public SubscriptionService(SubscriptionRepository repository,
                                PlanRepository planRepository,
-                               com.hms.organization.repository.OrganizationRepository organizationRepository,
+                               com.hms.modules.organization.repository.OrganizationRepository organizationRepository,
                                SubscriptionStateTransitionPolicy transitionPolicy,
-                               com.hms.common.security.PlatformAccessService access, com.hms.audit.service.AuditService audit) {
+                               com.hms.security.PlatformAccessService access, com.hms.modules.audit.service.AuditService audit) {
         this.repository = repository;
         this.planRepository = planRepository;
         this.organizationRepository = organizationRepository;
@@ -141,7 +141,7 @@ public class SubscriptionService {
         subscription.setCreatedAt(now);
         subscription.setUpdatedAt(now);
         Subscription saved=repository.save(subscription);
-        audit.record(com.hms.audit.service.AuditService.AuditEntry.of("SUBSCRIPTION","SUBSCRIPTION_CREATED","Subscription",saved.getId()).withOrganization(saved.getOrganizationId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("SUBSCRIPTION","SUBSCRIPTION_CREATED","Subscription",saved.getId()).withOrganization(saved.getOrganizationId()));
         return SubscriptionMapper.toResponse(saved);
     }
 
@@ -154,7 +154,7 @@ public class SubscriptionService {
         subscription.setStatus(requestedStatus);
         Instant now = Instant.now();
         subscription.setUpdatedAt(now);
-        audit.record(com.hms.audit.service.AuditService.AuditEntry.of("SUBSCRIPTION","SUBSCRIPTION_STATUS_CHANGED","Subscription",id).withOrganization(subscription.getOrganizationId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("SUBSCRIPTION","SUBSCRIPTION_STATUS_CHANGED","Subscription",id).withOrganization(subscription.getOrganizationId()));
         switch (requestedStatus) {
             case "CANCELLED" -> {
                 if (subscription.getCancelledAt() == null) {

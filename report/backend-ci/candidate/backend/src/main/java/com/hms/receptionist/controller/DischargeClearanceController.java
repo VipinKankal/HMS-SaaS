@@ -1,9 +1,9 @@
-package com.hms.receptionist.controller;
+package com.hms.modules.receptionist.controller;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.receptionist.service.DischargeClearanceService;
-import com.hms.receptionist.entity.DischargeClearance;
+import com.hms.modules.receptionist.service.DischargeClearanceService;
+import com.hms.modules.receptionist.entity.DischargeClearance;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 

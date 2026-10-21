@@ -1,4 +1,4 @@
-package com.hms.onboarding.repository;
+package com.hms.modules.onboarding.repository;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.onboarding.entity.BranchOnboarding;
+import com.hms.modules.onboarding.entity.BranchOnboarding;
 
 public interface BranchOnboardingRepository extends JpaRepository<BranchOnboarding, UUID> {
 

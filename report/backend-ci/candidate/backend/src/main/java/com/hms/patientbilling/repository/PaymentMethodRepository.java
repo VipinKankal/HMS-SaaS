@@ -1,4 +1,4 @@
-package com.hms.patientbilling.repository;
+package com.hms.modules.patientbilling.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.UUID;
 
-import com.hms.patientbilling.entity.PaymentMethod;
+import com.hms.modules.patientbilling.entity.PaymentMethod;
 public interface PaymentMethodRepository extends JpaRepository<PaymentMethod, UUID> {
 
     Page<PaymentMethod> findByStatus(String status, Pageable pageable);

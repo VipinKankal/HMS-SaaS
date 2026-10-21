@@ -1,4 +1,4 @@
-package com.hms.patientbilling.controller;
+package com.hms.modules.patientbilling.controller;
 
 
 import jakarta.validation.Valid;
@@ -18,9 +18,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.patientbilling.dto.request.PatientRefundRequest;
-import com.hms.patientbilling.dto.response.PatientRefundResponse;
-import com.hms.patientbilling.service.PatientRefundService;
+import com.hms.modules.patientbilling.dto.request.PatientRefundRequest;
+import com.hms.modules.patientbilling.dto.response.PatientRefundResponse;
+import com.hms.modules.patientbilling.service.PatientRefundService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/patient-refunds")

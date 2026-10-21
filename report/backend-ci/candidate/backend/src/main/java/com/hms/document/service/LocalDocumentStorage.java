@@ -1,4 +1,4 @@
-package com.hms.document.service;
+package com.hms.modules.document.service;
 
 
 import org.springframework.stereotype.Component;
@@ -10,8 +10,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
 import com.hms.common.exception.ExternalServiceException;
-import com.hms.document.config.DocumentProperties;
-import com.hms.document.DocumentStorage;
+import com.hms.modules.document.config.DocumentProperties;
+import com.hms.modules.document.DocumentStorage;
 /**
  * Local filesystem {@link DocumentStorage} provider. Keys are restricted to a configured
  * root directory; path traversal is rejected. A production deployment can replace this

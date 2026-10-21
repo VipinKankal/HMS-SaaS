@@ -1,4 +1,4 @@
-package com.hms.common.config;
+package com.hms.config;
 
 import com.hms.common.response.ApiError;
 import com.hms.common.response.ApiErrorResponse;

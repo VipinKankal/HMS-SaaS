@@ -1,4 +1,4 @@
-package com.hms.appointment.service;
+package com.hms.modules.appointment.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -15,22 +15,22 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.appointment.dto.request.AppointmentRequest;
-import com.hms.appointment.dto.response.AppointmentResponse;
-import com.hms.appointment.dto.response.ConsultationFeeResponse;
-import com.hms.appointment.entity.Appointment;
-import com.hms.appointment.mapper.AppointmentMapper;
-import com.hms.appointment.repository.AppointmentRepository;
+import com.hms.modules.appointment.dto.request.AppointmentRequest;
+import com.hms.modules.appointment.dto.response.AppointmentResponse;
+import com.hms.modules.appointment.dto.response.ConsultationFeeResponse;
+import com.hms.modules.appointment.entity.Appointment;
+import com.hms.modules.appointment.mapper.AppointmentMapper;
+import com.hms.modules.appointment.repository.AppointmentRepository;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.doctor.service.DoctorAvailabilityService;
-import com.hms.opd.service.NumberingService;
-import com.hms.doctor.entity.DoctorFee;
-import com.hms.doctor.repository.DoctorFeeRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.doctor.service.DoctorAvailabilityService;
+import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.doctor.entity.DoctorFee;
+import com.hms.modules.doctor.repository.DoctorFeeRepository;
 @Service
 public class AppointmentService {
 
@@ -41,7 +41,7 @@ public class AppointmentService {
     private final AuthorizationService authorizationService;
     private final NumberingService numberingService;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
-    private final com.hms.audit.service.AuditService audit;
+    private final com.hms.modules.audit.service.AuditService audit;
     private final DoctorFeeRepository doctorFeeRepository;
 
     public AppointmentService(AppointmentRepository repository,
@@ -49,7 +49,7 @@ public class AppointmentService {
                              NumberingService numberingService,
                              DoctorAvailabilityService availabilityService,
                              org.springframework.jdbc.core.JdbcTemplate jdbc,
-                             com.hms.audit.service.AuditService audit,
+                             com.hms.modules.audit.service.AuditService audit,
                              DoctorFeeRepository doctorFeeRepository) {
         this.repository = repository;
         this.authorizationService = authorizationService;
@@ -141,7 +141,7 @@ public class AppointmentService {
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         Appointment saved = repository.save(entity);
-        audit.record(com.hms.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_CREATED", "Appointment", saved.getId()).withPatient(saved.getPatientId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_CREATED", "Appointment", saved.getId()).withPatient(saved.getPatientId()));
         return AppointmentMapper.toResponse(saved);
     }
 
@@ -157,7 +157,7 @@ public class AppointmentService {
         AppointmentMapper.apply(entity, request);
         entity.setScheduledEndAt(end);
         entity.setUpdatedAt(Instant.now());
-        audit.record(com.hms.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_UPDATED", "Appointment", id).withPatient(entity.getPatientId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_UPDATED", "Appointment", id).withPatient(entity.getPatientId()));
         return AppointmentMapper.toResponse(repository.save(entity));
     }
 
@@ -174,7 +174,7 @@ public class AppointmentService {
         }
         entity.setStatus(newStatus);
         entity.setUpdatedAt(Instant.now());
-        audit.record(com.hms.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_STATUS_CHANGED", "Appointment", id).withPatient(entity.getPatientId()).withSnapshot(current, newStatus));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_STATUS_CHANGED", "Appointment", id).withPatient(entity.getPatientId()).withSnapshot(current, newStatus));
         return AppointmentMapper.toResponse(repository.save(entity));
     }
 

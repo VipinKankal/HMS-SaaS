@@ -1,4 +1,4 @@
-package com.hms.opd.service;
+package com.hms.modules.opd.service;
 
 
 
@@ -14,12 +14,12 @@ import java.util.UUID;
 
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
-import com.hms.opd.dto.request.OpdVisitRequest;
-import com.hms.opd.dto.response.OpdVisitResponse;
-import com.hms.opd.entity.OpdVisit;
-import com.hms.opd.mapper.OpdVisitMapper;
-import com.hms.opd.OpdVisitStatusTransitionPolicy;
-import com.hms.opd.repository.OpdVisitRepository;
+import com.hms.modules.opd.dto.request.OpdVisitRequest;
+import com.hms.modules.opd.dto.response.OpdVisitResponse;
+import com.hms.modules.opd.entity.OpdVisit;
+import com.hms.modules.opd.mapper.OpdVisitMapper;
+import com.hms.modules.opd.OpdVisitStatusTransitionPolicy;
+import com.hms.modules.opd.repository.OpdVisitRepository;
 @Service
 public class OpdVisitService {
 
@@ -30,14 +30,14 @@ public class OpdVisitService {
     private final OpdVisitRepository repository;
     private final NumberingService numberingService;
     private final OpdVisitStatusTransitionPolicy statusTransitionPolicy;
-    private final com.hms.common.security.AuthorizationService authorization;
-    private final com.hms.audit.service.AuditService audit;
+    private final com.hms.security.AuthorizationService authorization;
+    private final com.hms.modules.audit.service.AuditService audit;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public OpdVisitService(OpdVisitRepository repository, NumberingService numberingService,
                            OpdVisitStatusTransitionPolicy statusTransitionPolicy,
-                           com.hms.common.security.AuthorizationService authorization,
-                           com.hms.audit.service.AuditService audit, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+                           com.hms.security.AuthorizationService authorization,
+                           com.hms.modules.audit.service.AuditService audit, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.repository = repository;
         this.numberingService = numberingService;
         this.statusTransitionPolicy = statusTransitionPolicy;
@@ -96,7 +96,7 @@ public class OpdVisitService {
         entity.setUpdatedAt(now);
         if (request.appointmentId() != null) jdbc.update("update appointments set status='CHECKED_IN', updated_at=now() where id=?", request.appointmentId());
         OpdVisit saved = repository.save(entity);
-        audit.record(com.hms.audit.service.AuditService.AuditEntry.of("OPD", "OPD_CREATED", "OpdVisit", saved.getId()).withPatient(saved.getPatientId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("OPD", "OPD_CREATED", "OpdVisit", saved.getId()).withPatient(saved.getPatientId()));
         return OpdVisitMapper.toResponse(saved);
     }
 
@@ -110,7 +110,7 @@ public class OpdVisitService {
         validateReferences(request, entity.getOrganizationId());
         entity.setDoctorId(request.doctorId()); entity.setDepartmentId(request.departmentId()); entity.setVisitTypeId(request.visitTypeId());
         entity.setUpdatedAt(Instant.now());
-        audit.record(com.hms.audit.service.AuditService.AuditEntry.of("OPD", "OPD_UPDATED", "OpdVisit", id).withPatient(entity.getPatientId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("OPD", "OPD_UPDATED", "OpdVisit", id).withPatient(entity.getPatientId()));
         return OpdVisitMapper.toResponse(repository.save(entity));
     }
 
@@ -129,7 +129,7 @@ public class OpdVisitService {
         }
         entity.setStatus(newStatus);
         entity.setUpdatedAt(now);
-        audit.record(com.hms.audit.service.AuditService.AuditEntry.of("OPD", "OPD_STATUS_CHANGED", "OpdVisit", id).withPatient(entity.getPatientId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("OPD", "OPD_STATUS_CHANGED", "OpdVisit", id).withPatient(entity.getPatientId()));
         return OpdVisitMapper.toResponse(repository.save(entity));
     }
 

@@ -1,4 +1,4 @@
-package com.hms.staff.repository;
+package com.hms.modules.staff.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -10,7 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.staff.entity.StaffShift;
+import com.hms.modules.staff.entity.StaffShift;
 
 public interface StaffShiftRepository extends JpaRepository<StaffShift, UUID> {
 

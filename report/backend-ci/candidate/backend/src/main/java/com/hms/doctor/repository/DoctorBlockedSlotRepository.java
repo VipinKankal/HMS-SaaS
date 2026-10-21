@@ -1,4 +1,4 @@
-package com.hms.doctor.repository;
+package com.hms.modules.doctor.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.doctor.entity.DoctorBlockedSlot;
+import com.hms.modules.doctor.entity.DoctorBlockedSlot;
 public interface DoctorBlockedSlotRepository extends JpaRepository<DoctorBlockedSlot, UUID> {
 
     Page<DoctorBlockedSlot> findByDoctorId(UUID doctorId, Pageable pageable);

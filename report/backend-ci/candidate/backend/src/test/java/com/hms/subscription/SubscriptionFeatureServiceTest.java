@@ -1,4 +1,4 @@
-package com.hms.subscription;
+package com.hms.modules.subscription;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,21 +14,21 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.hms.branch.entity.Branch;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.BusinessRuleException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.company.entity.Company;
-import com.hms.organization.entity.Organization;
-import com.hms.subscription.entity.Feature;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.entity.PlanFeature;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.FeatureRepository;
-import com.hms.subscription.repository.PlanFeatureRepository;
-import com.hms.subscription.repository.PlanRepository;
-import com.hms.subscription.repository.SubscriptionRepository;
-import com.hms.subscription.service.SubscriptionFeatureService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.company.entity.Company;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.subscription.entity.Feature;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.entity.PlanFeature;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.FeatureRepository;
+import com.hms.modules.subscription.repository.PlanFeatureRepository;
+import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
+import com.hms.modules.subscription.service.SubscriptionFeatureService;
 @ExtendWith(MockitoExtension.class)
 class SubscriptionFeatureServiceTest {
     @Mock SubscriptionRepository subscriptionRepository;

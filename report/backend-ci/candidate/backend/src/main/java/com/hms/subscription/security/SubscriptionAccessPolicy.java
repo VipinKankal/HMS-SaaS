@@ -1,8 +1,8 @@
-package com.hms.subscription.security;
+package com.hms.modules.subscription.security;
 
 import java.time.Instant;
 
-import com.hms.subscription.entity.Subscription;
+import com.hms.modules.subscription.entity.Subscription;
 /** Entitlement dates are enforced even when an expiry worker has not run yet. */
 public final class SubscriptionAccessPolicy {
     private SubscriptionAccessPolicy() { }

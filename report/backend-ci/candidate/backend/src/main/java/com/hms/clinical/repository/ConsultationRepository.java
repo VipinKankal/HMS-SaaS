@@ -1,10 +1,10 @@
-package com.hms.clinical.repository;
+package com.hms.modules.clinical.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.clinical.entity.Consultation;
+import com.hms.modules.clinical.entity.Consultation;
 public interface ConsultationRepository extends JpaRepository<Consultation, UUID> {
 
     List<Consultation> findByOpdVisitId(UUID opdVisitId);

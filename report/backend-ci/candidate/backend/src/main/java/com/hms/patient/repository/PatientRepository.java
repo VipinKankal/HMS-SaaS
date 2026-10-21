@@ -1,4 +1,4 @@
-package com.hms.patient.repository;
+package com.hms.modules.patient.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,7 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import com.hms.patient.entity.Patient;
+import com.hms.modules.patient.entity.Patient;
 public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpecificationExecutor<Patient> {
 
     boolean existsByOrganizationIdAndUhid(UUID organizationId, String uhid);
@@ -60,4 +60,14 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
                                                     @Param("genderId") UUID genderId,
                                                     @Param("dateOfBirth") LocalDate dateOfBirth,
                                                     Pageable pageable);
+
+    @Query("""
+            select distinct p from Patient p join p.identifiers i
+            where p.organizationId = :organizationId
+              and upper(i.identifierType) in ('AADHAAR', 'AADHAR')
+              and i.identifierValue = :aadhaarNumber
+            """)
+    java.util.Optional<Patient> findByOrganizationIdAndAadhaarNumber(
+            @Param("organizationId") UUID organizationId,
+            @Param("aadhaarNumber") String aadhaarNumber);
 }

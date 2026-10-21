@@ -1,8 +1,8 @@
-package com.hms.patient.mapper;
+package com.hms.modules.patient.mapper;
 
-import com.hms.patient.dto.request.PatientConsentRequest;
-import com.hms.patient.dto.response.PatientConsentResponse;
-import com.hms.patient.entity.PatientConsent;
+import com.hms.modules.patient.dto.request.PatientConsentRequest;
+import com.hms.modules.patient.dto.response.PatientConsentResponse;
+import com.hms.modules.patient.entity.PatientConsent;
 public final class PatientConsentMapper {
 
     private PatientConsentMapper() { }

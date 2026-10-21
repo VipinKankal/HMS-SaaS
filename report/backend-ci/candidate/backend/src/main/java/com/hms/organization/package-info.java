@@ -1,2 +1,2 @@
 /** Organization module placeholder. */
-package com.hms.organization;
+package com.hms.modules.organization;

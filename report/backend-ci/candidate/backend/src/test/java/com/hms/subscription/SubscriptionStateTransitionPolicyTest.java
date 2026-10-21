@@ -1,4 +1,4 @@
-package com.hms.subscription;
+package com.hms.modules.subscription;
 
 import org.junit.jupiter.api.Test;
 

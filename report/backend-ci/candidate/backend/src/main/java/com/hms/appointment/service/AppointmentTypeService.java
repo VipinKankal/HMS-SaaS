@@ -1,4 +1,4 @@
-package com.hms.appointment.service;
+package com.hms.modules.appointment.service;
 
 
 
@@ -12,11 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.appointment.dto.request.AppointmentTypeRequest;
-import com.hms.appointment.dto.response.AppointmentTypeResponse;
-import com.hms.appointment.entity.AppointmentType;
-import com.hms.appointment.mapper.AppointmentTypeMapper;
-import com.hms.appointment.repository.AppointmentTypeRepository;
+import com.hms.modules.appointment.dto.request.AppointmentTypeRequest;
+import com.hms.modules.appointment.dto.response.AppointmentTypeResponse;
+import com.hms.modules.appointment.entity.AppointmentType;
+import com.hms.modules.appointment.mapper.AppointmentTypeMapper;
+import com.hms.modules.appointment.repository.AppointmentTypeRepository;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
@@ -26,9 +26,9 @@ public class AppointmentTypeService {
     private static final String NOT_FOUND_CODE = "APPOINTMENT_TYPE_NOT_FOUND";
 
     private final AppointmentTypeRepository repository;
-    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.security.AuthorizationService authorization;
 
-    public AppointmentTypeService(AppointmentTypeRepository repository, com.hms.common.security.AuthorizationService authorization) {
+    public AppointmentTypeService(AppointmentTypeRepository repository, com.hms.security.AuthorizationService authorization) {
         this.repository = repository;
         this.authorization=authorization;
     }

@@ -1,12 +1,12 @@
-package com.hms.receptionist.service;
+package com.hms.modules.receptionist.service;
 
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.receptionist.dto.request.ReceptionistTaskCreateRequest;
-import com.hms.receptionist.dto.response.ReceptionistTaskResponse;
-import com.hms.receptionist.entity.ReceptionistTask;
-import com.hms.receptionist.repository.ReceptionistTaskRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.receptionist.dto.request.ReceptionistTaskCreateRequest;
+import com.hms.modules.receptionist.dto.response.ReceptionistTaskResponse;
+import com.hms.modules.receptionist.entity.ReceptionistTask;
+import com.hms.modules.receptionist.repository.ReceptionistTaskRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;

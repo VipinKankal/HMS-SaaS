@@ -1,4 +1,4 @@
-package com.hms.ipd.service;
+package com.hms.modules.ipd.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,22 +11,22 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.AdmissionStateTransitionPolicy;
-import com.hms.ipd.dto.request.AdmissionRequest;
-import com.hms.ipd.dto.request.BedAssignmentRequest;
-import com.hms.ipd.dto.response.AdmissionResponse;
-import com.hms.ipd.entity.Admission;
-import com.hms.ipd.mapper.AdmissionMapper;
-import com.hms.ipd.repository.AdmissionRepository;
-import com.hms.ipd.repository.AdmissionTypeRepository;
-import com.hms.opd.service.NumberingService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.AdmissionStateTransitionPolicy;
+import com.hms.modules.ipd.dto.request.AdmissionRequest;
+import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
+import com.hms.modules.ipd.dto.response.AdmissionResponse;
+import com.hms.modules.ipd.entity.Admission;
+import com.hms.modules.ipd.mapper.AdmissionMapper;
+import com.hms.modules.ipd.repository.AdmissionRepository;
+import com.hms.modules.ipd.repository.AdmissionTypeRepository;
+import com.hms.modules.opd.service.NumberingService;
 @Service
 public class AdmissionService {
 

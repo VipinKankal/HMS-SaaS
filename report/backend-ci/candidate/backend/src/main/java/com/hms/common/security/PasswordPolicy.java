@@ -1,4 +1,4 @@
-package com.hms.common.security;
+package com.hms.security;
 
 import java.util.regex.Pattern;
 

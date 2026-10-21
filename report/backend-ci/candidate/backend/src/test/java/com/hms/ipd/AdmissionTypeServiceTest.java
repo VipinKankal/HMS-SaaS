@@ -1,4 +1,4 @@
-package com.hms.ipd;
+package com.hms.modules.ipd;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,15 +19,15 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.ipd.dto.request.AdmissionTypeRequest;
-import com.hms.ipd.dto.response.AdmissionTypeResponse;
-import com.hms.ipd.entity.AdmissionType;
-import com.hms.ipd.repository.AdmissionTypeRepository;
-import com.hms.ipd.service.AdmissionTypeService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.ipd.dto.request.AdmissionTypeRequest;
+import com.hms.modules.ipd.dto.response.AdmissionTypeResponse;
+import com.hms.modules.ipd.entity.AdmissionType;
+import com.hms.modules.ipd.repository.AdmissionTypeRepository;
+import com.hms.modules.ipd.service.AdmissionTypeService;
 @ExtendWith(MockitoExtension.class)
 class AdmissionTypeServiceTest {
 

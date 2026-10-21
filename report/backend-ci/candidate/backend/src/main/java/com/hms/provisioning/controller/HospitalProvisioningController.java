@@ -1,10 +1,10 @@
-package com.hms.provisioning.controller;
+package com.hms.modules.provisioning.controller;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.provisioning.dto.request.HospitalProvisioningRequest;
-import com.hms.provisioning.dto.response.HospitalProvisioningResponse;
-import com.hms.provisioning.service.HospitalProvisioningService;
+import com.hms.modules.provisioning.dto.request.HospitalProvisioningRequest;
+import com.hms.modules.provisioning.dto.response.HospitalProvisioningResponse;
+import com.hms.modules.provisioning.service.HospitalProvisioningService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

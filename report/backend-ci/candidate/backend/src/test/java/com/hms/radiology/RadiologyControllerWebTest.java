@@ -1,4 +1,4 @@
-package com.hms.radiology;
+package com.hms.modules.radiology;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,24 +25,24 @@ import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.radiology.controller.RadiologyModalityController;
-import com.hms.radiology.controller.RadiologyOrderController;
-import com.hms.radiology.controller.RadiologyProcedureCategoryController;
-import com.hms.radiology.controller.RadiologyProcedureController;
-import com.hms.radiology.controller.RadiologyReportController;
-import com.hms.radiology.controller.RadiologyStudyController;
-import com.hms.radiology.dto.request.RadiologyOrderRequest;
-import com.hms.radiology.dto.request.RadiologyProcedureRequest;
-import com.hms.radiology.dto.request.RadiologyReportRequest;
-import com.hms.radiology.dto.response.RadiologyOrderResponse;
-import com.hms.radiology.dto.response.RadiologyReportResponse;
-import com.hms.radiology.dto.response.RadiologyStudyResponse;
-import com.hms.radiology.service.RadiologyModalityService;
-import com.hms.radiology.service.RadiologyOrderService;
-import com.hms.radiology.service.RadiologyProcedureCategoryService;
-import com.hms.radiology.service.RadiologyProcedureService;
-import com.hms.radiology.service.RadiologyReportService;
-import com.hms.radiology.service.RadiologyStudyService;
+import com.hms.modules.radiology.controller.RadiologyModalityController;
+import com.hms.modules.radiology.controller.RadiologyOrderController;
+import com.hms.modules.radiology.controller.RadiologyProcedureCategoryController;
+import com.hms.modules.radiology.controller.RadiologyProcedureController;
+import com.hms.modules.radiology.controller.RadiologyReportController;
+import com.hms.modules.radiology.controller.RadiologyStudyController;
+import com.hms.modules.radiology.dto.request.RadiologyOrderRequest;
+import com.hms.modules.radiology.dto.request.RadiologyProcedureRequest;
+import com.hms.modules.radiology.dto.request.RadiologyReportRequest;
+import com.hms.modules.radiology.dto.response.RadiologyOrderResponse;
+import com.hms.modules.radiology.dto.response.RadiologyReportResponse;
+import com.hms.modules.radiology.dto.response.RadiologyStudyResponse;
+import com.hms.modules.radiology.service.RadiologyModalityService;
+import com.hms.modules.radiology.service.RadiologyOrderService;
+import com.hms.modules.radiology.service.RadiologyProcedureCategoryService;
+import com.hms.modules.radiology.service.RadiologyProcedureService;
+import com.hms.modules.radiology.service.RadiologyReportService;
+import com.hms.modules.radiology.service.RadiologyStudyService;
 @ExtendWith(MockitoExtension.class)
 class RadiologyControllerWebTest {
 

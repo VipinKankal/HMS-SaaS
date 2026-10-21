@@ -1,4 +1,4 @@
-package com.hms.common.security;
+package com.hms.security;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;

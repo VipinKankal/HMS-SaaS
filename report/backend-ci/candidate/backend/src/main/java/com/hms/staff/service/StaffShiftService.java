@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,26 +13,26 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.staff.dto.request.ShiftDefinitionRequest;
-import com.hms.staff.dto.request.StaffShiftAssignRequest;
-import com.hms.staff.dto.request.StaffShiftUpdateRequest;
-import com.hms.staff.dto.response.ShiftDefinitionResponse;
-import com.hms.staff.dto.response.StaffShiftResponse;
-import com.hms.staff.dto.response.StaffWeekScheduleResponse;
-import com.hms.staff.entity.ShiftDefinition;
-import com.hms.staff.entity.StaffShift;
-import com.hms.staff.repository.ShiftDefinitionRepository;
-import com.hms.staff.repository.StaffShiftRepository;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserBranchRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.staff.dto.request.ShiftDefinitionRequest;
+import com.hms.modules.staff.dto.request.StaffShiftAssignRequest;
+import com.hms.modules.staff.dto.request.StaffShiftUpdateRequest;
+import com.hms.modules.staff.dto.response.ShiftDefinitionResponse;
+import com.hms.modules.staff.dto.response.StaffShiftResponse;
+import com.hms.modules.staff.dto.response.StaffWeekScheduleResponse;
+import com.hms.modules.staff.entity.ShiftDefinition;
+import com.hms.modules.staff.entity.StaffShift;
+import com.hms.modules.staff.repository.ShiftDefinitionRepository;
+import com.hms.modules.staff.repository.StaffShiftRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserBranchRepository;
+import com.hms.modules.user.repository.UserRepository;
 
 /**
  * Branch-scoped duty shift definitions and staff shift assignments. Assignments are validated for

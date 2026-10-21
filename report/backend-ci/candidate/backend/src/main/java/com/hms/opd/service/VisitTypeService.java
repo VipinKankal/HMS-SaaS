@@ -1,4 +1,4 @@
-package com.hms.opd.service;
+package com.hms.modules.opd.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -12,11 +12,11 @@ import java.util.UUID;
 
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.response.PageResponse;
-import com.hms.opd.dto.request.VisitTypeRequest;
-import com.hms.opd.dto.response.VisitTypeResponse;
-import com.hms.opd.entity.VisitType;
-import com.hms.opd.mapper.VisitTypeMapper;
-import com.hms.opd.repository.VisitTypeRepository;
+import com.hms.modules.opd.dto.request.VisitTypeRequest;
+import com.hms.modules.opd.dto.response.VisitTypeResponse;
+import com.hms.modules.opd.entity.VisitType;
+import com.hms.modules.opd.mapper.VisitTypeMapper;
+import com.hms.modules.opd.repository.VisitTypeRepository;
 @Service
 public class VisitTypeService {
 
@@ -25,9 +25,9 @@ public class VisitTypeService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final VisitTypeRepository repository;
-    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.security.AuthorizationService authorization;
 
-    public VisitTypeService(VisitTypeRepository repository, com.hms.common.security.AuthorizationService authorization) {
+    public VisitTypeService(VisitTypeRepository repository, com.hms.security.AuthorizationService authorization) {
         this.repository = repository;
         this.authorization=authorization;
     }

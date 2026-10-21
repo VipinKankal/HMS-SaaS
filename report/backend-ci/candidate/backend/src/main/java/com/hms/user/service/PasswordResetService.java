@@ -1,4 +1,4 @@
-package com.hms.user.service;
+package com.hms.modules.user.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -16,16 +16,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.hms.audit.service.LoginAuditService;
-import com.hms.auth.dto.request.ResetPasswordRequest;
+import com.hms.modules.audit.service.LoginAuditService;
+import com.hms.modules.auth.dto.request.ResetPasswordRequest;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.notification.event.NotificationEvent;
-import com.hms.notification.event.NotificationEventPublisher;
-import com.hms.user.entity.PasswordResetToken;
-import com.hms.user.entity.User;
-import com.hms.user.repository.PasswordResetTokenRepository;
-import com.hms.user.repository.UserRepository;
+import com.hms.modules.notification.event.NotificationEvent;
+import com.hms.modules.notification.event.NotificationEventPublisher;
+import com.hms.modules.user.entity.PasswordResetToken;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.PasswordResetTokenRepository;
+import com.hms.modules.user.repository.UserRepository;
 /**
  * Self-service password reset (spec 38). A one-time token is issued only for a uniquely
  * identifiable active account; unknown, ambiguous or inactive accounts receive an identical

@@ -1,4 +1,4 @@
-package com.hms.patientbilling.controller;
+package com.hms.modules.patientbilling.controller;
 
 
 import org.springframework.http.HttpStatus;
@@ -15,8 +15,8 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.patientbilling.dto.response.PatientReceiptResponse;
-import com.hms.patientbilling.service.PatientReceiptService;
+import com.hms.modules.patientbilling.dto.response.PatientReceiptResponse;
+import com.hms.modules.patientbilling.service.PatientReceiptService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/patient-receipts")

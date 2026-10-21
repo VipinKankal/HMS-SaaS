@@ -1,4 +1,4 @@
-package com.hms.doctor.service;
+package com.hms.modules.doctor.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,12 +14,12 @@ import java.util.UUID;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.doctor.dto.request.DoctorBlockedSlotRequest;
-import com.hms.doctor.dto.response.DoctorBlockedSlotResponse;
-import com.hms.doctor.entity.DoctorBlockedSlot;
-import com.hms.doctor.mapper.DoctorBlockedSlotMapper;
-import com.hms.doctor.repository.DoctorBlockedSlotRepository;
-import com.hms.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.doctor.dto.request.DoctorBlockedSlotRequest;
+import com.hms.modules.doctor.dto.response.DoctorBlockedSlotResponse;
+import com.hms.modules.doctor.entity.DoctorBlockedSlot;
+import com.hms.modules.doctor.mapper.DoctorBlockedSlotMapper;
+import com.hms.modules.doctor.repository.DoctorBlockedSlotRepository;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
 @Service
 public class DoctorBlockedSlotService {
 

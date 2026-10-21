@@ -1,4 +1,4 @@
-package com.hms.notification.repository;
+package com.hms.modules.notification.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.notification.entity.NotificationTemplate;
+import com.hms.modules.notification.entity.NotificationTemplate;
 public interface NotificationTemplateRepository extends JpaRepository<NotificationTemplate, UUID> {
 
     @Query("""

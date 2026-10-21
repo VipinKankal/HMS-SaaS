@@ -1,9 +1,9 @@
-package com.hms.auth.dto.response;
+package com.hms.modules.auth.dto.response;
 
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.user.entity.RefreshToken;
+import com.hms.modules.user.entity.RefreshToken;
 /**
  * A single active server-side session (backed by a refresh token) as shown to its owner.
  * Only advisory client metadata is exposed; the token hash is never returned (spec 39).

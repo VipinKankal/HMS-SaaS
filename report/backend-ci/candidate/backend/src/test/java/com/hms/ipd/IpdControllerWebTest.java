@@ -1,4 +1,4 @@
-package com.hms.ipd;
+package com.hms.modules.ipd;
 
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,19 +25,19 @@ import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.ipd.controller.AdmissionController;
-import com.hms.ipd.controller.BedController;
-import com.hms.ipd.controller.DischargeController;
-import com.hms.ipd.controller.WardController;
-import com.hms.ipd.dto.request.AdmissionRequest;
-import com.hms.ipd.dto.response.AdmissionResponse;
-import com.hms.ipd.dto.response.DischargeResponse;
-import com.hms.ipd.service.AdmissionDoctorService;
-import com.hms.ipd.service.AdmissionService;
-import com.hms.ipd.service.BedAssignmentService;
-import com.hms.ipd.service.BedService;
-import com.hms.ipd.service.DischargeService;
-import com.hms.ipd.service.WardService;
+import com.hms.modules.ipd.controller.AdmissionController;
+import com.hms.modules.ipd.controller.BedController;
+import com.hms.modules.ipd.controller.DischargeController;
+import com.hms.modules.ipd.controller.WardController;
+import com.hms.modules.ipd.dto.request.AdmissionRequest;
+import com.hms.modules.ipd.dto.response.AdmissionResponse;
+import com.hms.modules.ipd.dto.response.DischargeResponse;
+import com.hms.modules.ipd.service.AdmissionDoctorService;
+import com.hms.modules.ipd.service.AdmissionService;
+import com.hms.modules.ipd.service.BedAssignmentService;
+import com.hms.modules.ipd.service.BedService;
+import com.hms.modules.ipd.service.DischargeService;
+import com.hms.modules.ipd.service.WardService;
 @ExtendWith(MockitoExtension.class)
 class IpdControllerWebTest {
 

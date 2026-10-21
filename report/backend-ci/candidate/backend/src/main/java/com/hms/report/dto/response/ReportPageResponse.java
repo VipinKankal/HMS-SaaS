@@ -1,4 +1,4 @@
-package com.hms.report.dto.response;
+package com.hms.modules.report.dto.response;
 
 import java.util.List;
 import java.util.Map;

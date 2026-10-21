@@ -1,4 +1,4 @@
-package com.hms.branch.controller;
+package com.hms.modules.branch.controller;
 
 
 import jakarta.validation.Valid;
@@ -13,9 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-import com.hms.branch.dto.request.BranchSettingRequest;
-import com.hms.branch.dto.response.BranchSettingResponse;
-import com.hms.branch.service.BranchSettingService;
+import com.hms.modules.branch.dto.request.BranchSettingRequest;
+import com.hms.modules.branch.dto.response.BranchSettingResponse;
+import com.hms.modules.branch.service.BranchSettingService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Branches")

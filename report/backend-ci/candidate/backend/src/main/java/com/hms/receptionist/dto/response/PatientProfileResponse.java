@@ -1,4 +1,4 @@
-package com.hms.receptionist.dto.response;
+package com.hms.modules.receptionist.dto.response;
 
 import java.util.List;
 import java.util.UUID;

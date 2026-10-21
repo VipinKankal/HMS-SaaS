@@ -1,4 +1,4 @@
-package com.hms.breakglass.dto.request;
+package com.hms.modules.breakglass.dto.request;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;

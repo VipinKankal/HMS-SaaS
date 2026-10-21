@@ -1,4 +1,4 @@
-package com.hms.subscription;
+package com.hms.modules.subscription;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,19 +24,19 @@ import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.subscription.dto.request.SubscriptionRequest;
-import com.hms.subscription.dto.response.SubscriptionResponse;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.PlanRepository;
-import com.hms.subscription.repository.SubscriptionRepository;
-import com.hms.subscription.service.SubscriptionService;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.subscription.dto.request.SubscriptionRequest;
+import com.hms.modules.subscription.dto.response.SubscriptionResponse;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
+import com.hms.modules.subscription.service.SubscriptionService;
 @ExtendWith(MockitoExtension.class)
 class SubscriptionServiceTest {
-    @Mock private com.hms.common.security.PlatformAccessService access;
-    @Mock private com.hms.audit.service.AuditService audit;
+    @Mock private com.hms.security.PlatformAccessService access;
+    @Mock private com.hms.modules.audit.service.AuditService audit;
 
     @Mock
     private SubscriptionRepository repository;

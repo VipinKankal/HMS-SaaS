@@ -1,4 +1,4 @@
-package com.hms.user;
+package com.hms.modules.user;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,19 +25,19 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.LoginAuditService;
-import com.hms.auth.dto.request.ResetPasswordRequest;
+import com.hms.modules.audit.service.LoginAuditService;
+import com.hms.modules.auth.dto.request.ResetPasswordRequest;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.UnauthorizedException;
-import com.hms.notification.event.NotificationEvent;
-import com.hms.notification.event.NotificationEventPublisher;
-import com.hms.user.entity.PasswordResetToken;
-import com.hms.user.entity.User;
-import com.hms.user.repository.PasswordResetTokenRepository;
-import com.hms.user.repository.UserRepository;
-import com.hms.user.service.PasswordResetService;
-import com.hms.user.service.RefreshTokenService;
-import com.hms.user.service.UserService;
+import com.hms.modules.notification.event.NotificationEvent;
+import com.hms.modules.notification.event.NotificationEventPublisher;
+import com.hms.modules.user.entity.PasswordResetToken;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.PasswordResetTokenRepository;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.service.PasswordResetService;
+import com.hms.modules.user.service.RefreshTokenService;
+import com.hms.modules.user.service.UserService;
 @ExtendWith(MockitoExtension.class)
 class PasswordResetServiceTest {
 

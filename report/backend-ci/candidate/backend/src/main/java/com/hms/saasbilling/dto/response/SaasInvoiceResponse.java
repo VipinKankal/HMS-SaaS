@@ -1,11 +1,11 @@
-package com.hms.saasbilling.dto.response;
+package com.hms.modules.saasbilling.dto.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.saasbilling.SaasDiscountResponse;
+import com.hms.modules.saasbilling.SaasDiscountResponse;
 public record SaasInvoiceResponse(
         UUID id,
         UUID companyId,

@@ -1,4 +1,4 @@
-package com.hms.opd.queue;
+package com.hms.modules.opd.queue;
 
 
 import org.springframework.data.domain.Page;
@@ -11,19 +11,19 @@ import java.util.List;
 import java.util.UUID;
 
 import com.hms.common.response.PageResponse;
-import com.hms.opd.dto.response.OpdVisitResponse;
-import com.hms.opd.entity.OpdVisit;
-import com.hms.opd.mapper.OpdVisitMapper;
-import com.hms.opd.service.OpdVisitService;
+import com.hms.modules.opd.dto.response.OpdVisitResponse;
+import com.hms.modules.opd.entity.OpdVisit;
+import com.hms.modules.opd.mapper.OpdVisitMapper;
+import com.hms.modules.opd.service.OpdVisitService;
 @Service
 public class OpdQueueService {
 
     private final OpdQueueRepository repository;
     private final OpdVisitService opdVisitService;
-    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.security.AuthorizationService authorization;
 
     public OpdQueueService(OpdQueueRepository repository, OpdVisitService opdVisitService,
-                          com.hms.common.security.AuthorizationService authorization) {
+                          com.hms.security.AuthorizationService authorization) {
         this.repository = repository;
         this.opdVisitService = opdVisitService;
         this.authorization = authorization;

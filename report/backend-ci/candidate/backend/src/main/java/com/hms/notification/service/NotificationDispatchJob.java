@@ -1,4 +1,4 @@
-package com.hms.notification.service;
+package com.hms.modules.notification.service;
 
 
 import org.slf4j.Logger;

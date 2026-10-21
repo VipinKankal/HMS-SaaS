@@ -1,4 +1,4 @@
-package com.hms.laboratory.controller;
+package com.hms.modules.laboratory.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -19,10 +19,10 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.laboratory.dto.request.LabSampleRejectRequest;
-import com.hms.laboratory.dto.request.LabSampleRequest;
-import com.hms.laboratory.dto.response.LabSampleResponse;
-import com.hms.laboratory.service.LabSampleService;
+import com.hms.modules.laboratory.dto.request.LabSampleRejectRequest;
+import com.hms.modules.laboratory.dto.request.LabSampleRequest;
+import com.hms.modules.laboratory.dto.response.LabSampleResponse;
+import com.hms.modules.laboratory.service.LabSampleService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Laboratory")
 @RestController
 @RequestMapping({"/api/v1/lab-samples", "/api/v1/lab"})

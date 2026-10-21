@@ -1,4 +1,4 @@
-package com.hms.doctor.service;
+package com.hms.modules.doctor.service;
 
 
 import org.springframework.data.domain.Page;
@@ -14,12 +14,12 @@ import java.util.UUID;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.doctor.dto.request.DoctorFeeRequest;
-import com.hms.doctor.dto.response.DoctorFeeResponse;
-import com.hms.doctor.entity.DoctorFee;
-import com.hms.doctor.mapper.DoctorFeeMapper;
-import com.hms.doctor.repository.DoctorFeeRepository;
-import com.hms.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.doctor.dto.request.DoctorFeeRequest;
+import com.hms.modules.doctor.dto.response.DoctorFeeResponse;
+import com.hms.modules.doctor.entity.DoctorFee;
+import com.hms.modules.doctor.mapper.DoctorFeeMapper;
+import com.hms.modules.doctor.repository.DoctorFeeRepository;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
 @Service
 public class DoctorFeeService {
 
@@ -28,10 +28,10 @@ public class DoctorFeeService {
     private final DoctorFeeRepository repository;
     private final DoctorProfileRepository doctorRepository;
     private final DoctorAccessService access;
-    private final com.hms.appointment.repository.AppointmentTypeRepository appointmentTypeRepository;
+    private final com.hms.modules.appointment.repository.AppointmentTypeRepository appointmentTypeRepository;
 
     public DoctorFeeService(DoctorFeeRepository repository, DoctorProfileRepository doctorRepository, DoctorAccessService access,
-                            com.hms.appointment.repository.AppointmentTypeRepository appointmentTypeRepository) {
+                            com.hms.modules.appointment.repository.AppointmentTypeRepository appointmentTypeRepository) {
         this.repository = repository;
         this.doctorRepository = doctorRepository; this.access = access;
         this.appointmentTypeRepository = appointmentTypeRepository;

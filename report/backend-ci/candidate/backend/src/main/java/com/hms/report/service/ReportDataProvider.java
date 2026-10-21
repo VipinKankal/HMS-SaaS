@@ -1,4 +1,4 @@
-package com.hms.report.service;
+package com.hms.modules.report.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

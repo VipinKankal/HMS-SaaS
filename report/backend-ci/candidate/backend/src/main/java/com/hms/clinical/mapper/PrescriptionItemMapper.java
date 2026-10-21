@@ -1,8 +1,8 @@
-package com.hms.clinical.mapper;
+package com.hms.modules.clinical.mapper;
 
-import com.hms.clinical.dto.request.PrescriptionItemRequest;
-import com.hms.clinical.dto.response.PrescriptionItemResponse;
-import com.hms.clinical.entity.PrescriptionItem;
+import com.hms.modules.clinical.dto.request.PrescriptionItemRequest;
+import com.hms.modules.clinical.dto.response.PrescriptionItemResponse;
+import com.hms.modules.clinical.entity.PrescriptionItem;
 public final class PrescriptionItemMapper {
 
     private PrescriptionItemMapper() { }

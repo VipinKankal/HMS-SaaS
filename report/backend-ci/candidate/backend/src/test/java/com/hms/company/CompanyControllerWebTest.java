@@ -1,4 +1,4 @@
-package com.hms.company;
+package com.hms.modules.company;
 
 
 import org.junit.jupiter.api.BeforeEach;
@@ -26,11 +26,11 @@ import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.company.controller.CompanyController;
-import com.hms.company.dto.request.CompanyRequest;
-import com.hms.company.dto.request.CompanyStatusRequest;
-import com.hms.company.dto.response.CompanyResponse;
-import com.hms.company.service.CompanyService;
+import com.hms.modules.company.controller.CompanyController;
+import com.hms.modules.company.dto.request.CompanyRequest;
+import com.hms.modules.company.dto.request.CompanyStatusRequest;
+import com.hms.modules.company.dto.response.CompanyResponse;
+import com.hms.modules.company.service.CompanyService;
 @ExtendWith(MockitoExtension.class)
 class CompanyControllerWebTest {
 

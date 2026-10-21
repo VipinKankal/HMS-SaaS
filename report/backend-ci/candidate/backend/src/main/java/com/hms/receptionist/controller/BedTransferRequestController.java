@@ -1,11 +1,11 @@
-package com.hms.receptionist.controller;
+package com.hms.modules.receptionist.controller;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.receptionist.dto.request.BedTransferRequestCreate;
-import com.hms.receptionist.dto.response.BedTransferResponse;
-import com.hms.receptionist.service.BedTransferRequestService;
+import com.hms.modules.receptionist.dto.request.BedTransferRequestCreate;
+import com.hms.modules.receptionist.dto.response.BedTransferResponse;
+import com.hms.modules.receptionist.service.BedTransferRequestService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

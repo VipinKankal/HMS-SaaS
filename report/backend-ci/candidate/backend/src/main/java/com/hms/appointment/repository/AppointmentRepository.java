@@ -1,4 +1,4 @@
-package com.hms.appointment.repository;
+package com.hms.modules.appointment.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.appointment.entity.Appointment;
+import com.hms.modules.appointment.entity.Appointment;
 public interface AppointmentRepository extends JpaRepository<Appointment, UUID>, JpaSpecificationExecutor<Appointment> {
 
     @Query("select a from Appointment a where a.organizationId = :org and a.branchId = :branch and (:doctor is null or a.doctorId = :doctor) and (:patient is null or a.patientId = :patient) and (cast(:status as string) is null or a.status = :status) and (:start is null or a.scheduledStartAt >= :start) and (:end is null or a.scheduledStartAt < :end)")

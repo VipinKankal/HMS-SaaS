@@ -1,4 +1,4 @@
-package com.hms.metering.entity;
+package com.hms.modules.metering.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

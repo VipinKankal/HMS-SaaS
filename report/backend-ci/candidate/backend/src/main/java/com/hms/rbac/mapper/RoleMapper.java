@@ -1,8 +1,8 @@
-package com.hms.rbac.mapper;
+package com.hms.security.rbac.mapper;
 
-import com.hms.rbac.dto.request.RoleRequest;
-import com.hms.rbac.dto.response.RoleResponse;
-import com.hms.rbac.entity.Role;
+import com.hms.security.rbac.dto.request.RoleRequest;
+import com.hms.security.rbac.dto.response.RoleResponse;
+import com.hms.security.rbac.entity.Role;
 public final class RoleMapper {
 
     private RoleMapper() { }

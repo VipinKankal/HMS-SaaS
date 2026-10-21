@@ -1,2 +1,2 @@
 /** Document module placeholder. */
-package com.hms.document;
+package com.hms.modules.document;

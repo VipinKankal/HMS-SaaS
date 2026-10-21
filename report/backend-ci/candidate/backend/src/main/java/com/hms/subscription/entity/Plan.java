@@ -1,4 +1,4 @@
-package com.hms.subscription.entity;
+package com.hms.modules.subscription.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,7 +14,7 @@ import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 
 import com.hms.common.persistence.ApplicationAssignedUuidAuditEntity;
-import com.hms.company.entity.Company;
+import com.hms.modules.company.entity.Company;
 @Entity
 @Table(name = "plans", uniqueConstraints = @UniqueConstraint(
         name = "uq_plans_company_code", columnNames = {"company_id", "code"}))

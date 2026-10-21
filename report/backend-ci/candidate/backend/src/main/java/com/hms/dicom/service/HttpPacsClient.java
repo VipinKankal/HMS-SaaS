@@ -1,4 +1,4 @@
-package com.hms.dicom.service;
+package com.hms.modules.dicom.service;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.RestClient;
@@ -9,14 +9,14 @@ import java.util.List;
 
 import com.hms.common.exception.ExternalServiceException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.dicom.config.PacsProperties;
-import com.hms.dicom.dto.response.PacsHealth;
-import com.hms.dicom.dto.response.PacsInstanceMetadata;
-import com.hms.dicom.dto.response.PacsSeriesMetadata;
-import com.hms.dicom.dto.response.PacsStudyMetadata;
-import com.hms.dicom.dto.response.PacsStudyReference;
-import com.hms.dicom.entity.PacsStudyRegistration;
-import com.hms.dicom.PacsClient;
+import com.hms.modules.dicom.config.PacsProperties;
+import com.hms.modules.dicom.dto.response.PacsHealth;
+import com.hms.modules.dicom.dto.response.PacsInstanceMetadata;
+import com.hms.modules.dicom.dto.response.PacsSeriesMetadata;
+import com.hms.modules.dicom.dto.response.PacsStudyMetadata;
+import com.hms.modules.dicom.dto.response.PacsStudyReference;
+import com.hms.modules.dicom.entity.PacsStudyRegistration;
+import com.hms.modules.dicom.PacsClient;
 /**
  * HTTP adapter for the configured PACS bridge. Every path is configurable, so the same adapter
  * targets a documented JSON contract, Orthanc or dcm4chee.

@@ -1,4 +1,4 @@
-package com.hms.appointment;
+package com.hms.modules.appointment;
 
 
 
@@ -19,9 +19,9 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
-import com.hms.appointment.dto.request.AppointmentRequest;
-import com.hms.appointment.service.AppointmentService;
-import com.hms.common.security.AuthenticatedUser;
+import com.hms.modules.appointment.dto.request.AppointmentRequest;
+import com.hms.modules.appointment.service.AppointmentService;
+import com.hms.security.AuthenticatedUser;
 import com.hms.testing.PostgresTestDatabase;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")

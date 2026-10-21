@@ -1,4 +1,4 @@
-package com.hms.rbac.service;
+package com.hms.security.rbac.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,16 +12,16 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.rbac.entity.Permission;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.entity.RolePermission;
-import com.hms.rbac.entity.UserRole;
-import com.hms.rbac.repository.PermissionRepository;
-import com.hms.rbac.repository.RolePermissionRepository;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.user.entity.UserBranch;
-import com.hms.user.repository.UserBranchRepository;
+import com.hms.security.rbac.entity.Permission;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.entity.RolePermission;
+import com.hms.security.rbac.entity.UserRole;
+import com.hms.security.rbac.repository.PermissionRepository;
+import com.hms.security.rbac.repository.RolePermissionRepository;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.modules.user.entity.UserBranch;
+import com.hms.modules.user.repository.UserBranchRepository;
 
 /**
  * Provisions the organization-scoped roles used by hospital staff onboarding (FLOW-02).

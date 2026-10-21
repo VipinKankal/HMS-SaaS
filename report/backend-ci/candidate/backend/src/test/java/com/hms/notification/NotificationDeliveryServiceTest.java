@@ -1,6 +1,6 @@
-package com.hms.notification;
+package com.hms.modules.notification;
 
-import com.hms.notification.service.NotificationDeliveryService.DeliveryOutcome;
+import com.hms.modules.notification.service.NotificationDeliveryService.DeliveryOutcome;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,11 +19,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.notification.entity.Notification;
-import com.hms.notification.provider.NotificationProvider;
-import com.hms.notification.provider.NotificationProviderRegistry;
-import com.hms.notification.service.NotificationDeliveryService;
-import com.hms.notification.service.NotificationDeliveryStore;
+import com.hms.modules.notification.entity.Notification;
+import com.hms.modules.notification.provider.NotificationProvider;
+import com.hms.modules.notification.provider.NotificationProviderRegistry;
+import com.hms.modules.notification.service.NotificationDeliveryService;
+import com.hms.modules.notification.service.NotificationDeliveryStore;
 @ExtendWith(MockitoExtension.class)
 class NotificationDeliveryServiceTest {
 

@@ -1,8 +1,8 @@
-package com.hms.branch.mapper;
+package com.hms.modules.branch.mapper;
 
-import com.hms.branch.dto.request.BranchSettingRequest;
-import com.hms.branch.dto.response.BranchSettingResponse;
-import com.hms.branch.entity.BranchSetting;
+import com.hms.modules.branch.dto.request.BranchSettingRequest;
+import com.hms.modules.branch.dto.response.BranchSettingResponse;
+import com.hms.modules.branch.entity.BranchSetting;
 public final class BranchSettingMapper {
 
     private BranchSettingMapper() { }

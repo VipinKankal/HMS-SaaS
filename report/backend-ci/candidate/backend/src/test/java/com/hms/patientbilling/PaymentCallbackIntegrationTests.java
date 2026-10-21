@@ -1,4 +1,4 @@
-package com.hms.patientbilling;
+package com.hms.modules.patientbilling;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
@@ -14,12 +14,12 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
 import com.hms.common.exception.ConflictException;
-import com.hms.patientbilling.dto.request.PatientPaymentRequest;
-import com.hms.patientbilling.dto.request.PatientPaymentWebhookRequest;
-import com.hms.patientbilling.dto.request.PatientRefundRequest;
-import com.hms.patientbilling.dto.response.PatientPaymentResponse;
-import com.hms.patientbilling.service.PatientPaymentService;
-import com.hms.patientbilling.service.PatientRefundService;
+import com.hms.modules.patientbilling.dto.request.PatientPaymentRequest;
+import com.hms.modules.patientbilling.dto.request.PatientPaymentWebhookRequest;
+import com.hms.modules.patientbilling.dto.request.PatientRefundRequest;
+import com.hms.modules.patientbilling.dto.response.PatientPaymentResponse;
+import com.hms.modules.patientbilling.service.PatientPaymentService;
+import com.hms.modules.patientbilling.service.PatientRefundService;
 import com.hms.testing.PostgresTestDatabase;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
@@ -136,7 +136,7 @@ class PaymentCallbackIntegrationTests {
 
     private void authenticate(UUID organization, UUID branch) {
         org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
-                new com.hms.common.security.HmsAuthenticationToken(new com.hms.common.security.AuthenticatedUser(
+                new com.hms.security.HmsAuthenticationToken(new com.hms.security.AuthenticatedUser(
                         staffId, UUID.randomUUID(), organization, branch, java.util.Set.of("BILLING_STAFF"),
                         java.util.Set.of("PATIENT_REFUND_APPROVE", "PATIENT_REFUND_PROCESS", "PATIENT_REFUND_REQUEST", "PATIENT_REFUND_VIEW", "PATIENT_PAYMENT_CREATE"), 0), java.util.List.of(), null));
     }

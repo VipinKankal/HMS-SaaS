@@ -1,4 +1,4 @@
-package com.hms.report.repository;
+package com.hms.modules.report.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.hms.report.entity.ReportExport;
+import com.hms.modules.report.entity.ReportExport;
 public interface ReportExportRepository extends JpaRepository<ReportExport, UUID> {
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

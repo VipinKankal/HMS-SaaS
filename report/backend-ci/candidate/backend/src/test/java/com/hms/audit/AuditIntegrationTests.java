@@ -1,4 +1,4 @@
-package com.hms.audit;
+package com.hms.modules.audit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -17,10 +17,10 @@ import java.util.Set;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 
-import com.hms.audit.service.AuditQueryService;
-import com.hms.audit.service.AuditService;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.HmsAuthenticationToken;
+import com.hms.modules.audit.service.AuditQueryService;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.HmsAuthenticationToken;
 import com.hms.testing.PostgresTestDatabase;
 @SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")

@@ -1,4 +1,4 @@
-package com.hms.common.config;
+package com.hms.config;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;

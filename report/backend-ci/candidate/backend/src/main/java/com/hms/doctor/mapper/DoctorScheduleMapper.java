@@ -1,8 +1,8 @@
-package com.hms.doctor.mapper;
+package com.hms.modules.doctor.mapper;
 
-import com.hms.doctor.dto.request.DoctorScheduleRequest;
-import com.hms.doctor.dto.response.DoctorScheduleResponse;
-import com.hms.doctor.entity.DoctorSchedule;
+import com.hms.modules.doctor.dto.request.DoctorScheduleRequest;
+import com.hms.modules.doctor.dto.response.DoctorScheduleResponse;
+import com.hms.modules.doctor.entity.DoctorSchedule;
 public final class DoctorScheduleMapper {
 
     private DoctorScheduleMapper() {

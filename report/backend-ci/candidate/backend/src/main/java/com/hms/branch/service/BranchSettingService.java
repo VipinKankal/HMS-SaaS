@@ -1,4 +1,4 @@
-package com.hms.branch.service;
+package com.hms.modules.branch.service;
 
 
 import org.springframework.stereotype.Service;
@@ -7,12 +7,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.branch.dto.request.BranchSettingRequest;
-import com.hms.branch.dto.response.BranchSettingResponse;
-import com.hms.branch.entity.BranchSetting;
-import com.hms.branch.mapper.BranchSettingMapper;
-import com.hms.branch.repository.BranchRepository;
-import com.hms.branch.repository.BranchSettingRepository;
+import com.hms.modules.branch.dto.request.BranchSettingRequest;
+import com.hms.modules.branch.dto.response.BranchSettingResponse;
+import com.hms.modules.branch.entity.BranchSetting;
+import com.hms.modules.branch.mapper.BranchSettingMapper;
+import com.hms.modules.branch.repository.BranchRepository;
+import com.hms.modules.branch.repository.BranchSettingRepository;
 import com.hms.common.exception.ResourceNotFoundException;
 @Service
 public class BranchSettingService {
@@ -22,10 +22,10 @@ public class BranchSettingService {
 
     private final BranchSettingRepository repository;
     private final BranchRepository branchRepository;
-    private final com.hms.common.security.TenantAdministrationAccessService access;
+    private final com.hms.security.TenantAdministrationAccessService access;
 
     public BranchSettingService(BranchSettingRepository repository, BranchRepository branchRepository,
-                                com.hms.common.security.TenantAdministrationAccessService access) {
+                                com.hms.security.TenantAdministrationAccessService access) {
         this.repository = repository;
         this.branchRepository = branchRepository;
         this.access=access;

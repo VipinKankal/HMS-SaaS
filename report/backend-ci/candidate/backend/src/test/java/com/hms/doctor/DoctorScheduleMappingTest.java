@@ -1,4 +1,4 @@
-package com.hms.doctor;
+package com.hms.modules.doctor;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Table;
@@ -9,10 +9,10 @@ import java.time.LocalTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.hms.doctor.entity.DoctorProfile;
-import com.hms.doctor.entity.DoctorSchedule;
-import com.hms.master.entity.GenderMaster;
-import com.hms.organization.entity.HospitalSetting;
+import com.hms.modules.doctor.entity.DoctorProfile;
+import com.hms.modules.doctor.entity.DoctorSchedule;
+import com.hms.modules.master.entity.GenderMaster;
+import com.hms.modules.organization.entity.HospitalSetting;
 class DoctorScheduleMappingTest {
 
     @Test

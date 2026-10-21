@@ -1,4 +1,4 @@
-package com.hms.clinical.controller;
+package com.hms.modules.clinical.controller;
 
 
 import jakarta.validation.Valid;
@@ -16,9 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-import com.hms.clinical.dto.request.DiagnosisMasterRequest;
-import com.hms.clinical.dto.response.DiagnosisMasterResponse;
-import com.hms.clinical.service.DiagnosisMasterService;
+import com.hms.modules.clinical.dto.request.DiagnosisMasterRequest;
+import com.hms.modules.clinical.dto.response.DiagnosisMasterResponse;
+import com.hms.modules.clinical.service.DiagnosisMasterService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;

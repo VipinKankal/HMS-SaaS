@@ -1,4 +1,4 @@
-package com.hms.staff.service;
+package com.hms.modules.staff.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -20,31 +20,31 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.notification.event.NotificationEvent;
-import com.hms.notification.event.NotificationEventPublisher;
-import com.hms.organization.entity.Organization;
-import com.hms.organization.repository.OrganizationRepository;
-import com.hms.rbac.service.TenantRoleProvisioner;
-import com.hms.staff.dto.request.StaffInvitationAcceptRequest;
-import com.hms.staff.dto.response.StaffInvitationAcceptResponse;
-import com.hms.staff.dto.response.StaffInvitationResponse;
-import com.hms.staff.dto.response.StaffInvitationValidateResponse;
-import com.hms.staff.entity.StaffInvitation;
-import com.hms.staff.mapper.StaffInvitationMapper;
-import com.hms.staff.repository.StaffInvitationRepository;
-import com.hms.staff.repository.StaffOnboardingChecklistRepository;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserRepository;
-import com.hms.user.service.UserService;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.notification.event.NotificationEvent;
+import com.hms.modules.notification.event.NotificationEventPublisher;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.security.rbac.service.TenantRoleProvisioner;
+import com.hms.modules.staff.dto.request.StaffInvitationAcceptRequest;
+import com.hms.modules.staff.dto.response.StaffInvitationAcceptResponse;
+import com.hms.modules.staff.dto.response.StaffInvitationResponse;
+import com.hms.modules.staff.dto.response.StaffInvitationValidateResponse;
+import com.hms.modules.staff.entity.StaffInvitation;
+import com.hms.modules.staff.mapper.StaffInvitationMapper;
+import com.hms.modules.staff.repository.StaffInvitationRepository;
+import com.hms.modules.staff.repository.StaffOnboardingChecklistRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.service.UserService;
 
 /**
  * Branch-scoped staff invitation lifecycle (create, list, resend, revoke, validate, accept).

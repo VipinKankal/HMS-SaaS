@@ -1,4 +1,4 @@
-package com.hms.owner;
+package com.hms.modules.owner;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,25 +21,25 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.hms.appointment.repository.AppointmentRepository;
-import com.hms.branch.entity.Branch;
-import com.hms.branch.repository.BranchRepository;
+import com.hms.modules.appointment.repository.AppointmentRepository;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
-import com.hms.common.security.AuthorizationService;
-import com.hms.doctor.entity.DoctorProfile;
-import com.hms.doctor.repository.DoctorProfileRepository;
-import com.hms.ipd.entity.Admission;
-import com.hms.ipd.repository.AdmissionRepository;
-import com.hms.ipd.repository.BedRepository;
-import com.hms.opd.entity.OpdVisit;
-import com.hms.opd.repository.OpdVisitRepository;
-import com.hms.owner.dto.response.OwnerDoctorMonitoringResponse;
-import com.hms.owner.dto.response.OwnerMonitoringResponse;
-import com.hms.owner.service.OwnerMonitoringService;
-import com.hms.patient.entity.Patient;
-import com.hms.patient.repository.PatientRepository;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.doctor.entity.DoctorProfile;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.ipd.entity.Admission;
+import com.hms.modules.ipd.repository.AdmissionRepository;
+import com.hms.modules.ipd.repository.BedRepository;
+import com.hms.modules.opd.entity.OpdVisit;
+import com.hms.modules.opd.repository.OpdVisitRepository;
+import com.hms.roles.hospitalowner.OwnerDoctorMonitoringResponse;
+import com.hms.roles.hospitalowner.OwnerMonitoringResponse;
+import com.hms.roles.hospitalowner.OwnerMonitoringService;
+import com.hms.modules.patient.entity.Patient;
+import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class OwnerMonitoringServiceTest {
@@ -147,8 +147,8 @@ class OwnerMonitoringServiceTest {
     void opdIpdRejectsBranchOwnedByAnotherOrganization() {
         UUID branchId = UUID.randomUUID();
         Branch branch = mock(Branch.class);
-        com.hms.organization.entity.Organization otherOrg =
-                mock(com.hms.organization.entity.Organization.class);
+        com.hms.modules.organization.entity.Organization otherOrg =
+                mock(com.hms.modules.organization.entity.Organization.class);
         when(branchRepository.findById(branchId)).thenReturn(Optional.of(branch));
         when(branch.getOrganization()).thenReturn(otherOrg);
         when(otherOrg.getId()).thenReturn(UUID.randomUUID());
@@ -161,8 +161,8 @@ class OwnerMonitoringServiceTest {
     void doctorsAggregatesOperationalCounters() {
         UUID branchId = UUID.randomUUID();
         Branch branch = mock(Branch.class);
-        com.hms.organization.entity.Organization organization =
-                mock(com.hms.organization.entity.Organization.class);
+        com.hms.modules.organization.entity.Organization organization =
+                mock(com.hms.modules.organization.entity.Organization.class);
         when(organization.getId()).thenReturn(organizationId);
         when(branchRepository.findById(branchId)).thenReturn(Optional.of(branch));
         when(branch.getOrganization()).thenReturn(organization);

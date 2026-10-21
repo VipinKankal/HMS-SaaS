@@ -1,4 +1,4 @@
-package com.hms.rbac.controller;
+package com.hms.security.rbac.controller;
 
 
 import org.springframework.http.ResponseEntity;
@@ -13,10 +13,10 @@ import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
+import com.hms.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.rbac.PermissionResponse;
-import com.hms.rbac.service.PermissionService;
+import com.hms.security.rbac.PermissionResponse;
+import com.hms.security.rbac.service.PermissionService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Roles & Permissions")
 @RestController
 @RequestMapping("/api/v1/permissions")

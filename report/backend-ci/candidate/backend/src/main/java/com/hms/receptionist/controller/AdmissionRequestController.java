@@ -1,12 +1,12 @@
-package com.hms.receptionist.controller;
+package com.hms.modules.receptionist.controller;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.receptionist.dto.request.AdmissionRequestCreateRequest;
-import com.hms.receptionist.dto.request.AdmissionRequestUpdateRequest;
-import com.hms.receptionist.dto.response.AdmissionRequestResponse;
-import com.hms.receptionist.service.AdmissionRequestService;
+import com.hms.modules.receptionist.dto.request.AdmissionRequestCreateRequest;
+import com.hms.modules.receptionist.dto.request.AdmissionRequestUpdateRequest;
+import com.hms.modules.receptionist.dto.response.AdmissionRequestResponse;
+import com.hms.modules.receptionist.service.AdmissionRequestService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -97,7 +97,7 @@ public class AdmissionRequestController {
     @io.swagger.v3.oas.annotations.Operation(summary = "admission Slip Admission Request", description = "admission Slip Admission Request. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}/admission-slip")
-    public ResponseEntity<ApiResponse<com.hms.receptionist.dto.response.AdmissionSlipResponse>> admissionSlip(@PathVariable UUID id,
+    public ResponseEntity<ApiResponse<com.hms.modules.receptionist.dto.response.AdmissionSlipResponse>> admissionSlip(@PathVariable UUID id,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.admissionSlip(id), "Admission slip retrieved", requestId));
     }

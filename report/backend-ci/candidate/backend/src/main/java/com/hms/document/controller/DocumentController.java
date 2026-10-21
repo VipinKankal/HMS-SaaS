@@ -1,4 +1,4 @@
-package com.hms.document.controller;
+package com.hms.modules.document.controller;
 
 
 
@@ -22,12 +22,12 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.document.dto.request.DocumentCreateRequest;
-import com.hms.document.dto.request.DocumentVersionRequest;
-import com.hms.document.dto.response.DocumentDownloadResponse;
-import com.hms.document.dto.response.DocumentResponse;
-import com.hms.document.dto.response.DocumentVersionResponse;
-import com.hms.document.service.DocumentService;
+import com.hms.modules.document.dto.request.DocumentCreateRequest;
+import com.hms.modules.document.dto.request.DocumentVersionRequest;
+import com.hms.modules.document.dto.response.DocumentDownloadResponse;
+import com.hms.modules.document.dto.response.DocumentResponse;
+import com.hms.modules.document.dto.response.DocumentVersionResponse;
+import com.hms.modules.document.service.DocumentService;
 /**
  * Document management endpoints (§40, §58). Every operation is authenticated, tenant-scoped,
  * permission-guarded and audited by {@link DocumentService}. File access is only granted through

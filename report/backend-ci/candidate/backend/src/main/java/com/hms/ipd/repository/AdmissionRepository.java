@@ -1,4 +1,4 @@
-package com.hms.ipd.repository;
+package com.hms.modules.ipd.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,7 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 
-import com.hms.ipd.entity.Admission;
+import com.hms.modules.ipd.entity.Admission;
 public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
 
     @Query("""

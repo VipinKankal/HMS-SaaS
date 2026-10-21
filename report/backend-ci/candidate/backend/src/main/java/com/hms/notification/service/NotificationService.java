@@ -1,6 +1,6 @@
-package com.hms.notification.service;
+package com.hms.modules.notification.service;
 
-import com.hms.notification.service.NotificationDeliveryService.DeliveryOutcome;
+import com.hms.modules.notification.service.NotificationDeliveryService.DeliveryOutcome;
 
 import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
@@ -11,26 +11,26 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.notification.dto.request.NotificationRequest;
-import com.hms.notification.dto.request.NotificationTemplateRequest;
-import com.hms.notification.dto.response.NotificationLogResponse;
-import com.hms.notification.dto.response.NotificationResponse;
-import com.hms.notification.dto.response.NotificationTemplateResponse;
-import com.hms.notification.entity.Notification;
-import com.hms.notification.entity.NotificationLog;
-import com.hms.notification.entity.NotificationTemplate;
-import com.hms.notification.event.NotificationEvent;
-import com.hms.notification.mapper.NotificationMapper;
-import com.hms.notification.repository.NotificationLogRepository;
-import com.hms.notification.repository.NotificationRepository;
-import com.hms.notification.repository.NotificationTemplateRepository;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.notification.dto.request.NotificationRequest;
+import com.hms.modules.notification.dto.request.NotificationTemplateRequest;
+import com.hms.modules.notification.dto.response.NotificationLogResponse;
+import com.hms.modules.notification.dto.response.NotificationResponse;
+import com.hms.modules.notification.dto.response.NotificationTemplateResponse;
+import com.hms.modules.notification.entity.Notification;
+import com.hms.modules.notification.entity.NotificationLog;
+import com.hms.modules.notification.entity.NotificationTemplate;
+import com.hms.modules.notification.event.NotificationEvent;
+import com.hms.modules.notification.mapper.NotificationMapper;
+import com.hms.modules.notification.repository.NotificationLogRepository;
+import com.hms.modules.notification.repository.NotificationRepository;
+import com.hms.modules.notification.repository.NotificationTemplateRepository;
 /**
  * Authorized notification management plus system-triggered enqueue. Tenant scope is always derived
  * from the authenticated identity or the originating business event, never from client input

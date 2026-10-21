@@ -1,4 +1,4 @@
-package com.hms.auth.dto.response;
+package com.hms.modules.auth.dto.response;
 
 import java.util.UUID;
 

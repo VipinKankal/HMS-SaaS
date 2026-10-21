@@ -1,4 +1,4 @@
-package com.hms.report.service;
+package com.hms.modules.report.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
@@ -10,13 +10,13 @@ import java.util.UUID;
 
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.common.security.AuthorizationService;
-import com.hms.report.dto.response.ReportDefinitionResponse;
-import com.hms.report.dto.response.ReportPageResponse;
-import com.hms.report.entity.ReportDefinition;
-import com.hms.report.mapper.ReportMapper;
-import com.hms.report.ReportRegistry;
-import com.hms.report.security.ReportPermissions;
+import com.hms.security.AuthorizationService;
+import com.hms.modules.report.dto.response.ReportDefinitionResponse;
+import com.hms.modules.report.dto.response.ReportPageResponse;
+import com.hms.modules.report.entity.ReportDefinition;
+import com.hms.modules.report.mapper.ReportMapper;
+import com.hms.modules.report.ReportRegistry;
+import com.hms.modules.report.security.ReportPermissions;
 /**
  * Authorized, paginated report queries (§42). Every query is permission-guarded and scoped to the
  * caller's server-derived organization/branch; clients choose a report code and filters only.

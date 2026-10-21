@@ -1,4 +1,4 @@
-package com.hms.patientbilling.controller;
+package com.hms.modules.patientbilling.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -9,10 +9,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.patientbilling.dto.request.PatientPaymentWebhookRequest;
-import com.hms.patientbilling.dto.response.PatientPaymentResponse;
-import com.hms.patientbilling.security.PaymentWebhookSignatureVerifier;
-import com.hms.patientbilling.service.PatientPaymentService;
+import com.hms.modules.patientbilling.dto.request.PatientPaymentWebhookRequest;
+import com.hms.modules.patientbilling.dto.response.PatientPaymentResponse;
+import com.hms.modules.patientbilling.security.PaymentWebhookSignatureVerifier;
+import com.hms.modules.patientbilling.service.PatientPaymentService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/webhooks/payments")

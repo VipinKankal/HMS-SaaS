@@ -1,4 +1,4 @@
-package com.hms.company.service;
+package com.hms.modules.company.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,18 +10,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Objects;
 import java.util.UUID;
 
-import com.hms.audit.service.AuditService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
-import com.hms.company.dto.request.CompanyRequest;
-import com.hms.company.dto.request.CompanyStatusRequest;
-import com.hms.company.dto.response.CompanyResponse;
-import com.hms.company.entity.Company;
-import com.hms.company.mapper.CompanyMapper;
-import com.hms.company.repository.CompanyRepository;
+import com.hms.modules.company.dto.request.CompanyRequest;
+import com.hms.modules.company.dto.request.CompanyStatusRequest;
+import com.hms.modules.company.dto.response.CompanyResponse;
+import com.hms.modules.company.entity.Company;
+import com.hms.modules.company.mapper.CompanyMapper;
+import com.hms.modules.company.repository.CompanyRepository;
 @Service
 public class CompanyService {
 
@@ -33,12 +33,12 @@ public class CompanyService {
     private static final String AUDIT_ENTITY_TYPE = "Company";
 
     private final CompanyRepository repository;
-    private final com.hms.common.security.PlatformAccessService access;
-    private final com.hms.common.security.AuthorizationService authorization;
+    private final com.hms.security.PlatformAccessService access;
+    private final com.hms.security.AuthorizationService authorization;
     private final AuditService auditService;
 
-    public CompanyService(CompanyRepository repository, com.hms.common.security.PlatformAccessService access,
-                          com.hms.common.security.AuthorizationService authorization,
+    public CompanyService(CompanyRepository repository, com.hms.security.PlatformAccessService access,
+                          com.hms.security.AuthorizationService authorization,
                           AuditService auditService) {
         this.repository = repository;
         this.access=access;

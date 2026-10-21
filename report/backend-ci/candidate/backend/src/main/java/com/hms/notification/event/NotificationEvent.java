@@ -1,4 +1,4 @@
-package com.hms.notification.event;
+package com.hms.modules.notification.event;
 
 import java.time.Instant;
 import java.util.Map;

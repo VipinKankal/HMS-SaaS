@@ -1,6 +1,6 @@
-package com.hms.patientbilling;
+package com.hms.modules.patientbilling;
 
-import com.hms.patientbilling.entity.PatientBillItem;
+import com.hms.modules.patientbilling.entity.PatientBillItem;
 public final class PatientBillItemMapper {
 
     private PatientBillItemMapper() { }

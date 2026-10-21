@@ -1,4 +1,4 @@
-package com.hms.clinical.dto.response;
+package com.hms.modules.clinical.dto.response;
 
 import java.time.Instant;
 import java.util.List;

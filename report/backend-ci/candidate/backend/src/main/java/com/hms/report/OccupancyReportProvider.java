@@ -1,4 +1,4 @@
-package com.hms.report;
+package com.hms.modules.report;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,11 +8,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import com.hms.ipd.repository.BedRepository;
-import com.hms.ipd.repository.RoomRepository;
-import com.hms.ipd.repository.WardRepository;
-import com.hms.report.dto.request.ReportFilters;
-import com.hms.report.service.ReportDataProvider;
+import com.hms.modules.ipd.repository.BedRepository;
+import com.hms.modules.ipd.repository.RoomRepository;
+import com.hms.modules.ipd.repository.WardRepository;
+import com.hms.modules.report.dto.request.ReportFilters;
+import com.hms.modules.report.service.ReportDataProvider;
 /**
  * Organization/branch-scoped occupancy report. Aggregates bed/ward/room data.
  */

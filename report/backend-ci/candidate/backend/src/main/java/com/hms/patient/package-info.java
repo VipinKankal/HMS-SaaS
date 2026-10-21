@@ -1,2 +1,2 @@
 /** Patient module placeholder. */
-package com.hms.patient;
+package com.hms.modules.patient;

@@ -1,4 +1,4 @@
-package com.hms.dicom.dto.response;
+package com.hms.modules.dicom.dto.response;
 
 import java.time.Instant;
 import java.time.LocalDate;

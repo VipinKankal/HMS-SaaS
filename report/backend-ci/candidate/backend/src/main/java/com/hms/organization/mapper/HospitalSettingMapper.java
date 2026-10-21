@@ -1,8 +1,8 @@
-package com.hms.organization.mapper;
+package com.hms.modules.organization.mapper;
 
-import com.hms.organization.dto.request.HospitalSettingRequest;
-import com.hms.organization.dto.response.HospitalSettingResponse;
-import com.hms.organization.entity.HospitalSetting;
+import com.hms.modules.organization.dto.request.HospitalSettingRequest;
+import com.hms.modules.organization.dto.response.HospitalSettingResponse;
+import com.hms.modules.organization.entity.HospitalSetting;
 public final class HospitalSettingMapper {
 
     private HospitalSettingMapper() { }

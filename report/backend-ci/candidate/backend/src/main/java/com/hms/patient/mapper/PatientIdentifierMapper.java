@@ -1,8 +1,8 @@
-package com.hms.patient.mapper;
+package com.hms.modules.patient.mapper;
 
-import com.hms.patient.dto.request.PatientIdentifierRequest;
-import com.hms.patient.dto.response.PatientIdentifierResponse;
-import com.hms.patient.entity.PatientIdentifier;
+import com.hms.modules.patient.dto.request.PatientIdentifierRequest;
+import com.hms.modules.patient.dto.response.PatientIdentifierResponse;
+import com.hms.modules.patient.entity.PatientIdentifier;
 public final class PatientIdentifierMapper {
 
     private PatientIdentifierMapper() { }

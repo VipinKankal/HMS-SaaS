@@ -1,4 +1,4 @@
-package com.hms.rbac.entity;
+package com.hms.security.rbac.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

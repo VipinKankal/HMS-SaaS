@@ -1,8 +1,8 @@
-package com.hms.opd.mapper;
+package com.hms.modules.opd.mapper;
 
-import com.hms.opd.dto.request.VisitTypeRequest;
-import com.hms.opd.dto.response.VisitTypeResponse;
-import com.hms.opd.entity.VisitType;
+import com.hms.modules.opd.dto.request.VisitTypeRequest;
+import com.hms.modules.opd.dto.response.VisitTypeResponse;
+import com.hms.modules.opd.entity.VisitType;
 public final class VisitTypeMapper {
 
     private VisitTypeMapper() { }

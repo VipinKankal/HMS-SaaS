@@ -1,4 +1,4 @@
-package com.hms.opd.service;
+package com.hms.modules.opd.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -7,8 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.hms.opd.entity.NumberingSequence;
-import com.hms.opd.repository.NumberingSequenceRepository;
+import com.hms.modules.opd.entity.NumberingSequence;
+import com.hms.modules.opd.repository.NumberingSequenceRepository;
 /**
  * Central generator for human-readable business numbers (UHID, appointment number, OPD number,
  * invoice number, accession number, etc.) backed by the {@code numbering_sequences} table.

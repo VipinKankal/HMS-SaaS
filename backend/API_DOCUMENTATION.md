@@ -24,7 +24,7 @@ Configure the development database and signing keys as described in the project 
 
 ## Coverage and verification
 
-The inventory below contains 622 method/path operations, including every alias of multi-path mappings. Regenerate annotations/inventory with `node tools/document-api.cjs`. Runtime coverage is verified by `mvn -Dtest=OpenApiDocumentationTest test`, comparing the OpenAPI document to Spring MVC's registered handlers with mocked business dependencies and the real security configuration. This test also exports JSON/YAML to `docs/`.
+The inventory below contains 598 method/path operations, including every alias of multi-path mappings. Regenerate annotations/inventory with `node tools/document-api.cjs`. Runtime coverage is verified by `mvn -Dtest=OpenApiDocumentationTest test`, comparing the OpenAPI document to Spring MVC's registered handlers with mocked business dependencies and the real security configuration. This test also exports JSON/YAML to `docs/`.
 
 Reusable error schemas describe the shared exception/security envelope; listed error statuses are possible platform errors, not a guarantee every operation raises every status. Permission descriptions identify source-visible checks, including dependent access services; conditional checks, ownership, tenant boundaries and feature subscriptions remain enforced by services. Map-based responses intentionally retain flexible object schemas because their implementation has no fixed DTO contract. No authenticated business workflow is claimed as tested by the documentation suite. Full deployment startup and database-backed behavior require the configured PostgreSQL and external services.
 
@@ -48,6 +48,7 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Appointments | POST | `/api/v1/appointments/{id}/confirm` | Staff JWT | confirm Appointment. Subject to service authorization, tenant scope and subscription feature checks. |
 | Appointments | POST | `/api/v1/appointments/{id}/no-show` | Staff JWT | no Show Appointment. Subject to service authorization, tenant scope and subscription feature checks. |
 | Appointments | POST | `/api/v1/appointments/{id}/status` | Staff JWT | update Status Appointment. Service authorization checks include CANCELLED. Checks may depend on request data and tenant scope. |
+| Appointments | GET | `/api/v1/appointments/consultation-fee` | Staff JWT | consultation Fee Appointment. Service authorization checks include APPOINTMENT_CREATE. Checks may depend on request data and tenant scope. |
 
 ### Audit
 
@@ -215,6 +216,19 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Emergency Access | DELETE | `/api/v1/security/break-glass/{id}` | Staff JWT | revoke Break Glass. Service authorization checks include BREAK_GLASS_REQUEST. Checks may depend on request data and tenant scope. |
 | Emergency Access | GET | `/api/v1/security/break-glass/active` | Staff JWT | active Break Glass. Subject to service authorization, tenant scope and subscription feature checks. |
 
+### hospitalowner
+
+| Module | Method | Endpoint | Authentication | Description |
+|---|---|---|---|---|
+| hospitalowner | GET | `/api/v1/owner/alerts` | Staff JWT | alerts Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+| hospitalowner | GET | `/api/v1/owner/available-branch-plans` | Staff JWT | available Branch Plans Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+| hospitalowner | GET | `/api/v1/owner/dashboard` | Staff JWT | dashboard Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+| hospitalowner | GET | `/api/v1/owner/monitoring/doctors` | Staff JWT | doctors Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks. |
+| hospitalowner | GET | `/api/v1/owner/monitoring/opd-ipd` | Staff JWT | opd Ipd Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks. |
+| hospitalowner | GET | `/api/v1/owner/organization` | Staff JWT | organization Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+| hospitalowner | GET | `/api/v1/owner/reports` | Staff JWT | reports Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+| hospitalowner | GET | `/api/v1/owner/subscriptions` | Staff JWT | subscriptions Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
+
 ### Inpatient Care
 
 | Module | Method | Endpoint | Authentication | Description |
@@ -277,36 +291,16 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Laboratory | POST | `/api/v1/lab-reports/orders/{labOrderId}/report/generate` | Staff JWT | generate Lab Report. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | POST | `/api/v1/lab-reports/reports/{reportId}/amend` | Staff JWT | amend Report Lab Report. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | POST | `/api/v1/lab-reports/reports/{reportId}/finalize` | Staff JWT | finalize Report Lab Report. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab-results/{id}/amend` | Staff JWT | amend Lab Result. Service authorization checks include LAB_RESULT_AMEND. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab-results/{id}/amend` | Staff JWT | amend Lab Result. Service authorization checks include LAB_RESULT_AMEND. Checks may depend on request data and tenant scope. |
-| Laboratory | POST | `/api/v1/lab-results/{id}/finalize` | Staff JWT | finalize Lab Result. Service authorization checks include LAB_RESULT_FINALIZE. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab-results/{id}/finalize` | Staff JWT | finalize Lab Result. Service authorization checks include LAB_RESULT_FINALIZE. Checks may depend on request data and tenant scope. |
-| Laboratory | POST | `/api/v1/lab-results/{id}/verify` | Staff JWT | verify Lab Result. Service authorization checks include LAB_RESULT_VERIFY. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab-results/{id}/verify` | Staff JWT | verify Lab Result. Service authorization checks include LAB_RESULT_VERIFY. Checks may depend on request data and tenant scope. |
 | Laboratory | GET | `/api/v1/lab-results/order-item/{labOrderItemId}` | Staff JWT | get By Order Item Lab Result. Service authorization checks include LAB_RESULT_VIEW. Checks may depend on request data and tenant scope. |
 | Laboratory | POST | `/api/v1/lab-results/order-item/{labOrderItemId}/enter` | Staff JWT | enter Lab Result. Service authorization checks include LAB_RESULT_ENTER. Checks may depend on request data and tenant scope. |
 | Laboratory | POST | `/api/v1/lab-results/order-items/{labOrderItemId}/results` | Staff JWT | enter Lab Result. Service authorization checks include LAB_RESULT_ENTER. Checks may depend on request data and tenant scope. |
 | Laboratory | GET | `/api/v1/lab-results/order/{labOrderId}` | Staff JWT | list By Order Lab Result. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | GET | `/api/v1/lab-results/orders/{labOrderId}/results` | Staff JWT | list By Order Lab Result. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab-results/results/{id}/amend` | Staff JWT | amend Lab Result. Service authorization checks include LAB_RESULT_AMEND. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab-results/results/{id}/amend` | Staff JWT | amend Lab Result. Service authorization checks include LAB_RESULT_AMEND. Checks may depend on request data and tenant scope. |
-| Laboratory | POST | `/api/v1/lab-results/results/{id}/finalize` | Staff JWT | finalize Lab Result. Service authorization checks include LAB_RESULT_FINALIZE. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab-results/results/{id}/finalize` | Staff JWT | finalize Lab Result. Service authorization checks include LAB_RESULT_FINALIZE. Checks may depend on request data and tenant scope. |
-| Laboratory | POST | `/api/v1/lab-results/results/{id}/verify` | Staff JWT | verify Lab Result. Service authorization checks include LAB_RESULT_VERIFY. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab-results/results/{id}/verify` | Staff JWT | verify Lab Result. Service authorization checks include LAB_RESULT_VERIFY. Checks may depend on request data and tenant scope. |
 | Laboratory | PUT | `/api/v1/lab-results/results/{resultId}` | Staff JWT | update Lab Result. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab-samples/{id}/receive` | Staff JWT | receive Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | PUT | `/api/v1/lab-samples/{id}/receive` | Staff JWT | receive Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab-samples/{id}/reject` | Staff JWT | reject Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | PUT | `/api/v1/lab-samples/{id}/reject` | Staff JWT | reject Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | GET | `/api/v1/lab-samples/order/{labOrderId}` | Staff JWT | list By Order Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | POST | `/api/v1/lab-samples/order/{labOrderId}` | Staff JWT | collect Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | POST | `/api/v1/lab-samples/orders/{labOrderId}/samples` | Staff JWT | collect Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | GET | `/api/v1/lab-samples/samples` | Staff JWT | list Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab-samples/samples/{id}/receive` | Staff JWT | receive Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | PUT | `/api/v1/lab-samples/samples/{id}/receive` | Staff JWT | receive Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab-samples/samples/{id}/reject` | Staff JWT | reject Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | PUT | `/api/v1/lab-samples/samples/{id}/reject` | Staff JWT | reject Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | POST | `/api/v1/lab-samples/samples/{sampleId}/collect` | Staff JWT | mark Collected Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | GET | `/api/v1/lab-test-masters` | Staff JWT | list Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | POST | `/api/v1/lab-test-masters` | Staff JWT | create Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks. |
@@ -314,16 +308,6 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Laboratory | GET | `/api/v1/lab-test-masters/{id}` | Staff JWT | get Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | PUT | `/api/v1/lab-test-masters/{id}` | Staff JWT | update Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | PATCH | `/api/v1/lab-test-masters/{id}/status` | Staff JWT | update Status Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab/{id}/amend` | Staff JWT | amend Lab Result. Service authorization checks include LAB_RESULT_AMEND. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab/{id}/amend` | Staff JWT | amend Lab Result. Service authorization checks include LAB_RESULT_AMEND. Checks may depend on request data and tenant scope. |
-| Laboratory | POST | `/api/v1/lab/{id}/finalize` | Staff JWT | finalize Lab Result. Service authorization checks include LAB_RESULT_FINALIZE. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab/{id}/finalize` | Staff JWT | finalize Lab Result. Service authorization checks include LAB_RESULT_FINALIZE. Checks may depend on request data and tenant scope. |
-| Laboratory | POST | `/api/v1/lab/{id}/receive` | Staff JWT | receive Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | PUT | `/api/v1/lab/{id}/receive` | Staff JWT | receive Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab/{id}/reject` | Staff JWT | reject Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | PUT | `/api/v1/lab/{id}/reject` | Staff JWT | reject Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab/{id}/verify` | Staff JWT | verify Lab Result. Service authorization checks include LAB_RESULT_VERIFY. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab/{id}/verify` | Staff JWT | verify Lab Result. Service authorization checks include LAB_RESULT_VERIFY. Checks may depend on request data and tenant scope. |
 | Laboratory | GET | `/api/v1/lab/order-item/{labOrderItemId}` | Staff JWT | get By Order Item Lab Result. Service authorization checks include LAB_RESULT_VIEW. Checks may depend on request data and tenant scope. |
 | Laboratory | POST | `/api/v1/lab/order-item/{labOrderItemId}/enter` | Staff JWT | enter Lab Result. Service authorization checks include LAB_RESULT_ENTER. Checks may depend on request data and tenant scope. |
 | Laboratory | POST | `/api/v1/lab/order-items/{labOrderItemId}/results` | Staff JWT | enter Lab Result. Service authorization checks include LAB_RESULT_ENTER. Checks may depend on request data and tenant scope. |
@@ -343,18 +327,8 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Laboratory | POST | `/api/v1/lab/orders/{labOrderId}/samples` | Staff JWT | collect Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | POST | `/api/v1/lab/reports/{reportId}/amend` | Staff JWT | amend Report Lab Report. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | POST | `/api/v1/lab/reports/{reportId}/finalize` | Staff JWT | finalize Report Lab Report. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab/results/{id}/amend` | Staff JWT | amend Lab Result. Service authorization checks include LAB_RESULT_AMEND. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab/results/{id}/amend` | Staff JWT | amend Lab Result. Service authorization checks include LAB_RESULT_AMEND. Checks may depend on request data and tenant scope. |
-| Laboratory | POST | `/api/v1/lab/results/{id}/finalize` | Staff JWT | finalize Lab Result. Service authorization checks include LAB_RESULT_FINALIZE. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab/results/{id}/finalize` | Staff JWT | finalize Lab Result. Service authorization checks include LAB_RESULT_FINALIZE. Checks may depend on request data and tenant scope. |
-| Laboratory | POST | `/api/v1/lab/results/{id}/verify` | Staff JWT | verify Lab Result. Service authorization checks include LAB_RESULT_VERIFY. Checks may depend on request data and tenant scope. |
-| Laboratory | PUT | `/api/v1/lab/results/{id}/verify` | Staff JWT | verify Lab Result. Service authorization checks include LAB_RESULT_VERIFY. Checks may depend on request data and tenant scope. |
 | Laboratory | PUT | `/api/v1/lab/results/{resultId}` | Staff JWT | update Lab Result. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | GET | `/api/v1/lab/samples` | Staff JWT | list Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab/samples/{id}/receive` | Staff JWT | receive Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | PUT | `/api/v1/lab/samples/{id}/receive` | Staff JWT | receive Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | POST | `/api/v1/lab/samples/{id}/reject` | Staff JWT | reject Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
-| Laboratory | PUT | `/api/v1/lab/samples/{id}/reject` | Staff JWT | reject Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | POST | `/api/v1/lab/samples/{sampleId}/collect` | Staff JWT | mark Collected Lab Sample. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | GET | `/api/v1/lab/tests` | Staff JWT | list Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks. |
 | Laboratory | POST | `/api/v1/lab/tests` | Staff JWT | create Lab Test Master. Subject to service authorization, tenant scope and subscription feature checks. |
@@ -414,10 +388,18 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | onboarding | GET | `/api/v1/owner/onboarding` | Staff JWT | list Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
 | onboarding | POST | `/api/v1/owner/onboarding` | Staff JWT | create Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
 | onboarding | GET | `/api/v1/owner/onboarding/{id}` | Staff JWT | get Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
+| onboarding | POST | `/api/v1/owner/onboarding/{id}/activate` | Staff JWT | activate Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| onboarding | POST | `/api/v1/owner/onboarding/{id}/approve` | Staff JWT | approve Branch Onboarding. Subject to service authorization, tenant scope and subscription feature checks. |
 | onboarding | POST | `/api/v1/owner/onboarding/{id}/cancel` | Staff JWT | cancel Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
+| onboarding | POST | `/api/v1/owner/onboarding/{id}/complete-visit` | Staff JWT | complete Visit Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | onboarding | GET | `/api/v1/owner/onboarding/{id}/invitation` | Staff JWT | get Invitation Status Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
 | onboarding | POST | `/api/v1/owner/onboarding/{id}/invitation` | Staff JWT | send Invitation Branch Onboarding. Service authorization checks include HOSPITAL_OWNER, SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | onboarding | POST | `/api/v1/owner/onboarding/{id}/payment` | Staff JWT | initiate Payment Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
+| onboarding | POST | `/api/v1/owner/onboarding/{id}/reject` | Staff JWT | reject Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| onboarding | POST | `/api/v1/owner/onboarding/{id}/schedule-visit` | Staff JWT | schedule Visit Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| onboarding | GET | `/api/v1/owner/onboarding/management` | Staff JWT | management List Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| onboarding | GET | `/api/v1/owner/onboarding/management/{id}` | Staff JWT | management Get Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| onboarding | GET | `/api/v1/owner/onboarding/review-queue` | Staff JWT | review Queue Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 
 ### Organizations
 
@@ -459,24 +441,6 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Outpatient Care | POST | `/api/v1/visit-types` | Staff JWT | create Visit Type. Service authorization checks include VISIT_TYPE_MANAGE. Checks may depend on request data and tenant scope. |
 | Outpatient Care | GET | `/api/v1/visit-types/{id}` | Staff JWT | get Visit Type. Service authorization checks include OPD_VIEW. Checks may depend on request data and tenant scope. |
 | Outpatient Care | PUT | `/api/v1/visit-types/{id}` | Staff JWT | update Visit Type. Service authorization checks include VISIT_TYPE_MANAGE. Checks may depend on request data and tenant scope. |
-
-### owner
-
-| Module | Method | Endpoint | Authentication | Description |
-|---|---|---|---|---|
-| owner | GET | `/api/v1/owner/alerts` | Staff JWT | alerts Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | GET | `/api/v1/owner/dashboard` | Staff JWT | dashboard Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | GET | `/api/v1/owner/monitoring/doctors` | Staff JWT | doctors Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | GET | `/api/v1/owner/monitoring/opd-ipd` | Staff JWT | opd Ipd Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | GET | `/api/v1/owner/organization` | Staff JWT | organization Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | GET | `/api/v1/owner/pricing/catalog` | Staff JWT | catalog Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | GET | `/api/v1/owner/pricing/versions` | Staff JWT | versions Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | POST | `/api/v1/owner/pricing/versions` | Staff JWT | create Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | POST | `/api/v1/owner/pricing/versions/{versionId}/cancel` | Staff JWT | cancel Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | GET | `/api/v1/owner/pricing/versions/{versionId}/impact` | Staff JWT | impact Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | GET | `/api/v1/owner/reports` | Staff JWT | reports Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | GET | `/api/v1/owner/subscriptions` | Staff JWT | subscriptions Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks. |
-| owner | POST | `/api/v1/owner/subscriptions/{subscriptionId}/renew` | Staff JWT | renew Owner Subscription. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
 
 ### Patient Billing
 
@@ -551,11 +515,25 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Patients | POST | `/api/v1/patients/{patientId}/contacts` | Staff JWT | create Patient Contact. Subject to service authorization, tenant scope and subscription feature checks. |
 | Patients | DELETE | `/api/v1/patients/{patientId}/contacts/{contactId}` | Staff JWT | delete Patient Contact. Subject to service authorization, tenant scope and subscription feature checks. |
 | Patients | PUT | `/api/v1/patients/{patientId}/contacts/{contactId}` | Staff JWT | update Patient Contact. Subject to service authorization, tenant scope and subscription feature checks. |
+| Patients | GET | `/api/v1/patients/{patientId}/family-relationships` | Staff JWT | list Patient Family Relationship. Subject to service authorization, tenant scope and subscription feature checks. |
+| Patients | POST | `/api/v1/patients/{patientId}/family-relationships` | Staff JWT | create Patient Family Relationship. Subject to service authorization, tenant scope and subscription feature checks. |
+| Patients | DELETE | `/api/v1/patients/{patientId}/family-relationships/{relationshipId}` | Staff JWT | remove Patient Family Relationship. Subject to service authorization, tenant scope and subscription feature checks. |
 | Patients | GET | `/api/v1/patients/{patientId}/identifiers` | Staff JWT | list Patient Identifier. Subject to service authorization, tenant scope and subscription feature checks. |
 | Patients | POST | `/api/v1/patients/{patientId}/identifiers` | Staff JWT | create Patient Identifier. Subject to service authorization, tenant scope and subscription feature checks. |
 | Patients | DELETE | `/api/v1/patients/{patientId}/identifiers/{identifierId}` | Staff JWT | delete Patient Identifier. Subject to service authorization, tenant scope and subscription feature checks. |
 | Patients | GET | `/api/v1/patients/{patientId}/vitals` | Staff JWT | list Patient Vital. Subject to service authorization, tenant scope and subscription feature checks. |
 | Patients | POST | `/api/v1/patients/{patientId}/vitals` | Staff JWT | record Patient Vital. Subject to service authorization, tenant scope and subscription feature checks. |
+
+### pricing
+
+| Module | Method | Endpoint | Authentication | Description |
+|---|---|---|---|---|
+| pricing | GET | `/api/v1/owner/pricing/catalog` | Staff JWT | catalog Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
+| pricing | GET | `/api/v1/owner/pricing/versions` | Staff JWT | versions Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
+| pricing | POST | `/api/v1/owner/pricing/versions` | Staff JWT | create Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
+| pricing | POST | `/api/v1/owner/pricing/versions/{versionId}/cancel` | Staff JWT | cancel Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
+| pricing | GET | `/api/v1/owner/pricing/versions/{versionId}/impact` | Staff JWT | impact Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
+| pricing | POST | `/api/v1/owner/pricing/versions/bulk` | Staff JWT | create Bulk Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks. |
 
 ### provisioning
 
@@ -631,6 +609,8 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | receptionist | POST | `/api/v1/receptionist-tasks/{id}/cancel` | Staff JWT | cancel Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope. |
 | receptionist | POST | `/api/v1/receptionist-tasks/{id}/complete` | Staff JWT | complete Receptionist Task. Service authorization checks include RECEP_TASK_VIEW. Checks may depend on request data and tenant scope. |
 | receptionist | GET | `/api/v1/receptionist/dashboard` | Staff JWT | dashboard Receptionist Dashboard. Service authorization checks include RECEP_DASHBOARD_VIEW. Checks may depend on request data and tenant scope. |
+| receptionist | GET | `/api/v1/receptionist/patient-lookup` | Staff JWT | by Hospital Patient Id Receptionist Patient Lookup. Subject to service authorization, tenant scope and subscription feature checks. |
+| receptionist | POST | `/api/v1/receptionist/patient-lookup/aadhaar` | Staff JWT | by Aadhaar Number Receptionist Patient Lookup. Subject to service authorization, tenant scope and subscription feature checks. |
 | receptionist | GET | `/api/v1/receptionist/patient-profile/{patientId}` | Staff JWT | get Profile Patient Profile. Service authorization checks include RECEP_PATIENT_VIEW. Checks may depend on request data and tenant scope. |
 | receptionist | GET | `/api/v1/receptionist/worklist` | Staff JWT | get Worklist Daily Worklist. Service authorization checks include RECEP_WORKLIST_VIEW. Checks may depend on request data and tenant scope. |
 | receptionist | GET | `/api/v1/shift-handovers` | Staff JWT | list Shift Handover. Service authorization checks include RECEP_HANDOVER_VIEW. Checks may depend on request data and tenant scope. |
@@ -734,7 +714,7 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | staff | GET | `/api/v1/staff/{staffId}/access` | Staff JWT | get Access Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
 | staff | POST | `/api/v1/staff/{staffId}/access/password-reset` | Staff JWT | send Password Reset Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
 | staff | POST | `/api/v1/staff/{staffId}/access/revoke-sessions` | Staff JWT | revoke Sessions Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
-| staff | PATCH | `/api/v1/staff/{staffId}/access/status` | Staff JWT | update Account Status Staff. Service authorization checks include USER_DISABLE, USER_UPDATE. Checks may depend on request data and tenant scope. |
+| staff | PATCH | `/api/v1/staff/{staffId}/access/status` | Staff JWT | update Account Status Staff. Service authorization checks include HOSPITAL_ADMIN, HOSPITAL_OWNER, USER_DISABLE, USER_UPDATE. Checks may depend on request data and tenant scope. |
 | staff | POST | `/api/v1/staff/{staffId}/access/unlock` | Staff JWT | unlock Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
 | staff | GET | `/api/v1/staff/{staffId}/checklist` | Staff JWT | get Checklist Staff. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope. |
 | staff | PATCH | `/api/v1/staff/{staffId}/checklist` | Staff JWT | update Checklist Staff. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
@@ -775,6 +755,7 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Subscriptions | POST | `/api/v1/features` | Staff JWT | create Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | Subscriptions | GET | `/api/v1/features/{id}` | Staff JWT | get Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | Subscriptions | PUT | `/api/v1/features/{id}` | Staff JWT | update Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
+| Subscriptions | POST | `/api/v1/owner/subscriptions/{subscriptionId}/renew` | Staff JWT | renew Owner Subscription. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope. |
 | Subscriptions | GET | `/api/v1/plans` | Staff JWT | list Plan. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope. |
 | Subscriptions | POST | `/api/v1/plans` | Staff JWT | create Plan. Subject to service authorization, tenant scope and subscription feature checks. |
 | Subscriptions | DELETE | `/api/v1/plans/{id}` | Staff JWT | delete Plan. Subject to service authorization, tenant scope and subscription feature checks. |

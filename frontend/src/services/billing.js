@@ -2,17 +2,17 @@ import { apiClient, unwrapApiResponse } from '../lib/axios';
 
 export const billingService = {
   async listBills(params = {}) {
-    const response = await apiClient.get('/patientbilling/bills', { params });
+    const response = await apiClient.get('/patient-bills', { params });
     return unwrapApiResponse(response);
   },
 
   async getBill(id) {
-    const response = await apiClient.get(`/patientbilling/bills/${id}`);
+    const response = await apiClient.get(`/patient-bills/${id}`);
     return unwrapApiResponse(response);
   },
 
   async createBill(billData) {
-    const response = await apiClient.post('/patientbilling/bills', billData);
+    const response = await apiClient.post('/patient-bills', billData);
     return unwrapApiResponse(response);
   },
 

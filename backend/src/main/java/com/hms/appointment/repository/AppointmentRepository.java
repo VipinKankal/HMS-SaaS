@@ -3,6 +3,7 @@ package com.hms.appointment.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -11,9 +12,9 @@ import java.util.List;
 import java.util.UUID;
 
 import com.hms.appointment.entity.Appointment;
-public interface AppointmentRepository extends JpaRepository<Appointment, UUID> {
+public interface AppointmentRepository extends JpaRepository<Appointment, UUID>, JpaSpecificationExecutor<Appointment> {
 
-    @Query("select a from Appointment a where a.organizationId = :org and a.branchId = :branch and (:doctor is null or a.doctorId = :doctor) and (:patient is null or a.patientId = :patient) and (:status is null or a.status = :status) and (:start is null or a.scheduledStartAt >= :start) and (:end is null or a.scheduledStartAt < :end)")
+    @Query("select a from Appointment a where a.organizationId = :org and a.branchId = :branch and (:doctor is null or a.doctorId = :doctor) and (:patient is null or a.patientId = :patient) and (cast(:status as string) is null or a.status = :status) and (:start is null or a.scheduledStartAt >= :start) and (:end is null or a.scheduledStartAt < :end)")
     Page<Appointment> search(@Param("org") UUID org, @Param("branch") UUID branch,
             @Param("doctor") UUID doctor, @Param("patient") UUID patient, @Param("status") String status,
             @Param("start") Instant start, @Param("end") Instant end, Pageable pageable);
@@ -29,6 +30,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
     Page<Appointment> findByPatientId(UUID patientId, Pageable pageable);
 
     Page<Appointment> findByStatus(String status, Pageable pageable);
+
+    Page<Appointment> findByOrganizationIdAndBranchIdAndScheduledStartAtGreaterThanEqualAndScheduledStartAtLessThan(
+            UUID organizationId, UUID branchId, Instant start, Instant end, Pageable pageable);
 
     List<Appointment> findByDoctorIdAndScheduledStartAtBetween(UUID doctorId, Instant start, Instant end);
 

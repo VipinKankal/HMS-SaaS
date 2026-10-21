@@ -48,6 +48,7 @@ import com.hms.radiology.repository.RadiologyProcedureRepository;
 import com.hms.user.entity.User;
 import com.hms.user.repository.UserRepository;
 import com.hms.appointment.repository.AppointmentTypeRepository;
+import com.hms.staff.repository.StaffInvitationRepository;
 
 @ExtendWith(MockitoExtension.class)
 class OwnerPricingServiceTest {
@@ -60,6 +61,7 @@ class OwnerPricingServiceTest {
     @Mock private DoctorProfileRepository doctorProfileRepository;
     @Mock private DoctorFeeRepository doctorFeeRepository;
     @Mock private UserRepository userRepository;
+    @Mock private StaffInvitationRepository staffInvitationRepository;
     @Mock private BranchRepository branchRepository;
     @Mock private OrganizationRepository organizationRepository;
     @Mock private AppointmentTypeRepository appointmentTypeRepository;
@@ -68,14 +70,13 @@ class OwnerPricingServiceTest {
     private OwnerPricingService service;
 
     private final UUID organizationId = UUID.randomUUID();
-    private final UUID currentUserId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
         service = new OwnerPricingService(
                 authorization, auditService, versionRepository, labTestMasterRepository,
                 radiologyProcedureRepository, doctorProfileRepository, doctorFeeRepository,
-                userRepository, branchRepository, organizationRepository,
+                userRepository, staffInvitationRepository, branchRepository, organizationRepository,
                 appointmentTypeRepository, impactService);
     }
 
@@ -319,16 +320,18 @@ class OwnerPricingServiceTest {
         when(user.getFirstName()).thenReturn("Asha");
         when(user.getLastName()).thenReturn("Verma");
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(staffInvitationRepository.findFirstByUserIdAndRoleCodeIgnoreCaseOrderByCreatedAtDesc(userId, "DOCTOR"))
+                .thenReturn(Optional.empty());
         when(doctorFeeRepository
-                .findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdIsNullOrAppointmentTypeId(
-                        doctorId, branchId, null))
+                .findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdIsNullOrderByEffectiveFromDesc(
+                        doctorId, branchId))
                 .thenReturn(Optional.empty());
 
         PricingCatalogResponse catalog = service.getCatalog("doctor_fee", branchId, null);
 
         assertThat(catalog.items()).hasSize(1);
         PricingCatalogResponse.CatalogItem item = catalog.items().get(0);
-        assertThat(item.name()).isEqualTo("Asha Verma");
+        assertThat(item.name()).isEqualTo("Dr. Asha Verma");
         assertThat(item.specialization()).isEqualTo("Cardiology");
         assertThat(item.currentPrice()).isNull();
         assertThat(item.activeVersionId()).isNull();

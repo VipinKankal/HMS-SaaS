@@ -15,6 +15,8 @@ import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.security.AuthorizationService;
 import com.hms.master.repository.DepartmentRepository;
+import com.hms.doctor.entity.DoctorProfile;
+import com.hms.doctor.repository.DoctorProfileRepository;
 import com.hms.rbac.entity.Role;
 import com.hms.rbac.service.TenantRoleProvisioner;
 import com.hms.staff.dto.request.StaffOnboardRequest;
@@ -47,6 +49,7 @@ public class StaffOnboardingService {
     private final UserService userService;
     private final UserRepository userRepository;
     private final UserDepartmentRepository userDepartmentRepository;
+    private final DoctorProfileRepository doctorProfileRepository;
     private final TenantRoleProvisioner roleProvisioner;
     private final StaffInvitationService invitationService;
     private final StaffInvitationRepository invitationRepository;
@@ -60,6 +63,7 @@ public class StaffOnboardingService {
                                   UserService userService,
                                   UserRepository userRepository,
                                   UserDepartmentRepository userDepartmentRepository,
+                                  DoctorProfileRepository doctorProfileRepository,
                                   TenantRoleProvisioner roleProvisioner,
                                   StaffInvitationService invitationService,
                                   StaffInvitationRepository invitationRepository,
@@ -72,6 +76,7 @@ public class StaffOnboardingService {
         this.userService = userService;
         this.userRepository = userRepository;
         this.userDepartmentRepository = userDepartmentRepository;
+        this.doctorProfileRepository = doctorProfileRepository;
         this.roleProvisioner = roleProvisioner;
         this.invitationService = invitationService;
         this.invitationRepository = invitationRepository;
@@ -134,6 +139,9 @@ public class StaffOnboardingService {
                 authorizationService.currentUserId());
         if (departmentId != null) {
             assignDepartment(staff.getId(), departmentId);
+        }
+        if ("DOCTOR".equals(roleCode)) {
+            ensureDoctorProfile(staff.getId());
         }
         ensureChecklist(organizationId, branchId, staff.getId());
 
@@ -227,6 +235,19 @@ public class StaffOnboardingService {
         assignment.setStatus(STATUS_ACTIVE);
         assignment.setAssignedAt(Instant.now());
         userDepartmentRepository.save(assignment);
+    }
+
+    private void ensureDoctorProfile(UUID userId) {
+        if (doctorProfileRepository.existsByUserId(userId)) {
+            return;
+        }
+        Instant now = Instant.now();
+        DoctorProfile profile = new DoctorProfile();
+        profile.setUserId(userId);
+        profile.setStatus(STATUS_ACTIVE);
+        profile.setCreatedAt(now);
+        profile.setUpdatedAt(now);
+        doctorProfileRepository.save(profile);
     }
 
     private void ensureChecklist(UUID organizationId, UUID branchId, UUID userId) {

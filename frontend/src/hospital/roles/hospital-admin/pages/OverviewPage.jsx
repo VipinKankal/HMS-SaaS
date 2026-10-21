@@ -18,7 +18,7 @@ import {
   PageHead,
   Panel,
   Stat,
-} from '../components/ui';
+} from '../../../components/ui';
 
 function StatGrid({ dashboard }) {
   return (

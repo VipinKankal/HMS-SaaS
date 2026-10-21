@@ -24,7 +24,7 @@ import {
   Panel,
   ProgressBar,
   inputClass,
-} from '../components/ui';
+} from '../../../components/ui';
 
 function SummaryCard({ profile }) {
   return (
@@ -47,14 +47,6 @@ function SummaryCard({ profile }) {
           <dd className="mt-0.5 text-sm text-slate-800">{formatDateTime(profile.lastLoginAt)}</dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Employment status</dt>
-          <dd className="mt-0.5"><Badge status={profile.employmentStatus} /></dd>
-        </div>
-        <div>
-          <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Account status</dt>
-          <dd className="mt-0.5"><Badge status={profile.accountStatus} /></dd>
-        </div>
-        <div>
           <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Branches</dt>
           <dd className="mt-0.5 text-sm text-slate-800">
             {(profile.branches || []).map((branch) => branch.name).join(', ') || '—'}
@@ -66,16 +58,13 @@ function SummaryCard({ profile }) {
             {(profile.departments || []).map((dept) => dept.name).join(', ') || '—'}
           </dd>
         </div>
+        {profile.doctorLevel && (
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Doctor level</dt>
+            <dd className="mt-0.5 text-sm font-medium text-slate-800">{profile.doctorLevel}</dd>
+          </div>
+        )}
       </dl>
-      <div className="border-t border-slate-100 px-4 py-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Roles</p>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {(profile.roles || []).length === 0 && <span className="text-sm text-slate-500">No roles assigned</span>}
-          {(profile.roles || []).map((role) => (
-            <Badge key={role.code} status="SENT">{role.name}</Badge>
-          ))}
-        </div>
-      </div>
     </Panel>
   );
 }
@@ -218,14 +207,6 @@ function AccessPanel({ profile, access }) {
   return (
     <Panel title="Login access" description="Account security state and recovery actions">
       <dl className="grid grid-cols-1 gap-x-6 gap-y-3 px-4 py-4 sm:grid-cols-2">
-        <div>
-          <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Account status</dt>
-          <dd className="mt-0.5"><Badge status={access.accountStatus} /></dd>
-        </div>
-        <div>
-          <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Employment</dt>
-          <dd className="mt-0.5"><Badge status={access.employmentStatus} /></dd>
-        </div>
         <div>
           <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Locked</dt>
           <dd className="mt-0.5 text-sm text-slate-800">{access.locked ? 'Yes — unlock required' : 'No'}</dd>
@@ -448,6 +429,8 @@ export default function StaffProfilePage() {
   }
 
   const data = profile.data;
+  const isDoctor = data.roles?.some((role) => String(role.code).toUpperCase() === 'DOCTOR');
+  const staffName = [data.firstName, data.lastName].filter(Boolean).join(' ');
 
   return (
     <div className="space-y-5">
@@ -460,14 +443,8 @@ export default function StaffProfilePage() {
       </Link>
 
       <PageHead
-        title={`${data.firstName} ${data.lastName}`}
+        title={<span className="inline-flex items-center gap-2">{`${isDoctor ? 'Dr. ' : ''}${staffName}`}<Badge status={data.accountStatus} /></span>}
         subtitle={`${data.email}${data.employeeCode ? ` · ${data.employeeCode}` : ''}`}
-        actions={
-          <span className="inline-flex items-center gap-2">
-            <Badge status={data.accountStatus} />
-            <Badge status={data.employmentStatus} />
-          </span>
-        }
       />
 
       {saved && (

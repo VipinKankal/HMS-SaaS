@@ -68,8 +68,9 @@ public class DailyWorklistService {
         dto.setBranchId(branchId);
 
         List<WorklistItemResponse> arrivals = new ArrayList<>();
-        var todayAppts = appointmentRepository.search(
-                orgId, branchId, null, null, null, startOfDay, endOfDay, PageRequest.of(0, 200));
+        var todayAppts = appointmentRepository
+                .findByOrganizationIdAndBranchIdAndScheduledStartAtGreaterThanEqualAndScheduledStartAtLessThan(
+                        orgId, branchId, startOfDay, endOfDay, PageRequest.of(0, 200));
         for (Appointment a : todayAppts.getContent()) {
             arrivals.add(toWorklistItem("APPOINTMENT", a.getId(), "Appointment: " + a.getId(),
                     a.getPatientId(), a.getStatus(), null, a.getScheduledStartAt(), a.getCreatedAt()));

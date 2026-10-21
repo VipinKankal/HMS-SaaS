@@ -20,6 +20,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -269,12 +270,16 @@ class AuthenticationIntegrationTests {
 
     @Test void forgotPasswordNeverEnumeratesAccountsOrCreatesTokensForUnknownEmail() throws Exception {
         String email = "nobody-" + UUID.randomUUID() + "@example.test";
-        Integer tokensBefore = jdbc.queryForObject("SELECT count(*) FROM password_reset_tokens", Integer.class);
+        int tokensBefore = Objects.requireNonNull(
+                jdbc.queryForObject("SELECT count(*) FROM password_reset_tokens", Integer.class),
+                "Password-reset token count query returned null");
         // Scope the audit assertion to this test's own delta: the shared integration database may
         // already hold ACCOUNT_NOT_FOUND rows from earlier tests, so an absolute count is not
         // idempotent across repeated or reordered executions.
-        Integer auditBefore = jdbc.queryForObject("SELECT count(*) FROM login_audit_logs WHERE event_type = 'PASSWORD_RESET_REQUEST'"
-                + " AND success = false AND failure_reason = 'ACCOUNT_NOT_FOUND'", Integer.class);
+        int auditBefore = Objects.requireNonNull(jdbc.queryForObject(
+                "SELECT count(*) FROM login_audit_logs WHERE event_type = 'PASSWORD_RESET_REQUEST'"
+                        + " AND success = false AND failure_reason = 'ACCOUNT_NOT_FOUND'", Integer.class),
+                "Login-audit count query returned null");
         mvc.perform(post("/api/v1/auth/forgot-password").contentType("application/json")
                         .content(mapper.writeValueAsString(Map.of("email", email))))
                 .andExpect(status().isOk());

@@ -4,6 +4,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,14 +62,27 @@ public class PatientService {
         UUID organizationId = authorizationService.requireOrganizationId();
         Pageable pageable = PageRequests.of(page, size,
                 Sort.by(Sort.Direction.ASC, PropertyPaths.path(Patient::getLastName)).and(Sort.by(Sort.Direction.ASC, PropertyPaths.path(Patient::getFirstName))));
-        Page<Patient> results = repository.searchWithContactsAndIdentifiers(
-                organizationId,
-                blankToNull(q),
-                blankToNull(uhid),
-                blankToNull(status),
-                genderId,
-                dateOfBirth,
-                pageable);
+        String query = blankToNull(q);
+        String patientUhid = blankToNull(uhid);
+        String patientStatus = blankToNull(status);
+        Specification<Patient> criteria = (root, ignored, builder) -> {
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            predicates.add(builder.equal(root.get("organizationId"), organizationId));
+            if (patientStatus != null) predicates.add(builder.equal(root.get("status"), patientStatus));
+            if (genderId != null) predicates.add(builder.equal(root.get("genderId"), genderId));
+            if (dateOfBirth != null) predicates.add(builder.equal(root.get("dateOfBirth"), dateOfBirth));
+            if (patientUhid != null) predicates.add(builder.equal(builder.lower(root.get("uhid")), patientUhid.toLowerCase()));
+            if (query != null) {
+                String pattern = "%" + query.toLowerCase() + "%";
+                predicates.add(builder.or(
+                        builder.like(builder.lower(root.get("uhid")), pattern),
+                        builder.like(builder.lower(root.get("firstName")), pattern),
+                        builder.like(builder.lower(builder.coalesce(root.get("middleName"), "")), pattern),
+                        builder.like(builder.lower(root.get("lastName")), pattern)));
+            }
+            return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        Page<Patient> results = repository.findAll(criteria, pageable);
         return PageResponse.from(results, PatientMapper::toResponse);
     }
 

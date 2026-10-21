@@ -14,7 +14,6 @@ import java.util.Locale;
 import java.util.UUID;
 
 import com.hms.audit.service.AuditService;
-import com.hms.branch.entity.Branch;
 import com.hms.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;

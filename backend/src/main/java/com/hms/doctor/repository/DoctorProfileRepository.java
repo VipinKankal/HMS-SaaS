@@ -10,6 +10,8 @@ import java.util.UUID;
 import com.hms.doctor.entity.DoctorProfile;
 public interface DoctorProfileRepository extends JpaRepository<DoctorProfile, UUID> {
 
+    boolean existsByUserId(UUID userId);
+
     @org.springframework.data.jpa.repository.Query("select d from DoctorProfile d, User u where d.userId=u.id and u.organizationId=:org and (:status is null or d.status=:status) and (:specialization is null or d.specialization=:specialization)")
     Page<DoctorProfile> search(@org.springframework.data.repository.query.Param("org") UUID organization,
             @org.springframework.data.repository.query.Param("status") String status,

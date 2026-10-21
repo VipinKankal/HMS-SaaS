@@ -7,10 +7,6 @@ import { Input } from '../../../components/Input';
 import { useToast } from '../../../hooks/useToast';
 
 const emptyForm = () => ({
-  firstName: '',
-  middleName: '',
-  lastName: '',
-  phone: '',
   password: '',
   confirmPassword: '',
 });
@@ -27,7 +23,7 @@ export default function AcceptInvitation() {
 
   const validation = useQuery({
     queryKey: ['invitation', 'validate', token],
-    queryFn: () => invitationService.validate(token),
+    queryFn: () => invitationService.validateStaff(token),
     enabled: Boolean(token),
     retry: false,
   });
@@ -39,7 +35,9 @@ export default function AcceptInvitation() {
   if (!token) {
     return (
       <Shell title="Invalid link">
-        <p className="text-slate-600">This invitation link is missing its token. Please use the link from your email.</p>
+        <p className="text-slate-600">
+          This invitation link is missing its token. Please use the link from your email.
+        </p>
       </Shell>
     );
   }
@@ -84,10 +82,6 @@ export default function AcceptInvitation() {
     event.preventDefault();
     setError(null);
 
-    if (!form.firstName.trim() || !form.lastName.trim()) {
-      setError('First and last name are required.');
-      return;
-    }
     if (form.password.length < 8) {
       setError('Password must be at least 8 characters.');
       return;
@@ -99,13 +93,8 @@ export default function AcceptInvitation() {
 
     setBusy(true);
     try {
-      await invitationService.accept({
+      await invitationService.acceptStaff({
         token,
-        email: invitation.email,
-        firstName: form.firstName.trim(),
-        middleName: form.middleName.trim() || null,
-        lastName: form.lastName.trim(),
-        phone: form.phone.trim() || null,
         password: form.password,
       });
       showToast({
@@ -122,10 +111,7 @@ export default function AcceptInvitation() {
     }
   };
 
-  const isOwner = invitation.roleCode === 'HOSPITAL_OWNER';
-  const subtitle = isOwner
-    ? 'Set up your owner account'
-    : 'Set up your administrator account';
+  const subtitle = 'Set up your account';
 
   return (
     <Shell title={subtitle}>
@@ -147,10 +133,6 @@ export default function AcceptInvitation() {
       </dl>
 
       <form onSubmit={submit} className="space-y-4">
-        <Input label="First name" required value={form.firstName} onChange={set('firstName')} />
-        <Input label="Middle name" value={form.middleName} onChange={set('middleName')} />
-        <Input label="Last name" required value={form.lastName} onChange={set('lastName')} />
-        <Input label="Phone" value={form.phone} onChange={set('phone')} />
         <Input
           type="password"
           label="Password"

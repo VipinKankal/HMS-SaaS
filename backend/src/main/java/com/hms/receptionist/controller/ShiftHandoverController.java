@@ -15,9 +15,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import java.time.LocalDate;
-import java.util.List;
-import java.util.UUID;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "receptionist")
 @RestController
 @RequestMapping("/api/v1/shift-handovers")

@@ -104,11 +104,12 @@ public class SubscriptionService {
 
         // Auto-calculate trialEndAt from plan.trialDays if not provided (Section 8)
         Instant trialEndAt = request.trialEndAt();
-        if (trialEndAt == null && request.startAt() != null && plan.getTrialDays() != null && plan.getTrialDays() > 0) {
-            trialEndAt = request.startAt().plusSeconds(plan.getTrialDays() * 86400L);
+        Integer trialDays = plan.getTrialDays();
+        if (trialEndAt == null && request.startAt() != null && trialDays != null && trialDays > 0) {
+            trialEndAt = request.startAt().plusSeconds(trialDays * 86400L);
         }
-        if (trialEndAt == null && plan.getTrialDays() != null && plan.getTrialDays() > 0) {
-            trialEndAt = Instant.now().plusSeconds(plan.getTrialDays() * 86400L);
+        if (trialEndAt == null && trialDays != null && trialDays > 0) {
+            trialEndAt = Instant.now().plusSeconds(trialDays * 86400L);
         }
 
         UUID orgId = request.organizationId();

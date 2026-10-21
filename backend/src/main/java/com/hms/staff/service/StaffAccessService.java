@@ -101,7 +101,6 @@ public class StaffAccessService {
         guard.requireNotSelf(staff);
 
         String current = staff.getAccountStatus();
-        Instant now = Instant.now();
         switch (target) {
             case STATUS_SUSPENDED, STATUS_DISABLED -> {
                 if (STATUS_PENDING_ACTIVATION.equals(current) && STATUS_SUSPENDED.equals(target)) {

@@ -30,6 +30,8 @@ public interface StaffInvitationRepository extends JpaRepository<StaffInvitation
 
     Optional<StaffInvitation> findFirstByUserIdAndStatus(UUID userId, String status);
 
+    Optional<StaffInvitation> findFirstByUserIdAndRoleCodeIgnoreCaseOrderByCreatedAtDesc(UUID userId, String roleCode);
+
     List<StaffInvitation> findByBranchIdAndStatus(UUID branchId, String status);
 
     @Query("select i from StaffInvitation i where i.branchId in :branchIds order by i.createdAt desc")

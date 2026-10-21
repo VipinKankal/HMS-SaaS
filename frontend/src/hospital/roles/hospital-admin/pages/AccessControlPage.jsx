@@ -20,7 +20,7 @@ import {
   Pagination,
   Panel,
   inputClass,
-} from '../components/ui';
+} from '../../../components/ui';
 
 const SIZE = 10;
 

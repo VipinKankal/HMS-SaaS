@@ -17,7 +17,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.hms.audit.service.AuditService;
-import com.hms.branch.entity.Branch;
 import com.hms.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
@@ -27,9 +26,7 @@ import com.hms.common.pagination.PageRequests;
 import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
 import com.hms.common.security.AuthorizationService;
-import com.hms.master.entity.Department;
 import com.hms.master.repository.DepartmentRepository;
-import com.hms.rbac.entity.Role;
 import com.hms.rbac.entity.UserRole;
 import com.hms.rbac.repository.RoleRepository;
 import com.hms.rbac.repository.UserRoleRepository;
@@ -38,6 +35,7 @@ import com.hms.staff.dto.response.StaffProfileResponse;
 import com.hms.staff.dto.response.StaffSummaryResponse;
 import com.hms.staff.entity.StaffDocumentMetadata;
 import com.hms.staff.repository.StaffDocumentMetadataRepository;
+import com.hms.staff.repository.StaffInvitationRepository;
 import com.hms.user.entity.User;
 import com.hms.user.entity.UserBranch;
 import com.hms.user.entity.UserCredential;
@@ -67,6 +65,7 @@ public class StaffDirectoryService {
     private final BranchRepository branchRepository;
     private final DepartmentRepository departmentRepository;
     private final StaffDocumentMetadataRepository documentRepository;
+    private final StaffInvitationRepository invitationRepository;
     private final UserCredentialRepository credentialRepository;
     private final StaffChecklistService checklistService;
     private final StaffTargetGuard guard;
@@ -82,6 +81,7 @@ public class StaffDirectoryService {
                                  BranchRepository branchRepository,
                                  DepartmentRepository departmentRepository,
                                  StaffDocumentMetadataRepository documentRepository,
+                                 StaffInvitationRepository invitationRepository,
                                  UserCredentialRepository credentialRepository,
                                  StaffChecklistService checklistService,
                                  StaffTargetGuard guard,
@@ -96,6 +96,7 @@ public class StaffDirectoryService {
         this.branchRepository = branchRepository;
         this.departmentRepository = departmentRepository;
         this.documentRepository = documentRepository;
+        this.invitationRepository = invitationRepository;
         this.credentialRepository = credentialRepository;
         this.checklistService = checklistService;
         this.guard = guard;
@@ -142,6 +143,11 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
         UserCredential credential = credentialRepository.findByUserId(staffId).orElse(null);
         boolean locked = credential != null && credential.getLockedUntil() != null
                 && credential.getLockedUntil().isAfter(now);
+        String doctorLevel = invitationRepository
+                .findFirstByUserIdAndRoleCodeIgnoreCaseOrderByCreatedAtDesc(staffId, "DOCTOR")
+                .map(invitation -> invitation.getDoctorLevel())
+                .filter(level -> level != null && !level.isBlank())
+                .orElse(null);
         return new StaffProfileResponse(
                 staff.getId(),
                 staff.getOrganizationId(),
@@ -155,6 +161,7 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
                 staff.getAccountStatus(),
                 locked,
                 staff.getLastLoginAt(),
+                doctorLevel,
                 resolveRoles(staffId),
                 resolveBranches(staffId),
                 resolveDepartments(staffId),
@@ -263,7 +270,7 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
         List<UserRole> assignments = userRoleRepository.findByUserIdInAndStatus(userIds, STATUS_ACTIVE);
 Set<UUID> roleIds = assignments.stream().map(userRole -> userRole.getRoleId()).collect(Collectors.toSet());
         Map<UUID, String> codeById = roleRepository.findByIdIn(roleIds).stream()
-                .collect(Collectors.toMap(Role::getId, Role::getCode));
+                .collect(Collectors.toMap(role -> role.getId(), role -> role.getCode()));
         Map<UUID, List<String>> result = new java.util.HashMap<>();
         for (UserRole assignment : assignments) {
             String code = codeById.get(assignment.getRoleId());
@@ -300,7 +307,7 @@ Set<UUID> roleIds = assignments.stream().map(userRole -> userRole.getRoleId()).c
         assignments.forEach(assignment -> roleIds.add(assignment.getRoleId()));
         return roleRepository.findByIdIn(roleIds).stream()
                 .map(role -> new StaffProfileResponse.UserRoleView(role.getId(), role.getCode(), role.getName()))
-                .sorted(Comparator.comparing(StaffProfileResponse.UserRoleView::code,
+                .sorted(Comparator.comparing(role -> role.code(),
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }
@@ -314,7 +321,7 @@ Set<UUID> roleIds = assignments.stream().map(userRole -> userRole.getRoleId()).c
         assignments.forEach(assignment -> branchIds.add(assignment.getBranchId()));
         return branchRepository.findAllById(branchIds).stream()
                 .map(branch -> new StaffProfileResponse.BranchView(branch.getId(), branch.getCode(), branch.getName()))
-                .sorted(Comparator.comparing(StaffProfileResponse.BranchView::name,
+                .sorted(Comparator.comparing(branch -> branch.name(),
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }
@@ -329,7 +336,7 @@ Set<UUID> roleIds = assignments.stream().map(userRole -> userRole.getRoleId()).c
         return departmentRepository.findAllById(departmentIds).stream()
                 .map(department -> new StaffProfileResponse.DepartmentView(
                         department.getId(), department.getCode(), department.getName()))
-                .sorted(Comparator.comparing(StaffProfileResponse.DepartmentView::name,
+                .sorted(Comparator.comparing(department -> department.name(),
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }

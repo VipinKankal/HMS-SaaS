@@ -4,6 +4,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,7 @@ import java.util.UUID;
 
 import com.hms.appointment.dto.request.AppointmentRequest;
 import com.hms.appointment.dto.response.AppointmentResponse;
+import com.hms.appointment.dto.response.ConsultationFeeResponse;
 import com.hms.appointment.entity.Appointment;
 import com.hms.appointment.mapper.AppointmentMapper;
 import com.hms.appointment.repository.AppointmentRepository;
@@ -27,6 +29,8 @@ import com.hms.common.response.PageResponse;
 import com.hms.common.security.AuthorizationService;
 import com.hms.doctor.service.DoctorAvailabilityService;
 import com.hms.opd.service.NumberingService;
+import com.hms.doctor.entity.DoctorFee;
+import com.hms.doctor.repository.DoctorFeeRepository;
 @Service
 public class AppointmentService {
 
@@ -38,18 +42,50 @@ public class AppointmentService {
     private final NumberingService numberingService;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.hms.audit.service.AuditService audit;
+    private final DoctorFeeRepository doctorFeeRepository;
 
     public AppointmentService(AppointmentRepository repository,
                              AuthorizationService authorizationService,
                              NumberingService numberingService,
                              DoctorAvailabilityService availabilityService,
                              org.springframework.jdbc.core.JdbcTemplate jdbc,
-                             com.hms.audit.service.AuditService audit) {
+                             com.hms.audit.service.AuditService audit,
+                             DoctorFeeRepository doctorFeeRepository) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.numberingService = numberingService;
         this.jdbc = jdbc;
         this.audit = audit;
+        this.doctorFeeRepository = doctorFeeRepository;
+    }
+
+    /**
+     * Lets a receptionist display the fee while booking, without granting
+     * access to the doctor-fee administration endpoints.
+     */
+    @Transactional(readOnly = true)
+    public ConsultationFeeResponse consultationFee(UUID doctorId, UUID appointmentTypeId) {
+        authorizationService.requirePermission("APPOINTMENT_CREATE");
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
+        Integer doctorCount = jdbc.queryForObject(
+                "select count(*) from doctor_profiles d join users u on u.id=d.user_id "
+                        + "where d.id=? and u.organization_id=? and d.status='ACTIVE'",
+                Integer.class, doctorId, organizationId);
+        Integer typeCount = jdbc.queryForObject(
+                "select count(*) from appointment_types where id=? and organization_id=? "
+                        + "and (branch_id is null or branch_id=?) and status='ACTIVE'",
+                Integer.class, appointmentTypeId, organizationId, branchId);
+        if (!Integer.valueOf(1).equals(doctorCount) || !Integer.valueOf(1).equals(typeCount)) {
+            throw new ResourceNotFoundException("APPOINTMENT_REFERENCE_NOT_FOUND", "Appointment reference not found");
+        }
+        DoctorFee fee = doctorFeeRepository.findCurrentForReception(
+                        doctorId, branchId, appointmentTypeId, Instant.now(), PageRequests.of(0, 1))
+                .stream().findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("DOCTOR_FEE_NOT_CONFIGURED",
+                        "No active consultation fee is configured for this doctor in this branch"));
+        return new ConsultationFeeResponse(doctorId, branchId, appointmentTypeId, fee.getId(),
+                fee.getFee(), fee.getCurrencyCode());
     }
 
     @Transactional(readOnly = true)
@@ -64,7 +100,15 @@ public class AppointmentService {
                 : from == null ? null : LocalDate.parse(from).atStartOfDay(zone).toInstant();
         Instant end = date != null ? LocalDate.parse(date).plusDays(1).atStartOfDay(zone).toInstant()
                 : to == null ? null : LocalDate.parse(to).plusDays(1).atStartOfDay(zone).toInstant();
-        Page<Appointment> results = repository.search(org, branch, doctorId, patientId, status, start, end, pageable);
+        Specification<Appointment> criteria = (root, query, builder) -> builder.and(
+                builder.equal(root.get("organizationId"), org),
+                builder.equal(root.get("branchId"), branch),
+                doctorId == null ? builder.conjunction() : builder.equal(root.get("doctorId"), doctorId),
+                patientId == null ? builder.conjunction() : builder.equal(root.get("patientId"), patientId),
+                status == null || status.isBlank() ? builder.conjunction() : builder.equal(root.get("status"), status),
+                start == null ? builder.conjunction() : builder.greaterThanOrEqualTo(root.get("scheduledStartAt"), start),
+                end == null ? builder.conjunction() : builder.lessThan(root.get("scheduledStartAt"), end));
+        Page<Appointment> results = repository.findAll(criteria, pageable);
         return PageResponse.from(results, AppointmentMapper::toResponse);
     }
 

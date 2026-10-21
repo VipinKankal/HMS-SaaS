@@ -225,7 +225,6 @@ class HospitalAdminStaffManagementIntegrationTests {
     @Test void loginAccessControlsEnforcePermissionsAndPrivilegedTargetGuards() throws Exception {
         Env owned = withOwner(onboardHospital(1));
         Rig rig = fullRig(owned);
-        String staffEmail = "access-" + UUID.randomUUID() + "@example.test";
         UUID staffId = onboardStaff(rig.adminToken(), owned, owned.branchA(), "RECEPTIONIST");
         String staffToken = loginAfterAccept(staffEmail(staffId));
 
@@ -445,10 +444,6 @@ class HospitalAdminStaffManagementIntegrationTests {
         return new Env(env.company(), env.planId(), env.organization(), env.branchA(), env.branchB(),
                 env.superAdmin(), env.platformEmail(), env.platformToken(), env.ownerEmail(),
                 ownerToken, ownerUserId);
-    }
-
-    private String ownerToken(Env env) throws Exception {
-        return withOwner(env).ownerToken();
     }
 
     private String provisionAdministrator(Env env, UUID branch) throws Exception {

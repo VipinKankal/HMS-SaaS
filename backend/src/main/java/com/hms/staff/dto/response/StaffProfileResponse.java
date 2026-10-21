@@ -18,6 +18,7 @@ public record StaffProfileResponse(
         String accountStatus,
         boolean accountLocked,
         Instant lastLoginAt,
+        String doctorLevel,
         List<UserRoleView> roles,
         List<BranchView> branches,
         List<DepartmentView> departments,

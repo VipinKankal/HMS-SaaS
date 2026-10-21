@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.hms.audit.entity.AuditLog;
@@ -148,7 +147,7 @@ public class StaffDashboardService {
         Set<UUID> definitionIds = counts.stream()
                 .map(row -> (UUID) row[0]).collect(Collectors.toSet());
         Map<UUID, ShiftDefinition> definitions = shiftDefinitionRepository.findAllById(definitionIds).stream()
-                .collect(Collectors.toMap(ShiftDefinition::getId, Function.identity()));
+                .collect(Collectors.toMap(definition -> definition.getId(), definition -> definition));
         List<StaffDashboardResponse.ShiftDistribution> distribution = new ArrayList<>();
         for (Object[] row : counts) {
             UUID definitionId = (UUID) row[0];

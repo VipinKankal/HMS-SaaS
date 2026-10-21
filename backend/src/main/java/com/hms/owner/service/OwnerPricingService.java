@@ -23,6 +23,7 @@ import com.hms.radiology.entity.RadiologyProcedure;
 import com.hms.radiology.repository.RadiologyProcedureRepository;
 import com.hms.user.entity.User;
 import com.hms.user.repository.UserRepository;
+import com.hms.staff.repository.StaffInvitationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +61,7 @@ public class OwnerPricingService {
     private final DoctorProfileRepository doctorProfileRepository;
     private final DoctorFeeRepository doctorFeeRepository;
     private final UserRepository userRepository;
+    private final StaffInvitationRepository staffInvitationRepository;
     private final BranchRepository branchRepository;
     private final OrganizationRepository organizationRepository;
     private final com.hms.appointment.repository.AppointmentTypeRepository appointmentTypeRepository;
@@ -73,6 +75,7 @@ public class OwnerPricingService {
                                DoctorProfileRepository doctorProfileRepository,
                                DoctorFeeRepository doctorFeeRepository,
                                UserRepository userRepository,
+                               StaffInvitationRepository staffInvitationRepository,
                                BranchRepository branchRepository,
                                OrganizationRepository organizationRepository,
                                com.hms.appointment.repository.AppointmentTypeRepository appointmentTypeRepository,
@@ -85,6 +88,7 @@ public class OwnerPricingService {
         this.doctorProfileRepository = doctorProfileRepository;
         this.doctorFeeRepository = doctorFeeRepository;
         this.userRepository = userRepository;
+        this.staffInvitationRepository = staffInvitationRepository;
         this.branchRepository = branchRepository;
         this.organizationRepository = organizationRepository;
         this.appointmentTypeRepository = appointmentTypeRepository;
@@ -154,8 +158,8 @@ public class OwnerPricingService {
                 effectiveFrom = version.getEffectiveFrom();
             } else {
                 DoctorFee legacy = doctorFeeRepository
-                        .findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdIsNullOrAppointmentTypeId(
-                                doctor.getId(), branchId, null)
+                        .findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdIsNullOrderByEffectiveFromDesc(
+                                doctor.getId(), branchId)
                         .orElse(null);
                 if (legacy != null) {
                     fee = legacy.getFee();
@@ -167,9 +171,18 @@ public class OwnerPricingService {
             String name = user == null ? null
                     : ((user.getFirstName() == null ? "" : user.getFirstName()) + " "
                             + (user.getLastName() == null ? "" : user.getLastName())).trim();
+            String doctorLevel = doctor.getUserId() == null ? null : staffInvitationRepository
+                    .findFirstByUserIdAndRoleCodeIgnoreCaseOrderByCreatedAtDesc(doctor.getUserId(), "DOCTOR")
+                    .map(invitation -> invitation.getDoctorLevel())
+                    .filter(level -> level != null && !level.isBlank())
+                    .orElse(null);
+            String displayName = name == null || name.isBlank() ? "Doctor" : "Dr. " + name;
+            if (doctorLevel != null) {
+                displayName += " — " + doctorLevel;
+            }
             items.add(new PricingCatalogResponse.CatalogItem(
                     doctor.getId(), doctor.getMedicalRegistrationNumber(),
-                    name == null || name.isBlank() ? "Doctor" : name,
+                    displayName,
                     doctor.getQualification(), doctor.getStatus(),
                     fee, previous, versionId, effectiveFrom,
                     doctor.getSpecialization(), doctor.getUserId()));
@@ -241,9 +254,11 @@ branchRepository.findById(id).map(branch -> branch.getName()).orElse(null));
             serviceName = ((doctorUser.getFirstName() == null ? "" : doctorUser.getFirstName()) + " "
                     + (doctorUser.getLastName() == null ? "" : doctorUser.getLastName())).trim();
             serviceCode = doctor.getMedicalRegistrationNumber();
-            catalogPrice = doctorFeeRepository
-                    .findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdIsNullOrAppointmentTypeId(
-                            doctor.getId(), branchId, appointmentTypeId)
+            catalogPrice = (appointmentTypeId == null
+                    ? doctorFeeRepository.findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdIsNullOrderByEffectiveFromDesc(
+                            doctor.getId(), branchId)
+                    : doctorFeeRepository.findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdOrderByEffectiveFromDesc(
+                            doctor.getId(), branchId, appointmentTypeId))
 .map(doctorFee -> doctorFee.getFee())
                     .orElse(null);
         } else if (ServicePriceVersion.KIND_LAB_TEST.equals(kind)) {
@@ -422,9 +437,11 @@ branchRepository.findById(id).map(branch -> branch.getName()).orElse(null));
             procedure.setUpdatedAt(now);
             radiologyProcedureRepository.save(procedure);
         } else {
-            DoctorFee fee = doctorFeeRepository
-                    .findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdIsNullOrAppointmentTypeId(
-                            version.getServiceId(), version.getBranchId(), version.getAppointmentTypeId())
+            DoctorFee fee = (version.getAppointmentTypeId() == null
+                    ? doctorFeeRepository.findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdIsNullOrderByEffectiveFromDesc(
+                            version.getServiceId(), version.getBranchId())
+                    : doctorFeeRepository.findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdOrderByEffectiveFromDesc(
+                            version.getServiceId(), version.getBranchId(), version.getAppointmentTypeId()))
                     .orElseGet(() -> {
                         DoctorFee created = new DoctorFee();
                         created.setDoctorId(version.getServiceId());

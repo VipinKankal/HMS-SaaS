@@ -24,7 +24,7 @@ import {
   PageHead,
   Panel,
   inputClass,
-} from '../components/ui';
+} from '../../../components/ui';
 
 function toWeekStart(date) {
   const d = new Date(date);

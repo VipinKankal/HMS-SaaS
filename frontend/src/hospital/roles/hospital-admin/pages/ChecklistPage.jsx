@@ -14,7 +14,7 @@ import {
   PageHead,
   Panel,
   ProgressBar,
-} from '../components/ui';
+} from '../../../components/ui';
 
 function ChecklistCard({ checklist, onToggle, busyKey }) {
   return (

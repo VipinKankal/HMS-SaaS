@@ -9,7 +9,7 @@ import {
   onboardStaff,
 } from '../../../../services/staff';
 import { useSession } from '../../../../hooks/useSession';
-import { Field, PageHead, Panel, inputClass } from '../components/ui';
+import { Field, PageHead, Panel, inputClass } from '../../../components/ui';
 
 const EMPTY_FORM = {
   firstName: '',

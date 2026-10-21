@@ -26,8 +26,18 @@ export const invitationService = {
     return unwrapApiResponse(response);
   },
 
+  async validateStaff(token) {
+    const response = await apiClient.get('/staff/invitations/validate', { params: { token } });
+    return unwrapApiResponse(response);
+  },
+
   async accept(payload) {
     const response = await apiClient.post('/invitations/accept', payload);
+    return unwrapApiResponse(response);
+  },
+
+  async acceptStaff(payload) {
+    const response = await apiClient.post('/staff/invitations/accept', payload);
     return unwrapApiResponse(response);
   },
 };

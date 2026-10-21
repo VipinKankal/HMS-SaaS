@@ -11,6 +11,13 @@ export const doctorService = {
     return unwrapApiResponse(response);
   },
 
+  async getConsultationFee({ doctorId, appointmentTypeId }) {
+    const response = await apiClient.get('/appointments/consultation-fee', {
+      params: { doctorId, appointmentTypeId },
+    });
+    return unwrapApiResponse(response);
+  },
+
   async getSchedules(id, params = {}) {
     const response = await apiClient.get(`/doctors/${id}/schedules`, { params });
     return unwrapApiResponse(response);

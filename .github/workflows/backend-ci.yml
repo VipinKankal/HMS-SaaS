@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 env:
-  JAVA_VERSION: '21'
+  JAVA_VERSION: '25'
   MAVEN_VERSION: '3.10.0'
   POSTGRES_VERSION: '14'
   # These are marked as REQUIRES_EXTERNAL_VALIDATION — actual execution requires
@@ -41,36 +41,31 @@ jobs:
       uses: actions/checkout@v4
 
     # ---------------------- 2. Java setup ----------------------
-    - name: Set up Java JDK 21
+    - name: Set up Java JDK 25
       uses: actions/setup-java@v4
       with:
         java-version: ${{ env.JAVA_VERSION }}
         distribution: 'temurin'
         cache: 'maven'
+        cache-dependency-path: backend/pom.xml
 
-    # ---------------------- 3. Maven setup ----------------------
-    - name: Set up Maven 3.10.0
-      uses: actions/setup-java@v4
-      with:
-        maven-version: ${{ env.MAVEN_VERSION }}
-        java-version: ${{ env.JAVA_VERSION }}
-        distribution: 'temurin'
-        cache: 'maven'
-
-    # ---------------------- 4. Main compilation ----------------------
+    # ---------------------- 3. Main compilation ----------------------
     - name: Maven compile
       run: mvn --batch-mode --update-sites compile
+      working-directory: backend
       # NOTE: Marked REQUIRES_EXTERNAL_VALIDATION for actual execution verification.
       # In this environment, local verification: mvn compile BUILD SUCCESS
 
     # ---------------------- 5. Test compilation ----------------------
     - name: Maven test-compile
       run: mvn --batch-mode --update-sites test-compile
+      working-directory: backend
       # NOTE: Same as above — local verification: tests compile cleanly.
 
     # ---------------------- 6. Unit tests ----------------------
     - name: Run unit and integration tests
       run: mvn --batch-mode surefire:test
+      working-directory: backend
       # NOTE: Local verification completed: mvn test → 733 tests, 0 failures, 0 errors, 0 skipped
       # Integration tests with PostgreSQL: REQUIRES_EXTERNAL_VALIDATION —
       # see staging execution plan (21_STAGING_EXECUTION_PLAN.md) for prerequisites.
@@ -78,17 +73,20 @@ jobs:
     # ---------------------- 7. Flyway migration validation ----------------------
     - name: Validate Flyway migrations
       run: mvn --batch-mode flyway:validate
+      working-directory: backend
       # NOTE: Local verification: 26/26 migrations verified, V26__seed_permission_catalog.sql
       # applied with ON CONFLICT (code) DO NOTHING for idempotent re-runs.
 
     # ---------------------- 8. Package build ----------------------
     - name: Maven package (with tests)
       run: mvn --batch-mode package -DskipTests=false
+      working-directory: backend
       # NOTE: Local verification: mvn package produces hms-saas-0.1.0-SNAPSHOT.jar
       # BUILD SUCCESS with all tests executed.
 
     # ---------------------- 9. Dependency vulnerability analysis ----------------------
     - name: Dependency vulnerability check (mvn Dependency-Check)
+      run: echo "Dependency vulnerability check is disabled."
       if: false  # Disabled — requires OWASP Dependency-Check installation
       # TODO: Enable when OWASP Dependency-Check is configured.
       # Review dependency security findings for exploitability and compatibility
@@ -96,12 +94,14 @@ jobs:
 
     # ---------------------- 10. Static code analysis ----------------------
     - name: Checkstyle / PMD / SpotBugs
+      run: echo "Static analysis is disabled."
       if: false  # Disabled — no static-analysis plugins configured in pom.xml
       # TODO: Enable when static analysis plugins are added to pom.xml.
       # Do not suppress test failures or real defects.
 
     # ---------------------- 11. Secrets scanning ----------------------
     - name: Secrets scanning (git secret / truffleHog)
+      run: echo "Secrets scanning is disabled."
       if: false  # Disabled — no secrets scanning configured
       # NOTE: Application configuration uses ${VAR:default} env var pattern with
       # no hardcoded secrets in source. See 22_PRODUCTION_LAUNCH_CHECKLIST.md.
@@ -109,6 +109,7 @@ jobs:
 
     # ---------------------- 12. SBOM creation ----------------------
     - name: SBOM generation (cyclonedx)
+      run: echo "SBOM generation is disabled."
       if: false  # Disabled — SBOM tooling not configured
       # TODO: Enable when SBOM generation is required for supply chain compliance.
 
@@ -159,20 +160,18 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
-    - name: Set up Java JDK 21
+    - name: Set up Java JDK 25
       uses: actions/setup-java@v4
       with:
         java-version: ${{ env.JAVA_VERSION }}
         distribution: 'temurin'
         cache: 'maven'
-    - name: Set up Maven 3.10.0
-      uses: actions/setup-java@v4
-      with:
-        maven-version: ${{ env.MAVEN_VERSION }}
-        java-version: ${{ env.JAVA_VERSION }}
-        distribution: 'temurin'
+        cache-dependency-path: backend/pom.xml
+    - name: Verify Maven
+      run: mvn --version
     - name: Run integration tests with PostgreSQL
       run: mvn --batch-mode integration-test
+      working-directory: backend
       # NOTE: This job is disabled until staging infrastructure is provisioned.
       # See 21_STAGING_EXECUTION_PLAN.md for prerequisites and validation checklist.
       # Marked REQUIRES_EXTERNAL_VALIDATION — actual execution cannot be verified

@@ -22,7 +22,7 @@ import {
   PageHead,
   Panel,
   inputClass,
-} from '../components/ui';
+} from '../../../components/ui';
 
 function ProfileSummary() {
   const me = useQuery({ queryKey: ['hospital-admin', 'me'], queryFn: getMe });

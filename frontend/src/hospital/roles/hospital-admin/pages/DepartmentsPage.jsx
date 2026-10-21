@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw } from 'lucide-react';
 import { createDepartment, listDepartments } from '../../../../services/staff';
 import { useSession } from '../../../../hooks/useSession';
-import { EmptyState, ErrorState, LoadingState, PageHead, Panel, inputClass } from '../components/ui';
+import { EmptyState, ErrorState, LoadingState, PageHead, Panel, inputClass } from '../../../components/ui';
 
 const EMPTY_FORM = { name: '' };
 

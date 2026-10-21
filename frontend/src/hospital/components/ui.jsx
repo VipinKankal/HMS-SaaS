@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, Loader2, X } from 'lucide-react';
-import { classNames as cn } from '../../../../lib/utils';
+import { classNames as cn } from '../../lib/utils';
 
 // ------------------------------------------------------------------ page head ----
 
@@ -20,7 +20,7 @@ export function PageHead({ title, subtitle, actions }) {
 
 export function Panel({ title, description, actions, children, className }) {
   return (
-    <section className={cn('rounded-xl border border-slate-200 bg-white shadow-sm', className)}>
+    <section className={cn('min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm', className)}>
       {(title || actions) && (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
           <div>
@@ -84,6 +84,13 @@ const BADGE_STYLES = {
   REVOKED: 'bg-slate-100 text-slate-600 border-slate-200',
   INACTIVE: 'bg-slate-100 text-slate-600 border-slate-200',
   SCHEDULED: 'bg-blue-50 text-blue-700 border-blue-200',
+  BOOKED: 'bg-blue-50 text-blue-700 border-blue-200',
+  CONFIRMED: 'bg-violet-50 text-violet-700 border-violet-200',
+  CHECKED_IN: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  WAITING: 'bg-amber-50 text-amber-700 border-amber-200',
+  NO_SHOW: 'bg-slate-100 text-slate-600 border-slate-200',
+  CONSULTING: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  OFF_DUTY: 'bg-slate-100 text-slate-600 border-slate-200',
   CANCELLED: 'bg-slate-100 text-slate-600 border-slate-200',
 };
 

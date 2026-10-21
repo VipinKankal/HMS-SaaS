@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, Plus, RefreshCw, Search } from 'lucide-react';
+import { useSession } from '../../../../hooks/useSession';
 import {
   getStaffDirectory,
   getStaffRoleOptions,
@@ -15,13 +16,14 @@ import {
   LoadingState,
   Pagination,
   PageHead,
-  inputClass,
-} from '../components/ui';
+} from '../../../components/ui';
 
 const SIZE = 10;
 
 export default function DirectoryPage() {
   const queryClient = useQueryClient();
+  const { selectedBranch, branches } = useSession();
+  const branchId = selectedBranch?.id || selectedBranch || branches[0]?.id;
   const [search, setSearch] = useState('');
   const [roleCode, setRoleCode] = useState('');
   const [departmentId, setDepartmentId] = useState('');
@@ -31,8 +33,9 @@ export default function DirectoryPage() {
 
   const roleOptions = useQuery({ queryKey: ['hospital-admin', 'role-options'], queryFn: getStaffRoleOptions });
   const departments = useQuery({
-    queryKey: ['hospital-admin', 'departments'],
-    queryFn: () => listDepartments({ page: 0, size: 100 }),
+    queryKey: ['hospital-admin', 'departments', branchId],
+    queryFn: () => listDepartments({ branchId, status: 'ACTIVE', page: 0, size: 100 }),
+    enabled: Boolean(branchId),
   });
 
   const directory = useQuery({
@@ -81,8 +84,15 @@ export default function DirectoryPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-56 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm sm:max-w-sm">
+      <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div
+          className={`grid gap-3 ${
+            String(roleCode).toUpperCase() === 'DOCTOR'
+              ? 'lg:grid-cols-[minmax(16rem,1.5fr)_minmax(9rem,1fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_auto]'
+              : 'lg:grid-cols-[minmax(16rem,1.5fr)_minmax(9rem,1fr)_minmax(10rem,1fr)_auto]'
+          }`}
+        >
+        <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500">
           <Search size={16} className="shrink-0 text-slate-400" />
           <input
             value={search}
@@ -94,33 +104,40 @@ export default function DirectoryPage() {
         </div>
         <select
           value={roleCode}
-          onChange={(event) => { setRoleCode(event.target.value); setPage(0); }}
+          onChange={(event) => {
+            const nextRole = event.target.value;
+            setRoleCode(nextRole);
+            if (String(nextRole).toUpperCase() !== 'DOCTOR') setDepartmentId('');
+            setPage(0);
+          }}
           aria-label="Filter by role"
-          className={inputClass + ' mt-0 w-auto min-w-40'}
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
         >
           <option value="">All roles</option>
           {(roleOptions.data || []).map((role) => (
             <option key={role.code} value={role.code}>{role.name}</option>
           ))}
         </select>
-        <select
-          value={departmentId}
-          onChange={(event) => { setDepartmentId(event.target.value); setPage(0); }}
-          aria-label="Filter by department"
-          className={inputClass + ' mt-0 w-auto min-w-40'}
-        >
-          <option value="">All departments</option>
-          {(departments.data?.content || []).map((dept) => (
-            <option key={dept.id} value={dept.id}>
-              {dept.name}
-            </option>
-          ))}
-        </select>
+        {String(roleCode).toUpperCase() === 'DOCTOR' && (
+          <select
+            value={departmentId}
+            onChange={(event) => { setDepartmentId(event.target.value); setPage(0); }}
+            aria-label="Filter doctors by department"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+          >
+            <option value="">All departments</option>
+            {(departments.data?.content || []).map((dept) => (
+              <option key={dept.id} value={dept.id}>
+                {dept.name}
+              </option>
+            ))}
+          </select>
+        )}
         <select
           value={accountStatus}
           onChange={(event) => { setAccountStatus(event.target.value); setPage(0); }}
           aria-label="Filter by account status"
-          className={inputClass + ' mt-0 w-auto min-w-40'}
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
         >
           <option value="">All accounts</option>
           <option value="ACTIVE">Active</option>
@@ -132,20 +149,21 @@ export default function DirectoryPage() {
           type="button"
           onClick={() => directory.refetch()}
           aria-label="Refresh"
-          className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50"
         >
           <RefreshCw size={15} className={directory.isFetching ? 'animate-spin' : ''} />
         </button>
+        </div>
         {(search || roleCode || departmentId || accountStatus) && (
           <button
             type="button"
             onClick={resetFilters}
-            className="rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100"
+            className="mt-2 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"
           >
             Clear filters
           </button>
         )}
-      </div>
+      </section>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         {directory.isLoading && <LoadingState label="Loading staff…" />}
@@ -170,8 +188,7 @@ export default function DirectoryPage() {
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <th className="px-4 py-2.5">Staff</th>
                   <th className="px-4 py-2.5">Role</th>
-                  <th className="px-4 py-2.5">Employment</th>
-                  <th className="px-4 py-2.5">Account</th>
+                  <th className="px-4 py-2.5">Status</th>
                   <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -179,17 +196,19 @@ export default function DirectoryPage() {
                 {rows.map((staff) => (
                   <tr key={staff.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60">
                     <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900">{staff.firstName} {staff.lastName}</p>
+                      <p className="font-medium text-slate-900">
+                        {(staff.roleCodes || []).some((code) => String(code).toUpperCase() === 'DOCTOR') && 'Dr. '}
+                        {staff.firstName} {staff.lastName}
+                      </p>
                       <p className="text-xs text-slate-500">
                         {staff.email}
                         {staff.employeeCode ? ` · ${staff.employeeCode}` : ''}
                       </p>
                     </td>
                     <td className="px-4 py-3 text-slate-700">
-                      {(staff.roleCodes || []).map((code) => code.replaceAll('_', ' ')).join(', ') || '—'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge status={staff.employmentStatus}>{(staff.employmentStatus || '—').replaceAll('_', ' ')}</Badge>
+                      {(staff.roleCodes || [])
+                        .map((code) => code.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()))
+                        .join(', ') || '—'}
                     </td>
                     <td className="px-4 py-3">
                       <Badge status={staff.accountStatus} />

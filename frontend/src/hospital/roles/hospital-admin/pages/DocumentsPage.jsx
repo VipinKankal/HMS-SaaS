@@ -20,7 +20,7 @@ import {
   PageHead,
   Panel,
   inputClass,
-} from '../components/ui';
+} from '../../../components/ui';
 
 const CATEGORIES = [
   'QUALIFICATION',

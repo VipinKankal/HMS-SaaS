@@ -76,8 +76,9 @@ public class ReceptionistDashboardService {
         Branch branch = branchRepository.findById(branchId).orElse(null);
         dto.setBranchName(branch != null ? branch.getName() : null);
 
-        var todayAppts = appointmentRepository.search(
-                orgId, branchId, null, null, null, startOfDay, endOfDay, PageRequest.of(0, 200));
+        var todayAppts = appointmentRepository
+                .findByOrganizationIdAndBranchIdAndScheduledStartAtGreaterThanEqualAndScheduledStartAtLessThan(
+                        orgId, branchId, startOfDay, endOfDay, PageRequest.of(0, 200));
 
         dto.setTodayAppointments((int) todayAppts.getTotalElements());
 

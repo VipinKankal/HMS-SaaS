@@ -93,7 +93,7 @@ fs.mkdirSync(path.join(root,'docs'),{recursive:true});
 fs.writeFileSync(path.join(root,'docs/api-inventory.json'),JSON.stringify(inventory,null,2)+'\n');
 const intro=`# HMS SaaS API documentation
 
-Spring Boot 4 / Spring MVC modular monolith, Java 21, PostgreSQL, Flyway, Spring Security and springdoc 3. DTO schemas and validation constraints are read from actual controller signatures and Jakarta validation annotations.
+Spring Boot 4 / Spring MVC modular monolith, Java 25 (LTS), PostgreSQL, Flyway, Spring Security and springdoc 3. DTO schemas and validation constraints are read from actual controller signatures and Jakarta validation annotations.
 
 ## Run locally
 

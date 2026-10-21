@@ -3,7 +3,6 @@ package com.hms.staff.service;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -96,8 +95,7 @@ public class StaffRoleChangeService {
 currentAssignments.stream().map(userRole -> userRole.getRoleId()).collect(Collectors.toSet()))
 .stream().map(role -> role.getCode()).collect(Collectors.toSet());
 
-        Instant now = Instant.now();
-UUID actingBranch = currentAssignments.stream().map(userRole -> userRole.getBranchId())
+ UUID actingBranch = currentAssignments.stream().map(userRole -> userRole.getBranchId())
                 .filter(java.util.Objects::nonNull).findFirst()
                 .orElseGet(() -> userBranchRepository.findByUserIdAndStatus(staffId, STATUS_ACTIVE).stream()
 .map(userBranch -> userBranch.getBranchId()).findFirst()

@@ -15,7 +15,8 @@ class AppointmentSecurityTest {
     final AppointmentRepository repository = mock(AppointmentRepository.class);
     final AuthorizationService auth = mock(AuthorizationService.class);
     final AppointmentService service = new AppointmentService(repository, auth, mock(com.hms.opd.service.NumberingService.class),
-            mock(com.hms.doctor.service.DoctorAvailabilityService.class), mock(org.springframework.jdbc.core.JdbcTemplate.class), mock(com.hms.audit.service.AuditService.class));
+            mock(com.hms.doctor.service.DoctorAvailabilityService.class), mock(org.springframework.jdbc.core.JdbcTemplate.class),
+            mock(com.hms.audit.service.AuditService.class), mock(com.hms.doctor.repository.DoctorFeeRepository.class));
     final UUID organization = UUID.randomUUID(), branch = UUID.randomUUID(), id = UUID.randomUUID();
     Appointment appointment(String status) {
         Appointment a = new Appointment(); a.setId(id); a.setOrganizationId(organization); a.setBranchId(branch); a.setStatus(status);

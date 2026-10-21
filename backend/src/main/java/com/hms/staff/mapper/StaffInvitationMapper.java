@@ -8,6 +8,7 @@ public final class StaffInvitationMapper {
     private StaffInvitationMapper() { }
 
     public static StaffInvitationResponse toResponse(StaffInvitation entity) {
+        Integer resendCount = entity.getResendCount();
         return new StaffInvitationResponse(
                 entity.getId(),
                 entity.getOrganizationId(),
@@ -17,7 +18,7 @@ public final class StaffInvitationMapper {
                 entity.getRoleCode(),
                 entity.getDepartmentId(),
                 entity.getStatus(),
-                entity.getResendCount() == null ? 0 : entity.getResendCount(),
+                resendCount == null ? 0 : resendCount.intValue(),
                 entity.getExpiresAt(),
                 entity.getLastSentAt(),
                 entity.getAcceptedAt(),

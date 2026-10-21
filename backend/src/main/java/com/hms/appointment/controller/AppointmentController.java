@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.hms.appointment.dto.request.AppointmentRequest;
 import com.hms.appointment.dto.request.AppointmentStatusUpdateRequest;
 import com.hms.appointment.dto.response.AppointmentResponse;
+import com.hms.appointment.dto.response.ConsultationFeeResponse;
 import com.hms.appointment.service.AppointmentService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
@@ -24,6 +25,15 @@ public class AppointmentController {
 
     public AppointmentController(AppointmentService service) {
         this.service = service;
+    }
+    @io.swagger.v3.oas.annotations.Operation(summary = "quote Appointment Consultation Fee", description = "Returns the active doctor consultation fee for the authenticated receptionist branch.")
+    @GetMapping("/consultation-fee")
+    public ResponseEntity<ApiResponse<ConsultationFeeResponse>> consultationFee(
+            @RequestParam UUID doctorId,
+            @RequestParam UUID appointmentTypeId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.consultationFee(doctorId, appointmentTypeId), "Consultation fee retrieved", requestId));
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "list Appointment", description = "list Appointment. Service authorization checks include APPOINTMENT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")

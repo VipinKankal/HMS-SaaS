@@ -21,7 +21,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.hms.audit.service.AuditService;
-import com.hms.branch.entity.Branch;
 import com.hms.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
@@ -157,7 +156,6 @@ public class StaffInvitationService {
     @Transactional(readOnly = true)
     public PageResponse<StaffInvitationResponse> list(UUID branchId, String status, int page, int size) {
         authorizationService.requirePermission("USER_VIEW");
-        UUID organizationId = scope.organizationId();
         Set<UUID> scopedBranches = scope.scopedBranchIds();
         if (scopedBranches.isEmpty()) {
             throw new AuthorizationException("BRANCH_ACCESS_DENIED", "Branch access denied");
@@ -196,7 +194,8 @@ public class StaffInvitationService {
         if (!invitation.getExpiresAt().isAfter(now)) {
             throw new BusinessValidationException("INVITATION_EXPIRED", "This invitation has expired");
         }
-        if (invitation.getResendCount() != null && invitation.getResendCount() >= MAX_RESENDS) {
+        Integer resendCount = invitation.getResendCount();
+        if (resendCount != null && resendCount >= MAX_RESENDS) {
             throw new BusinessValidationException("INVITATION_RESEND_LIMIT",
                     "This invitation has reached its resend limit");
         }
@@ -205,10 +204,20 @@ public class StaffInvitationService {
             throw new BusinessValidationException("INVITATION_RESEND_RATE_LIMITED",
                     "Please wait before resending this invitation");
         }
+        // A staff email may have been corrected by an administrator after the
+        // invitation was first issued. Always bind a replacement link to the
+        // current account email so acceptance cannot fail its identity check.
+        if (invitation.getUserId() != null) {
+            userRepository.findById(invitation.getUserId()).ifPresent(user -> {
+                if (user.getEmail() != null && !user.getEmail().equalsIgnoreCase(invitation.getEmail())) {
+                    invitation.setEmail(user.getEmail());
+                }
+            });
+        }
         String raw = generateRawToken();
         invitation.setTokenHash(hash(raw));
         invitation.setStatus(StaffInvitation.STATUS_SENT);
-        invitation.setResendCount((invitation.getResendCount() == null ? 0 : invitation.getResendCount()) + 1);
+        invitation.setResendCount((resendCount == null ? 0 : resendCount) + 1);
         invitation.setLastSentAt(now);
         invitation.setUpdatedAt(now);
         StaffInvitation saved = repository.save(invitation);
@@ -356,6 +365,9 @@ public class StaffInvitationService {
     private void dispatch(StaffInvitation invitation, String rawToken, Instant now) {
         Organization organization = organizationRepository.findById(invitation.getOrganizationId()).orElse(null);
         String inviteUrl = inviteUrlTemplate.replace(TOKEN_PLACEHOLDER, rawToken);
+        if (organization != null && organization.getSlug() != null && !organization.getSlug().isBlank()) {
+            inviteUrl = inviteUrl.replace("{slug}", organization.getSlug());
+        }
         long expiresInDays = Math.max(1L, (long) Math.ceil(tokenLifetime.toHours() / 24.0));
         notificationPublisher.publish(new NotificationEvent(
                 invitation.getOrganizationId(), invitation.getBranchId(), null, null,

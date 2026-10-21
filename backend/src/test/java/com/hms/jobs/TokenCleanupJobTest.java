@@ -12,9 +12,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.jobs.task.TokenCleanupJob;
-import com.hms.patientportal.repository.PatientPortalSessionRepository;
-import com.hms.user.repository.PasswordResetTokenRepository;
-import com.hms.user.repository.RefreshTokenRepository;
+import com.hms.modules.patientportal.repository.PatientPortalSessionRepository;
+import com.hms.modules.user.repository.PasswordResetTokenRepository;
+import com.hms.modules.user.repository.RefreshTokenRepository;
 @ExtendWith(MockitoExtension.class)
 class TokenCleanupJobTest {
 

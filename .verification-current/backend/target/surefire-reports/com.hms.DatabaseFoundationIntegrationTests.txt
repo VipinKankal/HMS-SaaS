@@ -1,0 +1,68 @@
+-------------------------------------------------------------------------------
+Test set: com.hms.DatabaseFoundationIntegrationTests
+-------------------------------------------------------------------------------
+Tests run: 4, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 45.19 s <<< FAILURE! -- in com.hms.DatabaseFoundationIntegrationTests
+com.hms.DatabaseFoundationIntegrationTests.connectsRunsAllFlywayMigrationsAndReportsDatabaseHealth -- Time elapsed: 0.868 s <<< FAILURE!
+java.lang.AssertionError: 
+[columns of patients] 
+Expecting actual:
+  ["id",
+    "organization_id",
+    "uhid",
+    "first_name",
+    "middle_name",
+    "last_name",
+    "date_of_birth",
+    "gender_id",
+    "blood_group_id",
+    "marital_status",
+    "occupation",
+    "status",
+    "deceased_at",
+    "created_at",
+    "updated_at",
+    "branch_id",
+    "registered_by",
+    "estimated_age_years",
+    "address_line",
+    "city",
+    "state",
+    "pin_code",
+    "emergency_contact_name",
+    "emergency_contact_number",
+    "emergency_contact_relationship",
+    "guardian_name",
+    "registration_path"]
+to contain exactly in any order:
+  ["blood_group_id",
+    "created_at",
+    "date_of_birth",
+    "deceased_at",
+    "first_name",
+    "gender_id",
+    "id",
+    "last_name",
+    "marital_status",
+    "middle_name",
+    "occupation",
+    "organization_id",
+    "status",
+    "uhid",
+    "updated_at"]
+but the following elements were unexpected:
+  ["branch_id",
+    "registered_by",
+    "estimated_age_years",
+    "address_line",
+    "city",
+    "state",
+    "pin_code",
+    "emergency_contact_name",
+    "emergency_contact_number",
+    "emergency_contact_relationship",
+    "guardian_name",
+    "registration_path"]
+
+	at com.hms.DatabaseFoundationIntegrationTests.assertCompleteCanonicalCatalog(DatabaseFoundationIntegrationTests.java:256)
+	at com.hms.DatabaseFoundationIntegrationTests.connectsRunsAllFlywayMigrationsAndReportsDatabaseHealth(DatabaseFoundationIntegrationTests.java:123)
+

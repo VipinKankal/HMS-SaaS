@@ -1,0 +1,1 @@
+C:/Program Files/PostgreSQL/18/bin/postgres.exe "-D" "D:/HMS-SaaS/backend/.test-data/pg-test-03ef707805154bcfad0531d63a57db70/data" "-p" "55439" "-h" "127.0.0.1"

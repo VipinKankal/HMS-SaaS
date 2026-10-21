@@ -11,10 +11,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
-import com.hms.audit.service.AuditService;
-import com.hms.common.tenant.TenantContextScope;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.SubscriptionRepository;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.security.tenant.TenantContextScope;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
 /**
  * Durable subscription-expiry worker (§16, §17, §56). Any TRIAL/ACTIVE/PAUSED subscription whose
  * current period has ended is transitioned to EXPIRED. Each transition runs under the tenant

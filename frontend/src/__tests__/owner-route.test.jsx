@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import OwnerRoute from '../hospital/roles/hospital-owner/routes/OwnerRoute';
-import { ownsCurrentTenant } from '../lib/tenantHost';
-import { useSession } from '../hooks/useSession';
-import { clearSession, getSession, setAuthenticatedSession, updateSessionTokens } from '../lib/session';
+import OwnerRoute from '../roles/hospital-owner/routes/OwnerRoute';
+import { ownsCurrentTenant } from '../shared/utils/tenantHost';
+import { useSession } from '../shared/hooks/useSession';
+import { clearSession, getSession, setAuthenticatedSession, updateSessionTokens } from '../auth/session';
 
-vi.mock('../hooks/useSession', () => ({ useSession: vi.fn() }));
-vi.mock('../lib/tenantHost', async (importOriginal) => {
+vi.mock('../shared/hooks/useSession', () => ({ useSession: vi.fn() }));
+vi.mock('../shared/utils/tenantHost', async (importOriginal) => {
   const actual = await importOriginal();
   return { ...actual, getCurrentHostname: () => 'sveea.lvh.me' };
 });

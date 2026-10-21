@@ -1,18 +1,18 @@
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
-import Login from '../hospital/auth/pages/Login';
-import NotFound from '../components/NotFound';
-import AccessDenied from '../components/AccessDenied';
-import ForgotPassword from '../hospital/auth/pages/ForgotPassword';
-import ResetPassword from '../hospital/auth/pages/ResetPassword';
-import AcceptInvitation from '../hospital/auth/pages/AcceptInvitation';
-import SuperAdminRoute from '../components/auth/SuperAdminRoute';
-import { SuperAdminFeature } from '../platform/super-admin/SuperAdminFeature';
-import OwnerRoute from '../hospital/roles/hospital-owner/routes/OwnerRoute';
-import OwnerLayout from '../hospital/roles/hospital-owner/layouts/OwnerLayout';
-import OwnerDashboard from '../hospital/roles/hospital-owner/pages/OwnerDashboard';
-import OwnerBranchManagement from '../hospital/roles/hospital-owner/pages/OwnerBranchManagement';
-import OwnerHospitalAdmins from '../hospital/roles/hospital-owner/pages/OwnerHospitalAdmins';
-import OwnerStaffOverview from '../hospital/roles/hospital-owner/pages/OwnerStaffOverview';
+import Login from '../auth/Login';
+import NotFound from '../shared/ui/NotFound';
+import AccessDenied from '../shared/ui/AccessDenied';
+import ForgotPassword from '../auth/ForgotPassword';
+import ResetPassword from '../auth/ResetPassword';
+import AcceptInvitation from '../auth/AcceptInvitation';
+import SuperAdminRoute from '../auth/guards/SuperAdminRoute';
+import { SuperAdminFeature } from '../roles/super-admin/SuperAdminFeature';
+import OwnerRoute from '../roles/hospital-owner/routes/OwnerRoute';
+import OwnerLayout from '../roles/hospital-owner/layouts/OwnerLayout';
+import OwnerDashboard from '../roles/hospital-owner/dashboard/OwnerDashboard';
+import OwnerBranchManagement from '../roles/hospital-owner/branches/OwnerBranchManagement';
+import OwnerHospitalAdmins from '../roles/hospital-owner/staff/OwnerHospitalAdmins';
+import OwnerStaffOverview from '../roles/hospital-owner/staff/OwnerStaffOverview';
 import {
   OwnerDoctorMonitoringPage,
   OwnerAlertsPage,
@@ -22,23 +22,37 @@ import {
   OwnerProfileSecurityPage,
   OwnerReportsPage,
   OwnerSubscriptionsPage,
-} from '../hospital/roles/hospital-owner/pages/OwnerManagementPages';
-import HospitalAdminRoute from '../hospital/roles/hospital-admin/routes/HospitalAdminRoute';
-import HospitalAdminLayout from '../hospital/roles/hospital-admin/layouts/HospitalAdminLayout';
-import OverviewPage from '../hospital/roles/hospital-admin/pages/OverviewPage';
-import DirectoryPage from '../hospital/roles/hospital-admin/pages/DirectoryPage';
-import StaffProfilePage from '../hospital/roles/hospital-admin/pages/StaffProfilePage';
-import OnboardingPage from '../hospital/roles/hospital-admin/pages/OnboardingPage';
-import InvitationsPage from '../hospital/roles/hospital-admin/pages/InvitationsPage';
-import AccessControlPage from '../hospital/roles/hospital-admin/pages/AccessControlPage';
-import RoleManagementPage from '../hospital/roles/hospital-admin/pages/RoleManagementPage';
-import ShiftsPage from '../hospital/roles/hospital-admin/pages/ShiftsPage';
-import DocumentsPage from '../hospital/roles/hospital-admin/pages/DocumentsPage';
-import ChecklistPage from '../hospital/roles/hospital-admin/pages/ChecklistPage';
-import AuditPage from '../hospital/roles/hospital-admin/pages/AuditPage';
-import ProfileSecurityPage from '../hospital/roles/hospital-admin/pages/ProfileSecurityPage';
-import DepartmentsPage from '../hospital/roles/hospital-admin/pages/DepartmentsPage';
-import StaffHome from '../hospital/roles/staff/pages/StaffHome';
+} from '../roles/hospital-owner/management/OwnerManagementPages';
+import HospitalAdminRoute from '../roles/hospital-admin/routes/HospitalAdminRoute';
+import HospitalAdminLayout from '../roles/hospital-admin/layouts/HospitalAdminLayout';
+import OverviewPage from '../roles/hospital-admin/dashboard/OverviewPage';
+import DirectoryPage from '../roles/hospital-admin/staff/DirectoryPage';
+import StaffProfilePage from '../roles/hospital-admin/staff/StaffProfilePage';
+import OnboardingPage from '../roles/hospital-admin/onboarding/OnboardingPage';
+import InvitationsPage from '../roles/hospital-admin/invitations/InvitationsPage';
+import AccessControlPage from '../roles/hospital-admin/access/AccessControlPage';
+import RoleManagementPage from '../roles/hospital-admin/access/RoleManagementPage';
+import ShiftsPage from '../roles/hospital-admin/shifts/ShiftsPage';
+import DocumentsPage from '../roles/hospital-admin/documents/DocumentsPage';
+import ChecklistPage from '../roles/hospital-admin/checklist/ChecklistPage';
+import AuditPage from '../roles/hospital-admin/audit/AuditPage';
+import ProfileSecurityPage from '../roles/hospital-admin/profile/ProfileSecurityPage';
+import DepartmentsPage from '../roles/hospital-admin/departments/DepartmentsPage';
+import StaffHome from '../roles/staff/home/StaffHome';
+import ReceptionistRoute from '../roles/receptionist/routes/ReceptionistRoute';
+import ReceptionistLayout from '../roles/receptionist/layouts/ReceptionistLayout';
+import DashboardPage from '../roles/receptionist/dashboard/DashboardPage';
+import PatientsPage from '../roles/receptionist/patients/PatientsPage';
+import RegistrationPage from '../roles/receptionist/patients/RegistrationPage';
+import AppointmentsPage from '../roles/receptionist/appointments/AppointmentsPage';
+import SchedulePage from '../roles/receptionist/appointments/SchedulePage';
+import QueuePage from '../roles/receptionist/queue/QueuePage';
+import IpdPage from '../roles/receptionist/ipd/IpdPage';
+import BillingPage from '../roles/receptionist/billing/BillingPage';
+import WorklistPage from '../roles/receptionist/worklist/WorklistPage';
+import TasksPage from '../roles/receptionist/tasks/TasksPage';
+import ProfilePage from '../roles/receptionist/profile/ProfilePage';
+import PatientProfilePage from '../roles/receptionist/patients/PatientProfilePage';
 
 export const router = createBrowserRouter([
   {
@@ -116,6 +130,25 @@ export const router = createBrowserRouter([
       { path: 'checklist', element: <ChecklistPage /> },
       { path: 'audit', element: <AuditPage /> },
       { path: 'profile', element: <ProfileSecurityPage /> },
+    ],
+  },
+  {
+    path: '/receptionist',
+    element: <ReceptionistRoute><ReceptionistLayout /></ReceptionistRoute>,
+    children: [
+      { index: true, element: <Navigate to="dashboard" replace /> },
+      { path: 'dashboard', element: <DashboardPage /> },
+      { path: 'patients', element: <PatientsPage /> },
+      { path: 'patients/:patientId', element: <PatientProfilePage /> },
+      { path: 'registration', element: <RegistrationPage /> },
+      { path: 'appointments', element: <AppointmentsPage /> },
+      { path: 'schedule', element: <SchedulePage /> },
+      { path: 'queue', element: <QueuePage /> },
+      { path: 'ipd', element: <IpdPage /> },
+      { path: 'billing', element: <BillingPage /> },
+      { path: 'worklist', element: <WorklistPage /> },
+      { path: 'tasks', element: <TasksPage /> },
+      { path: 'profile', element: <ProfilePage /> },
     ],
   },
   { path: '/staff/home', Component: StaffHome },

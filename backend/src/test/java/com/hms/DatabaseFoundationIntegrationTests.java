@@ -37,14 +37,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.hms.company.entity.Company;
-import com.hms.company.repository.CompanyRepository;
-import com.hms.subscription.entity.Feature;
-import com.hms.subscription.entity.Plan;
-import com.hms.subscription.entity.PlanFeature;
-import com.hms.subscription.repository.FeatureRepository;
-import com.hms.subscription.repository.PlanFeatureRepository;
-import com.hms.subscription.repository.PlanRepository;
+import com.hms.modules.company.entity.Company;
+import com.hms.modules.company.repository.CompanyRepository;
+import com.hms.modules.subscription.entity.Feature;
+import com.hms.modules.subscription.entity.Plan;
+import com.hms.modules.subscription.entity.PlanFeature;
+import com.hms.modules.subscription.repository.FeatureRepository;
+import com.hms.modules.subscription.repository.PlanFeatureRepository;
+import com.hms.modules.subscription.repository.PlanRepository;
 @SpringBootTest(properties = {
         "logging.level.com.hms=INFO",
         "management.endpoint.health.show-details=always",
@@ -212,6 +212,20 @@ class DatabaseFoundationIntegrationTests {
         expected.get("radiology_studies").put("accession_number", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
         // BWF-143: non-gateway reference captured on payment retry transactions.
         expected.get("patient_payment_transactions").put("reference_number", typeExpectation("VARCHAR(50)", "UNSPECIFIED"));
+        // V49: receptionist patient-registration profile fields. These are nullable by design
+        // except registration_path, whose migration default supplies NON_ABHA for legacy rows.
+        expected.get("patients").put("branch_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("patients").put("registered_by", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("patients").put("estimated_age_years", typeExpectation("INTEGER", "UNSPECIFIED"));
+        expected.get("patients").put("address_line", typeExpectation("VARCHAR(300)", "UNSPECIFIED"));
+        expected.get("patients").put("city", typeExpectation("VARCHAR(120)", "UNSPECIFIED"));
+        expected.get("patients").put("state", typeExpectation("VARCHAR(120)", "UNSPECIFIED"));
+        expected.get("patients").put("pin_code", typeExpectation("VARCHAR(20)", "UNSPECIFIED"));
+        expected.get("patients").put("emergency_contact_name", typeExpectation("VARCHAR(150)", "UNSPECIFIED"));
+        expected.get("patients").put("emergency_contact_number", typeExpectation("VARCHAR(30)", "UNSPECIFIED"));
+        expected.get("patients").put("emergency_contact_relationship", typeExpectation("VARCHAR(50)", "UNSPECIFIED"));
+        expected.get("patients").put("guardian_name", typeExpectation("VARCHAR(150)", "UNSPECIFIED"));
+        expected.get("patients").put("registration_path", typeExpectation("VARCHAR(30)", "YES"));
         // Backend reporting/export adds a durable export job table outside the 103-table catalog.
         String[] canonicalTables = expected.keySet().toArray(String[]::new);
 
@@ -222,7 +236,7 @@ class DatabaseFoundationIntegrationTests {
                 "staff_document_metadata", "branch_onboarding", "owner_usage_alerts", "visit_usage_records",
                 "admission_requests", "admission_request_status_history", "doctor_admission_advice",
                 "discharge_clearances", "bed_transfer_requests", "attendant_passes", "receptionist_tasks",
-                "shift_handovers", "service_price_versions");
+                "shift_handovers", "service_price_versions", "patient_family_relationships");
         Set<String> allApplicationTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
@@ -240,7 +254,7 @@ class DatabaseFoundationIntegrationTests {
                       'owner_usage_alerts', 'visit_usage_records', 'admission_requests',
                       'admission_request_status_history', 'doctor_admission_advice', 'discharge_clearances',
                       'bed_transfer_requests', 'attendant_passes', 'receptionist_tasks', 'shift_handovers',
-                      'service_price_versions')
+                      'service_price_versions', 'patient_family_relationships')
                 """, String.class));
         assertThat(actualTables).containsExactlyInAnyOrderElementsOf(expected.keySet());
 
@@ -284,6 +298,10 @@ class DatabaseFoundationIntegrationTests {
                 if (table.getKey().equals("subscriptions") && column.getKey().equals("branch_id")) {
                     approvedNullability = Boolean.TRUE;
                 }
+                // V49 permits receptionist registration without a last name.
+                if (table.getKey().equals("patients") && column.getKey().equals("last_name")) {
+                    approvedNullability = Boolean.TRUE;
+                }
                 if (approvedNullability != null) {
                     assertThat(actual.get("is_nullable")).as("nullability %s.%s", table.getKey(), column.getKey())
                             .isEqualTo(approvedNullability ? "YES" : "NO");
@@ -313,7 +331,7 @@ class DatabaseFoundationIntegrationTests {
                       'owner_usage_alerts', 'visit_usage_records', 'admission_requests',
                       'admission_request_status_history', 'doctor_admission_advice', 'discharge_clearances',
                       'bed_transfer_requests', 'attendant_passes', 'receptionist_tasks', 'shift_handovers',
-                      'service_price_versions')
+                      'service_price_versions', 'patient_family_relationships')
                 """, String.class);
         assertThat(primaryKeys).containsExactlyInAnyOrderElementsOf(
                 expected.keySet().stream().map(table -> table + ".id").toList());
@@ -456,7 +474,7 @@ class DatabaseFoundationIntegrationTests {
                 WHERE table_schema.nspname = current_schema()
                   AND table_relation.relname IN (%s)
                   AND check_constraint.contype = 'c'
-                  AND check_constraint.conname NOT IN ('ck_users_account_status')
+                  AND check_constraint.conname NOT IN ('ck_users_account_status', 'chk_patient_estimated_age')
                 """.formatted(placeholders(tableNames.length)), Integer.class, (Object[]) tableNames);
         assertThat(checks).isZero();
     }
@@ -491,7 +509,7 @@ class DatabaseFoundationIntegrationTests {
                        'ix_users_organization_account_status',
                        'uq_roles_company_global_code',
                        'uq_roles_organization_code',
-                       'uq_user_roles_user_role_active')
+                       'uq_user_roles_user_role_active', 'idx_patients_organization_branch')
                  """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(extraIndexes).isEmpty();
     }
@@ -657,7 +675,11 @@ class DatabaseFoundationIntegrationTests {
                 "receptionist_tasks.organization_id->organizations.id",
                 "receptionist_tasks.patient_id->patients.id",
                 "shift_handovers.organization_id->organizations.id",
-                "consultations.previous_consultation_id->consultations.id");
+                "consultations.previous_consultation_id->consultations.id",
+                "patient_family_relationships.created_by->users.id",
+                "patient_family_relationships.organization_id->organizations.id",
+                "patient_family_relationships.patient_id->patients.id",
+                "patient_family_relationships.related_patient_id->patients.id");
     }
 
     private void assertUniqueConstraint(String constraintName, String expectedDefinition) {

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { classNames } from '../lib/utils';
-import { createRequestId } from '../lib/axios';
-import { clearSession, getSession, setAuthenticatedSession } from '../lib/session';
+import { classNames } from '../shared/utils/utils';
+import { createRequestId } from '../api/client';
+import { clearSession, getSession, setAuthenticatedSession } from '../auth/session';
+import { normalizeApiError } from '../shared/utils/apiError';
 
 describe('Session Utilities', () => {
   it('classNames utility works correctly', () => {
@@ -51,5 +52,21 @@ describe('Session persistence', () => {
     clearSession();
     expect(getSession().accessToken).toBeNull();
     expect(window.sessionStorage.getItem('hms.auth.session.v1')).toBeNull();
+  });
+});
+
+describe('safe user-facing API messages', () => {
+  const apiFailure = (status, code) => ({ response: { status, data: { code }, headers: {} } });
+
+  it('does not present bad login credentials as an expired session', () => {
+    expect(normalizeApiError(apiFailure(401, 'AUTH_INVALID_CREDENTIALS')).message)
+      .toBe('Email or password is incorrect.');
+  });
+
+  it('provides a safe next step for access and appointment errors', () => {
+    expect(normalizeApiError(apiFailure(403, 'BRANCH_ACCESS_DENIED')).message)
+      .toContain('selected branch');
+    expect(normalizeApiError(apiFailure(409, 'APPOINTMENT_SLOT_UNAVAILABLE')).message)
+      .toContain('Choose another time');
   });
 });

@@ -1,0 +1,28 @@
+name: Set up backend toolchain
+description: Install the Java and Maven versions required by the backend
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        java-version: '25'
+        distribution: temurin
+        cache: maven
+        cache-dependency-path: backend/pom.xml
+    - name: Install Maven 3.10.0
+      shell: bash
+      run: |
+        set -euo pipefail
+        base=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.10.0
+        archive=apache-maven-3.10.0-bin.tar.gz
+        cd "$RUNNER_TEMP"
+        curl --fail --silent --show-error --location "$base/$archive" -o "$archive"
+        curl --fail --silent --show-error --location "$base/$archive.sha512" -o "$archive.sha512"
+        printf '%s  %s\n' "$(cat "$archive.sha512")" "$archive" | sha512sum --check -
+        tar -xzf "$archive"
+        echo "$RUNNER_TEMP/apache-maven-3.10.0/bin" >> "$GITHUB_PATH"
+    - name: Verify toolchain
+      shell: bash
+      run: |
+        java -version
+        "$RUNNER_TEMP/apache-maven-3.10.0/bin/mvn" --version

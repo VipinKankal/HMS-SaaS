@@ -32,7 +32,7 @@ test.describe('FLOW-01: super-admin hospital onboarding (browser)', () => {
 
     // Step 1: My Company
     await expect(page.getByRole('heading', { name: 'My Company' })).toBeVisible();
-    await expect(page.getByText(company.name)).toBeVisible();
+    await expect(page.getByText(company.name, { exact: true }).first()).toBeVisible();
     await page.getByRole('button', { name: 'Continue to Plan Selection' }).click();
 
     // Step 2: Select Plan

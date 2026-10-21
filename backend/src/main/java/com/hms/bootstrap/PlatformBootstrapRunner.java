@@ -11,15 +11,15 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.hms.company.entity.Company;
-import com.hms.company.repository.CompanyRepository;
-import com.hms.rbac.entity.Role;
-import com.hms.rbac.entity.UserRole;
-import com.hms.rbac.repository.RoleRepository;
-import com.hms.rbac.repository.UserRoleRepository;
-import com.hms.user.entity.User;
-import com.hms.user.repository.UserRepository;
-import com.hms.user.service.UserService;
+import com.hms.modules.company.entity.Company;
+import com.hms.modules.company.repository.CompanyRepository;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.entity.UserRole;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.service.UserService;
 
 /**
  * One-time deployment bootstrap. It is deliberately configuration-only: there

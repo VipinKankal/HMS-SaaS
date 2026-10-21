@@ -1,7 +1,7 @@
 package com.hms.common.pagination;
 
-import com.hms.branch.entity.Branch;
-import com.hms.user.entity.User;
+import com.hms.modules.branch.entity.Branch;
+import com.hms.modules.user.entity.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;

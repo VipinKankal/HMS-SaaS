@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { patientRegistrationSchema } from '../validations/patient';
-import { formatDate, formatDateTime, displayName, classNames } from '../lib/utils';
+import { patientRegistrationSchema } from '../shared/validation/patient';
+import { formatDate, formatDateTime, displayName, classNames } from '../shared/utils/utils';
 
 describe('Patient Registration Validation', () => {
   it('should accept valid patient data', () => {

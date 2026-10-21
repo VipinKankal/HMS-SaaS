@@ -47,7 +47,13 @@ function permissions(type,method,seen=new Set(),depth=0) {
   return result;
 }
 const inventory=[];
-for(const file of files.filter(f=>sources.get(path.basename(f,'.java')).includes('@RestController\n') || sources.get(path.basename(f,'.java')).includes('@RestController\r\n'))) {
+function mappingPaths(argumentsText) {
+  if (!argumentsText) return [''];
+  const named = argumentsText.match(/(?:path|value)\s*=\s*(\{(?:[^"{}]|"[^"]*")*\}|"[^"]*")/);
+  const paths = named ? named[1] : /^\s*(?:"|\{)/.test(argumentsText) ? argumentsText : '';
+  return [...paths.matchAll(/"([^"]*)"/g)].map(match => match[1]).concat(paths ? [] : ['']);
+}
+for(const file of files.filter(f=>/@RestController\b/.test(sources.get(path.basename(f,'.java'))))) {
   // Regeneration must replace, not accumulate, annotations. Existing project
   // annotations may be multi-line (notably descriptions); a line-only matcher
   // creates duplicate non-repeatable @Operation annotations at runtime.
@@ -55,9 +61,9 @@ for(const file of files.filter(f=>sources.get(path.basename(f,'.java')).includes
     .replace(/\s*@(?:io\.swagger\.v3\.oas\.annotations\.)?Operation\((?:[^()]|\([^()]*\))*\)\s*/g,'\n    ')
     .replace(/\s*@(?:io\.swagger\.v3\.oas\.annotations\.responses\.)?ApiResponse\((?:[^()]|\([^()]*\))*\)\s*/g,'\n    ')
     .replace(/\s*@(?:io\.swagger\.v3\.oas\.annotations\.tags\.)?Tag\((?:[^()]|\([^()]*\))*\)\s*/g,'\n');
-  const module=source.match(/package com\.hms\.(\w+)/)[1], label=labels[module]||words(module), name=path.basename(file,'.java');
-  const baseMapping=source.match(/@RequestMapping\(([^\n]*)\)/)?.[1];
-  const bases=baseMapping?[...baseMapping.matchAll(/"([^"]+)"/g)].map(m=>m[1]):[];
+  const module=source.match(/package com\.hms\.(?:(?:modules|roles|security)\.)?(\w+)/)[1], label=labels[module]||words(module), name=path.basename(file,'.java');
+  const baseMapping=source.match(/@RequestMapping\(([^)]*)\)/)?.[1];
+  const bases=baseMapping?mappingPaths(baseMapping):[];
   const base=bases[0];
   if(!base) throw Error('Unrecognized base mapping '+file);
   const edits=[];
@@ -65,7 +71,7 @@ for(const file of files.filter(f=>sources.get(path.basename(f,'.java')).includes
   for(const m of source.matchAll(/@(Get|Post|Put|Patch|Delete|Request)Mapping(?:\(([^)]*)\))?/g)) {
     if(m[1]==='Request' && !m[2]?.includes('RequestMethod.')) continue;
     const method=ms.find(x=>x.start>m.index); if(!method) throw Error(file);
-    const paths=m[2]?[...m[2].matchAll(/"([^"]*)"/g)].map(x=>x[1]):[''];
+    const paths=mappingPaths(m[2]);
     const summary=words(method.name)+' '+words(name.replace(/Controller$/,''));
     const perms=[...permissions(name,method.name)].sort();
     let description=summary+'.';

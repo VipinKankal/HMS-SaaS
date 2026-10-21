@@ -28,10 +28,10 @@ export default defineConfig({
   webServer: process.env.E2E_SKIP_WEBSERVER
     ? undefined
     : {
-        command: 'npm run dev',
+        command: process.env.E2E_VITE_PORT ? `npm run dev -- --port ${Number(process.env.E2E_VITE_PORT)}` : 'npm run dev',
         url: baseURL,
         reuseExistingServer: true,
         timeout: 120_000,
-        env: { VITE_DEV_API_TARGET: backendOrigin },
+        env: { VITE_DEV_API_TARGET: backendOrigin, ...(process.env.E2E_ISOLATED === 'true' ? { VITE_API_BASE_URL: '/api/v1' } : {}) },
       },
 });

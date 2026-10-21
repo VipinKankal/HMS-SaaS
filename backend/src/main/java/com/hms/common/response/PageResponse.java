@@ -24,6 +24,7 @@ public record PageResponse<T>(
     }
 
     public static <S, T> PageResponse<T> from(Page<S> source, Function<S, T> mapper) {
+        java.util.Objects.requireNonNull(source, "Repository page must not be null");
         return new PageResponse<>(
                 source.getContent().stream().map(mapper).toList(),
                 source.getNumber(),

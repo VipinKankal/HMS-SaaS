@@ -2,11 +2,11 @@ package com.hms;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hms.common.config.JacksonConfiguration;
-import com.hms.common.config.OpenApiConfiguration;
-import com.hms.common.config.SecurityFoundationConfig;
+import com.hms.config.JacksonConfiguration;
+import com.hms.config.OpenApiConfiguration;
+import com.hms.config.SecurityFoundationConfig;
 import com.hms.common.response.ApiErrorResponseWriter;
-import com.hms.common.security.HmsJwtAuthenticationConverter;
+import com.hms.security.HmsJwtAuthenticationConverter;
 import com.hms.common.web.RequestIdFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,6 +89,8 @@ class OpenApiDocumentationTest {
         try (var client = HttpClient.newHttpClient()) {
             var response = get(client, "/v3/api-docs");
             assertThat(response.statusCode()).isEqualTo(200);
+            Files.createDirectories(Path.of("target"));
+            Files.writeString(Path.of("target/openapi-review.json"), response.body());
             JsonNode spec = mapper.readTree(response.body());
             assertThat(spec.path("openapi").asText()).startsWith("3.0.");
             Set<String> expected = new HashSet<>();

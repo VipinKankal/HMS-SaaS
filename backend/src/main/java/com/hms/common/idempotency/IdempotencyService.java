@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
-import com.hms.common.security.AuthorizationService;
+import com.hms.security.AuthorizationService;
 /** Stores the response in the same transaction as the business mutation. */
 @Service
 public class IdempotencyService {

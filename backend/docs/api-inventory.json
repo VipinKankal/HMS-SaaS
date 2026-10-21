@@ -112,6 +112,14 @@
     "handler": "AppointmentController.updateStatus"
   },
   {
+    "module": "Appointments",
+    "method": "GET",
+    "endpoint": "/api/v1/appointments/consultation-fee",
+    "auth": "Staff JWT",
+    "description": "consultation Fee Appointment. Service authorization checks include APPOINTMENT_CREATE. Checks may depend on request data and tenant scope.",
+    "handler": "AppointmentController.consultationFee"
+  },
+  {
     "module": "Audit",
     "method": "GET",
     "endpoint": "/api/v1/audit-logs",
@@ -1078,6 +1086,70 @@
     "auth": "Staff JWT",
     "description": "active Break Glass. Subject to service authorization, tenant scope and subscription feature checks.",
     "handler": "BreakGlassController.active"
+  },
+  {
+    "module": "hospitalowner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/alerts",
+    "auth": "Staff JWT",
+    "description": "alerts Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.alerts"
+  },
+  {
+    "module": "hospitalowner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/available-branch-plans",
+    "auth": "Staff JWT",
+    "description": "available Branch Plans Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.availableBranchPlans"
+  },
+  {
+    "module": "hospitalowner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/dashboard",
+    "auth": "Staff JWT",
+    "description": "dashboard Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.dashboard"
+  },
+  {
+    "module": "hospitalowner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/monitoring/doctors",
+    "auth": "Staff JWT",
+    "description": "doctors Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerMonitoringController.doctors"
+  },
+  {
+    "module": "hospitalowner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/monitoring/opd-ipd",
+    "auth": "Staff JWT",
+    "description": "opd Ipd Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerMonitoringController.opdIpd"
+  },
+  {
+    "module": "hospitalowner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/organization",
+    "auth": "Staff JWT",
+    "description": "organization Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.organization"
+  },
+  {
+    "module": "hospitalowner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/reports",
+    "auth": "Staff JWT",
+    "description": "reports Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.reports"
+  },
+  {
+    "module": "hospitalowner",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/subscriptions",
+    "auth": "Staff JWT",
+    "description": "subscriptions Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerDashboardController.subscriptions"
   },
   {
     "module": "Inpatient Care",
@@ -2442,10 +2514,34 @@
   {
     "module": "onboarding",
     "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/{id}/activate",
+    "auth": "Staff JWT",
+    "description": "activate Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.activate"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/{id}/approve",
+    "auth": "Staff JWT",
+    "description": "approve Branch Onboarding. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "BranchOnboardingController.approve"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
     "endpoint": "/api/v1/owner/onboarding/{id}/cancel",
     "auth": "Staff JWT",
     "description": "cancel Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
     "handler": "BranchOnboardingController.cancel"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/{id}/complete-visit",
+    "auth": "Staff JWT",
+    "description": "complete Visit Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.completeVisit"
   },
   {
     "module": "onboarding",
@@ -2470,6 +2566,46 @@
     "auth": "Staff JWT",
     "description": "initiate Payment Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
     "handler": "BranchOnboardingController.initiatePayment"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/{id}/reject",
+    "auth": "Staff JWT",
+    "description": "reject Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.reject"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/{id}/schedule-visit",
+    "auth": "Staff JWT",
+    "description": "schedule Visit Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.scheduleVisit"
+  },
+  {
+    "module": "onboarding",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/onboarding/management",
+    "auth": "Staff JWT",
+    "description": "management List Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.managementList"
+  },
+  {
+    "module": "onboarding",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/onboarding/management/{id}",
+    "auth": "Staff JWT",
+    "description": "management Get Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.managementGet"
+  },
+  {
+    "module": "onboarding",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/onboarding/review-queue",
+    "auth": "Staff JWT",
+    "description": "review Queue Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
+    "handler": "BranchOnboardingController.reviewQueue"
   },
   {
     "module": "Organizations",
@@ -2718,110 +2854,6 @@
     "auth": "Staff JWT",
     "description": "update Visit Type. Service authorization checks include VISIT_TYPE_MANAGE. Checks may depend on request data and tenant scope.",
     "handler": "VisitTypeController.update"
-  },
-  {
-    "module": "owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/alerts",
-    "auth": "Staff JWT",
-    "description": "alerts Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerDashboardController.alerts"
-  },
-  {
-    "module": "owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/dashboard",
-    "auth": "Staff JWT",
-    "description": "dashboard Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerDashboardController.dashboard"
-  },
-  {
-    "module": "owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/monitoring/doctors",
-    "auth": "Staff JWT",
-    "description": "doctors Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerMonitoringController.doctors"
-  },
-  {
-    "module": "owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/monitoring/opd-ipd",
-    "auth": "Staff JWT",
-    "description": "opd Ipd Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerMonitoringController.opdIpd"
-  },
-  {
-    "module": "owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/organization",
-    "auth": "Staff JWT",
-    "description": "organization Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerDashboardController.organization"
-  },
-  {
-    "module": "owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/pricing/catalog",
-    "auth": "Staff JWT",
-    "description": "catalog Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerPricingController.catalog"
-  },
-  {
-    "module": "owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/pricing/versions",
-    "auth": "Staff JWT",
-    "description": "versions Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerPricingController.versions"
-  },
-  {
-    "module": "owner",
-    "method": "POST",
-    "endpoint": "/api/v1/owner/pricing/versions",
-    "auth": "Staff JWT",
-    "description": "create Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerPricingController.create"
-  },
-  {
-    "module": "owner",
-    "method": "POST",
-    "endpoint": "/api/v1/owner/pricing/versions/{versionId}/cancel",
-    "auth": "Staff JWT",
-    "description": "cancel Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerPricingController.cancel"
-  },
-  {
-    "module": "owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/pricing/versions/{versionId}/impact",
-    "auth": "Staff JWT",
-    "description": "impact Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerPricingController.impact"
-  },
-  {
-    "module": "owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/reports",
-    "auth": "Staff JWT",
-    "description": "reports Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerDashboardController.reports"
-  },
-  {
-    "module": "owner",
-    "method": "GET",
-    "endpoint": "/api/v1/owner/subscriptions",
-    "auth": "Staff JWT",
-    "description": "subscriptions Owner Dashboard. Subject to service authorization, tenant scope and subscription feature checks.",
-    "handler": "OwnerDashboardController.subscriptions"
-  },
-  {
-    "module": "owner",
-    "method": "POST",
-    "endpoint": "/api/v1/owner/subscriptions/{subscriptionId}/renew",
-    "auth": "Staff JWT",
-    "description": "renew Owner Subscription. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
-    "handler": "OwnerSubscriptionController.renew"
   },
   {
     "module": "Patient Billing",
@@ -3298,6 +3330,30 @@
   {
     "module": "Patients",
     "method": "GET",
+    "endpoint": "/api/v1/patients/{patientId}/family-relationships",
+    "auth": "Staff JWT",
+    "description": "list Patient Family Relationship. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "PatientFamilyRelationshipController.list"
+  },
+  {
+    "module": "Patients",
+    "method": "POST",
+    "endpoint": "/api/v1/patients/{patientId}/family-relationships",
+    "auth": "Staff JWT",
+    "description": "create Patient Family Relationship. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "PatientFamilyRelationshipController.create"
+  },
+  {
+    "module": "Patients",
+    "method": "DELETE",
+    "endpoint": "/api/v1/patients/{patientId}/family-relationships/{relationshipId}",
+    "auth": "Staff JWT",
+    "description": "remove Patient Family Relationship. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "PatientFamilyRelationshipController.remove"
+  },
+  {
+    "module": "Patients",
+    "method": "GET",
     "endpoint": "/api/v1/patients/{patientId}/identifiers",
     "auth": "Staff JWT",
     "description": "list Patient Identifier. Subject to service authorization, tenant scope and subscription feature checks.",
@@ -3334,6 +3390,62 @@
     "auth": "Staff JWT",
     "description": "record Patient Vital. Subject to service authorization, tenant scope and subscription feature checks.",
     "handler": "PatientVitalController.record"
+  },
+  {
+    "module": "Patients",
+    "method": "POST",
+    "endpoint": "/api/v1/receptionist/patient-registration",
+    "auth": "Staff JWT",
+    "description": "register Receptionist Patient Registration. Service authorization checks include RECEP_PATIENT_CREATE. Checks may depend on request data and tenant scope.",
+    "handler": "ReceptionistPatientRegistrationController.register"
+  },
+  {
+    "module": "pricing",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/pricing/catalog",
+    "auth": "Staff JWT",
+    "description": "catalog Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.catalog"
+  },
+  {
+    "module": "pricing",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/pricing/versions",
+    "auth": "Staff JWT",
+    "description": "versions Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.versions"
+  },
+  {
+    "module": "pricing",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/pricing/versions",
+    "auth": "Staff JWT",
+    "description": "create Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.create"
+  },
+  {
+    "module": "pricing",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/pricing/versions/{versionId}/cancel",
+    "auth": "Staff JWT",
+    "description": "cancel Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.cancel"
+  },
+  {
+    "module": "pricing",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/pricing/versions/{versionId}/impact",
+    "auth": "Staff JWT",
+    "description": "impact Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.impact"
+  },
+  {
+    "module": "pricing",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/pricing/versions/bulk",
+    "auth": "Staff JWT",
+    "description": "create Bulk Owner Pricing. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "OwnerPricingController.createBulk"
   },
   {
     "module": "provisioning",
@@ -3814,6 +3926,22 @@
     "auth": "Staff JWT",
     "description": "dashboard Receptionist Dashboard. Service authorization checks include RECEP_DASHBOARD_VIEW. Checks may depend on request data and tenant scope.",
     "handler": "ReceptionistDashboardController.dashboard"
+  },
+  {
+    "module": "receptionist",
+    "method": "GET",
+    "endpoint": "/api/v1/receptionist/patient-lookup",
+    "auth": "Staff JWT",
+    "description": "by Hospital Patient Id Receptionist Patient Lookup. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "ReceptionistPatientLookupController.byHospitalPatientId"
+  },
+  {
+    "module": "receptionist",
+    "method": "POST",
+    "endpoint": "/api/v1/receptionist/patient-lookup/aadhaar",
+    "auth": "Staff JWT",
+    "description": "by Aadhaar Number Receptionist Patient Lookup. Subject to service authorization, tenant scope and subscription feature checks.",
+    "handler": "ReceptionistPatientLookupController.byAadhaarNumber"
   },
   {
     "module": "receptionist",
@@ -4484,7 +4612,7 @@
     "method": "PATCH",
     "endpoint": "/api/v1/staff/{staffId}/access/status",
     "auth": "Staff JWT",
-    "description": "update Account Status Staff. Service authorization checks include USER_DISABLE, USER_UPDATE. Checks may depend on request data and tenant scope.",
+    "description": "update Account Status Staff. Service authorization checks include HOSPITAL_ADMIN, HOSPITAL_OWNER, USER_DISABLE, USER_UPDATE. Checks may depend on request data and tenant scope.",
     "handler": "StaffController.updateAccountStatus"
   },
   {
@@ -4766,6 +4894,14 @@
     "auth": "Staff JWT",
     "description": "update Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "FeatureController.update"
+  },
+  {
+    "module": "Subscriptions",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/subscriptions/{subscriptionId}/renew",
+    "auth": "Staff JWT",
+    "description": "renew Owner Subscription. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.",
+    "handler": "OwnerSubscriptionController.renew"
   },
   {
     "module": "Subscriptions",

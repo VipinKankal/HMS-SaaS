@@ -1,0 +1,24 @@
+package com.hms.modules.appointment.dto.response;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record AppointmentResponse(
+        UUID id,
+        UUID organizationId,
+        UUID branchId,
+        UUID patientId,
+        UUID doctorId,
+        UUID departmentId,
+        UUID appointmentTypeId,
+        String appointmentNumber,
+        Instant scheduledStartAt,
+        Instant scheduledEndAt,
+        String status,
+        String reason,
+        String notes,
+        UUID bookedBy,
+        Instant createdAt,
+        Instant updatedAt
+) {
+}

@@ -9,9 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
-import com.hms.patientportal.repository.PatientPortalSessionRepository;
-import com.hms.user.repository.PasswordResetTokenRepository;
-import com.hms.user.repository.RefreshTokenRepository;
+import com.hms.modules.patientportal.repository.PatientPortalSessionRepository;
+import com.hms.modules.user.repository.PasswordResetTokenRepository;
+import com.hms.modules.user.repository.RefreshTokenRepository;
 /**
  * Housekeeping worker that removes expired refresh tokens and expired patient-portal sessions
  * (§56, §57). This is cross-tenant infrastructure cleanup; permanent business truth stays in the

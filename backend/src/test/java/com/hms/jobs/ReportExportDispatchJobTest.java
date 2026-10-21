@@ -12,7 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.jobs.task.ReportExportDispatchJob;
-import com.hms.report.service.ReportExportService;
+import com.hms.modules.report.service.ReportExportService;
 @ExtendWith(MockitoExtension.class)
 class ReportExportDispatchJobTest {
 

@@ -7,7 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import com.hms.report.service.ReportExportService;
+import com.hms.modules.report.service.ReportExportService;
 /**
  * Durable worker that drains due report exports (§42, §56). Each export is rendered by
  * {@link ReportExportService#processPending} under the tenant context persisted on the job row.

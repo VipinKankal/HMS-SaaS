@@ -16,11 +16,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hms.audit.service.AuditService;
-import com.hms.common.tenant.TenantContextHolder;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.security.tenant.TenantContextHolder;
 import com.hms.jobs.task.SubscriptionExpiryJob;
-import com.hms.subscription.entity.Subscription;
-import com.hms.subscription.repository.SubscriptionRepository;
+import com.hms.modules.subscription.entity.Subscription;
+import com.hms.modules.subscription.repository.SubscriptionRepository;
 @ExtendWith(MockitoExtension.class)
 class SubscriptionExpiryJobTest {
 

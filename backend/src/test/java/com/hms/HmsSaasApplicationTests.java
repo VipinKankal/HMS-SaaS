@@ -43,11 +43,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.hms.common.exception.InvalidStateTransitionException;
-import com.hms.common.security.AuthenticatedUser;
-import com.hms.common.security.JwtAccessTokenClaims;
-import com.hms.common.security.JwtAccessTokenService;
-import com.hms.common.security.JwtIdentityService;
-import com.hms.user.service.RecoveryCodeService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.JwtAccessTokenClaims;
+import com.hms.security.JwtAccessTokenService;
+import com.hms.security.JwtIdentityService;
+import com.hms.modules.user.service.RecoveryCodeService;
 import com.hms.testing.RepositoryMockRegistrar;
 @SpringBootTest(properties = {
         "hms.security.cors.allowed-origins=https://portal.example.test",

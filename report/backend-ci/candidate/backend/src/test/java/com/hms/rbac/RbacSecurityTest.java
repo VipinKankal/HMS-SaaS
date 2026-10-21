@@ -1,0 +1,87 @@
+package com.hms.rbac;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import com.hms.common.exception.AuthorizationException;
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.common.security.AuthorizationService;
+import com.hms.rbac.dto.request.RolePermissionUpdateRequest;
+import com.hms.rbac.dto.request.RoleRequest;
+import com.hms.rbac.dto.request.UserRoleAssignmentRequest;
+import com.hms.rbac.entity.Permission;
+import com.hms.rbac.entity.Role;
+import com.hms.rbac.entity.RolePermission;
+import com.hms.rbac.repository.PermissionRepository;
+import com.hms.rbac.repository.RolePermissionRepository;
+import com.hms.rbac.repository.RoleRepository;
+import com.hms.rbac.repository.UserRoleRepository;
+import com.hms.rbac.service.RoleService;
+import com.hms.rbac.service.UserRoleService;
+class RbacSecurityTest {
+    final AuthorizationService auth = new AuthorizationService();
+    final RoleRepository roles = mock(RoleRepository.class);
+    final PermissionRepository permissions = mock(PermissionRepository.class);
+    final RolePermissionRepository links = mock(RolePermissionRepository.class);
+    final UserRoleRepository assignments = mock(UserRoleRepository.class);
+    final com.hms.user.repository.UserRepository users = mock(com.hms.user.repository.UserRepository.class);
+    final com.hms.audit.service.AuditService audit = mock(com.hms.audit.service.AuditService.class);
+    final RoleService service = new RoleService(roles, permissions, links, assignments, audit, auth);
+    final UUID organization = UUID.randomUUID();
+    void authenticate(Set<String> grants) {
+        var user = new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(), organization, UUID.randomUUID(), Set.of("HOSPITAL_ADMIN"), grants, 0L);
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
+    }
+    @AfterEach void clear() { SecurityContextHolder.clearContext(); }
+    @Test void roleAssignmentRequiresDedicatedPermissionBeforeRepositoryAccess() {
+        authenticate(Set.of("PATIENT_VIEW"));
+        var service = new UserRoleService(users, roles, assignments, auth, audit, mock(RolePermissionRepository.class), mock(PermissionRepository.class));
+        assertThatThrownBy(() -> service.assign(UUID.randomUUID(), new UserRoleAssignmentRequest(UUID.randomUUID(), null)))
+                .isInstanceOf(AuthorizationException.class);
+        verifyNoInteractions(users, roles, assignments);
+    }
+    @Test void tenantAdministratorCannotCreateSuperAdminRole() {
+        authenticate(Set.of("ROLE_CREATE"));
+        assertThatThrownBy(() -> service.create(new RoleRequest(null, organization, "SUPER_ADMIN", "Escalation", null, "ORGANIZATION", "ACTIVE")))
+                .isInstanceOf(AuthorizationException.class);
+        verifyNoInteractions(roles);
+    }
+    @Test void permissionReplacementCannotGrantPermissionsCallerDoesNotHold() {
+        authenticate(Set.of("ROLE_ASSIGN"));
+        UUID id = UUID.randomUUID(); Role role = new Role(); role.setId(id); role.setOrganizationId(organization); role.setSystemRole(false);
+        Permission permission = new Permission(); permission.setId(UUID.randomUUID()); permission.setCode("PATIENT_REFUND_CREATE");
+        when(roles.findById(id)).thenReturn(Optional.of(role));
+        when(permissions.findByCodeIn(any())).thenReturn(List.of(permission));
+        assertThatThrownBy(() -> service.replacePermissions(id, new RolePermissionUpdateRequest(List.of(permission.getCode()))))
+                .isInstanceOf(AuthorizationException.class);
+        verifyNoInteractions(links);
+    }
+    @Test void roleLookupRejectsForeignOrganization() {
+        authenticate(Set.of("ROLE_VIEW")); UUID id = UUID.randomUUID(); Role role = new Role(); role.setOrganizationId(UUID.randomUUID());
+        when(roles.findById(id)).thenReturn(Optional.of(role));
+        assertThatThrownBy(() -> service.get(id)).isInstanceOf(AuthorizationException.class);
+    }
+
+    @Test void assigningExistingRoleCannotGrantPermissionsCallerDoesNotHold() {
+        authenticate(Set.of("ROLE_ASSIGN"));
+        UUID userId = UUID.randomUUID(), roleId = UUID.randomUUID(), permissionId = UUID.randomUUID();
+        var user = mock(com.hms.user.entity.User.class);
+        when(user.getOrganizationId()).thenReturn(organization);
+        when(users.findById(userId)).thenReturn(Optional.of(user));
+        Role role = new Role(); role.setId(roleId); role.setOrganizationId(organization); role.setStatus("ACTIVE");
+        when(roles.findById(roleId)).thenReturn(Optional.of(role));
+        RolePermission link = new RolePermission(); link.setPermissionId(permissionId);
+        when(links.findByRoleId(roleId)).thenReturn(List.of(link));
+        Permission permission = new Permission(); permission.setId(permissionId); permission.setStatus("ACTIVE"); permission.setCode("PATIENT_REFUND_CREATE");
+        when(permissions.findAllById(List.of(permissionId))).thenReturn(List.of(permission));
+        var assignmentsService = new UserRoleService(users, roles, assignments, auth, audit, links, permissions);
+        assertThatThrownBy(() -> assignmentsService.assign(userId, new UserRoleAssignmentRequest(roleId, null)))
+                .isInstanceOf(AuthorizationException.class);
+        verifyNoInteractions(assignments, audit);
+    }
+}

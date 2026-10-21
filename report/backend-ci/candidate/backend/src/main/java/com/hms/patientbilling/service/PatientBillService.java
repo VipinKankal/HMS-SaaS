@@ -1,0 +1,340 @@
+package com.hms.patientbilling.service;
+
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import com.hms.common.pagination.PropertyPaths;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.pagination.PageRequests;
+import com.hms.common.response.PageResponse;
+import com.hms.common.security.AuthorizationService;
+import com.hms.master.entity.ServiceMaster;
+import com.hms.master.repository.ServiceMasterRepository;
+import com.hms.opd.service.NumberingService;
+import com.hms.patientbilling.dto.request.PatientBillCreateRequest;
+import com.hms.patientbilling.dto.response.PatientBillResponse;
+import com.hms.patientbilling.entity.PatientBill;
+import com.hms.patientbilling.entity.PatientBillItem;
+import com.hms.patientbilling.entity.PatientCharge;
+import com.hms.patientbilling.entity.PatientDiscount;
+import com.hms.patientbilling.entity.PatientTaxRecord;
+import com.hms.patientbilling.mapper.PatientBillMapper;
+import com.hms.patientbilling.PatientBillItemMapper;
+import com.hms.patientbilling.PatientBillStatusTransitionPolicy;
+import com.hms.patientbilling.PatientChargeRepository;
+import com.hms.patientbilling.PatientDiscountResponse;
+import com.hms.patientbilling.PatientTaxRecordResponse;
+import com.hms.patientbilling.repository.PatientBillItemRepository;
+import com.hms.patientbilling.repository.PatientBillRepository;
+import com.hms.patientbilling.repository.PatientDiscountRepository;
+import com.hms.patientbilling.repository.PatientTaxRecordRepository;
+@Service
+public class PatientBillService {
+
+    private static final String NOT_FOUND_CODE = "PATIENT_BILL_NOT_FOUND";
+    private static final String CHARGE_NOT_FOUND_CODE = "PATIENT_CHARGE_NOT_FOUND";
+private static final String CHARGE_LIMIT_EXCEEDED_CODE = "PATIENT_CHARGE_LIMIT_EXCEEDED";
+    private static final String CHARGE_INVALID_CODE = "PATIENT_CHARGE_INVALID_FOR_BILL";
+    private static final String SERVICE_NOT_FOUND_CODE = "SERVICE_MASTER_NOT_FOUND";
+    private static final String PERMISSION_VIEW = "PATIENT_BILL_VIEW";
+    private static final String PERMISSION_CREATE = "PATIENT_BILL_CREATE";
+    private static final String AUDIT_MODULE = "BILLING";
+    private static final String AUDIT_ENTITY_TYPE = "PatientBill";
+    private static final String SEQUENCE_TYPE = "PATIENT_BILL";
+    private static final String BILL_PREFIX = "BL-";
+    private static final String STATUS_DRAFT = "DRAFT";
+    private static final String STATUS_ISSUED = "ISSUED";
+    private static final String CHARGE_STATUS_ACTIVE = "ACTIVE";
+    private static final String CHARGE_STATUS_BILLED = "BILLED";
+    private static final String DISCOUNT_PERCENTAGE = "PERCENTAGE";
+    private static final String DISCOUNT_FIXED = "FIXED";
+    private static final int MONEY_SCALE = 4;
+
+    private final PatientBillRepository repository;
+    private final PatientBillItemRepository itemRepository;
+    private final PatientDiscountRepository discountRepository;
+    private final PatientTaxRecordRepository taxRecordRepository;
+    private final PatientChargeRepository chargeRepository;
+    private final ServiceMasterRepository serviceMasterRepository;
+    private final PatientBillStatusTransitionPolicy transitionPolicy;
+    private final NumberingService numberingService;
+    private final AuthorizationService authorizationService;
+    private final AuditService auditService;
+
+    public PatientBillService(PatientBillRepository repository,
+                              PatientBillItemRepository itemRepository,
+                              PatientDiscountRepository discountRepository,
+                              PatientTaxRecordRepository taxRecordRepository,
+                              PatientChargeRepository chargeRepository,
+                              ServiceMasterRepository serviceMasterRepository,
+                              PatientBillStatusTransitionPolicy transitionPolicy,
+                              NumberingService numberingService,
+                              AuthorizationService authorizationService,
+                              AuditService auditService) {
+        this.repository = repository;
+        this.itemRepository = itemRepository;
+        this.discountRepository = discountRepository;
+        this.taxRecordRepository = taxRecordRepository;
+        this.chargeRepository = chargeRepository;
+        this.serviceMasterRepository = serviceMasterRepository;
+        this.transitionPolicy = transitionPolicy;
+        this.numberingService = numberingService;
+        this.authorizationService = authorizationService;
+        this.auditService = auditService;
+    }
+
+    @Transactional
+    public PatientBillResponse create(PatientBillCreateRequest request) {
+        authorizationService.requirePermission(PERMISSION_CREATE);
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
+
+        if (request.chargeIds().size() > PatientBillCreateRequest.MAX_CHARGE_IDS) {
+            throw new BusinessValidationException(CHARGE_LIMIT_EXCEEDED_CODE,
+                    "A bill cannot contain more than " + PatientBillCreateRequest.MAX_CHARGE_IDS + " charges");
+        }
+        List<PatientCharge> charges = chargeRepository.findByIdIn(request.chargeIds());
+        if (charges.size() != request.chargeIds().size()) {
+            throw new ResourceNotFoundException(CHARGE_NOT_FOUND_CODE, "One or more patient charges were not found");
+        }
+        PatientBill bill = new PatientBill();
+        bill.setOrganizationId(organizationId);
+        bill.setBranchId(branchId);
+        bill.setPatientId(request.patientId());
+        bill.setStatus(STATUS_DRAFT);
+        bill.setBillNumber(numberingService.next(SEQUENCE_TYPE, organizationId, branchId, BILL_PREFIX));
+        bill.setPaidAmount(BigDecimal.ZERO);
+        bill.setOutstandingAmount(BigDecimal.ZERO);
+        Instant now = Instant.now();
+        bill.setCreatedAt(now);
+        bill.setUpdatedAt(now);
+
+        List<PatientBillItem> items = new ArrayList<>();
+        List<ServiceMaster> services = new ArrayList<>();
+        BigDecimal grossTotal = BigDecimal.ZERO;
+        for (PatientCharge charge : charges) {
+            validateChargeForBill(charge, request);
+            ServiceMaster service = serviceMasterRepository.findById(charge.getServiceId()).orElseThrow(() ->
+                    new ResourceNotFoundException(SERVICE_NOT_FOUND_CODE, "Service master not found"));
+            PatientBillItem item = new PatientBillItem();
+            item.setPatientBillId(bill.getId());
+            item.setPatientChargeId(charge.getId());
+            item.setServiceNameSnapshot(service.getName());
+            item.setQuantity(charge.getQuantity());
+            item.setUnitPrice(charge.getUnitPrice());
+            item.setGrossAmount(charge.getGrossAmount());
+            item.setDiscountAmount(BigDecimal.ZERO);
+            item.setTaxableAmount(BigDecimal.ZERO);
+            item.setTaxAmount(BigDecimal.ZERO);
+            item.setTotalAmount(BigDecimal.ZERO);
+            item.setCreatedAt(now);
+            item.setUpdatedAt(now);
+            items.add(item);
+            services.add(service);
+            grossTotal = grossTotal.add(charge.getGrossAmount());
+        }
+
+        BigDecimal totalDiscount = resolveDiscountAmount(request, grossTotal);
+        if (totalDiscount.compareTo(grossTotal) > 0) {
+            throw new ConflictException("PATIENT_BILL_DISCOUNT_EXCEEDS_GROSS",
+                    "Discount cannot exceed the gross amount");
+        }
+        applyDiscount(items, totalDiscount, grossTotal);
+
+        BigDecimal taxRate = request.taxRate() == null ? BigDecimal.ZERO : request.taxRate();
+        BigDecimal totalTax = BigDecimal.ZERO;
+        List<PatientTaxRecord> taxRecords = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            PatientBillItem item = items.get(i);
+            ServiceMaster service = services.get(i);
+            BigDecimal taxable = item.getGrossAmount().subtract(item.getDiscountAmount());
+            item.setTaxableAmount(taxable);
+            BigDecimal tax = BigDecimal.ZERO;
+            if (taxRate.signum() > 0) {
+                tax = taxable.multiply(taxRate)
+                        .divide(BigDecimal.valueOf(100), MONEY_SCALE, RoundingMode.HALF_UP);
+            }
+            item.setTaxAmount(tax);
+            item.setTotalAmount(taxable.add(tax));
+            totalTax = totalTax.add(tax);
+            if (Boolean.TRUE.equals(service.getTaxApplicable()) && tax.signum() > 0) {
+                PatientTaxRecord taxRecord = new PatientTaxRecord();
+                taxRecord.setTaxName(service.getTaxCode() == null ? "TAX" : service.getTaxCode());
+                taxRecord.setTaxCode(service.getTaxCode());
+                taxRecord.setRate(taxRate);
+                taxRecord.setTaxableAmount(taxable);
+                taxRecord.setTaxAmount(tax);
+                taxRecord.setCreatedAt(now);
+                taxRecords.add(taxRecord);
+            }
+        }
+
+        BigDecimal rawTotal = grossTotal.subtract(totalDiscount).add(totalTax);
+        BigDecimal grandTotalRounded = rawTotal.setScale(0, RoundingMode.HALF_UP);
+        BigDecimal roundOff = grandTotalRounded.subtract(rawTotal);
+
+        bill.setGrossAmount(grossTotal);
+        bill.setDiscountAmount(totalDiscount);
+        bill.setTaxableAmount(grossTotal.subtract(totalDiscount));
+        bill.setTaxAmount(totalTax);
+        bill.setRoundOff(roundOff);
+        bill.setGrandTotal(rawTotal.add(roundOff));
+        bill.setOutstandingAmount(bill.getGrandTotal());
+
+        PatientBill savedBill = repository.save(bill);
+        for (PatientBillItem item : items) {
+            item.setPatientBillId(savedBill.getId());
+        }
+        itemRepository.saveAll(items);
+        if (!taxRecords.isEmpty()) {
+            for (int i = 0; i < taxRecords.size(); i++) {
+                taxRecords.get(i).setPatientBillId(savedBill.getId());
+                taxRecords.get(i).setPatientBillItemId(items.get(i).getId());
+            }
+            taxRecordRepository.saveAll(taxRecords);
+        }
+
+        if (totalDiscount.signum() > 0) {
+            PatientDiscount discount = new PatientDiscount();
+            discount.setPatientBillId(savedBill.getId());
+            discount.setDiscountType(resolveDiscountType(request));
+            discount.setDescription(request.discountDescription());
+            discount.setPercentage(request.discountPercentage());
+            discount.setAmount(totalDiscount);
+            discount.setApprovedBy(authorizationService.currentUserId());
+            discount.setCreatedAt(now);
+            discount.setUpdatedAt(now);
+            discountRepository.save(discount);
+        }
+
+        for (PatientCharge charge : charges) {
+            charge.setStatus(CHARGE_STATUS_BILLED);
+            charge.setUpdatedAt(now);
+        }
+        chargeRepository.saveAll(charges);
+
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "PATIENT_BILL_CREATE", AUDIT_ENTITY_TYPE, savedBill.getId())
+                .withPatient(savedBill.getPatientId()));
+        return get(savedBill.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<PatientBillResponse> list(UUID patientId, String status, int page, int size) {
+        UUID branchId = authorizationService.requireBranchId();
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(PatientBill::getCreatedAt)));
+        Page<PatientBill> results = repository.search(patientId, status, branchId, pageRequest);
+        return PageResponse.from(results, this::buildResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public PatientBillResponse get(UUID id) {
+        authorizationService.requirePermission(PERMISSION_VIEW);
+        PatientBill bill = require(id);
+        authorizationService.requireOrganizationMatch(bill.getOrganizationId());
+        return buildResponse(bill);
+    }
+
+    @Transactional
+    public PatientBillResponse issue(UUID id) {
+        authorizationService.requirePermission(PERMISSION_CREATE);
+        PatientBill bill = require(id);
+        authorizationService.requireOrganizationMatch(bill.getOrganizationId());
+        transitionPolicy.validate(bill.getStatus(), STATUS_ISSUED);
+        bill.setStatus(STATUS_ISSUED);
+        bill.setIssuedAt(Instant.now());
+        bill.setUpdatedAt(Instant.now());
+        PatientBill saved = repository.save(bill);
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "PATIENT_BILL_ISSUE", AUDIT_ENTITY_TYPE, saved.getId())
+                .withPatient(saved.getPatientId()));
+        return buildResponse(saved);
+    }
+
+    private PatientBillResponse buildResponse(PatientBill bill) {
+        return PatientBillMapper.toResponse(
+                bill,
+                itemRepository.findByPatientBillId(bill.getId()).stream().map(PatientBillItemMapper::toResponse).toList(),
+                discountRepository.findByPatientBillId(bill.getId()).stream()
+                        .map(d -> new PatientDiscountResponse(d.getId(), d.getPatientBillId(), d.getDiscountType(),
+                                d.getDescription(), d.getPercentage(), d.getAmount(), d.getApprovedBy(),
+                                d.getCreatedAt(), d.getUpdatedAt()))
+                        .toList(),
+                taxRecordRepository.findByPatientBillId(bill.getId()).stream()
+                        .map(t -> new PatientTaxRecordResponse(t.getId(), t.getPatientBillId(), t.getPatientBillItemId(),
+                                t.getTaxName(), t.getTaxCode(), t.getRate(), t.getTaxableAmount(), t.getTaxAmount(),
+                                t.getCreatedAt()))
+                        .toList());
+    }
+
+    private void validateChargeForBill(PatientCharge charge, PatientBillCreateRequest request) {
+        authorizationService.requireOrganizationMatch(charge.getOrganizationId());
+        if (!request.patientId().equals(charge.getPatientId())) {
+            throw new ConflictException(CHARGE_INVALID_CODE,
+                    "All charges must belong to the bill's patient");
+        }
+        if (!CHARGE_STATUS_ACTIVE.equals(charge.getStatus())) {
+            throw new ConflictException(CHARGE_INVALID_CODE,
+                    "Only active (unbilled) charges can be added to a bill");
+        }
+    }
+
+    private static BigDecimal resolveDiscountAmount(PatientBillCreateRequest request, BigDecimal grossTotal) {
+        if (DISCOUNT_PERCENTAGE.equals(request.discountType()) && request.discountPercentage() != null) {
+            return grossTotal.multiply(request.discountPercentage())
+                    .divide(BigDecimal.valueOf(100), MONEY_SCALE, RoundingMode.HALF_UP);
+        }
+        if (DISCOUNT_FIXED.equals(request.discountType()) && request.discountAmount() != null) {
+            return request.discountAmount();
+        }
+        return BigDecimal.ZERO;
+    }
+
+    private static String resolveDiscountType(PatientBillCreateRequest request) {
+        if (DISCOUNT_PERCENTAGE.equals(request.discountType())) {
+            return DISCOUNT_PERCENTAGE;
+        }
+        if (DISCOUNT_FIXED.equals(request.discountType())) {
+            return DISCOUNT_FIXED;
+        }
+        return null;
+    }
+
+    private static void applyDiscount(List<PatientBillItem> items, BigDecimal totalDiscount, BigDecimal grossTotal) {
+        if (totalDiscount.signum() <= 0 || grossTotal.signum() <= 0) {
+            return;
+        }
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (int i = 0; i < items.size(); i++) {
+            PatientBillItem item = items.get(i);
+            BigDecimal itemDiscount;
+            if (i == items.size() - 1) {
+                itemDiscount = totalDiscount.subtract(allocated);
+            } else {
+                itemDiscount = item.getGrossAmount().multiply(totalDiscount)
+                        .divide(grossTotal, MONEY_SCALE, RoundingMode.HALF_UP);
+                allocated = allocated.add(itemDiscount);
+            }
+            item.setDiscountAmount(itemDiscount);
+        }
+    }
+
+    private PatientBill require(UUID id) {
+        return repository.findById(id).orElseThrow(() ->
+                new ResourceNotFoundException(NOT_FOUND_CODE, "Patient bill not found"));
+    }
+}

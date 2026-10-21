@@ -1,0 +1,77 @@
+package com.hms.notification.service;
+
+import org.springframework.stereotype.Service;
+
+import java.util.Map;
+import java.util.UUID;
+
+import com.hms.common.exception.BusinessRuleException;
+import com.hms.notification.dto.request.NotificationPayload;
+import com.hms.notification.entity.Notification;
+import com.hms.notification.provider.NotificationProvider;
+import com.hms.notification.provider.NotificationProviderRegistry;
+/**
+ * Performs a single delivery attempt for one notification.
+ *
+ * <p>The attempt is claimed atomically (PENDING -> SENDING) in a short transaction, the provider is
+ * invoked outside any database lock, and the result is finalized in a second transaction. A provider
+ * failure never rolls back the originating business transaction because delivery runs after commit,
+ * in its own transaction (spec 39, 53, 54).</p>
+ */
+@Service
+public class NotificationDeliveryService {
+
+    private final NotificationDeliveryStore store;
+    private final NotificationProviderRegistry providerRegistry;
+
+    public NotificationDeliveryService(NotificationDeliveryStore store,
+                                       NotificationProviderRegistry providerRegistry) {
+        this.store = store;
+        this.providerRegistry = providerRegistry;
+    }
+
+    public DeliveryOutcome dispatch(UUID notificationId) {
+        if (!store.claim(notificationId)) {
+            return DeliveryOutcome.SKIPPED;
+        }
+        Notification notification = store.load(notificationId);
+        if (notification == null) {
+            return DeliveryOutcome.SKIPPED;
+        }
+
+        String channel = notification.getChannel() == null ? "IN_APP" : notification.getChannel();
+        String providerName = null;
+        try {
+            requireRecipient(channel, notification.getRecipient());
+            NotificationProvider provider = providerRegistry.resolve(channel);
+            providerName = provider.name();
+            String messageId = provider.send(channel, notification.getRecipient(),
+                    new NotificationPayload(notification.getTitle(), notification.getBody(), Map.of()));
+            store.markSent(notificationId, providerName, messageId);
+            return DeliveryOutcome.SENT;
+        } catch (Exception exception) {
+            store.markFailed(notificationId, providerName, describe(exception));
+            return DeliveryOutcome.FAILED;
+        }
+    }
+
+    private static void requireRecipient(String channel, String recipient) {
+        boolean needsRecipient = !"IN_APP".equalsIgnoreCase(channel);
+        if (needsRecipient && (recipient == null || recipient.isBlank())) {
+            throw new BusinessRuleException("NOTIFICATION_RECIPIENT_REQUIRED",
+                    "A recipient address is required for the " + channel + " channel");
+        }
+    }
+
+    private static String describe(Exception exception) {
+        String message = exception.getClass().getSimpleName();
+        if (exception.getMessage() != null && !exception.getMessage().isBlank()) {
+            message = message + ": " + exception.getMessage();
+        }
+        return message.length() > 1000 ? message.substring(0, 1000) : message;
+    }
+
+    public enum DeliveryOutcome {
+        SENT, FAILED, SKIPPED
+    }
+}

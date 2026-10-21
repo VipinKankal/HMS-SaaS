@@ -1,0 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
+import { opdService } from '../../../api/opd.api';
+import { DataTable, ErrorState, LoadingState, PageIntro, Panel } from '../components/ReceptionistUi';
+export default function QueuePage(){const q=useQuery({queryKey:['opd','queue'],queryFn:()=>opdService.getQueue(),refetchInterval:20_000});const rows=q.data?.content||q.data?.items||q.data||[];return <div className="space-y-6"><PageIntro title="Live queue" description="Branch queue status refreshes every 20 seconds. Clinical consultation actions are intentionally absent."/><Panel title="Current queue"><>{q.isLoading?<LoadingState/>:q.isError?<ErrorState message={q.error.message} onRetry={q.refetch}/>:<DataTable rows={rows} columns={[{label:'Token',render:r=>r.tokenNumber||r.token},{label:'Patient',render:r=>r.patientName||r.patientMrn},{label:'Doctor',key:'doctorName'},{label:'Time',key:'appointmentTime'},{label:'Status',key:'status'}]}/>}</></Panel></div>}

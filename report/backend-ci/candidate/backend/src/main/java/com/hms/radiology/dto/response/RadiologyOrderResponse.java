@@ -1,0 +1,22 @@
+package com.hms.radiology.dto.response;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record RadiologyOrderResponse(
+        UUID id,
+        UUID organizationId,
+        UUID branchId,
+        UUID patientId,
+        UUID opdVisitId,
+        UUID admissionId,
+        UUID procedureId,
+        UUID orderedBy,
+        String accessionNumber,
+        String status,
+        String priority,
+        String clinicalIndication,
+        Instant orderedAt,
+        Instant createdAt,
+        Instant updatedAt
+) { }

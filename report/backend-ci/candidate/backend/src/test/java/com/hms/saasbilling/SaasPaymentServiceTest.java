@@ -1,0 +1,169 @@
+package com.hms.saasbilling;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.security.AuthenticatedUser;
+import com.hms.common.security.AuthorizationService;
+import com.hms.opd.service.NumberingService;
+import com.hms.saasbilling.dto.request.SaasPaymentRequest;
+import com.hms.saasbilling.dto.response.SaasPaymentResponse;
+import com.hms.saasbilling.entity.SaasInvoice;
+import com.hms.saasbilling.entity.SaasPayment;
+import com.hms.saasbilling.entity.SaasReceipt;
+import com.hms.saasbilling.repository.SaasInvoiceRepository;
+import com.hms.saasbilling.repository.SaasPaymentRepository;
+import com.hms.saasbilling.repository.SaasReceiptRepository;
+import com.hms.saasbilling.service.SaasPaymentService;
+@ExtendWith(MockitoExtension.class)
+class SaasPaymentServiceTest {
+
+    @Mock
+    private SaasPaymentRepository repository;
+    @Mock
+    private SaasInvoiceRepository invoiceRepository;
+    @Mock
+    private SaasReceiptRepository receiptRepository;
+    @Mock
+    private SaasInvoiceStatusTransitionPolicy transitionPolicy;
+    @Mock
+    private NumberingService numberingService;
+    @Mock
+    private AuthorizationService authorizationService;
+    @Mock
+    private AuditService auditService;
+
+    @InjectMocks
+    private SaasPaymentService service;
+
+    private void stubCompanyAdmin(UUID companyId) {
+        AuthenticatedUser user = new AuthenticatedUser(UUID.randomUUID(), companyId, UUID.randomUUID(),
+                UUID.randomUUID(), Set.of("COMPANY_ADMIN"), Set.of(), 1L);
+        when(authorizationService.currentUser()).thenReturn(user);
+    }
+
+    private SaasInvoice invoice(UUID companyId, String status, String paid, String outstanding) {
+        SaasInvoice invoice = new SaasInvoice();
+        invoice.setId(UUID.randomUUID());
+        invoice.setCompanyId(companyId);
+        invoice.setOrganizationId(UUID.randomUUID());
+        invoice.setBranchId(UUID.randomUUID());
+        invoice.setStatus(status);
+        invoice.setGrandTotal(new BigDecimal("1000.0000"));
+        invoice.setPaidAmount(new BigDecimal(paid));
+        invoice.setOutstandingAmount(new BigDecimal(outstanding));
+        return invoice;
+    }
+
+    @Test
+    void createAppliesPartialPaymentAndIssuesReceipt() {
+        UUID companyId = UUID.randomUUID();
+        SaasInvoice invoice = invoice(companyId, "ISSUED", "0", "1000.0000");
+        stubCompanyAdmin(companyId);
+        when(invoiceRepository.findForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
+        when(invoiceRepository.save(any(SaasInvoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(numberingService.next("SAAS_PAYMENT", invoice.getOrganizationId(), invoice.getBranchId(), "SPAY-"))
+                .thenReturn("SPAY-000001");
+        when(numberingService.next("SAAS_RECEIPT", invoice.getOrganizationId(), invoice.getBranchId(), "SRCP-"))
+                .thenReturn("SRCP-000001");
+        when(receiptRepository.findBySaasPaymentId(any())).thenReturn(Optional.empty());
+        when(repository.save(any(SaasPayment.class))).thenAnswer(inv -> {
+            SaasPayment payment = inv.getArgument(0);
+            payment.setId(UUID.randomUUID());
+            return payment;
+        });
+
+        SaasPaymentResponse response = service.create(invoice.getId(),
+                new SaasPaymentRequest(new BigDecimal("400.0000"), "INR", null));
+
+        assertThat(response.amount()).isEqualByComparingTo("400.0000");
+        assertThat(invoice.getPaidAmount()).isEqualByComparingTo("400.0000");
+        assertThat(invoice.getOutstandingAmount()).isEqualByComparingTo("600.0000");
+        assertThat(invoice.getStatus()).isEqualTo("PARTIALLY_PAID");
+        verify(transitionPolicy).validate("ISSUED", "PARTIALLY_PAID");
+        verify(receiptRepository).save(any(SaasReceipt.class));
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void createMarksInvoicePaidWhenFullySettled() {
+        UUID companyId = UUID.randomUUID();
+        SaasInvoice invoice = invoice(companyId, "PARTIALLY_PAID", "600.0000", "400.0000");
+        stubCompanyAdmin(companyId);
+        when(invoiceRepository.findForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
+        when(invoiceRepository.save(any(SaasInvoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(numberingService.next("SAAS_PAYMENT", invoice.getOrganizationId(), invoice.getBranchId(), "SPAY-"))
+                .thenReturn("SPAY-000002");
+        when(numberingService.next("SAAS_RECEIPT", invoice.getOrganizationId(), invoice.getBranchId(), "SRCP-"))
+                .thenReturn("SRCP-000002");
+        when(receiptRepository.findBySaasPaymentId(any())).thenReturn(Optional.empty());
+        when(repository.save(any(SaasPayment.class))).thenAnswer(inv -> {
+            SaasPayment payment = inv.getArgument(0);
+            payment.setId(UUID.randomUUID());
+            return payment;
+        });
+
+        service.create(invoice.getId(), new SaasPaymentRequest(new BigDecimal("400.0000"), "INR", null));
+
+        assertThat(invoice.getPaidAmount()).isEqualByComparingTo("1000.0000");
+        assertThat(invoice.getOutstandingAmount()).isEqualByComparingTo("0");
+        assertThat(invoice.getStatus()).isEqualTo("PAID");
+        verify(transitionPolicy).validate("PARTIALLY_PAID", "PAID");
+    }
+
+    @Test
+    void createThrowsWhenAmountExceedsOutstanding() {
+        UUID companyId = UUID.randomUUID();
+        SaasInvoice invoice = invoice(companyId, "ISSUED", "0", "1000.0000");
+        stubCompanyAdmin(companyId);
+        when(invoiceRepository.findForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> service.create(invoice.getId(),
+                new SaasPaymentRequest(new BigDecimal("1000.0001"), "INR", null)))
+                .isInstanceOf(ConflictException.class);
+        verify(repository, never()).save(any(SaasPayment.class));
+    }
+
+    @Test
+    void createThrowsWhenInvoiceNotPayable() {
+        UUID companyId = UUID.randomUUID();
+        SaasInvoice invoice = invoice(companyId, "DRAFT", "0", "1000.0000");
+        stubCompanyAdmin(companyId);
+        when(invoiceRepository.findForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> service.create(invoice.getId(),
+                new SaasPaymentRequest(new BigDecimal("100.0000"), "INR", null)))
+                .isInstanceOf(ConflictException.class);
+        verify(repository, never()).save(any(SaasPayment.class));
+    }
+
+    @Test
+    void createThrowsForOtherCompanyInvoice() {
+        UUID companyId = UUID.randomUUID();
+        SaasInvoice invoice = invoice(companyId, "ISSUED", "0", "1000.0000");
+        stubCompanyAdmin(UUID.randomUUID());
+        when(invoiceRepository.findForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> service.create(invoice.getId(),
+                new SaasPaymentRequest(new BigDecimal("100.0000"), "INR", null)))
+                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+        verify(repository, never()).save(any(SaasPayment.class));
+    }
+}

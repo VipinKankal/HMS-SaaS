@@ -1,0 +1,28 @@
+package com.hms.laboratory.mapper;
+
+import com.hms.laboratory.dto.request.SampleTypeRequest;
+import com.hms.laboratory.dto.response.SampleTypeResponse;
+import com.hms.laboratory.entity.SampleType;
+public final class SampleTypeMapper {
+
+    private SampleTypeMapper() { }
+
+    public static SampleTypeResponse toResponse(SampleType entity) {
+        return new SampleTypeResponse(
+                entity.getId(),
+                entity.getOrganizationId(),
+                entity.getName(),
+                entity.getCode(),
+                entity.getContainerType(),
+                entity.getStatus(),
+                entity.getCreatedAt(),
+                entity.getUpdatedAt());
+    }
+
+    public static void apply(SampleType entity, SampleTypeRequest request) {
+        entity.setName(request.name());
+        entity.setCode(request.code());
+        entity.setContainerType(request.containerType());
+        entity.setStatus(request.status());
+    }
+}

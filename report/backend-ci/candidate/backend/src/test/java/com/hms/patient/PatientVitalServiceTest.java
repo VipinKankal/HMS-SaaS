@@ -1,0 +1,105 @@
+package com.hms.patient;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.patient.dto.request.PatientVitalRequest;
+import com.hms.patient.dto.response.PatientVitalResponse;
+import com.hms.patient.entity.Patient;
+import com.hms.patient.entity.PatientVital;
+import com.hms.patient.repository.PatientRepository;
+import com.hms.patient.repository.PatientVitalRepository;
+import com.hms.patient.service.PatientVitalService;
+@ExtendWith(MockitoExtension.class)
+class PatientVitalServiceTest {
+
+    @Mock
+    private PatientVitalRepository repository;
+
+    @Mock
+    private PatientRepository patientRepository;
+
+    @Mock
+    private AuthorizationService authorizationService;
+
+    @Mock
+    private AuditService auditService;
+
+    @InjectMocks
+    private PatientVitalService service;
+
+    @Test
+    void recordPersistsVitalWithCurrentRecorder() {
+        UUID patientId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient(patientId)));
+        when(authorizationService.currentUserId()).thenReturn(userId);
+        when(repository.save(any(PatientVital.class))).thenAnswer(invocation -> {
+            PatientVital entity = invocation.getArgument(0);
+            entity.setId(UUID.randomUUID());
+            return entity;
+        });
+
+        PatientVitalResponse response = service.record(patientId, new PatientVitalRequest(
+                null, null, null, new BigDecimal("98.60"), 72, 16, 120, 80,
+                new BigDecimal("98.00"), new BigDecimal("70.500"), new BigDecimal("175.000"), "stable"));
+
+        assertThat(response.id()).isNotNull();
+        assertThat(response.patientId()).isEqualTo(patientId);
+        assertThat(response.recordedBy()).isEqualTo(userId);
+        assertThat(response.recordedAt()).isNotNull();
+        assertThat(response.temperature()).isEqualByComparingTo("98.60");
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void recordThrowsWhenPatientMissing() {
+        UUID patientId = UUID.randomUUID();
+        when(patientRepository.findById(patientId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.record(patientId, new PatientVitalRequest(
+                null, null, null, null, 72, null, null, null, null, null, null, null)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
+                        .isEqualTo("PATIENT_NOT_FOUND"));
+    }
+
+    @Test
+    void listByPatientScopesToPatient() {
+        UUID patientId = UUID.randomUUID();
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient(patientId)));
+        when(repository.findByPatientId(eq(patientId), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.listByPatient(patientId, 0, 20);
+
+        verify(repository).findByPatientId(eq(patientId), any(Pageable.class));
+    }
+
+    private static Patient patient(UUID id) {
+        Patient patient = new Patient();
+        patient.setId(id);
+        patient.setOrganizationId(UUID.randomUUID());
+        return patient;
+    }
+}

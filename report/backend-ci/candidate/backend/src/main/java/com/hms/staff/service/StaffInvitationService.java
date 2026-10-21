@@ -1,0 +1,418 @@
+package com.hms.staff.service;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.hms.audit.service.AuditService;
+import com.hms.branch.repository.BranchRepository;
+import com.hms.common.exception.AuthorizationException;
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.pagination.PageRequests;
+import com.hms.common.pagination.PropertyPaths;
+import com.hms.common.response.PageResponse;
+import com.hms.common.security.AuthorizationService;
+import com.hms.notification.event.NotificationEvent;
+import com.hms.notification.event.NotificationEventPublisher;
+import com.hms.organization.entity.Organization;
+import com.hms.organization.repository.OrganizationRepository;
+import com.hms.rbac.service.TenantRoleProvisioner;
+import com.hms.staff.dto.request.StaffInvitationAcceptRequest;
+import com.hms.staff.dto.response.StaffInvitationAcceptResponse;
+import com.hms.staff.dto.response.StaffInvitationResponse;
+import com.hms.staff.dto.response.StaffInvitationValidateResponse;
+import com.hms.staff.entity.StaffInvitation;
+import com.hms.staff.mapper.StaffInvitationMapper;
+import com.hms.staff.repository.StaffInvitationRepository;
+import com.hms.staff.repository.StaffOnboardingChecklistRepository;
+import com.hms.user.entity.User;
+import com.hms.user.repository.UserRepository;
+import com.hms.user.service.UserService;
+
+/**
+ * Branch-scoped staff invitation lifecycle (create, list, resend, revoke, validate, accept).
+ *
+ * <p>Only the SHA-256 digest of the bearer token is persisted; the raw token is delivered to the
+ * staff member through the notification pipeline. Acceptance is single-use (pessimistic row lock),
+ * expiry-checked and requires an email/token match. A hospital administrator can view, resend and
+ * revoke invitations but can never accept on the staff member's behalf nor see the raw token.</p>
+ */
+@Service
+public class StaffInvitationService {
+
+    public static final String TEMPLATE_CODE = "STAFF_INVITATION";
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String CHANNEL_EMAIL = "EMAIL";
+    private static final String TOKEN_PLACEHOLDER = "__TOKEN__";
+    private static final String AUDIT_MODULE = "STAFF_INVITATION";
+    private static final String ENTITY_TYPE = "StaffInvitation";
+    private static final int MAX_RESENDS = 10;
+    private static final Duration MIN_RESEND_INTERVAL = Duration.ofSeconds(30);
+
+    private final StaffInvitationRepository repository;
+    private final StaffOnboardingChecklistRepository checklistRepository;
+    private final OrganizationRepository organizationRepository;
+    private final BranchRepository branchRepository;
+    private final UserRepository userRepository;
+    private final StaffScopeService scope;
+    private final AuthorizationService authorizationService;
+    private final NotificationEventPublisher notificationPublisher;
+    private final AuditService auditService;
+    private final UserService userService;
+    private final TenantRoleProvisioner roleProvisioner;
+    private final Duration tokenLifetime;
+    private final String inviteUrlTemplate;
+
+    public StaffInvitationService(StaffInvitationRepository repository,
+                                  StaffOnboardingChecklistRepository checklistRepository,
+                                  OrganizationRepository organizationRepository,
+                                  BranchRepository branchRepository,
+                                  UserRepository userRepository,
+                                  StaffScopeService scope,
+                                  AuthorizationService authorizationService,
+                                  NotificationEventPublisher notificationPublisher,
+                                  AuditService auditService,
+                                  UserService userService,
+                                  TenantRoleProvisioner roleProvisioner,
+                                  @Value("${hms.invitation.token-ttl-hours:72}") long tokenTtlHours,
+                                  @Value("${hms.invitation.accept-url-template:"
+                                          + "https://app.hms-saas.local/accept-invitation?token=__TOKEN__}")
+                                  String inviteUrlTemplate) {
+        if (tokenTtlHours < 1 || tokenTtlHours > 720) {
+            throw new IllegalArgumentException("Invitation token TTL must be 1 to 720 hours");
+        }
+        if (inviteUrlTemplate == null || !inviteUrlTemplate.contains(TOKEN_PLACEHOLDER)) {
+            throw new IllegalArgumentException("Invitation URL template must contain " + TOKEN_PLACEHOLDER);
+        }
+        this.repository = repository;
+        this.checklistRepository = checklistRepository;
+        this.organizationRepository = organizationRepository;
+        this.branchRepository = branchRepository;
+        this.userRepository = userRepository;
+        this.scope = scope;
+        this.authorizationService = authorizationService;
+        this.notificationPublisher = notificationPublisher;
+        this.auditService = auditService;
+        this.userService = userService;
+        this.roleProvisioner = roleProvisioner;
+        this.tokenLifetime = Duration.ofHours(tokenTtlHours);
+        this.inviteUrlTemplate = inviteUrlTemplate;
+    }
+
+    /**
+     * Creates and dispatches a branch-scoped staff invitation for an already-created pending
+     * staff profile. Called from the onboarding service within the same transaction.
+     */
+    @Transactional
+    public StaffInvitation issue(UUID organizationId, UUID branchId, UUID userId, String email,
+                                 String roleCode, UUID departmentId, String doctorLevel) {
+        Instant now = Instant.now();
+        StaffInvitation invitation = new StaffInvitation();
+        String raw = generateRawToken();
+        invitation.setOrganizationId(organizationId);
+        invitation.setBranchId(branchId);
+        invitation.setUserId(userId);
+        invitation.setEmail(email);
+        invitation.setRoleCode(roleCode);
+        invitation.setDepartmentId(departmentId);
+        invitation.setDoctorLevel(doctorLevel);
+        invitation.setTokenHash(hash(raw));
+        invitation.setStatus(StaffInvitation.STATUS_PENDING);
+        invitation.setResendCount(0);
+        invitation.setExpiresAt(now.plus(tokenLifetime));
+        invitation.setCreatedBy(authorizationService.currentUserId());
+        invitation.setCreatedAt(now);
+        invitation.setUpdatedAt(now);
+        StaffInvitation saved = repository.save(invitation);
+
+        dispatch(saved, raw, now);
+        saved.setStatus(StaffInvitation.STATUS_SENT);
+        saved.setLastSentAt(now);
+        saved = repository.save(saved);
+
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "STAFF_INVITATION_SENT", ENTITY_TYPE, saved.getId())
+                .withOrganization(organizationId));
+        return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<StaffInvitationResponse> list(UUID branchId, String status, int page, int size) {
+        authorizationService.requirePermission("USER_VIEW");
+        Set<UUID> scopedBranches = scope.scopedBranchIds();
+        if (scopedBranches.isEmpty()) {
+            throw new AuthorizationException("BRANCH_ACCESS_DENIED", "Branch access denied");
+        }
+        if (branchId != null && !scopedBranches.contains(branchId)) {
+            throw new AuthorizationException("BRANCH_ACCESS_DENIED", "Branch access denied");
+        }
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC,
+                PropertyPaths.path(StaffInvitation::getCreatedAt)));
+        List<StaffInvitation> all = repository.findByBranchIdInOrderByCreatedAtDesc(
+                branchId == null ? scopedBranches : Set.of(branchId));
+        List<StaffInvitation> filtered = status == null || status.isBlank()
+                ? all
+                : all.stream().filter(invitation -> status.equalsIgnoreCase(invitation.getStatus())).toList();
+        Page<StaffInvitation> result = new org.springframework.data.domain.PageImpl<>(
+                paginate(filtered, pageable), pageable, filtered.size());
+        return PageResponse.from(result, StaffInvitationMapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public StaffInvitationResponse get(UUID id) {
+        authorizationService.requirePermission("USER_VIEW");
+        return StaffInvitationMapper.toResponse(requireScoped(id));
+    }
+
+    @Transactional
+    public StaffInvitationResponse resend(UUID id) {
+        authorizationService.requirePermission("USER_UPDATE");
+        StaffInvitation invitation = requireScoped(id);
+        Instant now = Instant.now();
+        if (!StaffInvitation.STATUS_PENDING.equals(invitation.getStatus())
+                && !StaffInvitation.STATUS_SENT.equals(invitation.getStatus())) {
+            throw new BusinessValidationException("INVITATION_NOT_RESENDABLE",
+                    "Only pending or sent invitations can be resent");
+        }
+        if (!invitation.getExpiresAt().isAfter(now)) {
+            throw new BusinessValidationException("INVITATION_EXPIRED", "This invitation has expired");
+        }
+        Integer resendCount = invitation.getResendCount();
+        if (resendCount != null && resendCount >= MAX_RESENDS) {
+            throw new BusinessValidationException("INVITATION_RESEND_LIMIT",
+                    "This invitation has reached its resend limit");
+        }
+        if (invitation.getLastSentAt() != null
+                && invitation.getLastSentAt().plus(MIN_RESEND_INTERVAL).isAfter(now)) {
+            throw new BusinessValidationException("INVITATION_RESEND_RATE_LIMITED",
+                    "Please wait before resending this invitation");
+        }
+        // A staff email may have been corrected by an administrator after the
+        // invitation was first issued. Always bind a replacement link to the
+        // current account email so acceptance cannot fail its identity check.
+        if (invitation.getUserId() != null) {
+            userRepository.findById(invitation.getUserId()).ifPresent(user -> {
+                if (user.getEmail() != null && !user.getEmail().equalsIgnoreCase(invitation.getEmail())) {
+                    invitation.setEmail(user.getEmail());
+                }
+            });
+        }
+        String raw = generateRawToken();
+        invitation.setTokenHash(hash(raw));
+        invitation.setStatus(StaffInvitation.STATUS_SENT);
+        invitation.setResendCount((resendCount == null ? 0 : resendCount) + 1);
+        invitation.setLastSentAt(now);
+        invitation.setUpdatedAt(now);
+        StaffInvitation saved = repository.save(invitation);
+        dispatch(saved, raw, now);
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "STAFF_INVITATION_RESENT", ENTITY_TYPE, saved.getId())
+                .withOrganization(saved.getOrganizationId()));
+        return StaffInvitationMapper.toResponse(saved);
+    }
+
+    @Transactional
+    public StaffInvitationResponse revoke(UUID id) {
+        authorizationService.requirePermission("USER_UPDATE");
+        StaffInvitation invitation = requireScoped(id);
+        if (StaffInvitation.STATUS_ACCEPTED.equals(invitation.getStatus())
+                || StaffInvitation.STATUS_REVOKED.equals(invitation.getStatus())) {
+            throw new BusinessValidationException("INVITATION_NOT_REVOCABLE",
+                    "Only a non-accepted invitation can be revoked");
+        }
+        Instant now = Instant.now();
+        invitation.setStatus(StaffInvitation.STATUS_REVOKED);
+        invitation.setRevokedAt(now);
+        invitation.setUpdatedAt(now);
+        StaffInvitation saved = repository.save(invitation);
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "STAFF_INVITATION_REVOKED", ENTITY_TYPE, saved.getId())
+                .withOrganization(saved.getOrganizationId()));
+        return StaffInvitationMapper.toResponse(saved);
+    }
+
+    /** Publicly validates a raw invitation token so the acceptance screen can render context. */
+    @Transactional
+    public StaffInvitationValidateResponse validate(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new BusinessValidationException("INVITATION_TOKEN_REQUIRED", "An invitation token is required");
+        }
+        StaffInvitation invitation = repository.findByTokenHash(hash(rawToken))
+                .orElseThrow(() -> new ResourceNotFoundException("INVITATION_NOT_FOUND", "Invitation not found"));
+        Instant now = Instant.now();
+        boolean pending = StaffInvitation.STATUS_PENDING.equals(invitation.getStatus())
+                || StaffInvitation.STATUS_SENT.equals(invitation.getStatus());
+        if (pending && !invitation.getExpiresAt().isAfter(now)) {
+            invitation.setStatus(StaffInvitation.STATUS_EXPIRED);
+            invitation.setUpdatedAt(now);
+            repository.save(invitation);
+            pending = false;
+        }
+        boolean valid = pending && invitation.getExpiresAt().isAfter(now);
+        Organization organization = organizationRepository.findById(invitation.getOrganizationId()).orElse(null);
+        String branchName = branchRepository.findById(invitation.getBranchId())
+.map(branch -> branch.getName()).orElse(null);
+        return new StaffInvitationValidateResponse(
+                invitation.getOrganizationId(),
+                organization == null ? null : organization.getName(),
+                invitation.getBranchId(),
+                branchName,
+                invitation.getEmail(),
+                invitation.getRoleCode(),
+                invitation.getStatus(),
+                invitation.getExpiresAt(),
+                valid);
+    }
+
+    /**
+     * Accepts an invitation: sets the initial password, activates the login account, re-ensures
+     * role/branch scope and transitions the invitation to {@code ACCEPTED} atomically. Single-use
+     * is enforced by a pessimistic row lock and the status guard.
+     */
+    @Transactional
+    public StaffInvitationAcceptResponse accept(StaffInvitationAcceptRequest request) {
+        StaffInvitation invitation = repository.findByTokenHashForUpdate(hash(request.token()))
+                .orElseThrow(() -> new ResourceNotFoundException("INVITATION_NOT_FOUND", "Invitation not found"));
+        Instant now = Instant.now();
+        boolean pending = StaffInvitation.STATUS_PENDING.equals(invitation.getStatus())
+                || StaffInvitation.STATUS_SENT.equals(invitation.getStatus());
+        if (!pending) {
+            throw new BusinessValidationException("INVITATION_NOT_PENDING",
+                    "This invitation is no longer valid or has already been used");
+        }
+        if (!invitation.getExpiresAt().isAfter(now)) {
+            invitation.setStatus(StaffInvitation.STATUS_EXPIRED);
+            invitation.setUpdatedAt(now);
+            repository.save(invitation);
+            throw new BusinessValidationException("INVITATION_EXPIRED", "This invitation has expired");
+        }
+        if (invitation.getUserId() == null) {
+            throw new BusinessValidationException("INVITATION_NOT_PENDING",
+                    "This invitation is not linked to a staff account");
+        }
+        Organization organization = organizationRepository.findById(invitation.getOrganizationId())
+                .orElseThrow(() -> new BusinessValidationException("INVITATION_ORGANIZATION_UNAVAILABLE",
+                        "The hospital for this invitation is no longer available"));
+        if (!"ACTIVE".equals(organization.getStatus())) {
+            throw new BusinessValidationException("INVITATION_ORGANIZATION_UNAVAILABLE",
+                    "The hospital for this invitation is no longer active");
+        }
+        User staff = userRepository.findById(invitation.getUserId()).orElseThrow(() ->
+                new ResourceNotFoundException("USER_NOT_FOUND", "Staff account not found"));
+        if (!staff.getEmail().equalsIgnoreCase(invitation.getEmail())) {
+            throw new BusinessValidationException("INVITATION_EMAIL_MISMATCH",
+                    "The invitation does not match the staff account");
+        }
+
+        userService.activateAccountWithPassword(staff.getId(), request.password());
+
+        var role = roleProvisioner.ensureRole(invitation.getOrganizationId(), invitation.getRoleCode());
+        roleProvisioner.ensureRoleAssignment(staff.getId(), invitation.getOrganizationId(), role.getId(),
+                invitation.getBranchId(), staff.getId());
+        roleProvisioner.ensureBranchAssignment(staff.getId(), invitation.getOrganizationId(),
+                invitation.getBranchId(), staff.getId());
+
+        invitation.setStatus(StaffInvitation.STATUS_ACCEPTED);
+        invitation.setAcceptedAt(now);
+        invitation.setUpdatedAt(now);
+        repository.save(invitation);
+
+        checklistRepository.findByUserId(staff.getId()).ifPresent(checklist -> {
+            checklist.setInvitationAccepted(true);
+            checklist.setAccountActivated(true);
+            checklist.setUpdatedAt(now);
+            checklistRepository.save(checklist);
+        });
+
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "STAFF_INVITATION_ACCEPTED", ENTITY_TYPE, invitation.getId())
+                .withOrganization(invitation.getOrganizationId()));
+
+        return new StaffInvitationAcceptResponse(
+                staff.getId(), invitation.getOrganizationId(), invitation.getBranchId(),
+                invitation.getEmail(), invitation.getRoleCode(), "ACTIVE");
+    }
+
+    /** Marks a delivered invitation as FAILED when the notification pipeline cannot deliver it. */
+    @Transactional
+    public void markFailed(UUID invitationId) {
+        repository.findById(invitationId).ifPresent(invitation -> {
+            if (!StaffInvitation.STATUS_ACCEPTED.equals(invitation.getStatus())) {
+                invitation.setStatus(StaffInvitation.STATUS_FAILED);
+                invitation.setUpdatedAt(Instant.now());
+                repository.save(invitation);
+            }
+        });
+    }
+
+    private void dispatch(StaffInvitation invitation, String rawToken, Instant now) {
+        Organization organization = organizationRepository.findById(invitation.getOrganizationId()).orElse(null);
+        String inviteUrl = inviteUrlTemplate.replace(TOKEN_PLACEHOLDER, rawToken);
+        if (organization != null && organization.getSlug() != null && !organization.getSlug().isBlank()) {
+            inviteUrl = inviteUrl.replace("{slug}", organization.getSlug());
+        }
+        long expiresInDays = Math.max(1L, (long) Math.ceil(tokenLifetime.toHours() / 24.0));
+        notificationPublisher.publish(new NotificationEvent(
+                invitation.getOrganizationId(), invitation.getBranchId(), null, null,
+                TEMPLATE_CODE, CHANNEL_EMAIL, invitation.getEmail(), TEMPLATE_CODE,
+                Map.of("organizationName", organization == null ? "HMS" : organization.getName(),
+                        "inviteUrl", inviteUrl, "expiresInDays", expiresInDays),
+                null, null, now));
+    }
+
+    private StaffInvitation requireScoped(UUID id) {
+        StaffInvitation invitation = repository.findById(id).orElseThrow(() ->
+                new ResourceNotFoundException("INVITATION_NOT_FOUND", "Invitation not found"));
+        UUID organizationId = scope.organizationId();
+        if (!organizationId.equals(invitation.getOrganizationId())) {
+            throw new ResourceNotFoundException("INVITATION_NOT_FOUND", "Invitation not found");
+        }
+        scope.requireBranchInScope(invitation.getBranchId());
+        return invitation;
+    }
+
+    private static List<StaffInvitation> paginate(List<StaffInvitation> all, Pageable pageable) {
+        int from = (int) pageable.getOffset();
+        if (from >= all.size()) {
+            return List.of();
+        }
+        int to = Math.min(from + pageable.getPageSize(), all.size());
+        return all.subList(from, to);
+    }
+
+    static String generateRawToken() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    static String hash(String rawToken) {
+        if (rawToken == null || rawToken.isBlank() || rawToken.length() > 1024) {
+            throw new BusinessValidationException("INVITATION_TOKEN_REQUIRED", "An invitation token is required");
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hashed = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hashed);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
+    }
+}

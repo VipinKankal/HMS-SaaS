@@ -1,0 +1,258 @@
+package com.hms.patientbilling;
+
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.hms.audit.service.AuditService;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.security.AuthorizationService;
+import com.hms.opd.service.NumberingService;
+import com.hms.patientbilling.dto.request.PatientPaymentRequest;
+import com.hms.patientbilling.dto.request.PatientPaymentWebhookRequest;
+import com.hms.patientbilling.dto.response.PatientPaymentResponse;
+import com.hms.patientbilling.entity.PatientBill;
+import com.hms.patientbilling.entity.PatientPayment;
+import com.hms.patientbilling.entity.PatientPaymentTransaction;
+import com.hms.patientbilling.entity.PatientReceipt;
+import com.hms.patientbilling.entity.PaymentMethod;
+import com.hms.patientbilling.repository.PatientBillRepository;
+import com.hms.patientbilling.repository.PatientPaymentRepository;
+import com.hms.patientbilling.repository.PatientPaymentTransactionRepository;
+import com.hms.patientbilling.repository.PatientReceiptRepository;
+import com.hms.patientbilling.repository.PaymentMethodRepository;
+import com.hms.patientbilling.service.PatientPaymentService;
+@ExtendWith(MockitoExtension.class)
+class PatientPaymentServiceTest {
+
+    @Mock
+    private PatientPaymentRepository repository;
+    @Mock
+    private PatientBillRepository billRepository;
+    @Mock
+    private PatientReceiptRepository receiptRepository;
+    @Mock
+    private PatientPaymentTransactionRepository transactionRepository;
+    @Mock
+    private PaymentMethodRepository paymentMethodRepository;
+    @Mock
+    private NumberingService numberingService;
+    @Mock
+    private AuthorizationService authorizationService;
+    @Mock
+    private AuditService auditService;
+
+    @InjectMocks
+    private PatientPaymentService service;
+
+    private PatientBill issuedBill(UUID billId, UUID organizationId, BigDecimal grandTotal, BigDecimal outstanding) {
+        PatientBill bill = new PatientBill();
+        bill.setId(billId);
+        bill.setOrganizationId(organizationId);
+        bill.setBranchId(UUID.randomUUID());
+        bill.setPatientId(UUID.randomUUID());
+        bill.setStatus("ISSUED");
+        bill.setGrandTotal(grandTotal);
+        bill.setPaidAmount(BigDecimal.ZERO);
+        bill.setOutstandingAmount(outstanding);
+        return bill;
+    }
+
+    @Test
+    void createRecordsSuccessfulPaymentAndUpdatesBillAndReceipt() {
+        UUID billId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID methodId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+
+        PatientBill bill = issuedBill(billId, organizationId, new BigDecimal("1000.0000"), new BigDecimal("1000.0000"));
+        PaymentMethod method = new PaymentMethod();
+        method.setId(methodId);
+        method.setOrganizationId(organizationId);
+
+        when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
+        when(authorizationService.requireBranchId()).thenReturn(bill.getBranchId());
+        when(paymentMethodRepository.findById(methodId)).thenReturn(Optional.of(method));
+        when(numberingService.next("PATIENT_PAYMENT", organizationId, bill.getBranchId(), "PAY-"))
+                .thenReturn("PAY-000001");
+        when(numberingService.next("PATIENT_RECEIPT", organizationId, bill.getBranchId(), "RCP-"))
+                .thenReturn("RCP-000001");
+        when(repository.save(any(PatientPayment.class))).thenAnswer(invocation -> {
+            PatientPayment payment = invocation.getArgument(0);
+            payment.setId(paymentId);
+            return payment;
+        });
+        when(billRepository.save(any(PatientBill.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        PatientPaymentRequest request = new PatientPaymentRequest(methodId, new BigDecimal("500.0000"), null, null);
+        PatientPaymentResponse response = service.create(billId, request);
+
+        assertThat(response.status()).isEqualTo("SUCCESS");
+        assertThat(response.referenceNumber()).isEqualTo("PAY-000001");
+        assertThat(response.amount()).isEqualTo(new BigDecimal("500.0000"));
+        assertThat(bill.getPaidAmount()).isEqualTo(new BigDecimal("500.0000"));
+        assertThat(bill.getOutstandingAmount()).isEqualTo(new BigDecimal("500.0000"));
+        verify(authorizationService).requirePermission("PATIENT_PAYMENT_CREATE");
+        verify(receiptRepository).save(any(PatientReceipt.class));
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void createRejectsAmountAboveOutstanding() {
+        UUID billId = UUID.randomUUID();
+        PatientBill bill = issuedBill(billId, UUID.randomUUID(),
+                new BigDecimal("1000.0000"), new BigDecimal("300.0000"));
+        when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
+        when(authorizationService.requireBranchId()).thenReturn(bill.getBranchId());
+
+        PatientPaymentRequest request = new PatientPaymentRequest(
+                UUID.randomUUID(), new BigDecimal("500.0000"), null, null);
+
+        assertThatThrownBy(() -> service.create(billId, request))
+                .isInstanceOf(ConflictException.class);
+        verify(repository, never()).save(any(PatientPayment.class));
+    }
+
+    @Test
+    void createRejectsBillNotIssued() {
+        UUID billId = UUID.randomUUID();
+        PatientBill bill = new PatientBill();
+        bill.setId(billId);
+        bill.setOrganizationId(UUID.randomUUID());
+        bill.setStatus("DRAFT");
+        bill.setBranchId(UUID.randomUUID());
+        bill.setGrandTotal(new BigDecimal("1000.0000"));
+        bill.setOutstandingAmount(new BigDecimal("1000.0000"));
+        when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
+        when(authorizationService.requireBranchId()).thenReturn(bill.getBranchId());
+
+        PatientPaymentRequest request = new PatientPaymentRequest(
+                UUID.randomUUID(), new BigDecimal("100.0000"), null, null);
+
+        assertThatThrownBy(() -> service.create(billId, request))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("issued");
+        verify(repository, never()).save(any(PatientPayment.class));
+    }
+
+    @Test
+    void createRequiresPermission() {
+        doThrow(new com.hms.common.exception.AuthorizationException(
+                "ACCESS_DENIED", "Missing required permission: PATIENT_PAYMENT_CREATE"))
+                .when(authorizationService).requirePermission("PATIENT_PAYMENT_CREATE");
+
+        PatientPaymentRequest request = new PatientPaymentRequest(
+                UUID.randomUUID(), new BigDecimal("10.0000"), null, null);
+
+        assertThatThrownBy(() -> service.create(UUID.randomUUID(), request))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        verify(repository, never()).save(any(PatientPayment.class));
+    }
+
+    @Test
+    void webhookCompletesPendingPaymentIdempotently() {
+        UUID paymentId = UUID.randomUUID();
+        UUID billId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+
+        PatientPayment payment = new PatientPayment();
+        payment.setId(paymentId);
+        payment.setPatientBillId(billId);
+        payment.setPatientId(UUID.randomUUID());
+        payment.setAmount(new BigDecimal("250.0000"));
+        payment.setStatus("PENDING");
+
+        PatientBill bill = issuedBill(billId, organizationId, new BigDecimal("250.0000"), new BigDecimal("250.0000"));
+
+        when(repository.findForUpdate(paymentId)).thenReturn(Optional.of(payment));
+        when(repository.save(any(PatientPayment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        PatientPaymentTransaction attempt = new PatientPaymentTransaction();
+        attempt.setPatientPaymentId(paymentId);
+        attempt.setAmount(payment.getAmount());
+        attempt.setStatus("PENDING");
+        when(transactionRepository.findByReferenceForUpdate("TXN-1")).thenReturn(Optional.of(attempt));
+        when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
+        when(billRepository.save(any(PatientBill.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        PatientPaymentWebhookRequest request = new PatientPaymentWebhookRequest(
+                paymentId, "TXN-1", "SUCCESS", "00", "REQ-1");
+        PatientPaymentResponse response = service.completeFromGateway(request);
+
+        assertThat(response.status()).isEqualTo("SUCCESS");
+        assertThat(response.paidAt()).isNotNull();
+        assertThat(bill.getPaidAmount()).isEqualTo(new BigDecimal("250.0000"));
+        assertThat(bill.getOutstandingAmount()).isEqualByComparingTo("0");
+        service.completeFromGateway(request);
+        verify(receiptRepository).save(any(PatientReceipt.class));
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void webhookReturnsCurrentStateWhenAlreadySuccessful() {
+        UUID paymentId = UUID.randomUUID();
+        PatientPayment payment = new PatientPayment();
+        payment.setId(paymentId);
+        payment.setPatientBillId(UUID.randomUUID());
+        payment.setPatientId(UUID.randomUUID());
+        payment.setAmount(new BigDecimal("250.0000"));
+        payment.setStatus("SUCCESS");
+        when(repository.findForUpdate(paymentId)).thenReturn(Optional.of(payment));
+        PatientPaymentTransaction attempt = new PatientPaymentTransaction();
+        attempt.setPatientPaymentId(paymentId);
+        when(transactionRepository.findByReferenceForUpdate("TXN-1")).thenReturn(Optional.of(attempt));
+
+        PatientPaymentWebhookRequest request = new PatientPaymentWebhookRequest(
+                paymentId, "TXN-1", "SUCCESS", "00", null);
+        PatientPaymentResponse response = service.completeFromGateway(request);
+
+        assertThat(response.status()).isEqualTo("SUCCESS");
+        verify(repository, never()).save(any(PatientPayment.class));
+        verify(billRepository, never()).save(any(PatientBill.class));
+    }
+
+    @Test
+    void getThrowsWhenPaymentNotFound() {
+        UUID paymentId = UUID.randomUUID();
+        when(repository.findById(paymentId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(paymentId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void createRejectsAnotherBranchBeforeRecordingPayment() {
+        UUID billId = UUID.randomUUID();
+        PatientBill bill = issuedBill(billId, UUID.randomUUID(), BigDecimal.TEN, BigDecimal.TEN);
+        when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
+        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
+        assertThatThrownBy(() -> service.create(billId, new PatientPaymentRequest(UUID.randomUUID(), BigDecimal.ONE, null, null)))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void readsRequirePaymentViewPermission() {
+        doThrow(new com.hms.common.exception.AuthorizationException("ACCESS_DENIED", "Permission required"))
+                .when(authorizationService).requirePermission("PATIENT_PAYMENT_VIEW");
+        assertThatThrownBy(() -> service.list(null, null, 0, 20)).isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        assertThatThrownBy(() -> service.listByBill(UUID.randomUUID())).isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        assertThatThrownBy(() -> service.get(UUID.randomUUID())).isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        org.mockito.Mockito.verifyNoInteractions(repository, billRepository);
+    }
+}

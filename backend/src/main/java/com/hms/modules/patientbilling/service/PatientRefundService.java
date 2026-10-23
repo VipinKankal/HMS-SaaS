@@ -26,7 +26,7 @@ import com.hms.modules.patientbilling.entity.PatientPayment;
 import com.hms.modules.patientbilling.entity.PatientRefund;
 import com.hms.modules.patientbilling.entity.RefundMethod;
 import com.hms.modules.patientbilling.mapper.PatientRefundMapper;
-import com.hms.modules.patientbilling.PatientRefundStatusTransitionPolicy;
+import com.hms.modules.patientbilling.policy.PatientRefundStatusTransitionPolicy;
 import com.hms.modules.patientbilling.repository.PatientBillRepository;
 import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
 import com.hms.modules.patientbilling.repository.PatientRefundRepository;

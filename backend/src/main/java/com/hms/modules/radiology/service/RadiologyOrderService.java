@@ -21,7 +21,7 @@ import com.hms.modules.radiology.dto.response.RadiologyOrderResponse;
 import com.hms.modules.radiology.entity.RadiologyOrder;
 import com.hms.modules.radiology.entity.RadiologyProcedure;
 import com.hms.modules.radiology.mapper.RadiologyOrderMapper;
-import com.hms.modules.radiology.RadiologyOrderStatusTransitionPolicy;
+import com.hms.modules.radiology.policy.RadiologyOrderStatusTransitionPolicy;
 import com.hms.modules.radiology.repository.RadiologyOrderRepository;
 import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
 @Service

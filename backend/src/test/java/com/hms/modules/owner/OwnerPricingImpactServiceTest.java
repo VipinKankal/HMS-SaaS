@@ -1,5 +1,7 @@
 package com.hms.modules.owner;
 
+import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,11 +31,11 @@ import com.hms.modules.laboratory.repository.LabTestMasterRepository;
 import com.hms.modules.master.repository.ServiceMasterRepository;
 import com.hms.modules.opd.repository.OpdVisitRepository;
 import com.hms.modules.pricing.dto.response.PricingImpactResponse;
-import com.hms.modules.pricing.OwnerPricingImpactService;
+import com.hms.modules.pricing.service.OwnerPricingImpactService;
 import com.hms.modules.patientbilling.repository.PatientBillItemRepository;
 import com.hms.modules.patientbilling.repository.PatientRefundRepository;
-import com.hms.modules.pricing.ServicePriceVersion;
-import com.hms.modules.pricing.ServicePriceVersionRepository;
+import com.hms.modules.pricing.entity.ServicePriceVersion;
+import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
 import com.hms.modules.radiology.repository.RadiologyOrderRepository;
 import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
 import com.hms.modules.user.repository.UserRepository;

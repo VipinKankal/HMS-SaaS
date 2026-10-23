@@ -22,12 +22,10 @@ import java.util.UUID;
  * persisted value. If an email correction is required, a separate explicitly authorized
  * correction workflow must be used.</p>
  *
- * <p>Status lifecycle:
- * {@code PENDING_PAYMENT} → {@code PAID} (verified payment) → {@code ACTIVATED}
- * → {@code INVITED} (invitation sent) → {@code ACCEPTED} (admin accepted).
- * {@code PAYMENT_FAILED} and {@code CANCELLED} are terminal-ish states that keep
- * the invitation locked. An organization with an already-paid active subscription
- * may skip payment and go straight to {@code ACTIVATED}.</p>
+ * <p>Branch setup advances from {@code PENDING_APPROVAL} to {@code APPROVED}, then
+ * {@code INVITED} and {@code ACCEPTED}. The subscription stays pending until the
+ * assigned Hospital Admin's first successful login. Rejected or cancelled requests
+ * keep the invitation locked.</p>
  */
 @Entity
 @Table(name = "branch_onboarding")
@@ -116,6 +114,9 @@ public class BranchOnboarding {
     @Column(name = "expected_doctors") private Integer expectedDoctors;
     @Column(name = "expected_staff") private Integer expectedStaff;
     @Column(name = "bed_capacity") private Integer bedCapacity;
+    @Column(name = "monthly_visits_estimate") private Integer monthlyVisitsEstimate;
+    @Column(name = "system_users_estimate") private Integer systemUsersEstimate;
+    @Column(name = "admits_patients", nullable = false) private boolean admitsPatients;
     @Column(name = "expected_opening_date") private java.time.LocalDate expectedOpeningDate;
     @Column(name = "facilities", columnDefinition = "TEXT") private String facilities;
     @Column(name = "visit_contact_name", length = 200) private String visitContactName;
@@ -126,6 +127,20 @@ public class BranchOnboarding {
     @Column(name = "visit_status", nullable = false, length = 30) private String visitStatus;
     @Column(name = "visit_completed_at", columnDefinition = "TIMESTAMPTZ") private Instant visitCompletedAt;
     @Column(name = "super_admin_notes", length = 2000) private String superAdminNotes;
+    @Column(name = "visit_required", nullable = false) private boolean visitRequired;
+    @Column(name = "assigned_verification_person", length = 200) private String assignedVerificationPerson;
+    @Column(name = "verified_capacity") private Integer verifiedCapacity;
+    @Column(name = "verification_report", columnDefinition = "TEXT") private String verificationReport;
+    @Column(name = "recommended_plan_id", columnDefinition = "UUID") private UUID recommendedPlanId;
+    @Column(name = "plan_recommendation_status", nullable = false, length = 30) private String planRecommendationStatus = "NONE";
+    @Column(name = "payment_receipt_reference", length = 500) private String paymentReceiptReference;
+    @Column(name = "payment_submitted_at", columnDefinition = "TIMESTAMPTZ") private Instant paymentSubmittedAt;
+    @Column(name = "payment_verified_at", columnDefinition = "TIMESTAMPTZ") private Instant paymentVerifiedAt;
+    @Column(name = "payment_verified_by", columnDefinition = "UUID") private UUID paymentVerifiedBy;
+    @Column(name = "payment_verification_notes", length = 2000) private String paymentVerificationNotes;
+    @Column(name = "client_interest_status", nullable = false, length = 30) private String clientInterestStatus = "INTERESTED";
+    @Column(name = "client_interest_reason", length = 1000) private String clientInterestReason;
+    @Column(name = "onboarding_status", nullable = false, length = 30) private String onboardingStatus = "IN_PROGRESS";
 
     @Column(name = "created_by", columnDefinition = "UUID")
     private UUID createdBy;
@@ -211,6 +226,9 @@ public class BranchOnboarding {
     public void setExpectedDoctors(Integer value) { expectedDoctors = value; }
     public void setExpectedStaff(Integer value) { expectedStaff = value; }
     public void setBedCapacity(Integer value) { bedCapacity = value; }
+    public void setMonthlyVisitsEstimate(Integer value) { monthlyVisitsEstimate = value; }
+    public void setSystemUsersEstimate(Integer value) { systemUsersEstimate = value; }
+    public void setAdmitsPatients(boolean value) { admitsPatients = value; }
     public void setExpectedOpeningDate(java.time.LocalDate value) { expectedOpeningDate = value; }
     public void setFacilities(String value) { facilities = value; }
     public void setVisitContactName(String value) { visitContactName = value; }
@@ -223,6 +241,9 @@ public class BranchOnboarding {
     public Integer getExpectedDoctors() { return expectedDoctors; }
     public Integer getExpectedStaff() { return expectedStaff; }
     public Integer getBedCapacity() { return bedCapacity; }
+    public Integer getMonthlyVisitsEstimate() { return monthlyVisitsEstimate; }
+    public Integer getSystemUsersEstimate() { return systemUsersEstimate; }
+    public boolean isAdmitsPatients() { return admitsPatients; }
     public java.time.LocalDate getExpectedOpeningDate() { return expectedOpeningDate; }
     public String getFacilities() { return facilities; }
     public String getVisitContactName() { return visitContactName; }
@@ -237,6 +258,34 @@ public class BranchOnboarding {
     public void setVisitCompletedAt(Instant value) { visitCompletedAt = value; }
     public String getSuperAdminNotes() { return superAdminNotes; }
     public void setSuperAdminNotes(String value) { superAdminNotes = value; }
+    public boolean isVisitRequired() { return visitRequired; }
+    public void setVisitRequired(boolean value) { visitRequired = value; }
+    public String getAssignedVerificationPerson() { return assignedVerificationPerson; }
+    public void setAssignedVerificationPerson(String value) { assignedVerificationPerson = value; }
+    public Integer getVerifiedCapacity() { return verifiedCapacity; }
+    public void setVerifiedCapacity(Integer value) { verifiedCapacity = value; }
+    public String getVerificationReport() { return verificationReport; }
+    public void setVerificationReport(String value) { verificationReport = value; }
+    public UUID getRecommendedPlanId() { return recommendedPlanId; }
+    public void setRecommendedPlanId(UUID value) { recommendedPlanId = value; }
+    public String getPlanRecommendationStatus() { return planRecommendationStatus; }
+    public void setPlanRecommendationStatus(String value) { planRecommendationStatus = value; }
+    public String getPaymentReceiptReference() { return paymentReceiptReference; }
+    public void setPaymentReceiptReference(String value) { paymentReceiptReference = value; }
+    public Instant getPaymentSubmittedAt() { return paymentSubmittedAt; }
+    public void setPaymentSubmittedAt(Instant value) { paymentSubmittedAt = value; }
+    public Instant getPaymentVerifiedAt() { return paymentVerifiedAt; }
+    public void setPaymentVerifiedAt(Instant value) { paymentVerifiedAt = value; }
+    public UUID getPaymentVerifiedBy() { return paymentVerifiedBy; }
+    public void setPaymentVerifiedBy(UUID value) { paymentVerifiedBy = value; }
+    public String getPaymentVerificationNotes() { return paymentVerificationNotes; }
+    public void setPaymentVerificationNotes(String value) { paymentVerificationNotes = value; }
+    public String getClientInterestStatus() { return clientInterestStatus; }
+    public void setClientInterestStatus(String value) { clientInterestStatus = value; }
+    public String getClientInterestReason() { return clientInterestReason; }
+    public void setClientInterestReason(String value) { clientInterestReason = value; }
+    public String getOnboardingStatus() { return onboardingStatus; }
+    public void setOnboardingStatus(String value) { onboardingStatus = value; }
 
     public UUID getCreatedBy() { return createdBy; }
     public void setCreatedBy(UUID createdBy) { this.createdBy = createdBy; }
@@ -247,12 +296,16 @@ public class BranchOnboarding {
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 
-    /** The invitation is unlocked only after Super Admin approval and branch activation. */
+    /** The Super Admin's final approval unlocks the owner invite; the subscription starts on first Admin login. */
     public boolean isInvitationUnlocked() {
-        return STATUS_APPROVED.equals(status)
-                || STATUS_ACTIVATED.equals(status)
-                || STATUS_INVITED.equals(status)
-                || STATUS_ACCEPTED.equals(status);
+        boolean invitationStateOpen = "IN_PROGRESS".equals(onboardingStatus)
+                || (invitationId != null && "COMPLETED".equals(onboardingStatus));
+        return (STATUS_APPROVED.equals(status) || STATUS_ACTIVATED.equals(status)
+                || STATUS_INVITED.equals(status) || STATUS_ACCEPTED.equals(status))
+                && "INTERESTED".equals(clientInterestStatus)
+                && invitationStateOpen
+                && (reviewedAt != null || paymentVerifiedAt != null || activatedAt != null)
+                && (!visitRequired || "COMPLETED".equals(visitStatus));
     }
 
     public boolean isTerminal() {

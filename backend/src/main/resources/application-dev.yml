@@ -1,6 +1,6 @@
 # Development settings use the profile chosen by the launcher.
 # No Spring profile/config key is declared here.
-    # The active profile is selected by the launcher/environment.
+# The active profile is selected by the launcher/environment.
 
 spring:
   config:
@@ -20,8 +20,8 @@ hms:
   bootstrap:
     super-admin:
       enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:false}
-      email: ${HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL:}
-      password: ${HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD:}
+      email: ${HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL:superadmin.codex@hms.local}
+      password: ${HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD:Vishu@123}
       first-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_FIRST_NAME:Platform}
       last-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_LAST_NAME:Administrator}
     company:

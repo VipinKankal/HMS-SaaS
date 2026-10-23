@@ -19,6 +19,7 @@ public final class HospitalOwnerInvitationMapper {
                 entity.getCreatedAt(),
                 entity.getAcceptedAt(),
                 entity.getRevokedAt(),
+                entity.getResendCount() == null ? 0 : entity.getResendCount(),
                 inviteUrl);
     }
 }

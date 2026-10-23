@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { clearSession } from '../../../auth/session';
 import { useSession } from '../../../shared/hooks/useSession';
+import NotificationBell from '../../../shared/notifications/NotificationBell';
 
 const NAV_SECTIONS = [
   {
@@ -218,6 +219,7 @@ export default function HospitalAdminLayout() {
               <Users size={15} className="text-slate-400" />
               {adminName}
             </span>
+            <NotificationBell inboxPath="/hospital-admin/notifications" />
             <BranchSwitcher />
           </div>
         </header>

@@ -11,6 +11,11 @@ export async function getOwnerAlerts() {
   return unwrapApiResponse(response);
 }
 
+export async function getOwnerPendingSubscriptions() {
+  const response = await apiClient.get('/owner/subscriptions');
+  return unwrapApiResponse(response);
+}
+
 export async function getOwnerSubscriptions() {
   const response = await apiClient.get('/owner/subscriptions');
   return unwrapApiResponse(response);
@@ -92,6 +97,23 @@ export async function listBranches(params = {}) {
   return unwrapApiResponse(response);
 }
 
+export async function inviteHospitalAdmin({ organizationId, branchId, email }) {
+  const response = await apiClient.post('/invitations', {
+    organizationId,
+    branchId,
+    email,
+    roleCode: 'HOSPITAL_ADMIN',
+  });
+  return unwrapApiResponse(response);
+}
+
+export async function getOwnerInvitations(organizationId) {
+  const response = await apiClient.get('/invitations', {
+    params: { organizationId, page: 0, size: 100 },
+  });
+  return unwrapApiResponse(response);
+}
+
 // Branch onboarding
 export async function listOnboardings() {
   const response = await apiClient.get('/owner/onboarding');
@@ -108,8 +130,18 @@ export async function getOnboarding(id) {
   return unwrapApiResponse(response);
 }
 
+export async function confirmOnboardingPlanRecommendation({ id, accepted }) {
+  const response = await apiClient.post(`/owner/onboarding/${id}/plan-recommendation/confirm`, null, { params: { accepted } });
+  return unwrapApiResponse(response);
+}
+
 export async function payOnboarding(id, payload = {}) {
   const response = await apiClient.post(`/owner/onboarding/${id}/payment`, payload);
+  return unwrapApiResponse(response);
+}
+
+export async function submitOnboardingPayment(id, payload) {
+  const response = await apiClient.post(`/owner/onboarding/${id}/submit-payment`, payload);
   return unwrapApiResponse(response);
 }
 

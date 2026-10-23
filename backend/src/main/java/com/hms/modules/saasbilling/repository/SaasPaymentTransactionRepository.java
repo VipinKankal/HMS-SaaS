@@ -12,6 +12,8 @@ import java.util.UUID;
 import com.hms.modules.saasbilling.entity.SaasPaymentTransaction;
 public interface SaasPaymentTransactionRepository extends JpaRepository<SaasPaymentTransaction, UUID> {
 
+    Optional<SaasPaymentTransaction> findFirstBySaasPaymentIdOrderByCreatedAtDesc(UUID saasPaymentId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from SaasPaymentTransaction t where t.transactionReference = :reference")
     Optional<SaasPaymentTransaction> findByReferenceForUpdate(@Param("reference") String reference);

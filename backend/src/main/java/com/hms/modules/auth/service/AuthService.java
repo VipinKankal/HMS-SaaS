@@ -1,6 +1,7 @@
 package com.hms.modules.auth.service;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +41,7 @@ import com.hms.modules.user.service.RecoveryCodeService;
 import com.hms.modules.user.service.RefreshTokenService;
 import com.hms.modules.user.service.SessionManagementService;
 import com.hms.modules.user.service.UserService;
+import com.hms.modules.subscription.service.SubscriptionActivationRequestService;
 /**
  * Authentication workflow: login, refresh rotation, logout and credential change.
  */
@@ -59,7 +61,9 @@ public class AuthService {
     private final SessionManagementService sessionManagementService;
     private final MfaService mfaService;
     private final RecoveryCodeService recoveryCodeService;
+    private final SubscriptionActivationRequestService subscriptionActivationRequestService;
 
+    @Autowired
     public AuthService(UserRepository userRepository,
                        UserService userService,
                        RefreshTokenService refreshTokenService,
@@ -70,7 +74,8 @@ public class AuthService {
                        PasswordResetService passwordResetService,
                        SessionManagementService sessionManagementService,
                        MfaService mfaService,
-                       RecoveryCodeService recoveryCodeService) {
+                       RecoveryCodeService recoveryCodeService,
+                       SubscriptionActivationRequestService subscriptionActivationRequestService) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.refreshTokenService = refreshTokenService;
@@ -82,6 +87,24 @@ public class AuthService {
         this.sessionManagementService = sessionManagementService;
         this.mfaService = mfaService;
         this.recoveryCodeService = recoveryCodeService;
+        this.subscriptionActivationRequestService = subscriptionActivationRequestService;
+    }
+
+    /** Compatibility constructor for focused auth service tests. */
+    public AuthService(UserRepository userRepository,
+                       UserService userService,
+                       RefreshTokenService refreshTokenService,
+                       LoginAuditService loginAuditService,
+                       AccessContextService accessContextService,
+                       JwtAccessTokenService jwtAccessTokenService,
+                       PasswordEncoder passwordEncoder,
+                       PasswordResetService passwordResetService,
+                       SessionManagementService sessionManagementService,
+                       MfaService mfaService,
+                       RecoveryCodeService recoveryCodeService) {
+        this(userRepository, userService, refreshTokenService, loginAuditService, accessContextService,
+                jwtAccessTokenService, passwordEncoder, passwordResetService, sessionManagementService,
+                mfaService, recoveryCodeService, null);
     }
 
     @Transactional(noRollbackFor = {InvalidCredentialsException.class, UnauthorizedException.class})
@@ -164,7 +187,19 @@ public class AuthService {
                 throw mfaFailure;
             }
         }
+        // credentialForUpdate holds the per-user credential lock until this login
+        // transaction completes. Refresh the user row after obtaining it so a
+        // concurrent login cannot reuse a stale pre-lock lastLoginAt value.
+        userService.refreshLoginState(user);
+        boolean firstSuccessfulAdminLogin = user.getLastLoginAt() == null && userRoles.contains("HOSPITAL_ADMIN");
         userService.registerSuccessfulLogin(user);
+        if (userRoles.contains("HOSPITAL_ADMIN") && subscriptionActivationRequestService != null) {
+            if (firstSuccessfulAdminLogin) {
+                subscriptionActivationRequestService.activateProvisionedSubscriptionsForFirstAdminLogin(
+                        user.getId(), user.getOrganizationId());
+            }
+            subscriptionActivationRequestService.requestForHospitalAdminLogin(user.getId(), user.getOrganizationId());
+        }
         AuthResponse response = issue(user);
         loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", true, null);
         return response;

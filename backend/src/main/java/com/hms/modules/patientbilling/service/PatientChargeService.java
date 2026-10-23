@@ -24,7 +24,7 @@ import com.hms.modules.patientbilling.dto.request.PatientChargeRequest;
 import com.hms.modules.patientbilling.dto.response.PatientChargeResponse;
 import com.hms.modules.patientbilling.entity.PatientCharge;
 import com.hms.modules.patientbilling.mapper.PatientChargeMapper;
-import com.hms.modules.patientbilling.PatientChargeRepository;
+import com.hms.modules.patientbilling.repository.PatientChargeRepository;
 @Service
 public class PatientChargeService {
 

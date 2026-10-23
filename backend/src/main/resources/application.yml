@@ -31,7 +31,7 @@ hms:
   bootstrap:
     company:
       name: ${HMS_BOOTSTRAP_COMPANY_NAME:HMS Healthcare}
-      code: ${HMS_BOOTSTRAP_COMPANY_CODE:HMS}
+      code: ${HMS_BOOTSTRAP_COMPANY_CODE:}
       email: ${HMS_BOOTSTRAP_COMPANY_EMAIL:contact@hms.com}
     super-admin:
       enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:true}

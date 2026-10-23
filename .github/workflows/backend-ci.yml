@@ -11,6 +11,9 @@ env:
   JAVA_VERSION: '25'
   MAVEN_VERSION: '3.10.0'
   POSTGRES_VERSION: '14'
+  FLYWAY_URL: jdbc:postgresql://localhost:5432/hms_test
+  FLYWAY_USER: sa
+  FLYWAY_PASSWORD: password
 
 jobs:
   build-and-test:
@@ -46,67 +49,60 @@ jobs:
         cache: 'maven'
         cache-dependency-path: backend/pom.xml
 
-    # ---------------------- 3. Main compilation ----------------------
-    - name: Maven compile
-      run: mvn --batch-mode -Pci compile
-      working-directory: backend
+    # ---------------------- 3. Node.js setup (frontend) ----------------------
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
 
-    # ---------------------- 5. Test compilation ----------------------
-    - name: Maven test-compile
-      run: mvn --batch-mode -Pci test-compile
+    # ---------------------- 4. Clean verify (compile + test + ArchUnit + package) ----------------------
+    - name: Maven clean verify
+      run: mvn --batch-mode -Pci clean verify
       working-directory: backend
-
-    # ---------------------- 6. Unit and integration tests ----------------------
-    - name: Run unit and integration tests
-      run: mvn --batch-mode -Pci surefire:test
-      working-directory: backend
-
-    # ---------------------- 7. Flyway migration validation ----------------------
-    - name: Validate Flyway migrations
       env:
-        FLYWAY_URL: jdbc:postgresql://localhost:5432/hms_test
-        FLYWAY_USER: sa
-        FLYWAY_PASSWORD: password
-      run: mvn --batch-mode -Pci flyway:validate
+        FLYWAY_URL: ${{ env.FLYWAY_URL }}
+        FLYWAY_USER: ${{ env.FLYWAY_USER }}
+        FLYWAY_PASSWORD: ${{ env.FLYWAY_PASSWORD }}
+
+    # ---------------------- 5. OpenAPI validation ----------------------
+    - name: Validate OpenAPI contract
+      run: mvn --batch-mode -Pci verify -Dtest=OpenApiDocumentationTest -DfailIfNoTests=false
       working-directory: backend
+      env:
+        FLYWAY_URL: ${{ env.FLYWAY_URL }}
+        FLYWAY_USER: ${{ env.FLYWAY_USER }}
+        FLYWAY_PASSWORD: ${{ env.FLYWAY_PASSWORD }}
 
-    # ---------------------- 8. Package build ----------------------
-    - name: Maven package (with tests)
-      run: mvn --batch-mode -Pci package
-      working-directory: backend
+    # ---------------------- 6. Frontend build + tests ----------------------
+    - name: Frontend install dependencies
+      working-directory: frontend
+      run: npm ci
 
-    # ---------------------- 9. Dependency vulnerability analysis ----------------------
-    - name: Dependency vulnerability check (mvn Dependency-Check)
-      run: echo "Dependency vulnerability check is disabled."
-      if: false  # Disabled — requires OWASP Dependency-Check installation and NVD API key.
-                 # Quality gate retained in pom (failBuildOnCVSS=7, failOnError=true).
-                 # Enabling it requires remediating any CVSS>=7 findings first.
+    - name: Frontend build
+      working-directory: frontend
+      run: npm run build
 
-    # ---------------------- 10. Static code analysis ----------------------
-    - name: Checkstyle / PMD / SpotBugs
-      run: echo "Static analysis is disabled."
-      if: false  # Disabled — Checkstyle (google_checks) and PMD gates are retained in pom
-                 # with failOnViolation=true. Enabling them requires remediating the
-                 # pre-existing 47,194 Checkstyle / 84 PMD violations first.
-                 # Do not suppress test failures or real defects.
+    - name: Frontend unit tests (vitest)
+      working-directory: frontend
+      run: npm test -- --run
 
-    # ---------------------- 11. Secrets scanning ----------------------
-    - name: Secrets scanning (git secret / truffleHog)
-      run: echo "Secrets scanning is disabled."
-      if: false  # Disabled — no secrets scanning configured. Application configuration
-                 # uses ${VAR:default} env var pattern with no runtime secrets hardcoded.
-                 # Requires external validation: secret scanning tooling setup.
+    - name: Frontend e2e tests (playwright)
+      working-directory: frontend
+      run: npx playwright test
 
-    # ---------------------- 12. SBOM generation ----------------------
-    - name: SBOM generation (cyclonedx)
-      run: echo "SBOM generation is disabled."
-      if: false  # Disabled — SBOM tooling not configured.
-                 # TODO: Enable when SBOM generation is required for supply chain compliance.
-
-    # ---------------------- 13. Build artifact retention ----------------------
-    - name: Upload artifact
+    # ---------------------- 7. Build artifact retention ----------------------
+    - name: Upload backend artifact
       uses: actions/upload-artifact@v4
       with:
-        name: hms-saas-${{ github.sha }}
+        name: hms-saas-backend-${{ github.sha }}
         path: backend/target/hms-saas-0.1.0-SNAPSHOT.jar
+        retention-days: 30
+
+    - name: Upload frontend artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: hms-saas-frontend-${{ github.sha }}
+        path: frontend/dist
         retention-days: 30

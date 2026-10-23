@@ -11,6 +11,10 @@ public final class NotificationMapper {
     private NotificationMapper() { }
 
     public static NotificationResponse toResponse(Notification entity) {
+        return toResponse(entity, entity == null ? null : entity.getReadAt());
+    }
+
+    public static NotificationResponse toResponse(Notification entity, java.time.Instant readAt) {
         if (entity == null) {
             return null;
         }
@@ -30,7 +34,7 @@ public final class NotificationMapper {
                 entity.getMaxAttempts(),
                 entity.getScheduledAt(),
                 entity.getSentAt(),
-                entity.getReadAt(),
+                readAt,
                 entity.getCreatedAt(),
                 entity.getUpdatedAt());
     }

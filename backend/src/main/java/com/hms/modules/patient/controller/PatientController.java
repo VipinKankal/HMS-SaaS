@@ -21,8 +21,8 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.modules.patient.PatientRequest;
-import com.hms.modules.patient.PatientResponse;
+import com.hms.modules.patient.dto.request.PatientRequest;
+import com.hms.modules.patient.dto.response.PatientResponse;
 import com.hms.modules.patient.service.PatientService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Patients")
 @RestController

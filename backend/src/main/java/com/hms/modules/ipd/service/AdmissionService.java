@@ -18,7 +18,7 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
-import com.hms.modules.ipd.AdmissionStateTransitionPolicy;
+import com.hms.modules.ipd.policy.AdmissionStateTransitionPolicy;
 import com.hms.modules.ipd.dto.request.AdmissionRequest;
 import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
 import com.hms.modules.ipd.dto.response.AdmissionResponse;

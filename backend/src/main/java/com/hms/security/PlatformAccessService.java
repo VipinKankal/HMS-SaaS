@@ -52,7 +52,7 @@ public class PlatformAccessService {
         branches.findById(branch).filter(b -> organization.equals(b.getOrganization().getId()))
                 .orElseThrow(() -> new com.hms.common.exception.ResourceNotFoundException("BRANCH_NOT_FOUND","Branch not found"));
     }
-    public void requirePlanOrganization(com.hms.modules.subscription.entity.Plan plan, UUID organization) {
+    public void requirePlanOrganization(com.hms.roles.superadmin.plans.entity.Plan plan, UUID organization) {
         var org=organizations.findById(organization).orElseThrow(() -> new com.hms.common.exception.ResourceNotFoundException("ORGANIZATION_NOT_FOUND","Organization not found"));
         if (plan.getCompany()==null || !org.getCompany().getId().equals(plan.getCompany().getId()) || !"ACTIVE".equals(plan.getStatus()))
             throw new com.hms.common.exception.BusinessValidationException("SUBSCRIPTION_PLAN_INVALID","Plan is not active for this organization");

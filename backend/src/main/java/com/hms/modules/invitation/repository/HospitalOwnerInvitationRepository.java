@@ -26,4 +26,6 @@ public interface HospitalOwnerInvitationRepository extends JpaRepository<Hospita
     Page<HospitalOwnerInvitation> findByOrganizationIdAndStatus(UUID organizationId, String status, Pageable pageable);
 
     boolean existsByOrganizationIdAndEmailAndStatus(UUID organizationId, String email, String status);
+
+    boolean existsByBranchIdAndRoleCodeAndStatusIn(UUID branchId, String roleCode, java.util.Collection<String> statuses);
 }

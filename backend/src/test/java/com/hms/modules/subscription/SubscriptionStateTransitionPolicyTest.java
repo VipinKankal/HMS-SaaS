@@ -1,5 +1,7 @@
 package com.hms.modules.subscription;
 
+import com.hms.modules.subscription.policy.SubscriptionStateTransitionPolicy;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatCode;

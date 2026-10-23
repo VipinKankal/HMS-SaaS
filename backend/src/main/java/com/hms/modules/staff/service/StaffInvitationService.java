@@ -345,6 +345,18 @@ public class StaffInvitationService {
                         AUDIT_MODULE, "STAFF_INVITATION_ACCEPTED", ENTITY_TYPE, invitation.getId())
                 .withOrganization(invitation.getOrganizationId()));
 
+        if (invitation.getCreatedBy() != null && !invitation.getCreatedBy().equals(staff.getId())) {
+            String branchName = invitation.getBranchId() == null ? "the assigned branch"
+                    : branchRepository.findById(invitation.getBranchId())
+                            .map(branch -> branch.getName())
+                            .filter(name -> name != null && !name.isBlank())
+                            .orElse("the assigned branch");
+            notificationPublisher.publish(new NotificationEvent(
+                    invitation.getOrganizationId(), invitation.getBranchId(), invitation.getCreatedBy(), null,
+                    "STAFF_INVITATION_ACCEPTED", "IN_APP", null, null, Map.of(),
+                    "Staff invitation accepted", "A staff member accepted the invitation for " + branchName + ".", now));
+        }
+
         return new StaffInvitationAcceptResponse(
                 staff.getId(), invitation.getOrganizationId(), invitation.getBranchId(),
                 invitation.getEmail(), invitation.getRoleCode(), "ACTIVE");
@@ -368,6 +380,7 @@ public class StaffInvitationService {
         if (organization != null && organization.getSlug() != null && !organization.getSlug().isBlank()) {
             inviteUrl = inviteUrl.replace("{slug}", organization.getSlug());
         }
+        inviteUrl = inviteUrl + (inviteUrl.contains("?") ? "&" : "?") + "type=staff";
         long expiresInDays = Math.max(1L, (long) Math.ceil(tokenLifetime.toHours() / 24.0));
         notificationPublisher.publish(new NotificationEvent(
                 invitation.getOrganizationId(), invitation.getBranchId(), null, null,

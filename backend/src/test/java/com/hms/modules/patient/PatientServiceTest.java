@@ -1,5 +1,9 @@
 package com.hms.modules.patient;
 
+import com.hms.modules.patient.dto.response.PatientResponse;
+
+import com.hms.modules.patient.dto.request.PatientRequest;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

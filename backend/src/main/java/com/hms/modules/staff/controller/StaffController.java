@@ -37,7 +37,6 @@ import com.hms.modules.staff.dto.request.ShiftDefinitionRequest;
 import com.hms.modules.staff.dto.response.ShiftDefinitionResponse;
 import com.hms.modules.staff.dto.response.StaffAccountAccessResponse;
 import com.hms.modules.staff.dto.response.StaffChecklistResponse;
-import com.hms.modules.staff.dto.response.StaffDashboardResponse;
 import com.hms.modules.staff.dto.response.StaffDocumentResponse;
 import com.hms.modules.staff.dto.response.StaffInvitationAcceptResponse;
 import com.hms.modules.staff.dto.response.StaffInvitationResponse;
@@ -51,7 +50,6 @@ import com.hms.modules.staff.dto.response.StaffWeekScheduleResponse;
 import com.hms.modules.staff.service.StaffAccessService;
 import com.hms.modules.staff.service.StaffAuditHistoryService;
 import com.hms.modules.staff.service.StaffChecklistService;
-import com.hms.modules.staff.service.StaffDashboardService;
 import com.hms.modules.staff.service.StaffDirectoryService;
 import com.hms.modules.staff.service.StaffDocumentService;
 import com.hms.modules.staff.service.StaffInvitationService;
@@ -66,7 +64,6 @@ public class StaffController {
 
     private final StaffOnboardingService onboardingService;
     private final StaffInvitationService invitationService;
-    private final StaffDashboardService dashboardService;
     private final StaffDirectoryService directoryService;
     private final StaffAccessService accessService;
     private final StaffRoleChangeService roleChangeService;
@@ -78,7 +75,6 @@ public class StaffController {
 
     public StaffController(StaffOnboardingService onboardingService,
                            StaffInvitationService invitationService,
-                           StaffDashboardService dashboardService,
                            StaffDirectoryService directoryService,
                            StaffAccessService accessService,
                            StaffRoleChangeService roleChangeService,
@@ -89,7 +85,6 @@ public class StaffController {
                            StaffScopeService scope) {
         this.onboardingService = onboardingService;
         this.invitationService = invitationService;
-        this.dashboardService = dashboardService;
         this.directoryService = directoryService;
         this.accessService = accessService;
         this.roleChangeService = roleChangeService;
@@ -168,16 +163,6 @@ public class StaffController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 invitationService.revoke(id), "Invitation revoked", requestId));
-    }
-
-    // ----------------------------------------------------------------- dashboard ----
-    @io.swagger.v3.oas.annotations.Operation(summary = "dashboard Staff", description = "dashboard Staff. Service authorization checks include HOSPITAL_ADMIN_DASHBOARD. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @GetMapping("/dashboard")
-    public ResponseEntity<ApiResponse<StaffDashboardResponse>> dashboard(
-            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                dashboardService.dashboard(), "Staff dashboard retrieved", requestId));
     }
 
     // ----------------------------------------------------------------- directory ----

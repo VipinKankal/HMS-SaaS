@@ -21,8 +21,8 @@ import com.hms.security.AuthorizationService;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.patient.entity.Patient;
 import com.hms.modules.patient.mapper.PatientMapper;
-import com.hms.modules.patient.PatientRequest;
-import com.hms.modules.patient.PatientResponse;
+import com.hms.modules.patient.dto.request.PatientRequest;
+import com.hms.modules.patient.dto.response.PatientResponse;
 import com.hms.modules.patient.repository.PatientRepository;
 @Service
 public class PatientService {

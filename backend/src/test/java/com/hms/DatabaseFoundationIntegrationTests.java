@@ -37,14 +37,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.hms.modules.company.entity.Company;
-import com.hms.modules.company.repository.CompanyRepository;
-import com.hms.modules.subscription.entity.Feature;
-import com.hms.modules.subscription.entity.Plan;
-import com.hms.modules.subscription.entity.PlanFeature;
-import com.hms.modules.subscription.repository.FeatureRepository;
-import com.hms.modules.subscription.repository.PlanFeatureRepository;
-import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.roles.superadmin.company.entity.Company;
+import com.hms.roles.superadmin.company.repository.CompanyRepository;
+import com.hms.roles.superadmin.features.entity.Feature;
+import com.hms.roles.superadmin.plans.entity.Plan;
+import com.hms.roles.superadmin.plans.entity.PlanFeature;
+import com.hms.roles.superadmin.features.repository.FeatureRepository;
+import com.hms.roles.superadmin.plans.repository.PlanFeatureRepository;
+import com.hms.roles.superadmin.plans.repository.PlanRepository;
 @SpringBootTest(properties = {
         "logging.level.com.hms=INFO",
         "management.endpoint.health.show-details=always",

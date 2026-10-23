@@ -18,7 +18,7 @@ import com.hms.modules.opd.dto.request.OpdVisitRequest;
 import com.hms.modules.opd.dto.response.OpdVisitResponse;
 import com.hms.modules.opd.entity.OpdVisit;
 import com.hms.modules.opd.mapper.OpdVisitMapper;
-import com.hms.modules.opd.OpdVisitStatusTransitionPolicy;
+import com.hms.modules.opd.policy.OpdVisitStatusTransitionPolicy;
 import com.hms.modules.opd.repository.OpdVisitRepository;
 @Service
 public class OpdVisitService {

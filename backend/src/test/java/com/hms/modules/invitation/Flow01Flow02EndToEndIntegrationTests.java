@@ -88,6 +88,7 @@ class Flow01Flow02EndToEndIntegrationTests {
         assertThat(invitation.path("roleCode").asText()).isEqualTo("HOSPITAL_OWNER");
         assertThat(invitation.path("branchId").isNull()).isTrue();
         assertThat(invitation.path("status").asText()).isEqualTo("PENDING");
+        assertThat(invitation.path("inviteUrl").asText()).contains("type=owner");
         String rawToken = tokenFrom(invitation.path("inviteUrl").asText());
 
         // The public validation endpoint previews the invitation without leaking the token.
@@ -244,11 +245,12 @@ class Flow01Flow02EndToEndIntegrationTests {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("error.code").value("ACCESS_DENIED"));
 
-        // The owner is not branch-restricted and can invite an administrator for the other branch.
-        assertThat(created(postJson("/api/v1/invitations", ownerToken,
+        // The owner may not create a second active administrator on the already staffed branch.
+        postJson("/api/v1/invitations", ownerToken,
                 body("organizationId", env.organization(), "email", "adminb-" + UUID.randomUUID() + "@example.test",
-                        "roleCode", "HOSPITAL_ADMIN", "branchId", env.branchB()))).path("branchId").asText())
-                .isEqualTo(env.branchB().toString());
+                        "roleCode", "HOSPITAL_ADMIN", "branchId", env.branchB()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("error.code").value("BRANCH_ADMIN_ALREADY_ASSIGNED"));
     }
 
     // -------------------------------------------------------------------- Tenant isolation negatives

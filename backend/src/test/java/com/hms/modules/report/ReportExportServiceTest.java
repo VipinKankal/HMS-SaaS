@@ -1,5 +1,7 @@
 package com.hms.modules.report;
 
+import com.hms.modules.report.provider.ReportRegistry;
+
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;

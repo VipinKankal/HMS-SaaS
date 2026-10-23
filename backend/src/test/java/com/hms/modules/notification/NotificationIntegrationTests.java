@@ -23,6 +23,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -163,6 +166,187 @@ class NotificationIntegrationTests {
     }
 
     @Test
+    void clearAllPersistsPerUserAndBranchAndKeepsNotificationsCreatedLater() {
+        UUID org = UUID.randomUUID();
+        UUID user = UUID.randomUUID();
+        UUID branch = UUID.randomUUID();
+        createOrganization(org);
+        authenticate(org, user, branch);
+
+        UUID oldNotification = service.enqueue(event(org, branch, "OLD_" + UUID.randomUUID()));
+        jdbc.update("update notifications set created_at = clock_timestamp() - interval '1 minute' where id = ?", oldNotification);
+        service.clearAll();
+
+        assertThat(service.list(null, null, 0, 100).content())
+                .extracting(value -> value.id()).doesNotContain(oldNotification);
+        assertThatThrownBy(() -> service.get(oldNotification))
+                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+
+        UUID newNotification = service.enqueue(event(org, branch, "NEW_" + UUID.randomUUID()));
+        assertThat(service.list(null, null, 0, 100).content())
+                .extracting(value -> value.id()).contains(newNotification).doesNotContain(oldNotification);
+
+        // A second browser session for this identity sees the same cleared state.
+        authenticate(org, user, branch);
+        assertThat(service.list(null, null, 0, 100).content())
+                .extracting(value -> value.id()).contains(newNotification).doesNotContain(oldNotification);
+
+        // Another account in the same tenant has an independent inbox cursor.
+        authenticate(org, UUID.randomUUID(), branch);
+        assertThat(service.list(null, null, 0, 100).content())
+                .extracting(value -> value.id()).contains(oldNotification);
+
+        // Branch state does not leak to another branch; branch-bound rows stay isolated.
+        UUID otherBranch = UUID.randomUUID();
+        UUID otherBranchNotification = service.enqueue(event(org, otherBranch, "OTHER_" + UUID.randomUUID()));
+        authenticate(org, user, otherBranch);
+        assertThat(service.list(null, null, 0, 100).content())
+                .extracting(value -> value.id()).contains(otherBranchNotification).doesNotContain(oldNotification);
+    }
+
+    @Test
+    void platformSuperAdminClearAllPersistsRecipientCursorAndKeepsLaterNotifications() {
+        UUID org = UUID.randomUUID();
+        UUID user = UUID.randomUUID();
+        createOrganization(org);
+        authenticatePlatform(user);
+        UUID oldNotification = service.enqueue(new NotificationEvent(org, null, user, null,
+                "PLATFORM_OLD_" + UUID.randomUUID(), "IN_APP", null, null, Map.of(),
+                "Title", "Body", null));
+
+        service.clearAll();
+
+        assertThat(service.list(null, null, 0, 100).content())
+                .extracting(value -> value.id()).doesNotContain(oldNotification);
+        assertThat(jdbc.queryForObject("select count(*) from notification_inbox_state where organization_id=? and user_id=? and scope_key='PLATFORM'",
+                Integer.class, org, user)).isEqualTo(1);
+
+        UUID newNotification = service.enqueue(new NotificationEvent(org, null, user, null,
+                "PLATFORM_NEW_" + UUID.randomUUID(), "IN_APP", null, null, Map.of(),
+                "Title", "Body", null));
+        assertThat(service.list(null, null, 0, 100).content())
+                .extracting(value -> value.id()).contains(newNotification).doesNotContain(oldNotification);
+    }
+
+    @Test
+    void unreadCountTracksReadAndClearStateForAuthenticatedInbox() {
+        UUID org = UUID.randomUUID();
+        UUID user = UUID.randomUUID();
+        createOrganization(org);
+        authenticate(org, user, null);
+        UUID first = service.enqueue(event(org, "COUNT_A_" + UUID.randomUUID(), "IN_APP", null));
+        UUID second = service.enqueue(event(org, "COUNT_B_" + UUID.randomUUID(), "IN_APP", null));
+
+        assertThat(service.unreadCount()).isEqualTo(2);
+        service.markRead(first);
+        assertThat(service.unreadCount()).isEqualTo(1);
+        service.clearAll();
+        assertThat(service.unreadCount()).isZero();
+        assertThat(service.markAllRead()).isZero();
+        assertThat(jdbc.queryForObject("select read_at is null from notifications where id = ?", Boolean.class, second))
+                .isTrue();
+
+        UUID afterClear = service.enqueue(event(org, "COUNT_C_" + UUID.randomUUID(), "IN_APP", null));
+        assertThat(service.unreadCount()).isEqualTo(1);
+        assertThat(service.list(null, null, true, 0, 20).content())
+                .extracting(value -> value.id()).containsExactly(afterClear);
+    }
+
+    @Test
+    void addressTargetedDeliveryIsNotBroadcastToAuthenticatedInbox() {
+        UUID org = UUID.randomUUID();
+        UUID user = UUID.randomUUID();
+        createOrganization(org);
+        authenticate(org, user, null);
+        UUID privateDelivery = service.enqueue(event(org, "EMAIL_TARGET_" + UUID.randomUUID(), "EMAIL", "someone@example.test"));
+        UUID broadcast = service.enqueue(event(org, "IN_APP_BROADCAST_" + UUID.randomUUID(), "IN_APP", null));
+
+        assertThat(service.list(null, null, 0, 20).content())
+                .extracting(value -> value.id()).contains(broadcast).doesNotContain(privateDelivery);
+        assertThat(service.unreadCount()).isEqualTo(1);
+        assertThatThrownBy(() -> service.get(privateDelivery))
+                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void broadcastReadStateIsPrivateToEachAuthenticatedRecipient() {
+        UUID org = UUID.randomUUID();
+        UUID firstUser = UUID.randomUUID();
+        UUID branch = UUID.randomUUID();
+        createOrganization(org);
+        authenticate(org, firstUser, branch);
+        UUID broadcast = service.enqueue(event(org, branch, "BROADCAST_READ_" + UUID.randomUUID()));
+
+        service.markRead(broadcast);
+        var firstRecipientItem = service.list(null, null, 0, 20).content().stream()
+                .filter(item -> item.id().equals(broadcast)).findFirst().orElseThrow();
+        assertThat(firstRecipientItem.readAt()).isNotNull();
+        assertThat(service.unreadCount()).isZero();
+
+        authenticate(org, UUID.randomUUID(), branch);
+        var secondRecipientItem = service.list(null, null, 0, 20).content().stream()
+                .filter(item -> item.id().equals(broadcast)).findFirst().orElseThrow();
+        assertThat(secondRecipientItem.readAt()).isNull();
+        assertThat(service.unreadCount()).isEqualTo(1);
+    }
+
+    @Test
+    void individualClearIsPersistedOnlyForTheAuthenticatedBroadcastRecipient() {
+        UUID org = UUID.randomUUID();
+        UUID firstUser = UUID.randomUUID();
+        UUID branch = UUID.randomUUID();
+        createOrganization(org);
+        authenticate(org, firstUser, branch);
+        UUID broadcast = service.enqueue(event(org, branch, "BROADCAST_CLEAR_" + UUID.randomUUID()));
+
+        service.clearOne(broadcast);
+
+        assertThat(service.list(null, null, 0, 20).content())
+                .extracting(value -> value.id()).doesNotContain(broadcast);
+        assertThat(service.unreadCount()).isZero();
+
+        authenticate(org, UUID.randomUUID(), branch);
+        assertThat(service.list(null, null, 0, 20).content())
+                .extracting(value -> value.id()).contains(broadcast);
+        assertThat(service.unreadCount()).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentClearRequestsKeepOneMonotonicRecipientCursor() throws Exception {
+        UUID org = UUID.randomUUID();
+        UUID user = UUID.randomUUID();
+        UUID branch = UUID.randomUUID();
+        createOrganization(org);
+        UUID oldNotification = service.enqueue(event(org, branch, "OLD_" + UUID.randomUUID()));
+        jdbc.update("update notifications set created_at = clock_timestamp() - interval '1 minute' where id = ?", oldNotification);
+
+        var gate = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> clearAfterGate(gate, org, user, branch));
+            var second = pool.submit(() -> clearAfterGate(gate, org, user, branch));
+            gate.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS)).isNotNull();
+            assertThat(second.get(10, TimeUnit.SECONDS)).isNotNull();
+        }
+
+        assertThat(jdbc.queryForObject("select count(*) from notification_inbox_state where organization_id=? and user_id=? and scope_key=?",
+                Integer.class, org, user, branch.toString())).isEqualTo(1);
+        authenticate(org, user, branch);
+        assertThat(service.list(null, null, 0, 100).content())
+                .extracting(value -> value.id()).doesNotContain(oldNotification);
+    }
+
+    private Instant clearAfterGate(CountDownLatch gate, UUID org, UUID user, UUID branch) throws Exception {
+        authenticate(org, user, branch);
+        try {
+            assertThat(gate.await(5, TimeUnit.SECONDS)).isTrue();
+            return service.clearAll();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
     void scheduledNotificationIsNotDueBeforeItsSchedule() {
         UUID org = UUID.randomUUID();
         NotificationEvent future = new NotificationEvent(org, null, null, null,
@@ -182,14 +366,37 @@ class NotificationIntegrationTests {
                 Integer.class, organizationId, eventType), "Notification count must not be null");
     }
 
+    private void createOrganization(UUID organizationId) {
+        UUID companyId = UUID.randomUUID();
+        jdbc.update("insert into companies(id,name,code,email,timezone,currency_code,status,created_at,updated_at) values (?, 'Notification test', ?, ?, 'UTC','INR','ACTIVE',now(),now())",
+                companyId, companyId.toString(), companyId + "@example.test");
+        jdbc.update("insert into organizations(id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) values (?, ?, 'Notification test hospital', ?, ?, 'UTC','INR','ACTIVE',now(),now())",
+                organizationId, companyId, organizationId.toString(), organizationId + "@example.test");
+    }
+
     private static NotificationEvent event(UUID organizationId, String eventType, String channel, String recipient) {
         return new NotificationEvent(organizationId, null, null, null, eventType, channel, recipient,
                 null, Map.of(), "Title", "Body", null);
     }
 
+    private static NotificationEvent event(UUID organizationId, UUID branchId, String eventType) {
+        return new NotificationEvent(organizationId, branchId, null, null, eventType, "IN_APP", null,
+                null, Map.of(), "Title", "Body", null);
+    }
+
     private static void authenticate(UUID organizationId) {
+        authenticate(organizationId, UUID.randomUUID(), UUID.randomUUID());
+    }
+
+    private static void authenticate(UUID organizationId, UUID userId, UUID branchId) {
         SecurityContextHolder.getContext().setAuthentication(new HmsAuthenticationToken(
-                new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(), organizationId,
-                        UUID.randomUUID(), Set.of("ADMIN"), Set.of(), 0), List.of(), null));
+                new AuthenticatedUser(userId, UUID.randomUUID(), organizationId,
+                        branchId, Set.of("ADMIN"), Set.of(), 0), List.of(), null));
+    }
+
+    private static void authenticatePlatform(UUID userId) {
+        SecurityContextHolder.getContext().setAuthentication(new HmsAuthenticationToken(
+                new AuthenticatedUser(userId, null, null, null, Set.of("SUPER_ADMIN"), Set.of(), 0),
+                List.of(), null));
     }
 }

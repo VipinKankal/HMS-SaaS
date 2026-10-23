@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 import java.util.UUID;
+import java.time.Instant;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
@@ -54,11 +55,18 @@ public class NotificationController {
     public ResponseEntity<ApiResponse<PageResponse<NotificationResponse>>> list(
             @RequestParam(required = false) UUID userId,
             @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "false") boolean unreadOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.list(userId, status, page, size), "Notifications retrieved", requestId));
+                service.list(userId, status, unreadOnly, page, size), "Notifications retrieved", requestId));
+    }
+    @io.swagger.v3.oas.annotations.Operation(summary = "get unread notification count", description = "Returns unread, non-cleared notifications for the authenticated user and branch.")
+    @GetMapping("/notifications/unread-count")
+    public ResponseEntity<ApiResponse<Map<String, Long>>> unreadCount(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(Map.of("count", service.unreadCount()), "Unread notification count retrieved", requestId));
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "get Notification", description = "get Notification. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
@@ -86,6 +94,21 @@ public class NotificationController {
         int updated = service.markAllRead();
         return ResponseEntity.ok(ApiResponse.success(
                 Map.of("updated", updated), "Notifications marked as read", requestId));
+    }
+    @io.swagger.v3.oas.annotations.Operation(summary = "clear All Notifications", description = "Hide notifications created before the caller's recipient and branch scoped clear cursor.")
+    @PostMapping("/notifications/clear-all")
+    public ResponseEntity<ApiResponse<Map<String, Instant>>> clearAll(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                Map.of("clearedBefore", service.clearAll()), "Notifications cleared", requestId));
+    }
+    @io.swagger.v3.oas.annotations.Operation(summary = "clear one notification", description = "Hide one notification for the authenticated recipient without deleting its business event.")
+    @PostMapping("/notifications/{id}/clear")
+    public ResponseEntity<ApiResponse<Void>> clearOne(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        service.clearOne(id);
+        return ResponseEntity.ok(ApiResponse.success(null, "Notification cleared", requestId));
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "list Templates Notification", description = "list Templates Notification. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")

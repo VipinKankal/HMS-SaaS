@@ -45,7 +45,7 @@ import com.hms.modules.saasbilling.repository.SaasInvoiceItemRepository;
 import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
 import com.hms.modules.saasbilling.repository.SaasTaxRecordRepository;
 import com.hms.modules.saasbilling.SaasDiscountResponse;
-import com.hms.modules.saasbilling.SaasInvoiceStatusTransitionPolicy;
+import com.hms.modules.saasbilling.policy.SaasInvoiceStatusTransitionPolicy;
 /**
  * SaaS invoice lifecycle. Access is restricted to SUPER_ADMIN and COMPANY_ADMIN; hospital roles and
  * patient identities are always denied. Amounts are always computed on the server.

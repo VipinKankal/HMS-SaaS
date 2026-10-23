@@ -1,5 +1,13 @@
 # Structure refactor report
 
+Super Admin follow-up: the existing hospital provisioning orchestration has subsequently moved from `modules/provisioning/` into `roles/superadmin/hospitals/`. See [the current Super Admin move mapping and verification](report/SUPERADMIN-BACKEND-STRUCTURE-REPORT.md). The mapping below records the earlier refactor stage.
+
+Further Super Admin organization: company administration, the plan/feature catalog (including DTOs, entities, repositories, mappers and services), matching tests and platform bootstrap now live under `roles/superadmin/`. See [the complete ownership move mapping](report/SUPERADMIN-OWNED-MODULES-REPORT.md) for the current paths and verification results.
+
+Production cleanup follow-up: remaining flat production classes in patient, patient billing, pricing, radiology, report and status-policy modules now use their matching technical layer packages. See [the production structure report](report/PRODUCTION-BACKEND-STRUCTURE-REPORT.md) for the final placement model and mapping.
+
+Role layout follow-up: Hospital Owner dashboard and monitoring aggregation now live in `roles/hospitalowner/dashboard/` and `roles/hospitalowner/monitoring/`, each organized as `controller/`, `service/` and `dto/`. Hospital Admin's existing staff dashboard aggregation now lives in `roles/hospitaladmin/dashboard/` with the original `/api/v1/staff/dashboard` route. Receptionist dashboard aggregation uses the same layout under `roles/receptionist/dashboard/`. Shared receptionist and staff workflows remain in their respective business modules. There are no role-owned Entity, Repository or Mapper classes to move. This follow-up preserved all endpoint paths and moved `OwnerMonitoringServiceTest` beside its role feature. On 2026-10-22, Java 25 compilation and `HospitalAdminStaffManagementIntegrationTests` passed with 10 tests, zero failures, errors or skips.
+
 Date: 2026-10-21 (Asia/Calcutta).
 
 ## Changes

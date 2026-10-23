@@ -53,9 +53,6 @@ class StaffControllerWebTest {
     private StaffInvitationService invitationService;
 
     @Mock
-    private com.hms.modules.staff.service.StaffDashboardService dashboardService;
-
-    @Mock
     private com.hms.modules.staff.service.StaffDirectoryService directoryService;
 
     @Mock
@@ -84,7 +81,7 @@ class StaffControllerWebTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new StaffController(
-                        onboardingService, invitationService, dashboardService, directoryService,
+                        onboardingService, invitationService, directoryService,
                         accessService, roleChangeService, shiftService, checklistService,
                         documentService, auditHistoryService, scope))
                 .setControllerAdvice(new GlobalExceptionHandler())

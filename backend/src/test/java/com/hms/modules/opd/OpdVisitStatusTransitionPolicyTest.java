@@ -1,5 +1,7 @@
 package com.hms.modules.opd;
 
+import com.hms.modules.opd.policy.OpdVisitStatusTransitionPolicy;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

@@ -1,8 +1,8 @@
 package com.hms.modules.patient.mapper;
 
 import com.hms.modules.patient.entity.Patient;
-import com.hms.modules.patient.PatientRequest;
-import com.hms.modules.patient.PatientResponse;
+import com.hms.modules.patient.dto.request.PatientRequest;
+import com.hms.modules.patient.dto.response.PatientResponse;
 public final class PatientMapper {
 
     private PatientMapper() { }

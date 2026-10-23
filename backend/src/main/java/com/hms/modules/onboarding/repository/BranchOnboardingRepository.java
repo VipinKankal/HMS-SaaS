@@ -28,6 +28,10 @@ public interface BranchOnboardingRepository extends JpaRepository<BranchOnboardi
 
     Optional<BranchOnboarding> findByBranchIdAndStatusNot(UUID branchId, String status);
 
+    Optional<BranchOnboarding> findByBranchId(UUID branchId);
+
+    Optional<BranchOnboarding> findFirstByBranchIdAndStatusNotOrderByCreatedAtDesc(UUID branchId, String status);
+
     boolean existsByBranchIdAndStatusNot(UUID branchId, String status);
 
     Optional<BranchOnboarding> findByOrganizationIdAndAdminEmailAndStatusNot(

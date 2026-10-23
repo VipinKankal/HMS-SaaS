@@ -15,7 +15,7 @@ import com.hms.modules.report.dto.response.ReportDefinitionResponse;
 import com.hms.modules.report.dto.response.ReportPageResponse;
 import com.hms.modules.report.entity.ReportDefinition;
 import com.hms.modules.report.mapper.ReportMapper;
-import com.hms.modules.report.ReportRegistry;
+import com.hms.modules.report.provider.ReportRegistry;
 import com.hms.modules.report.security.ReportPermissions;
 /**
  * Authorized, paginated report queries (§42). Every query is permission-guarded and scoped to the

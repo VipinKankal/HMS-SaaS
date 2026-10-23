@@ -2570,6 +2570,14 @@
   {
     "module": "onboarding",
     "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/{id}/plan-recommendation/confirm",
+    "auth": "Staff JWT",
+    "description": "Allows the Hospital Owner to accept or decline a Super Admin plan recommendation.",
+    "handler": "BranchOnboardingController.confirmPlanRecommendation"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
     "endpoint": "/api/v1/owner/onboarding/{id}/reject",
     "auth": "Staff JWT",
     "description": "reject Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
@@ -2582,6 +2590,14 @@
     "auth": "Staff JWT",
     "description": "schedule Visit Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "BranchOnboardingController.scheduleVisit"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/{id}/submit-payment",
+    "auth": "Staff JWT",
+    "description": "Submits the payment transaction reference and receipt for manual Super Admin verification.",
+    "handler": "BranchOnboardingController.submitPayment"
   },
   {
     "module": "onboarding",
@@ -2598,6 +2614,30 @@
     "auth": "Staff JWT",
     "description": "management Get Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "BranchOnboardingController.managementGet"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/management/{id}/client-interest",
+    "auth": "Staff JWT",
+    "description": "Records whether the client wants to continue onboarding and preserves the supplied reason when the client declines.",
+    "handler": "BranchOnboardingController.clientInterest"
+  },
+  {
+    "module": "onboarding",
+    "method": "GET",
+    "endpoint": "/api/v1/owner/onboarding/management/{id}/recommended-plans",
+    "auth": "Staff JWT",
+    "description": "Lists active plans for the hospital company for Super Admin plan recommendations.",
+    "handler": "BranchOnboardingController.recommendedPlans"
+  },
+  {
+    "module": "onboarding",
+    "method": "POST",
+    "endpoint": "/api/v1/owner/onboarding/management/{id}/verify-payment",
+    "auth": "Staff JWT",
+    "description": "Records the SUPER_ADMIN's manual verification decision for a submitted branch payment.",
+    "handler": "BranchOnboardingController.verifyPayment"
   },
   {
     "module": "onboarding",
@@ -4894,6 +4934,14 @@
     "auth": "Staff JWT",
     "description": "update Feature. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.",
     "handler": "FeatureController.update"
+  },
+  {
+    "module": "Subscriptions",
+    "method": "GET",
+    "endpoint": "/api/v1/hospital-admin/subscription-access",
+    "auth": "Staff JWT",
+    "description": "Returns subscription access state for the authenticated Hospital Admin and assigned branches.",
+    "handler": "HospitalAdminSubscriptionAccessController.status"
   },
   {
     "module": "Subscriptions",

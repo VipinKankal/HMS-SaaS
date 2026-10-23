@@ -27,7 +27,7 @@ import com.hms.modules.report.dto.response.ReportDefinitionResponse;
 import com.hms.modules.report.dto.response.ReportDownloadResponse;
 import com.hms.modules.report.dto.response.ReportExportResponse;
 import com.hms.modules.report.dto.response.ReportPageResponse;
-import com.hms.modules.report.ReportRegistry;
+import com.hms.modules.report.provider.ReportRegistry;
 import com.hms.modules.report.service.ReportExportService;
 import com.hms.modules.report.service.ReportQueryService;
 /**

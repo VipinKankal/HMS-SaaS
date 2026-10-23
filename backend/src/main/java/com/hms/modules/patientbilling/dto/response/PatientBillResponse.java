@@ -5,9 +5,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.hms.modules.patientbilling.PatientBillItemResponse;
-import com.hms.modules.patientbilling.PatientDiscountResponse;
-import com.hms.modules.patientbilling.PatientTaxRecordResponse;
+import com.hms.modules.patientbilling.dto.response.PatientBillItemResponse;
+import com.hms.modules.patientbilling.dto.response.PatientDiscountResponse;
+import com.hms.modules.patientbilling.dto.response.PatientTaxRecordResponse;
 public record PatientBillResponse(
         UUID id,
         UUID organizationId,

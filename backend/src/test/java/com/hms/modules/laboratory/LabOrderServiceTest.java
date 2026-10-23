@@ -1,5 +1,7 @@
 package com.hms.modules.laboratory;
 
+import com.hms.modules.laboratory.policy.LabOrderStatusTransitionPolicy;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

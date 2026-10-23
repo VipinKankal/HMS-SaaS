@@ -6,9 +6,15 @@ import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
+import java.sql.Timestamp;
 import java.util.Locale;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
@@ -18,6 +24,7 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
+import com.hms.security.AuthenticatedUser;
 import com.hms.modules.notification.dto.request.NotificationRequest;
 import com.hms.modules.notification.dto.request.NotificationTemplateRequest;
 import com.hms.modules.notification.dto.response.NotificationLogResponse;
@@ -55,6 +62,7 @@ public class NotificationService {
     private final NotificationDispatchService dispatchService;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final JdbcTemplate jdbcTemplate;
 
     public NotificationService(NotificationRepository repository,
                                NotificationLogRepository logRepository,
@@ -62,7 +70,8 @@ public class NotificationService {
                                NotificationTemplateRenderer renderer,
                                NotificationDispatchService dispatchService,
                                AuthorizationService authorizationService,
-                               AuditService auditService) {
+                               AuditService auditService,
+                               JdbcTemplate jdbcTemplate) {
         this.repository = repository;
         this.logRepository = logRepository;
         this.templateRepository = templateRepository;
@@ -70,10 +79,12 @@ public class NotificationService {
         this.dispatchService = dispatchService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional
     public NotificationResponse create(NotificationRequest request) {
+        authorizationService.requirePermission("NOTIFICATION_SEND");
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.currentUserOptional()
                 .flatMap(user -> user.branch()).orElse(null);
@@ -101,22 +112,126 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<NotificationResponse> list(UUID userId, String status, int page, int size) {
+    public PageResponse<NotificationResponse> list(UUID userId, String status, boolean unreadOnly, int page, int size) {
+        Optional<AuthenticatedUser> currentUser = authorizationService.currentUserOptional();
+        if (isPlatformSuperAdmin(currentUser)) {
+            UUID recipientId = authorizationService.currentUserId();
+            if (userId != null && !userId.equals(recipientId)) {
+                throw new com.hms.common.exception.AuthorizationException(
+                        "NOTIFICATION_RECIPIENT_ACCESS_DENIED", "Notifications can only be listed for the authenticated user");
+            }
+            var pageable = PageRequests.of(page, size);
+            return PageResponse.from(repository.searchPlatformUser(recipientId, blankToNull(status), unreadOnly, pageable),
+                    NotificationMapper::toResponse);
+        }
         UUID organizationId = authorizationService.requireOrganizationId();
-        var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(Notification::getCreatedAt)));
-        return PageResponse.from(repository.search(organizationId, userId, blankToNull(status), pageable),
-                NotificationMapper::toResponse);
+        UUID recipientId = authorizationService.currentUserId();
+        if (userId != null && !userId.equals(recipientId)) {
+            throw new com.hms.common.exception.AuthorizationException(
+                    "NOTIFICATION_RECIPIENT_ACCESS_DENIED", "Notifications can only be listed for the authenticated user");
+        }
+        UUID branchId = inboxBranchScope(currentUser);
+        String scopeKey = branchScopeKey(branchId);
+        UUID effectiveUserId = userId == null ? recipientId : userId;
+        var pageable = PageRequests.of(page, size);
+        var notifications = repository.search(organizationId, effectiveUserId, branchId, recipientId, scopeKey,
+                blankToNull(status), unreadOnly, pageable);
+        Map<UUID, Instant> broadcastReadAt = recipientReadStates(organizationId, recipientId, notifications.getContent());
+        return PageResponse.from(notifications, notification -> NotificationMapper.toResponse(notification,
+                notification.getUserId() == null && notification.getRecipient() == null
+                        ? broadcastReadAt.get(notification.getId()) : notification.getReadAt()));
+    }
+
+    /** Backwards-compatible overload for existing service consumers. */
+    @Transactional(readOnly = true)
+    public PageResponse<NotificationResponse> list(UUID userId, String status, int page, int size) {
+        return list(userId, status, false, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public long unreadCount() {
+        if (isPlatformSuperAdmin(authorizationService.currentUserOptional())) {
+            return repository.countUnreadForPlatformUser(authorizationService.currentUserId());
+        }
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID userId = authorizationService.currentUserId();
+        UUID branchId = inboxBranchScope(authorizationService.currentUserOptional());
+        return repository.countUnreadInInbox(organizationId, userId, branchId, branchScopeKey(branchId));
+    }
+
+    /** Persist a monotonic per-recipient inbox cursor. New notifications after this DB timestamp remain visible. */
+    @Transactional
+    public Instant clearAll() {
+        if (isPlatformSuperAdmin(authorizationService.currentUserOptional())) {
+            UUID userId = authorizationService.currentUserId();
+            Instant clearedBefore = Instant.now();
+            jdbcTemplate.update("""
+                    insert into notification_inbox_state
+                        (id, organization_id, user_id, scope_key, cleared_before, created_at, updated_at)
+                    select gen_random_uuid(), n.organization_id, ?, 'PLATFORM', ?, ?, ?
+                    from (select distinct organization_id from notifications
+                          where user_id = ? and organization_id is not null) n
+                    where true
+                    on conflict (organization_id, user_id, scope_key)
+                    do update set cleared_before = greatest(notification_inbox_state.cleared_before, excluded.cleared_before),
+                                  updated_at = excluded.updated_at
+                    """, userId, Timestamp.from(clearedBefore), Timestamp.from(clearedBefore),
+                    Timestamp.from(clearedBefore), userId);
+            auditService.record(AuditService.AuditEntry.of(
+                    AUDIT_MODULE, "NOTIFICATION_CLEAR_ALL", AUDIT_ENTITY_TYPE, userId));
+            return clearedBefore;
+        }
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID userId = authorizationService.currentUserId();
+        UUID branchId = inboxBranchScope(authorizationService.currentUserOptional());
+        String scopeKey = branchScopeKey(branchId);
+        Instant clearedBefore = jdbcTemplate.queryForObject("""
+                insert into notification_inbox_state
+                    (id, organization_id, user_id, scope_key, cleared_before, created_at, updated_at)
+                values (?, ?, ?, ?, clock_timestamp(), clock_timestamp(), clock_timestamp())
+                on conflict (organization_id, user_id, scope_key)
+                do update set cleared_before = greatest(notification_inbox_state.cleared_before, excluded.cleared_before),
+                              updated_at = clock_timestamp()
+                returning cleared_before
+                """, Instant.class, UUID.randomUUID(), organizationId, userId, scopeKey);
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "NOTIFICATION_CLEAR_ALL", AUDIT_ENTITY_TYPE, userId));
+        return clearedBefore;
+    }
+
+    /** Hide one inbox item for only the authenticated recipient; keep the underlying event intact. */
+    @Transactional
+    public void clearOne(UUID id) {
+        Notification notification = require(id);
+        if (!isPlatformSuperAdmin(authorizationService.currentUserOptional())) {
+            authorizationService.requireOrganizationMatch(notification.getOrganizationId());
+        }
+        requireInboxVisible(notification);
+        UUID userId = authorizationService.currentUserId();
+        if (repository.clearForRecipient(notification.getId(), userId) > 0) {
+            auditService.record(AuditService.AuditEntry.of(
+                    AUDIT_MODULE, "NOTIFICATION_CLEAR", AUDIT_ENTITY_TYPE, notification.getId()));
+        }
     }
 
     @Transactional(readOnly = true)
     public NotificationResponse get(UUID id) {
         Notification notification = require(id);
-        authorizationService.requireOrganizationMatch(notification.getOrganizationId());
-        return NotificationMapper.toResponse(notification);
+        if (!isPlatformSuperAdmin(authorizationService.currentUserOptional())) {
+            authorizationService.requireOrganizationMatch(notification.getOrganizationId());
+        }
+        requireInboxVisible(notification);
+        if (notification.getUserId() == null && notification.getRecipient() == null) {
+            Instant readAt = repository.findRecipientReadAt(notification.getOrganizationId(),
+                    authorizationService.currentUserId(), notification.getId());
+            return NotificationMapper.toResponse(notification, readAt);
+        }
+        return NotificationMapper.toResponse(notification, notification.getReadAt());
     }
 
     @Transactional(readOnly = true)
     public PageResponse<NotificationLogResponse> listLogs(UUID notificationId, int page, int size) {
+        authorizationService.requirePermission("NOTIFICATION_VIEW");
         UUID organizationId = authorizationService.requireOrganizationId();
         var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(NotificationLog::getAttemptedAt)));
         return PageResponse.from(logRepository.search(organizationId, notificationId, pageable),
@@ -126,7 +241,20 @@ public class NotificationService {
     @Transactional
     public NotificationResponse markRead(UUID id) {
         Notification notification = require(id);
-        authorizationService.requireOrganizationMatch(notification.getOrganizationId());
+        if (!isPlatformSuperAdmin(authorizationService.currentUserOptional())) {
+            authorizationService.requireOrganizationMatch(notification.getOrganizationId());
+        }
+        requireInboxVisible(notification);
+        UUID userId = authorizationService.currentUserId();
+        if (notification.getUserId() == null && notification.getRecipient() == null) {
+            if (repository.findRecipientReadAt(notification.getOrganizationId(), userId, notification.getId()) == null) {
+                repository.markBroadcastRead(notification.getOrganizationId(), userId, notification.getId(), Instant.now());
+                auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "NOTIFICATION_READ", AUDIT_ENTITY_TYPE, notification.getId()));
+            }
+            return NotificationMapper.toResponse(notification,
+                    repository.findRecipientReadAt(notification.getOrganizationId(), userId, notification.getId()));
+        }
         if (notification.getReadAt() == null) {
             Instant now = Instant.now();
             notification.setReadAt(now);
@@ -135,21 +263,79 @@ public class NotificationService {
             auditService.record(AuditService.AuditEntry.of(
                     AUDIT_MODULE, "NOTIFICATION_READ", AUDIT_ENTITY_TYPE, notification.getId()));
         }
-        return NotificationMapper.toResponse(notification);
+        return NotificationMapper.toResponse(notification, notification.getReadAt());
     }
 
     @Transactional
     public int markAllRead() {
+        if (isPlatformSuperAdmin(authorizationService.currentUserOptional())) {
+            UUID userId = authorizationService.currentUserId();
+            int updated = repository.markAllReadForPlatformUser(userId, Instant.now());
+            auditService.record(AuditService.AuditEntry.of(
+                    AUDIT_MODULE, "NOTIFICATION_READ_ALL", AUDIT_ENTITY_TYPE, userId));
+            return updated;
+        }
         UUID organizationId = authorizationService.requireOrganizationId();
+        UUID userId = authorizationService.currentUserId();
+        UUID branchId = inboxBranchScope(authorizationService.currentUserOptional());
         Instant now = Instant.now();
-        int updated = repository.markAllRead(organizationId, now);
+        String scopeKey = branchScopeKey(branchId);
+        int updated = repository.markAllRead(organizationId, userId, branchId, scopeKey, now);
+        updated += repository.markAllBroadcastRead(organizationId, userId, branchId, scopeKey, now);
         auditService.record(AuditService.AuditEntry.of(
-                AUDIT_MODULE, "NOTIFICATION_READ_ALL", AUDIT_ENTITY_TYPE, organizationId));
+                AUDIT_MODULE, "NOTIFICATION_READ_ALL", AUDIT_ENTITY_TYPE, userId));
         return updated;
+    }
+
+    private static String branchScopeKey(UUID branchId) {
+        return branchId == null ? "ORG" : branchId.toString();
+    }
+
+    /** Hospital Owners are authorized across their organization; staff remain branch-scoped. */
+    private static UUID inboxBranchScope(Optional<AuthenticatedUser> user) {
+        if (user.filter(value -> value.hasRole("HOSPITAL_OWNER")).isPresent()) return null;
+        return user.flatMap(AuthenticatedUser::branch).orElse(null);
+    }
+
+    private static boolean isPlatformSuperAdmin(Optional<AuthenticatedUser> user) {
+        return user.filter(value -> value.hasRole("SUPER_ADMIN") && value.organization().isEmpty()).isPresent();
+    }
+
+    private Map<UUID, Instant> recipientReadStates(UUID organizationId, UUID userId,
+                                                   List<Notification> notifications) {
+        List<UUID> broadcastIds = notifications.stream()
+                .filter(notification -> notification.getUserId() == null && notification.getRecipient() == null)
+                .map(Notification::getId).toList();
+        if (broadcastIds.isEmpty()) return Map.of();
+        Map<UUID, Instant> readAtByNotification = new HashMap<>();
+        for (Object[] row : repository.findRecipientReadStates(organizationId, userId, broadcastIds)) {
+            UUID notificationId = (UUID) row[0];
+            Object value = row[1];
+            Instant readAt = value instanceof Instant instant ? instant
+                    : value instanceof java.sql.Timestamp timestamp ? timestamp.toInstant() : null;
+            if (readAt != null) readAtByNotification.put(notificationId, readAt);
+        }
+        return readAtByNotification;
+    }
+
+    private void requireInboxVisible(Notification notification) {
+        UUID userId = authorizationService.currentUserId();
+        if (isPlatformSuperAdmin(authorizationService.currentUserOptional())) {
+            if (!repository.isVisibleForPlatformUser(notification.getId(), userId)) {
+                throw new ResourceNotFoundException("NOTIFICATION_NOT_FOUND", "Notification not found");
+            }
+            return;
+        }
+        UUID branchId = inboxBranchScope(authorizationService.currentUserOptional());
+        if (!repository.isVisibleInInbox(notification.getId(), notification.getOrganizationId(), userId,
+                branchId, branchScopeKey(branchId))) {
+            throw new ResourceNotFoundException("NOTIFICATION_NOT_FOUND", "Notification not found");
+        }
     }
 
     @Transactional(readOnly = true)
     public PageResponse<NotificationTemplateResponse> listTemplates(int page, int size) {
+        authorizationService.requirePermission("NOTIFICATION_VIEW");
         UUID organizationId = authorizationService.requireOrganizationId();
         var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(NotificationTemplate::getCreatedAt)));
         return PageResponse.from(templateRepository.search(organizationId, pageable),
@@ -158,6 +344,7 @@ public class NotificationService {
 
     @Transactional
     public NotificationTemplateResponse createTemplate(NotificationTemplateRequest request) {
+        authorizationService.requirePermission("NOTIFICATION_SEND");
         UUID organizationId = authorizationService.requireOrganizationId();
         if (request.code() == null || request.code().isBlank()) {
             throw new BusinessValidationException("NOTIFICATION_TEMPLATE_CODE_REQUIRED",
@@ -187,6 +374,7 @@ public class NotificationService {
 
     @Transactional
     public NotificationTemplateResponse updateTemplate(UUID id, NotificationTemplateRequest request) {
+        authorizationService.requirePermission("NOTIFICATION_SEND");
         UUID organizationId = authorizationService.requireOrganizationId();
         NotificationTemplate template = templateRepository.findById(id).orElseThrow(() ->
                 new ResourceNotFoundException("NOTIFICATION_TEMPLATE_NOT_FOUND", "Notification template not found"));
@@ -220,6 +408,7 @@ public class NotificationService {
 
     @Transactional
     public NotificationResponse cancel(UUID id) {
+        authorizationService.requirePermission("NOTIFICATION_SEND");
         Notification notification = require(id);
         authorizationService.requireOrganizationMatch(notification.getOrganizationId());
         if (!STATUS_PENDING.equals(notification.getStatus())) {
@@ -235,6 +424,7 @@ public class NotificationService {
     }
 
     public DeliveryOutcome dispatch(UUID id) {
+        authorizationService.requirePermission("NOTIFICATION_SEND");
         Notification notification = require(id);
         authorizationService.requireOrganizationMatch(notification.getOrganizationId());
         if (STATUS_SENT.equals(notification.getStatus()) || STATUS_FAILED.equals(notification.getStatus())

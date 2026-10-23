@@ -1,5 +1,7 @@
 package com.hms.modules.radiology;
 
+import com.hms.modules.radiology.dto.request.RadiologyScheduleRequest;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

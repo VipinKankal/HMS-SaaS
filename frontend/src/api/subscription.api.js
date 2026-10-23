@@ -1,6 +1,11 @@
 import { apiClient, unwrapApiResponse } from './client';
 
 export const subscriptionService = {
+  async hospitalAdminAccess() {
+    const response = await apiClient.get('/hospital-admin/subscription-access');
+    return unwrapApiResponse(response);
+  },
+
   async list(params = {}) {
     const response = await apiClient.get('/subscriptions', { params });
     return unwrapApiResponse(response);

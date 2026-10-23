@@ -19,5 +19,7 @@ public record SubscriptionResponse(
         BigDecimal priceSnapshot,
         String currencyCode,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        Instant activationRequestedAt,
+        UUID activationRequestedBy
 ) { }

@@ -1,30 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { Building2, CreditCard, FileBarChart, ShieldCheck, Stethoscope, Users } from 'lucide-react';
 import {
   cancelOwnerPriceVersion,
+  confirmOnboardingPlanRecommendation,
   createOwnerPriceVersion,
   createOwnerPriceVersionsBulk,
   getStaffDirectory,
   getOwnerAlerts,
+  getOwnerDashboard,
   getOwnerDoctorMonitoring,
   getOwnerOpdIpdMonitoring,
   getOwnerOrganization,
+  getOwnerInvitations,
+  getOwnerPendingSubscriptions,
   getOwnerPricingImpact,
   getOwnerPricingCatalog,
   getOwnerPriceVersions,
   getOwnerReports,
   getOwnerSubscriptions,
+  inviteHospitalAdmin,
   listBranches,
+  listOnboardings,
   renewOwnerSubscription,
+  sendOnboardingInvitation,
 } from '../../../api/owner.api';
 import { listDepartments } from '../../../api/staff.api';
+import { invitationService } from '../../../api/invitation.api';
 import { getSession } from '../../../auth/session';
 
-const date = (value) => (value ? new Date(value).toLocaleDateString() : '—');
+const date = (value) => (value ? new Date(value).toLocaleDateString() : '-');
 const money = (value, currency = 'INR') =>
   value == null
-    ? '—'
+    ? '-'
     : new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value);
 
 function Page({ title, description, icon: Icon, children }) {
@@ -48,7 +57,7 @@ function LoadingOrError({ query, children }) {
   if (query.isLoading)
     return (
       <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500">
-        Loading…
+        Loading...
       </p>
     );
   if (query.isError)
@@ -96,7 +105,7 @@ export function OwnerOrganizationPage() {
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     {label}
                   </p>
-                  <p className="mt-1 break-words font-medium text-slate-900">{value || '—'}</p>
+                  <p className="mt-1 break-words font-medium text-slate-900">{value || '-'}</p>
                 </section>
               ))}
             </div>
@@ -139,10 +148,10 @@ export function OwnerSubscriptionsPage() {
                   </div>
                   <button
                     className="rounded-lg border border-blue-200 px-3 py-2 text-sm font-medium text-blue-700 disabled:opacity-50"
-                    disabled={renew.isPending}
+                    disabled={renew.isPending || item.status === 'PENDING'}
                     onClick={() => renew.mutate(item.subscriptionId)}
                   >
-                    {renew.isPending ? 'Renewing…' : 'Renew'}
+                    {item.status === 'PENDING' ? 'Pending' : renew.isPending ? 'Renewing...' : 'Renew'}
                   </button>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
@@ -503,15 +512,15 @@ export function OwnerPricingPage() {
                     query.data?.currencyCode,
                   )}
                 </strong>{' '}
-                · Rule: <strong>{priceMode.replaceAll('_', ' ')}</strong>.
+                Rule: <strong>{priceMode.replaceAll('_', ' ')}</strong>.
               </div>
               <button
                 disabled={bulkSave.isPending || !scopedItems.length}
                 className="sm:col-span-3 rounded bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {bulkSave.isPending
-                  ? 'Creating update…'
-                  : 'Preview confirmed — create price version(s)'}
+                  ? 'Creating update...'
+                  : 'Preview confirmed -'}
               </button>
             </form>
             {bulkSave.isError && (
@@ -736,7 +745,7 @@ export function OwnerPricingPage() {
                     query.data?.currencyCode,
                   )}
                 </strong>{' '}
-                · Rule: <strong>{priceMode.replaceAll('_', ' ')}</strong>. Existing price is never
+                Rule: <strong>{priceMode.replaceAll('_', ' ')}</strong>. Existing price is never
                 edited; a correction/version is created.
               </div>
               <button
@@ -744,8 +753,8 @@ export function OwnerPricingPage() {
                 className="sm:col-span-3 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {bulkSave.isPending
-                  ? 'Creating update…'
-                  : 'Preview confirmed — create price version(s)'}
+                  ? 'Creating update...'
+                  : 'Preview confirmed -'}
               </button>
             </form>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
@@ -764,7 +773,7 @@ export function OwnerPricingPage() {
               </label>
               <p className="text-xs text-slate-500">
                 History, audit remark, and rollback-safe correction are available through each
-                doctor’s Manage action below.
+                doctors. Manage action below.
               </p>
             </div>
             {bulkSave.isError && (
@@ -798,7 +807,7 @@ export function OwnerPricingPage() {
                 <tbody>
                   {(query.data?.items || []).map((item) => (
                     <tr className="border-t border-slate-100" key={item.serviceId}>
-                      <td className="p-3">{item.code || '—'}</td>
+                      <td className="p-3">{item.code || '-'}</td>
                       <td className="p-3 font-medium">{item.name}</td>
                       <td className="p-3">{item.status}</td>
                       <td className="p-3">{money(item.currentPrice, query.data?.currencyCode)}</td>
@@ -868,7 +877,7 @@ export function OwnerPricingPage() {
                 disabled={save.isPending}
                 className="sm:col-span-3 rounded bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
-                {save.isPending ? 'Saving…' : 'Save immutable price version'}
+                {save.isPending ? 'Saving...' : 'Save immutable price version'}
               </button>
             </form>
             {save.isError && (
@@ -885,7 +894,7 @@ export function OwnerPricingPage() {
                       key={version.versionId}
                     >
                       <span>
-                        {money(version.price, version.currencyCode)} · {version.status} ·{' '}
+                        {money(version.price, version.currencyCode)} ·{' '}
                         {date(version.effectiveFrom)}
                       </span>
                       <span className="flex gap-3">
@@ -1003,7 +1012,259 @@ export function OwnerReportsPage() {
 }
 
 export function OwnerAlertsPage() {
-  const query = useQuery({ queryKey: ['owner', 'alerts'], queryFn: getOwnerAlerts });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const notificationBranchId = searchParams.get('branchId');
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: ['owner', 'alerts'],
+    queryFn: getOwnerAlerts,
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
+  });
+  const dashboard = useQuery({ queryKey: ['owner', 'dashboard'], queryFn: getOwnerDashboard });
+  const hospitalAdmins = useQuery({
+    queryKey: ['owner', 'branch-detail-admins'],
+    queryFn: () => getStaffDirectory({ page: 0, size: 100, roleCode: 'HOSPITAL_ADMIN' }),
+    refetchOnWindowFocus: true,
+  });
+  const subscriptions = useQuery({ queryKey: ['owner', 'subscriptions'], queryFn: getOwnerPendingSubscriptions, refetchInterval: 15000, refetchOnWindowFocus: true });
+  const branches = useQuery({ queryKey: ['owner', 'branches'], queryFn: () => listBranches({ page: 0, size: 100 }) });
+  const onboardings = useQuery({
+    queryKey: ['owner', 'onboarding'],
+    queryFn: listOnboardings,
+    // A Super Admin can schedule a visit in a separate session. Poll this
+    // owner-scoped endpoint so the schedule appears without requiring logout.
+    refetchInterval: 5000,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  });
+  const organization = useQuery({ queryKey: ['owner', 'organization'], queryFn: getOwnerOrganization });
+  const invitations = useQuery({
+    queryKey: ['owner', 'invitations', organization.data?.organizationId],
+    queryFn: () => getOwnerInvitations(organization.data.organizationId),
+    enabled: Boolean(organization.data?.organizationId),
+  });
+  const [inviteTarget, setInviteTarget] = useState(null);
+  const [adminEmail, setAdminEmail] = useState('');
+  const [inviteError, setInviteError] = useState('');
+  const [filter, setFilter] = useState('ALL');
+  const [details, setDetails] = useState(null);
+  const [readOverrides, setReadOverrides] = useState({});
+  const [resendError, setResendError] = useState('');
+  const organizationId = organization.data?.organizationId;
+  const readStorageKey = organizationId ? `owner-alert-read:${organizationId}` : null;
+  useEffect(() => {
+    if (!readStorageKey) return;
+    try {
+      setReadOverrides(JSON.parse(window.localStorage.getItem(readStorageKey) || '{}'));
+    } catch {
+      setReadOverrides({});
+    }
+  }, [readStorageKey]);
+  const setAlertRead = (key, read) => {
+    setReadOverrides((current) => {
+      const next = { ...current, [key]: read };
+      if (readStorageKey) window.localStorage.setItem(readStorageKey, JSON.stringify(next));
+      return next;
+    });
+  };
+  const invite = useMutation({
+    mutationFn: ({ onboardingId, branchId, email }) => onboardingId
+      ? sendOnboardingInvitation({ id: onboardingId, email })
+      : inviteHospitalAdmin({ organizationId: organization.data?.organizationId, branchId, email }),
+    onSuccess: () => {
+      setInviteTarget(null);
+      setAdminEmail('');
+      setInviteError('');
+      client.invalidateQueries({ queryKey: ['owner', 'alerts'] });
+      client.invalidateQueries({ queryKey: ['owner', 'subscriptions'] });
+      client.invalidateQueries({ queryKey: ['owner', 'branch-detail-admins'] });
+      client.invalidateQueries({ queryKey: ['owner', 'staff'] });
+      client.invalidateQueries({ queryKey: ['owner', 'invitations', organization.data?.organizationId] });
+      client.invalidateQueries({ queryKey: ['owner', 'onboarding'] });
+    },
+    onError: (error) => setInviteError(error?.message || 'Could not send Hospital Admin invitation.'),
+  });
+  const resend = useMutation({
+    mutationFn: (invitationId) => invitationService.resend(invitationId),
+    onSuccess: () => {
+      setResendError('');
+      client.invalidateQueries({ queryKey: ['owner', 'invitations', organization.data?.organizationId] });
+    },
+    onError: (error) => setResendError(error?.message || 'Could not resend Hospital Admin invitation.'),
+  });
+  const planDecision = useMutation({
+    mutationFn: ({ onboardingId, accepted }) => confirmOnboardingPlanRecommendation({ id: onboardingId, accepted }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['owner', 'onboarding'] });
+      client.invalidateQueries({ queryKey: ['owner', 'subscriptions'] });
+      client.invalidateQueries({ queryKey: ['owner', 'dashboard'] });
+      setDetails(null);
+    },
+  });
+  const branchItems = branches.data?.content || branches.data?.items || branches.data?.data?.content || [];
+  const adminItems = hospitalAdmins.data?.content || hospitalAdmins.data?.items || hospitalAdmins.data?.data?.content || [];
+  const loggedInAdminBranchIds = new Set([
+    ...(dashboard.data?.branchSummaries || []).filter((branch) => branch.adminLoggedIn).map((branch) => branch.branchId),
+    ...adminItems.filter((admin) => admin.lastLoginAt).flatMap((admin) => admin.branchIds || []),
+  ]);
+  const invitationItems = invitations.data?.content || invitations.data?.items || invitations.data?.data?.content || [];
+  const alerts = query.data?.alerts || [];
+  const activeAlerts = alerts.filter((alert) => alert.status !== 'RESOLVED' && alert.status !== 'DISMISSED');
+  const onboardingPayload = onboardings.data?.data ?? onboardings.data;
+  const onboardingItems = Array.isArray(onboardingPayload)
+    ? onboardingPayload
+    : onboardingPayload?.content || onboardingPayload?.items || onboardingPayload?.data?.content || [];
+  const onboardingBranchIds = new Set(onboardingItems.map((item) => item.branchId).filter(Boolean));
+  // Super Admin approval unlocks the invitation step. The backend flag remains
+  // authoritative and hides stale payment alerts for the approved branch.
+  const isInvitationAvailable = (item) => item.invitationEligible === true
+    || (item.invitationLocked === false
+      && ['APPROVED', 'ACTIVATED', 'INVITED', 'ACCEPTED'].includes(String(item.status || '').toUpperCase())
+      && item.clientInterestStatus !== 'NOT_INTERESTED'
+      && item.onboardingStatus !== 'INCOMPLETE'
+      && (!item.visitRequired || String(item.visitStatus || '').toUpperCase() === 'COMPLETED'));
+  const backendInvitationAlerts = activeAlerts
+    .filter((alert) => alert.type === 'INVITE_ADMIN')
+    .map((alert) => {
+      const onboarding = onboardingItems.find((item) => item.id === alert.id || item.branchId === alert.branchId);
+      return {
+        ...alert,
+        onboardingId: onboarding?.id || alert.id,
+        invitationEligible: true,
+      };
+    });
+  const backendInviteBranchIds = new Set(backendInvitationAlerts.map((alert) => alert.branchId).filter(Boolean));
+  const invitationAvailableBranchIds = new Set(onboardingItems
+    .filter(isInvitationAvailable)
+    .map((item) => item.branchId)
+    .filter(Boolean));
+  const occupiedAdminBranchIds = new Set(invitationItems
+    .filter((item) => item.roleCode === 'HOSPITAL_ADMIN' && ['PENDING', 'ACCEPTED'].includes(item.status))
+    .map((item) => item.branchId)
+    .filter(Boolean));
+  const adminInviteBranchIds = new Set((subscriptions.data || [])
+    .filter((subscription) => subscription.adminInvitationAvailable === true && subscription.status === 'PENDING')
+    .flatMap((subscription) => subscription.branchId
+      ? [subscription.branchId]
+      : branchItems.map((branch) => branch.id)));
+  const activeSubscriptionInviteAlerts = branchItems
+    .filter((branch) => adminInviteBranchIds.has(branch.id)
+      && !onboardingBranchIds.has(branch.id)
+      && !occupiedAdminBranchIds.has(branch.id)
+      && !loggedInAdminBranchIds.has(branch.id))
+    .map((branch) => ({
+      id: `active-subscription-invite-${branch.id}`,
+      type: 'INVITE_ADMIN',
+      severity: 'INFO',
+      title: `Hospital Admin invitation available - ${branch.name || 'Branch'}`,
+      message: "This hospital was provisioned by Super Admin. Invite its Hospital Admin; the subscription will start on the Admin's first successful login.",
+      createdAt: (subscriptions.data || []).find((subscription) => subscription.adminInvitationAvailable === true
+        && (subscription.branchId === branch.id || !subscription.branchId))?.createdAt,
+      branchId: branch.id,
+      organizationId: organization.data?.organizationId,
+      invitationEligible: true,
+    }));
+  const visitRequestAlerts = onboardingItems
+    .filter((item) => item.visitRequired && !['SCHEDULED', 'IN_PROGRESS', 'COMPLETED'].includes(String(item.visitStatus || '').toUpperCase())
+      && !['CANCELLED', 'REJECTED'].includes(item.status)
+      && item.onboardingStatus !== 'INCOMPLETE')
+    .map((item) => ({
+      id: `visit-request-${item.id}`,
+      onboardingId: item.id,
+      type: 'VISIT_REQUEST',
+      severity: 'MEDIUM',
+      title: `Visit Request - ${item.branchName || 'New Branch'}`,
+      message: 'A branch setup visit has been requested. Open Details to review its visit timeline.',
+      createdAt: item.updatedAt || item.createdAt,
+      branchId: item.branchId,
+      preferredVisitDate: item.preferredVisitDate,
+      scheduledVisitDate: item.scheduledVisitDate,
+      visitStatus: String(item.visitStatus || '').toUpperCase(),
+      visitCompletedAt: item.visitCompletedAt,
+      assignedVerificationPerson: item.assignedVerificationPerson,
+    }));
+  // Eligibility is returned by the owner-scoped onboarding API and refreshed
+  // every five seconds. Build the invite action from that fresh state so an
+  // approval made in the Super Admin's separate session appears without
+  // relying on the alerts query cache being refreshed.
+  const invitationAvailableAlerts = onboardingItems
+    .filter((item) => isInvitationAvailable(item) && !item.invitationId && !backendInviteBranchIds.has(item.branchId))
+    .map((item) => ({
+      id: `invite-admin-${item.id}`,
+      onboardingId: item.id,
+      branchId: item.branchId,
+      type: 'INVITE_ADMIN',
+      severity: 'INFO',
+      title: `Hospital Admin invitation available - ${item.branchName || 'Branch'}`,
+      message: "Super Admin approved this branch. Invite its Hospital Admin here; the subscription starts on the Admin's first successful login.",
+      createdAt: item.updatedAt || item.reviewedAt || item.createdAt,
+      invitationEligible: true,
+    }));
+  const onboardingAlerts = onboardingItems.flatMap((item) => {
+    // Onboarding milestones are derived from the durable onboarding record,
+    // not stored as separate notification rows. Once the first Admin login
+    // completes the process, keep the inbox focused on actionable alerts.
+    if (item.onboardingStatus === 'COMPLETED'
+      || item.status === 'ACTIVATED'
+      || loggedInAdminBranchIds.has(item.branchId)) return [];
+    const events = [];
+    const visitStatus = String(item.visitStatus || '').toUpperCase();
+    if (visitStatus === 'SCHEDULED') events.push({ id: `visit-scheduled-${item.id}`, onboardingId: item.id, branchId: item.branchId, type: 'VISIT_SCHEDULED', severity: 'INFO', title: `Site visit scheduled - ${item.branchName || 'Branch'}`, message: `Your site visit is scheduled for ${item.scheduledVisitDate || 'the date shown in details'}${item.assignedVerificationPerson ? ` with ${item.assignedVerificationPerson}` : ''}. Keep the branch contact available for the visit.`, createdAt: item.updatedAt || item.createdAt, scheduledVisitDate: item.scheduledVisitDate, assignedVerificationPerson: item.assignedVerificationPerson, visitStatus });
+    if (visitStatus === 'IN_PROGRESS') events.push({ id: `visit-progress-${item.id}`, onboardingId: item.id, branchId: item.branchId, type: 'VISIT_IN_PROGRESS', severity: 'INFO', title: `Verification in progress - ${item.branchName || 'Branch'}`, message: 'The site verification is in progress. The Super Admin will share the verified capacity and report here after the visit.', createdAt: item.updatedAt || item.createdAt, visitStatus });
+    if (item.recommendedPlanId && item.planRecommendationStatus === 'PENDING_OWNER_CONFIRMATION') events.push({ id: `plan-recommendation-${item.id}`, onboardingId: item.id, branchId: item.branchId, type: 'PLAN_RECOMMENDATION', severity: 'INFO', title: `Plan recommendation - ${item.branchName || 'Branch'}`, message: 'Super Admin suggested a plan after reviewing this branch. Your current plan stays selected until you confirm.', createdAt: item.visitCompletedAt || item.updatedAt, recommendedPlanId: item.recommendedPlanId, recommendedPlanName: item.recommendedPlanName, recommendedPlanCode: item.recommendedPlanCode, recommendedPlanDescription: item.recommendedPlanDescription, recommendedPlanPrice: item.recommendedPlanPrice, recommendedPlanCurrencyCode: item.recommendedPlanCurrencyCode, recommendedPlanBillingCycle: item.recommendedPlanBillingCycle, recommendedPlanTrialDays: item.recommendedPlanTrialDays, recommendedPlanMonthlyVisitLimit: item.recommendedPlanMonthlyVisitLimit, recommendedPlanUserLimit: item.recommendedPlanUserLimit, recommendedPlanBedCapacity: item.recommendedPlanBedCapacity, recommendedPlanStatus: item.recommendedPlanStatus, recommendedPlanCompanyName: item.recommendedPlanCompanyName, planName: item.planName, planCode: item.planCode, planDescription: item.planDescription, planPrice: item.planPrice, planCurrencyCode: item.planCurrencyCode, planBillingCycle: item.planBillingCycle, planTrialDays: item.planTrialDays, planMonthlyVisitLimit: item.planMonthlyVisitLimit, planUserLimit: item.planUserLimit, planBedCapacity: item.planBedCapacity, planStatus: item.planStatus, planCompanyName: item.planCompanyName, monthlyVisitsEstimate: item.monthlyVisitsEstimate, systemUsersEstimate: item.systemUsersEstimate, planRecommendationStatus: item.planRecommendationStatus, verifiedCapacity: item.verifiedCapacity, bedCapacity: item.bedCapacity });
+    if (item.invitationId && item.invitedAt) events.push({ id: `invitation-sent-${item.id}`, onboardingId: item.id, branchId: item.branchId, type: 'INVITATION_SENT', severity: 'INFO', title: `Hospital Admin invitation sent - ${item.branchName || 'Branch'}`, message: `Invitation sent to ${item.adminEmail || 'the assigned Hospital Admin'}.`, createdAt: item.invitedAt, invitationId: item.invitationId });
+    if (loggedInAdminBranchIds.has(item.branchId)) events.push({ id: `admin-login-${item.id}`, onboardingId: item.id, branchId: item.branchId, type: 'ADMIN_FIRST_LOGIN', severity: 'INFO', title: `Hospital Admin logged in - ${item.branchName || 'Branch'}`, message: 'The Hospital Admin has successfully logged in for this branch.', createdAt: adminItems.find((admin) => (admin.branchIds || []).includes(item.branchId))?.lastLoginAt || item.activatedAt || item.updatedAt });
+    if (item.onboardingStatus === 'COMPLETED') events.push({ id: `started-${item.id}`, onboardingId: item.id, branchId: item.branchId, type: 'SUBSCRIPTION_STARTED', severity: 'INFO', title: `Subscription started - ${item.branchName || 'Branch'}`, message: 'The subscription started after the Hospital Admin first logged in.', createdAt: item.activatedAt || item.updatedAt });
+    return events;
+  });
+  const allAlerts = [...visitRequestAlerts, ...invitationAvailableAlerts, ...backendInvitationAlerts, ...onboardingAlerts, ...activeSubscriptionInviteAlerts, ...activeAlerts.filter((alert) =>
+    alert.type !== 'SUBSCRIPTION_PENDING'
+    && !['BRANCH_VISIT_SCHEDULED', 'BRANCH_PLAN_RECOMMENDED', 'BRANCH_ADMIN_INVITED', 'BRANCH_ADMIN_INVITE_AVAILABLE', 'BRANCH_SUBSCRIPTION_STARTED'].includes(alert.type)
+    && alert.type !== 'VISIT_REQUEST'
+      && alert.type !== 'CAPACITY_VERIFIED'
+      && alert.type !== 'INVITE_ADMIN'
+      && !((invitationAvailableBranchIds.has(alert.branchId) || adminInviteBranchIds.has(alert.branchId))
+      && ['PAYMENT_PENDING', 'SUBSCRIPTION_PENDING'].includes(alert.type))
+    && !(alert.type === 'INVITATION_PENDING' && loggedInAdminBranchIds.has(alert.branchId)))]
+    .map((alert, index) => {
+      // Some computed alerts (for example visit usage thresholds) have no DB ID.
+      // Keep their key stable so read state survives refreshes and reordering.
+      const alertKey = String(alert.id || `${alert.type}-${alert.branchId || 'org'}-${alert.thresholdPercent ?? alert.currentUsagePercent ?? ''}`);
+      const legacyAlertKey = String(alert.id || `${alert.type}-${alert.branchId || 'org'}-${index}`);
+      return {
+        ...alert,
+        key: alertKey,
+        read: readOverrides[alertKey] ?? readOverrides[legacyAlertKey] ?? Boolean(alert.readAt),
+      };
+    });
+  const visibleAlerts = allAlerts.filter((alert) => filter === 'ALL' || (filter === 'READ' ? alert.read : !alert.read));
+  useEffect(() => {
+    if (!notificationBranchId || !visibleAlerts.length) return;
+    const alert = allAlerts.find((item) => item.branchId === notificationBranchId);
+    if (!alert) return;
+    setDetails(alert);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('branchId');
+      return next;
+    }, { replace: true });
+  }, [allAlerts, notificationBranchId, setSearchParams, visibleAlerts.length]);
+  const groupedAlerts = useMemo(() => {
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const groups = new Map();
+    for (const alert of visibleAlerts) {
+      const dateValue = alert.createdAt ? new Date(alert.createdAt) : today;
+      const dayKey = dateValue.toDateString();
+      const title = dayKey === today.toDateString() ? 'Today' : dayKey === yesterday.toDateString() ? 'Yesterday' : dateValue.toLocaleDateString();
+      if (!groups.has(title)) groups.set(title, []);
+      groups.get(title).push(alert);
+    }
+    return [...groups.entries()];
+  }, [visibleAlerts]);
   return (
     <Page
       title="Alerts & Notifications"
@@ -1012,27 +1273,163 @@ export function OwnerAlertsPage() {
     >
       <LoadingOrError query={query}>
         {() => (
-          <div className="space-y-3">
-            {(query.data?.alerts || []).map((a) => (
-              <section key={a.id} className="rounded-xl border border-slate-200 bg-white p-4">
-                <div className="flex justify-between gap-3">
-                  <div>
-                    <h2 className="font-semibold">{a.title}</h2>
-                    <p className="mt-1 text-sm text-slate-600">{a.message}</p>
-                  </div>
-                  <span className="text-xs font-semibold text-slate-500">{a.severity}</span>
-                </div>
-                <p className="mt-2 text-xs text-slate-400">{date(a.createdAt)}</p>
+          <div className="space-y-4">
+            {onboardings.isError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span>Branch visit updates could not be loaded, so a newly scheduled visit may not appear yet. {onboardings.error?.message}</span><button type="button" onClick={() => onboardings.refetch()} className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold">Retry</button></div>}
+            <section className="flex justify-end rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+              <label className="flex items-center gap-2 text-sm text-slate-600">Show
+                <select value={filter} onChange={(event) => setFilter(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2"><option value="ALL">All</option><option value="READ">Read</option><option value="UNREAD">Unread</option></select>
+              </label>
+            </section>
+            {groupedAlerts.length ? groupedAlerts.map(([group, items]) => (
+              <section key={group}>
+                <h2 className="mb-2 px-1 text-sm font-semibold text-slate-500">{group}</h2>
+                <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                  {items.map((alert) => {
+                    return <li key={alert.key} className={`flex flex-wrap items-center gap-3 px-4 py-3.5 ${alert.read ? 'bg-white' : 'bg-blue-50/30'}`}>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className={`text-sm ${alert.read ? 'font-medium text-slate-700' : 'font-bold text-slate-900'}`}>{alert.title}</h3>
+                        </div>
+                      </div>
+                      <time className="text-xs text-slate-400">{alert.createdAt ? new Date(alert.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</time>
+                      <button type="button" onClick={() => setDetails(alert)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Details</button>
+                    </li>;
+                  })}
+                </ul>
               </section>
-            ))}
-            {!query.data?.alerts?.length && (
-              <p className="rounded border bg-white p-5 text-sm text-slate-500">
-                No active alerts.
-              </p>
-            )}
+            )) : <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">No {filter === 'ALL' ? 'active' : filter.toLowerCase()} notifications.</div>}
           </div>
         )}
       </LoadingOrError>
+      {details && (() => {
+        const detailInvitations = invitationItems.filter((item) => item.branchId === details.branchId && item.roleCode === 'HOSPITAL_ADMIN');
+        const detailInvitation = detailInvitations.find((item) => ['PENDING', 'ACCEPTED'].includes(String(item.status || '').toUpperCase()));
+        const needsInvite = details.type === 'INVITE_ADMIN' && details.invitationEligible && !detailInvitation;
+        const awaitingPlanDecision = details.type === 'PLAN_RECOMMENDATION' && details.planRecommendationStatus === 'PENDING_OWNER_CONFIRMATION';
+        const isRead = readOverrides[details.key] ?? Boolean(details.readAt);
+        const planCards = [
+          {
+            title: 'Current plan',
+            name: details.planName,
+            code: details.planCode,
+            description: details.planDescription,
+            price: details.planPrice ?? details.amountDue,
+            currency: details.planCurrencyCode || details.currencyCode,
+            billingCycle: details.planBillingCycle,
+            trialDays: details.planTrialDays,
+            monthlyVisitLimit: details.planMonthlyVisitLimit,
+            userLimit: details.planUserLimit,
+            bedCapacity: details.planBedCapacity,
+            status: details.planStatus,
+            company: details.planCompanyName,
+          },
+          {
+            title: 'Recommended plan',
+            name: details.recommendedPlanName,
+            code: details.recommendedPlanCode,
+            description: details.recommendedPlanDescription,
+            price: details.recommendedPlanPrice,
+            currency: details.recommendedPlanCurrencyCode,
+            billingCycle: details.recommendedPlanBillingCycle,
+            trialDays: details.recommendedPlanTrialDays,
+            monthlyVisitLimit: details.recommendedPlanMonthlyVisitLimit,
+            userLimit: details.recommendedPlanUserLimit,
+            bedCapacity: details.recommendedPlanBedCapacity,
+            status: details.recommendedPlanStatus,
+            company: details.recommendedPlanCompanyName,
+          },
+        ];
+        const formatLimit = (value) => value == null ? 'Unlimited' : Number(value).toLocaleString();
+        const recommendationPanel = details.type === 'PLAN_RECOMMENDATION' ? (
+          <section className="mt-5 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:p-5">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Plan comparison</h3>
+            </div>
+            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+              {planCards.map((plan, index) => (
+                <article key={plan.title} className={`rounded-xl border bg-white p-4 ${index === 1 ? 'border-blue-300 shadow-sm' : 'border-slate-200'}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className={`text-xs font-semibold uppercase tracking-wide ${index === 1 ? 'text-blue-700' : 'text-slate-500'}`}>{plan.title}</p>
+                      <h4 className="mt-1 text-lg font-bold text-slate-900">{plan.name || 'Plan details unavailable'}</h4>
+                    </div>
+                  </div>
+                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 pt-3 text-sm">
+                    <div><dt className="text-xs text-slate-500">Authorized company</dt><dd className="mt-0.5 font-semibold text-slate-900">{plan.company || 'Not provided'}</dd></div>
+                    <div><dt className="text-xs text-slate-500">Plan code</dt><dd className="mt-0.5 break-all font-semibold text-slate-900">{plan.code || 'Not provided'}</dd></div>
+                    <div><dt className="text-xs text-slate-500">Plan status</dt><dd className="mt-0.5 font-semibold capitalize text-slate-900">{plan.status ? plan.status.toLowerCase() : 'Not provided'}</dd></div>
+                    <div><dt className="text-xs text-slate-500">Price</dt><dd className="mt-0.5 font-semibold text-slate-900">{plan.price == null ? 'Price on request' : `${plan.currency || 'INR'} ${Number(plan.price).toLocaleString()}`}</dd></div>
+                    <div><dt className="text-xs text-slate-500">Billing cycle</dt><dd className="mt-0.5 font-semibold text-slate-900">{plan.billingCycle ? plan.billingCycle.replaceAll('_', ' ').toLowerCase() : 'Not specified'}</dd></div>
+                    <div><dt className="text-xs text-slate-500">Free trial</dt><dd className="mt-0.5 font-semibold text-slate-900">{plan.trialDays == null ? 'Not specified' : `${plan.trialDays} days`}</dd></div>
+                    <div><dt className="text-xs text-slate-500">Monthly visits</dt><dd className="mt-0.5 font-semibold text-slate-900">{formatLimit(plan.monthlyVisitLimit)}</dd></div>
+                    <div><dt className="text-xs text-slate-500">System users</dt><dd className="mt-0.5 font-semibold text-slate-900">{formatLimit(plan.userLimit)}</dd></div>
+                  </dl>
+                  <p className="mt-3 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-600">{plan.description || 'No additional plan description provided.'}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null;
+        const showsVisitTimeline = ['VISIT_REQUEST', 'VISIT_SCHEDULED', 'VISIT_IN_PROGRESS', 'CAPACITY_VERIFIED'].includes(details.type);
+        const showsScheduledVisit = ['VISIT_SCHEDULED', 'VISIT_IN_PROGRESS', 'CAPACITY_VERIFIED'].includes(details.type);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 sm:p-5">
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="owner-alert-detail-title"
+              className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            >
+              <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-7">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Notification details</p>
+                  <h2 id="owner-alert-detail-title" className="mt-1 text-lg font-bold text-slate-900">{details.title}</h2>
+                </div>
+                <button type="button" onClick={() => { setAlertRead(details.key, true); setDetails(null); }} className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50">Close</button>
+              </header>
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7 sm:py-5">
+                <p className="text-sm leading-6 text-slate-600">{details.message}</p>
+                {recommendationPanel}
+                {details.branchId && details.type !== 'PLAN_RECOMMENDATION' && <p className="mt-4 text-sm text-slate-600">Branch: <strong>{branchItems.find((branch) => branch.id === details.branchId)?.name || 'Main Branch'}</strong></p>}
+                {showsVisitTimeline && <section className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4"><h3 className="text-sm font-semibold text-slate-900">Visit details</h3><dl className="mt-3 space-y-2 text-sm"><div className="flex justify-between gap-4"><dt className="text-slate-500">Preferred date</dt><dd className="font-medium text-slate-800">{details.preferredVisitDate ? date(details.preferredVisitDate) : 'Not provided'}</dd></div><div className="flex justify-between gap-4"><dt className="text-slate-500">Scheduled visit</dt><dd className="font-medium text-slate-800">{details.scheduledVisitDate ? date(details.scheduledVisitDate) : 'Awaiting Super Admin schedule'}</dd></div><div className="flex justify-between gap-4"><dt className="text-slate-500">Verification person</dt><dd className="font-medium text-slate-800">{details.assignedVerificationPerson || 'Not assigned'}</dd></div><div className="flex justify-between gap-4"><dt className="text-slate-500">Visit status</dt><dd className="font-medium text-slate-800">{(details.visitStatus || (showsScheduledVisit ? details.type.replaceAll('VISIT_', '') : 'NOT SCHEDULED')).replaceAll('_', ' ')}</dd></div><div className="flex justify-between gap-4"><dt className="text-slate-500">Completed</dt><dd className="font-medium text-slate-800">{details.visitCompletedAt ? `${date(details.visitCompletedAt)} ${new Date(details.visitCompletedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Not completed'}</dd></div></dl>{showsScheduledVisit && <div className="mt-4 rounded-lg border border-blue-100 bg-white p-3 text-sm leading-6 text-slate-700"><h4 className="font-semibold text-slate-900">What happens next</h4><ol className="mt-2 list-decimal space-y-1 pl-5"><li>Keep the branch visit contact available on the scheduled date.</li><li>The Super Admin records the visit report and reviews the plan.</li><li>If a plan is recommended, accept or decline it here.</li><li>After required steps are complete, the Super Admin approves the branch and you can invite its Hospital Admin.</li></ol></div>}</section>}
+                <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-400">{date(details.createdAt)}{details.createdAt ? ` - ${new Date(details.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}</p>
+                {detailInvitation && <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700"><p>Hospital Admin invitation: <strong>{detailInvitation.status}</strong></p><p className="mt-1">Email: {detailInvitation.email}</p><p className="mt-1">Resent: {detailInvitation.resendCount || 0} {detailInvitation.resendCount === 1 ? 'time' : 'times'}</p>{detailInvitation.expiresAt && <p className="mt-1 text-xs text-slate-500">Expires {date(detailInvitation.expiresAt)}</p>}</div>}
+                {resendError && <p role="alert" className="mt-3 text-sm text-red-700">{resendError}</p>}
+              </div>
+              {(awaitingPlanDecision || needsInvite || detailInvitation?.status === 'PENDING') && (
+                <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
+                  {awaitingPlanDecision && <><button type="button" onClick={() => planDecision.mutate({ onboardingId: details.onboardingId, accepted: false })} disabled={planDecision.isPending} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50">Decline recommendation</button><button type="button" onClick={() => planDecision.mutate({ onboardingId: details.onboardingId, accepted: true })} disabled={planDecision.isPending} className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{planDecision.isPending ? 'Saving...' : 'Accept recommended plan'}</button></>}
+                  {needsInvite && <button type="button" onClick={() => { setInviteTarget(details); setInviteError(''); }} disabled={!branchItems.length || branches.isLoading || organization.isLoading} className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Invite Hospital Admin</button>}
+                  {detailInvitation?.status === 'PENDING' && <button type="button" onClick={() => { setResendError(''); resend.mutate(detailInvitation.id); }} disabled={resend.isPending} className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{resend.isPending ? 'Resending...' : 'Resend invitation'}</button>}
+                </footer>
+              )}
+            </section>
+          </div>
+        );
+      })()}
+      {inviteTarget !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
+          <form
+            role="dialog"
+            aria-modal="true"
+            onSubmit={(event) => { event.preventDefault(); invite.mutate({ onboardingId: inviteTarget.onboardingId, branchId: inviteTarget.branchId, email: adminEmail }); }}
+            className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <div>
+              <h2 className="text-lg font-bold">Invite Hospital Admin</h2>
+              <p className="mt-1 text-sm text-slate-500">Branch: <strong>{branchItems.find((branch) => branch.id === inviteTarget?.branchId)?.name || 'Main Branch'}</strong></p>
+            </div>
+            <label className="block text-sm font-medium">Hospital Admin email
+              <input required type="email" value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} className="mt-1 w-full rounded-lg border p-2" />
+            </label>
+            {inviteError && <p role="alert" className="text-sm text-red-700">{inviteError}</p>}
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setInviteTarget(null)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button>
+              <button disabled={invite.isPending} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{invite.isPending ? 'Sending...' : 'Send invitation'}</button>
+            </div>
+          </form>
+        </div>
+      )}
     </Page>
   );
 }
@@ -1059,7 +1456,7 @@ export function OwnerProfileSecurityPage() {
         <section className="rounded-xl border bg-white p-5">
           <p className="font-semibold">Password & sessions</p>
           <p className="mt-1 text-sm text-slate-600">
-            Use “Forgot password” from the sign-in page to reset your password. Signing out
+            Use "Forgot password" from the sign-in page to reset your password. Signing out
             terminates this local session.
           </p>
         </section>
@@ -1146,7 +1543,7 @@ export function OwnerDoctorMonitoringPage() {
                         {doctor.email}
                       </span>
                     </td>
-                    <td className="p-3">{doctor.specialization || '—'}</td>
+                    <td className="p-3">{doctor.specialization || '-'}</td>
                     <td className="p-3">{doctor.appointmentsToday}</td>
                     <td className="p-3">{doctor.openQueueToday}</td>
                     <td className="p-3">{doctor.completedToday}</td>

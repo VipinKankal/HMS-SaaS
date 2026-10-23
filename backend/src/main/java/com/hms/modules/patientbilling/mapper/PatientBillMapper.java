@@ -4,9 +4,9 @@ import java.util.List;
 
 import com.hms.modules.patientbilling.dto.response.PatientBillResponse;
 import com.hms.modules.patientbilling.entity.PatientBill;
-import com.hms.modules.patientbilling.PatientBillItemResponse;
-import com.hms.modules.patientbilling.PatientDiscountResponse;
-import com.hms.modules.patientbilling.PatientTaxRecordResponse;
+import com.hms.modules.patientbilling.dto.response.PatientBillItemResponse;
+import com.hms.modules.patientbilling.dto.response.PatientDiscountResponse;
+import com.hms.modules.patientbilling.dto.response.PatientTaxRecordResponse;
 public final class PatientBillMapper {
 
     private PatientBillMapper() { }

@@ -1,5 +1,7 @@
 package com.hms.modules.patientbilling;
 
+import com.hms.modules.patientbilling.repository.PatientChargeRepository;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

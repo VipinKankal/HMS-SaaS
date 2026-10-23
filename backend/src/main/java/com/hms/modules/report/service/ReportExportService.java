@@ -34,7 +34,7 @@ import com.hms.modules.report.dto.response.ReportExportResponse;
 import com.hms.modules.report.entity.ReportDefinition;
 import com.hms.modules.report.entity.ReportExport;
 import com.hms.modules.report.mapper.ReportMapper;
-import com.hms.modules.report.ReportRegistry;
+import com.hms.modules.report.provider.ReportRegistry;
 import com.hms.modules.report.repository.ReportExportRepository;
 import com.hms.modules.report.security.ReportPermissions;
 /**

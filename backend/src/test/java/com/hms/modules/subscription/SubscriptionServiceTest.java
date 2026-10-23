@@ -1,5 +1,7 @@
 package com.hms.modules.subscription;
 
+import com.hms.modules.subscription.policy.SubscriptionStateTransitionPolicy;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,9 +30,9 @@ import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.modules.subscription.dto.request.SubscriptionRequest;
 import com.hms.modules.subscription.dto.response.SubscriptionResponse;
-import com.hms.modules.subscription.entity.Plan;
+import com.hms.roles.superadmin.plans.entity.Plan;
 import com.hms.modules.subscription.entity.Subscription;
-import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.roles.superadmin.plans.repository.PlanRepository;
 import com.hms.modules.subscription.repository.SubscriptionRepository;
 import com.hms.modules.subscription.service.SubscriptionService;
 @ExtendWith(MockitoExtension.class)

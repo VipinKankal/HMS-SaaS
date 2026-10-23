@@ -3,7 +3,7 @@ package com.hms.flow;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hms.modules.auth.service.AccessContextService;
-import com.hms.bootstrap.PlatformBootstrapRunner;
+import com.hms.roles.superadmin.bootstrap.PlatformBootstrapRunner;
 import com.hms.modules.invitation.dto.request.InvitationAcceptRequest;
 import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
 import com.hms.testing.PostgresTestDatabase;

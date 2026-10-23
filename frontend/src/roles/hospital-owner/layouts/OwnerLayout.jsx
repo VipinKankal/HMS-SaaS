@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
-  Bell,
-  ClipboardList,
   FileBarChart,
   LayoutDashboard,
   LogOut,
@@ -14,6 +12,7 @@ import {
 } from 'lucide-react';
 import { clearSession } from '../../../auth/session';
 import { useSession } from '../../../shared/hooks/useSession';
+import NotificationBell from '../../../shared/notifications/NotificationBell';
 
 const NAV_SECTIONS = [
   {
@@ -49,7 +48,6 @@ const NAV_SECTIONS = [
     label: 'Operations',
     items: [
       { key: 'staff-overview', label: 'Staff Overview', icon: Users, to: '/hospital-owner/staff', enabled: true },
-      { key: 'alerts', label: 'Alerts & Notifications', icon: Bell, to: '/hospital-owner/alerts', enabled: true },
       { key: 'profile-security', label: 'Profile & Security', icon: Settings, to: '/hospital-owner/profile-security', enabled: true },
     ],
   },
@@ -111,18 +109,22 @@ function SidebarContent({ onNavigate }) {
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-4">
-        {NAV_SECTIONS.map((section) => (
+        {NAV_SECTIONS.map((section) => {
+          const visibleItems = section.items;
+          if (!visibleItems.length) return null;
+          return (
           <div key={section.label} className="mb-6">
             <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               {section.label}
             </p>
             <div className="space-y-1">
-              {section.items.map((item) => (
+              {visibleItems.map((item) => (
                 <NavItem key={item.key} item={item} onNavigate={onNavigate} />
               ))}
             </div>
           </div>
-        ))}
+          );
+        })}
       </nav>
 
       <div className="border-t border-slate-200 p-3">
@@ -203,6 +205,7 @@ export default function OwnerLayout() {
               <p className="truncate text-sm font-semibold text-slate-900">{hospitalName}</p>
               <p className="text-xs text-slate-500">Hospital Owner Dashboard</p>
             </div>
+            <NotificationBell inboxPath="/hospital-owner/alerts" />
           </div>
         </header>
 

@@ -1,5 +1,7 @@
 package com.hms.modules.ipd;
 
+import com.hms.modules.ipd.policy.AdmissionStateTransitionPolicy;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

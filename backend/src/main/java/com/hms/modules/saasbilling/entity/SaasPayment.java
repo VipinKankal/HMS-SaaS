@@ -41,6 +41,12 @@ public class SaasPayment {
     @Column(name = "reference_number", nullable = true, columnDefinition = "VARCHAR(255)")
     private String referenceNumber;
 
+    @Column(name = "receipt_reference", length = 500) private String receiptReference;
+    @Column(name = "submitted_at", columnDefinition = "TIMESTAMPTZ") private Instant submittedAt;
+    @Column(name = "verified_at", columnDefinition = "TIMESTAMPTZ") private Instant verifiedAt;
+    @Column(name = "verified_by", columnDefinition = "UUID") private UUID verifiedBy;
+    @Column(name = "verification_notes", length = 2000) private String verificationNotes;
+
     @Column(name = "created_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
 
@@ -79,6 +85,16 @@ public class SaasPayment {
 
     public String getReferenceNumber() { return referenceNumber; }
     public void setReferenceNumber(String referenceNumber) { this.referenceNumber = referenceNumber; }
+    public String getReceiptReference() { return receiptReference; }
+    public void setReceiptReference(String value) { receiptReference = value; }
+    public Instant getSubmittedAt() { return submittedAt; }
+    public void setSubmittedAt(Instant value) { submittedAt = value; }
+    public Instant getVerifiedAt() { return verifiedAt; }
+    public void setVerifiedAt(Instant value) { verifiedAt = value; }
+    public UUID getVerifiedBy() { return verifiedBy; }
+    public void setVerifiedBy(UUID value) { verifiedBy = value; }
+    public String getVerificationNotes() { return verificationNotes; }
+    public void setVerificationNotes(String value) { verificationNotes = value; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

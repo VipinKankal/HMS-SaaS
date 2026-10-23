@@ -260,7 +260,8 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
                 user.getAccountStatus(),
                 roleCodes.getOrDefault(user.getId(), List.of()),
                 branchIds.getOrDefault(user.getId(), List.of()),
-                user.getCreatedAt());
+                user.getCreatedAt(),
+                user.getLastLoginAt());
     }
 
     private Map<UUID, List<String>> resolveRoleCodes(List<UUID> userIds) {

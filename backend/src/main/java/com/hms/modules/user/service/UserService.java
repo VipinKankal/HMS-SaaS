@@ -3,6 +3,8 @@ package com.hms.modules.user.service;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 import java.time.Instant;
 import java.util.Locale;
@@ -22,6 +24,9 @@ import com.hms.modules.user.repository.UserRepository;
  */
 @Service
 public class UserService {
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private static final int MAX_FAILED_ATTEMPTS = 5;
     private static final java.time.Duration LOCK_DURATION = java.time.Duration.ofMinutes(15);
@@ -184,6 +189,16 @@ public class UserService {
             credential.setUpdatedAt(now);
             credentialRepository.save(credential);
         });
+    }
+
+    /**
+     * Refreshes the authenticated user after the credential row lock is acquired.
+     * Concurrent login attempts can have loaded a stale lastLoginAt before waiting
+     * on that lock; refreshing makes first-login decisions use the committed value.
+     */
+    @Transactional
+    public void refreshLoginState(User user) {
+        entityManager.refresh(user);
     }
 
     @Transactional

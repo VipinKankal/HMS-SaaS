@@ -1,5 +1,7 @@
 package com.hms.modules.ipd;
 
+import com.hms.modules.ipd.policy.AdmissionStateTransitionPolicy;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatCode;

@@ -19,7 +19,7 @@ import com.hms.modules.laboratory.entity.LabOrder;
 import com.hms.modules.laboratory.entity.LabOrderItem;
 import com.hms.modules.laboratory.entity.LabResult;
 import com.hms.modules.laboratory.entity.LabResultValue;
-import com.hms.modules.laboratory.LabResultTransitionPolicy;
+import com.hms.modules.laboratory.policy.LabResultTransitionPolicy;
 import com.hms.modules.laboratory.mapper.LabResultMapper;
 import com.hms.modules.laboratory.repository.LabOrderItemRepository;
 import com.hms.modules.laboratory.repository.LabResultRepository;

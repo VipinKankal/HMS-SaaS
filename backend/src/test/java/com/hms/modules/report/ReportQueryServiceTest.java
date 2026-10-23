@@ -1,5 +1,7 @@
 package com.hms.modules.report;
 
+import com.hms.modules.report.provider.ReportRegistry;
+
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

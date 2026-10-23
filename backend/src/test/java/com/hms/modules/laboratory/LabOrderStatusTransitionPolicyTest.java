@@ -1,5 +1,7 @@
 package com.hms.modules.laboratory;
 
+import com.hms.modules.laboratory.policy.LabOrderStatusTransitionPolicy;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatCode;

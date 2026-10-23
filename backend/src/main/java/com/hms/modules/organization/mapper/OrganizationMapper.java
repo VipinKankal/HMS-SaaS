@@ -1,6 +1,6 @@
 package com.hms.modules.organization.mapper;
 
-import com.hms.modules.company.entity.Company;
+import com.hms.roles.superadmin.company.entity.Company;
 import com.hms.modules.organization.dto.request.OrganizationRequest;
 import com.hms.modules.organization.dto.response.OrganizationResponse;
 import com.hms.modules.organization.entity.Organization;

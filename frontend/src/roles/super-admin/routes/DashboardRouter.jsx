@@ -3,7 +3,7 @@ import Overview from '../dashboard/Overview';
 import Hospitals from '../hospitals/Hospitals';
 import CreateHospital from '../hospitals/CreateHospital';
 import Subscriptions from '../subscriptions/Subscriptions';
-import Alerts from '../alerts/Alerts';
+import NotificationInboxPage from '../../../shared/notifications/NotificationInboxPage';
 import LiveDataPage from '../live-data/LiveDataPage';
 import HospitalDetails from '../hospitals/HospitalDetails';
 import BranchManagementPage from '../branches/BranchManagementPage';
@@ -17,7 +17,7 @@ export default function DashboardRouter({ current, go }) {
     case 'subscriptions': return <Subscriptions go={go}/>;
     case 'branch-requests': return <BranchManagementPage/>;
     case 'storage': return <LiveDataPage kind="storage"/>;
-    case 'alerts': return <Alerts go={go}/>;
+    case 'alerts': return <NotificationInboxPage/>;
     case 'backups': return <LiveDataPage kind="backups"/>;
     case 'users': return <LiveDataPage kind="users"/>;
     case 'analytics': return <LiveDataPage kind="analytics"/>;

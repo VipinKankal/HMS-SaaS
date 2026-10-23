@@ -1,5 +1,7 @@
 package com.hms.modules.patientbilling;
 
+import com.hms.modules.patientbilling.policy.PatientBillStatusTransitionPolicy;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatCode;

@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Mail, Plus, X } from 'lucide-react';
 import {
   getOnboardingInvitation,
+  getOwnerDashboard,
   getOwnerSubscriptions,
+  getStaffDirectory,
   listBranches,
   listOnboardings,
   sendOnboardingInvitation,
@@ -73,8 +75,10 @@ function InviteDialog({ item, pending, error, onClose, onSend }) {
   );
 }
 
-function Card({ item, pending, onDetails, onInvite }) {
-  const canInvite = item.status === 'APPROVED' && !item.invitationLocked && !item.invitationId;
+function Card({ item, pending, hospitalAdmins = [], onDetails, onInvite }) {
+  const visitComplete = !item.visitRequired || item.visitStatus === 'COMPLETED';
+  const canInvite = ['APPROVED', 'ACTIVATED'].includes(item.status) && visitComplete
+    && !item.invitationLocked && !item.invitationId;
   const invitation = useQuery({
     queryKey: ['owner', 'invitation', item.id],
     queryFn: () => getOnboardingInvitation(item.id),
@@ -82,8 +86,10 @@ function Card({ item, pending, onDetails, onInvite }) {
     refetchInterval: (q) => (q.state.data?.invitationStatus === 'ACCEPTED' ? false : 15000),
   });
   const accepted = invitation.data?.invitationStatus === 'ACCEPTED';
-  const active = ['APPROVED', 'ACTIVATED', 'INVITED', 'ACCEPTED'].includes(item.status);
+  const adminLoggedIn = Boolean(item.adminLoggedIn) || hospitalAdmins.some((admin) =>
+    admin.lastLoginAt && (admin.branchIds?.includes?.(item.branchId) || admin.branchId === item.branchId));
   const subscription = item.subscription || {};
+  const subscriptionActive = subscription.status === 'ACTIVE';
   const days = subscription.currentPeriodEnd
     ? Math.max(0, Math.ceil((new Date(subscription.currentPeriodEnd) - Date.now()) / 86400000))
     : null;
@@ -91,6 +97,7 @@ function Card({ item, pending, onDetails, onInvite }) {
     ? subscription.billingCycle.replaceAll('_', ' ').toLowerCase()
     : '1 month';
   const location = [item.city, item.state].filter(Boolean).join(', ') || 'Location pending';
+  const standaloneBranch = String(item.id).startsWith('branch-');
   return (
     <article className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
@@ -98,12 +105,14 @@ function Card({ item, pending, onDetails, onInvite }) {
           <h2 className="truncate font-bold text-slate-900">{item.branchName}</h2>
           <p className="mt-1 truncate text-sm text-slate-500">{location}</p>
         </div>
-        <BranchStatusBadge item={item} />
+        <div className="flex flex-col items-end gap-1">
+          <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Branch status</span>
+          <BranchStatusBadge item={item} />
+        </div>
       </div>
       
-      {active ? (
+      {adminLoggedIn && subscriptionActive ? (
 <dl className="mt-5 grid grid-cols-2  gap-4 border-y border-slate-100 py-4 text-sm">
-          
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">Plan</dt>
             <dd className="mt-1 font-semibold text-slate-800">
@@ -130,10 +139,12 @@ function Card({ item, pending, onDetails, onInvite }) {
             <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
               Subscription
             </dt>
-            <dd className="mt-1 font-semibold text-emerald-700">Active</dd>
+            <dd className={`mt-1 font-semibold ${subscription.status === 'ACTIVE' ? 'text-emerald-700' : 'text-amber-700'}`}>
+              {subscription.status || 'No subscription'}
+            </dd>
           </div>
         </dl>
-      ) : (
+      ) : adminLoggedIn || standaloneBranch ? null : (
         <p className="mt-5 border-y border-slate-100 py-4 text-sm text-slate-600">
           Visit: {item.scheduledVisitDate || 'Awaiting Super Admin schedule'} ·{' '}
           {(item.visitStatus || 'NOT SCHEDULED').replaceAll('_', ' ')}
@@ -193,6 +204,14 @@ export default function OwnerBranchManagement() {
     queryKey: ['owner', 'subscriptions'],
     queryFn: getOwnerSubscriptions,
   });
+  const hospitalAdmins = useQuery({
+    queryKey: ['owner', 'branch-detail-admins'],
+    queryFn: () => getStaffDirectory({ page: 0, size: 100, roleCode: 'HOSPITAL_ADMIN' }),
+  });
+  const dashboard = useQuery({
+    queryKey: ['owner', 'dashboard'],
+    queryFn: getOwnerDashboard,
+  });
   const invite = useMutation({
     mutationFn: sendOnboardingInvitation,
     onSuccess: () => {
@@ -201,28 +220,64 @@ export default function OwnerBranchManagement() {
     },
   });
   const records = useMemo(() => {
-    const plans = new Map(
-      (subscriptions.data || []).filter((s) => s.branchId).map((s) => [s.branchId, s]),
-    );
-    const requests = (onboardings.data || [])
+    const subscriptionList = Array.isArray(subscriptions.data)
+      ? subscriptions.data
+      : subscriptions.data?.content || subscriptions.data?.items || subscriptions.data?.data?.content || [];
+    const allSubscriptions = subscriptionList.filter((s) => ['ACTIVE', 'PENDING', 'TRIAL'].includes(s.status));
+    const rank = (subscription) => subscription.status === 'ACTIVE' ? 0 : subscription.status === 'PENDING' ? 1 : 2;
+    const plans = new Map();
+    allSubscriptions.filter((s) => s.branchId).forEach((subscription) => {
+      const current = plans.get(subscription.branchId);
+      if (!current || rank(subscription) < rank(current)) plans.set(subscription.branchId, subscription);
+    });
+    const organizationSubscription = allSubscriptions.filter((s) => !s.branchId).sort((a, b) => rank(a) - rank(b))[0];
+    const subscriptionFor = (branchId) => plans.get(branchId)
+      || organizationSubscription
+      || null;
+    const onboardingList = Array.isArray(onboardings.data)
+      ? onboardings.data
+      : onboardings.data?.content || onboardings.data?.items || onboardings.data?.data?.content || [];
+    const branchList = Array.isArray(branches.data)
+      ? branches.data
+      : branches.data?.content || branches.data?.items || branches.data?.data?.content || [];
+    const requests = onboardingList
       .filter((x) => x.status !== 'CANCELLED')
-      .map((x) => ({ ...x, subscription: plans.get(x.branchId) }));
+      .map((x) => ({ ...x, subscription: subscriptionFor(x.branchId) }));
     const ids = new Set(requests.map((x) => x.branchId));
-    const standalone = (branches.data?.content || [])
+    const standalone = branchList
       .filter((b) => !ids.has(b.id))
       .map((b) => ({
         id: 'branch-' + b.id,
         branchId: b.id,
         branchName: b.name,
         status: b.status,
-        planName: plans.get(b.id)?.planName || 'No subscription',
+        planName: subscriptionFor(b.id)?.planName || 'No subscription',
         city: b.city,
         state: b.state,
         createdAt: b.createdAt,
-        subscription: plans.get(b.id),
+        subscription: subscriptionFor(b.id),
       }));
     return [...requests, ...standalone];
   }, [branches.data, onboardings.data, subscriptions.data]);
+  const adminList = Array.isArray(hospitalAdmins.data)
+    ? hospitalAdmins.data
+    : hospitalAdmins.data?.content || hospitalAdmins.data?.items || hospitalAdmins.data?.data?.content || [];
+  const dashboardBranchSummaries = dashboard.data?.branchSummaries || dashboard.data?.branches || [];
+  const adminLoggedInBranchIds = new Set([
+    ...adminList.flatMap((admin) => admin.lastLoginAt
+      ? [...(admin.branchIds || []), ...(admin.branchId ? [admin.branchId] : [])]
+      : []),
+    ...dashboardBranchSummaries.filter((branch) => branch.adminLoggedIn).map((branch) => branch.branchId),
+  ]);
+  const ownerRecords = records.map((item) => {
+    const adminLoggedIn = adminLoggedInBranchIds.has(item.branchId);
+    const subscriptionActive = item.subscription?.status === 'ACTIVE';
+    return {
+      ...item,
+      adminLoggedIn,
+      status: adminLoggedIn && subscriptionActive ? 'ACTIVE' : 'INACTIVE',
+    };
+  }).filter((item) => item.adminLoggedIn && item.subscription?.status === 'ACTIVE');
   const visible = records.filter(
     (x) =>
       (tab === 'ALL' || displayStatus(x) === tab) &&
@@ -232,7 +287,14 @@ export default function OwnerBranchManagement() {
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
-  const loading = branches.isLoading || onboardings.isLoading || subscriptions.isLoading;
+  const loading = branches.isLoading || onboardings.isLoading || subscriptions.isLoading || hospitalAdmins.isLoading || dashboard.isLoading;
+  const visibleAfterAdminLogin = ownerRecords.filter((item) => item.adminLoggedIn &&
+    (tab === 'ALL' || displayStatus(item) === tab) &&
+    [item.branchName, item.city, item.state, item.planName]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()));
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -248,24 +310,25 @@ export default function OwnerBranchManagement() {
           Add branch
         </button>
       </div>
-      <BranchSummaryCards items={records} />
+      <BranchSummaryCards items={ownerRecords} ownerOperational />
       <BranchTabs tab={tab} onChange={setTab} />
       <BranchFilters search={search} onSearch={setSearch} view={view} onView={setView} />
       {loading && <div className="h-56 animate-pulse rounded-2xl bg-slate-200" />}
       {!loading && (
         <div className={view === 'grid' ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
-          {visible.map((item) => (
+          {visibleAfterAdminLogin.map((item) => (
             <Card
               key={item.id}
               item={item}
               pending={invite.isPending}
+              hospitalAdmins={adminList}
               onDetails={setDetails}
               onInvite={setTarget}
             />
           ))}
         </div>
       )}
-      <BranchDetailsDrawer item={details} onClose={() => setDetails(null)} />
+      {details && adminLoggedInBranchIds.has(details.branchId) && <BranchDetailsDrawer item={details} onClose={() => setDetails(null)} ownerView={String(details?.id).startsWith('branch-')} hospitalAdmins={adminList} />}
       {open && <Wizard onClose={() => setOpen(false)} />}{' '}
       {target && (
         <InviteDialog

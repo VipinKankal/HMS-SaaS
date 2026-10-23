@@ -25,5 +25,7 @@ public record OwnerSubscriptionResponse(
         BigDecimal price,
         String currencyCode,
         boolean topUpEligible,
-        String topUpReason
+        String topUpReason,
+        Instant createdAt,
+        boolean adminInvitationAvailable
 ) { }

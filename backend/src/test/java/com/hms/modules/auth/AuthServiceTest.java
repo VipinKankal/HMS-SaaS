@@ -11,10 +11,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.time.Duration;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,6 +29,7 @@ import com.hms.modules.auth.service.AccessContextService;
 import com.hms.modules.auth.service.AuthService;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.security.JwtAccessTokenService;
+import com.hms.modules.subscription.service.SubscriptionActivationRequestService;
 import com.hms.modules.user.entity.RefreshToken;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.entity.UserCredential;
@@ -52,6 +56,7 @@ class AuthServiceTest {
     @Mock private SessionManagementService sessionManagementService;
     @Mock private MfaService mfaService;
     @Mock private RecoveryCodeService recoveryCodeService;
+    @Mock private SubscriptionActivationRequestService subscriptionActivationRequestService;
 
     private AuthService service;
 
@@ -59,7 +64,53 @@ class AuthServiceTest {
     void setUp() {
         service = new AuthService(userRepository, userService, refreshTokenService, loginAuditService,
                 accessContextService, jwtAccessTokenService, passwordEncoder, passwordResetService,
-                sessionManagementService, mfaService, recoveryCodeService);
+                sessionManagementService, mfaService, recoveryCodeService, subscriptionActivationRequestService);
+    }
+
+    @Test
+    void onlyFirstSuccessfulHospitalAdminLoginStartsProvisionedActivation() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        user.setEmail("admin@example.test");
+        user.setStatus("ACTIVE");
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setPasswordHash("hash");
+        Set<String> roles = Set.of("HOSPITAL_ADMIN");
+        AccessContextService.UserAccessContext context = new AccessContextService.UserAccessContext(
+                user, null, null, null, roles, Set.of(), List.of(), Set.of());
+
+        when(userRepository.findTop2ByEmailIgnoreCase("admin@example.test")).thenReturn(List.of(user));
+        when(userService.credentialForUpdate(userId)).thenReturn(credential);
+        when(passwordEncoder.matches("pw", "hash")).thenReturn(true);
+        when(accessContextService.resolve(user)).thenReturn(context);
+        when(mfaService.isPrivilegedRole(roles)).thenReturn(false);
+        when(mfaService.requiredFor(userId)).thenReturn(false);
+        when(refreshTokenService.issue(userId)).thenReturn(
+                new RefreshTokenService.IssuedRefreshToken("refresh", Instant.now()));
+        when(userService.credentialFor(userId)).thenReturn(credential);
+        when(jwtAccessTokenService.createAccessToken(any())).thenReturn("access");
+        when(jwtAccessTokenService.accessTokenLifetime()).thenReturn(Duration.ofMinutes(15));
+
+        service.login(new LoginRequest("admin@example.test", "pw", null, null));
+
+        var firstLoginOrder = inOrder(userService, subscriptionActivationRequestService);
+        firstLoginOrder.verify(userService).refreshLoginState(user);
+        firstLoginOrder.verify(userService).registerSuccessfulLogin(user);
+        firstLoginOrder.verify(subscriptionActivationRequestService)
+                .activateProvisionedSubscriptionsForFirstAdminLogin(userId, organizationId);
+        verify(subscriptionActivationRequestService)
+                .requestForHospitalAdminLogin(userId, organizationId);
+
+        user.setLastLoginAt(Instant.now());
+        service.login(new LoginRequest("admin@example.test", "pw", null, null));
+
+        verify(subscriptionActivationRequestService).activateProvisionedSubscriptionsForFirstAdminLogin(userId, organizationId);
+        verify(subscriptionActivationRequestService, org.mockito.Mockito.times(2))
+                .requestForHospitalAdminLogin(userId, organizationId);
     }
 
     @Test

@@ -2,8 +2,9 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { LogOut, ShieldCheck, Stethoscope } from 'lucide-react';
 import { clearSession } from '../../../auth/session';
 import { useSession } from '../../../shared/hooks/useSession';
+import NotificationBell from '../../../shared/notifications/NotificationBell';
 
-export default function StaffHome() {
+export default function StaffHome({ children }) {
   const navigate = useNavigate();
   const { accessToken, user, roles } = useSession();
 
@@ -50,8 +51,9 @@ export default function StaffHome() {
             <LogOut size={16} />
             Sign out
           </button>
+          <NotificationBell inboxPath="/staff/notifications" />
         </header>
-        <div className="px-6 py-12 sm:px-10">
+        {children ? children : <div className="px-6 py-12 sm:px-10">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
             <ShieldCheck size={25} />
           </span>
@@ -90,7 +92,7 @@ export default function StaffHome() {
               {roles.map((role) => role.replaceAll('_', ' ')).join(', ')}
             </p>
           </div>
-        </div>
+        </div>}
       </section>
     </main>
   );

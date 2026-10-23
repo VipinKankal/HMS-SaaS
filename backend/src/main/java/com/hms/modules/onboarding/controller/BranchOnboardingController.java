@@ -18,6 +18,9 @@ import java.util.UUID;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.onboarding.dto.request.BranchOnboardingCreateRequest;
+import com.hms.modules.onboarding.dto.request.BranchClientInterestRequest;
+import com.hms.modules.onboarding.dto.request.BranchPaymentSubmissionRequest;
+import com.hms.modules.onboarding.dto.request.BranchPaymentVerificationRequest;
 import com.hms.modules.onboarding.dto.request.BranchVisitCompletionRequest;
 import com.hms.modules.onboarding.dto.request.BranchVisitScheduleRequest;
 import com.hms.modules.onboarding.dto.request.BranchRequestRejectRequest;
@@ -25,6 +28,7 @@ import com.hms.modules.onboarding.dto.request.BranchOnboardingInvitationRequest;
 import com.hms.modules.onboarding.dto.response.BranchOnboardingInvitationStatusResponse;
 import com.hms.modules.onboarding.dto.response.BranchOnboardingPaymentResponse;
 import com.hms.modules.onboarding.dto.response.BranchOnboardingResponse;
+import com.hms.modules.onboarding.dto.response.PlanRecommendationOption;
 import com.hms.modules.onboarding.service.BranchOnboardingService;
 
 /**
@@ -87,13 +91,21 @@ public class BranchOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(service.getForManagement(id), "Branch management record retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Branch Onboarding Recommendation Plans", description = "Lists active plans for the hospital company for Super Admin plan recommendations.")
+    @GetMapping("/management/{id}/recommended-plans")
+    public ResponseEntity<ApiResponse<List<PlanRecommendationOption>>> recommendedPlans(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.getRecommendationPlans(id), "Recommendation plans loaded", requestId));
+    }
+
     @io.swagger.v3.oas.annotations.Operation(summary = "schedule Visit Branch Onboarding", description = "schedule Visit Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/schedule-visit")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> scheduleVisit(
             @PathVariable UUID id, @Valid @RequestBody BranchVisitScheduleRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(service.scheduleVisit(id, request.visitDate(), request.notes()),
+        return ResponseEntity.ok(ApiResponse.success(service.scheduleVisit(id, request.visitDate(), request.notes(), request.assignedVerificationPerson()),
                 "Branch setup visit scheduled", requestId));
     }
 
@@ -103,8 +115,47 @@ public class BranchOnboardingController {
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> completeVisit(
             @PathVariable UUID id, @Valid @RequestBody BranchVisitCompletionRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(service.completeVisit(id, request.notes()),
+        return ResponseEntity.ok(ApiResponse.success(service.completeVisit(id, request),
                 "Branch setup visit completed", requestId));
+    }
+
+    @io.swagger.v3.oas.annotations.Operation(summary = "confirm Branch Plan Recommendation", description = "Allows the Hospital Owner to accept or decline a Super Admin plan recommendation.")
+    @PostMapping("/{id}/plan-recommendation/confirm")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> confirmPlanRecommendation(
+            @PathVariable UUID id, @RequestParam boolean accepted,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.confirmRecommendedPlan(id, accepted),
+                accepted ? "Recommended plan accepted" : "Recommended plan declined", requestId));
+    }
+
+    @io.swagger.v3.oas.annotations.Operation(summary = "submit Branch Onboarding Payment", description = "Submits the payment transaction reference and receipt for manual Super Admin verification.")
+    @PostMapping("/{id}/submit-payment")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> submitPayment(@PathVariable UUID id,
+            @Valid @RequestBody BranchPaymentSubmissionRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.submitPayment(id, request), "Payment proof submitted", requestId));
+    }
+
+    @io.swagger.v3.oas.annotations.Operation(
+            summary = "Verify branch onboarding payment",
+            description = "Records the SUPER_ADMIN's manual verification decision for a submitted branch payment.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Payment verification saved")
+    @PostMapping("/management/{id}/verify-payment")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> verifyPayment(@PathVariable UUID id,
+            @Valid @RequestBody BranchPaymentVerificationRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.verifyPayment(id, request), "Payment verification saved", requestId));
+    }
+
+    @io.swagger.v3.oas.annotations.Operation(
+            summary = "Update branch client interest",
+            description = "Records whether the client wants to continue onboarding and preserves the supplied reason when the client declines.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Client interest saved")
+    @PostMapping("/management/{id}/client-interest")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> clientInterest(@PathVariable UUID id,
+            @Valid @RequestBody BranchClientInterestRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.updateClientInterest(id, request), "Client interest saved", requestId));
     }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "activate Branch Onboarding", description = "activate Branch Onboarding. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")

@@ -5,6 +5,9 @@ target/
 *.log
 .env
 
+# Ephemeral PostgreSQL clusters created by backend test scripts.
+.test-data/
+
 # External JWT signing keys
 *.pem
 *.key

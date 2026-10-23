@@ -31,6 +31,11 @@ export const invitationService = {
     return unwrapApiResponse(response);
   },
 
+  async validateOwner(token) {
+    const response = await apiClient.get('/invitations/validate', { params: { token } });
+    return unwrapApiResponse(response);
+  },
+
   async accept(payload) {
     const response = await apiClient.post('/invitations/accept', payload);
     return unwrapApiResponse(response);
@@ -38,6 +43,11 @@ export const invitationService = {
 
   async acceptStaff(payload) {
     const response = await apiClient.post('/staff/invitations/accept', payload);
+    return unwrapApiResponse(response);
+  },
+
+  async acceptOwner(payload) {
+    const response = await apiClient.post('/invitations/accept', payload);
     return unwrapApiResponse(response);
   },
 };

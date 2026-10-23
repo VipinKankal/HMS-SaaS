@@ -25,7 +25,7 @@ import com.hms.modules.laboratory.dto.response.LabOrderResponse;
 import com.hms.modules.laboratory.entity.LabOrder;
 import com.hms.modules.laboratory.entity.LabOrderItem;
 import com.hms.modules.laboratory.entity.LabTestMaster;
-import com.hms.modules.laboratory.LabOrderStatusTransitionPolicy;
+import com.hms.modules.laboratory.policy.LabOrderStatusTransitionPolicy;
 import com.hms.modules.laboratory.mapper.LabOrderMapper;
 import com.hms.modules.laboratory.repository.LabOrderItemRepository;
 import com.hms.modules.laboratory.repository.LabOrderRepository;

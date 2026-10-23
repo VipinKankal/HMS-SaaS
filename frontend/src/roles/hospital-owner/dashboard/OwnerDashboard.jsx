@@ -1,173 +1,157 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
-  AlertOctagon,
+  ArrowRight,
   Building2,
   CalendarCheck,
+  CheckCircle2,
   CreditCard,
-  Info,
   TrendingUp,
   Users,
 } from 'lucide-react';
 import { useSession } from '../../../shared/hooks/useSession';
-import { getOwnerAlerts, getOwnerDashboard } from '../../../api/owner.api';
+import { getOwnerAlerts, getOwnerDashboard, getOwnerSubscriptions } from '../../../api/owner.api';
 
-function StatCard({ icon: Icon, label, value, hint }) {
+const number = (value) => Number(value || 0).toLocaleString();
+const money = (value, currency = 'INR') => value == null
+  ? '—'
+  : new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(Number(value));
+
+function Metric({ icon: Icon, label, value, detail, tone = 'blue' }) {
+  const tones = {
+    blue: 'bg-blue-50 text-blue-700',
+    green: 'bg-emerald-50 text-emerald-700',
+    amber: 'bg-amber-50 text-amber-700',
+    violet: 'bg-violet-50 text-violet-700',
+  };
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-        <Icon size={14} />
-        {label}
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-slate-500">{label}</p>
+        <span className={`rounded-xl p-2.5 ${tones[tone]}`}><Icon size={18} /></span>
       </div>
-      <p className="mt-2 text-2xl font-bold text-slate-900">{value ?? '—'}</p>
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
-    </div>
+      <p className="mt-3 text-3xl font-bold tracking-tight text-slate-950">{value}</p>
+      {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
+    </section>
   );
 }
 
-function AlertItem({ alert }) {
-  const high = (alert.severity || '').toUpperCase() === 'HIGH';
-  return (
-    <div className={`flex items-start gap-3 rounded-lg border p-3 ${high ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'}`}>
-      {high
-        ? <AlertOctagon size={17} className="mt-0.5 shrink-0 text-red-600" />
-        : <AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-600" />}
-      <div className="min-w-0">
-        <p className={`text-sm font-medium ${high ? 'text-red-900' : 'text-amber-900'}`}>{alert.title || alert.type}</p>
-        {alert.message && <p className={`mt-0.5 text-xs ${high ? 'text-red-700' : 'text-amber-700'}`}>{alert.message}</p>}
-      </div>
-    </div>
-  );
+function SubscriptionBadge({ status }) {
+  const pending = status === 'PENDING';
+  const live = status === 'ACTIVE' || status === 'TRIAL';
+  const style = pending ? 'bg-amber-50 text-amber-800' : live ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600';
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${style}`}>{status || 'NONE'}</span>;
 }
 
 export default function OwnerDashboard() {
   const { organization } = useSession();
-  const hospitalName = organization?.name || 'Your hospital';
-
   const dashboard = useQuery({ queryKey: ['owner', 'dashboard'], queryFn: getOwnerDashboard });
   const alerts = useQuery({ queryKey: ['owner', 'alerts'], queryFn: getOwnerAlerts });
-
+  const subscriptions = useQuery({ queryKey: ['owner', 'subscriptions'], queryFn: getOwnerSubscriptions });
   const data = dashboard.data;
   const alertItems = alerts.data?.alerts || [];
-  const usageTrend = data?.usageTrend || [];
   const branchSummaries = data?.branchSummaries || [];
-  const maxTrend = Math.max(...usageTrend.map((d) => Number(d.count ?? d.visits ?? 0)), 1);
+  const subscriptionItems = Array.isArray(subscriptions.data)
+    ? subscriptions.data
+    : subscriptions.data?.content || subscriptions.data?.items || subscriptions.data?.data?.content || [];
+  const currentSubscriptions = subscriptionItems.filter((subscription) =>
+    ['ACTIVE', 'PENDING', 'TRIAL'].includes(subscription.status));
+  const branchRows = branchSummaries.map((branch) => {
+    const branchSubscription = currentSubscriptions.find((subscription) =>
+      subscription.branchId === branch.branchId)
+      || currentSubscriptions.find((subscription) => !subscription.branchId);
+    return {
+      ...branch,
+      subscriptionStatus: branchSubscription?.status || branch.subscriptionStatus,
+    };
+  });
+  const visits = data?.totalVisitsConsumed ?? 0;
+  const allowance = data?.totalVisitsAllowance ?? 0;
+  const activeSubscriptions = data?.activeSubscriptions ?? 0;
+  const pendingSubscriptions = data?.pendingSubscriptions ?? 0;
+  const hasPending = pendingSubscriptions > 0 || branchRows.some((branch) => branch.subscriptionStatus === 'PENDING');
 
   return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto max-w-[1500px] space-y-6 pb-8">
+      <header className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-600 px-6 py-6 text-white shadow-sm sm:px-8">
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-blue-600" aria-hidden="true" />
-            Overview
-          </span>
-          <h1 className="mt-3 text-2xl font-bold text-slate-900 sm:text-3xl">
-            Welcome to Hospital Owner Dashboard
-          </h1>
-          <p className="mt-2 text-slate-600">{hospitalName} · Your hospital management overview</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-100">Owner overview</p>
+          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Welcome, {organization?.name || 'Hospital Owner'}</h1>
+          <p className="mt-2 max-w-2xl text-sm text-blue-100">Your hospital status, subscription and key activity at a glance.</p>
         </div>
-        {dashboard.isFetching && <p className="text-xs text-slate-400">Refreshing…</p>}
+        <div className="flex items-center gap-2 text-xs text-blue-100">
+          <span className={`h-2 w-2 rounded-full ${dashboard.isError ? 'bg-red-300' : 'bg-emerald-300'}`} />
+          {dashboard.isFetching ? 'Refreshing data…' : dashboard.isError ? 'Data unavailable' : 'Live account overview'}
+        </div>
+      </header>
+
+      {dashboard.isError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Unable to load dashboard data. Please try again.</div>}
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric icon={Building2} label="Branches active" value={`${data?.activeBranches ?? 0} / ${data?.totalBranches ?? 0}`} detail="Admin has logged in / total" tone="blue" />
+        <Metric icon={CreditCard} label="Active subscriptions" value={number(activeSubscriptions)} detail={hasPending ? `${pendingSubscriptions || branchSummaries.filter((b) => b.subscriptionStatus === 'PENDING').length} pending activation` : 'Current plans'} tone={hasPending ? 'amber' : 'green'} />
+        <Metric icon={CalendarCheck} label="Visits used" value={number(visits)} detail={allowance ? `of ${number(allowance)} included` : 'No active allowance'} tone="violet" />
+        <Metric icon={TrendingUp} label="Revenue · 30 days" value={money(data?.totalRevenue, data?.currencyCode || 'INR')} detail="Paid invoices" tone="green" />
       </div>
 
-      {dashboard.isError && (
-        <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          Unable to load dashboard data. Please try again.
-        </div>
-      )}
-
-      <dl className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard icon={Building2} label="Branches" value={data ? `${data.activeBranches ?? 0} / ${data.totalBranches ?? 0}` : '—'} hint="Active of total" />
-        <StatCard icon={CreditCard} label="Active subscriptions" value={data?.activeSubscriptions ?? '—'} hint={data?.pendingSubscriptions ? `${data.pendingSubscriptions} pending` : undefined} />
-        <StatCard icon={CalendarCheck} label="Visits (30 days)" value={data?.visitsConsumed ?? '—'} hint={data?.visitsAllowance != null ? `Allowance ${data.visitsAllowance}` : undefined} />
-        <StatCard icon={TrendingUp} label="Revenue (30 days)" value={data?.revenue != null ? `${data.revenueCurrency || ''} ${data.revenue}`.trim() : '—'} hint="Paid invoices" />
-      </dl>
-
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-900">Visits trend (last 4 weeks)</h2>
-          {usageTrend.length === 0 ? (
-            <p className="mt-4 text-sm text-slate-500">No usage recorded yet.</p>
-          ) : (
-            <div className="mt-4 flex h-36 items-end gap-3">
-              {usageTrend.map((point, index) => {
-                const count = Number(point.count ?? point.visits ?? 0);
-                const label = point.week || point.label || `W${index + 1}`;
-                return (
-                  <div key={index} className="flex flex-1 flex-col items-center gap-1">
-                    <span className="text-xs font-medium text-slate-600">{count}</span>
-                    <div
-                      className="w-full rounded-t bg-blue-500"
-                      style={{ height: `${Math.max(6, Math.round((count / maxTrend) * 100))}%` }}
-                    />
-                    <span className="text-[10px] text-slate-400">{label}</span>
-                  </div>
-                );
-              })}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.9fr)]">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+            <div>
+              <h2 className="font-semibold text-slate-900">Branch readiness</h2>
+              <p className="mt-1 text-xs text-slate-500">Branch counts as active after its Hospital Admin logs in.</p>
             </div>
-          )}
+            <Link to="/hospital-owner/branches" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:text-blue-900">View branches <ArrowRight size={15} /></Link>
+          </div>
+          {dashboard.isLoading ? <p className="p-6 text-sm text-slate-500">Loading branch status…</p> : branchRows.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                  <tr><th className="px-5 py-3 font-semibold">Branch</th><th className="px-4 py-3 font-semibold">Admin access</th><th className="px-4 py-3 font-semibold">Subscription</th><th className="px-4 py-3 font-semibold">Visits</th><th className="px-5 py-3 text-right font-semibold">Usage</th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {branchRows.map((branch) => {
+                    const loggedIn = branch.status === 'ADMIN_LOGGED_IN' || branch.adminLoggedIn === true;
+                    return <tr key={branch.branchId || branch.branchName}>
+                      <td className="px-5 py-3.5 font-semibold text-slate-900">{branch.branchName || 'Branch'}</td>
+                      <td className="px-4 py-3.5"><span className={`inline-flex items-center gap-1.5 text-xs font-medium ${loggedIn ? 'text-emerald-700' : 'text-slate-500'}`}>{loggedIn ? <CheckCircle2 size={14} /> : <Users size={14} />}{loggedIn ? 'Logged in' : 'Waiting for admin login'}</span></td>
+                      <td className="px-4 py-3.5"><SubscriptionBadge status={branch.subscriptionStatus} /></td>
+                      <td className="px-4 py-3.5 text-slate-600">{number(branch.visitsConsumed)}{branch.visitsAllowance ? ` / ${number(branch.visitsAllowance)}` : ''}</td>
+                      <td className="px-5 py-3.5 text-right font-medium text-slate-700">{branch.usagePercent ?? 0}%</td>
+                    </tr>;
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : <div className="p-6 text-sm text-slate-500">No branches are registered yet.</div>}
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-900">Alerts</h2>
-          <div className="mt-4 space-y-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div><h2 className="font-semibold text-slate-900">Needs attention</h2><p className="mt-1 text-xs text-slate-500">Important subscription and operations updates.</p></div>
+            <Link to="/hospital-owner/alerts" className="text-xs font-semibold text-blue-700 hover:text-blue-900">All notifications</Link>
+          </div>
+          <div className="mt-4 space-y-3">
             {alerts.isLoading && <p className="text-sm text-slate-500">Loading alerts…</p>}
-            {alerts.isError && <p className="text-sm text-red-600">Unable to load alerts.</p>}
-            {!alerts.isLoading && !alerts.isError && alertItems.length === 0 && (
-              <p className="text-sm text-slate-500">No alerts. Everything looks healthy.</p>
-            )}
-            {alertItems.slice(0, 6).map((alert, index) => (
-              <AlertItem key={alert.id || index} alert={alert} />
-            ))}
+            {alerts.isError && <p className="text-sm text-red-700">Unable to load alerts.</p>}
+            {!alerts.isLoading && !alerts.isError && !alertItems.length && <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 size={18} /><span>Nothing needs attention right now.</span></div>}
+            {alertItems.slice(0, 4).map((alert, index) => <div key={alert.id || `${alert.type}-${index}`} className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5"><AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-700" /><div><p className="text-sm font-semibold text-amber-950">{alert.title || alert.type}</p><p className="mt-1 text-xs leading-5 text-amber-800">{alert.message}</p></div></div>)}
+          </div>
+          <div className="mt-5 border-t border-slate-100 pt-4">
+            <Link to="/hospital-owner/subscriptions" className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900">Review subscriptions <ArrowRight size={15} /></Link>
           </div>
         </section>
       </div>
 
-      {branchSummaries.length > 0 && (
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-900">Branches</h2>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                  <th className="py-2 pr-4">Branch</th>
-                  <th className="py-2 pr-4">Plan</th>
-                  <th className="py-2 pr-4">Subscription</th>
-                  <th className="py-2 pr-4">Usage</th>
-                  <th className="py-2">Revenue</th>
-                </tr>
-              </thead>
-              <tbody>
-                {branchSummaries.map((branch) => (
-                  <tr key={branch.branchId || branch.name} className="border-b border-slate-100 text-slate-700">
-                    <td className="py-2.5 pr-4 font-medium text-slate-900">{branch.branchName || branch.name}</td>
-                    <td className="py-2.5 pr-4">{branch.planName || '—'}</td>
-                    <td className="py-2.5 pr-4">
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                        {branch.subscriptionStatus || '—'}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-4">{branch.usagePercent != null ? `${branch.usagePercent}%` : '—'}</td>
-                    <td className="py-2.5">{branch.revenue != null ? branch.revenue : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      {data?.activeAdmins != null && (
-        <p className="mt-6 flex items-center gap-2 text-xs text-slate-500">
-          <Users size={13} />
-          {data.activeAdmins} active administrator{data.activeAdmins === 1 ? '' : 's'} · Full organization scope
-        </p>
-      )}
-      {!dashboard.isLoading && !dashboard.isError && (
-        <p className="mt-2 flex items-center gap-2 text-xs text-slate-400">
-          <Info size={12} />
-          Detailed branch operations, staff management and subscription controls are available in the sidebar.
-        </p>
-      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Link to="/hospital-owner/hospital-admins" className="group flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-200 hover:shadow-md">
+          <div className="flex items-center gap-3"><span className="rounded-xl bg-blue-50 p-3 text-blue-700"><Users size={19} /></span><div><p className="font-semibold text-slate-900">Hospital Admins</p><p className="mt-1 text-xs text-slate-500">{number(data?.activeAdmins)} active across your organization</p></div></div><ArrowRight size={17} className="text-slate-400 group-hover:text-blue-700" />
+        </Link>
+        <Link to="/hospital-owner/reports" className="group flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-200 hover:shadow-md">
+          <div className="flex items-center gap-3"><span className="rounded-xl bg-violet-50 p-3 text-violet-700"><TrendingUp size={19} /></span><div><p className="font-semibold text-slate-900">Reports & analytics</p><p className="mt-1 text-xs text-slate-500">Review usage, revenue and branch activity</p></div></div><ArrowRight size={17} className="text-slate-400 group-hover:text-blue-700" />
+        </Link>
+      </div>
     </div>
   );
 }

@@ -14,16 +14,33 @@ const emptyForm = () => ({
 export default function AcceptInvitation() {
   const [params] = useSearchParams();
   const token = params.get('token') || '';
+  const requestedType = params.get('type');
   const navigate = useNavigate();
   const { showToast } = useToast();
 
   const [form, setForm] = useState(emptyForm());
+  const [ownerDetails, setOwnerDetails] = useState({ firstName: '', lastName: '', phone: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const validation = useQuery({
-    queryKey: ['invitation', 'validate', token],
-    queryFn: () => invitationService.validateStaff(token),
+    queryKey: ['invitation', 'validate', token, requestedType],
+    queryFn: async () => {
+      const flows = requestedType === 'owner' ? ['OWNER', 'STAFF'] : ['STAFF', 'OWNER'];
+      let lastError;
+      for (const flow of flows) {
+        try {
+          const data = flow === 'OWNER'
+            ? await invitationService.validateOwner(token)
+            : await invitationService.validateStaff(token);
+          return { ...data, invitationType: flow };
+        } catch (flowError) {
+          lastError = flowError;
+          if (flowError.code !== 'INVITATION_NOT_FOUND' && flowError.status !== 404) throw flowError;
+        }
+      }
+      throw lastError;
+    },
     enabled: Boolean(token),
     retry: false,
   });
@@ -93,10 +110,15 @@ export default function AcceptInvitation() {
 
     setBusy(true);
     try {
-      await invitationService.acceptStaff({
-        token,
-        password: form.password,
-      });
+      if (invitation.invitationType === 'OWNER') {
+        await invitationService.acceptOwner({
+          token, email: invitation.email, firstName: ownerDetails.firstName,
+          lastName: ownerDetails.lastName, phone: ownerDetails.phone || null,
+          password: form.password,
+        });
+      } else {
+        await invitationService.acceptStaff({ token, password: form.password });
+      }
       showToast({
         title: 'Account created',
         description: 'You can now sign in with your new password.',
@@ -133,6 +155,16 @@ export default function AcceptInvitation() {
       </dl>
 
       <form onSubmit={submit} className="space-y-4">
+        {invitation.invitationType === 'OWNER' && (
+          <>
+            <Input label="First name" required value={ownerDetails.firstName}
+              onChange={(e) => setOwnerDetails((current) => ({ ...current, firstName: e.target.value }))} />
+            <Input label="Last name" required value={ownerDetails.lastName}
+              onChange={(e) => setOwnerDetails((current) => ({ ...current, lastName: e.target.value }))} />
+            <Input label="Phone (optional)" value={ownerDetails.phone}
+              onChange={(e) => setOwnerDetails((current) => ({ ...current, phone: e.target.value }))} />
+          </>
+        )}
         <Input
           type="password"
           label="Password"

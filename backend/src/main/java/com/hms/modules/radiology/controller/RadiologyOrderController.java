@@ -20,7 +20,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.radiology.dto.request.RadiologyOrderRequest;
 import com.hms.modules.radiology.dto.response.RadiologyOrderResponse;
 import com.hms.modules.radiology.dto.response.RadiologyStudyResponse;
-import com.hms.modules.radiology.RadiologyScheduleRequest;
+import com.hms.modules.radiology.dto.request.RadiologyScheduleRequest;
 import com.hms.modules.radiology.service.RadiologyOrderService;
 import com.hms.modules.radiology.service.RadiologyStudyService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Radiology")

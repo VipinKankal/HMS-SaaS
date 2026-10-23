@@ -64,6 +64,9 @@ public class HospitalOwnerInvitation {
     @Column(name = "revoked_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant revokedAt;
 
+    @Column(name = "resend_count", nullable = false)
+    private Integer resendCount = 0;
+
     @PrePersist
     protected void assignId() {
         if (id == null) {
@@ -111,4 +114,6 @@ public class HospitalOwnerInvitation {
 
     public Instant getRevokedAt() { return revokedAt; }
     public void setRevokedAt(Instant revokedAt) { this.revokedAt = revokedAt; }
+    public Integer getResendCount() { return resendCount; }
+    public void setResendCount(Integer resendCount) { this.resendCount = resendCount; }
 }

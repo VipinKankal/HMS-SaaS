@@ -2,7 +2,7 @@ package com.hms.modules.receptionist.controller;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.modules.patient.PatientResponse;
+import com.hms.modules.patient.dto.response.PatientResponse;
 import com.hms.modules.receptionist.service.ReceptionistPatientLookupService;
 import com.hms.modules.receptionist.dto.request.AadhaarLookupRequest;
 import org.springframework.http.ResponseEntity;

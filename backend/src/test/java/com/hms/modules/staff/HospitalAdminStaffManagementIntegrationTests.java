@@ -88,6 +88,9 @@ class HospitalAdminStaffManagementIntegrationTests {
         // The invitation was delivered through the notification pipeline (single-use token).
         String rawToken = staffInviteToken(email);
         assertThat(jdbc.queryForObject(
+                "SELECT body FROM notifications WHERE event_type = 'STAFF_INVITATION' AND recipient = ?"
+                        + " ORDER BY created_at DESC LIMIT 1", String.class, email)).contains("type=staff");
+        assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM staff_invitations WHERE user_id = ? AND status = 'SENT'", Integer.class,
                 staffId)).isEqualTo(1);
         assertThat(jdbc.queryForObject(
@@ -112,6 +115,12 @@ class HospitalAdminStaffManagementIntegrationTests {
         assertThat(accepted.path("accountStatus").asText()).isEqualTo("ACTIVE");
         assertThat(jdbc.queryForObject("SELECT account_status FROM users WHERE id = ?", String.class, staffId))
                 .isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notifications n
+                WHERE n.event_type = 'STAFF_INVITATION_ACCEPTED'
+                  AND n.branch_id = ?
+                  AND n.user_id = (SELECT created_by FROM staff_invitations WHERE id = ?)
+                """, Integer.class, env.branchA(), UUID.fromString(invitationId))).isEqualTo(1);
 
         // Single use: the second acceptance of the same token fails.
         postJsonError("/api/v1/staff/invitations/accept", null,
@@ -264,14 +273,18 @@ class HospitalAdminStaffManagementIntegrationTests {
         patchJsonError("/api/v1/staff/" + staffId + "/access/status", doctorToken,
                 body("status", "SUSPENDED"), 403, "ACCESS_DENIED");
 
-        // An administrator can never manage an account holding a privileged role.
-        String otherAdminToken = provisionAdministrator(owned, owned.branchA());
-        UUID otherAdminId = UUID.fromString(okData(getJson("/api/v1/me", otherAdminToken)).path("id").asText());
-        patchJsonError("/api/v1/staff/" + otherAdminId + "/access/status", rig.adminToken(),
+        // An administrator cannot manage the privileged Hospital Owner account.
+        patchJsonError("/api/v1/staff/" + rig.ownerUserId() + "/access/status", rig.adminToken(),
                 body("status", "SUSPENDED", "reason", "security boundary test"), 403, "TARGET_PRIVILEGED_ROLE_FORBIDDEN");
-        patchJsonError("/api/v1/staff/" + otherAdminId + "/access/status", rig.adminToken(),
+        patchJsonError("/api/v1/staff/" + rig.ownerUserId() + "/access/status", rig.adminToken(),
                 body("status", "SUSPENDED"), 403, "TARGET_PRIVILEGED_ROLE_FORBIDDEN");
-        assertThat(otherAdminToken).isNotBlank();
+
+        // A branch may have only one pending or active Hospital Admin invitation.
+        String duplicateAdminEmail = "admin-duplicate-" + UUID.randomUUID() + "@example.test";
+        postJson("/api/v1/invitations", owned.ownerToken(),
+                body("organizationId", owned.organization(), "email", duplicateAdminEmail,
+                        "roleCode", "HOSPITAL_ADMIN", "branchId", owned.branchA()))
+                .andExpect(status().isConflict());
 
         // Self-management is forbidden (owner passes the privileged-target guard but not self).
         patchJsonError("/api/v1/staff/" + rig.ownerUserId() + "/access/status", rig.ownerToken(),

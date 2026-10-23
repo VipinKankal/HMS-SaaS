@@ -8,11 +8,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.hms.common.exception.BusinessRuleException;
-import com.hms.modules.subscription.entity.Feature;
+import com.hms.roles.superadmin.features.entity.Feature;
 import com.hms.modules.subscription.entity.Subscription;
-import com.hms.modules.subscription.repository.FeatureRepository;
-import com.hms.modules.subscription.repository.PlanFeatureRepository;
-import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.roles.superadmin.features.repository.FeatureRepository;
+import com.hms.roles.superadmin.plans.repository.PlanFeatureRepository;
+import com.hms.roles.superadmin.plans.repository.PlanRepository;
 import com.hms.modules.subscription.repository.SubscriptionRepository;
 import com.hms.modules.subscription.security.SubscriptionAccessPolicy;
 /**

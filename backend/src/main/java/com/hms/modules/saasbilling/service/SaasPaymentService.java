@@ -31,7 +31,7 @@ import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
 import com.hms.modules.saasbilling.repository.SaasPaymentRepository;
 import com.hms.modules.saasbilling.repository.SaasPaymentTransactionRepository;
 import com.hms.modules.saasbilling.repository.SaasReceiptRepository;
-import com.hms.modules.saasbilling.SaasInvoiceStatusTransitionPolicy;
+import com.hms.modules.saasbilling.policy.SaasInvoiceStatusTransitionPolicy;
 /**
  * SaaS payment capture against an issued invoice. Only SUPER_ADMIN and COMPANY_ADMIN may pay; the
  * payment amount is validated against the locked invoice outstanding balance.
@@ -63,6 +63,7 @@ public class SaasPaymentService {
     private final AuditService auditService;
     private final SaasPaymentTransactionRepository transactionRepository;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final com.hms.modules.onboarding.repository.BranchOnboardingRepository onboardingRepository;
 
     public SaasPaymentService(SaasPaymentRepository repository,
                               SaasInvoiceRepository invoiceRepository,
@@ -72,7 +73,8 @@ public class SaasPaymentService {
                               AuthorizationService authorizationService,
                               AuditService auditService,
                               SaasPaymentTransactionRepository transactionRepository,
-                              org.springframework.context.ApplicationEventPublisher eventPublisher) {
+                              org.springframework.context.ApplicationEventPublisher eventPublisher,
+                              com.hms.modules.onboarding.repository.BranchOnboardingRepository onboardingRepository) {
         this.repository = repository;
         this.invoiceRepository = invoiceRepository;
         this.receiptRepository = receiptRepository;
@@ -82,6 +84,7 @@ public class SaasPaymentService {
         this.auditService = auditService;
         this.transactionRepository = transactionRepository;
         this.eventPublisher = eventPublisher;
+        this.onboardingRepository = onboardingRepository;
     }
 
     @Transactional
@@ -177,6 +180,10 @@ public class SaasPaymentService {
         }
         SaasInvoice invoice = invoiceRepository.findForUpdate(payment.getSaasInvoiceId()).orElseThrow(() ->
                 new ResourceNotFoundException(INVOICE_NOT_FOUND_CODE, "SaaS invoice not found"));
+        if (STATUS_SUCCESS.equals(request.status()) && onboardingRepository.findByInvoiceId(invoice.getId()).isPresent()) {
+            throw new com.hms.common.exception.BusinessValidationException("MANUAL_ONBOARDING_PAYMENT_REVIEW_REQUIRED",
+                    "Branch onboarding payments must be submitted for manual Super Admin verification");
+        }
         transaction.setGatewayResponseCode(request.gatewayResponseCode());
         transaction.setGatewayRequestId(request.gatewayRequestId());
         transaction.setStatus(request.status());

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,12 +17,12 @@ import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.modules.subscription.dto.request.SubscriptionRequest;
 import com.hms.modules.subscription.dto.response.SubscriptionResponse;
-import com.hms.modules.subscription.entity.Plan;
+import com.hms.roles.superadmin.plans.entity.Plan;
 import com.hms.modules.subscription.entity.Subscription;
 import com.hms.modules.subscription.mapper.SubscriptionMapper;
-import com.hms.modules.subscription.repository.PlanRepository;
+import com.hms.roles.superadmin.plans.repository.PlanRepository;
 import com.hms.modules.subscription.repository.SubscriptionRepository;
-import com.hms.modules.subscription.SubscriptionStateTransitionPolicy;
+import com.hms.modules.subscription.policy.SubscriptionStateTransitionPolicy;
 @Service
 public class SubscriptionService {
 
@@ -145,14 +146,43 @@ public class SubscriptionService {
         return SubscriptionMapper.toResponse(saved);
     }
 
+    /** Creates a pending subscription whose service period begins on the assigned Hospital Admin's first login. */
+    @Transactional
+    public SubscriptionResponse createForHospitalProvisioning(SubscriptionRequest request) {
+        if (request == null || !"PENDING".equals(request.status())) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "PROVISIONED_SUBSCRIPTION_MUST_BE_PENDING",
+                    "Hospital provisioning subscriptions must start pending");
+        }
+        SubscriptionResponse created = create(request);
+        Subscription subscription = repository.findForUpdate(created.id()).orElseThrow(() ->
+                new ResourceNotFoundException(NOT_FOUND_CODE, "Subscription not found"));
+        subscription.setActivationWorkflow("HOSPITAL_PROVISIONING_ADMIN_LOGIN");
+        subscription.setStartAt(null);
+        subscription.setTrialEndAt(null);
+        subscription.setCurrentPeriodStart(null);
+        subscription.setCurrentPeriodEnd(null);
+        subscription.setUpdatedAt(Instant.now());
+        return SubscriptionMapper.toResponse(repository.save(subscription));
+    }
+
     @Transactional
     public SubscriptionResponse transitionStatus(UUID id, String requestedStatus) {
         access.requireAdministrator();
         Subscription subscription = repository.findForUpdate(id).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE,"Subscription not found"));
         access.requireOrganization(subscription.getOrganizationId());
+        String previousStatus = subscription.getStatus();
         transitionPolicy.validate(subscription.getStatus(), requestedStatus);
         subscription.setStatus(requestedStatus);
         Instant now = Instant.now();
+        if ("PENDING".equals(previousStatus) && "ACTIVE".equals(requestedStatus)) {
+            Plan plan = planRepository.findById(subscription.getPlanId()).orElseThrow(() ->
+                    new ResourceNotFoundException(PLAN_NOT_FOUND_CODE, "Plan not found"));
+            subscription.setCurrentPeriodStart(now);
+            subscription.setCurrentPeriodEnd("YEARLY".equalsIgnoreCase(plan.getBillingCycle())
+                    ? now.atZone(ZoneOffset.UTC).plusYears(1).toInstant()
+                    : now.atZone(ZoneOffset.UTC).plusMonths(1).toInstant());
+        }
         subscription.setUpdatedAt(now);
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("SUBSCRIPTION","SUBSCRIPTION_STATUS_CHANGED","Subscription",id).withOrganization(subscription.getOrganizationId()));
         switch (requestedStatus) {

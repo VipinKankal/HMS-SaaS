@@ -12,7 +12,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import com.hms.common.persistence.ApplicationAssignedUuidAuditEntity;
-import com.hms.modules.company.entity.Company;
+import com.hms.roles.superadmin.company.entity.Company;
 @Entity
 @Table(name = "organizations", uniqueConstraints = @UniqueConstraint(
         name = "uq_organizations_company_code", columnNames = {"company_id", "code"}))

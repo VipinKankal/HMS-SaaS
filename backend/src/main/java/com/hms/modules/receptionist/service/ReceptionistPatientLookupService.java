@@ -2,7 +2,7 @@ package com.hms.modules.receptionist.service;
 
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.modules.audit.service.AuditService;
-import com.hms.modules.patient.PatientResponse;
+import com.hms.modules.patient.dto.response.PatientResponse;
 import com.hms.modules.patient.entity.Patient;
 import com.hms.modules.patient.mapper.PatientMapper;
 import com.hms.modules.patient.repository.PatientRepository;

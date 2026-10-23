@@ -31,7 +31,7 @@ public class Subscription {
     @Column(name = "status", nullable = false, columnDefinition = "VARCHAR(30)")
     private String status;
 
-    @Column(name = "start_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
+    @Column(name = "start_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant startAt;
 
     @Column(name = "trial_end_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
@@ -61,6 +61,15 @@ public class Subscription {
 
     @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
     private Instant updatedAt;
+
+    @Column(name = "activation_requested_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant activationRequestedAt;
+
+    @Column(name = "activation_requested_by", nullable = true, columnDefinition = "UUID")
+    private UUID activationRequestedBy;
+
+    @Column(name = "activation_workflow", nullable = true, length = 40)
+    private String activationWorkflow;
 
     @PrePersist
     protected void assignId() {
@@ -115,5 +124,14 @@ public class Subscription {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public Instant getActivationRequestedAt() { return activationRequestedAt; }
+    public void setActivationRequestedAt(Instant activationRequestedAt) { this.activationRequestedAt = activationRequestedAt; }
+
+    public UUID getActivationRequestedBy() { return activationRequestedBy; }
+    public void setActivationRequestedBy(UUID activationRequestedBy) { this.activationRequestedBy = activationRequestedBy; }
+
+    public String getActivationWorkflow() { return activationWorkflow; }
+    public void setActivationWorkflow(String activationWorkflow) { this.activationWorkflow = activationWorkflow; }
 
 }

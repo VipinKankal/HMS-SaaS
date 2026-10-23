@@ -17,7 +17,7 @@ import com.hms.modules.radiology.entity.RadiologyOrder;
 import com.hms.modules.radiology.entity.RadiologyReport;
 import com.hms.modules.radiology.entity.RadiologyStudy;
 import com.hms.modules.radiology.mapper.RadiologyReportMapper;
-import com.hms.modules.radiology.RadiologyReportStatusTransitionPolicy;
+import com.hms.modules.radiology.policy.RadiologyReportStatusTransitionPolicy;
 import com.hms.modules.radiology.repository.RadiologyReportRepository;
 @Service
 public class RadiologyReportService {

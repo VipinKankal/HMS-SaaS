@@ -4,7 +4,7 @@ import java.time.Instant;
 
 import com.hms.modules.subscription.dto.request.SubscriptionRequest;
 import com.hms.modules.subscription.dto.response.SubscriptionResponse;
-import com.hms.modules.subscription.entity.Plan;
+import com.hms.roles.superadmin.plans.entity.Plan;
 import com.hms.modules.subscription.entity.Subscription;
 public final class SubscriptionMapper {
 
@@ -26,7 +26,9 @@ public final class SubscriptionMapper {
                 entity.getPriceSnapshot(),
                 entity.getCurrencyCode(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getActivationRequestedAt(),
+                entity.getActivationRequestedBy());
     }
 
     public static void apply(Subscription entity, SubscriptionRequest request) {

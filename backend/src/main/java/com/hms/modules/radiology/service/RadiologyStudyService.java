@@ -21,8 +21,8 @@ import com.hms.modules.radiology.entity.RadiologyModality;
 import com.hms.modules.radiology.entity.RadiologyOrder;
 import com.hms.modules.radiology.entity.RadiologyStudy;
 import com.hms.modules.radiology.mapper.RadiologyStudyMapper;
-import com.hms.modules.radiology.RadiologyScheduleRequest;
-import com.hms.modules.radiology.RadiologyStudyStatusTransitionPolicy;
+import com.hms.modules.radiology.dto.request.RadiologyScheduleRequest;
+import com.hms.modules.radiology.policy.RadiologyStudyStatusTransitionPolicy;
 import com.hms.modules.radiology.repository.RadiologyModalityRepository;
 import com.hms.modules.radiology.repository.RadiologyStudyRepository;
 @Service

@@ -28,6 +28,18 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmailIgnoreCaseAndOrganizationId(String email, UUID organizationId);
 
+    @Query("select count(distinct u) > 0 from User u, UserRole ur, Role r "
+            + "where ur.userId = u.id and ur.roleId = r.id and ur.status = 'ACTIVE' "
+            + "and r.code = :roleCode and u.organizationId = :organizationId")
+    boolean existsByOrganizationIdAndRoleCode(@Param("organizationId") UUID organizationId,
+                                               @Param("roleCode") String roleCode);
+
+    @Query("select distinct u.id from User u, UserRole ur, Role r "
+            + "where ur.userId = u.id and ur.roleId = r.id and ur.status = 'ACTIVE' "
+            + "and r.status = 'ACTIVE' and r.code = 'SUPER_ADMIN' and r.organizationId is null "
+            + "and u.organizationId is null and u.status = 'ACTIVE'")
+    List<UUID> findActivePlatformSuperAdminIds();
+
     boolean existsByOrganizationIdAndEmployeeCodeIgnoreCase(UUID organizationId, String employeeCode);
 
     Page<User> findByStatus(String status, Pageable pageable);

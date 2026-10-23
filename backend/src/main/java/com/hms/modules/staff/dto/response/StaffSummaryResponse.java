@@ -17,5 +17,6 @@ public record StaffSummaryResponse(
         String accountStatus,
         List<String> roleCodes,
         List<UUID> branchIds,
-        Instant createdAt
+        Instant createdAt,
+        Instant lastLoginAt
 ) { }

@@ -15,7 +15,6 @@ import OwnerHospitalAdmins from '../roles/hospital-owner/staff/OwnerHospitalAdmi
 import OwnerStaffOverview from '../roles/hospital-owner/staff/OwnerStaffOverview';
 import {
   OwnerDoctorMonitoringPage,
-  OwnerAlertsPage,
   OwnerOpdIpdMonitoringPage,
   OwnerOrganizationPage,
   OwnerPricingPage,
@@ -53,6 +52,7 @@ import WorklistPage from '../roles/receptionist/worklist/WorklistPage';
 import TasksPage from '../roles/receptionist/tasks/TasksPage';
 import ProfilePage from '../roles/receptionist/profile/ProfilePage';
 import PatientProfilePage from '../roles/receptionist/patients/PatientProfilePage';
+import NotificationInboxPage from '../shared/notifications/NotificationInboxPage';
 
 export const router = createBrowserRouter([
   {
@@ -102,7 +102,8 @@ export const router = createBrowserRouter([
       { path: 'hospital-admins', element: <OwnerHospitalAdmins /> },
       { path: 'service-pricing', element: <OwnerPricingPage /> },
       { path: 'reports', element: <OwnerReportsPage /> },
-      { path: 'alerts', element: <OwnerAlertsPage /> },
+      { path: 'alerts', element: <NotificationInboxPage /> },
+      { path: 'notifications', element: <Navigate to="/hospital-owner/alerts" replace /> },
       { path: 'monitoring/opd-ipd', element: <OwnerOpdIpdMonitoringPage /> },
       { path: 'monitoring/doctors', element: <OwnerDoctorMonitoringPage /> },
       { path: 'profile-security', element: <OwnerProfileSecurityPage /> },
@@ -130,6 +131,7 @@ export const router = createBrowserRouter([
       { path: 'checklist', element: <ChecklistPage /> },
       { path: 'audit', element: <AuditPage /> },
       { path: 'profile', element: <ProfileSecurityPage /> },
+      { path: 'notifications', element: <NotificationInboxPage /> },
     ],
   },
   {
@@ -149,9 +151,11 @@ export const router = createBrowserRouter([
       { path: 'worklist', element: <WorklistPage /> },
       { path: 'tasks', element: <TasksPage /> },
       { path: 'profile', element: <ProfilePage /> },
+      { path: 'notifications', element: <NotificationInboxPage /> },
     ],
   },
   { path: '/staff/home', Component: StaffHome },
+  { path: '/staff/notifications', element: <StaffHome><NotificationInboxPage /></StaffHome> },
   { path: '/doctor/dashboard', Component: StaffHome },
   { path: '/internal/*', element: <Navigate to="/login" replace /> },
   { path: '*', Component: NotFound },

@@ -14,5 +14,6 @@ public record HospitalOwnerInvitationResponse(
         Instant createdAt,
         Instant acceptedAt,
         Instant revokedAt,
+        int resendCount,
         String inviteUrl
 ) { }

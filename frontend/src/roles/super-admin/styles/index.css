@@ -266,17 +266,14 @@ a {
     padding: 10px
 }
 
-.sidebar-domain {
+.sidebar-company-name {
+    overflow: hidden;
     padding: 7px 12px 14px;
     color: #c0d0e2;
-    font-size: 11px
-}
-
-.sidebar-domain small {
-    display: block;
-    color: #7d9ab8;
-    padding-left: 13px;
-    margin-top: 4px
+    font-size: 11px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap
 }
 
 .domain-dot,

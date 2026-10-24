@@ -17,6 +17,8 @@ import com.hms.roles.superadmin.hospitals.dto.ProvisioningBranchRequest;
 import com.hms.roles.superadmin.hospitals.dto.HospitalProvisioningResponse;
 import com.hms.modules.subscription.dto.request.SubscriptionRequest;
 import com.hms.modules.subscription.service.SubscriptionService;
+import com.hms.modules.onboarding.entity.BranchOnboarding;
+import com.hms.modules.onboarding.repository.BranchOnboardingRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,13 +31,16 @@ public class HospitalProvisioningService {
     private final PlatformAccessService access; private final IdempotencyService idempotency;
     private final OrganizationService organizations; private final BranchService branches;
     private final SubscriptionService subscriptions; private final HospitalOwnerInvitationService invitations;
+    private final BranchOnboardingRepository onboardings;
     private final String hospitalLoginUrlTemplate;
     public HospitalProvisioningService(PlatformAccessService access, IdempotencyService idempotency,
             OrganizationService organizations, BranchService branches, SubscriptionService subscriptions,
             HospitalOwnerInvitationService invitations,
+            BranchOnboardingRepository onboardings,
             @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate) {
         this.access=access; this.idempotency=idempotency; this.organizations=organizations; this.branches=branches;
         this.subscriptions=subscriptions; this.invitations=invitations;
+        this.onboardings=onboardings;
         if (!hospitalLoginUrlTemplate.contains("{slug}")) throw new IllegalArgumentException("Tenant login URL template must contain {slug}");
         this.hospitalLoginUrlTemplate=hospitalLoginUrlTemplate;
     }
@@ -64,6 +69,29 @@ public class HospitalProvisioningService {
                 subscriptionIds.add(subscriptions.createForHospitalProvisioning(new SubscriptionRequest(organization.id(), savedBranches.get(i).id(), planId, "PENDING", Instant.now(), null, null, null, null, null)).id());
             }
         }
+        // Provisioned branches use the existing owner onboarding/action flow. The
+        // workflow marker and eligible onboarding state replace payment/approval gates;
+        // the actionable notification itself is published on the owner's first login.
+        Instant provisionedAt = Instant.now();
+        for (int i = 0; i < savedBranches.size(); i++) {
+            ProvisioningBranchRequest branchRequest = request.branches().get(i);
+            UUID planId = "FLOW-01".equals(request.flow()) ? request.planId() : branchRequest.planId();
+            BranchOnboarding onboarding = new BranchOnboarding();
+            onboarding.setOrganizationId(organization.id());
+            onboarding.setBranchId(savedBranches.get(i).id());
+            onboarding.setPlanId(planId);
+            onboarding.setSubscriptionId("FLOW-01".equals(request.flow()) ? subscriptionIds.get(0) : subscriptionIds.get(i));
+            onboarding.setBranchNameSnapshot(savedBranches.get(i).name());
+            onboarding.setStatus(BranchOnboarding.STATUS_APPROVED);
+            onboarding.setReviewedAt(provisionedAt);
+            onboarding.setVisitRequired(false);
+            onboarding.setVisitStatus("NOT_SCHEDULED");
+            onboarding.setOnboardingStatus("IN_PROGRESS");
+            onboarding.setClientInterestStatus("INTERESTED");
+            onboarding.setCreatedAt(provisionedAt);
+            onboarding.setUpdatedAt(provisionedAt);
+            onboardings.save(onboarding);
+        }
         // NotificationEventListener writes the durable delivery record in this transaction and
         // dispatches it only after commit. A failed provisioning transaction therefore cannot
         // send an owner invitation; idempotent retries return before this action is repeated.
@@ -75,6 +103,8 @@ return new HospitalProvisioningResponse(organization.id(), savedBranches.stream(
     }
     private String organizationsSlug(UUID organizationId) { return organizations.slugFor(organizationId); }
     private static void validate(HospitalProvisioningRequest request) {
+        if (request.code() == null || !request.code().matches("\\d{6}"))
+            throw new BusinessValidationException("HOSPITAL_CODE_INVALID", "Hospital code must contain exactly six digits");
         if (!Set.of("FLOW-01", "FLOW-02").contains(request.flow())) throw new BusinessValidationException("PROVISIONING_FLOW_INVALID", "flow must be FLOW-01 or FLOW-02");
         if ("FLOW-01".equals(request.flow()) && (request.planId()==null || request.branches().size()!=1))
             throw new BusinessValidationException("PROVISIONING_FLOW_INVALID", "FLOW-01 requires one branch and one organization plan");

@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
   ArrowRight,
   Building2,
   CalendarCheck,
@@ -11,7 +10,9 @@ import {
   Users,
 } from 'lucide-react';
 import { useSession } from '../../../shared/hooks/useSession';
-import { getOwnerAlerts, getOwnerDashboard, getOwnerSubscriptions } from '../../../api/owner.api';
+import { getOwnerDashboard, getOwnerSubscriptions } from '../../../api/owner.api';
+import { notificationApi } from '../../../api/notification.api';
+import { notificationKeys, useNotificationCenter } from '../../../shared/notifications/useNotifications';
 
 const number = (value) => Number(value || 0).toLocaleString();
 const money = (value, currency = 'INR') => value == null
@@ -47,10 +48,15 @@ function SubscriptionBadge({ status }) {
 export default function OwnerDashboard() {
   const { organization } = useSession();
   const dashboard = useQuery({ queryKey: ['owner', 'dashboard'], queryFn: getOwnerDashboard });
-  const alerts = useQuery({ queryKey: ['owner', 'alerts'], queryFn: getOwnerAlerts });
+  const notificationCenter = useNotificationCenter();
+  const notifications = useQuery({
+    queryKey: notificationKeys.list(notificationCenter.scope, 0, false, 4),
+    queryFn: () => notificationApi.list({ page: 0, size: 4, unreadOnly: false }),
+    enabled: Boolean(notificationCenter.scope && notificationCenter.scope !== 'anonymous:platform:ORG'),
+  });
   const subscriptions = useQuery({ queryKey: ['owner', 'subscriptions'], queryFn: getOwnerSubscriptions });
   const data = dashboard.data;
-  const alertItems = alerts.data?.alerts || [];
+  const notificationItems = notifications.data?.content || [];
   const branchSummaries = data?.branchSummaries || [];
   const subscriptionItems = Array.isArray(subscriptions.data)
     ? subscriptions.data
@@ -130,16 +136,13 @@ export default function OwnerDashboard() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div><h2 className="font-semibold text-slate-900">Needs attention</h2><p className="mt-1 text-xs text-slate-500">Important subscription and operations updates.</p></div>
-            <Link to="/hospital-owner/alerts" className="text-xs font-semibold text-blue-700 hover:text-blue-900">All notifications</Link>
+            <Link to="/hospital-owner/notifications" className="text-xs font-semibold text-blue-700 hover:text-blue-900">All notifications</Link>
           </div>
           <div className="mt-4 space-y-3">
-            {alerts.isLoading && <p className="text-sm text-slate-500">Loading alerts…</p>}
-            {alerts.isError && <p className="text-sm text-red-700">Unable to load alerts.</p>}
-            {!alerts.isLoading && !alerts.isError && !alertItems.length && <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 size={18} /><span>Nothing needs attention right now.</span></div>}
-            {alertItems.slice(0, 4).map((alert, index) => <div key={alert.id || `${alert.type}-${index}`} className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5"><AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-700" /><div><p className="text-sm font-semibold text-amber-950">{alert.title || alert.type}</p><p className="mt-1 text-xs leading-5 text-amber-800">{alert.message}</p></div></div>)}
-          </div>
-          <div className="mt-5 border-t border-slate-100 pt-4">
-            <Link to="/hospital-owner/subscriptions" className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900">Review subscriptions <ArrowRight size={15} /></Link>
+            {notifications.isLoading && <p className="text-sm text-slate-500">Loading notifications…</p>}
+            {notifications.isError && <p className="text-sm text-red-700">Unable to load notifications.</p>}
+            {!notifications.isLoading && !notifications.isError && !notificationItems.length && <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 size={18} /><span>No notifications right now.</span></div>}
+            {notificationItems.map((item) => <div key={item.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"><p className="text-sm font-semibold text-slate-900">{item.title || item.eventType}</p><p className="mt-1 text-xs leading-5 text-slate-600">{item.body}</p></div>)}
           </div>
         </section>
       </div>

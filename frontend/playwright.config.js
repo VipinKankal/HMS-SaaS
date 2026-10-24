@@ -32,6 +32,13 @@ export default defineConfig({
         url: baseURL,
         reuseExistingServer: true,
         timeout: 120_000,
-        env: { VITE_DEV_API_TARGET: backendOrigin, ...(process.env.E2E_ISOLATED === 'true' ? { VITE_API_BASE_URL: '/api/v1' } : {}) },
+        env: {
+          VITE_DEV_API_TARGET: backendOrigin,
+          ...(process.env.E2E_ISOLATED === 'true' ? {
+            VITE_API_BASE_URL: '/api/v1',
+            E2E_ISOLATED: 'true',
+            E2E_CORS_ORIGIN: process.env.E2E_CORS_ORIGIN || baseURL,
+          } : {}),
+        },
       },
 });

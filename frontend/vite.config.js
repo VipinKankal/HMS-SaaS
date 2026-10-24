@@ -22,6 +22,15 @@ export default defineConfig(({ mode }) => {
           // Preserve the tenant hostname for backend tenant resolution.
           changeOrigin: false,
           secure: false,
+          configure: (proxy) => {
+            // The isolated browser harness serves tenant subdomains locally, while
+            // its disposable backend deliberately allows only the loopback origin.
+            if (process.env.E2E_ISOLATED === 'true') {
+              proxy.on('proxyReq', (request) => {
+                request.setHeader('Origin', process.env.E2E_CORS_ORIGIN || 'http://127.0.0.1:15173');
+              });
+            }
+          },
         },
       },
     },

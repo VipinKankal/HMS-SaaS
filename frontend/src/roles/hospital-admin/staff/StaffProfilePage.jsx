@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, KeyRound, Lock, LogOut, Save, ShieldCheck, UserCog } from 'lucide-react';
 import {
@@ -404,7 +404,8 @@ function DocumentsSummary({ profile }) {
 }
 
 export default function StaffProfilePage() {
-  const { staffId } = useParams();
+  const { state } = useLocation();
+  const staffId = state?.staffId;
   const [saved, setSaved] = useState('');
 
   const profile = useQuery({
@@ -418,6 +419,7 @@ export default function StaffProfilePage() {
     enabled: Boolean(staffId),
   });
 
+  if (!staffId) return <ErrorState message="Select a staff member from the directory to view their profile." />;
   if (profile.isLoading) return <LoadingState label="Loading staff profile…" />;
   if (profile.isError) {
     return (

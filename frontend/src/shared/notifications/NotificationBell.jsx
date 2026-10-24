@@ -19,11 +19,11 @@ function branchTarget(item, inboxPath) {
   const base = isSuperAdminInbox
     ? '/super-admin/branch-requests'
     : eventType === 'BRANCH_PLAN_RECOMMENDED' ? '/hospital-owner/branches'
-      : ownerAction ? '/hospital-owner/alerts' : '/hospital-owner/branches';
+      : ownerAction ? '/hospital-owner/notifications' : '/hospital-owner/branches';
   // Owner notifications are organization-wide; the Alerts route does not use a
   // branch filter. Keep branch IDs out of Owner URLs. Super Admin branch review
   // still consumes the branchId query parameter to focus the requested branch.
-  return isSuperAdminInbox ? `${base}?branchId=${encodeURIComponent(item.branchId)}` : base;
+  return isSuperAdminInbox ? { pathname: base, state: { branchId: item.branchId } } : base;
 }
 
 export default function NotificationBell({ className = '', inboxPath = 'notifications' }) {

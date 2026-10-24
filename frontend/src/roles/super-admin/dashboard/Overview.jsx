@@ -7,7 +7,7 @@ export default function Overview({ go }) {
   const { hospitals, plans, subscriptions, audit, totals, availability, loading, error, refresh, setSelectedId, statusLabel } = useStore();
   const { count: unreadCount } = useNotificationCenter();
   const active = hospitals.filter((item) => item.status === 'ACTIVE').length;
-  const open = (hospital) => { setSelectedId(hospital.id); go(`hospital-details/${hospital.id}`); };
+  const open = (hospital) => { setSelectedId(hospital.id); go('hospital-details'); };
   return <><PageHead title="Platform Overview" description="Live platform data from the HMS SaaS backend." action={<div className="quick-actions"><Btn variant="outline" onClick={refresh} disabled={loading}><RefreshCw size={16}/> Refresh</Btn><Btn onClick={() => go('create-hospital')}><Plus size={17}/> Create Hospital</Btn></div>}/>
     {error && <Panel><p className="form-error">{error}</p></Panel>}
     <div className="stats-grid"><Stat icon={Hospital} title="Total Hospitals" value={totals.hospitals ?? hospitals.length} change="Organization API total" tone="blue"/><Stat icon={CheckCircle2} title="Active Hospitals" value={active} change="Active in loaded directory" tone="green"/><Stat icon={Building2} title="Total Branches" value={totals.branches ?? 0} change="Branch API total" tone="purple"/><Stat icon={Bell} title="Unread Alerts" value={unreadCount} change="Authenticated inbox count" tone="orange"/></div>

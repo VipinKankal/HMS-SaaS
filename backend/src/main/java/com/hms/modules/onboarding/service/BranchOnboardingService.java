@@ -196,7 +196,7 @@ public class BranchOnboardingService {
         subscription.setBranchId(savedBranch.getId());
         subscription.setPlanId(plan.getId());
         subscription.setStatus("PENDING");
-        subscription.setActivationWorkflow("HOSPITAL_PROVISIONING_ADMIN_LOGIN");
+        subscription.setActivationWorkflow("OWNER_BRANCH_ONBOARDING_ADMIN_LOGIN");
         subscription.setStartAt(null);
         subscription.setPriceSnapshot(plan.getPrice());
         subscription.setCurrencyCode(plan.getCurrencyCode());
@@ -255,10 +255,14 @@ public class BranchOnboardingService {
                                 "systemUsersEstimate", request.systemUsersEstimate())));
 
         publishToPlatformAdmins(saved, "BRANCH_REQUEST_CREATED", "New branch request",
-                "A new branch request for " + saved.getBranchNameSnapshot() + " is ready for review.");
+                "A new branch request for " + saved.getBranchNameSnapshot() + " is ready for review."
+                        + (saved.isVisitRequired()
+                        ? " A site visit is required before the request can be approved."
+                        : " A site visit is not currently required."));
         if (saved.isVisitRequired()) {
-            publishToPlatformAdmins(saved, "BRANCH_VISIT_REQUIRED", "Branch site visit required",
-                    "The request for " + saved.getBranchNameSnapshot() + " requires a site visit before approval.");
+            publishToOwner(saved, "BRANCH_VISIT_REQUIRED", "Branch site visit required",
+                    "A site visit is required for " + saved.getBranchNameSnapshot()
+                            + " before the branch request can be approved.");
         }
 
         return toResponse(saved);
@@ -541,11 +545,9 @@ public class BranchOnboardingService {
         BranchOnboarding saved = repository.save(onboarding);
         auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "BRANCH_REQUEST_APPROVED", "BranchOnboarding", saved.getId())
                 .withOrganization(saved.getOrganizationId()).withSnapshot(null, Map.of("branchId", saved.getBranchId())));
-        publishToOwner(saved, "BRANCH_APPROVED", "Branch approved",
-                saved.getBranchNameSnapshot() + " is approved. You can now invite its Hospital Admin.");
         if (saved.isInvitationUnlocked()) {
             publishToOwner(saved, "BRANCH_ADMIN_INVITE_AVAILABLE", "Hospital Admin invitation available",
-                    "You can invite a Hospital Admin for " + saved.getBranchNameSnapshot() + ".");
+                    saved.getBranchNameSnapshot() + " is approved. You can now invite its Hospital Admin.");
         }
         return toResponse(saved);
     }
@@ -1274,8 +1276,6 @@ public class BranchOnboardingService {
 
     private boolean requiresVerificationVisit(BranchOnboardingCreateRequest request, Plan plan) {
         if (Boolean.TRUE.equals(request.admitsPatients())) return true;
-        if (request.setupType() != null && ("SPECIAL".equalsIgnoreCase(request.setupType())
-                || "COMPLEX".equalsIgnoreCase(request.setupType()))) return true;
         return exceedsLimit(request.monthlyVisitsEstimate(), plan.getMonthlyVisitLimit())
                 || exceedsLimit(request.systemUsersEstimate(), plan.getUserLimit());
     }

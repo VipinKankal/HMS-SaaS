@@ -63,6 +63,86 @@ class Flow03HospitalOwnerBackendIntegrationTests {
     private static final String PASSWORD = "Regression-only-password-42";
 
     @Test
+    void superAdminHospitalProvisioningOwnerNotificationAndFirstAdminLoginFlow() throws Exception {
+        Env env = onboardHospital(1);
+        String hospitalCode = String.valueOf(java.util.concurrent.ThreadLocalRandom.current().nextInt(100_000, 1_000_000));
+        String ownerEmail = "provisioned-owner-" + UUID.randomUUID() + "@example.test";
+        String adminEmail = "provisioned-admin-" + UUID.randomUUID() + "@example.test";
+        String idempotencyKey = UUID.randomUUID().toString();
+        Map<String, Object> requestBody = body(
+                "companyId", env.company(), "name", "Provisioned Hospital " + hospitalCode,
+                "code", hospitalCode, "email", "hospital-" + hospitalCode + "@example.test",
+                "phone", "9876543210", "addressLine1", "Provisioned campus",
+                "city", "Pune", "state", "Maharashtra", "country", "India",
+                "flow", "FLOW-02", "ownerEmail", ownerEmail,
+                "branches", java.util.List.of(body("name", "Main Branch",
+                        "code", "MAIN-" + hospitalCode, "planId", env.planId())));
+        JsonNode provisioned = created(mvc.perform(post("/api/v1/super-admin/hospital-provisioning")
+                .header(HttpHeaders.AUTHORIZATION, bearer(env.platformToken()))
+                .header("Idempotency-Key", idempotencyKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(requestBody))));
+
+        UUID organizationId = UUID.fromString(provisioned.path("organizationId").asText());
+        UUID branchId = UUID.fromString(provisioned.path("branchIds").get(0).asText());
+        UUID subscriptionId = UUID.fromString(provisioned.path("subscriptionIds").get(0).asText());
+        assertThat(jdbc.queryForObject("SELECT status FROM subscriptions WHERE id = ?", String.class, subscriptionId))
+                .isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT activation_workflow FROM subscriptions WHERE id = ?", String.class,
+                subscriptionId)).isEqualTo("HOSPITAL_PROVISIONING_ADMIN_LOGIN");
+        assertThat(jdbc.queryForObject("SELECT current_period_start FROM subscriptions WHERE id = ?",
+                java.sql.Timestamp.class, subscriptionId)).isNull();
+        UUID onboardingId = jdbc.queryForObject("SELECT id FROM branch_onboarding WHERE subscription_id = ?",
+                UUID.class, subscriptionId);
+
+        NotificationEvent ownerInvitation = applicationEvents.stream(NotificationEvent.class)
+                .filter(event -> ownerEmail.equalsIgnoreCase(event.recipient()))
+                .filter(event -> "HOSPITAL_OWNER_INVITATION".equals(event.templateCode()))
+                .findFirst().orElseThrow(() -> new AssertionError("Hospital Owner invitation event was not published"));
+        JsonNode acceptedOwner = okData(mvc.perform(acceptRequest(
+                tokenFrom(String.valueOf(ownerInvitation.templateParams().get("inviteUrl"))), ownerEmail)));
+        UUID ownerUserId = UUID.fromString(acceptedOwner.path("userId").asText());
+        String ownerToken = login(ownerEmail);
+        assertThat(jdbc.queryForObject("SELECT status FROM subscriptions WHERE id = ?", String.class, subscriptionId))
+                .isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE organization_id = ? AND branch_id = ?"
+                        + " AND user_id = ? AND event_type = 'BRANCH_ADMIN_INVITE_AVAILABLE' AND channel = 'IN_APP'",
+                Integer.class, organizationId, branchId, ownerUserId)).isEqualTo(1);
+        JsonNode ownerInbox = okData(getJson("/api/v1/notifications", ownerToken));
+        assertThat(ownerInbox.path("content").findValuesAsText("eventType"))
+                .contains("BRANCH_ADMIN_INVITE_AVAILABLE");
+
+        JsonNode invitation = okData(postJson("/api/v1/owner/onboarding/" + onboardingId + "/invitation",
+                ownerToken, body("email", adminEmail)));
+        assertThat(invitation.path("locked").asBoolean()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT branch_id FROM hospital_owner_invitations WHERE id = ?", UUID.class,
+                UUID.fromString(invitation.path("invitationId").asText()))).isEqualTo(branchId);
+        NotificationEvent adminInvitation = adminInvitationEvent(adminEmail);
+        UUID adminUserId = UUID.fromString(okData(mvc.perform(acceptRequest(
+                tokenFrom(String.valueOf(adminInvitation.templateParams().get("inviteUrl"))), adminEmail)))
+                .path("userId").asText());
+        assertThat(jdbc.queryForObject("SELECT status FROM subscriptions WHERE id = ?", String.class, subscriptionId))
+                .isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT last_login_at FROM users WHERE id = ?", java.sql.Timestamp.class,
+                adminUserId)).isNull();
+
+        login(adminEmail);
+        java.sql.Timestamp startedAt = jdbc.queryForObject("SELECT current_period_start FROM subscriptions WHERE id = ?",
+                java.sql.Timestamp.class, subscriptionId);
+        assertThat(startedAt).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT status FROM subscriptions WHERE id = ?", String.class, subscriptionId))
+                .isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT status FROM branches WHERE id = ?", String.class, branchId))
+                .isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT status FROM branch_onboarding WHERE id = ?", String.class, onboardingId))
+                .isEqualTo("ACTIVATED");
+
+        login(adminEmail);
+        assertThat(jdbc.queryForObject("SELECT current_period_start FROM subscriptions WHERE id = ?",
+                java.sql.Timestamp.class, subscriptionId)).isEqualTo(startedAt);
+    }
+
+    @Test
     void branchSetupRejectsEveryMissingRequiredField() throws Exception {
         Env env = onboardHospital(1);
         String ownerToken = provisionOwner(env);
@@ -110,8 +190,10 @@ class Flow03HospitalOwnerBackendIntegrationTests {
                 .andExpect(status().isForbidden());
         JsonNode approved = approveBranch(env, id);
         assertThat(approved.path("invitationEligible").asBoolean()).isTrue();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE event_type IN ('BRANCH_APPROVED', 'BRANCH_ADMIN_INVITE_AVAILABLE') AND branch_id = ?",
-                Integer.class, branchId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE event_type = 'BRANCH_ADMIN_INVITE_AVAILABLE' AND branch_id = ?",
+                Integer.class, branchId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE event_type = 'BRANCH_APPROVED' AND branch_id = ?",
+                Integer.class, branchId)).isZero();
         assertThat(jdbc.queryForObject("SELECT status FROM subscriptions WHERE id = ?", String.class,
                 UUID.fromString(onboarding.path("subscriptionId").asText()))).isEqualTo("PENDING");
         JsonNode invitation = okData(postJson("/api/v1/owner/onboarding/" + id + "/invitation", ownerToken,
@@ -140,6 +222,32 @@ class Flow03HospitalOwnerBackendIntegrationTests {
         assertThat(onboarding.path("bedCapacity").isNull()).isTrue();
         assertThat(onboarding.path("admitsPatients").asBoolean()).isTrue();
         assertThat(onboarding.path("visitRequired").asBoolean()).isTrue();
+        UUID branchId = UUID.fromString(onboarding.path("branchId").asText());
+        UUID ownerUserId = jdbc.queryForObject("SELECT id FROM users WHERE lower(email) = lower(?)",
+                UUID.class, env.ownerEmail());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE event_type = 'BRANCH_REQUEST_CREATED'"
+                        + " AND branch_id = ? AND user_id = ? AND channel = 'IN_APP'",
+                Integer.class, branchId, env.platformUserId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE event_type = 'BRANCH_VISIT_REQUIRED'"
+                        + " AND branch_id = ? AND user_id = ? AND channel = 'IN_APP'",
+                Integer.class, branchId, env.platformUserId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE event_type = 'BRANCH_VISIT_REQUIRED'"
+                        + " AND branch_id = ? AND user_id = ? AND channel = 'IN_APP'",
+                Integer.class, branchId, ownerUserId)).isEqualTo(1);
+        JsonNode ownerInbox = okData(getJson("/api/v1/notifications", ownerToken));
+        assertThat(ownerInbox.path("content").findValuesAsText("eventType"))
+                .contains("BRANCH_VISIT_REQUIRED");
+        JsonNode platformInbox = okData(getJson("/api/v1/notifications", env.platformToken()));
+        JsonNode requestAlert = null;
+        for (JsonNode notification : platformInbox.path("content")) {
+            if ("BRANCH_REQUEST_CREATED".equals(notification.path("eventType").asText())
+                    && branchId.toString().equals(notification.path("branchId").asText())) {
+                requestAlert = notification;
+                break;
+            }
+        }
+        assertThat(requestAlert).isNotNull();
+        assertThat(requestAlert.path("body").asText()).contains("site visit is required");
     }
 
     @Test
@@ -192,6 +300,8 @@ class Flow03HospitalOwnerBackendIntegrationTests {
                 branchRequest(env, "Login Start Wing", code(UUID.randomUUID()))));
         UUID id = UUID.fromString(onboarding.path("id").asText());
         UUID subscriptionId = UUID.fromString(onboarding.path("subscriptionId").asText());
+        assertThat(jdbc.queryForObject("SELECT activation_workflow FROM subscriptions WHERE id = ?", String.class,
+                subscriptionId)).isEqualTo("OWNER_BRANCH_ONBOARDING_ADMIN_LOGIN");
 
         approveBranch(env, id);
         JsonNode invite = okData(postJson("/api/v1/owner/onboarding/" + id + "/invitation", ownerToken,
@@ -352,57 +462,31 @@ class Flow03HospitalOwnerBackendIntegrationTests {
     }
 
     @Test
-    void specialVerificationRequiresAndPersistsVisitReport() throws Exception {
+    void specialSetupWithoutAdmissionOrUsageLimitExcessDoesNotRequireVisit() throws Exception {
         Env env = onboardHospital(1);
         String ownerToken = provisionOwner(env);
-        UUID recommendedPlanId = UUID.randomUUID();
-        jdbc.update("INSERT INTO plans (id,company_id,name,code,billing_cycle,price,currency_code,trial_days,status,"
-                        + " created_at,updated_at) VALUES (?, ?, 'Enterprise', ?, 'MONTHLY', 500.0000, 'INR', 0, 'ACTIVE',"
-                        + " now(), now())", recommendedPlanId, env.company(), "ENT-" + code(UUID.randomUUID()));
-        addPlanCapacity(recommendedPlanId, 150);
         Map<String, Object> request = branchRequest(env, "Special Verification Wing", code(UUID.randomUUID()));
         request.put("setupType", "SPECIAL");
         request.put("bedCapacity", 120);
         JsonNode onboarding = created(postJson("/api/v1/owner/onboarding", ownerToken, request));
         UUID id = UUID.fromString(onboarding.path("id").asText());
         UUID branchId = UUID.fromString(onboarding.path("branchId").asText());
-        assertThat(onboarding.path("visitRequired").asBoolean()).isTrue();
+        assertThat(onboarding.path("visitRequired").asBoolean()).isFalse();
 
-        postJson("/api/v1/owner/onboarding/" + id + "/activate", env.platformToken(), null)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("error.code").value("VISIT_COMPLETION_REQUIRED"));
+        // Optional visits can still be scheduled by Super Admin when desired.
         okData(postJson("/api/v1/owner/onboarding/" + id + "/schedule-visit", env.platformToken(),
                 body("visitDate", java.time.LocalDate.now().plusDays(1).toString(),
-                        "assignedVerificationPerson", "Site verifier", "notes", "Capacity check")));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE event_type = 'BRANCH_VISIT_SCHEDULED' AND branch_id = ?",
-                Integer.class, branchId)).isEqualTo(1);
+                        "assignedVerificationPerson", "Site verifier", "notes", "Optional capacity check")));
         JsonNode completed = okData(postJson("/api/v1/owner/onboarding/" + id + "/complete-visit",
-                env.platformToken(), body("verificationReport", "Beds inspected",
-                        "notes", "Verified at site", "recommendedPlanId", recommendedPlanId)));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE event_type IN ('BRANCH_VISIT_COMPLETED', 'BRANCH_PLAN_RECOMMENDED') AND branch_id = ?",
+                env.platformToken(), body("verificationReport", "Beds inspected", "notes", "Verified at site")));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE event_type IN ('BRANCH_VISIT_SCHEDULED', 'BRANCH_VISIT_COMPLETED') AND branch_id = ?",
                 Integer.class, branchId)).isEqualTo(2);
         assertThat(completed.path("verifiedCapacity").isNull()).isTrue();
         assertThat(completed.path("verificationReport").asText()).isEqualTo("Beds inspected");
         assertThat(completed.path("assignedVerificationPerson").asText()).isEqualTo("Site verifier");
-        assertThat(completed.path("recommendedPlanId").asText()).isEqualTo(recommendedPlanId.toString());
-        assertThat(completed.path("recommendedPlanName").asText()).isEqualTo("Enterprise");
-        assertThat(completed.path("planRecommendationStatus").asText()).isEqualTo("PENDING_OWNER_CONFIRMATION");
+        assertThat(completed.path("recommendedPlanId").isNull()).isTrue();
         JsonNode ownerOnboarding = okData(getJson("/api/v1/owner/onboarding", ownerToken)).get(0);
-        assertThat(ownerOnboarding.path("planRecommendationStatus").asText()).isEqualTo("PENDING_OWNER_CONFIRMATION");
-        assertThat(ownerOnboarding.path("recommendedPlanName").asText()).isEqualTo("Enterprise");
-        postJson("/api/v1/owner/onboarding/" + id + "/activate", env.platformToken(), null)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("error.code").value("PLAN_CONFIRMATION_REQUIRED"));
-        JsonNode confirmed = okData(mvc.perform(post("/api/v1/owner/onboarding/" + id + "/plan-recommendation/confirm")
-                .header(HttpHeaders.AUTHORIZATION, bearer(ownerToken)).param("accepted", "true")));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE event_type = 'BRANCH_PLAN_ACCEPTED' AND branch_id = ? AND user_id = ?",
-                Integer.class, branchId, env.platformUserId())).isEqualTo(1);
-        assertThat(confirmed.path("planRecommendationStatus").asText()).isEqualTo("ACCEPTED");
-        assertThat(confirmed.path("planId").asText()).isEqualTo(recommendedPlanId.toString());
-        assertThat(confirmed.path("planName").asText()).isEqualTo("Enterprise");
-        assertThat(jdbc.queryForObject("SELECT plan_id FROM subscriptions WHERE id = ?", UUID.class,
-                UUID.fromString(confirmed.path("subscriptionId").asText()))).isEqualTo(recommendedPlanId);
-        assertThat(confirmed.path("amountDue").decimalValue()).isEqualByComparingTo("500.0000");
+        assertThat(ownerOnboarding.path("visitStatus").asText()).isEqualTo("COMPLETED");
         JsonNode approved = okData(postJson("/api/v1/owner/onboarding/" + id + "/approve", env.platformToken(), null));
         assertThat(approved.path("status").asText()).isEqualTo("APPROVED");
         assertThat(approved.path("invitationEligible").asBoolean()).isTrue();

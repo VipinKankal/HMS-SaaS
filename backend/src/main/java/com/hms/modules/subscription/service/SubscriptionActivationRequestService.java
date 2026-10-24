@@ -16,6 +16,7 @@ import com.hms.security.rbac.repository.RoleRepository;
 import com.hms.security.rbac.repository.UserRoleRepository;
 import com.hms.modules.notification.event.NotificationEvent;
 import com.hms.modules.notification.event.NotificationEventPublisher;
+import com.hms.modules.notification.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +30,10 @@ import java.util.stream.Collectors;
 @Service
 public class SubscriptionActivationRequestService {
 
+    private static final Set<String> FIRST_ADMIN_LOGIN_WORKFLOWS = Set.of(
+            "HOSPITAL_PROVISIONING_ADMIN_LOGIN",
+            "OWNER_BRANCH_ONBOARDING_ADMIN_LOGIN");
+
     private final SubscriptionRepository subscriptions;
     private final UserBranchRepository userBranches;
     private final UserRoleRepository userRoles;
@@ -38,6 +43,7 @@ public class SubscriptionActivationRequestService {
     private final BranchRepository branches;
     private final PlanRepository plans;
     private final NotificationEventPublisher notificationPublisher;
+    private final NotificationRepository notifications;
 
     public SubscriptionActivationRequestService(SubscriptionRepository subscriptions,
                                                 UserBranchRepository userBranches,
@@ -47,7 +53,8 @@ public class SubscriptionActivationRequestService {
                                                 BranchOnboardingRepository onboardings,
                                                 PlanRepository plans,
                                                 BranchRepository branches,
-                                                NotificationEventPublisher notificationPublisher) {
+                                                NotificationEventPublisher notificationPublisher,
+                                                NotificationRepository notifications) {
         this.subscriptions = subscriptions;
         this.userBranches = userBranches;
         this.userRoles = userRoles;
@@ -57,9 +64,10 @@ public class SubscriptionActivationRequestService {
         this.plans = plans;
         this.branches = branches;
         this.notificationPublisher = notificationPublisher;
+        this.notifications = notifications;
     }
 
-    /** Activates only explicitly tagged Super Admin hospital-provisioning subscriptions. */
+    /** Starts explicitly tagged provisioning/onboarding subscriptions on first Admin login. */
     @Transactional
     public void activateProvisionedSubscriptionsForFirstAdminLogin(UUID userId, UUID organizationId) {
         if (userId == null || organizationId == null) return;
@@ -68,7 +76,7 @@ public class SubscriptionActivationRequestService {
         if (branchIds.size() != 1) return;
 
         for (Subscription candidate : subscriptions.findByOrganizationIdOrderByCreatedAtDesc(organizationId)) {
-            if (!"HOSPITAL_PROVISIONING_ADMIN_LOGIN".equals(candidate.getActivationWorkflow())
+            if (!FIRST_ADMIN_LOGIN_WORKFLOWS.contains(candidate.getActivationWorkflow())
                     || !"PENDING".equals(candidate.getStatus())) continue;
             boolean assignedToAdmin = candidate.getBranchId() == null
                     ? branchIds.size() == 1
@@ -76,7 +84,7 @@ public class SubscriptionActivationRequestService {
             if (!assignedToAdmin) continue;
 
             Subscription locked = subscriptions.findForUpdate(candidate.getId()).orElse(null);
-            if (locked == null || !"HOSPITAL_PROVISIONING_ADMIN_LOGIN".equals(locked.getActivationWorkflow())
+            if (locked == null || !FIRST_ADMIN_LOGIN_WORKFLOWS.contains(locked.getActivationWorkflow())
                     || !"PENDING".equals(locked.getStatus()) || locked.getCurrentPeriodStart() != null) continue;
             BranchOnboarding onboarding = onboardings.findBySubscriptionId(locked.getId()).orElse(null);
             if (onboarding != null && (onboarding.getInvitationId() == null
@@ -112,6 +120,54 @@ public class SubscriptionActivationRequestService {
                 onboardings.save(onboarding);
                 publishSubscriptionStarted(onboarding, startedAt);
             }
+        }
+    }
+
+    /** Ensures provisioned owner invite actions exist after login, including legacy accounts. */
+    @Transactional
+    public void ensureProvisionedAdminInviteNotifications(UUID userId, UUID organizationId) {
+        if (userId == null || organizationId == null) return;
+        Instant createdAt = Instant.now();
+        for (Subscription subscription : subscriptions.findByOrganizationIdOrderByCreatedAtDesc(organizationId)) {
+            if (!"HOSPITAL_PROVISIONING_ADMIN_LOGIN".equals(subscription.getActivationWorkflow())
+                    || !"PENDING".equals(subscription.getStatus())) continue;
+            BranchOnboarding onboarding = onboardings.findBySubscriptionId(subscription.getId()).orElse(null);
+            if (onboarding == null) {
+                UUID branchId = subscription.getBranchId();
+                if (branchId == null) {
+                    List<com.hms.modules.branch.entity.Branch> organizationBranches =
+                            branches.findByOrganizationIdOrderByNameAsc(organizationId);
+                    if (organizationBranches.size() != 1) continue;
+                    branchId = organizationBranches.get(0).getId();
+                }
+                var branch = branches.findByIdAndOrganizationId(branchId, organizationId).orElse(null);
+                if (branch == null) continue;
+                onboarding = new BranchOnboarding();
+                onboarding.setOrganizationId(organizationId);
+                onboarding.setBranchId(branchId);
+                onboarding.setPlanId(subscription.getPlanId());
+                onboarding.setSubscriptionId(subscription.getId());
+                onboarding.setBranchNameSnapshot(branch.getName());
+                onboarding.setStatus(BranchOnboarding.STATUS_APPROVED);
+                onboarding.setReviewedAt(subscription.getCreatedAt() == null ? createdAt : subscription.getCreatedAt());
+                onboarding.setVisitRequired(false);
+                onboarding.setVisitStatus("NOT_SCHEDULED");
+                onboarding.setOnboardingStatus("IN_PROGRESS");
+                onboarding.setClientInterestStatus("INTERESTED");
+                onboarding.setCreatedAt(subscription.getCreatedAt() == null ? createdAt : subscription.getCreatedAt());
+                onboarding.setUpdatedAt(createdAt);
+                onboarding = onboardings.save(onboarding);
+            }
+            if (onboarding.getInvitationId() != null || !onboarding.isInvitationUnlocked()) continue;
+            UUID branchId = onboarding.getBranchId();
+            if (notifications.existsByOrganizationIdAndBranchIdAndUserIdAndEventTypeAndChannel(
+                    organizationId, branchId, userId, "BRANCH_ADMIN_INVITE_AVAILABLE", "IN_APP")) continue;
+            String branchName = branches.findByIdAndOrganizationId(branchId, organizationId)
+                    .map(branch -> branch.getName()).filter(name -> name != null && !name.isBlank()).orElse("your branch");
+            notificationPublisher.publish(new NotificationEvent(organizationId, onboarding.getBranchId(), userId, null,
+                    "BRANCH_ADMIN_INVITE_AVAILABLE", "IN_APP", null, null, java.util.Map.of(),
+                    "Hospital Admin invitation available",
+                    "You can invite a Hospital Admin for " + branchName + ".", createdAt));
         }
     }
 

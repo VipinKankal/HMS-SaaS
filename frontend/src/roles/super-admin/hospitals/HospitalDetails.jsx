@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Building2, Copy, CreditCard, Hospital, Mail, RefreshCw } from 'lucide-react';
 import { invitationService } from '../../../api/invitation.api';
@@ -12,21 +11,18 @@ const date = (value) => value ? new Date(value).toLocaleString() : '—';
 
 export default function HospitalDetails({ go }) {
   const { hospitals, selected, selectedId, setSelectedId, subscriptions, plans, statusLabel, notify, refresh } = useStore();
-  const { organizationId } = useParams();
   const [tab, setTab] = useState('Overview');
-  useEffect(() => { if (organizationId && hospitals.some((hospital) => hospital.id === organizationId)) setSelectedId(organizationId); }, [organizationId, hospitals, setSelectedId]);
   const invitations = useQuery({ queryKey: ['hospital-invitations', selected?.id], queryFn: () => invitationService.list({ organizationId: selected.id, page: 0, size: 100 }), enabled: Boolean(selected?.id), retry: false });
   const resend = async (id) => { try { await invitationService.resend(id); notify('Invitation reissued and queued for delivery.'); invitations.refetch(); } catch (reason) { notify(reason?.message || 'Invitation could not be reissued.'); } };
   const rows = invitations.data?.content || [];
   const related = useMemo(() => subscriptions.filter((item) => item.organizationId === selected?.id), [subscriptions, selected?.id]);
-  if (organizationId && !hospitals.some((hospital) => hospital.id === organizationId) && hospitals.length) return <Empty title="Hospital not found" description="The requested organization is missing or you are not authorized to view it."/>;
   if (!selected) return <Empty title="No hospitals" description="No organization is available to this account."/>;
   const url = tenantUrl(selected.slug);
   const copy = async (value, message) => { if (value) { await navigator.clipboard?.writeText(value); notify(message); } };
   const tabs = ['Overview', 'Branches', 'Subscriptions', 'Owner Invitation', 'Billing', 'Storage & Portal'];
   return <>
     <PageHead title="Hospital Details" description="Live organization, branch, subscription and invitation data." action={<div className="quick-actions"><Btn variant="outline" onClick={refresh}><RefreshCw size={16}/> Refresh</Btn><Btn variant="outline" onClick={() => go('hospitals')}><ArrowLeft size={16}/> All Hospitals</Btn></div>}/>
-    <div className="hospital-picker"><Field label="SELECT HOSPITAL"><select value={selectedId || ''} onChange={(e) => { setSelectedId(e.target.value); setTab('Overview'); go(`hospital-details/${e.target.value}`); }}>{hospitals.map((h) => <option value={h.id} key={h.id}>{h.name}</option>)}</select></Field></div>
+    <div className="hospital-picker"><Field label="SELECT HOSPITAL"><select value={selectedId || ''} onChange={(e) => { setSelectedId(e.target.value); setTab('Overview'); }}>{hospitals.map((h) => <option value={h.id} key={h.id}>{h.name}</option>)}</select></Field></div>
     <Panel className="hospital-hero"><span className="hospital-hero-logo"><Hospital size={30}/></span><div className="hospital-hero-info"><div className="hero-title"><h2>{selected.name}</h2><Badge tone={selected.status === 'ACTIVE' ? 'green' : 'amber'}>{statusLabel(selected.status)}</Badge></div><p><span>Organization UUID: {selected.id}</span><button className="icon-btn" aria-label="Copy organization UUID" onClick={() => copy(selected.id, 'Organization UUID copied.')}><Copy size={15}/></button><span>·</span><span>{selected.flow}</span><span>·</span><span>{selected.branches.length} branches</span></p>{url ? <div className="hero-domain">{url}<button aria-label="Copy hospital login URL" onClick={() => copy(url, 'Hospital login URL copied.')}><Copy size={15}/></button></div> : <p className="muted-text">A tenant login URL is unavailable because this organization has no slug.</p>}</div></Panel>
     <Panel className="detail-panel"><Tabs items={tabs} active={tab} onChange={setTab}/><div className="detail-content">
       {tab === 'Overview' && <div className="info-list"><div><span>Hospital code</span><strong>{selected.code}</strong></div><div><span>Slug</span><strong>{selected.slug || 'Not configured'}</strong></div><div><span>Company ID</span><strong>{selected.companyId}</strong></div><div><span>Primary email</span><strong>{selected.email}</strong></div><div><span>Phone</span><strong>{selected.phone || '—'}</strong></div><div><span>Address</span><strong>{[selected.addressLine1, selected.city, selected.state, selected.country, selected.postalCode].filter(Boolean).join(', ') || '—'}</strong></div><div><span>Workflow</span><Badge tone="blue">{selected.flow}</Badge></div></div>}

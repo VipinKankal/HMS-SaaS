@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { apiClient, unwrapApiResponse } from '../../../api/client';
@@ -30,8 +30,9 @@ const updateInterest = async ({ id, payload }) =>
 
 export default function BranchManagementPage() {
   const client = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const notificationBranchId = searchParams.get('branchId');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const notificationBranchId = location.state?.branchId;
   const [tab, setTab] = useState('ALL');
   const [search, setSearch] = useState('');
   const [view, setView] = useState('grid');
@@ -48,12 +49,8 @@ export default function BranchManagementPage() {
     const item = branches.data.find((entry) => entry.branchId === notificationBranchId);
     if (!item) return;
     setDetails(item);
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.delete('branchId');
-      return next;
-    }, { replace: true });
-  }, [branches.data, notificationBranchId, setSearchParams]);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [branches.data, location.pathname, navigate, notificationBranchId]);
   const refresh = () =>
     client.invalidateQueries({ queryKey: ['super-admin', 'branch-management'] });
   const scheduleMutation = useMutation({

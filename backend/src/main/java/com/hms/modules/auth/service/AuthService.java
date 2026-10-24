@@ -193,6 +193,10 @@ public class AuthService {
         userService.refreshLoginState(user);
         boolean firstSuccessfulAdminLogin = user.getLastLoginAt() == null && userRoles.contains("HOSPITAL_ADMIN");
         userService.registerSuccessfulLogin(user);
+        if (userRoles.contains("HOSPITAL_OWNER") && subscriptionActivationRequestService != null) {
+            subscriptionActivationRequestService.ensureProvisionedAdminInviteNotifications(
+                    user.getId(), user.getOrganizationId());
+        }
         if (userRoles.contains("HOSPITAL_ADMIN") && subscriptionActivationRequestService != null) {
             if (firstSuccessfulAdminLogin) {
                 subscriptionActivationRequestService.activateProvisionedSubscriptionsForFirstAdminLogin(

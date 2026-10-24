@@ -10,13 +10,13 @@ function branchNotificationTarget(item, pathname) {
   if (!String(item.eventType || '').startsWith('BRANCH_') || !item.branchId) return null;
   const eventType = String(item.eventType || '');
   if (pathname.startsWith('/super-admin')) {
-    return `/super-admin/branch-requests?branchId=${encodeURIComponent(item.branchId)}`;
+    return { pathname: '/super-admin/branch-requests', state: { branchId: item.branchId } };
   }
   const ownerAction = ['BRANCH_APPROVED', 'BRANCH_ADMIN_INVITE_AVAILABLE', 'BRANCH_PLAN_RECOMMENDED'].includes(eventType);
   // The Owner Alerts inbox is organization-wide and intentionally has no branch
   // filter, so notification navigation should not append an unused branchId.
   if (eventType === 'BRANCH_PLAN_RECOMMENDED') return '/hospital-owner/branches';
-  return ownerAction ? '/hospital-owner/alerts' : '/hospital-owner/branches';
+  return ownerAction ? '/hospital-owner/notifications' : '/hospital-owner/branches';
 }
 
 export default function NotificationInboxPage() {

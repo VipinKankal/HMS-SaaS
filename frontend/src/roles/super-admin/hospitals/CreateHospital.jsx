@@ -24,6 +24,13 @@ const newKey = () =>
   globalThis.crypto?.randomUUID?.() ||
   `hospital-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
+const newHospitalCode = () => {
+  const bytes = new Uint32Array(1);
+  globalThis.crypto?.getRandomValues?.(bytes);
+  const value = bytes[0] ?? Math.floor(Math.random() * 0xffffffff);
+  return String(100000 + (value % 900000));
+};
+
 const newBranch = (name = 'Main Branch') => ({
   key: newKey(),
   name,
@@ -34,7 +41,7 @@ const newBranch = (name = 'Main Branch') => ({
 const initialForm = () => ({
   companyId: '',
   name: '',
-  code: '',
+  code: newHospitalCode(),
   email: '',
   phone: '',
   addressLine1: '',
@@ -144,7 +151,7 @@ export default function CreateHospital({ go }) {
   const validationErrors = [];
   if (!form.companyId || !selectedCompany) validationErrors.push('Select an authorized company.');
   if (!form.name.trim()) validationErrors.push('Enter the hospital name.');
-  if (!form.code.trim()) validationErrors.push('Enter the hospital code.');
+  if (!/^\d{6}$/.test(form.code)) validationErrors.push('Hospital code must be six digits.');
   if (!isEmail(form.email)) validationErrors.push('Enter a valid primary email.');
   if (!isEmail(form.ownerEmail)) validationErrors.push('Enter a valid hospital owner email.');
   if (!branches.length) validationErrors.push('Add at least one branch.');
@@ -239,7 +246,7 @@ export default function CreateHospital({ go }) {
       }
       setSelectedId(result.organizationId);
       notify('Hospital created and owner invitation sent. Subscription remains pending.');
-      go(`hospital-details/${result.organizationId}`);
+      go('hospital-details');
     } catch (reason) {
       setError(reason?.message || 'Provisioning failed. Retry without changing the form to reuse the request key.');
     } finally {
@@ -274,8 +281,8 @@ export default function CreateHospital({ go }) {
               <InputField id="ch-hospital-name" label="Hospital name" required>
                 <input id="ch-hospital-name" required name="name" value={form.name} onChange={update} disabled={saving} placeholder="e.g. City Care Hospital" maxLength={150} />
               </InputField>
-              <InputField id="ch-hospital-code" label="Hospital code" required>
-                <input id="ch-hospital-code" required name="code" value={form.code} onChange={update} disabled={saving} placeholder="e.g. CITYCARE" maxLength={50} />
+              <InputField id="ch-hospital-code" label="Hospital code" required hint="Generated automatically. This six-digit code identifies the hospital.">
+                <input id="ch-hospital-code" required name="code" value={form.code} readOnly aria-readonly="true" inputMode="numeric" maxLength={6} />
               </InputField>
               <InputField id="ch-primary-email" label="Primary email" required>
                 <input id="ch-primary-email" required name="email" type="email" autoComplete="email" value={form.email} onChange={update} disabled={saving} placeholder="contact@hospital.example" />

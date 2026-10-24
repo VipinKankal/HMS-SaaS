@@ -190,7 +190,7 @@ function Card({ item, pending, hospitalAdmins = [], onDetails, onInvite }) {
 export default function OwnerBranchManagement() {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState('ALL');
+  const [tab, setTab] = useState('ACTIVE');
   const [search, setSearch] = useState('');
   const [view, setView] = useState('grid');
   const [details, setDetails] = useState(null);
@@ -278,23 +278,27 @@ export default function OwnerBranchManagement() {
       status: adminLoggedIn && subscriptionActive ? 'ACTIVE' : 'INACTIVE',
     };
   }).filter((item) => item.adminLoggedIn && item.subscription?.status === 'ACTIVE');
-  const visible = records.filter(
-    (x) =>
-      (tab === 'ALL' || displayStatus(x) === tab) &&
-      [x.branchName, x.city, x.state, x.planName]
+  const loading = branches.isLoading || onboardings.isLoading || subscriptions.isLoading || hospitalAdmins.isLoading || dashboard.isLoading;
+  // Keep onboarding cards visible before an Admin logs in so Owners can follow
+  // visit, recommendation, approval and invitation steps. Only operational
+  // summary metrics are restricted to branches with an active Admin session.
+  const visibleRequests = records
+    .map((item) => {
+      const adminLoggedIn = adminLoggedInBranchIds.has(item.branchId);
+      return {
+        ...item,
+        adminLoggedIn,
+        status: adminLoggedIn && item.subscription?.status === 'ACTIVE' ? 'ACTIVE' : item.status,
+      };
+    })
+    .filter((item) =>
+      displayStatus(item) === tab &&
+      [item.branchName, item.city, item.state, item.planName]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
-  );
-  const loading = branches.isLoading || onboardings.isLoading || subscriptions.isLoading || hospitalAdmins.isLoading || dashboard.isLoading;
-  const visibleAfterAdminLogin = ownerRecords.filter((item) => item.adminLoggedIn &&
-    (tab === 'ALL' || displayStatus(item) === tab) &&
-    [item.branchName, item.city, item.state, item.planName]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()));
+    );
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -311,12 +315,12 @@ export default function OwnerBranchManagement() {
         </button>
       </div>
       <BranchSummaryCards items={ownerRecords} ownerOperational />
-      <BranchTabs tab={tab} onChange={setTab} />
+      <BranchTabs tab={tab} onChange={setTab} visibleTabs={['ACTIVE', 'INACTIVE']} />
       <BranchFilters search={search} onSearch={setSearch} view={view} onView={setView} />
       {loading && <div className="h-56 animate-pulse rounded-2xl bg-slate-200" />}
       {!loading && (
         <div className={view === 'grid' ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
-          {visibleAfterAdminLogin.map((item) => (
+          {visibleRequests.map((item) => (
             <Card
               key={item.id}
               item={item}
@@ -328,7 +332,7 @@ export default function OwnerBranchManagement() {
           ))}
         </div>
       )}
-      {details && adminLoggedInBranchIds.has(details.branchId) && <BranchDetailsDrawer item={details} onClose={() => setDetails(null)} ownerView={String(details?.id).startsWith('branch-')} hospitalAdmins={adminList} />}
+      {details && <BranchDetailsDrawer item={details} onClose={() => setDetails(null)} ownerView={String(details?.id).startsWith('branch-')} hospitalAdmins={adminList} />}
       {open && <Wizard onClose={() => setOpen(false)} />}{' '}
       {target && (
         <InviteDialog

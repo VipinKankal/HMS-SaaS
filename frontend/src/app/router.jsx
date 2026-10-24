@@ -20,7 +20,6 @@ import {
   OwnerPricingPage,
   OwnerProfileSecurityPage,
   OwnerReportsPage,
-  OwnerSubscriptionsPage,
 } from '../roles/hospital-owner/management/OwnerManagementPages';
 import HospitalAdminRoute from '../roles/hospital-admin/routes/HospitalAdminRoute';
 import HospitalAdminLayout from '../roles/hospital-admin/layouts/HospitalAdminLayout';
@@ -69,14 +68,6 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    path: '/super-admin/hospital-details/:organizationId',
-    element: (
-      <SuperAdminRoute>
-        <SuperAdminFeature />
-      </SuperAdminRoute>
-    ),
-  },
-  {
     path: '/super-admin/:page',
     element: (
       <SuperAdminRoute>
@@ -98,12 +89,12 @@ export const router = createBrowserRouter([
       { path: 'branches', element: <OwnerBranchManagement /> },
       { path: 'staff', element: <OwnerStaffOverview /> },
       { path: 'organization', element: <OwnerOrganizationPage /> },
-      { path: 'subscriptions', element: <OwnerSubscriptionsPage /> },
+      { path: 'subscriptions', element: <Navigate to="/hospital-owner/branches" replace /> },
       { path: 'hospital-admins', element: <OwnerHospitalAdmins /> },
       { path: 'service-pricing', element: <OwnerPricingPage /> },
       { path: 'reports', element: <OwnerReportsPage /> },
-      { path: 'alerts', element: <NotificationInboxPage /> },
-      { path: 'notifications', element: <Navigate to="/hospital-owner/alerts" replace /> },
+      { path: 'alerts', element: <Navigate to="/hospital-owner/notifications" replace /> },
+      { path: 'notifications', element: <NotificationInboxPage /> },
       { path: 'monitoring/opd-ipd', element: <OwnerOpdIpdMonitoringPage /> },
       { path: 'monitoring/doctors', element: <OwnerDoctorMonitoringPage /> },
       { path: 'profile-security', element: <OwnerProfileSecurityPage /> },
@@ -120,7 +111,7 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="overview" replace /> },
       { path: 'overview', element: <OverviewPage /> },
       { path: 'directory', element: <DirectoryPage /> },
-      { path: 'directory/:staffId', element: <StaffProfilePage /> },
+      { path: 'directory/profile', element: <StaffProfilePage /> },
       { path: 'onboarding', element: <OnboardingPage /> },
       { path: 'invitations', element: <InvitationsPage /> },
       { path: 'access', element: <AccessControlPage /> },
@@ -141,7 +132,7 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="dashboard" replace /> },
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'patients', element: <PatientsPage /> },
-      { path: 'patients/:patientId', element: <PatientProfilePage /> },
+      { path: 'patients/profile', element: <PatientProfilePage /> },
       { path: 'registration', element: <RegistrationPage /> },
       { path: 'appointments', element: <AppointmentsPage /> },
       { path: 'schedule', element: <SchedulePage /> },

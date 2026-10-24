@@ -54,10 +54,11 @@ export default function OwnerOnboardingNotificationActions({ notifications = [],
     // event remains useful history after the visit has subsequently completed.
     const visitCards = notifications
       .filter((entry) => entry.branchId === item.branchId
-        && ['BRANCH_VISIT_SCHEDULED', 'BRANCH_VISIT_COMPLETED'].includes(entry.eventType))
+        && ['BRANCH_VISIT_REQUIRED', 'BRANCH_VISIT_SCHEDULED', 'BRANCH_VISIT_COMPLETED'].includes(entry.eventType))
       .map((notification) => ({
         ...item,
         notification,
+        requiredVisit: notification.eventType === 'BRANCH_VISIT_REQUIRED',
         scheduledVisit: notification.eventType === 'BRANCH_VISIT_SCHEDULED',
         completedVisit: notification.eventType === 'BRANCH_VISIT_COMPLETED',
       }));
@@ -84,13 +85,23 @@ export default function OwnerOnboardingNotificationActions({ notifications = [],
     {actions.map((item) => {
       const title = item.pendingPlan ? 'Plan recommendation'
         : item.canInvite ? 'Hospital Admin invitation available'
-          : item.completedVisit ? 'Site visit completed' : 'Site visit scheduled';
+          : item.requiredVisit ? 'Branch site visit required'
+            : item.completedVisit ? 'Site visit completed' : 'Site visit scheduled';
       const description = item.pendingPlan
         ? `Review the recommended plan: ${item.recommendedPlanName || item.planName || 'Custom plan'}.`
         : item.canInvite ? 'A Hospital Admin invitation is available for this approved branch.'
-          : item.completedVisit ? 'The Super Admin completed the site verification. Review the verified capacity and visit report.'
-            : 'The Super Admin has scheduled a site visit for this branch.';
+          : item.requiredVisit ? 'A site visit is required before this branch request can be approved.'
+            : item.completedVisit ? 'The Super Admin completed the site verification. Review the verified capacity and visit report.'
+              : 'The Super Admin has scheduled a site visit for this branch.';
       const branchAddress = [item.addressLine1, item.city, item.state, item.postalCode].filter(Boolean).join(', ');
+      const visitReason = item.admitsPatients
+        ? 'Patient admissions require an in-person verification visit.'
+        : [
+          item.planMonthlyVisitLimit != null && item.monthlyVisitsEstimate > item.planMonthlyVisitLimit
+            ? 'Monthly visit estimate exceeds the selected plan limit.' : null,
+          item.planUserLimit != null && item.systemUsersEstimate > item.planUserLimit
+            ? 'System user estimate exceeds the selected plan limit.' : null,
+        ].filter(Boolean).join(' ') || 'A verification visit is required before approval.';
       return <article key={item.notification.id} className={`border-b border-slate-100 p-4 sm:p-5 ${item.notification.readAt ? '' : 'bg-blue-50/40'}`}>
         <div className="flex items-start gap-3">
           <span aria-hidden="true" className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${item.notification.readAt ? 'bg-slate-200' : 'bg-blue-600'}`} />
@@ -103,6 +114,16 @@ export default function OwnerOnboardingNotificationActions({ notifications = [],
               </div>
             </div>
             <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600">{item.notification.body || description}</p>
+            {item.requiredVisit && <dl className="mt-3 grid gap-x-5 gap-y-2 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <div><dt className="text-xs text-slate-500">Request status</dt><dd className="font-medium text-slate-800">{item.status?.replaceAll('_', ' ') || 'Pending Super Admin review'}</dd></div>
+              <div><dt className="text-xs text-slate-500">Visit status</dt><dd className="font-medium text-slate-800">{item.visitStatus?.replaceAll('_', ' ') || 'Not scheduled'}</dd></div>
+              <div><dt className="text-xs text-slate-500">Reason</dt><dd className="font-medium text-slate-800">{visitReason}</dd></div>
+              <div><dt className="text-xs text-slate-500">Selected plan</dt><dd className="font-medium text-slate-800">{item.planName || 'Not provided'}</dd></div>
+              <div><dt className="text-xs text-slate-500">Estimated monthly visits</dt><dd className="font-medium text-slate-800">{item.monthlyVisitsEstimate ?? 'Not provided'}</dd></div>
+              <div><dt className="text-xs text-slate-500">Estimated system users</dt><dd className="font-medium text-slate-800">{item.systemUsersEstimate ?? 'Not provided'}</dd></div>
+              <div><dt className="text-xs text-slate-500">Branch contact</dt><dd className="font-medium text-slate-800">{item.visitContactName || 'Not provided'}{item.visitContactMobile ? ` · ${item.visitContactMobile}` : ''}</dd></div>
+              {branchAddress && <div className="lg:col-span-2"><dt className="text-xs text-slate-500">Branch location</dt><dd className="font-medium text-slate-800">{branchAddress}</dd></div>}
+            </dl>}
             {item.completedVisit && <dl className="mt-3 grid gap-x-5 gap-y-2 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
               <div><dt className="text-xs text-slate-500">Completed at</dt><dd className="font-medium text-slate-800">{item.visitCompletedAt ? new Date(item.visitCompletedAt).toLocaleString() : 'Not provided'}</dd></div>
               <div><dt className="text-xs text-slate-500">Verification person</dt><dd className="font-medium text-slate-800">{item.assignedVerificationPerson || 'Not assigned'}</dd></div>
@@ -128,7 +149,7 @@ export default function OwnerOnboardingNotificationActions({ notifications = [],
               <div><dt className="text-xs text-slate-500">Bed capacity</dt><dd className="font-medium text-slate-800">{item.recommendedPlanBedCapacity == null ? 'Unlimited' : Number(item.recommendedPlanBedCapacity).toLocaleString()}</dd></div>
               {item.recommendedPlanDescription && <div className="sm:col-span-2 lg:col-span-4"><dt className="text-xs text-slate-500">Description</dt><dd className="font-medium text-slate-800">{item.recommendedPlanDescription}</dd></div>}
             </dl>}
-            <p className="mt-2 text-xs text-slate-400">{item.notification.eventType} · {item.notification.readAt ? 'Read' : 'Unread'}{item.completedVisit ? ' · Visit completed' : item.scheduledVisit ? ' · Visit scheduled' : ' · Action required'}</p>
+            <p className="mt-2 text-xs text-slate-400">{item.notification.eventType} · {item.notification.readAt ? 'Read' : 'Unread'}{item.requiredVisit ? ' · Visit required' : item.completedVisit ? ' · Visit completed' : item.scheduledVisit ? ' · Visit scheduled' : ' · Action required'}</p>
             {!item.notification.readAt && <button type="button" onClick={() => onMarkRead?.(item.notification.id)} className="mt-2 text-xs font-semibold text-blue-700">Mark as read</button>}
             <div className="mt-3 flex flex-wrap gap-2">
               {item.pendingPlan && <>

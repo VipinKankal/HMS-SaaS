@@ -78,6 +78,18 @@ public class HospitalPermanentDeletionService {
         jdbc.update("delete from staff_invitations where organization_id = ?", organizationId);
         jdbc.update("delete from hospital_owner_invitations where organization_id = ?", organizationId);
         jdbc.update("delete from subscriptions where organization_id = ?", organizationId);
+        // Branch-scoped plans belong to the tenant branch. Remove only those plans
+        // and their feature links; platform/company plans with a null branch_id stay intact.
+        jdbc.update("""
+                delete from plan_features pf
+                using plans p, branches b
+                where pf.plan_id = p.id and p.branch_id = b.id and b.organization_id = ?
+                """, organizationId);
+        jdbc.update("""
+                delete from plans p
+                using branches b
+                where p.branch_id = b.id and b.organization_id = ?
+                """, organizationId);
         jdbc.update("delete from hospital_settings where organization_id = ?", organizationId);
     }
 

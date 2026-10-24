@@ -12,7 +12,7 @@ export default function Hospitals({ go }) {
   const [confirmName, setConfirmName] = useState('');
   const [deleting, setDeleting] = useState(false);
   const rows = useMemo(() => hospitals.filter((item) => (`${item.name} ${item.code} ${item.email}`).toLowerCase().includes(search.toLowerCase()) && (status === 'ALL' || item.status === status)), [hospitals, search, status]);
-  const open = (hospital) => { setSelectedId(hospital.id); go(`hospital-details/${hospital.id}`); };
+  const open = (hospital) => { setSelectedId(hospital.id); go('hospital-details'); };
   const remove = async () => {
     if (!removing || confirmName !== removing.name || deleting) return;
     setRemoveError(null);

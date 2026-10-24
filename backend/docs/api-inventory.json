@@ -2488,6 +2488,30 @@
     "handler": "NotificationController.markAllRead"
   },
   {
+    "module": "Notifications",
+    "method": "GET",
+    "endpoint": "/api/v1/notifications/unread-count",
+    "auth": "Staff JWT",
+    "description": "Returns unread, non-cleared notifications for the authenticated user and branch.",
+    "handler": "NotificationController.unreadCount"
+  },
+  {
+    "module": "Notifications",
+    "method": "POST",
+    "endpoint": "/api/v1/notifications/{id}/clear",
+    "auth": "Staff JWT",
+    "description": "Hide one notification for the authenticated recipient without deleting its business event.",
+    "handler": "NotificationController.clearOne"
+  },
+  {
+    "module": "Notifications",
+    "method": "POST",
+    "endpoint": "/api/v1/notifications/clear-all",
+    "auth": "Staff JWT",
+    "description": "Hide notifications created before the caller's recipient and branch scoped clear cursor.",
+    "handler": "NotificationController.clearAll"
+  },
+  {
     "module": "onboarding",
     "method": "GET",
     "endpoint": "/api/v1/owner/onboarding",

@@ -21,7 +21,6 @@ const NAV_SECTIONS = [
       { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, to: '/hospital-owner/dashboard', enabled: true },
       { key: 'branches', label: 'Branches', icon: Building2, to: '/hospital-owner/branches', enabled: true },
       { key: 'my-organization', label: 'My Organization', icon: Building2, to: '/hospital-owner/organization', enabled: true },
-      { key: 'subscriptions', label: 'Subscriptions', icon: FileBarChart, to: '/hospital-owner/subscriptions', enabled: true },
       { key: 'reports', label: 'Reports & Analytics', icon: FileBarChart, to: '/hospital-owner/reports', enabled: true },
     ],
   },
@@ -205,7 +204,7 @@ export default function OwnerLayout() {
               <p className="truncate text-sm font-semibold text-slate-900">{hospitalName}</p>
               <p className="text-xs text-slate-500">Hospital Owner Dashboard</p>
             </div>
-            <NotificationBell inboxPath="/hospital-owner/alerts" />
+            <NotificationBell inboxPath="/hospital-owner/notifications" />
           </div>
         </header>
 

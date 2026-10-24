@@ -14,6 +14,9 @@ import java.util.UUID;
 import com.hms.modules.notification.entity.Notification;
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
+    boolean existsByOrganizationIdAndBranchIdAndUserIdAndEventTypeAndChannel(
+            UUID organizationId, UUID branchId, UUID userId, String eventType, String channel);
+
     @Query(value = """
             select n.* from notifications n
             where n.user_id = :userId and n.channel = 'IN_APP'

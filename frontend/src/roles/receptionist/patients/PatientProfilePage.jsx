@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { receptionistService } from '../../../api/receptionist.api';
 import { patientService } from '../../../api/patient.api';
 import { DataTable, ErrorState, LoadingState, PageIntro, Panel } from '../components/ReceptionistUi';
@@ -9,15 +9,16 @@ const relationships = ['Father', 'Mother', 'Son', 'Daughter', 'Husband', 'Wife',
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
 
 export default function PatientProfilePage() {
-  const { patientId } = useParams(); const client = useQueryClient();
+  const { state } = useLocation(); const patientId = state?.patientId; const client = useQueryClient();
   const [familySearch, setFamilySearch] = useState(''); const [relatedPatientId, setRelatedPatientId] = useState(''); const [relationshipType, setRelationshipType] = useState('Guardian');
-  const profile = useQuery({ queryKey: ['receptionist', 'patient-profile', patientId], queryFn: () => receptionistService.profile(patientId) });
-  const family = useQuery({ queryKey: ['patient-family', patientId], queryFn: () => patientService.listFamilyRelationships(patientId) });
+  const profile = useQuery({ queryKey: ['receptionist', 'patient-profile', patientId], queryFn: () => receptionistService.profile(patientId), enabled: Boolean(patientId) });
+  const family = useQuery({ queryKey: ['patient-family', patientId], queryFn: () => patientService.listFamilyRelationships(patientId), enabled: Boolean(patientId) });
   const matches = useQuery({ queryKey: ['patient-family-candidates', familySearch], queryFn: () => patientService.list({ q: familySearch, size: 5 }), enabled: familySearch.trim().length >= 2 });
   const refresh = () => client.invalidateQueries({ queryKey: ['patient-family', patientId] });
   const link = useMutation({ mutationFn: () => patientService.addFamilyRelationship(patientId, { relatedPatientId, relationshipType }), onSuccess: () => { setRelatedPatientId(''); setFamilySearch(''); refresh(); } });
   const unlink = useMutation({ mutationFn: (id) => patientService.removeFamilyRelationship(patientId, id), onSuccess: refresh });
   const p = profile.data;
+  if (!patientId) return <ErrorState message="Select a patient from the patient list or search to view their profile." />;
   if (profile.isLoading) return <LoadingState />; if (profile.isError) return <ErrorState message={profile.error.message} onRetry={profile.refetch} />;
   return <div className="space-y-6"><PageIntro title={p.displayName || 'Patient profile'} description={`MRN ${p.uhid || '—'} · administrative profile`} />
     <div className="grid gap-6 lg:grid-cols-2"><Panel title="Information"><dl className="grid grid-cols-2 gap-4 p-4 text-sm"><div><dt className="text-slate-500">Date of birth</dt><dd>{p.dateOfBirth || '—'}</dd></div><div><dt className="text-slate-500">Age</dt><dd>{p.age ?? '—'}</dd></div><div><dt className="text-slate-500">Gender</dt><dd>{p.gender || '—'}</dd></div><div><dt className="text-slate-500">Contact</dt><dd>{p.mobile || p.email || '—'}</dd></div></dl></Panel><Panel title="Administrative actions"><div className="p-4"><Link className="text-sm font-semibold text-blue-700" to="/receptionist/appointments">Book an appointment</Link></div></Panel></div>

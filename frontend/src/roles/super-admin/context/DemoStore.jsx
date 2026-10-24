@@ -43,7 +43,25 @@ function toHospital(organization, branches, subscriptions, plans) {
 
 export function StoreProvider({ children }) {
   const [state, setState] = useState({ hospitals: [], plans: [], subscriptions: [], users: [], audit: [], totals: {}, availability: {}, profile: null, loading: true, error: null });
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedIdState] = useState(() => {
+    const userId = getSession()?.auth?.user?.id;
+    if (!userId) return null;
+    try { return window.sessionStorage.getItem(`hms:selected-hospital:${userId}`); } catch { return null; }
+  });
+  const setSelectedId = useCallback((value) => {
+    setSelectedIdState((current) => {
+      const next = typeof value === 'function' ? value(current) : value;
+      const userId = getSession()?.auth?.user?.id;
+      if (userId) {
+        try {
+          const key = `hms:selected-hospital:${userId}`;
+          if (next) window.sessionStorage.setItem(key, next);
+          else window.sessionStorage.removeItem(key);
+        } catch { /* Selection still works for this session if storage is unavailable. */ }
+      }
+      return next;
+    });
+  }, []);
   const [toast, setToast] = useState('');
   const refreshSequence = useRef(0);
   const identity = useRef(sessionIdentity());
@@ -87,7 +105,11 @@ export function StoreProvider({ children }) {
       if (getSession()?.accessToken) refresh();
     });
   }, [refresh]);
-  useEffect(() => { if (!selectedId && state.hospitals[0]) setSelectedId(state.hospitals[0].id); }, [selectedId, state.hospitals]);
+  useEffect(() => {
+    if (state.hospitals.length && !state.hospitals.some((hospital) => hospital.id === selectedId)) {
+      setSelectedId(state.hospitals[0].id);
+    }
+  }, [selectedId, setSelectedId, state.hospitals]);
   const selected = state.hospitals.find((hospital) => hospital.id === selectedId) || state.hospitals[0] || null;
   const store = useMemo(() => ({ ...state, selectedId, setSelectedId, selected, toast, setToast, notify: setToast, refresh, signedIn: true, logout: () => setToast(''), statusLabel, record: () => {} }), [state, selectedId, selected, toast, refresh]);
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;

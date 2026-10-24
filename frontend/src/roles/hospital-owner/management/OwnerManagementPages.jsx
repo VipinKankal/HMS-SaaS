@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Building2, CreditCard, FileBarChart, ShieldCheck, Stethoscope, Users } from 'lucide-react';
 import {
   cancelOwnerPriceVersion,
@@ -1012,8 +1012,9 @@ export function OwnerReportsPage() {
 }
 
 export function OwnerAlertsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const notificationBranchId = searchParams.get('branchId');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const notificationBranchId = location.state?.branchId;
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ['owner', 'alerts'],
@@ -1245,12 +1246,8 @@ export function OwnerAlertsPage() {
     const alert = allAlerts.find((item) => item.branchId === notificationBranchId);
     if (!alert) return;
     setDetails(alert);
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.delete('branchId');
-      return next;
-    }, { replace: true });
-  }, [allAlerts, notificationBranchId, setSearchParams, visibleAlerts.length]);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [allAlerts, location.pathname, navigate, notificationBranchId, visibleAlerts.length]);
   const groupedAlerts = useMemo(() => {
     const today = new Date();
     const yesterday = new Date(today);

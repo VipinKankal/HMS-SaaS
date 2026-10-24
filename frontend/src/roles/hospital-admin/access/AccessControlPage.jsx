@@ -198,7 +198,8 @@ export default function AccessControlPage() {
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex flex-wrap justify-end gap-1.5">
                         <Link
-                          to={`/hospital-admin/directory/${staff.id}`}
+                          to="/hospital-admin/directory/profile"
+                          state={{ staffId: staff.id }}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           <ShieldCheck size={13} />

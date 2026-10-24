@@ -64,6 +64,97 @@ class HospitalAdminStaffManagementIntegrationTests {
 
     // ------------------------------------------------------------------ onboarding + invitation
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"DOCTOR", "ACCOUNTANT", "RECEPTIONIST", "LAB_TECHNICIAN", "RADIOLOGIST"})
+    void extendedWizardCreatesActivatesAndIsolatesEachRole(String role) throws Exception {
+        Env env = onboardHospital(2);
+        String admin = provisionAdministrator(env, env.branchA());
+        String email = "wizard-" + UUID.randomUUID() + "@example.test";
+        Map<String, Object> details = professionalDetails(role);
+        Map<String, Object> payload = body("firstName", " Asha ", "lastName", "Shah", "email", email,
+                "phone", "+919876543210", "roleCode", role, "branchId", env.branchA(),
+                "professionalDetails", details, "sendInvitation", false, "requestKey", UUID.randomUUID());
+        JsonNode result = created(postJson("/api/v1/staff/onboarding", admin, payload));
+        UUID staffId = UUID.fromString(result.path("staffId").asText());
+        assertThat(result.path("invitationStatus").asText()).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("select employee_code from users where id = ?", String.class, staffId)).startsWith("EMP-");
+        assertThat(jdbc.queryForObject("select first_name from users where id = ?", String.class, staffId)).isEqualTo("Asha");
+        JsonNode replay = created(postJson("/api/v1/staff/onboarding", admin, payload));
+        assertThat(replay.path("staffId").asText()).isEqualTo(staffId.toString());
+        assertThat(jdbc.queryForObject("select count(*) from users where email = ?", Integer.class, email)).isEqualTo(1);
+        JsonNode professional = okData(getJson("/api/v1/staff/" + staffId + "/professional-details", admin));
+        assertThat(professional.path("details").path("qualification").asText()).isEqualTo("Approved qualification");
+        boolean clinical = role.equals("DOCTOR") || role.equals("RADIOLOGIST");
+        assertThat(professional.path("credentialStatus").asText()).isEqualTo(clinical ? "UNVERIFIED" : "NOT_APPLICABLE");
+        if (role.equals("DOCTOR")) {
+            assertThat(jdbc.queryForObject("select qualification from doctor_profiles where user_id = ?", String.class, staffId)).isEqualTo("Approved qualification");
+        }
+        String otherBranchAdmin = provisionAdministrator(env, env.branchB());
+        getJson("/api/v1/staff/" + staffId + "/professional-details", otherBranchAdmin).andExpect(status().isForbidden());
+        Env other = onboardHospital(1);
+        String otherAdmin = provisionAdministrator(other, other.branchA());
+        getJson("/api/v1/staff/" + staffId + "/professional-details", otherAdmin).andExpect(status().isForbidden());
+        Map<String, Object> denied = new LinkedHashMap<>(payload);
+        denied.put("branchId", env.branchB()); denied.put("email", "denied-" + email); denied.put("requestKey", UUID.randomUUID());
+        postJson("/api/v1/staff/onboarding", admin, denied).andExpect(status().isForbidden());
+        String invitationId = result.path("invitationId").asText();
+        okData(postJson("/api/v1/staff/invitations/" + invitationId + "/resend", admin, body()));
+        String raw = staffInviteToken(email);
+        okData(postJson("/api/v1/staff/invitations/accept", null, body("token", raw, "password", PASSWORD)));
+        String staffToken = login(email);
+        assertThat(strings(okData(getJson("/api/v1/me", staffToken)).path("roles"))).contains(role);
+        getJson("/api/v1/staff/directory", staffToken).andExpect(status().isForbidden());
+        if (clinical) {
+            assertThat(jdbc.queryForObject("select credential_status from staff_professional_details where user_id = ?", String.class, staffId)).isEqualTo("UNVERIFIED");
+        }
+        assertThat(jdbc.queryForObject("select count(*) from audit_logs where entity_id = ?", Integer.class, staffId)).isGreaterThan(0);
+        postJson("/api/v1/staff/invitations/accept", null, body("token", raw, "password", PASSWORD)).andExpect(status().isBadRequest());
+    }
+
+    @Test void invalidProfessionalDataAndDuplicateRegistrationRollBackEntireAccount() throws Exception {
+        Env env = onboardHospital(1);
+        String admin = provisionAdministrator(env, env.branchA());
+        Map<String, Object> details = professionalDetails("DOCTOR");
+        Map<String, Object> payload = body("firstName", "Test", "lastName", "Doctor", "email", "registration-" + code() + "@example.test",
+                "phone", "+919876543210", "roleCode", "DOCTOR", "professionalDetails", details);
+        created(postJson("/api/v1/staff/onboarding", admin, payload));
+        String duplicateEmail = "duplicate-" + code() + "@example.test";
+        payload.put("email", duplicateEmail);
+        postJson("/api/v1/staff/onboarding", admin, payload).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from users where email = ?", Integer.class, duplicateEmail)).isZero();
+        details.put("medicalCouncil", "Another council");
+        created(postJson("/api/v1/staff/onboarding", admin, payload));
+        details.put("registrationNumber", "!"); payload.put("email", "invalid-" + code() + "@example.test");
+        postJson("/api/v1/staff/onboarding", admin, payload).andExpect(status().isBadRequest());
+        details.put("registrationNumber", "");
+        postJson("/api/v1/staff/onboarding", admin, payload).andExpect(status().isBadRequest());
+    }
+
+    @Test void invitationCannotRestoreRemovedBranchAssignmentAndExpiredInvitationCanBeReissued() throws Exception {
+        Env env = onboardHospital(1);
+        String admin = provisionAdministrator(env, env.branchA());
+        UUID staff = onboardStaff(admin, env, env.branchA(), "RECEPTIONIST");
+        String email = staffEmail(staff);
+        String oldToken = staffInviteToken(email);
+        String id = jdbc.queryForObject("select id from staff_invitations where user_id = ?", UUID.class, staff).toString();
+        jdbc.update("update staff_invitations set expires_at = now() - interval '1 day', last_sent_at = now() - interval '1 hour' where user_id = ?", staff);
+        okData(postJson("/api/v1/staff/invitations/" + id + "/resend", admin, body()));
+        postJson("/api/v1/staff/invitations/accept", null, body("token", oldToken, "password", PASSWORD)).andExpect(status().isNotFound());
+        String newToken = staffInviteToken(email);
+        jdbc.update("update user_branches set status = 'INACTIVE' where user_id = ?", staff);
+        postJson("/api/v1/staff/invitations/accept", null, body("token", newToken, "password", PASSWORD)).andExpect(status().isBadRequest());
+    }
+
+    private Map<String, Object> professionalDetails(String role) {
+        Map<String, Object> details = body("qualification", "Approved qualification", "designation", "Consultant",
+                "employmentType", "FULL_TIME", "joiningDate", "2026-10-01", "experienceYears", 3);
+        if (role.equals("DOCTOR") || role.equals("RADIOLOGIST")) {
+            details.put("registrationNumber", "REG-" + code());
+            details.put("medicalCouncil", "State Council"); details.put("registrationJurisdiction", "India");
+        }
+        return details;
+    }
+
     @Test void administratorOnboardsStaffAndInvitationLifecycleIsSecure() throws Exception {
         Env env = onboardHospital(2);
         String adminToken = provisionAdministrator(env, env.branchA());
@@ -133,7 +224,7 @@ class HospitalAdminStaffManagementIntegrationTests {
         assertThat(directory.path("content")).anySatisfy(row ->
                 assertThat(row.path("id").asText()).isEqualTo(staffId.toString()));
 
-        // The 360° profile splits employment from account state and includes onboarding progress.
+        // The 360Â° profile splits employment from account state and includes onboarding progress.
         JsonNode profile = okData(getJson("/api/v1/staff/" + staffId + "/profile", adminToken));
         assertThat(profile.path("employmentStatus").asText()).isEqualTo("ACTIVE");
         assertThat(profile.path("accountStatus").asText()).isEqualTo("ACTIVE");
@@ -352,7 +443,7 @@ class HospitalAdminStaffManagementIntegrationTests {
         String adminToken = provisionAdministrator(env, env.branchA());
         UUID staffId = onboardStaff(adminToken, env, env.branchA(), "LAB_TECHNICIAN");
 
-        String content = Base64.getEncoder().encodeToString("certificate".getBytes(StandardCharsets.UTF_8));
+        String content = Base64.getEncoder().encodeToString("%PDF-1.4 certificate".getBytes(StandardCharsets.UTF_8));
         JsonNode upload = created(postJson("/api/v1/staff/documents", adminToken,
                 body("staffId", staffId, "category", "QUALIFICATION", "title", "Degree",
                         "fileName", "degree.pdf", "mimeType", "application/pdf", "contentBase64", content)));
@@ -632,3 +723,4 @@ class HospitalAdminStaffManagementIntegrationTests {
         return values;
     }
 }
+

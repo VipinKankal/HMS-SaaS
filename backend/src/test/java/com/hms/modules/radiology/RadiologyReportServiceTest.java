@@ -34,6 +34,7 @@ import com.hms.modules.radiology.service.RadiologyReportService;
 import com.hms.modules.radiology.service.RadiologyStudyService;
 @ExtendWith(MockitoExtension.class)
 class RadiologyReportServiceTest {
+    @Mock com.hms.modules.staff.service.StaffClinicalCredentialPolicy credentialPolicy;
 
     @Mock
     private RadiologyReportRepository repository;

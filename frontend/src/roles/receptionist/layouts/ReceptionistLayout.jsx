@@ -1,26 +1,68 @@
-import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { CalendarDays, ClipboardList, CreditCard, LayoutDashboard, LogOut, Menu, Search, Stethoscope, UserPlus, Users, X, BedDouble, ListOrdered, Settings, CalendarClock } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Activity, BedDouble, CalendarDays, ChartNoAxesCombined, ChevronLeft, ClipboardList, CreditCard, LayoutDashboard, LogOut, Menu, Search, Stethoscope, UserRoundPlus, Users, X } from 'lucide-react';
 import { clearSession } from '../../../auth/session';
 import { useSession } from '../../../shared/hooks/useSession';
-import { Modal } from '../../../shared/components/ui';
-import { patientService } from '../../../api/patient.api';
 import NotificationBell from '../../../shared/notifications/NotificationBell';
+import { groups, screens } from '../screens';
 
-const nav = [
-  ['Dashboard', 'dashboard', LayoutDashboard], ['Patients', 'patients', Users], ['Registration', 'registration', UserPlus], ['Appointments', 'appointments', CalendarDays], ['Doctor Auto Schedule', 'schedule', CalendarClock], ['Live Queue', 'queue', ListOrdered], ['IPD Admissions & Discharges', 'ipd', BedDouble], ['Billing & Payments', 'billing', CreditCard], ['Daily Worklist', 'worklist', ClipboardList], ['Tasks & Handover', 'tasks', ClipboardList], ['Profile & Settings', 'profile', Settings],
-];
-function Links({ close }) { return <nav className="space-y-1 p-3">{nav.map(([label, to, Icon]) => <NavLink key={to} to={to} onClick={close} className={({isActive}) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${isActive ? 'bg-teal-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}><Icon size={17}/>{label}</NavLink>)}</nav>; }
+const icons = { dashboard: LayoutDashboard, patients: Users, registration: UserRoundPlus, appointments: CalendarDays, queue: Activity, ipd: BedDouble, billing: CreditCard, tasks: ClipboardList, reports: ChartNoAxesCombined, profile: Stethoscope };
+const firstScreen = { dashboard: 'overview', patients: 'directory', registration: 'new-patient', appointments: 'appointment-list', queue: 'live-queue', ipd: 'ipd-overview', billing: 'billing-overview', tasks: 'task-board', reports: 'daily-reports', profile: 'my-profile' };
+const aliasSlug = { '/receptionist/dashboard': 'overview', '/receptionist/patients': 'directory', '/receptionist/registration': 'new-patient', '/receptionist/appointments': 'appointment-list', '/receptionist/queue': 'live-queue', '/receptionist/ipd': 'ipd-overview', '/receptionist/billing': 'billing-overview', '/receptionist/tasks': 'task-board', '/receptionist/worklist': 'daily-worklist', '/receptionist/profile': 'my-profile' };
+
 export default function ReceptionistLayout() {
- const [open, setOpen] = useState(false); const [lookupOpen, setLookupOpen] = useState(false); const { organization, selectedBranch, branches, user } = useSession(); const navigate = useNavigate(); const branch = branches.find((b) => b.id === selectedBranch)?.name || 'Assigned branch';
- const sidebar = <aside className="flex h-full flex-col bg-slate-900"><div className="flex items-center gap-3 border-b border-slate-800 px-5 py-5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500 text-white"><Stethoscope size={19}/></span><div className="min-w-0"><p className="truncate font-bold text-white">{organization?.name || 'HMS SaaS'}</p><p className="text-xs text-slate-400">Reception desk</p></div></div><div className="flex-1 overflow-y-auto"><Links close={() => setOpen(false)} /></div><button type="button" onClick={() => {clearSession('logout');navigate('/login',{replace:true});}} className="m-3 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800"><LogOut size={17}/>Secure logout</button></aside>;
- return <div className="min-h-screen bg-slate-50 lg:flex"><div className="hidden w-64 shrink-0 lg:block">{sidebar}</div>{open && <div className="fixed inset-0 z-50 lg:hidden"><button aria-label="Close menu" onClick={() => setOpen(false)} className="absolute inset-0 bg-slate-950/50"/><div className="relative h-full w-72">{sidebar}<button aria-label="Close menu" onClick={() => setOpen(false)} className="absolute right-3 top-3 rounded p-2 text-white"><X/></button></div></div>}<div className="min-w-0 flex-1"><header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur"><div className="flex items-center gap-3 px-4 py-3 sm:px-6"><button aria-label="Open menu" onClick={() => setOpen(true)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"><Menu/></button><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-slate-900">{branch}</p><p className="text-xs text-slate-500">{new Intl.DateTimeFormat(undefined,{weekday:'short',month:'short',day:'numeric'}).format(new Date())}</p></div><button type="button" onClick={() => setLookupOpen(true)} className="hidden max-w-xs flex-1 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left hover:border-blue-400 md:flex"><Search size={16} className="text-slate-400"/><span className="text-sm text-slate-400">Search Hospital Patient ID / Aadhaar</span></button><NotificationBell inboxPath="/receptionist/notifications"/><span className="hidden text-sm font-medium text-slate-700 sm:block">{user?.firstName || 'Receptionist'}</span></div></header><main className="px-4 py-6 sm:px-6 lg:px-8"><div className="mx-auto max-w-7xl"><Outlet/></div></main></div>{lookupOpen && <PatientLookupModal onClose={() => setLookupOpen(false)} onOpenPatient={(id) => { setLookupOpen(false); navigate('/receptionist/patients/profile', { state: { patientId: id } }); }} onRegister={() => { setLookupOpen(false); navigate('/receptionist/registration'); }} />}</div>;
-}
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { organization, selectedBranch, branches, user } = useSession();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const branchName = branches.find((branch) => branch.id === selectedBranch)?.name || 'Assigned branch';
+  const current = useMemo(() => screens.find((screen) => screen.path === location.pathname)
+    || screens.find((screen) => screen.slug === aliasSlug[location.pathname])
+    || screens.find((screen) => screen.slug === location.pathname.split('/').at(-1)), [location.pathname]);
+  const activeGroup = groups.find((group) => group.base === current?.base) || groups.find((group) => group.base === 'dashboard');
+  const isPatientDirectory = current?.base === 'patients' && current?.slug === 'directory';
+  const goToSearch = (event) => {
+    event.preventDefault();
+    const value = searchText.trim();
+    if (!value) return;
+    navigate('/receptionist/patients', { state: { search: value } });
+    setSearchText('');
+    setMobileOpen(false);
+  };
+  const sidebar = <aside className={`rp-sidebar ${collapsed ? 'rp-sidebar-collapsed' : ''}`}>
+    <div className="rp-brand"><span className="rp-brand-mark"><Stethoscope size={20}/></span>{!collapsed && <div><strong>{organization?.name || 'HMS SaaS'}</strong><small>Receptionist Portal</small></div>}<button type="button" className="rp-collapse" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed((value) => !value)}><ChevronLeft size={16}/></button></div>
+    <div className="rp-sidebar-caption">{collapsed ? '' : 'Workspace'}</div>
+    <nav className="rp-nav" aria-label="Receptionist workflows">
+      {groups.filter((group) => group.base !== 'auth').map((group) => {
+        const Icon = icons[group.base] || Activity;
+        return <NavLink key={group.base} to={`/receptionist/${group.base}/${firstScreen[group.base]}`} onClick={() => setMobileOpen(false)} title={group.title} className={`rp-nav-link ${activeGroup.base === group.base ? 'rp-nav-active' : ''}`}><Icon size={18}/>{!collapsed && <span>{group.base === 'ipd' ? 'IPD Admissions & Discharges' : group.base === 'profile' ? 'Profile & Settings' : group.title}</span>}</NavLink>;
+      })}
+    </nav>
+    <div className="rp-sidebar-bottom"><div className="rp-hospital-label">HMS Healthcare</div><button type="button" onClick={() => { clearSession('logout'); navigate('/login', { replace: true }); }} className="rp-logout"><LogOut size={17}/>{!collapsed && 'Secure logout'}</button></div>
+  </aside>;
 
-function PatientLookupModal({ onClose, onOpenPatient, onRegister }) {
-  const [step, setStep] = useState('HOSPITAL_ID'); const [value, setValue] = useState(''); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
-  const submit = async (event) => { event.preventDefault(); setError(''); setLoading(true); try { const patient = step === 'HOSPITAL_ID' ? await patientService.lookupByHospitalPatientId(value) : await patientService.lookupByAadhaarNumber(value); onOpenPatient(patient.id); } catch (requestError) { if (step === 'HOSPITAL_ID') { setStep('AADHAAR'); setValue(''); setError('No record was found using that Hospital Patient ID. You can now try an authorized Aadhaar lookup.'); } else { setStep('NOT_FOUND'); } } finally { setLoading(false); } };
-  const labels = { HOSPITAL_ID: ['Hospital Patient ID', 'Enter the Hospital Patient ID (MRN/UHID).'], AADHAAR: ['Authorized Aadhaar lookup', 'Enter the patient’s 12-digit Aadhaar number only after authorization and identity verification.'] };
-  if (step === 'NOT_FOUND') return <Modal title="No patient record found" description="No record was found with the authorized identifiers provided." onClose={onClose} footer={<><button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Close</button><button type="button" onClick={onRegister} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">New Patient Registration</button></>}><p className="text-sm text-slate-600">Before registering, confirm that the patient is not already registered under another Hospital Patient ID.</p></Modal>;
-  return <Modal title="Find patient" description={`Step ${step === 'HOSPITAL_ID' ? '1 of 2' : '2 of 2'} — ${labels[step][0]}`} onClose={onClose}><form onSubmit={submit} className="space-y-4"><p className="text-sm text-slate-600">{labels[step][1]}</p><label className="block text-sm font-medium text-slate-700">{labels[step][0]}<input autoFocus required value={value} onChange={(event) => setValue(event.target.value)} inputMode={step === 'AADHAAR' ? 'numeric' : undefined} pattern={step === 'AADHAAR' ? '[0-9 ]{12,14}' : undefined} maxLength={step === 'AADHAAR' ? 14 : 80} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder={step === 'HOSPITAL_ID' ? 'e.g. UHID-000123' : '12-digit Aadhaar number'} /></label>{error && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{error}</p>}<div className="flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Cancel</button><button disabled={loading} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{loading ? 'Searching…' : 'Search'}</button></div></form></Modal>;
+  return <div className="rp-shell">
+    <div className="rp-desktop-sidebar">{sidebar}</div>
+    {mobileOpen && <div className="rp-mobile-overlay"><button type="button" aria-label="Close navigation" className="rp-overlay-close" onClick={() => setMobileOpen(false)}/><div className="rp-mobile-sidebar">{sidebar}<button type="button" aria-label="Close navigation" className="rp-mobile-x" onClick={() => setMobileOpen(false)}><X size={20}/></button></div></div>}
+    <div className="rp-main">
+      <header className="rp-header">
+        <button type="button" aria-label="Open navigation" className="rp-menu-button" onClick={() => setMobileOpen(true)}><Menu size={20}/></button>
+        <div className="rp-header-context"><p>{organization?.name || 'HMS SaaS'}</p><small>{branchName}</small></div>
+        <button type="button" className="rp-mobile-search-toggle" aria-label={mobileSearchOpen ? 'Close patient search' : 'Open patient search'} onClick={() => setMobileSearchOpen((open) => !open)}>{mobileSearchOpen ? <X size={18}/> : <Search size={18}/>}</button>
+        <form className={`rp-search ${mobileSearchOpen ? 'rp-search-open' : ''}`} onSubmit={goToSearch}><Search size={17}/><input aria-label="Search patients" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search patient, UHID, mobile..."/><button type="submit">Search</button></form>
+        <div className="rp-branch-chip"><span/>{branchName}</div>
+        <NotificationBell inboxPath="/receptionist/notifications" className="rp-notifications"/>
+        <div className="rp-user"><span className="rp-avatar">{(user?.firstName || user?.email || 'R').slice(0, 1).toUpperCase()}</span><div><strong>{[user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'Receptionist'}</strong><small>Receptionist · {branchName}</small></div></div>
+      </header>
+      <main className="rp-content">
+        {current && !isPatientDirectory && <div className="rp-page-heading"><div><div className="rp-breadcrumb">Receptionist Portal <span>›</span> {current.group}</div><h1>{current.title}</h1><p>{current.description}</p></div><span className="rp-date">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date())} · {branchName}</span></div>}
+        {activeGroup && activeGroup.base !== 'queue' && !isPatientDirectory && <nav className="rp-screen-tabs" aria-label={`${activeGroup.title} screens`}>{activeGroup.items.map((screen) => <Link key={screen.slug} to={screen.path} className={`rp-screen-tab ${current?.slug === screen.slug ? 'rp-screen-tab-active' : ''}`}>{screen.title}</Link>)}</nav>}
+        <Outlet/>
+        <footer className="rp-footer">HMS SaaS · Receptionist Portal · Connected to HMS SaaS API</footer>
+      </main>
+    </div>
+  </div>;
 }

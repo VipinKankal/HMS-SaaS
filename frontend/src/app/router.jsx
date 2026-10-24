@@ -39,18 +39,7 @@ import DepartmentsPage from '../roles/hospital-admin/departments/DepartmentsPage
 import StaffHome from '../roles/staff/home/StaffHome';
 import ReceptionistRoute from '../roles/receptionist/routes/ReceptionistRoute';
 import ReceptionistLayout from '../roles/receptionist/layouts/ReceptionistLayout';
-import DashboardPage from '../roles/receptionist/dashboard/DashboardPage';
-import PatientsPage from '../roles/receptionist/patients/PatientsPage';
-import RegistrationPage from '../roles/receptionist/patients/RegistrationPage';
-import AppointmentsPage from '../roles/receptionist/appointments/AppointmentsPage';
-import SchedulePage from '../roles/receptionist/appointments/SchedulePage';
-import QueuePage from '../roles/receptionist/queue/QueuePage';
-import IpdPage from '../roles/receptionist/ipd/IpdPage';
-import BillingPage from '../roles/receptionist/billing/BillingPage';
-import WorklistPage from '../roles/receptionist/worklist/WorklistPage';
-import TasksPage from '../roles/receptionist/tasks/TasksPage';
-import ProfilePage from '../roles/receptionist/profile/ProfilePage';
-import PatientProfilePage from '../roles/receptionist/patients/PatientProfilePage';
+import ReceptionistScreenRouter from '../roles/receptionist/ReceptionistScreenRouter';
 import NotificationInboxPage from '../shared/notifications/NotificationInboxPage';
 
 export const router = createBrowserRouter([
@@ -129,19 +118,20 @@ export const router = createBrowserRouter([
     path: '/receptionist',
     element: <ReceptionistRoute><ReceptionistLayout /></ReceptionistRoute>,
     children: [
-      { index: true, element: <Navigate to="dashboard" replace /> },
-      { path: 'dashboard', element: <DashboardPage /> },
-      { path: 'patients', element: <PatientsPage /> },
-      { path: 'patients/profile', element: <PatientProfilePage /> },
-      { path: 'registration', element: <RegistrationPage /> },
-      { path: 'appointments', element: <AppointmentsPage /> },
-      { path: 'schedule', element: <SchedulePage /> },
-      { path: 'queue', element: <QueuePage /> },
-      { path: 'ipd', element: <IpdPage /> },
-      { path: 'billing', element: <BillingPage /> },
-      { path: 'worklist', element: <WorklistPage /> },
-      { path: 'tasks', element: <TasksPage /> },
-      { path: 'profile', element: <ProfilePage /> },
+      { index: true, element: <Navigate to="/receptionist/dashboard/overview" replace /> },
+      { path: ':section/:slug', element: <ReceptionistScreenRouter /> },
+      { path: 'dashboard', element: <Navigate to="/receptionist/dashboard/overview" replace /> },
+      { path: 'patients', element: <Navigate to="/receptionist/patients/directory" replace /> },
+      { path: 'patients/profile', element: <Navigate to="/receptionist/patients/patient-profile" replace /> },
+      { path: 'registration', element: <Navigate to="/receptionist/registration/new-patient" replace /> },
+      { path: 'appointments', element: <Navigate to="/receptionist/appointments/appointment-list" replace /> },
+      { path: 'schedule', element: <Navigate to="/receptionist/appointments/doctor-schedule" replace /> },
+      { path: 'queue', element: <Navigate to="/receptionist/queue/live-queue" replace /> },
+      { path: 'ipd', element: <Navigate to="/receptionist/ipd/ipd-overview" replace /> },
+      { path: 'billing', element: <Navigate to="/receptionist/billing/billing-overview" replace /> },
+      { path: 'worklist', element: <Navigate to="/receptionist/dashboard/daily-worklist" replace /> },
+      { path: 'tasks', element: <Navigate to="/receptionist/tasks/task-board" replace /> },
+      { path: 'profile', element: <Navigate to="/receptionist/profile/my-profile" replace /> },
       { path: 'notifications', element: <NotificationInboxPage /> },
     ],
   },

@@ -8,7 +8,7 @@ export const registrationSchema = z.object({
   genderId: z.string().min(1, 'Gender is required'),
   mobileNumber: z.string().max(30).optional(),
   alternateMobile: z.string().max(30).optional(),
-  emailAddress: z.string().max(255).email('Invalid email address').optional(),
+  emailAddress: z.union([z.literal(''), z.string().max(255).email('Invalid email address')]).optional(),
   addressLine: z.string().max(300).optional(),
   city: z.string().max(120).optional(),
   state: z.string().max(120).optional(),

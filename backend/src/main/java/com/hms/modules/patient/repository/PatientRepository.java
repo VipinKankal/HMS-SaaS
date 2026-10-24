@@ -13,6 +13,8 @@ import java.util.UUID;
 import com.hms.modules.patient.entity.Patient;
 public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpecificationExecutor<Patient> {
 
+    java.util.Optional<Patient> findFirstByOrganizationIdAndBranchIdAndUhidIgnoreCase(UUID organizationId, UUID branchId, String uhid);
+
     boolean existsByOrganizationIdAndUhid(UUID organizationId, String uhid);
 
     @Query("""
@@ -41,6 +43,7 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
             left join p.contacts c
             left join p.identifiers i
             where p.organizationId = :organizationId
+              and (:branchId is null or p.branchId = :branchId)
               and (cast(:status as string) is null or p.status = :status)
               and (:genderId is null or p.genderId = :genderId)
               and (:dateOfBirth is null or p.dateOfBirth = :dateOfBirth)
@@ -54,6 +57,7 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
                  or lower(i.identifierValue) like lower(concat(concat('%', :q), '%'))))
             """)
     Page<Patient> searchWithContactsAndIdentifiers(@Param("organizationId") UUID organizationId,
+                                                    @Param("branchId") UUID branchId,
                                                     @Param("q") String q,
                                                     @Param("uhid") String uhid,
                                                     @Param("status") String status,

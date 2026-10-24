@@ -6,6 +6,8 @@ import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.ipd.entity.BedAssignment;
 import com.hms.modules.ipd.repository.BedAssignmentRepository;
+import com.hms.modules.ipd.repository.AdmissionRepository;
+import com.hms.modules.ipd.repository.BedRepository;
 import com.hms.modules.ipd.service.BedAssignmentService;
 import com.hms.modules.receptionist.dto.request.BedTransferRequestCreate;
 import com.hms.modules.receptionist.dto.response.BedTransferResponse;
@@ -30,15 +32,21 @@ public class BedTransferRequestService {
     private final BedAssignmentRepository bedAssignmentRepository;
     private final BedAssignmentService bedAssignmentService;
     private final AuthorizationService authorizationService;
+    private final AdmissionRepository admissionRepository;
+    private final BedRepository bedRepository;
 
     public BedTransferRequestService(BedTransferRequestRepository transferRequestRepository,
                                      BedAssignmentRepository bedAssignmentRepository,
                                      BedAssignmentService bedAssignmentService,
-                                     AuthorizationService authorizationService) {
+                                     AuthorizationService authorizationService,
+                                     AdmissionRepository admissionRepository,
+                                     BedRepository bedRepository) {
         this.transferRequestRepository = transferRequestRepository;
         this.bedAssignmentRepository = bedAssignmentRepository;
         this.bedAssignmentService = bedAssignmentService;
         this.authorizationService = authorizationService;
+        this.admissionRepository = admissionRepository;
+        this.bedRepository = bedRepository;
     }
 
     @Transactional(readOnly = true)
@@ -62,7 +70,9 @@ public class BedTransferRequestService {
     public BedTransferResponse get(UUID id) {
         authorizationService.requirePermission("RECEP_BED_VIEW");
         UUID orgId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
         BedTransferRequest request = transferRequestRepository.findByIdAndOrganizationId(id, orgId)
+                .filter(row -> branchId.equals(row.getBranchId()))
                 .orElseThrow(() -> new ResourceNotFoundException("TRANSFER_REQUEST_NOT_FOUND", "Transfer request not found"));
         return toResponse(request);
     }
@@ -73,11 +83,25 @@ public class BedTransferRequestService {
         UUID orgId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
 
+        var admission = admissionRepository.findById(request.getAdmissionId())
+                .filter(row -> orgId.equals(row.getOrganizationId()) && branchId.equals(row.getBranchId()))
+                .orElseThrow(() -> new ResourceNotFoundException("ADMISSION_NOT_FOUND", "Admission not found"));
+        var targetBed = bedRepository.findById(request.getToBedId())
+                .filter(row -> orgId.equals(row.getOrganizationId()) && branchId.equals(row.getBranchId()))
+                .orElseThrow(() -> new ResourceNotFoundException("BED_NOT_FOUND", "Bed not found"));
+        if (!"ADMITTED".equals(admission.getStatus()) || !"AVAILABLE".equals(targetBed.getStatus())) {
+            throw new BusinessRuleException("TRANSFER_TARGET_UNAVAILABLE", "Only an active admission can request an available bed");
+        }
+
         BedAssignment activeAssignment = bedAssignmentRepository
                 .findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(
                         request.getAdmissionId(), "ACTIVE")
                 .orElseThrow(() -> new BusinessRuleException("NO_ACTIVE_BED",
                         "No active bed assignment found for this admission"));
+
+        bedRepository.findById(activeAssignment.getBedId())
+                .filter(row -> orgId.equals(row.getOrganizationId()) && branchId.equals(row.getBranchId()))
+                .orElseThrow(() -> new ResourceNotFoundException("BED_NOT_FOUND", "Bed not found"));
 
         if (activeAssignment.getBedId().equals(request.getToBedId())) {
             throw new BusinessRuleException("SAME_BED", "Cannot transfer to the same bed");
@@ -106,8 +130,10 @@ public class BedTransferRequestService {
     public BedTransferResponse approve(UUID id) {
         authorizationService.requirePermission("IPD_BED_TRANSFER");
         UUID orgId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
 
         BedTransferRequest request = transferRequestRepository.findByIdAndOrganizationId(id, orgId)
+                .filter(row -> branchId.equals(row.getBranchId()))
                 .orElseThrow(() -> new ResourceNotFoundException("TRANSFER_REQUEST_NOT_FOUND", "Transfer request not found"));
 
         if (!STATUS_PENDING.equals(request.getStatus())) {
@@ -129,8 +155,10 @@ public class BedTransferRequestService {
     public BedTransferResponse reject(UUID id, String reason) {
         authorizationService.requirePermission("IPD_BED_TRANSFER");
         UUID orgId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
 
         BedTransferRequest request = transferRequestRepository.findByIdAndOrganizationId(id, orgId)
+                .filter(row -> branchId.equals(row.getBranchId()))
                 .orElseThrow(() -> new ResourceNotFoundException("TRANSFER_REQUEST_NOT_FOUND", "Transfer request not found"));
 
         if (!STATUS_PENDING.equals(request.getStatus())) {

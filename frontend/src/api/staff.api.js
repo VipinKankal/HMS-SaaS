@@ -18,6 +18,10 @@ export async function getStaffProfile(staffId) {
   return unwrapApiResponse(response);
 }
 
+export async function getStaffProfessionalDetails(staffId) {
+  return unwrapApiResponse(await apiClient.get(`/staff/${staffId}/professional-details`));
+}
+
 export async function updateStaffProfile(staffId, payload) {
   const response = await apiClient.patch(`/staff/${staffId}/profile`, payload);
   return unwrapApiResponse(response);

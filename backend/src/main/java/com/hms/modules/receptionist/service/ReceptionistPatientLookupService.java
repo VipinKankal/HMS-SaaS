@@ -30,9 +30,10 @@ public class ReceptionistPatientLookupService {
     public PatientResponse byHospitalPatientId(String hospitalPatientId) {
         requireReceptionLookupPermission();
         UUID organizationId = authorization.requireOrganizationId();
-        Patient patient = patients.search(organizationId, null, hospitalPatientId.trim(), null, null, null,
-                        org.springframework.data.domain.PageRequest.of(0, 2))
-                .stream().findFirst().orElseThrow(() -> new ResourceNotFoundException("PATIENT_NOT_FOUND", "No patient record was found"));
+        UUID branchId = authorization.requireBranchId();
+        Patient patient = patients.findFirstByOrganizationIdAndBranchIdAndUhidIgnoreCase(
+                        organizationId, branchId, hospitalPatientId.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("PATIENT_NOT_FOUND", "No patient record was found"));
         recordLookup(patient, "RECEP_PATIENT_ID_LOOKUP");
         return PatientMapper.toResponse(patient);
     }
@@ -42,7 +43,10 @@ public class ReceptionistPatientLookupService {
         requireReceptionLookupPermission();
         String normalized = aadhaarNumber == null ? "" : aadhaarNumber.replaceAll("\\s+", "");
         if (!normalized.matches("\\d{12}")) throw new IllegalArgumentException("Aadhaar number must contain exactly 12 digits");
-        Patient patient = patients.findByOrganizationIdAndAadhaarNumber(authorization.requireOrganizationId(), normalized)
+        UUID organizationId = authorization.requireOrganizationId();
+        UUID branchId = authorization.requireBranchId();
+        Patient patient = patients.findByOrganizationIdAndAadhaarNumber(organizationId, normalized)
+                .filter(found -> branchId.equals(found.getBranchId()))
                 .orElseThrow(() -> new ResourceNotFoundException("PATIENT_NOT_FOUND", "No patient record was found"));
         recordLookup(patient, "RECEP_PATIENT_AADHAAR_LOOKUP");
         return PatientMapper.toResponse(patient);

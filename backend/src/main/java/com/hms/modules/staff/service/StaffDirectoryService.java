@@ -34,6 +34,7 @@ import com.hms.modules.staff.dto.request.StaffProfileUpdateRequest;
 import com.hms.modules.staff.dto.response.StaffProfileResponse;
 import com.hms.modules.staff.dto.response.StaffSummaryResponse;
 import com.hms.modules.staff.entity.StaffDocumentMetadata;
+import com.hms.modules.staff.entity.StaffInvitation;
 import com.hms.modules.staff.repository.StaffDocumentMetadataRepository;
 import com.hms.modules.staff.repository.StaffInvitationRepository;
 import com.hms.modules.user.entity.User;
@@ -71,6 +72,8 @@ public class StaffDirectoryService {
     private final StaffTargetGuard guard;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final StaffProfessionalDetailsService professionalDetailsService;
+    private final StaffInvitationService invitationService;
 
     public StaffDirectoryService(StaffScopeService scope,
                                  UserRepository userRepository,
@@ -86,7 +89,9 @@ public class StaffDirectoryService {
                                  StaffChecklistService checklistService,
                                  StaffTargetGuard guard,
                                  AuthorizationService authorizationService,
-                                 AuditService auditService) {
+                                 AuditService auditService,
+                                 StaffProfessionalDetailsService professionalDetailsService,
+                                 StaffInvitationService invitationService) {
         this.scope = scope;
         this.userRepository = userRepository;
         this.userRoleRepository = userRoleRepository;
@@ -102,6 +107,8 @@ public class StaffDirectoryService {
         this.guard = guard;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.professionalDetailsService = professionalDetailsService;
+        this.invitationService = invitationService;
     }
 
     @Transactional(readOnly = true)
@@ -178,6 +185,8 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
         guard.requireNonPrivilegedTarget(staff);
 
         String email = UserService.normalizeEmail(request.email());
+        String previousEmail = staff.getEmail();
+        boolean emailChanged = !email.equalsIgnoreCase(previousEmail == null ? "" : previousEmail);
         if (!email.equalsIgnoreCase(staff.getEmail())
                 && userRepository.existsByEmailIgnoreCaseAndOrganizationId(email, staff.getOrganizationId())) {
             throw new ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists in this hospital");
@@ -201,6 +210,12 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
         }
         staff.setUpdatedAt(Instant.now());
         userRepository.save(staff);
+
+        if (emailChanged && "PENDING_ACTIVATION".equals(staff.getAccountStatus())) {
+            invitationRepository.findFirstByUserIdAndStatus(staffId, StaffInvitation.STATUS_SENT)
+                    .or(() -> invitationRepository.findFirstByUserIdAndStatus(staffId, StaffInvitation.STATUS_PENDING))
+                    .ifPresent(invitation -> invitationService.resendForEmailChange(invitation.getId()));
+        }
 
         if (request.departmentId() != null) {
             replaceDepartment(staff, request.departmentId());
@@ -248,6 +263,7 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
 
     private StaffSummaryResponse toSummary(User user, Map<UUID, List<String>> roleCodes,
                                            Map<UUID, List<UUID>> branchIds) {
+        Map<String, String> summary = professionalDetailsService.summary(user.getId());
         return new StaffSummaryResponse(
                 user.getId(),
                 user.getOrganizationId(),
@@ -261,7 +277,8 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
                 roleCodes.getOrDefault(user.getId(), List.of()),
                 branchIds.getOrDefault(user.getId(), List.of()),
                 user.getCreatedAt(),
-                user.getLastLoginAt());
+                user.getLastLoginAt(), summary.get("invitationStatus"), summary.get("credentialStatus"),
+                summary.get("joiningDate"), summary.get("departmentNames"));
     }
 
     private Map<UUID, List<String>> resolveRoleCodes(List<UUID> userIds) {

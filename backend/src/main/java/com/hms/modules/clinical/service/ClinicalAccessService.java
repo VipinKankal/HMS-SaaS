@@ -14,11 +14,15 @@ public class ClinicalAccessService {
     private final AuthorizationService authorization;
     private final OpdVisitRepository visits;
     private final AuditService audit;
-    public ClinicalAccessService(AuthorizationService authorization, OpdVisitRepository visits, AuditService audit) {
+    private final com.hms.modules.staff.service.StaffClinicalCredentialPolicy credentialPolicy;
+    public ClinicalAccessService(AuthorizationService authorization, OpdVisitRepository visits, AuditService audit,
+                                 com.hms.modules.staff.service.StaffClinicalCredentialPolicy credentialPolicy) {
         this.authorization = authorization; this.visits = visits; this.audit = audit;
+        this.credentialPolicy = credentialPolicy;
     }
     public OpdVisit requireVisit(UUID id, String permission) {
         authorization.requirePermission(permission);
+        if ("CONSULTATION_COMPLETE".equals(permission)) credentialPolicy.requireVerified(authorization.currentUserId());
         return visits.findById(id).filter(v -> authorization.requireOrganizationId().equals(v.getOrganizationId())
                         && authorization.requireBranchId().equals(v.getBranchId()))
                 .orElseThrow(() -> new ResourceNotFoundException("OPD_VISIT_NOT_FOUND", "Visit not found"));

@@ -89,6 +89,62 @@ public class AppointmentService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.List<com.hms.modules.appointment.dto.response.AvailableAppointmentSlotResponse> availableSlots(
+            UUID doctorId, UUID departmentId, LocalDate date, int durationMinutes) {
+        authorizationService.requirePermission("APPOINTMENT_CREATE");
+        UUID org = authorizationService.requireOrganizationId();
+        UUID branch = authorizationService.requireBranchId();
+        if (durationMinutes < 5 || durationMinutes > 240 || date == null || date.isBefore(LocalDate.now(branchZone(branch)))) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "APPOINTMENT_SLOT_QUERY_INVALID", "Choose a valid future date and duration between 5 and 240 minutes");
+        }
+        Integer doctorCount = jdbc.queryForObject(
+                "select count(*) from doctor_profiles d join users u on u.id=d.user_id where d.id=? and u.organization_id=? and d.status='ACTIVE'",
+                Integer.class, doctorId, org);
+        Integer departmentCount = jdbc.queryForObject(
+                "select count(*) from departments where id=? and organization_id=? and status='ACTIVE'",
+                Integer.class, departmentId, org);
+        if (!Integer.valueOf(1).equals(doctorCount) || !Integer.valueOf(1).equals(departmentCount)) {
+            throw new ResourceNotFoundException("APPOINTMENT_REFERENCE_NOT_FOUND", "Appointment reference not found");
+        }
+        ZoneId zone = branchZone(branch);
+        Integer holidayCount = jdbc.queryForObject(
+                "select count(*) from holidays where organization_id=? and (branch_id is null or branch_id=?) and holiday_date=? and status='ACTIVE'",
+                Integer.class, org, branch, java.sql.Date.valueOf(date));
+        if (holidayCount != null && holidayCount > 0) return java.util.List.of();
+
+        var schedules = jdbc.query(
+                "select start_time,end_time,slot_duration_minutes from doctor_schedules where doctor_id=? and branch_id=? and department_id=? and status='ACTIVE' and day_of_week=? and (effective_from is null or effective_from<=?) and (effective_to is null or effective_to>=?) order by start_time",
+                (rs, row) -> new Object[]{rs.getTime("start_time").toLocalTime(), rs.getTime("end_time").toLocalTime(), rs.getInt("slot_duration_minutes")},
+                doctorId, branch, departmentId, date.getDayOfWeek().getValue(), java.sql.Date.valueOf(date), java.sql.Date.valueOf(date));
+
+        java.util.List<com.hms.modules.appointment.dto.response.AvailableAppointmentSlotResponse> result = new java.util.ArrayList<>();
+        Instant now = Instant.now();
+        for (Object[] schedule : schedules) {
+            java.time.LocalTime startTime = (java.time.LocalTime) schedule[0];
+            java.time.LocalTime endTime = (java.time.LocalTime) schedule[1];
+            int interval = (Integer) schedule[2];
+            // Ignore malformed legacy schedule rows instead of failing the entire availability request.
+            if (startTime == null || endTime == null || !startTime.isBefore(endTime)) continue;
+            if (interval <= 0) interval = durationMinutes;
+            for (java.time.LocalTime time = startTime; !time.plusMinutes(durationMinutes).isAfter(endTime); time = time.plusMinutes(interval)) {
+                Instant start = date.atTime(time).atZone(zone).toInstant();
+                Instant end = start.plusSeconds(durationMinutes * 60L);
+                if (!start.isAfter(now)) continue;
+                Integer unavailable = jdbc.queryForObject(
+                        "select (select count(*) from doctor_leaves where doctor_id=? and (branch_id is null or branch_id=?) and status in ('ACTIVE','APPROVED') and start_at<? and end_at>?) + (select count(*) from doctor_blocked_slots where doctor_id=? and (branch_id is null or branch_id=?) and status='ACTIVE' and start_at<? and end_at>?) + (select count(*) from appointments where organization_id=? and branch_id=? and doctor_id=? and status not in ('COMPLETED','CANCELLED','NO_SHOW') and scheduled_start_at<? and scheduled_end_at>?)",
+                        Integer.class, doctorId, branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start),
+                        doctorId, branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start),
+                        org, branch, doctorId, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start));
+                if (unavailable == null || unavailable == 0) {
+                    result.add(new com.hms.modules.appointment.dto.response.AvailableAppointmentSlotResponse(start, end));
+                }
+            }
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
     public PageResponse<AppointmentResponse> list(UUID doctorId, UUID patientId, String status,
                                                  String date, String from, String to,
                                                  int page, int size) {

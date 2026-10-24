@@ -44,28 +44,32 @@ public class StaffDocumentService {
     private final UserBranchRepository userBranchRepository;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final StaffClinicalCredentialPolicy credentialPolicy;
 
     public StaffDocumentService(StaffScopeService scope,
                                 DocumentService documentService,
                                 StaffDocumentMetadataRepository metadataRepository,
                                 UserBranchRepository userBranchRepository,
                                 AuthorizationService authorizationService,
-                                AuditService auditService) {
+                                AuditService auditService,
+                                StaffClinicalCredentialPolicy credentialPolicy) {
         this.scope = scope;
         this.documentService = documentService;
         this.metadataRepository = metadataRepository;
         this.userBranchRepository = userBranchRepository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.credentialPolicy = credentialPolicy;
     }
 
     @Transactional
     public StaffDocumentResponse upload(StaffDocumentUploadRequest request) {
         authorizationService.requirePermission("USER_UPDATE");
         User staff = scope.requireStaff(request.staffId());
+        validateFile(request);
         DocumentResponse document = documentService.create(new DocumentCreateRequest(
                 null, null, ENTITY_TYPE_DOCUMENT, staff.getId(), request.title(),
-                request.fileName(), request.mimeType(), "INTERNAL", request.contentBase64()));
+                request.fileName(), request.mimeType(), "PRIVATE", request.contentBase64()));
         UUID branchId = document.branchId() != null ? document.branchId() : primaryBranch(staff.getId());
         Instant now = Instant.now();
         StaffDocumentMetadata metadata = new StaffDocumentMetadata();
@@ -78,6 +82,8 @@ public class StaffDocumentService {
         metadata.setCreatedAt(now);
         metadata.setUpdatedAt(now);
         StaffDocumentMetadata saved = metadataRepository.save(metadata);
+        metadataRepository.flush();
+        credentialPolicy.refresh(staff.getId());
         audit(saved, "STAFF_DOCUMENT_UPLOADED");
         return toResponse(saved, document);
     }
@@ -113,6 +119,8 @@ public class StaffDocumentService {
         metadata.setExpiresAt(request.expiresAt());
         metadata.setUpdatedAt(now);
         StaffDocumentMetadata saved = metadataRepository.save(metadata);
+        metadataRepository.flush();
+        credentialPolicy.refresh(metadata.getUserId());
         audit(saved, "STAFF_DOCUMENT_VERIFICATION_UPDATED");
         return toResponse(saved, null);
     }
@@ -123,6 +131,8 @@ public class StaffDocumentService {
         StaffDocumentMetadata metadata = requireScoped(metadataId);
         documentService.archive(metadata.getDocumentId());
         metadataRepository.delete(metadata);
+        metadataRepository.flush();
+        credentialPolicy.refresh(metadata.getUserId());
         auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "STAFF_DOCUMENT_DELETED",
                         ENTITY_TYPE, metadataId)
                 .withOrganization(metadata.getOrganizationId()));
@@ -140,6 +150,29 @@ public class StaffDocumentService {
         return userBranchRepository.findByUserIdAndStatus(staffId, STATUS_ACTIVE).stream()
 .map(userBranch -> userBranch.getBranchId()).findFirst()
                 .orElseGet(() -> authorizationService.currentUser().branch().orElse(null));
+    }
+
+    private static void validateFile(StaffDocumentUploadRequest request) {
+        String encoded = request.contentBase64();
+        if (encoded == null || encoded.length() > 7_000_000) invalidFile();
+        byte[] bytes;
+        try { bytes = java.util.Base64.getDecoder().decode(encoded); }
+        catch (IllegalArgumentException ex) { invalidFile(); return; }
+        if (bytes.length == 0 || bytes.length > 5 * 1024 * 1024) invalidFile();
+        String name = request.fileName().toLowerCase(java.util.Locale.ROOT);
+        boolean pdf = "application/pdf".equals(request.mimeType()) && name.endsWith(".pdf")
+                && bytes.length >= 5 && new String(bytes, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-");
+        boolean png = "image/png".equals(request.mimeType()) && name.endsWith(".png")
+                && bytes.length >= 8 && bytes[0] == (byte) 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G'
+                && bytes[4] == 13 && bytes[5] == 10 && bytes[6] == 26 && bytes[7] == 10;
+        boolean jpeg = "image/jpeg".equals(request.mimeType()) && (name.endsWith(".jpg") || name.endsWith(".jpeg"))
+                && bytes.length >= 3 && bytes[0] == (byte) 0xff && bytes[1] == (byte) 0xd8 && bytes[2] == (byte) 0xff;
+        if (!pdf && !png && !jpeg) invalidFile();
+    }
+
+    private static void invalidFile() {
+        throw new com.hms.common.exception.BusinessValidationException("STAFF_DOCUMENT_INVALID",
+                "Select a nonempty PDF, JPEG or PNG file up to 5 MB with matching content and extension");
     }
 
     private void audit(StaffDocumentMetadata metadata, String action) {

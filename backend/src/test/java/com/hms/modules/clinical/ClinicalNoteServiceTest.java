@@ -30,6 +30,7 @@ import com.hms.modules.opd.entity.OpdVisit;
 import com.hms.modules.opd.repository.OpdVisitRepository;
 @ExtendWith(MockitoExtension.class)
 class ClinicalNoteServiceTest {
+    @Mock com.hms.modules.staff.service.StaffClinicalCredentialPolicy credentialPolicy;
     @Mock ClinicalNoteRepository repository;
     @Mock OpdVisitRepository visits;
     @Mock ConsultationRepository consultations;

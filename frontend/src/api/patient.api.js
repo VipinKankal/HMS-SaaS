@@ -1,6 +1,11 @@
 import { apiClient, unwrapApiResponse } from './client';
 
 export const patientService = {
+  async receptionistDirectory(params = {}) {
+    const response = await apiClient.get('/receptionist/patient-directory', { params });
+    return unwrapApiResponse(response);
+  },
+
   async list(params = {}) {
     const response = await apiClient.get('/patients', { params });
     return unwrapApiResponse(response);

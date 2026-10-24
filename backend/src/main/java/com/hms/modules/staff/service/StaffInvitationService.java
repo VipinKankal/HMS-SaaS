@@ -79,6 +79,7 @@ public class StaffInvitationService {
     private final TenantRoleProvisioner roleProvisioner;
     private final Duration tokenLifetime;
     private final String inviteUrlTemplate;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public StaffInvitationService(StaffInvitationRepository repository,
                                   StaffOnboardingChecklistRepository checklistRepository,
@@ -91,10 +92,11 @@ public class StaffInvitationService {
                                   AuditService auditService,
                                   UserService userService,
                                   TenantRoleProvisioner roleProvisioner,
-                                  @Value("${hms.invitation.token-ttl-hours:72}") long tokenTtlHours,
+                                  @Value("${hms.staff.invitation.token-ttl-hours:48}") long tokenTtlHours,
                                   @Value("${hms.invitation.accept-url-template:"
                                           + "https://app.hms-saas.local/accept-invitation?token=__TOKEN__}")
-                                  String inviteUrlTemplate) {
+                                  String inviteUrlTemplate,
+                                  org.springframework.jdbc.core.JdbcTemplate jdbc) {
         if (tokenTtlHours < 1 || tokenTtlHours > 720) {
             throw new IllegalArgumentException("Invitation token TTL must be 1 to 720 hours");
         }
@@ -114,6 +116,7 @@ public class StaffInvitationService {
         this.roleProvisioner = roleProvisioner;
         this.tokenLifetime = Duration.ofHours(tokenTtlHours);
         this.inviteUrlTemplate = inviteUrlTemplate;
+        this.jdbc = jdbc;
     }
 
     /**
@@ -123,6 +126,12 @@ public class StaffInvitationService {
     @Transactional
     public StaffInvitation issue(UUID organizationId, UUID branchId, UUID userId, String email,
                                  String roleCode, UUID departmentId, String doctorLevel) {
+        return issue(organizationId, branchId, userId, email, roleCode, departmentId, doctorLevel, true);
+    }
+
+    @Transactional
+    public StaffInvitation issue(UUID organizationId, UUID branchId, UUID userId, String email,
+                                 String roleCode, UUID departmentId, String doctorLevel, boolean sendNow) {
         Instant now = Instant.now();
         StaffInvitation invitation = new StaffInvitation();
         String raw = generateRawToken();
@@ -142,13 +151,15 @@ public class StaffInvitationService {
         invitation.setUpdatedAt(now);
         StaffInvitation saved = repository.save(invitation);
 
-        dispatch(saved, raw, now);
-        saved.setStatus(StaffInvitation.STATUS_SENT);
-        saved.setLastSentAt(now);
-        saved = repository.save(saved);
+        if (sendNow) {
+            dispatch(saved, raw, now);
+            saved.setStatus(StaffInvitation.STATUS_SENT);
+            saved.setLastSentAt(now);
+            saved = repository.save(saved);
+        }
 
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "STAFF_INVITATION_SENT", ENTITY_TYPE, saved.getId())
+                        AUDIT_MODULE, sendNow ? "STAFF_INVITATION_SENT" : "STAFF_INVITATION_DEFERRED", ENTITY_TYPE, saved.getId())
                 .withOrganization(organizationId));
         return saved;
     }
@@ -184,22 +195,43 @@ public class StaffInvitationService {
     @Transactional
     public StaffInvitationResponse resend(UUID id) {
         authorizationService.requirePermission("USER_UPDATE");
+        return resendInternal(id, false);
+    }
+
+    /** Resends immediately after an administrator changes a pending account email. */
+    @Transactional
+    public StaffInvitationResponse resendForEmailChange(UUID id) {
+        authorizationService.requirePermission("USER_UPDATE");
+        return resendInternal(id, true);
+    }
+
+    /** Used by account-access UI when a pending account needs its activation link again. */
+    @Transactional
+    public StaffInvitationResponse resendForStaff(UUID userId) {
+        authorizationService.requirePermission("USER_UPDATE");
+        return repository.findFirstByUserIdAndStatus(userId, StaffInvitation.STATUS_SENT)
+                .or(() -> repository.findFirstByUserIdAndStatus(userId, StaffInvitation.STATUS_PENDING))
+                .map(invitation -> resendInternal(invitation.getId(), true))
+                .orElseThrow(() -> new ResourceNotFoundException("INVITATION_NOT_FOUND", "No pending invitation exists for this staff account"));
+    }
+
+    private StaffInvitationResponse resendInternal(UUID id, boolean emailChanged) {
+        repository.findByIdForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("INVITATION_NOT_FOUND", "Invitation not found"));
         StaffInvitation invitation = requireScoped(id);
         Instant now = Instant.now();
         if (!StaffInvitation.STATUS_PENDING.equals(invitation.getStatus())
-                && !StaffInvitation.STATUS_SENT.equals(invitation.getStatus())) {
+                && !StaffInvitation.STATUS_SENT.equals(invitation.getStatus())
+                && !StaffInvitation.STATUS_EXPIRED.equals(invitation.getStatus())
+                && !"FAILED".equals(invitation.getStatus())) {
             throw new BusinessValidationException("INVITATION_NOT_RESENDABLE",
                     "Only pending or sent invitations can be resent");
-        }
-        if (!invitation.getExpiresAt().isAfter(now)) {
-            throw new BusinessValidationException("INVITATION_EXPIRED", "This invitation has expired");
         }
         Integer resendCount = invitation.getResendCount();
         if (resendCount != null && resendCount >= MAX_RESENDS) {
             throw new BusinessValidationException("INVITATION_RESEND_LIMIT",
                     "This invitation has reached its resend limit");
         }
-        if (invitation.getLastSentAt() != null
+        if (!emailChanged && invitation.getLastSentAt() != null
                 && invitation.getLastSentAt().plus(MIN_RESEND_INTERVAL).isAfter(now)) {
             throw new BusinessValidationException("INVITATION_RESEND_RATE_LIMITED",
                     "Please wait before resending this invitation");
@@ -216,6 +248,7 @@ public class StaffInvitationService {
         }
         String raw = generateRawToken();
         invitation.setTokenHash(hash(raw));
+        invitation.setExpiresAt(now.plus(tokenLifetime));
         invitation.setStatus(StaffInvitation.STATUS_SENT);
         invitation.setResendCount((resendCount == null ? 0 : resendCount) + 1);
         invitation.setLastSentAt(now);
@@ -231,6 +264,7 @@ public class StaffInvitationService {
     @Transactional
     public StaffInvitationResponse revoke(UUID id) {
         authorizationService.requirePermission("USER_UPDATE");
+        repository.findByIdForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("INVITATION_NOT_FOUND", "Invitation not found"));
         StaffInvitation invitation = requireScoped(id);
         if (StaffInvitation.STATUS_ACCEPTED.equals(invitation.getStatus())
                 || StaffInvitation.STATUS_REVOKED.equals(invitation.getStatus())) {
@@ -316,6 +350,14 @@ public class StaffInvitationService {
         }
         User staff = userRepository.findById(invitation.getUserId()).orElseThrow(() ->
                 new ResourceNotFoundException("USER_NOT_FOUND", "Staff account not found"));
+        if (!invitation.getOrganizationId().equals(staff.getOrganizationId())
+                || !"ACTIVE".equals(staff.getStatus()) || !"PENDING_ACTIVATION".equals(staff.getAccountStatus())
+                || !Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from user_branches ub "
+                    + "join branches b on b.id = ub.branch_id where ub.user_id = ? and ub.branch_id = ? "
+                    + "and ub.status = 'ACTIVE' and b.status = 'ACTIVE' and b.organization_id = ?)",
+                    Boolean.class, staff.getId(), invitation.getBranchId(), invitation.getOrganizationId()))) {
+            throw new BusinessValidationException("INVITATION_NOT_PENDING", "This invitation is no longer valid");
+        }
         if (!staff.getEmail().equalsIgnoreCase(invitation.getEmail())) {
             throw new BusinessValidationException("INVITATION_EMAIL_MISMATCH",
                     "The invitation does not match the staff account");

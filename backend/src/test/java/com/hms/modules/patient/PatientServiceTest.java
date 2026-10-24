@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -94,7 +95,7 @@ class PatientServiceTest {
         patient.setId(UUID.randomUUID());
         patient.setOrganizationId(organizationId);
         patient.setUhid("UHID000001");
-        when(repository.searchWithContactsAndIdentifiers(eq(organizationId), eq("john"), any(), eq("ACTIVE"), any(), any(),
+        when(repository.searchWithContactsAndIdentifiers(eq(organizationId), isNull(), eq("john"), any(), eq("ACTIVE"), any(), any(),
                 any(Pageable.class))).thenReturn(new PageImpl<>(List.of(patient)));
 
         var response = service.list("john", null, "ACTIVE", null, null, 0, 20);
@@ -105,8 +106,41 @@ class PatientServiceTest {
             assertThat(row.uhid()).isEqualTo("UHID000001");
         });
 
-        verify(repository).searchWithContactsAndIdentifiers(eq(organizationId), eq("john"), any(), eq("ACTIVE"), any(), any(),
+        verify(repository).searchWithContactsAndIdentifiers(eq(organizationId), isNull(), eq("john"), any(), eq("ACTIVE"), any(), any(),
                 any(Pageable.class));
+    }
+
+    @Test
+    void receptionistPatientSearchIsScopedToTheSelectedBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.searchWithContactsAndIdentifiers(eq(organizationId), eq(branchId), eq("patient"), any(), any(), any(), any(),
+                any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        service.list("patient", null, null, null, null, 0, 20);
+
+        verify(repository).searchWithContactsAndIdentifiers(eq(organizationId), eq(branchId), eq("patient"), any(), any(), any(), any(),
+                any(Pageable.class));
+    }
+
+    @Test
+    void receptionistCannotGetPatientFromAnotherBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID activeBranch = UUID.randomUUID();
+        Patient patient = new Patient();
+        patient.setId(UUID.randomUUID());
+        patient.setOrganizationId(organizationId);
+        patient.setBranchId(UUID.randomUUID());
+        when(repository.findById(patient.getId())).thenReturn(Optional.of(patient));
+        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
+        when(authorizationService.requireBranchId()).thenReturn(activeBranch);
+
+        assertThatThrownBy(() -> service.get(patient.getId()))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Patient not found");
     }
 
     @Test

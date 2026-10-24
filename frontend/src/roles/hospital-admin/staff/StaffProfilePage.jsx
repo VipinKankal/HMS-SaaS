@@ -6,6 +6,7 @@ import {
   changeStaffRole,
   getStaffAccess,
   getStaffProfile,
+  getStaffProfessionalDetails,
   getStaffRoleOptions,
   sendStaffPasswordReset,
   setStaffAccessStatus,
@@ -102,7 +103,7 @@ function EditProfileForm({ profile, onSaved }) {
       setError('');
       queryClient.invalidateQueries({ queryKey: ['hospital-admin', 'profile', profile.id] });
       queryClient.invalidateQueries({ queryKey: ['hospital-admin', 'directory'] });
-      onSaved?.(updated);
+      onSaved?.(updated, form.email.trim().toLowerCase() !== (profile.email || '').toLowerCase());
     },
     onError: (err) => setError(err?.message || 'Unable to update the profile.'),
   });
@@ -205,7 +206,7 @@ function AccessPanel({ profile, access }) {
   const danger = dialog?.action === 'status' && dialog.status !== 'ACTIVE';
 
   return (
-    <Panel title="Login access" description="Account security state and recovery actions">
+      <Panel title="Login access" description="Account security state and recovery actions">
       <dl className="grid grid-cols-1 gap-x-6 gap-y-3 px-4 py-4 sm:grid-cols-2">
         <div>
           <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Locked</dt>
@@ -260,11 +261,11 @@ function AccessPanel({ profile, access }) {
         )}
         <button
           type="button"
-          onClick={() => { setError(''); setDialog({ action: 'reset', title: 'Send password reset', message: 'A single-use password reset link will be emailed to this staff member.' }); }}
+          onClick={() => { setError(''); setDialog({ action: 'reset', title: access.accountStatus === 'PENDING_ACTIVATION' ? 'Resend invitation' : 'Send password reset', message: access.accountStatus === 'PENDING_ACTIVATION' ? 'A fresh account-activation invitation will be emailed to this staff member.' : 'A single-use password reset link will be emailed to this staff member.' }); }}
           className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
         >
           <KeyRound size={12} className="mr-1 inline" />
-          Password reset
+          {access.accountStatus === 'PENDING_ACTIVATION' ? 'Resend invitation' : 'Password reset'}
         </button>
         <button
           type="button"
@@ -407,6 +408,11 @@ export default function StaffProfilePage() {
   const { state } = useLocation();
   const staffId = state?.staffId;
   const [saved, setSaved] = useState('');
+  const professional = useQuery({
+    queryKey: ['hospital-admin', 'professional-details', staffId],
+    queryFn: () => getStaffProfessionalDetails(staffId),
+    enabled: Boolean(staffId),
+  });
 
   const profile = useQuery({
     queryKey: ['hospital-admin', 'profile', staffId],
@@ -468,7 +474,14 @@ export default function StaffProfilePage() {
         <DocumentsSummary profile={data} />
       </div>
 
-      <EditProfileForm profile={data} onSaved={() => { setSaved('Profile updated.'); window.setTimeout(() => setSaved(''), 4000); }} />
+      {professional.isError && <ErrorState message="Unable to load professional details." onRetry={() => professional.refetch()} />}
+      {professional.data?.details && <Panel title="Professional and employment details" description={`Credential status: ${professional.data.credentialStatus}`}>
+        <dl className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Object.entries(professional.data.details).filter(([, value]) => value != null && value !== '').map(([key, value]) =>
+            <div key={key}><dt className="text-xs text-slate-500">{key.replace(/([A-Z])/g, ' $1')}</dt><dd className="break-words text-sm">{String(value)}</dd></div>)}
+        </dl>
+      </Panel>}
+      <EditProfileForm profile={data} onSaved={(_, emailChanged) => { setSaved(emailChanged ? 'Email updated. A fresh invitation was sent to the new email address.' : 'Profile updated.'); window.setTimeout(() => setSaved(''), 5000); }} />
 
       <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 shadow-sm">
         <ShieldCheck size={16} className="shrink-0 text-emerald-600" />

@@ -56,10 +56,14 @@ public class PatientProfileService {
     public PatientProfileResponse getProfile(UUID patientId) {
         authorizationService.requirePermission("RECEP_PATIENT_VIEW");
         UUID orgId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
 
         Patient patient = patientRepository.findById(patientId)
                 .orElseThrow(() -> new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found"));
         authorizationService.requireOrganizationMatch(patient.getOrganizationId());
+        if (!branchId.equals(patient.getBranchId())) {
+            throw new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found");
+        }
 
         PatientProfileResponse dto = new PatientProfileResponse();
         dto.setPatientId(patient.getId());
@@ -92,10 +96,12 @@ public class PatientProfileService {
         dto.setIdentityTypes(identityTypes);
 
         List<VisitSummary> visits = new ArrayList<>();
-        var visitPage = opdVisitRepository.findByPatientId(patientId, PageRequest.of(0, 20));
+        var visitPage = opdVisitRepository.findByPatientIdAndOrganizationIdAndBranchId(
+                patientId, orgId, branchId, PageRequest.of(0, 20));
         for (OpdVisit visit : visitPage.getContent()) {
             VisitSummary vs = new VisitSummary();
             vs.setVisitId(visit.getId());
+            vs.setVisitNumber(visit.getVisitNumber());
             vs.setVisitDate(visit.getCreatedAt() != null ? visit.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toLocalDateTime() : null);
             vs.setVisitType(visit.getVisitTypeId() != null ? visit.getVisitTypeId().toString() : null);
             vs.setStatus(visit.getStatus());
@@ -104,7 +110,8 @@ public class PatientProfileService {
         dto.setVisits(visits);
 
         List<AdmissionSummary> admissions = new ArrayList<>();
-        var admissionPage = admissionRepository.search(patientId, null, null, PageRequest.of(0, 20));
+        var admissionPage = admissionRepository.searchByOrgAndBranch(
+                orgId, branchId, null, patientId, null, PageRequest.of(0, 20));
         for (Admission adm : admissionPage.getContent()) {
             AdmissionSummary as = new AdmissionSummary();
             as.setAdmissionId(adm.getId());
@@ -117,7 +124,7 @@ public class PatientProfileService {
         dto.setAdmissions(admissions);
 
         List<DocumentSummary> documents = new ArrayList<>();
-        var docList = documentRepository.findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(patientId, orgId);
+        var docList = documentRepository.findByPatientIdAndOrganizationIdAndBranchIdOrderByCreatedAtDesc(patientId, orgId, branchId);
         for (Document doc : docList) {
             DocumentSummary ds = new DocumentSummary();
             ds.setDocumentId(doc.getId());

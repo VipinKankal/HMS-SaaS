@@ -18,6 +18,11 @@ export const appointmentService = {
     return unwrapApiResponse(response);
   },
 
+  async getAvailableSlots(params = {}) {
+    const response = await apiClient.get('/appointments/available-slots', { params });
+    return unwrapApiResponse(response);
+  },
+
   async create(appointmentData) {
     const response = await apiClient.post('/appointments', appointmentData);
     return unwrapApiResponse(response);
@@ -30,6 +35,11 @@ export const appointmentService = {
 
   async checkIn(id) {
     const response = await apiClient.post(`/appointments/${id}/check-in`);
+    return unwrapApiResponse(response);
+  },
+
+  async cancel(id) {
+    const response = await apiClient.post(`/appointments/${id}/cancel`);
     return unwrapApiResponse(response);
   },
 };

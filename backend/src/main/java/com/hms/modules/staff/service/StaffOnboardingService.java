@@ -58,6 +58,8 @@ public class StaffOnboardingService {
     private final ShiftDefinitionRepository shiftDefinitionRepository;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final StaffProfessionalDetailsService professionalDetailsService;
+    private final StaffShiftService shiftService;
 
     public StaffOnboardingService(StaffScopeService scope,
                                   UserService userService,
@@ -71,7 +73,9 @@ public class StaffOnboardingService {
                                   DepartmentRepository departmentRepository,
                                   ShiftDefinitionRepository shiftDefinitionRepository,
                                   AuthorizationService authorizationService,
-                                  AuditService auditService) {
+                                  AuditService auditService,
+                                  StaffProfessionalDetailsService professionalDetailsService,
+                                  StaffShiftService shiftService) {
         this.scope = scope;
         this.userService = userService;
         this.userRepository = userRepository;
@@ -85,6 +89,8 @@ public class StaffOnboardingService {
         this.shiftDefinitionRepository = shiftDefinitionRepository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.professionalDetailsService = professionalDetailsService;
+        this.shiftService = shiftService;
     }
 
     @Transactional
@@ -99,9 +105,16 @@ public class StaffOnboardingService {
         UUID branchId = resolveBranch(request.branchId());
 
         String roleCode = resolveStaffRoleCode(request.roleCode());
+        professionalDetailsService.validate(roleCode, request.professionalDetails());
+        if (request.professionalDetails() != null && (request.phone() == null
+                || !request.phone().trim().matches("\\+[1-9][0-9]{6,14}"))) {
+            throw new BusinessValidationException("STAFF_PHONE_INVALID", "Mobile number must include an international country code");
+        }
         UUID departmentId = resolveDepartment(organizationId, branchId, roleCode, request.departmentId());
         String doctorLevel = resolveDoctorLevel(roleCode, request.doctorLevel());
         validateShift(branchId, request.shiftDefinitionId());
+        StaffOnboardResponse replay = professionalDetailsService.replay(organizationId, request);
+        if (replay != null) return replay;
 
         if (request.employeeCode() != null && !request.employeeCode().isBlank()
                 && userRepository.existsByOrganizationIdAndEmployeeCodeIgnoreCase(
@@ -125,12 +138,14 @@ public class StaffOnboardingService {
 
         User staff = userService.createPendingStaffUser(
                 organizationId,
-                request.firstName(),
-                request.middleName(),
-                request.lastName(),
+                request.firstName().trim(),
+                request.middleName() == null ? null : request.middleName().trim(),
+                request.lastName().trim(),
                 email,
-                request.phone(),
-                request.employeeCode());
+                request.phone() == null ? null : request.phone().trim(),
+                request.employeeCode() == null || request.employeeCode().isBlank()
+                        ? "EMP-" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT)
+                        : request.employeeCode().trim());
 
         Role role = roleProvisioner.ensureRole(organizationId, roleCode);
         roleProvisioner.ensureRoleAssignment(staff.getId(), organizationId, role.getId(), branchId,
@@ -141,21 +156,34 @@ public class StaffOnboardingService {
             assignDepartment(staff.getId(), departmentId);
         }
         if ("DOCTOR".equals(roleCode)) {
-            ensureDoctorProfile(staff.getId());
+            ensureDoctorProfile(staff.getId(), request.professionalDetails());
+        }
+        // Flush the authoritative identity before inserting its profile extension through JDBC.
+        userRepository.flush();
+        professionalDetailsService.save(staff.getId(), organizationId, branchId, roleCode, request.professionalDetails());
+        if (request.shiftDefinitionId() != null) {
+            java.time.LocalDate shiftDate = request.professionalDetails() != null
+                    && request.professionalDetails().joiningDate() != null
+                    ? request.professionalDetails().joiningDate() : java.time.LocalDate.now();
+            shiftService.assign(branchId, new com.hms.modules.staff.dto.request.StaffShiftAssignRequest(
+                    staff.getId(), request.shiftDefinitionId(), shiftDate, "Initial staff assignment"));
         }
         ensureChecklist(organizationId, branchId, staff.getId());
 
         StaffInvitation invitation = invitationService.issue(
-                organizationId, branchId, staff.getId(), email, roleCode, departmentId, doctorLevel);
+                organizationId, branchId, staff.getId(), email, roleCode, departmentId, doctorLevel,
+                !Boolean.FALSE.equals(request.sendInvitation()));
 
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "STAFF_ONBOARDED", ENTITY_TYPE, staff.getId())
                 .withOrganization(organizationId));
 
-        return new StaffOnboardResponse(
+        StaffOnboardResponse response = new StaffOnboardResponse(
                 staff.getId(), organizationId, branchId, email, roleCode,
                 staff.getStatus(), staff.getAccountStatus(),
                 invitation.getId(), invitation.getStatus(), invitation.getExpiresAt());
+        professionalDetailsService.remember(organizationId, request, response);
+        return response;
     }
 
     private UUID resolveBranch(UUID requestedBranchId) {
@@ -196,10 +224,6 @@ public class StaffOnboardingService {
         if (departmentId == null) {
             return null;
         }
-        if (!"DOCTOR".equals(roleCode)) {
-            throw new BusinessValidationException("STAFF_DEPARTMENT_DOCTOR_ONLY",
-                    "A department can be assigned only when onboarding a doctor");
-        }
         if (!departmentRepository.existsByIdAndOrganizationIdAndBranchId(departmentId, organizationId, branchId)) {
             throw new ResourceNotFoundException("DEPARTMENT_NOT_FOUND",
                     "Department not found for this branch");
@@ -237,13 +261,19 @@ public class StaffOnboardingService {
         userDepartmentRepository.save(assignment);
     }
 
-    private void ensureDoctorProfile(UUID userId) {
+    private void ensureDoctorProfile(UUID userId, com.hms.modules.staff.dto.request.StaffProfessionalDetailsRequest details) {
         if (doctorProfileRepository.existsByUserId(userId)) {
             return;
         }
         Instant now = Instant.now();
         DoctorProfile profile = new DoctorProfile();
         profile.setUserId(userId);
+        if (details != null) {
+            profile.setMedicalRegistrationNumber(details.registrationNumber());
+            profile.setQualification(details.qualification().trim());
+            profile.setSpecialization(details.specialization());
+            profile.setExperienceYears(details.experienceYears());
+        }
         profile.setStatus(STATUS_ACTIVE);
         profile.setCreatedAt(now);
         profile.setUpdatedAt(now);

@@ -6,6 +6,7 @@ import java.util.UUID;
 public class VisitSummary {
 
     private UUID visitId;
+    private String visitNumber;
     private LocalDateTime visitDate;
     private String doctorName;
     private String department;
@@ -15,6 +16,8 @@ public class VisitSummary {
 
     public UUID getVisitId() { return visitId; }
     public void setVisitId(UUID visitId) { this.visitId = visitId; }
+    public String getVisitNumber() { return visitNumber; }
+    public void setVisitNumber(String visitNumber) { this.visitNumber = visitNumber; }
     public LocalDateTime getVisitDate() { return visitDate; }
     public void setVisitDate(LocalDateTime visitDate) { this.visitDate = visitDate; }
     public String getDoctorName() { return doctorName; }

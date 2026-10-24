@@ -36,6 +36,18 @@ public class AppointmentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.consultationFee(doctorId, appointmentTypeId), "Consultation fee retrieved", requestId));
     }
+
+    @GetMapping("/available-slots")
+    public ResponseEntity<ApiResponse<java.util.List<com.hms.modules.appointment.dto.response.AvailableAppointmentSlotResponse>>> availableSlots(
+            @RequestParam UUID doctorId,
+            @RequestParam UUID departmentId,
+            @RequestParam String date,
+            @RequestParam(defaultValue = "30") int durationMinutes,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.availableSlots(doctorId, departmentId, java.time.LocalDate.parse(date), durationMinutes),
+                "Available appointment slots retrieved", requestId));
+    }
     @io.swagger.v3.oas.annotations.Operation(summary = "list Appointment", description = "list Appointment. Service authorization checks include APPOINTMENT_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping

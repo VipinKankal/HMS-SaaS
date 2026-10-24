@@ -30,14 +30,17 @@ public class ClinicalNoteService {
     private final ConsultationRepository consultations;
     private final AuthorizationService authorization;
     private final AuditService audit;
+    private final com.hms.modules.staff.service.StaffClinicalCredentialPolicy credentialPolicy;
 
     public ClinicalNoteService(ClinicalNoteRepository repository, OpdVisitRepository visits,
-                               ConsultationRepository consultations, AuthorizationService authorization, AuditService audit) {
+                               ConsultationRepository consultations, AuthorizationService authorization, AuditService audit,
+                               com.hms.modules.staff.service.StaffClinicalCredentialPolicy credentialPolicy) {
         this.repository = repository;
         this.visits = visits;
         this.consultations = consultations;
         this.authorization = authorization;
         this.audit = audit;
+        this.credentialPolicy = credentialPolicy;
     }
 
     @Transactional(readOnly = true)
@@ -107,6 +110,7 @@ public class ClinicalNoteService {
     @Transactional
     public ClinicalNoteResponse finalize(UUID id) {
         authorization.requirePermission("CONSULTATION_COMPLETE");
+        credentialPolicy.requireVerified(authorization.currentUserId());
         ClinicalNote entity = require(id);
         requireDraft(entity);
         Instant now = Instant.now();

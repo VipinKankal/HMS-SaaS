@@ -60,6 +60,7 @@ public class PatientService {
                                               int page,
                                               int size) {
         UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.hasRole("RECEPTIONIST") ? authorizationService.requireBranchId() : null;
         Pageable pageable = PageRequests.of(page, size,
                 Sort.by(Sort.Direction.ASC, PropertyPaths.path(Patient::getLastName)).and(Sort.by(Sort.Direction.ASC, PropertyPaths.path(Patient::getFirstName))));
         String query = blankToNull(q);
@@ -68,6 +69,7 @@ public class PatientService {
         Specification<Patient> criteria = (root, ignored, builder) -> {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
             predicates.add(builder.equal(root.get("organizationId"), organizationId));
+            if (branchId != null) predicates.add(builder.equal(root.get("branchId"), branchId));
             if (patientStatus != null) predicates.add(builder.equal(root.get("status"), patientStatus));
             if (genderId != null) predicates.add(builder.equal(root.get("genderId"), genderId));
             if (dateOfBirth != null) predicates.add(builder.equal(root.get("dateOfBirth"), dateOfBirth));
@@ -87,7 +89,7 @@ public class PatientService {
         // treating that match as a duplicate or a relationship.
         Page<Patient> results = query == null
                 ? repository.findAll(criteria, pageable)
-                : repository.searchWithContactsAndIdentifiers(organizationId, query, patientUhid,
+                : repository.searchWithContactsAndIdentifiers(organizationId, branchId, query, patientUhid,
                         patientStatus, genderId, dateOfBirth, pageable);
         return PageResponse.from(results, PatientMapper::toResponse);
     }
@@ -96,6 +98,10 @@ public class PatientService {
     public PatientResponse get(UUID id) {
         Patient entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        if (authorizationService.hasRole("RECEPTIONIST")
+                && !authorizationService.requireBranchId().equals(entity.getBranchId())) {
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Patient not found");
+        }
         return PatientMapper.toResponse(entity);
     }
 

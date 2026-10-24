@@ -30,5 +30,7 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
 
     List<Document> findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(UUID patientId, UUID organizationId);
 
+    List<Document> findByPatientIdAndOrganizationIdAndBranchIdOrderByCreatedAtDesc(UUID patientId, UUID organizationId, UUID branchId);
+
     List<Document> findByEntityTypeAndEntityIdOrderByCreatedAtDesc(String entityType, UUID entityId);
 }

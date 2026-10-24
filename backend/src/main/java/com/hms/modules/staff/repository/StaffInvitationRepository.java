@@ -15,6 +15,9 @@ import java.util.UUID;
 import com.hms.modules.staff.entity.StaffInvitation;
 
 public interface StaffInvitationRepository extends JpaRepository<StaffInvitation, UUID> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from StaffInvitation i where i.id = :id")
+    Optional<StaffInvitation> findByIdForUpdate(@Param("id") UUID id);
 
     Optional<StaffInvitation> findByTokenHash(String tokenHash);
 

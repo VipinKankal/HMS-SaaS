@@ -27,6 +27,8 @@ public class RateLimitProperties {
 
     /** Built-in defaults for authentication, reset, portal, payments, webhooks and reports. */
     public static final List<Route> DEFAULT_ROUTES = List.of(
+            route("/api/v1/staff/invitations/**", 20, 60),
+            route("/api/v1/staff/onboarding", 20, 60),
             route("/api/v1/auth/forgot-password", 5, 300),
             route("/api/v1/auth/reset-password", 5, 300),
             route("/api/v1/auth/**", 20, 60),

@@ -44,6 +44,7 @@ public class RadiologyReportService {
     private final NumberingService numberingService;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final com.hms.modules.staff.service.StaffClinicalCredentialPolicy credentialPolicy;
 
     public RadiologyReportService(RadiologyReportRepository repository,
                                   RadiologyStudyService studyService,
@@ -51,7 +52,8 @@ public class RadiologyReportService {
                                   RadiologyReportStatusTransitionPolicy transitionPolicy,
                                   NumberingService numberingService,
                                   AuthorizationService authorizationService,
-                                  AuditService auditService) {
+                                  AuditService auditService,
+                                  com.hms.modules.staff.service.StaffClinicalCredentialPolicy credentialPolicy) {
         this.repository = repository;
         this.studyService = studyService;
         this.orderService = orderService;
@@ -59,6 +61,7 @@ public class RadiologyReportService {
         this.numberingService = numberingService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.credentialPolicy = credentialPolicy;
     }
 
     @Transactional(readOnly = true)
@@ -120,6 +123,7 @@ public class RadiologyReportService {
     @Transactional
     public RadiologyReportResponse finalize(UUID reportId) {
         authorizationService.requirePermission(PERMISSION_FINALIZE);
+        credentialPolicy.requireVerified(authorizationService.currentUserId());
         RadiologyReport report = require(reportId);
         transitionPolicy.validate(report.getStatus(), STATUS_FINALIZED);
         if (report.getRadiologistId() == null) {
@@ -140,6 +144,7 @@ public class RadiologyReportService {
     @Transactional
     public RadiologyReportResponse amend(UUID reportId) {
         authorizationService.requirePermission(PERMISSION_AMEND);
+        credentialPolicy.requireVerified(authorizationService.currentUserId());
         RadiologyReport report = require(reportId);
         transitionPolicy.validate(report.getStatus(), STATUS_AMENDED);
         report.setStatus(STATUS_AMENDED);

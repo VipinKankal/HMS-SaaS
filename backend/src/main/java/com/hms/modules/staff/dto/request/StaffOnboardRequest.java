@@ -18,7 +18,10 @@ public record StaffOnboardRequest(
         UUID branchId,
         UUID departmentId,
         @Size(max = 100) String doctorLevel,
-        UUID shiftDefinitionId
+        UUID shiftDefinitionId,
+        @jakarta.validation.Valid StaffProfessionalDetailsRequest professionalDetails,
+        Boolean sendInvitation,
+        UUID requestKey
 ) {
     @Override public String toString() { return "StaffOnboardRequest[redacted]"; }
 }

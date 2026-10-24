@@ -39,9 +39,10 @@ export default function DirectoryPage() {
   });
 
   const directory = useQuery({
-    queryKey: ['hospital-admin', 'directory', page, search, roleCode, departmentId, accountStatus],
+    queryKey: ['hospital-admin', 'directory', branchId, page, search, roleCode, departmentId, accountStatus],
     queryFn: () =>
       getStaffDirectory({
+        branchId,
         page,
         size: SIZE,
         query: search || undefined,
@@ -188,6 +189,9 @@ export default function DirectoryPage() {
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <th className="px-4 py-2.5">Staff</th>
                   <th className="px-4 py-2.5">Role</th>
+                  <th className="px-4 py-2.5">Department / Branch</th>
+                  <th className="px-4 py-2.5">Invitation / Credentials</th>
+                  <th className="px-4 py-2.5">Joining Date</th>
                   <th className="px-4 py-2.5">Status</th>
                   <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
@@ -210,6 +214,12 @@ export default function DirectoryPage() {
                         .map((code) => code.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()))
                         .join(', ') || '—'}
                     </td>
+                    <td className="px-4 py-3 text-xs text-slate-600">
+                      <p>{staff.departmentNames || 'Unassigned'}</p>
+                      <p>{(staff.branchIds || []).map((id) => branches.find((branch) => branch.id === id)?.name || 'Assigned branch').join(', ')}</p>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600"><p>{staff.invitationStatus || 'NOT_ISSUED'}</p><p>{staff.credentialStatus || 'NOT_RECORDED'}</p></td>
+                    <td className="px-4 py-3 text-xs text-slate-600">{staff.joiningDate || '—'}</td>
                     <td className="px-4 py-3">
                       <Badge status={staff.accountStatus} />
                     </td>

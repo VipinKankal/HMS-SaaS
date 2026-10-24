@@ -27,6 +27,8 @@ public interface OpdVisitRepository extends JpaRepository<OpdVisit, UUID> {
 
     org.springframework.data.domain.Page<OpdVisit> findByPatientIdAndOrganizationId(UUID patientId, UUID organizationId, org.springframework.data.domain.Pageable pageable);
 
+    org.springframework.data.domain.Page<OpdVisit> findByPatientIdAndOrganizationIdAndBranchId(UUID patientId, UUID organizationId, UUID branchId, org.springframework.data.domain.Pageable pageable);
+
     Page<OpdVisit> findByPatientId(UUID patientId, Pageable pageable);
 
     Page<OpdVisit> findByDoctorId(UUID doctorId, Pageable pageable);

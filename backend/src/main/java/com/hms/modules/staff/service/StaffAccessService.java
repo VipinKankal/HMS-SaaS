@@ -44,6 +44,7 @@ public class StaffAccessService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final SessionManagementService sessionManagementService;
     private final PasswordResetService passwordResetService;
+    private final StaffInvitationService invitationService;
     private final MfaService mfaService;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
@@ -55,6 +56,7 @@ public class StaffAccessService {
                               RefreshTokenRepository refreshTokenRepository,
                               SessionManagementService sessionManagementService,
                               PasswordResetService passwordResetService,
+                              StaffInvitationService invitationService,
                               MfaService mfaService,
                               AuthorizationService authorizationService,
                               AuditService auditService) {
@@ -65,6 +67,7 @@ public class StaffAccessService {
         this.refreshTokenRepository = refreshTokenRepository;
         this.sessionManagementService = sessionManagementService;
         this.passwordResetService = passwordResetService;
+        this.invitationService = invitationService;
         this.mfaService = mfaService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
@@ -161,7 +164,11 @@ public class StaffAccessService {
         User staff = scope.requireStaff(staffId);
         guard.requireNonPrivilegedTarget(staff);
         guard.requireNotSelf(staff);
-        passwordResetService.requestReset(staff.getOrganizationId(), staff.getEmail());
+        if (STATUS_PENDING_ACTIVATION.equals(staff.getAccountStatus())) {
+            invitationService.resendForStaff(staffId);
+        } else {
+            passwordResetService.requestReset(staff.getOrganizationId(), staff.getEmail());
+        }
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "STAFF_PASSWORD_RESET_REQUESTED", ENTITY_TYPE, staffId)
                 .withOrganization(staff.getOrganizationId()));

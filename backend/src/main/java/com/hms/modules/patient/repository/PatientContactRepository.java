@@ -8,9 +8,14 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Collection;
+import java.util.List;
 
 import com.hms.modules.patient.entity.PatientContact;
 public interface PatientContactRepository extends JpaRepository<PatientContact, UUID> {
+
+    @Query("select c from PatientContact c where c.patientId in :patientIds and c.contactType = 'MOBILE' order by c.isPrimary desc, c.createdAt asc")
+    List<PatientContact> findMobileContactsForPatients(@Param("patientIds") Collection<UUID> patientIds);
 
     Page<PatientContact> findByPatientId(UUID patientId, Pageable pageable);
 

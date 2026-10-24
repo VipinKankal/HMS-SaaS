@@ -1,0 +1,8 @@
+
+# Local Maven verification cache
+/.m2-codex-verify/
+
+# Local verification output and Maven cache
+/.verification-current/
+/.m2-check/
+

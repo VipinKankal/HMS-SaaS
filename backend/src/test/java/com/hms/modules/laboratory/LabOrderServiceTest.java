@@ -3,6 +3,7 @@ package com.hms.modules.laboratory;
 import com.hms.modules.laboratory.policy.LabOrderStatusTransitionPolicy;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -23,6 +24,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.InvalidStateTransitionException;
@@ -36,6 +38,7 @@ import com.hms.modules.laboratory.repository.LabOrderItemRepository;
 import com.hms.modules.laboratory.repository.LabOrderRepository;
 import com.hms.modules.laboratory.repository.LabTestMasterRepository;
 import com.hms.modules.laboratory.service.LabOrderService;
+import com.hms.modules.pricing.service.LaboratoryPricing;
 import com.hms.modules.opd.service.NumberingService;
 @ExtendWith(MockitoExtension.class)
 class LabOrderServiceTest {
@@ -61,8 +64,16 @@ class LabOrderServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock
+    private LaboratoryPricing laboratoryPricing;
+
     @InjectMocks
     private LabOrderService service;
+
+    @BeforeEach
+    void injectLaboratoryPricing() {
+        ReflectionTestUtils.setField(service, "laboratoryPricing", laboratoryPricing);
+    }
 
     @Test
     void createBuildsOrderWithNumberingAndSnapshotItems() {
@@ -77,6 +88,7 @@ class LabOrderServiceTest {
         test.setOrganizationId(organizationId);
         test.setCode("CBC");
         test.setName("Complete Blood Count");
+        test.setStatus("ACTIVE");
 
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);

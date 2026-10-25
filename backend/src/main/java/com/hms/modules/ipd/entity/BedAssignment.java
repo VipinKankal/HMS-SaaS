@@ -52,6 +52,21 @@ public class BedAssignment {
 
     public BedAssignment() { }
 
+    @Column(name="ipd_tariff_version_id") private UUID ipdTariffVersionId;
+    @Column(name="ipd_daily_tariff", precision=19, scale=4) private java.math.BigDecimal ipdDailyTariff;
+    @Column(name="ipd_currency_code", columnDefinition="CHAR(3)")
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
+    private String ipdCurrencyCode;
+    @Column(name="ipd_scope_branch_id") private UUID ipdScopeBranchId;
+    public UUID getIpdTariffVersionId() { return ipdTariffVersionId; }
+    public void setIpdTariffVersionId(UUID value) { ipdTariffVersionId=value; }
+    public java.math.BigDecimal getIpdDailyTariff() { return ipdDailyTariff; }
+    public void setIpdDailyTariff(java.math.BigDecimal value) { ipdDailyTariff=value; }
+    public String getIpdCurrencyCode() { return ipdCurrencyCode; }
+    public void setIpdCurrencyCode(String value) { ipdCurrencyCode=value; }
+    public UUID getIpdScopeBranchId() { return ipdScopeBranchId; }
+    public void setIpdScopeBranchId(UUID value) { ipdScopeBranchId=value; }
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
 

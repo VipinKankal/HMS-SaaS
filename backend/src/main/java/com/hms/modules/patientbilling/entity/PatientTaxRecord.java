@@ -12,6 +12,9 @@ import java.math.BigDecimal;
 @Entity
 @Table(name = "patient_tax_records")
 public class PatientTaxRecord {
+    @Column(name="ipd_tax_version_id") private UUID ipdTaxVersionId;
+    public UUID getIpdTaxVersionId() {return ipdTaxVersionId;}
+    public void setIpdTaxVersionId(UUID value) {ipdTaxVersionId=value;}
 
     @Column(name = "id", nullable = false, columnDefinition = "UUID")
     @Id

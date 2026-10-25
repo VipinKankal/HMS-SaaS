@@ -61,7 +61,9 @@ class AdmissionServiceTest {
     @BeforeEach
     void setUp() {
         service = new AdmissionService(repository, admissionTypeRepository, bedAssignmentService,
-                new AdmissionStateTransitionPolicy(), authorizationService, auditService, numberingService);
+                new AdmissionStateTransitionPolicy(), authorizationService, auditService, numberingService,
+                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdTariffSnapshots.class),
+                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdDischargeGate.class));
     }
 
     @Test
@@ -105,7 +107,7 @@ class AdmissionServiceTest {
 
         service.create(new AdmissionRequest(UUID.randomUUID(), null, null, bedId, null));
 
-        verify(bedAssignmentService).assignBed(any(UUID.class), any(BedAssignmentRequest.class));
+        verify(bedAssignmentService).assignBedAt(any(UUID.class), any(BedAssignmentRequest.class), any(java.time.Instant.class));
     }
 
     @Test
@@ -136,7 +138,7 @@ class AdmissionServiceTest {
 
         assertThat(response.status()).isEqualTo("DISCHARGED");
         assertThat(response.dischargeAt()).isNotNull();
-        verify(bedAssignmentService).releaseActiveBed(eq(id), any(String.class));
+        verify(bedAssignmentService).releaseActiveBedAt(eq(id), any(String.class), any(java.time.Instant.class));
     }
 
     @Test

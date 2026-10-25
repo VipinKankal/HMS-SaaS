@@ -53,6 +53,9 @@ public class PatientBillItem {
     @Column(name = "updated_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant updatedAt;
 
+    @Column(name = "laboratory_order_item_id", nullable = true, columnDefinition = "UUID")
+    private UUID laboratoryOrderItemId;
+
     @PrePersist
     protected void assignId() {
         if (id == null) {
@@ -100,5 +103,8 @@ public class PatientBillItem {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public UUID getLaboratoryOrderItemId() { return laboratoryOrderItemId; }
+    public void setLaboratoryOrderItemId(UUID laboratoryOrderItemId) { this.laboratoryOrderItemId = laboratoryOrderItemId; }
 
 }

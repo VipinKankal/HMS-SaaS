@@ -12,5 +12,12 @@ public record WardResponse(
         String wardType,
         String status,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String building,
+        Integer floor,
+        String genderPolicy,
+        String description,
+        String internalNotes,
+        UUID createdBy,
+        long version
 ) { }

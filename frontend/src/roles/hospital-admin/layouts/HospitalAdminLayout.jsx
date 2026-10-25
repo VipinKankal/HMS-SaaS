@@ -16,7 +16,9 @@ import {
   UserPlus,
   UserRound,
   Users,
+  ClipboardList,
   X,
+  Package,
 } from 'lucide-react';
 import { clearSession } from '../../../auth/session';
 import { useSession } from '../../../shared/hooks/useSession';
@@ -37,7 +39,13 @@ const NAV_SECTIONS = [
     label: 'Administration',
     items: [
       { key: 'roles', label: 'Role Management', icon: UserCog, to: '/hospital-admin/roles' },
+      { key: 'laboratory', label: 'Laboratory Test Catalog', icon: ClipboardList, to: '/hospital-admin/laboratory-catalog' },
+      { key: 'laboratory-packages', label: 'Laboratory Packages', icon: Package, to: '/hospital-admin/laboratory-packages' },
+      { key: 'rooms', label: 'Ward & Bed Management', icon: Building2, to: '/hospital-admin/rooms' },
+      { key: 'wards', label: 'Wards', icon: Building2, to: '/hospital-admin/wards' },
+      { key: 'beds', label: 'Bed Inventory', icon: Building2, to: '/hospital-admin/beds' },
       { key: 'departments', label: 'Departments', icon: Building2, to: '/hospital-admin/departments' },
+      { key: 'ipd-packages', label: 'IPD Packages', icon: ClipboardList, to: '/hospital-admin/ipd-packages' },
       { key: 'shifts', label: 'Duty & Shifts', icon: CalendarDays, to: '/hospital-admin/shifts' },
       { key: 'documents', label: 'Staff Documents', icon: FileText, to: '/hospital-admin/documents' },
       { key: 'checklist', label: 'Onboarding Checklist', icon: ClipboardCheck, to: '/hospital-admin/checklist' },

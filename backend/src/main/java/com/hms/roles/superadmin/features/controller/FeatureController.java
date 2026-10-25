@@ -22,7 +22,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.roles.superadmin.features.dto.FeatureRequest;
 import com.hms.roles.superadmin.features.dto.FeatureResponse;
 import com.hms.roles.superadmin.features.service.FeatureService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "superadmin")
 @RestController
 @RequestMapping("/api/v1/features")
 public class FeatureController {

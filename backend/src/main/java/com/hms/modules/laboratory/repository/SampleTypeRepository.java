@@ -8,6 +8,9 @@ import java.util.UUID;
 import com.hms.modules.laboratory.entity.SampleType;
 public interface SampleTypeRepository extends JpaRepository<SampleType, UUID> {
 
+    Page<SampleType> findByOrganizationId(UUID organizationId, Pageable pageable);
+    Page<SampleType> findByOrganizationIdAndStatus(UUID organizationId, String status, Pageable pageable);
+
     Page<SampleType> findByStatus(String status, Pageable pageable);
 
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);

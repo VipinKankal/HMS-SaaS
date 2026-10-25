@@ -12,5 +12,19 @@ public record RoomResponse(
         String roomType,
         String status,
         Instant createdAt,
-        Instant updatedAt
-) { }
+        String roomName,
+        String location,
+        Integer capacity,
+        String eligibility,
+        String facilities,
+        String notes,
+        Instant updatedAt,
+        long actualBedCount,
+        long availableBedCount,
+        long occupiedBedCount
+) {
+    public RoomResponse withBedCounts(long actual, long available, long occupied) {
+        return new RoomResponse(id, organizationId, branchId, wardId, roomNumber, roomType, status,
+                createdAt, roomName, location, capacity, eligibility, facilities, notes, updatedAt, actual, available, occupied);
+    }
+}

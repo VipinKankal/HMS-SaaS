@@ -1,6 +1,7 @@
 package com.hms.modules.laboratory;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -18,6 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
@@ -27,6 +29,9 @@ import com.hms.modules.laboratory.dto.request.LabTestMasterRequest;
 import com.hms.modules.laboratory.dto.response.LabTestMasterResponse;
 import com.hms.modules.laboratory.entity.LabTestMaster;
 import com.hms.modules.laboratory.repository.LabTestMasterRepository;
+import com.hms.modules.laboratory.repository.SampleTypeRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.hms.modules.notification.service.NotificationService;
 import com.hms.modules.laboratory.service.LabTestMasterService;
 @ExtendWith(MockitoExtension.class)
 class LabTestMasterServiceTest {
@@ -40,8 +45,24 @@ class LabTestMasterServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock
+    private SampleTypeRepository sampleTypeRepository;
+
+    @Mock
+    private JdbcTemplate jdbc;
+
+    @Mock
+    private NotificationService notifications;
+
     @InjectMocks
     private LabTestMasterService service;
+
+    @BeforeEach
+    void injectCollaborators() {
+        ReflectionTestUtils.setField(service, "sampleTypeRepository", sampleTypeRepository);
+        ReflectionTestUtils.setField(service, "jdbc", jdbc);
+        ReflectionTestUtils.setField(service, "notifications", notifications);
+    }
 
     @Test
     void createPersistsEntityWithOrganizationContext() {
@@ -104,11 +125,13 @@ class LabTestMasterServiceTest {
 
     @Test
     void listUsesStatusFilterWhenProvided() {
-        when(repository.findByStatus(eq("ACTIVE"), any(Pageable.class)))
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(repository.findByOrganizationIdAndStatus(eq(organizationId), eq("ACTIVE"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         service.list("ACTIVE", 0, 20);
 
-        verify(repository).findByStatus(eq("ACTIVE"), any(Pageable.class));
+        verify(repository).findByOrganizationIdAndStatus(eq(organizationId), eq("ACTIVE"), any(Pageable.class));
     }
 }

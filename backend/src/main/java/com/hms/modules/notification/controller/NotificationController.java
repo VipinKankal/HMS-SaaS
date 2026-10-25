@@ -40,7 +40,7 @@ public class NotificationController {
     public NotificationController(NotificationService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Notification", description = "create Notification. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Notification", description = "create Notification. Service authorization checks include NOTIFICATION_SEND. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/notifications")
     public ResponseEntity<ApiResponse<NotificationResponse>> create(
@@ -62,7 +62,8 @@ public class NotificationController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(userId, status, unreadOnly, page, size), "Notifications retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get unread notification count", description = "Returns unread, non-cleared notifications for the authenticated user and branch.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "unread Count Notification", description = "unread Count Notification. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/notifications/unread-count")
     public ResponseEntity<ApiResponse<Map<String, Long>>> unreadCount(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -95,14 +96,16 @@ public class NotificationController {
         return ResponseEntity.ok(ApiResponse.success(
                 Map.of("updated", updated), "Notifications marked as read", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "clear All Notifications", description = "Hide notifications created before the caller's recipient and branch scoped clear cursor.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "clear All Notification", description = "clear All Notification. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/notifications/clear-all")
     public ResponseEntity<ApiResponse<Map<String, Instant>>> clearAll(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 Map.of("clearedBefore", service.clearAll()), "Notifications cleared", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "clear one notification", description = "Hide one notification for the authenticated recipient without deleting its business event.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "clear One Notification", description = "clear One Notification. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/notifications/{id}/clear")
     public ResponseEntity<ApiResponse<Void>> clearOne(
             @PathVariable UUID id,
@@ -110,7 +113,7 @@ public class NotificationController {
         service.clearOne(id);
         return ResponseEntity.ok(ApiResponse.success(null, "Notification cleared", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Templates Notification", description = "list Templates Notification. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Templates Notification", description = "list Templates Notification. Service authorization checks include NOTIFICATION_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/notification-templates")
     public ResponseEntity<ApiResponse<PageResponse<NotificationTemplateResponse>>> listTemplates(
@@ -120,7 +123,7 @@ public class NotificationController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listTemplates(page, size), "Notification templates retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Template Notification", description = "create Template Notification. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Template Notification", description = "create Template Notification. Service authorization checks include NOTIFICATION_SEND. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/notification-templates")
     public ResponseEntity<ApiResponse<NotificationTemplateResponse>> createTemplate(
@@ -129,7 +132,7 @@ public class NotificationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.createTemplate(request), "Notification template created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Template Notification", description = "update Template Notification. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Template Notification", description = "update Template Notification. Service authorization checks include NOTIFICATION_SEND. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/notification-templates/{templateId}")
     public ResponseEntity<ApiResponse<NotificationTemplateResponse>> updateTemplate(
@@ -139,7 +142,7 @@ public class NotificationController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.updateTemplate(templateId, request), "Notification template updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "cancel Notification", description = "cancel Notification. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "cancel Notification", description = "cancel Notification. Service authorization checks include NOTIFICATION_SEND. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/notifications/{id}/cancel")
     public ResponseEntity<ApiResponse<NotificationResponse>> cancel(
@@ -148,7 +151,7 @@ public class NotificationController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.cancel(id), "Notification cancelled", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "dispatch Notification", description = "dispatch Notification. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "dispatch Notification", description = "dispatch Notification. Service authorization checks include NOTIFICATION_SEND. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/notifications/{id}/dispatch")
     public ResponseEntity<ApiResponse<DeliveryOutcome>> dispatch(
@@ -157,7 +160,7 @@ public class NotificationController {
         return ResponseEntity.accepted().body(ApiResponse.success(
                 service.dispatch(id), "Notification dispatch attempted", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Logs Notification", description = "list Logs Notification. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Logs Notification", description = "list Logs Notification. Service authorization checks include NOTIFICATION_VIEW. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/notification-logs")
     public ResponseEntity<ApiResponse<PageResponse<NotificationLogResponse>>> listLogs(

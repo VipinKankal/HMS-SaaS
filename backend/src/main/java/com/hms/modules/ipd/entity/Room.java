@@ -40,6 +40,24 @@ public class Room {
     @Column(name = "updated_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant updatedAt;
 
+    @Column(name = "room_name", columnDefinition = "VARCHAR(150)")
+    private String roomName;
+
+    @Column(name = "location", columnDefinition = "VARCHAR(150)")
+    private String location;
+
+    @Column(name = "capacity", columnDefinition = "INTEGER")
+    private Integer capacity;
+
+    @Column(name = "eligibility", columnDefinition = "VARCHAR(30)")
+    private String eligibility;
+
+    @Column(name = "facilities", columnDefinition = "VARCHAR(250)")
+    private String facilities;
+
+    @Column(name = "notes", columnDefinition = "VARCHAR(2000)")
+    private String notes;
+
     @PrePersist
     protected void assignId() {
         if (id == null) {
@@ -48,6 +66,19 @@ public class Room {
     }
 
     public Room() { }
+    public String getRoomName() { return roomName; }
+    public void setRoomName(String value) { this.roomName = value; }
+    public String getLocation() { return location; }
+    public void setLocation(String value) { this.location = value; }
+    public Integer getCapacity() { return capacity; }
+    public void setCapacity(Integer value) { this.capacity = value; }
+    public String getEligibility() { return eligibility; }
+    public void setEligibility(String value) { this.eligibility = value; }
+    public String getFacilities() { return facilities; }
+    public void setFacilities(String value) { this.facilities = value; }
+    public String getNotes() { return notes; }
+    public void setNotes(String value) { this.notes = value; }
+
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }

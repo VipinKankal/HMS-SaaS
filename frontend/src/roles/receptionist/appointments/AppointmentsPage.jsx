@@ -34,6 +34,11 @@ export default function AppointmentsPage() {
   const types = useQuery({ queryKey: ['appointment-types'], queryFn: () => masterService.appointmentTypes({ status: 'ACTIVE', size: 100 }) });
   const appointments = useQuery({ queryKey: ['appointments'], queryFn: () => appointmentService.list({ page: 0, size: 50 }) });
   const appointmentRows = rows(appointments.data);
+  const fee = useQuery({
+    queryKey: ['appointment-fee', form.doctorId, form.appointmentTypeId, form.patientId, form.scheduledStartAt],
+    queryFn: () => appointmentService.getConsultationFee({ doctorId: form.doctorId, appointmentTypeId: form.appointmentTypeId, patientId: form.patientId || undefined, scheduledAt: form.scheduledStartAt || undefined }),
+    enabled: Boolean(form.doctorId && form.appointmentTypeId), retry: false, staleTime: 0,
+  });
   const selected = appointmentRows.find((appointment) => appointment.id === selectedId);
   const slots = useQuery({
     queryKey: ['appointment-slots', form.doctorId, form.departmentId, form.visitDate],
@@ -48,7 +53,7 @@ export default function AppointmentsPage() {
   });
   const checkIn = useMutation({ mutationFn: appointmentService.checkIn, onSuccess: () => client.invalidateQueries({ queryKey: ['appointments'] }) });
   const set = (key, value) => setForm((old) => ({ ...old, [key]: value }));
-  const submit = (event) => { event.preventDefault(); book.mutate({ ...form, scheduledStartAt: endpoint(form.scheduledStartAt) }); };
+  const submit = (event) => { event.preventDefault(); if (!fee.data || fee.isError || fee.isFetching) return; book.mutate({ ...form, scheduledStartAt: endpoint(form.scheduledStartAt) }); };
   const chooseAppointment = <label className="block"><span className="text-sm font-medium">Appointment *</span><select required value={selectedId} onChange={(event) => setSelectedId(event.target.value)} className={inputClass}><option value="">Select appointment</option>{appointmentRows.map((item) => <option key={item.id} value={item.id}>{item.appointmentNumber || 'Appointment'} · {new Date(item.scheduledStartAt).toLocaleString()} · {item.status}</option>)}</select></label>;
   const listState = appointments.isLoading ? <LoadingState /> : appointments.isError ? <ErrorState message={appointments.error.message} onRetry={appointments.refetch} /> : null;
   const table = <Panel title="Appointment Records" description={`${appointmentRows.length} records · assigned branch`}>
@@ -92,9 +97,10 @@ export default function AppointmentsPage() {
         <label><span className="text-sm font-medium">Appointment date *</span><input required type="date" min={new Date().toISOString().slice(0, 10)} value={form.visitDate} onChange={(event) => { set('visitDate', event.target.value); set('scheduledStartAt', ''); }} className={inputClass} /></label>
         <label><span className="text-sm font-medium">Appointment type *</span><select required value={form.appointmentTypeId} onChange={(event) => set('appointmentTypeId', event.target.value)} className={inputClass}><option value="">Select type</option>{rows(types.data).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label><span className="text-sm font-medium">Available slot *</span><select required disabled={!form.doctorId || !form.departmentId || !form.visitDate || slots.isLoading} value={form.scheduledStartAt} onChange={(event) => set('scheduledStartAt', event.target.value)} className={inputClass}><option value="">{slots.isLoading ? 'Loading available times…' : 'Select available time'}</option>{rows(slots.data).map((slot) => <option key={slot.startAt} value={slot.startAt}>{new Date(slot.startAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</option>)}</select>{slots.isError && <span className="mt-1 block text-xs text-red-700">{slots.error.message}</span>}{slots.data && rows(slots.data).length === 0 && <span className="mt-1 block text-xs text-slate-500">No available slots for this date.</span>}</label>
+        {fee.data?.eligibility && <p className="md:col-span-2 rounded-lg bg-blue-50 p-3 text-sm" aria-live="polite">{fee.data.eligibility.eligible ? 'Follow-up consultation' : 'New consultation'} · {fee.data.eligibility.reason.replaceAll('_', ' ')}{fee.data.eligibility.eligibilityExpiresOn && ` · Follow-up window ends ${fee.data.eligibility.eligibilityExpiresOn}`}</p>}
         <label className="md:col-span-2"><span className="text-sm font-medium">Visit reason</span><input value={form.reason} onChange={(event) => set('reason', event.target.value)} className={inputClass} /></label>
         {book.isError && <div className="md:col-span-2"><ErrorState message={book.error.message} /></div>}{book.isSuccess && <p role="status" className="md:col-span-2 rounded bg-emerald-50 p-3 text-sm text-emerald-800">Appointment booked. The backend generated the canonical appointment number.</p>}
-        <div className="md:col-span-2"><button disabled={book.isPending} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{book.isPending ? 'Booking…' : 'Confirm booking'}</button></div>
+        <div className="md:col-span-2"><p role="status" className="mb-3 text-sm">{fee.isFetching ? 'Checking consultation fee…' : fee.isError ? `Fee Pending / Not Configured: ${fee.error.message}` : fee.data ? `Consultation fee: ${fee.data.currencyCode || 'INR'} ${fee.data.fee}` : 'Select doctor and consultation type to retrieve the effective fee.'}</p><button disabled={book.isPending || !fee.data || fee.isError || fee.isFetching} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{book.isPending ? 'Booking…' : 'Confirm booking'}</button></div>
       </form>
     </Panel>
     <aside className="min-w-0 xl:sticky xl:top-5" aria-label="Appointment preview">

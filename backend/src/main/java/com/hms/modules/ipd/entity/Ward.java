@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.util.UUID;
 import java.time.Instant;
 
@@ -39,6 +40,14 @@ public class Ward {
 
     @Column(name = "updated_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant updatedAt;
+
+    @Column(name = "building", length = 100) private String building;
+    @Column(name = "floor_number") private Integer floorNumber;
+    @Column(name = "gender_policy", length = 20) private String genderPolicy;
+    @Column(name = "description", length = 500) private String description;
+    @Column(name = "internal_notes", length = 1000) private String internalNotes;
+    @Column(name = "created_by", columnDefinition = "UUID") private UUID createdBy;
+    @Version @Column(name = "version", nullable = false) private long version;
 
     @PrePersist
     protected void assignId() {
@@ -75,5 +84,18 @@ public class Ward {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public String getBuilding() { return building; }
+    public void setBuilding(String building) { this.building = building; }
+    public Integer getFloorNumber() { return floorNumber; }
+    public void setFloorNumber(Integer floorNumber) { this.floorNumber = floorNumber; }
+    public String getGenderPolicy() { return genderPolicy; }
+    public void setGenderPolicy(String genderPolicy) { this.genderPolicy = genderPolicy; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public String getInternalNotes() { return internalNotes; }
+    public void setInternalNotes(String internalNotes) { this.internalNotes = internalNotes; }
+    public UUID getCreatedBy() { return createdBy; }
+    public void setCreatedBy(UUID createdBy) { this.createdBy = createdBy; }
+    public long getVersion() { return version; }
 
 }

@@ -14,6 +14,7 @@ public final class LabOrderItemMapper {
                 entity.getTestCodeSnapshot(),
                 entity.getTestNameSnapshot(),
                 entity.getPriceSnapshot(),
+                entity.getPricingVersionId(),
                 entity.getStatus(),
                 entity.getPriority(),
                 entity.getCreatedAt(),

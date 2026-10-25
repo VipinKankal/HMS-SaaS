@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@io.swagger.v3.oas.annotations.tags.Tag(name = "receptionist")
 @RestController
 @RequestMapping("/api/v1/receptionist/ipd")
 public class ReceptionistIpdReadController {
@@ -22,6 +23,8 @@ public class ReceptionistIpdReadController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "admissions Receptionist Ipd Read", description = "admissions Receptionist Ipd Read. Service authorization checks include RECEP_ADMISSION_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/admissions")
     public ResponseEntity<ApiResponse<PageResponse<AdmissionResponse>>> admissions(
             @RequestParam(required = false) String status,
@@ -31,6 +34,8 @@ public class ReceptionistIpdReadController {
         return ResponseEntity.ok(ApiResponse.success(service.admissions(status, page, size), "Branch admissions retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "beds Receptionist Ipd Read", description = "beds Receptionist Ipd Read. Service authorization checks include RECEP_BED_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/beds")
     public ResponseEntity<ApiResponse<PageResponse<BedResponse>>> beds(
             @RequestParam(required = false) String status,

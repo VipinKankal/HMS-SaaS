@@ -11,3 +11,4 @@ target/
 # External JWT signing keys
 *.pem
 *.key
+

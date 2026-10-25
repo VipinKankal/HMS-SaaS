@@ -13,5 +13,16 @@ public record BedResponse(
         String bedType,
         String status,
         Instant createdAt,
-        Instant updatedAt
-) { }
+        Instant updatedAt,
+        boolean active,
+        String eligibility,
+        java.util.Set<String> equipment,
+        String notes,
+        String wardName,
+        String roomNumber
+) {
+    public BedResponse withPlacement(String wardName, String roomNumber) {
+        return new BedResponse(id, organizationId, branchId, wardId, roomId, bedNumber, bedType, status,
+                createdAt, updatedAt, active, eligibility, equipment, notes, wardName, roomNumber);
+    }
+}

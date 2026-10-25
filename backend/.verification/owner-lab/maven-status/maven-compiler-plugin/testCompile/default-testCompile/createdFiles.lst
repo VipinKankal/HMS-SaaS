@@ -1,0 +1,9 @@
+com\hms\modules\pricing\service\LaboratoryPricingTransferTest.class
+com\hms\modules\patientbilling\PatientBillServiceTest.class
+com\hms\modules\laboratory\LabOrderServiceTest.class
+com\hms\modules\pricing\service\LaboratoryPricingIntegrationTest.class
+com\hms\modules\pricing\service\DoctorConsultationPricingIntegrationTest.class
+com\hms\testing\PostgresTestDatabase.class
+com\hms\modules\patientbilling\PatientChargeServiceTest.class
+com\hms\modules\pricing\service\LaboratoryPricingPolicyTest.class
+com\hms\modules\laboratory\LaboratoryBillingSnapshotTest.class

@@ -8,6 +8,9 @@ import java.util.UUID;
 import com.hms.modules.laboratory.entity.LabTestMaster;
 public interface LabTestMasterRepository extends JpaRepository<LabTestMaster, UUID> {
 
+    Page<LabTestMaster> findByOrganizationId(UUID organizationId, Pageable pageable);
+    Page<LabTestMaster> findByOrganizationIdAndStatus(UUID organizationId, String status, Pageable pageable);
+
     Page<LabTestMaster> findByStatus(String status, Pageable pageable);
 
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);

@@ -19,7 +19,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.roles.superadmin.plans.dto.PlanFeatureResponse;
 import com.hms.roles.superadmin.plans.dto.PlanFeatureEntry;
 import com.hms.roles.superadmin.plans.service.PlanFeatureService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "superadmin")
 @RestController
 @RequestMapping("/api/v1/plans/{planId}/features")
 public class PlanFeatureController {

@@ -54,6 +54,9 @@ public class LabOrderService {
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.hms.modules.pricing.service.LaboratoryPricing laboratoryPricing;
+
     public LabOrderService(LabOrderRepository repository,
                            LabOrderItemRepository itemRepository,
                            LabTestMasterRepository testMasterRepository,
@@ -156,7 +159,12 @@ public class LabOrderService {
         item.setLabTestMasterId(test.getId());
         item.setTestCodeSnapshot(test.getCode());
         item.setTestNameSnapshot(test.getName());
-        item.setPriceSnapshot(test.getPrice());
+        if (!"ACTIVE".equals(test.getStatus())) throw new BusinessValidationException(
+                "LAB_TEST_INACTIVE", "Inactive laboratory tests cannot be ordered");
+        var effective = laboratoryPricing.resolve(order.getOrganizationId(), test.getId(), order.getBranchId(), now);
+        // Ordering remains a clinical action. Missing pricing is explicit and billing must reject it.
+        item.setPriceSnapshot(effective == null ? null : effective.rate());
+        item.setPricingVersionId(effective == null ? null : effective.versionId());
         item.setPriority(itemRequest.priority() != null ? itemRequest.priority() : orderPriority);
         item.setStatus(DEFAULT_ITEM_STATUS);
         item.setCreatedAt(now);

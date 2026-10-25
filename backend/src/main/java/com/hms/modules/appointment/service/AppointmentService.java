@@ -43,6 +43,10 @@ public class AppointmentService {
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.hms.modules.audit.service.AuditService audit;
     private final DoctorFeeRepository doctorFeeRepository;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.hms.modules.pricing.service.DoctorConsultationPricing consultationPricing;
+    @org.springframework.beans.factory.annotation.Autowired
+    private FollowUpEligibilityService followUpEligibility;
 
     public AppointmentService(AppointmentRepository repository,
                              AuthorizationService authorizationService,
@@ -65,6 +69,11 @@ public class AppointmentService {
      */
     @Transactional(readOnly = true)
     public ConsultationFeeResponse consultationFee(UUID doctorId, UUID appointmentTypeId) {
+        return consultationFee(doctorId,appointmentTypeId,null,Instant.now());
+    }
+
+    @Transactional(readOnly = true)
+    public ConsultationFeeResponse consultationFee(UUID doctorId, UUID appointmentTypeId, UUID patientId, Instant scheduledAt) {
         authorizationService.requirePermission("APPOINTMENT_CREATE");
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
@@ -78,6 +87,16 @@ public class AppointmentService {
                 Integer.class, appointmentTypeId, organizationId, branchId);
         if (!Integer.valueOf(1).equals(doctorCount) || !Integer.valueOf(1).equals(typeCount)) {
             throw new ResourceNotFoundException("APPOINTMENT_REFERENCE_NOT_FOUND", "Appointment reference not found");
+        }
+        if (consultationPricing != null) {
+            var paired = consultationPricing.resolve(organizationId, doctorId, branchId, Instant.now());
+            if (paired != null) {
+                var eligibility = followUpEligibility.evaluate(patientId,doctorId,scheduledAt==null?Instant.now():scheduledAt);
+                return new ConsultationFeeResponse(doctorId, branchId, appointmentTypeId, paired.versionId(),
+                        eligibility.eligible()?paired.followUpFee():paired.newFee(), "INR",eligibility);
+            }
+            throw new ResourceNotFoundException("DOCTOR_FEE_NOT_CONFIGURED",
+                    "Consultation and follow-up fees are pending owner setup for this doctor");
         }
         DoctorFee fee = doctorFeeRepository.findCurrentForReception(
                         doctorId, branchId, appointmentTypeId, Instant.now(), PageRequests.of(0, 1))
@@ -184,6 +203,7 @@ public class AppointmentService {
         Instant start = request.scheduledStartAt();
         Instant end = request.scheduledEndAt() != null ? request.scheduledEndAt() : start.plusSeconds(1800);
         validateBooking(request, orgId, branchId, start, end, null);
+        ConsultationFeeResponse fee = consultationFee(request.doctorId(), request.appointmentTypeId(),request.patientId(),start);
 
         Appointment entity = new Appointment();
         AppointmentMapper.apply(entity, request);
@@ -196,7 +216,10 @@ public class AppointmentService {
         Instant now = Instant.now();
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
-        Appointment saved = repository.save(entity);
+        Appointment saved = repository.saveAndFlush(entity);
+        jdbc.update("update appointments set consultation_fee_version_id=?, consultation_fee_snapshot=?, consultation_currency=?, consultation_fee_type=?, follow_up_original_consultation_id=? where id=?",
+                fee.doctorFeeId(), fee.fee(), fee.currencyCode(),fee.eligibility()==null?"NEW":fee.eligibility().feeType(),
+                fee.eligibility()==null?null:fee.eligibility().eligible()?fee.eligibility().originalConsultationId():null,saved.getId());
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_CREATED", "Appointment", saved.getId()).withPatient(saved.getPatientId()));
         return AppointmentMapper.toResponse(saved);
     }
@@ -210,6 +233,9 @@ public class AppointmentService {
         }
         Instant end = request.scheduledEndAt() == null ? request.scheduledStartAt().plusSeconds(1800) : request.scheduledEndAt();
         validateBooking(request, entity.getOrganizationId(), entity.getBranchId(), request.scheduledStartAt(), end, id);
+        if (!java.util.Objects.equals(entity.getDoctorId(),request.doctorId()) || !java.util.Objects.equals(entity.getAppointmentTypeId(),request.appointmentTypeId()))
+            throw new com.hms.common.exception.BusinessValidationException("APPOINTMENT_FEE_IDENTITY_CHANGED","Cancel and rebook to change the doctor or consultation type");
+        validateFollowUpSnapshot(entity,request.scheduledStartAt());
         AppointmentMapper.apply(entity, request);
         entity.setScheduledEndAt(end);
         entity.setUpdatedAt(Instant.now());
@@ -228,6 +254,7 @@ public class AppointmentService {
         if (!isValidTransition(current, newStatus)) {
             throw new InvalidStateTransitionException("Invalid appointment state transition from " + current + " to " + newStatus);
         }
+        if ("CONFIRMED".equals(newStatus)) validateFollowUpSnapshot(entity,entity.getScheduledStartAt());
         entity.setStatus(newStatus);
         entity.setUpdatedAt(Instant.now());
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_STATUS_CHANGED", "Appointment", id).withPatient(entity.getPatientId()).withSnapshot(current, newStatus));
@@ -297,6 +324,20 @@ public class AppointmentService {
     private ZoneId branchZone(UUID branch) {
         String zone = jdbc.queryForObject("select timezone from branches where id = ?", String.class, branch);
         return ZoneId.of(zone == null || zone.isBlank() ? "UTC" : zone);
+    }
+
+    private void validateFollowUpSnapshot(Appointment appointment,Instant at) {
+        if (followUpEligibility==null) return;
+        if (consultationPricing.resolve(appointment.getOrganizationId(),appointment.getDoctorId(),appointment.getBranchId(),Instant.now())==null)
+            throw new com.hms.common.exception.BusinessValidationException("DOCTOR_FEE_NOT_CONFIGURED","Applicable consultation fees are required before confirmation");
+        var state=jdbc.queryForList("select consultation_fee_type,follow_up_original_consultation_id,consultation_fee_snapshot from appointments where id=?",appointment.getId());
+        if(state.isEmpty() || state.getFirst().get("consultation_fee_snapshot")==null)
+            throw new com.hms.common.exception.BusinessValidationException("DOCTOR_FEE_NOT_CONFIGURED","A validated appointment fee is required");
+        if("FOLLOW_UP".equals(state.getFirst().get("consultation_fee_type"))) {
+            var eligibility=followUpEligibility.evaluate(appointment.getPatientId(),appointment.getDoctorId(),at);
+            if(!eligibility.eligible() || !java.util.Objects.equals(eligibility.originalConsultationId(),state.getFirst().get("follow_up_original_consultation_id")))
+                throw new com.hms.common.exception.BusinessValidationException("FOLLOW_UP_ELIGIBILITY_CHANGED","Follow-up eligibility changed; cancel and rebook using the applicable new consultation fee");
+        }
     }
 
     private void validateBooking(AppointmentRequest request, UUID org, UUID branch, Instant start, Instant end, UUID exclude) {

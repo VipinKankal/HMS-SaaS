@@ -43,6 +43,18 @@ public class Bed {
     @Column(name = "updated_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant updatedAt;
 
+    @Column(name = "active", columnDefinition = "BOOLEAN")
+    private boolean active = true;
+
+    @Column(name = "eligibility", columnDefinition = "VARCHAR(30)")
+    private String eligibility;
+
+    @Column(name = "equipment", columnDefinition = "VARCHAR(500)")
+    private String equipment;
+
+    @Column(name = "notes", columnDefinition = "VARCHAR(2000)")
+    private String notes;
+
     @PrePersist
     protected void assignId() {
         if (id == null) {
@@ -51,6 +63,15 @@ public class Bed {
     }
 
     public Bed() { }
+    public boolean getActive() { return active; }
+    public void setActive(boolean value) { this.active = value; }
+    public String getEligibility() { return eligibility; }
+    public void setEligibility(String value) { this.eligibility = value; }
+    public String getEquipment() { return equipment; }
+    public void setEquipment(String value) { this.equipment = value; }
+    public String getNotes() { return notes; }
+    public void setNotes(String value) { this.notes = value; }
+
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }

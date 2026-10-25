@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@io.swagger.v3.oas.annotations.tags.Tag(name = "receptionist")
 @RestController
 @RequestMapping("/api/v1/receptionist/patient-directory")
 public class ReceptionistPatientDirectoryController {
@@ -21,6 +22,8 @@ public class ReceptionistPatientDirectoryController {
         this.service = service;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "list Receptionist Patient Directory", description = "list Receptionist Patient Directory. Service authorization checks include RECEP_PATIENT_VIEW. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<ReceptionistPatientDirectoryRow>>> list(
             @RequestParam(required = false) String q,

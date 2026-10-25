@@ -580,7 +580,7 @@ export function ActivateBranchDialog({ item, pending, error, onSave, onClose }) 
       <div className="mt-4 space-y-4">
         <p className="text-sm text-slate-600">
           Approve <strong>{item.branchName}</strong> to enable the Hospital Admin invitation.
-          The subscription starts after the Admin's first successful login.
+          The subscription starts after the Admin&apos;s first successful login.
         </p>
         {error && (
           <p role="alert" className="text-sm text-red-700">

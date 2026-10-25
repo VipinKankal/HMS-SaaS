@@ -11,6 +11,10 @@ public interface RadiologyProcedureCategoryRepository extends JpaRepository<Radi
 
     Page<RadiologyProcedureCategory> findByStatus(String status, Pageable pageable);
 
+    Page<RadiologyProcedureCategory> findByOrganizationId(UUID organizationId, Pageable pageable);
+
+    Page<RadiologyProcedureCategory> findByOrganizationIdAndStatus(UUID organizationId, String status, Pageable pageable);
+
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);
 
     boolean existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(UUID organizationId, String code, UUID id);

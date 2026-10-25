@@ -1,6 +1,5 @@
 package com.hms.modules.radiology.dto.request;
 
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -18,7 +17,31 @@ public record RadiologyProcedureRequest(
 
         UUID categoryId,
 
-        @DecimalMin(value = "0.0", message = "must be non-negative")
+        UUID modalityId,
+
+        String bodyPart,
+
+        String imagingProtocol,
+
+        String contrastRequirement,
+
+        String patientPreparation,
+
+        String reportingTurnaround,
+
+        String equipmentRequirements,
+
+        String reportingDepartment,
+
+        String safetyFlags,
+
+        String eligibilityNotes,
+
+        String description,
+
+        String internalNotes,
+
+        // Kept for request compatibility; catalog services intentionally ignore it.
         BigDecimal price,
 
         Integer durationMinutes,

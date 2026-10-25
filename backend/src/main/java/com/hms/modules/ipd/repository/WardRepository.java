@@ -10,6 +10,10 @@ import java.util.UUID;
 
 import com.hms.modules.ipd.entity.Ward;
 public interface WardRepository extends JpaRepository<Ward, UUID> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Ward e where e.id = :id")
+    java.util.Optional<Ward> findForUpdate(@Param("id") UUID id);
+
 
     Page<Ward> findByBranchId(UUID branchId, Pageable pageable);
 

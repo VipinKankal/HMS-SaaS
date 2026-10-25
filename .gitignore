@@ -5,4 +5,22 @@
 # Local verification output and Maven cache
 /.verification-current/
 /.m2-check/
+/.verification-ipd/
+
+# Java compiled files
+*.class
+
+# Maven build output
+**/target/
+
+# Gradle and verification build output
+**/build/
+**/.gradle/
+
+# Frontend generated files
+**/node_modules/
+**/dist/
+
+# Logs
+*.log
 

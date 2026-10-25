@@ -48,6 +48,8 @@ public class AdmissionService {
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final NumberingService numberingService;
+    private final IpdTariffSnapshots tariffSnapshots;
+    private final IpdDischargeGate dischargeGate;
 
     public AdmissionService(AdmissionRepository repository,
                             AdmissionTypeRepository admissionTypeRepository,
@@ -55,7 +57,7 @@ public class AdmissionService {
                             AdmissionStateTransitionPolicy transitionPolicy,
                             AuthorizationService authorizationService,
                             AuditService auditService,
-                            NumberingService numberingService) {
+                            NumberingService numberingService, IpdTariffSnapshots tariffSnapshots, IpdDischargeGate dischargeGate) {
         this.repository = repository;
         this.admissionTypeRepository = admissionTypeRepository;
         this.bedAssignmentService = bedAssignmentService;
@@ -63,6 +65,8 @@ public class AdmissionService {
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.numberingService = numberingService;
+        this.tariffSnapshots = tariffSnapshots;
+        this.dischargeGate = dischargeGate;
     }
 
     @Transactional(readOnly = true)
@@ -100,9 +104,11 @@ public class AdmissionService {
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         Admission saved = repository.save(entity);
+        repository.flush();
+        tariffSnapshots.admission(saved);
         if (request.bedId() != null) {
-            bedAssignmentService.assignBed(saved.getId(),
-                    new BedAssignmentRequest(request.bedId(), "INITIAL_ADMISSION"));
+            bedAssignmentService.assignBedAt(saved.getId(),
+                    new BedAssignmentRequest(request.bedId(), "INITIAL_ADMISSION"), now);
         }
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "ADMISSION_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
@@ -134,13 +140,14 @@ public class AdmissionService {
         Admission entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
         transitionPolicy.validate(entity.getStatus(), requestedStatus);
+        if(DISCHARGED_STATUS.equals(requestedStatus)) dischargeGate.medical(id);
         Instant now = Instant.now();
         entity.setStatus(requestedStatus);
         if (CLOSING_STATUSES.contains(requestedStatus)) {
             if (DISCHARGED_STATUS.equals(requestedStatus) && entity.getDischargeAt() == null) {
                 entity.setDischargeAt(now);
             }
-            bedAssignmentService.releaseActiveBed(id, "ADMISSION_" + requestedStatus);
+            bedAssignmentService.releaseActiveBedAt(id, "ADMISSION_" + requestedStatus, now);
         }
         entity.setUpdatedAt(now);
         Admission saved = repository.save(entity);

@@ -1,0 +1,9 @@
+D:\HMS-SaaS\backend\src\test\java\com\hms\modules\laboratory\LaboratoryBillingSnapshotTest.java
+D:\HMS-SaaS\backend\src\test\java\com\hms\modules\laboratory\LabOrderServiceTest.java
+D:\HMS-SaaS\backend\src\test\java\com\hms\modules\patientbilling\PatientBillServiceTest.java
+D:\HMS-SaaS\backend\src\test\java\com\hms\modules\patientbilling\PatientChargeServiceTest.java
+D:\HMS-SaaS\backend\src\test\java\com\hms\modules\pricing\service\DoctorConsultationPricingIntegrationTest.java
+D:\HMS-SaaS\backend\src\test\java\com\hms\modules\pricing\service\LaboratoryPricingIntegrationTest.java
+D:\HMS-SaaS\backend\src\test\java\com\hms\modules\pricing\service\LaboratoryPricingPolicyTest.java
+D:\HMS-SaaS\backend\src\test\java\com\hms\modules\pricing\service\LaboratoryPricingTransferTest.java
+D:\HMS-SaaS\backend\src\test\java\com\hms\testing\PostgresTestDatabase.java

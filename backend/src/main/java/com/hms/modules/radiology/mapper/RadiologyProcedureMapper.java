@@ -12,20 +12,44 @@ public final class RadiologyProcedureMapper {
                 entity.getId(),
                 entity.getOrganizationId(),
                 entity.getCategoryId(),
+                entity.getModalityId(),
+                entity.getBodyPart(),
+                entity.getImagingProtocol(),
+                entity.getContrastRequirement(),
+                entity.getPatientPreparation(),
+                entity.getReportingTurnaround(),
+                entity.getEquipmentRequirements(),
+                entity.getReportingDepartment(),
+                entity.getSafetyFlags(),
+                entity.getEligibilityNotes(),
+                entity.getDescription(),
+                entity.getInternalNotes(),
                 entity.getName(),
                 entity.getCode(),
                 entity.getPrice(),
                 entity.getDurationMinutes(),
                 entity.getStatus(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getVersion());
     }
 
     public static void apply(RadiologyProcedure entity, RadiologyProcedureRequest request) {
         entity.setCategoryId(request.categoryId());
+        entity.setModalityId(request.modalityId());
+        entity.setBodyPart(request.bodyPart());
+        entity.setImagingProtocol(request.imagingProtocol());
+        entity.setContrastRequirement(request.contrastRequirement());
+        entity.setPatientPreparation(request.patientPreparation());
+        entity.setReportingTurnaround(request.reportingTurnaround());
+        entity.setEquipmentRequirements(request.equipmentRequirements());
+        entity.setReportingDepartment(request.reportingDepartment());
+        entity.setSafetyFlags(request.safetyFlags());
+        entity.setEligibilityNotes(request.eligibilityNotes());
+        entity.setDescription(request.description());
+        entity.setInternalNotes(request.internalNotes());
         entity.setName(request.name());
         entity.setCode(request.code());
-        entity.setPrice(request.price());
         entity.setDurationMinutes(request.durationMinutes());
         entity.setStatus(request.status());
     }

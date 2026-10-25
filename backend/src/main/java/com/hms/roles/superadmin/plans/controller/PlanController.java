@@ -23,7 +23,7 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.roles.superadmin.plans.dto.PlanRequest;
 import com.hms.roles.superadmin.plans.dto.PlanResponse;
 import com.hms.roles.superadmin.plans.service.PlanService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "superadmin")
 @RestController
 @RequestMapping("/api/v1/plans")
 public class PlanController {

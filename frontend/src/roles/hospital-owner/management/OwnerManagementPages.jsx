@@ -198,6 +198,7 @@ export function OwnerSubscriptionsPage() {
 }
 
 export function OwnerPricingPage() {
+  const navigateDoctorFees = useNavigate();
   const client = useQueryClient();
   const [kind, setKind] = useState('LAB_TEST');
   const [branchId, setBranchId] = useState('');
@@ -551,6 +552,9 @@ export function OwnerPricingPage() {
                   key={value}
                   type="button"
                   onClick={() => {
+                    if (value === 'DOCTOR_FEE') { navigateDoctorFees('/hospital-owner/doctor-fees/overview'); return; }
+                    if (value === 'LAB_TEST') { navigateDoctorFees('/hospital-owner/laboratory-pricing'); return; }
+                    if (value === 'RADIOLOGY_PROCEDURE') { navigateDoctorFees('/hospital-owner/radiology-pricing'); return; }
                     setKind(value);
                     setSelected(null);
                     setDepartmentId('');
@@ -800,6 +804,7 @@ export function OwnerPricingPage() {
                     <th className="p-3">Service</th>
                     <th className="p-3">Status</th>
                     <th className="p-3">Current price</th>
+                    <th className="p-3">Upcoming price</th>
                     <th className="p-3">Effective from</th>
                     <th className="p-3" />
                   </tr>
@@ -809,8 +814,9 @@ export function OwnerPricingPage() {
                     <tr className="border-t border-slate-100" key={item.serviceId}>
                       <td className="p-3">{item.code || '-'}</td>
                       <td className="p-3 font-medium">{item.name}</td>
-                      <td className="p-3">{item.status}</td>
+                      <td className="p-3">{item.pricingStatus || (Number(item.currentPrice) > 0 ? 'CONFIGURED' : 'PRICING_REQUIRED')}</td>
                       <td className="p-3">{money(item.currentPrice, query.data?.currencyCode)}</td>
+                      <td className="p-3">{item.upcomingPrice == null ? '—' : <>{money(item.upcomingPrice, query.data?.currencyCode)}<span className="block text-xs text-slate-500">{date(item.upcomingEffectiveFrom)}</span></>}</td>
                       <td className="p-3">{date(item.priceEffectiveFrom)}</td>
                       <td className="p-3">
                         <button
@@ -1453,7 +1459,7 @@ export function OwnerProfileSecurityPage() {
         <section className="rounded-xl border bg-white p-5">
           <p className="font-semibold">Password & sessions</p>
           <p className="mt-1 text-sm text-slate-600">
-            Use "Forgot password" from the sign-in page to reset your password. Signing out
+            Use &quot;Forgot password&quot; from the sign-in page to reset your password. Signing out
             terminates this local session.
           </p>
         </section>

@@ -45,6 +45,14 @@ public class WardService {
     @Transactional(readOnly = true)
     public PageResponse<WardResponse> list(UUID branchId, String status, int page, int size) {
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(Ward::getName)));
+        if (authorizationService.hasRole("HOSPITAL_ADMIN")) {
+            UUID assigned = authorizationService.requireBranchId();
+            if (branchId != null && !assigned.equals(branchId))
+                throw new com.hms.common.exception.AuthorizationException("BRANCH_ACCESS_DENIED", "Ward belongs to another branch");
+            return PageResponse.from(repository.searchByOrgAndBranch(
+                    authorizationService.requireOrganizationId(), assigned,
+                    status == null || status.isBlank() ? null : status, pageable), WardMapper::toResponse);
+        }
         boolean hasStatus = status != null && !status.isBlank();
         Page<Ward> results;
         if (branchId != null && hasStatus) {
@@ -61,11 +69,14 @@ public class WardService {
 
     @Transactional(readOnly = true)
     public WardResponse get(UUID id) {
-        return WardMapper.toResponse(require(id));
+        Ward entity = require(id);
+        scope(entity);
+        return WardMapper.toResponse(entity);
     }
 
     @Transactional
     public WardResponse create(WardRequest request) {
+        authorizationService.requireRole("HOSPITAL_ADMIN");
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
         if (repository.existsByBranchIdAndCodeIgnoreCase(branchId, request.code())) {
@@ -75,6 +86,7 @@ public class WardService {
         WardMapper.apply(entity, request);
         entity.setOrganizationId(organizationId);
         entity.setBranchId(branchId);
+        entity.setCreatedBy(authorizationService.currentUserId());
         applyDefaultStatus(entity);
         Instant now = Instant.now();
         entity.setCreatedAt(now);
@@ -87,8 +99,9 @@ public class WardService {
 
     @Transactional
     public WardResponse update(UUID id, WardRequest request) {
+        authorizationService.requireRole("HOSPITAL_ADMIN");
         Ward entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        scope(entity);
         if (repository.existsByBranchIdAndCodeIgnoreCaseAndIdNot(
                 entity.getBranchId(), request.code(), id)) {
             throw new ConflictException(DUPLICATE_CODE, "A ward with this code already exists in the branch");
@@ -111,5 +124,11 @@ public class WardService {
     private Ward require(UUID id) {
         return repository.findById(id).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Ward not found"));
+    }
+
+    private void scope(Ward ward) {
+        authorizationService.requireOrganizationMatch(ward.getOrganizationId());
+        if (!authorizationService.requireBranchId().equals(ward.getBranchId()))
+            throw new com.hms.common.exception.AuthorizationException("BRANCH_ACCESS_DENIED", "Ward belongs to another branch");
     }
 }

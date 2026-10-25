@@ -88,4 +88,24 @@ public interface ServicePriceVersionRepository extends JpaRepository<ServicePric
                                              @Param("appointmentTypeId") UUID appointmentTypeId,
                                              @Param("branchId") UUID branchId,
                                              @Param("status") String status);
+
+    @Query("""
+            select v from ServicePriceVersion v
+            where v.organizationId = :org
+              and v.serviceKind = :kind
+              and v.serviceId = :serviceId
+              and v.status = :status
+              and ((:appointmentTypeId is null and v.appointmentTypeId is null)
+                   or v.appointmentTypeId = :appointmentTypeId)
+              and v.branchId = :branchId
+              and v.effectiveFrom <= :effectiveFrom
+            order by v.effectiveFrom asc
+            """)
+    List<ServicePriceVersion> findScheduledConflicts(@Param("org") UUID organizationId,
+                                                     @Param("kind") String kind,
+                                                     @Param("serviceId") UUID serviceId,
+                                                     @Param("appointmentTypeId") UUID appointmentTypeId,
+                                                     @Param("branchId") UUID branchId,
+                                                     @Param("status") String status,
+                                                     @Param("effectiveFrom") Instant effectiveFrom);
 }

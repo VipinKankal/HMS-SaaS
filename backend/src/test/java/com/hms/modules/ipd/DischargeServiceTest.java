@@ -55,7 +55,8 @@ class DischargeServiceTest {
     @BeforeEach
     void setUp() {
         service = new DischargeService(repository, admissionRepository, bedAssignmentService,
-                authorizationService, auditService, numberingService);
+                authorizationService, auditService, numberingService,
+                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdDischargeGate.class));
     }
 
     @Test
@@ -80,7 +81,7 @@ class DischargeServiceTest {
         assertThat(response.dischargeNumber()).isEqualTo("DIS-000001");
         assertThat(response.status()).isEqualTo("DRAFT");
         assertThat(admission.getStatus()).isEqualTo("DISCHARGED");
-        verify(bedAssignmentService).releaseActiveBed(admissionId, "DISCHARGE");
+        verify(bedAssignmentService).releaseActiveBedAt(org.mockito.ArgumentMatchers.eq(admissionId), org.mockito.ArgumentMatchers.eq("DISCHARGE"), any(java.time.Instant.class));
     }
 
     @Test

@@ -18,7 +18,10 @@ public final class BedMapper {
                 entity.getBedType(),
                 entity.getStatus(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(), entity.getActive(), entity.getEligibility(),
+                entity.getEquipment() == null || entity.getEquipment().isBlank() ? java.util.Set.of()
+                    : java.util.Set.copyOf(java.util.Arrays.asList(entity.getEquipment().split(","))),
+                entity.getNotes(), null, null);
     }
 
     public static void apply(Bed entity, BedRequest request) {
@@ -26,6 +29,10 @@ public final class BedMapper {
         entity.setWardId(request.wardId());
         entity.setBedNumber(request.bedNumber());
         entity.setBedType(request.bedType());
-        entity.setStatus(request.status());
+        // Occupancy status is managed by the service/lifecycle, not metadata mapping.
+        entity.setEligibility(request.eligibility() == null ? "ANY" : request.eligibility());
+        entity.setEquipment(String.join(",", request.equipment() == null ? java.util.Set.of() : request.equipment()));
+        entity.setNotes(request.notes());
+        if (request.active() != null) entity.setActive(request.active());
     }
 }

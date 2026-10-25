@@ -52,7 +52,7 @@ public class SampleTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Sample type retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Sample Type", description = "create Sample Type. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "create Sample Type", description = "create Sample Type. Service authorization checks include HOSPITAL_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<SampleTypeResponse>> create(
@@ -61,7 +61,7 @@ public class SampleTypeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Sample type created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Sample Type", description = "update Sample Type. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "update Sample Type", description = "update Sample Type. Service authorization checks include HOSPITAL_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<SampleTypeResponse>> update(
@@ -71,7 +71,7 @@ public class SampleTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Sample type updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "delete Sample Type", description = "delete Sample Type. Subject to service authorization, tenant scope and subscription feature checks.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "delete Sample Type", description = "delete Sample Type. Service authorization checks include HOSPITAL_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<SampleTypeResponse>> delete(

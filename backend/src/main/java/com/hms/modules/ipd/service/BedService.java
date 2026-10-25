@@ -1,165 +1,199 @@
 package com.hms.modules.ipd.service;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
+import com.hms.common.exception.*;
+import com.hms.common.pagination.PageRequests;
+import com.hms.common.response.PageResponse;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.ipd.dto.request.BedRequest;
+import com.hms.modules.ipd.dto.request.BulkBedRequest;
+import com.hms.modules.ipd.dto.response.BedResponse;
+import com.hms.modules.ipd.entity.*;
+import com.hms.modules.ipd.mapper.BedMapper;
+import com.hms.modules.ipd.repository.*;
+import com.hms.security.AuthorizationService;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
-import java.util.UUID;
+import java.util.*;
 
-import com.hms.modules.audit.service.AuditService;
-import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.common.pagination.PageRequests;
-import com.hms.common.response.PageResponse;
-import com.hms.security.AuthorizationService;
-import com.hms.modules.ipd.dto.request.BedRequest;
-import com.hms.modules.ipd.dto.response.BedResponse;
-import com.hms.modules.ipd.entity.Bed;
-import com.hms.modules.ipd.entity.Room;
-import com.hms.modules.ipd.mapper.BedMapper;
-import com.hms.modules.ipd.repository.BedAssignmentRepository;
-import com.hms.modules.ipd.repository.BedRepository;
-import com.hms.modules.ipd.repository.RoomRepository;
 @Service
 public class BedService {
-
-    private static final String NOT_FOUND_CODE = "BED_NOT_FOUND";
-    private static final String DUPLICATE_CODE = "BED_NUMBER_ALREADY_EXISTS";
-    private static final String ROOM_NOT_FOUND_CODE = "ROOM_NOT_FOUND";
-    private static final String DEFAULT_STATUS = "AVAILABLE";
-    private static final String OCCUPIED_STATUS = "OCCUPIED";
-    private static final String ACTIVE_ASSIGNMENT_STATUS = "ACTIVE";
-    private static final String AUDIT_MODULE = "IPD";
-    private static final String AUDIT_ENTITY_TYPE = "Bed";
-
     private final BedRepository repository;
-    private final RoomRepository roomRepository;
-    private final BedAssignmentRepository bedAssignmentRepository;
-    private final AuthorizationService authorizationService;
-    private final AuditService auditService;
-
-    public BedService(BedRepository repository,
-                      RoomRepository roomRepository,
-                      BedAssignmentRepository bedAssignmentRepository,
-                      AuthorizationService authorizationService,
-                      AuditService auditService) {
-        this.repository = repository;
-        this.roomRepository = roomRepository;
-        this.bedAssignmentRepository = bedAssignmentRepository;
-        this.authorizationService = authorizationService;
-        this.auditService = auditService;
+    private final RoomRepository rooms;
+    private final WardRepository wards;
+    private final BedAssignmentRepository assignments;
+    private final AuthorizationService auth;
+    private final AuditService audit;
+    private final BedInventoryOptions options;
+    public BedService(BedRepository repository, RoomRepository rooms, BedAssignmentRepository assignments,
+                      AuthorizationService auth, AuditService audit, WardRepository wards, BedInventoryOptions options) {
+        this.repository=repository; this.rooms=rooms; this.assignments=assignments; this.auth=auth;
+        this.audit=audit; this.wards=wards; this.options=options;
     }
-
-    @Transactional(readOnly = true)
+    private void readAccess() {
+        auth.requireRole("HOSPITAL_ADMIN");
+    }
+    @Transactional(readOnly=true)
+    public BedInventoryOptions.Options options() { auth.requireRole("HOSPITAL_ADMIN"); return options.response(); }
+    @Transactional(readOnly=true)
     public PageResponse<BedResponse> list(UUID roomId, UUID wardId, String status, int page, int size) {
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(Bed::getBedNumber)));
-        boolean hasStatus = status != null && !status.isBlank();
-        Page<Bed> results;
-        if (roomId != null && hasStatus) {
-            results = repository.findByRoomIdAndStatus(roomId, status, pageable);
-        } else if (roomId != null) {
-            results = repository.findByRoomId(roomId, pageable);
-        } else if (wardId != null && hasStatus) {
-            results = repository.findByWardIdAndStatus(wardId, status, pageable);
-        } else if (wardId != null) {
-            results = repository.findByWardId(wardId, pageable);
-        } else if (hasStatus) {
-            results = repository.findByStatus(status, pageable);
-        } else {
-            results = repository.findAll(pageable);
-        }
-        return PageResponse.from(results, BedMapper::toResponse);
+        return list(roomId,wardId,status,null,null,null,page,size);
     }
-
-    @Transactional(readOnly = true)
+    @Transactional(readOnly=true)
+    public PageResponse<BedResponse> list(UUID roomId, UUID wardId, String status, String type, Boolean active,
+                                         String search, int page, int size) {
+        readAccess();
+        return PageResponse.from(repository.searchInventory(auth.requireOrganizationId(),auth.requireBranchId(),
+                wardId,roomId,blank(status),blank(type),active,blank(search),
+                PageRequests.of(page,size,Sort.by("bedNumber"))), this::response);
+    }
+    @Transactional(readOnly=true)
     public PageResponse<BedResponse> listAvailable(UUID roomId, UUID wardId, int page, int size) {
-        return list(roomId, wardId, DEFAULT_STATUS, page, size);
+        return list(roomId,wardId,"AVAILABLE",null,true,null,page,size);
     }
-
-    @Transactional(readOnly = true)
-    public BedResponse get(UUID id) {
-        return BedMapper.toResponse(require(id));
-    }
-
+    @Transactional(readOnly=true)
+    public BedResponse get(UUID id) { readAccess(); return response(require(id,false)); }
     @Transactional
     public BedResponse create(BedRequest request) {
-        UUID organizationId = authorizationService.requireOrganizationId();
-        UUID branchId = authorizationService.requireBranchId();
-        Room room = requireRoom(request.roomId());
-        authorizationService.requireOrganizationMatch(room.getOrganizationId());
-        if (repository.existsByRoomIdAndBedNumberIgnoreCase(request.roomId(), request.bedNumber())) {
-            throw new ConflictException(DUPLICATE_CODE, "A bed with this number already exists in the room");
-        }
-        Bed entity = new Bed();
-        BedMapper.apply(entity, request);
-        entity.setOrganizationId(organizationId);
-        entity.setBranchId(branchId);
-        entity.setRoomId(room.getId());
-        entity.setWardId(request.wardId() != null ? request.wardId() : room.getWardId());
-        applyDefaultStatus(entity);
-        Instant now = Instant.now();
-        entity.setCreatedAt(now);
-        entity.setUpdatedAt(now);
-        Bed saved = repository.save(entity);
-        auditService.record(AuditService.AuditEntry.of(
-                AUDIT_MODULE, "BED_CREATE", AUDIT_ENTITY_TYPE, saved.getId()));
-        return BedMapper.toResponse(saved);
+        auth.requireRole("HOSPITAL_ADMIN"); validate(request);
+        String status=request.status()==null ? "AVAILABLE" : request.status();
+        if (!Set.of("AVAILABLE","MAINTENANCE").contains(status)) invalid("BED_INITIAL_STATUS_INVALID","Initial status must be AVAILABLE or MAINTENANCE");
+        Bed bed=new Bed(); bed.setOrganizationId(auth.requireOrganizationId()); bed.setBranchId(auth.requireBranchId());
+        place(bed,request,null);
+        unique(request.bedNumber(),null);
+        BedMapper.apply(bed,request); bed.setWardId(placementWard(request));
+        bed.setStatus(status); bed.setCreatedAt(Instant.now());
+        return save(bed,"BED_CREATE");
     }
-
+    @Transactional
+    public List<BedResponse> createBulk(BulkBedRequest request) {
+        auth.requireRole("HOSPITAL_ADMIN");
+        if (!options.validType(request.bedType())) invalid("BED_TYPE_INVALID","Select a configured bed type");
+        if (!options.validEquipment(request.equipment())) invalid("BED_EQUIPMENT_INVALID","Unknown equipment code");
+        String status=request.status()==null ? "AVAILABLE" : request.status();
+        if (!Set.of("AVAILABLE","MAINTENANCE").contains(status)) invalid("BED_INITIAL_STATUS_INVALID","Initial status must be AVAILABLE or MAINTENANCE");
+        Room room=rooms.findForUpdate(request.roomId()).orElseThrow(() -> new ResourceNotFoundException("ROOM_NOT_FOUND","Room not found"));
+        scope(room.getOrganizationId(),room.getBranchId());
+        if (!"ACTIVE".equals(room.getStatus())) conflict("ROOM_INACTIVE","Select an active room");
+        if (!request.wardId().equals(room.getWardId())) invalid("BED_WARD_MISMATCH","Room must belong to the selected Ward");
+        Ward ward=wards.findForUpdate(room.getWardId()).orElseThrow(() -> new ResourceNotFoundException("WARD_NOT_FOUND","Ward not found"));
+        scope(ward.getOrganizationId(),ward.getBranchId());
+        if (!"ACTIVE".equals(ward.getStatus())) conflict("WARD_INACTIVE","Select an active Ward");
+        if (room.getCapacity()==null) conflict("ROOM_CAPACITY_REQUIRED","Configure room capacity before adding beds");
+        if (repository.countByRoomId(room.getId())+request.count()>room.getCapacity()) conflict("ROOM_CAPACITY_EXCEEDED","Requested beds exceed the room's remaining capacity");
+        List<Bed> created=new ArrayList<>(); Set<String> generated=new HashSet<>();
+        for (int i=0;i<request.count();i++) {
+            long number=(long)request.startingNumber()+i;
+            String suffix=request.startingNumber()<10 && request.startingNumber()+request.count()-1<10 ? "0"+number : Long.toString(number);
+            String code=request.prefix()+suffix;
+            if (code.length()>50 || !code.matches("[A-Za-z0-9][A-Za-z0-9 _/-]{0,49}")) invalid("BED_NUMBER_INVALID","Generated Bed Number is invalid");
+            if (!generated.add(code.toLowerCase(Locale.ROOT))) conflict("BED_NUMBER_ALREADY_EXISTS","Generated Bed Numbers contain duplicates");
+            unique(code,null);
+            Bed bed=new Bed(); bed.setOrganizationId(auth.requireOrganizationId()); bed.setBranchId(auth.requireBranchId());
+            bed.setWardId(ward.getId()); bed.setRoomId(room.getId()); bed.setBedNumber(code); bed.setBedType(request.bedType());
+            bed.setStatus(status); bed.setEligibility(eligibility(room.getEligibility())); bed.setActive(true);
+            bed.setEquipment(request.equipment()==null ? "" : String.join(",",request.equipment())); bed.setNotes(request.notes()); bed.setCreatedAt(Instant.now()); bed.setUpdatedAt(Instant.now());
+            created.add(bed);
+        }
+        try { List<Bed> saved=repository.saveAllAndFlush(created); audit.record(AuditService.AuditEntry.of("IPD","BEDS_BULK_CREATED","Room",room.getId())); return saved.stream().map(this::response).toList(); }
+        catch (org.springframework.dao.DataIntegrityViolationException exception) { throw new ConflictException("BED_NUMBER_ALREADY_EXISTS","A generated Bed Number already exists in this branch"); }
+    }
     @Transactional
     public BedResponse update(UUID id, BedRequest request) {
-        Bed entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
-        Room room = requireRoom(request.roomId());
-        authorizationService.requireOrganizationMatch(room.getOrganizationId());
-        if (repository.existsByRoomIdAndBedNumberIgnoreCaseAndIdNot(
-                request.roomId(), request.bedNumber(), id)) {
-            throw new ConflictException(DUPLICATE_CODE, "A bed with this number already exists in the room");
+        auth.requireRole("HOSPITAL_ADMIN"); validate(request);
+        Bed bed=require(id,true);
+        if (request.expectedUpdatedAt()!=null && !request.expectedUpdatedAt().equals(bed.getUpdatedAt()))
+            conflict("CONCURRENT_MODIFICATION","Bed changed since it was loaded; refresh before saving");
+        UUID targetWard=placementWard(request);
+        boolean moved=!Objects.equals(bed.getRoomId(),request.roomId()) || !Objects.equals(bed.getWardId(),targetWard);
+        boolean assigned=assignments.existsByBedIdAndStatus(id,"ACTIVE");
+        boolean protectedState=assigned || Set.of("OCCUPIED","RESERVED").contains(Objects.toString(bed.getStatus(),""));
+        if (protectedState && (Boolean.FALSE.equals(request.active()) || moved || !Objects.equals(eligibility(bed.getEligibility()),eligibility(request.eligibility())) || !Objects.equals(bed.getBedType(),request.bedType())))
+            conflict("BED_IN_USE","Occupied or reserved beds cannot be deactivated, relocated or reclassified");
+        if ((moved || !bed.getBedNumber().equals(request.bedNumber()) || !Objects.equals(bed.getBedType(),request.bedType())) && assignments.existsByBedId(id))
+            conflict("BED_HISTORY_IMMUTABLE","Placement, number and type of a historically assigned bed cannot be changed");
+        String status=request.status()==null ? bed.getStatus() : request.status();
+        if (!Objects.equals(status,bed.getStatus())) {
+            if (protectedState || !Set.of("AVAILABLE","MAINTENANCE").contains(Objects.toString(bed.getStatus(),"")) || !Set.of("AVAILABLE","MAINTENANCE").contains(status))
+                conflict("BED_STATUS_WORKFLOW_REQUIRED","Occupancy and cleaning states require their authorized lifecycle workflow");
         }
-        boolean occupied = bedAssignmentRepository.existsByBedIdAndStatus(id, ACTIVE_ASSIGNMENT_STATUS);
-        if (occupied && request.status() != null && !request.status().isBlank()
-                && !OCCUPIED_STATUS.equals(request.status())) {
-            throw new ConflictException("BED_ALREADY_ASSIGNED",
-                    "Bed status cannot be changed while an assignment is active");
+        place(bed,request,bed.getRoomId()); unique(request.bedNumber(),id);
+        BedMapper.apply(bed,request); bed.setWardId(targetWard); bed.setStatus(status);
+        return save(bed,"BED_UPDATE");
+    }
+    @Transactional
+    public BedResponse completeCleaning(UUID id) {
+        auth.requireRole("HOSPITAL_ADMIN"); Bed bed=require(id,true);
+        if (!bed.getActive() || !"CLEANING".equals(bed.getStatus()) || assignments.existsByBedIdAndStatus(id,"ACTIVE"))
+            conflict("BED_CLEANING_TRANSITION_INVALID","Only an active unassigned Cleaning bed can be marked ready");
+        // Check that placement is still active without treating the existing bed as new capacity.
+        BedRequest current=new BedRequest(bed.getRoomId(),bed.getWardId(),bed.getBedNumber(),bed.getBedType(),null,
+                bed.getEligibility(),Set.of(),bed.getNotes(),true,null);
+        place(bed,current,bed.getRoomId()); bed.setStatus("AVAILABLE");
+        return save(bed,"BED_CLEANING_COMPLETE");
+    }
+    private void place(Bed bed, BedRequest request, UUID oldRoom) {
+        Room room=null;
+        if (request.roomId()!=null) {
+            room=rooms.findForUpdate(request.roomId()).orElseThrow(() -> new ResourceNotFoundException("ROOM_NOT_FOUND","Room not found"));
+            scope(room.getOrganizationId(),room.getBranchId());
+            if (!"ACTIVE".equals(room.getStatus())) conflict("ROOM_INACTIVE","Select an active room");
+            if (request.wardId()!=null && !request.wardId().equals(room.getWardId())) invalid("BED_WARD_MISMATCH","Room must belong to the selected Ward");
+            if (!request.roomId().equals(oldRoom)) {
+                if (room.getCapacity()==null) conflict("ROOM_CAPACITY_REQUIRED","Configure room capacity before adding beds");
+                if (repository.countByRoomId(room.getId())>=room.getCapacity()) conflict("ROOM_CAPACITY_EXCEEDED","Room capacity has been reached");
+            }
+            String parent=eligibility(room.getEligibility());
+            if (!"ANY".equals(parent) && !parent.equals(eligibility(request.eligibility())))
+                invalid("BED_ELIGIBILITY_INCOMPATIBLE","Bed eligibility must preserve the Room restriction");
         }
-        BedMapper.apply(entity, request);
-        serveStatus(entity, occupied);
-        entity.setRoomId(room.getId());
-        if (request.wardId() != null) {
-            entity.setWardId(request.wardId());
+        UUID wardId=room==null ? request.wardId() : room.getWardId();
+        if (wardId==null) invalid("WARD_REQUIRED","Ward is required");
+        // Lock order matches Room writers: Room (if present), then Ward.
+        Ward ward=wards.findForUpdate(wardId).orElseThrow(() -> new ResourceNotFoundException("WARD_NOT_FOUND","Ward not found"));
+        scope(ward.getOrganizationId(),ward.getBranchId());
+        if (!"ACTIVE".equals(ward.getStatus())) conflict("WARD_INACTIVE","Select an active Ward");
+    }
+    private UUID placementWard(BedRequest request) {
+        if (request.wardId()!=null) return request.wardId();
+        if (request.roomId()==null) { invalid("WARD_REQUIRED","Ward is required"); return null; }
+        return rooms.findById(request.roomId()).orElseThrow(() -> new ResourceNotFoundException("ROOM_NOT_FOUND","Room not found")).getWardId();
+    }
+    private Bed require(UUID id, boolean lock) {
+        Bed bed=(lock ? repository.findForUpdate(id) : repository.findById(id))
+                .orElseThrow(() -> new ResourceNotFoundException("BED_NOT_FOUND","Bed not found"));
+        scope(bed.getOrganizationId(),bed.getBranchId()); return bed;
+    }
+    private void scope(UUID org, UUID branch) {
+        auth.requireOrganizationMatch(org);
+        if (!auth.requireBranchId().equals(branch)) throw new AuthorizationException("BRANCH_ACCESS_DENIED","Bed inventory belongs to another branch");
+    }
+    private void validate(BedRequest request) {
+        if (request.bedNumber()==null || !request.bedNumber().matches("[A-Za-z0-9][A-Za-z0-9 _/-]{0,49}")) invalid("BED_NUMBER_INVALID","Use a valid bed number of at most 50 characters");
+        if (!options.validType(request.bedType())) invalid("BED_TYPE_INVALID","Select a configured bed type");
+        if (!options.validEligibility(eligibility(request.eligibility()))) invalid("BED_ELIGIBILITY_INVALID","Select a supported eligibility value");
+        if (!options.validEquipment(request.equipment())) invalid("BED_EQUIPMENT_INVALID","Unknown equipment code");
+        if (request.notes()!=null && request.notes().length()>2000) invalid("BED_NOTES_INVALID","Notes must be at most 2000 characters");
+    }
+    private void unique(String number, UUID excluded) {
+        if (repository.numberExists(auth.requireBranchId(),number,excluded)) conflict("BED_NUMBER_ALREADY_EXISTS","This bed number already exists in the assigned branch");
+    }
+    private BedResponse save(Bed bed, String action) {
+        bed.setUpdatedAt(Instant.now());
+        try { repository.saveAndFlush(bed); }
+        catch (org.springframework.dao.DataIntegrityViolationException exception) {
+            throw new ConflictException("BED_NUMBER_ALREADY_EXISTS","This bed number already exists in the assigned branch");
         }
-        entity.setUpdatedAt(Instant.now());
-        Bed saved = repository.save(entity);
-        auditService.record(AuditService.AuditEntry.of(
-                AUDIT_MODULE, "BED_UPDATE", AUDIT_ENTITY_TYPE, saved.getId()));
-        return BedMapper.toResponse(saved);
+        audit.record(AuditService.AuditEntry.of("IPD",action,"Bed",bed.getId())); return response(bed);
     }
-
-    private static void applyDefaultStatus(Bed entity) {
-        if (entity.getStatus() == null || entity.getStatus().isBlank()) {
-            entity.setStatus(DEFAULT_STATUS);
-        }
+    private BedResponse response(Bed bed) {
+        String ward=bed.getWardId()==null ? null : wards.findById(bed.getWardId()).map(Ward::getName).orElse(null);
+        String room=bed.getRoomId()==null ? null : rooms.findById(bed.getRoomId()).map(Room::getRoomNumber).orElse(null);
+        return BedMapper.toResponse(bed).withPlacement(ward,room);
     }
-
-    private static void serveStatus(Bed entity, boolean occupied) {
-        if (occupied) {
-            entity.setStatus(OCCUPIED_STATUS);
-        } else if (entity.getStatus() == null || entity.getStatus().isBlank()) {
-            entity.setStatus(DEFAULT_STATUS);
-        }
-    }
-
-    private Bed require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Bed not found"));
-    }
-
-    private Room requireRoom(UUID roomId) {
-        return roomRepository.findById(roomId).orElseThrow(() ->
-                new ResourceNotFoundException(ROOM_NOT_FOUND_CODE, "Room not found"));
-    }
+    private static String eligibility(String value) { return value==null || value.isBlank() ? "ANY" : value; }
+    private static String blank(String value) { return value==null || value.isBlank() ? null : value.trim(); }
+    private static void invalid(String code,String message) { throw new BusinessValidationException(code,message); }
+    private static void conflict(String code,String message) { throw new ConflictException(code,message); }
 }

@@ -27,6 +27,9 @@ public record PricingCatalogResponse(
             UUID activeVersionId,
             Instant priceEffectiveFrom,
             String specialization,
-            UUID doctorUserId
+            UUID doctorUserId,
+            BigDecimal upcomingPrice,
+            Instant upcomingEffectiveFrom,
+            String pricingStatus
     ) { }
 }

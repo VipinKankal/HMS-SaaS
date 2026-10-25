@@ -1,0 +1,2 @@
+cd "D:\HMS-SaaS\backend"
+mvn test -Dtest=DoctorFeePolicyTest -Dhms.test.jdbc-url=jdbc:postgresql://localhost:5432/hms_test -Dhms.test.jdbc-user=hms_test -Dhms.test.jdbc-password= 2>&1 > test-output.txt

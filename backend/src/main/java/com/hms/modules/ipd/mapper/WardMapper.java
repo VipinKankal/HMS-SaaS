@@ -17,13 +17,19 @@ public final class WardMapper {
                 entity.getWardType(),
                 entity.getStatus(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(), entity.getBuilding(), entity.getFloorNumber(), entity.getGenderPolicy(),
+                entity.getDescription(), entity.getInternalNotes(), entity.getCreatedBy(), entity.getVersion());
     }
 
     public static void apply(Ward entity, WardRequest request) {
         entity.setName(request.name());
-        entity.setCode(request.code());
+        if (entity.getId() == null) entity.setCode(request.code().trim().toUpperCase(java.util.Locale.ROOT));
         entity.setWardType(request.wardType());
         entity.setStatus(request.status());
+        entity.setBuilding(request.building().trim());
+        entity.setFloorNumber(request.floor());
+        entity.setGenderPolicy(request.genderPolicy());
+        entity.setDescription(request.description());
+        entity.setInternalNotes(request.internalNotes());
     }
 }

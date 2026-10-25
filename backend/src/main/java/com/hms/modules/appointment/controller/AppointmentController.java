@@ -32,11 +32,15 @@ public class AppointmentController {
     public ResponseEntity<ApiResponse<ConsultationFeeResponse>> consultationFee(
             @RequestParam UUID doctorId,
             @RequestParam UUID appointmentTypeId,
+            @RequestParam(required = false) UUID patientId,
+            @RequestParam(required = false) java.time.Instant scheduledAt,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.consultationFee(doctorId, appointmentTypeId), "Consultation fee retrieved", requestId));
+                service.consultationFee(doctorId, appointmentTypeId,patientId,scheduledAt), "Consultation fee retrieved", requestId));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "available Slots Appointment", description = "available Slots Appointment. Service authorization checks include APPOINTMENT_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/available-slots")
     public ResponseEntity<ApiResponse<java.util.List<com.hms.modules.appointment.dto.response.AvailableAppointmentSlotResponse>>> availableSlots(
             @RequestParam UUID doctorId,

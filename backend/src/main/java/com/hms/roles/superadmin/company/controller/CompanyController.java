@@ -24,7 +24,7 @@ import com.hms.roles.superadmin.company.dto.CompanyRequest;
 import com.hms.roles.superadmin.company.dto.CompanyStatusRequest;
 import com.hms.roles.superadmin.company.dto.CompanyResponse;
 import com.hms.roles.superadmin.company.service.CompanyService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Companies")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "superadmin")
 @RestController
 @RequestMapping("/api/v1/companies")
 public class CompanyController {

@@ -9,6 +9,10 @@ import {
   Settings,
   Users,
   X,
+  Package,
+  Percent,
+  Sliders,
+  BarChart3,
 } from 'lucide-react';
 import { clearSession } from '../../../auth/session';
 import { useSession } from '../../../shared/hooks/useSession';
@@ -34,6 +38,14 @@ const NAV_SECTIONS = [
     label: 'Service & Pricing',
     items: [
       { key: 'service-pricing', label: 'Service & Pricing', icon: FileBarChart, to: '/hospital-owner/service-pricing', enabled: true },
+      { key: 'laboratory-pricing', label: 'Laboratory Test Pricing', icon: FileBarChart, to: '/hospital-owner/laboratory-pricing', enabled: true },
+      { key: 'radiology-pricing', label: 'Radiology & Imaging Pricing', icon: FileBarChart, to: '/hospital-owner/radiology-pricing', enabled: true },
+      { key: 'package-pricing', label: 'Laboratory Package Pricing', icon: Package, to: '/hospital-owner/package-pricing', enabled: true },
+      { key: 'discounts', label: 'Discounts', icon: Percent, to: '/hospital-owner/discounts', enabled: true },
+      { key: 'tax-rules', label: 'Tax Rules', icon: Sliders, to: '/hospital-owner/tax-rules', enabled: true },
+      { key: 'pricing-analytics', label: 'Pricing Analytics', icon: BarChart3, to: '/hospital-owner/pricing-analytics', enabled: true },
+      { key: 'doctor-fees', label: 'Doctor Fee Management', icon: FileBarChart, to: '/hospital-owner/doctor-fees', enabled: true },
+      { key: 'ipd-pricing', label: 'IPD Pricing Management', icon: FileBarChart, to: '/hospital-owner/ipd-pricing', enabled: true },
     ],
   },
   {

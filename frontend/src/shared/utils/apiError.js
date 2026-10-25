@@ -1,4 +1,20 @@
 const SAFE_MESSAGES = {
+  BED_NUMBER_ALREADY_EXISTS: 'This Bed Number already exists in the assigned branch.',
+  BED_TYPE_INVALID: 'Select a configured Bed Type.',
+  BED_EQUIPMENT_INVALID: 'An equipment code is no longer supported. Refresh the form.',
+  BED_ELIGIBILITY_INCOMPATIBLE: 'Bed eligibility must preserve the selected Room restriction.',
+  BED_IN_USE: 'An occupied or reserved Bed cannot be deactivated, relocated or reclassified.',
+  BED_HISTORY_IMMUTABLE: 'Placement, number and type cannot change after a Bed has assignment history.',
+  BED_STATUS_WORKFLOW_REQUIRED: 'This availability state requires its authorized IPD or cleaning workflow.',
+  ROOM_CAPACITY_REQUIRED: 'Configure Room capacity before adding a Bed.',
+  BED_CLEANING_TRANSITION_INVALID: 'Only an active unassigned Cleaning Bed can be marked ready.',
+
+  ROOM_NUMBER_ALREADY_EXISTS: 'This room number already exists in the selected ward.',
+  ROOM_CAPACITY_EXCEEDED: 'Capacity cannot be below the configured bed count or exceeded when adding beds.',
+  ROOM_HAS_BEDS: 'A room with configured beds cannot be deactivated.',
+  WARD_INACTIVE: 'This ward is inactive. Select an active ward.',
+  ROOM_CONFIGURATION_REQUIRED: 'Location and positive whole-number capacity are required.',
+
   VALIDATION_ERROR: 'Please review the highlighted information.',
   INVALID_REQUEST: 'The request could not be processed. Please check your information.',
   INVALID_CREDENTIALS: 'Email or password is incorrect.',

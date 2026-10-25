@@ -1,0 +1,19 @@
+package com.hms.modules.pricing.service;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import java.util.UUID;
+
+/** Full-chain smoke test, independent of unrelated application source compilation. */
+class RadiologyMigrationChainTest {
+    @Test void migratesAllAvailableVersionsOnDisposablePostgres() {
+        String url=System.getProperty("hms.test.jdbc-url");
+        Assumptions.assumeTrue(url!=null,"Disposable loopback PostgreSQL is required");
+        if(!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test")) throw new IllegalArgumentException("Disposable loopback database required");
+        String schema="radiology_chain_"+UUID.randomUUID().toString().replace("-","");
+        var dataSource=new DriverManagerDataSource(url+"?currentSchema="+schema,"hms_test","");
+        Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
+    }
+}

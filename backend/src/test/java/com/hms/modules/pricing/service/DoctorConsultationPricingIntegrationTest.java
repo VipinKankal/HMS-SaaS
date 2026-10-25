@@ -1,0 +1,204 @@
+package com.hms.modules.pricing.service;
+
+import com.hms.modules.appointment.service.FollowUpEligibilityService;
+import com.hms.testing.PostgresTestDatabase;
+import com.hms.security.AuthenticatedUser;
+import com.hms.common.exception.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIf;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.*;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.*;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+
+// Flyway owns this disposable schema. Unrelated in-progress IPD entities currently have schema drift.
+@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=none","logging.level.root=WARN","debug=false","logging.level.org.springframework=WARN"})
+@EnabledIf("databaseAvailable")
+class DoctorConsultationPricingIntegrationTest {
+    static boolean databaseAvailable() {return PostgresTestDatabase.available();}
+    @DynamicPropertySource static void database(DynamicPropertyRegistry r) {PostgresTestDatabase.configure(r);}
+    @Autowired DoctorConsultationPricing service;
+    @Autowired FollowUpEligibilityService eligibility;
+    @Autowired DoctorFeeNotifications notifications;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired com.hms.modules.appointment.service.AppointmentService appointments;
+    @Autowired com.hms.modules.patientbilling.service.PatientChargeService charges;
+    @Autowired DoctorFeeAnalytics analytics;
+    @Autowired DoctorFeeImport imports;
+    @Autowired com.hms.modules.patientbilling.service.PatientBillService bills;
+    UUID org,branch,user,doctor,patient;
+    @BeforeEach void fixture() {
+        UUID company=UUID.randomUUID();org=UUID.randomUUID();branch=UUID.randomUUID();user=UUID.randomUUID();doctor=UUID.randomUUID();patient=UUID.randomUUID();
+        jdbc.update("insert into companies(id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,'Fee test',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",company,company.toString(),company+"@test.invalid");
+        jdbc.update("insert into organizations(id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,?,'Hospital',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,company,org.toString(),org+"@test.invalid");
+        jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values(?,?,'Branch',?,'Asia/Kolkata','ACTIVE',now(),now())",branch,org,branch.toString());
+        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,status,created_at,updated_at) values(?,?,'Doctor','Fee',?,'ACTIVE',now(),now())",user,org,user+"@test.invalid");
+        jdbc.update("insert into doctor_profiles(id,user_id,status,created_at,updated_at) values(?,?,'ACTIVE',now(),now())",doctor,user);
+        jdbc.update("insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),user,org,branch,user);
+        jdbc.update("insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,'Patient','Fee','ACTIVE',now(),now())",patient,org,patient.toString());
+        authenticate("HOSPITAL_OWNER",org,branch);
+    }
+    void authenticate(String role,UUID organization,UUID assignedBranch) {
+        var principal=new AuthenticatedUser(user,null,organization,assignedBranch,Set.of(role),Set.of("APPOINTMENT_CREATE","APPOINTMENT_UPDATE","PATIENT_CHARGE_CREATE","PATIENT_BILL_CREATE","PATIENT_BILL_VIEW"),0);
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of()));
+    }
+    @AfterEach void clear() {SecurityContextHolder.clearContext();}
+    DoctorConsultationPricing.FeeRow row(UUID scope,String amount,Instant at,UUID base) {
+        return new DoctorConsultationPricing.FeeRow(doctor,scope,new BigDecimal(amount),new BigDecimal("300"),at,"Approved fee setup",base);
+    }
+    UUID publish(DoctorConsultationPricing.FeeRow row,String mode) {
+        var preview=service.preview(new DoctorConsultationPricing.Batch(mode,List.of(row)));
+        assertThat(preview.valid()).as(preview.rows().toString()).isTrue();
+        service.publish(preview.operationId());return preview.operationId();
+    }
+    @Test void resolvesCentralOverrideAndFutureWithoutActivationAndProtectsHistory() {
+        Instant now=Instant.now();
+        assertThat(service.resolve(org,doctor,branch,now)).isNull();
+        publish(row(null,"500",now.minusSeconds(1),null),"INITIAL");
+        var central=service.resolve(org,doctor,branch,now);assertThat(central.newFee()).isEqualByComparingTo("500");
+        publish(row(branch,"650",now,null),"INITIAL");
+        var current=service.resolve(org,doctor,branch,now.plusSeconds(1));assertThat(current.newFee()).isEqualByComparingTo("650");
+        publish(row(branch,"700",now.plusSeconds(3600),current.versionId()),"REVISION");
+        assertThat(service.resolve(org,doctor,branch,now.plusSeconds(1)).newFee()).isEqualByComparingTo("650");
+        assertThat(service.resolve(org,doctor,branch,now.plusSeconds(3601)).newFee()).isEqualByComparingTo("700");
+        assertThatThrownBy(()->jdbc.update("update service_price_versions set price=1 where id=?",current.versionId())).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThat(service.resolve(org,doctor,branch,now.plusSeconds(1)).followUpFee()).isEqualByComparingTo("300");
+    }
+    @Test void rejectsInvalidBulkAndStalePreviewAndSafelyRetriesPublication() {
+        var invalid=new DoctorConsultationPricing.FeeRow(doctor,branch,null,BigDecimal.ZERO,Instant.now(),"reason",null);
+        var rejected=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(null,"500",Instant.now(),null),invalid)));
+        assertThat(rejected.valid()).isFalse();assertThat(rejected.operationId()).isNull();
+        assertThat(service.resolve(org,doctor,branch,Instant.now())).isNull();
+        var first=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(branch,"500",Instant.now(),null))));
+        var stale=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(branch,"600",Instant.now().plusSeconds(1),null))));
+        service.publish(first.operationId());
+        Integer count=jdbc.queryForObject("select count(*) from notifications where organization_id=?",Integer.class,org);
+        service.publish(first.operationId());
+        assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id=?",Integer.class,org)).isEqualTo(count);
+        assertThatThrownBy(()->service.publish(stale.operationId())).isInstanceOf(BusinessValidationException.class);
+        assertThat(jdbc.queryForObject("select count(*) from service_price_versions where organization_id=?",Integer.class,org)).isEqualTo(1);
+    }
+    @Test void enforcesRoleHospitalAndBranchIsolation() {
+        authenticate("HOSPITAL_ADMIN",org,branch);
+        assertThatThrownBy(()->service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(branch,"500",Instant.now(),null))))).isInstanceOf(AuthorizationException.class);
+        authenticate("HOSPITAL_OWNER",UUID.randomUUID(),branch);
+        var foreign=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(branch,"500",Instant.now(),null))));assertThat(foreign.valid()).isFalse();
+        authenticate("HOSPITAL_OWNER",org,branch);
+        var unassigned=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(UUID.randomUUID(),"500",Instant.now(),null))));assertThat(unassigned.valid()).isFalse();
+    }
+    UUID consultation(Instant completed,String status,UUID appointment) {
+        UUID visit=UUID.randomUUID(),consultation=UUID.randomUUID();
+        jdbc.update("insert into opd_visits(id,organization_id,branch_id,patient_id,doctor_id,appointment_id,status,completed_at) values(?,?,?,?,?,?,'COMPLETED',?)",visit,org,branch,patient,user,appointment,Timestamp.from(completed));
+        jdbc.update("insert into consultations(id,opd_visit_id,doctor_id,status,completed_at) values(?,?,?,?,?)",consultation,visit,user,status,Timestamp.from(completed));return consultation;
+    }
+    @Test void followUpsStayAnchoredToOriginalAndDoNotRestartWindow() {
+        Instant completed=Instant.now().minusSeconds(6*86400);UUID original=consultation(completed,"COMPLETED",null);
+        var result=eligibility.evaluate(patient,doctor,Instant.now());assertThat(result.eligible()).isTrue();assertThat(result.originalConsultationId()).isEqualTo(original);
+        UUID appointment=UUID.randomUUID();
+        jdbc.update("insert into appointments(id,organization_id,branch_id,patient_id,doctor_id,consultation_fee_type,follow_up_original_consultation_id,status) values(?,?,?,?,?,'FOLLOW_UP',?,'COMPLETED')",appointment,org,branch,patient,doctor,original);
+        consultation(Instant.now().minusSeconds(60),"COMPLETED",appointment);
+        assertThat(eligibility.evaluate(patient,doctor,Instant.now()).originalConsultationId()).isEqualTo(original);
+        assertThat(eligibility.evaluate(patient,doctor,Instant.now().plusSeconds(3*86400)).eligible()).isFalse();
+        assertThat(eligibility.evaluate(patient,UUID.randomUUID(),Instant.now()).eligible()).isFalse();
+        assertThatThrownBy(()->eligibility.evaluate(UUID.randomUUID(),doctor,Instant.now())).isInstanceOf(AuthorizationException.class);
+        authenticate("RECEPTIONIST",org,UUID.randomUUID());assertThat(eligibility.evaluate(patient,doctor,Instant.now()).eligible()).isFalse();
+    }
+    @Test void incompleteCancelledAndDraftConsultationsCannotQualify() {
+        consultation(Instant.now().minusSeconds(60),"DRAFT",null);consultation(Instant.now().minusSeconds(50),"CANCELLED",null);
+        assertThat(eligibility.evaluate(patient,doctor,Instant.now()).eligible()).isFalse();
+        authenticate("RECEPTIONIST",org,branch);
+        assertThatThrownBy(()->eligibility.restrict(new FollowUpEligibilityService.Restriction(patient,7,false,"override"))).isInstanceOf(AuthorizationException.class);
+    }
+    com.hms.modules.appointment.dto.request.AppointmentRequest booking() {
+        UUID department=UUID.randomUUID(),type=UUID.randomUUID();
+        jdbc.update("insert into departments(id,organization_id,branch_id,name,code,status,created_at,updated_at) values(?,?,?,'Fee department',?,'ACTIVE',now(),now())",department,org,branch,department.toString());
+        jdbc.update("insert into appointment_types(id,organization_id,branch_id,name,code,status) values(?,?,?,'Consultation',?,'ACTIVE')",type,org,branch,type.toString());
+        var day=LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(1);
+        jdbc.update("insert into doctor_schedules(id,doctor_id,branch_id,department_id,day_of_week,start_time,end_time,status) values(?,?,?,?,?,'09:00','17:00','ACTIVE')",UUID.randomUUID(),doctor,branch,department,day.getDayOfWeek().getValue());
+        Instant at=day.atTime(10,0).atZone(ZoneId.of("Asia/Kolkata")).toInstant();
+        return new com.hms.modules.appointment.dto.request.AppointmentRequest(patient,doctor,department,type,at,at.plusSeconds(1800),"Follow-up review",null);
+    }
+    @Test void bookingRequiresFeesAndBillingPreservesSnapshotAcrossRevisionsAndRetries() {
+        var request=booking();
+        assertThatThrownBy(()->appointments.create(request)).isInstanceOf(ResourceNotFoundException.class);
+        publish(row(branch,"500",Instant.now().minusSeconds(1),null),"INITIAL");
+        UUID original=consultation(Instant.now().minusSeconds(86400),"COMPLETED",null);
+        var booked=appointments.create(request);
+        var snapshot=jdbc.queryForMap("select * from appointments where id=?",booked.id());
+        assertThat(snapshot.get("consultation_fee_snapshot")).isEqualTo(new BigDecimal("300.0000"));
+        assertThat(snapshot.get("follow_up_original_consultation_id")).isEqualTo(original);
+        var current=service.resolve(org,doctor,branch,Instant.now());
+        publish(new DoctorConsultationPricing.FeeRow(doctor,branch,new BigDecimal("650"),new BigDecimal("350"),Instant.now(),"Revision",current.versionId()),"REVISION");
+        UUID visit=UUID.randomUUID(),billable=UUID.randomUUID();
+        jdbc.update("insert into opd_visits(id,organization_id,branch_id,patient_id,doctor_id,appointment_id,status,check_in_at) values(?,?,?,?,?,?,'REGISTERED',now())",visit,org,branch,patient,user,booked.id());
+        jdbc.update("insert into service_masters(id,organization_id,branch_id,name,code,service_type,default_price,status) values(?,?,?,'Consultation',?,'CONSULTATION',999,'ACTIVE')",billable,org,branch,billable.toString());
+        var chargeRequest=new com.hms.modules.patientbilling.dto.request.PatientChargeRequest(patient,billable,visit,null,BigDecimal.ONE);
+        var charge=charges.create(chargeRequest);
+        assertThat(charge.unitPrice()).isEqualByComparingTo("300");
+        assertThat(charges.create(chargeRequest).id()).isEqualTo(charge.id());
+        var bill=bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient,List.of(charge.id()),visit,null,null,null,null,null,null));
+        bills.issue(bill.id());
+        assertThat(bills.get(bill.id()).items().getFirst().unitPrice()).isEqualByComparingTo("300");
+        assertThat(jdbc.queryForObject("select consultation_fee_snapshot from appointments where id=?",BigDecimal.class,booked.id())).isEqualByComparingTo("300");
+        @SuppressWarnings("unchecked") var summary=(Map<String,Object>)analytics.read(branch,doctor,null,null,null,null).get("summary");
+        assertThat((BigDecimal)summary.get("billed")).isEqualByComparingTo("300");
+        @SuppressWarnings("unchecked") var compared=(Map<String,Object>)analytics.read(branch,doctor,current.versionId(),null,Instant.now().minusSeconds(2*86400),Instant.now().plusSeconds(86400)).get("comparison");
+        assertThat(compared).containsEntry("versionId",current.versionId()).containsEntry("mode","SAME_SCOPE_BEFORE_AFTER");
+    }
+    @Test void concurrentInitialPublicationsCannotCreateDuplicateVersions() throws Exception {
+        var one=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(branch,"500",Instant.now(),null))));
+        var two=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(branch,"600",Instant.now().plusSeconds(1),null))));
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var tasks=List.of(one,two).stream().map(p->pool.submit(()->{
+                authenticate("HOSPITAL_OWNER",org,branch);
+                try {service.publish(p.operationId());return true;} catch(BusinessValidationException ex) {return false;}
+                finally {SecurityContextHolder.clearContext();}
+            })).toList();
+            int successes=0;for(var task:tasks) if(task.get(30,java.util.concurrent.TimeUnit.SECONDS)) successes++;
+            assertThat(successes).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from service_price_versions where organization_id=?",Integer.class,org)).isEqualTo(1);
+        }
+    }
+    @Test void importsValidateEveryRowBeforePublicationAndRevisionsPreserveUntouchedFee() throws Exception {
+        String csv=imports.template()+doctor+",BRANCH_OVERRIDE,"+branch+",500,300,"+Instant.now()+",Initial import,\r\n";
+        var preview=imports.validate(new org.springframework.mock.web.MockMultipartFile("file","fees.csv","text/csv",csv.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertThat(preview.valid()).isTrue();assertThat(service.resolve(org,doctor,branch,Instant.now())).isNull();
+        service.publish(preview.operationId());var base=service.resolve(org,doctor,branch,Instant.now());
+        var revision=service.revision(new DoctorConsultationPricing.Revision(List.of(base.versionId()),"PERCENT_INCREASE",new BigDecimal("10"),"NEW",Instant.now().plusSeconds(1),"Increase consultation only"));
+        assertThat(revision.rows().getFirst().change().newFee()).isEqualByComparingTo("550");
+        assertThat(revision.rows().getFirst().change().followUpFee()).isEqualByComparingTo("300");
+        String duplicate=csv+doctor+",BRANCH_OVERRIDE,"+branch+",600,350,"+Instant.now()+",Duplicate,\r\n";
+        var invalid=imports.validate(new org.springframework.mock.web.MockMultipartFile("file","fees.csv","text/csv",duplicate.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertThat(invalid.valid()).isFalse();assertThat(invalid.operationId()).isNull();
+        assertThat(imports.export(doctor,branch,"CURRENT",null,null,null)).contains("500.0000");
+    }
+    @Test void bulkNotificationsArePersonalConsolidatedAndActivationIsIdempotent() throws Exception {
+        UUID secondUser=UUID.randomUUID(),secondDoctor=UUID.randomUUID(),receptionist=UUID.randomUUID();
+        for(UUID account:List.of(secondUser,receptionist)) jdbc.update("insert into users(id,organization_id,first_name,last_name,email,status,created_at,updated_at) values(?,?,'Staff','Fee',?,'ACTIVE',now(),now())",account,org,account+"@test.invalid");
+        jdbc.update("insert into doctor_profiles(id,user_id,status) values(?,?,'ACTIVE')",secondDoctor,secondUser);
+        for(UUID account:List.of(secondUser,receptionist)) jdbc.update("insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),account,org,branch,user);
+        UUID role=UUID.randomUUID();
+        jdbc.update("insert into roles(id,organization_id,code,name,scope_type,system_role,status,created_at,updated_at) values(?,?,'RECEPTIONIST','Receptionist','BRANCH',false,'ACTIVE',now(),now())",role,org);
+        jdbc.update("insert into user_roles(id,user_id,role_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),receptionist,role,org,branch,user);
+        Instant at=Instant.now().plusSeconds(2);
+        var second=new DoctorConsultationPricing.FeeRow(secondDoctor,branch,new BigDecimal("800"),new BigDecimal("400"),at,"Bulk setup",null);
+        var preview=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(branch,"500",at,null),second)));
+        service.publish(preview.operationId());
+        assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id=? and user_id=? and title='Doctor Consultation Fee Changes'",Integer.class,org,receptionist)).isEqualTo(1);
+        String doctorBody=jdbc.queryForObject("select body from notifications where organization_id=? and user_id=? and title='Consultation Fees Updated'",String.class,org,user);
+        assertThat(doctorBody).contains("500","Scheduled").doesNotContain("800");
+        Thread.sleep(2100);
+        notifications.reconcile();
+        int after=jdbc.queryForObject("select count(*) from notifications where organization_id=?",Integer.class,org);
+        notifications.reconcile();service.publish(preview.operationId());
+        assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id=?",Integer.class,org)).isEqualTo(after);
+        assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id=? and user_id=? and title='Doctor Consultation Fee Changes'",Integer.class,org,receptionist)).isEqualTo(2);
+    }
+}

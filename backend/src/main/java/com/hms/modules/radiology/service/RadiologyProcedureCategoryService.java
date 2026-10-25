@@ -45,16 +45,19 @@ public class RadiologyProcedureCategoryService {
 
     @Transactional(readOnly = true)
     public PageResponse<RadiologyProcedureCategoryResponse> list(String status, int page, int size) {
+        UUID organizationId = authorizationService.requireOrganizationId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(RadiologyProcedureCategory::getName)));
-        Page<RadiologyProcedureCategory> results = status == null || status.isBlank()
-                ? repository.findAll(pageRequest)
-                : repository.findByStatus(status, pageRequest);
+        Page<RadiologyProcedureCategory> results = (status == null || status.isBlank())
+                ? repository.findByOrganizationId(organizationId, pageRequest)
+                : repository.findByOrganizationIdAndStatus(organizationId, status, pageRequest);
         return PageResponse.from(results, RadiologyProcedureCategoryMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public RadiologyProcedureCategoryResponse get(UUID id) {
-        return RadiologyProcedureCategoryMapper.toResponse(require(id));
+        RadiologyProcedureCategory entity = require(id);
+        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        return RadiologyProcedureCategoryMapper.toResponse(entity);
     }
 
     @Transactional

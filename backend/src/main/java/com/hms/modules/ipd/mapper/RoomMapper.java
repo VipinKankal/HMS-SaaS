@@ -17,7 +17,13 @@ public final class RoomMapper {
                 entity.getRoomType(),
                 entity.getStatus(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getRoomName(),
+                entity.getLocation(),
+                entity.getCapacity(),
+                entity.getEligibility(),
+                entity.getFacilities(),
+                entity.getNotes(),
+                entity.getUpdatedAt(), 0, 0, 0);
     }
 
     public static void apply(Room entity, RoomRequest request) {
@@ -25,5 +31,12 @@ public final class RoomMapper {
         entity.setRoomNumber(request.roomNumber());
         entity.setRoomType(request.roomType());
         entity.setStatus(request.status());
+        entity.setRoomName(request.roomName());
+        entity.setLocation(request.location());
+        entity.setCapacity(request.capacity());
+        entity.setEligibility(request.eligibility());
+        entity.setFacilities(request.facilities());
+        entity.setNotes(request.notes());
+
     }
 }

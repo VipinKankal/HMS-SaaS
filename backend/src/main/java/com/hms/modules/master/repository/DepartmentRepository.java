@@ -13,6 +13,8 @@ public interface DepartmentRepository extends JpaRepository<Department, UUID> {
 
     Page<Department> findByBranchIdAndStatus(UUID branchId, String status, Pageable pageable);
 
+    java.util.List<Department> findByBranchIdAndStatus(UUID branchId, String status);
+
     boolean existsByBranchIdAndCodeIgnoreCase(UUID branchId, String code);
 
     boolean existsByBranchIdAndCodeIgnoreCaseAndIdNot(UUID branchId, String code, UUID id);

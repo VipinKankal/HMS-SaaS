@@ -89,7 +89,7 @@ public class BedTransferRequestService {
         var targetBed = bedRepository.findById(request.getToBedId())
                 .filter(row -> orgId.equals(row.getOrganizationId()) && branchId.equals(row.getBranchId()))
                 .orElseThrow(() -> new ResourceNotFoundException("BED_NOT_FOUND", "Bed not found"));
-        if (!"ADMITTED".equals(admission.getStatus()) || !"AVAILABLE".equals(targetBed.getStatus())) {
+        if (!"ADMITTED".equals(admission.getStatus()) || !"AVAILABLE".equals(targetBed.getStatus()) || !targetBed.getActive()) {
             throw new BusinessRuleException("TRANSFER_TARGET_UNAVAILABLE", "Only an active admission can request an available bed");
         }
 

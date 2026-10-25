@@ -28,11 +28,15 @@ public class DischargeClearanceService {
 
     private final DischargeClearanceRepository clearanceRepository;
     private final AuthorizationService authorizationService;
+    private final com.hms.modules.ipd.service.IpdBillingService billing;
+    private final com.hms.modules.audit.service.AuditService audit;
 
     public DischargeClearanceService(DischargeClearanceRepository clearanceRepository,
-                                     AuthorizationService authorizationService) {
+                                     AuthorizationService authorizationService, com.hms.modules.ipd.service.IpdBillingService billing,
+                                     com.hms.modules.audit.service.AuditService audit) {
         this.clearanceRepository = clearanceRepository;
         this.authorizationService = authorizationService;
+        this.billing=billing;this.audit=audit;
     }
 
     @Transactional(readOnly = true)
@@ -53,6 +57,8 @@ public class DischargeClearanceService {
     public DischargeClearance clear(UUID admissionId, String clearanceType, String notes) {
         requireClearanceAuthority(clearanceType);
         UUID orgId = authorizationService.requireOrganizationId();
+        billing.admission(admissionId,true);
+        if(TYPE_BILLING.equals(clearanceType)) billing.requireSettlement(admissionId);
 
         if (!ALL_TYPES.contains(clearanceType)) {
             throw new BusinessRuleException("INVALID_CLEARANCE_TYPE",
@@ -78,7 +84,9 @@ public class DischargeClearanceService {
         clearance.setUpdatedAt(Instant.now());
         clearance.setCreatedAt(clearance.getCreatedAt() != null ? clearance.getCreatedAt() : Instant.now());
 
-        return clearanceRepository.save(clearance);
+        var saved=clearanceRepository.save(clearance);
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("IPD","CLEAR_"+clearanceType,"Admission",admissionId).withOrganization(orgId));
+        return saved;
     }
 
     /**

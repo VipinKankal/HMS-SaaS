@@ -10,6 +10,10 @@ import java.util.UUID;
 
 import com.hms.modules.ipd.entity.Room;
 public interface RoomRepository extends JpaRepository<Room, UUID> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Room e where e.id = :id")
+    java.util.Optional<Room> findForUpdate(@Param("id") UUID id);
+
 
     Page<Room> findByWardId(UUID wardId, Pageable pageable);
 
@@ -27,10 +31,20 @@ public interface RoomRepository extends JpaRepository<Room, UUID> {
               and (:branchId is null or r.branchId = :branchId)
               and (:wardId is null or r.wardId = :wardId)
               and (:status is null or r.status = :status)
+              and (:roomType is null or r.roomType = :roomType)
+              and (:search is null or locate(lower(:search), lower(r.roomNumber)) > 0
+                   or locate(lower(:search), lower(coalesce(r.roomName, ''))) > 0)
             """)
     Page<Room> searchByOrgAndBranch(@Param("organizationId") UUID organizationId,
                                     @Param("branchId") UUID branchId,
                                     @Param("wardId") UUID wardId,
                                     @Param("status") String status,
+                                    @Param("roomType") String roomType,
+                                    @Param("search") String search,
                                     Pageable pageable);
+
+    default Page<Room> searchByOrgAndBranch(UUID organizationId, UUID branchId, UUID wardId,
+                                             String status, Pageable pageable) {
+        return searchByOrgAndBranch(organizationId, branchId, wardId, status, null, null, pageable);
+    }
 }

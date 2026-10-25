@@ -13,6 +13,19 @@ import java.math.BigDecimal;
 @Table(name = "patient_charges")
 public class PatientCharge {
 
+    @Column(name = "radiology_order_id")
+    private UUID radiologyOrderId;
+    @Column(name = "radiology_pricing_version_id")
+    private UUID radiologyPricingVersionId;
+    @Column(name = "radiology_currency_code")
+    private String radiologyCurrencyCode;
+    @Column(name = "radiology_procedure_name")
+    private String radiologyProcedureName;
+    public UUID getRadiologyOrderId() { return radiologyOrderId; }
+    public UUID getRadiologyPricingVersionId() { return radiologyPricingVersionId; }
+    public String getRadiologyCurrencyCode() { return radiologyCurrencyCode; }
+    public String getRadiologyProcedureName() { return radiologyProcedureName; }
+
     @Column(name = "id", nullable = false, columnDefinition = "UUID")
     @Id
     private UUID id;
@@ -58,6 +71,12 @@ public class PatientCharge {
 
     @Column(name = "updated_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant updatedAt;
+
+    @Column(name = "laboratory_order_item_id", nullable = true, columnDefinition = "UUID")
+    private UUID laboratoryOrderItemId;
+
+    @Column(name = "laboratory_pricing_version_id", nullable = true, columnDefinition = "UUID")
+    private UUID laboratoryPricingVersionId;
 
     @PrePersist
     protected void assignId() {
@@ -112,5 +131,11 @@ public class PatientCharge {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public UUID getLaboratoryOrderItemId() { return laboratoryOrderItemId; }
+    public void setLaboratoryOrderItemId(UUID laboratoryOrderItemId) { this.laboratoryOrderItemId = laboratoryOrderItemId; }
+
+    public UUID getLaboratoryPricingVersionId() { return laboratoryPricingVersionId; }
+    public void setLaboratoryPricingVersionId(UUID laboratoryPricingVersionId) { this.laboratoryPricingVersionId = laboratoryPricingVersionId; }
 
 }

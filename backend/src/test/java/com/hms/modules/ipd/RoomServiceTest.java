@@ -1,111 +1,128 @@
 package com.hms.modules.ipd;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
+import com.hms.common.exception.*;
 import com.hms.modules.audit.service.AuditService;
-import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.security.AuthorizationService;
 import com.hms.modules.ipd.dto.request.RoomRequest;
-import com.hms.modules.ipd.dto.response.RoomResponse;
-import com.hms.modules.ipd.entity.Room;
-import com.hms.modules.ipd.entity.Ward;
-import com.hms.modules.ipd.repository.RoomRepository;
-import com.hms.modules.ipd.repository.WardRepository;
+import com.hms.modules.ipd.dto.request.BulkRoomRequest;
+import com.hms.modules.ipd.entity.*;
+import com.hms.modules.ipd.repository.*;
 import com.hms.modules.ipd.service.RoomService;
+import com.hms.security.AuthorizationService;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.*;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.*;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
 @ExtendWith(MockitoExtension.class)
 class RoomServiceTest {
-
-    @Mock
-    private RoomRepository repository;
-
-    @Mock
-    private WardRepository wardRepository;
-
-    @Mock
-    private AuthorizationService authorizationService;
-
-    @Mock
-    private AuditService auditService;
-
-    @InjectMocks
-    private RoomService service;
-
-    @Test
-    void createPersistsRoomUnderWard() {
-        UUID organizationId = UUID.randomUUID();
-        UUID branchId = UUID.randomUUID();
-        UUID wardId = UUID.randomUUID();
-        Ward ward = new Ward();
-        ward.setId(wardId);
-        ward.setOrganizationId(organizationId);
-        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
-        when(authorizationService.requireBranchId()).thenReturn(branchId);
-        when(wardRepository.findById(wardId)).thenReturn(Optional.of(ward));
-        when(repository.existsByWardIdAndRoomNumberIgnoreCase(wardId, "101")).thenReturn(false);
-        when(repository.save(any(Room.class))).thenAnswer(invocation -> {
-            Room entity = invocation.getArgument(0);
-            entity.setId(UUID.randomUUID());
-            return entity;
-        });
-
-        RoomResponse response = service.create(new RoomRequest(wardId, "101", "GENERAL", null));
-
-        assertThat(response.id()).isNotNull();
-        assertThat(response.wardId()).isEqualTo(wardId);
-        assertThat(response.roomNumber()).isEqualTo("101");
-        assertThat(response.status()).isEqualTo("ACTIVE");
-        verify(authorizationService).requireOrganizationMatch(organizationId);
-        verify(auditService).record(any());
+    @Mock RoomRepository repository;
+    @Mock WardRepository wards;
+    @Mock BedRepository beds;
+    @Mock AuthorizationService auth;
+    @Mock AuditService audit;
+    @InjectMocks RoomService service;
+    UUID org = UUID.randomUUID(), branch = UUID.randomUUID(), wardId = UUID.randomUUID();
+    RoomRequest request(String number, int capacity, String status) {
+        return new RoomRequest(wardId, number, "GENERAL", status, "East", "Ground Floor", capacity, "ANY", "OXYGEN", "Notes");
     }
-
-    @Test
-    void createThrowsWhenWardMissing() {
-        UUID wardId = UUID.randomUUID();
-        when(authorizationService.requireOrganizationId()).thenReturn(UUID.randomUUID());
-        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
-        when(wardRepository.findById(wardId)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.create(new RoomRequest(wardId, "101", "GENERAL", null)))
-                .isInstanceOf(ResourceNotFoundException.class)
-                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
-                        .isEqualTo("WARD_NOT_FOUND"));
+    void activeWard() {
+        Ward ward = new Ward(); ward.setId(wardId); ward.setOrganizationId(org); ward.setBranchId(branch); ward.setStatus("ACTIVE");
+        when(wards.findForUpdate(wardId)).thenReturn(Optional.of(ward));
+        when(auth.requireBranchId()).thenReturn(branch);
     }
-
-    @Test
-    void getThrowsWhenMissing() {
-        UUID id = UUID.randomUUID();
-        when(repository.findById(id)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.get(id))
-                .isInstanceOf(ResourceNotFoundException.class)
-                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
-                        .isEqualTo("ROOM_NOT_FOUND"));
+    Room existing() {
+        Room room = new Room(); room.setId(UUID.randomUUID()); room.setWardId(wardId); room.setOrganizationId(org); room.setBranchId(branch);
+        when(repository.findForUpdate(room.getId())).thenReturn(Optional.of(room));
+        when(auth.requireBranchId()).thenReturn(branch);
+        return room;
     }
-
-    @Test
-    void listFiltersByWard() {
-        UUID wardId = UUID.randomUUID();
-        when(repository.findByWardId(eq(wardId), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
-
-        service.list(wardId, null, 0, 20);
-
-        verify(repository).findByWardId(eq(wardId), any(Pageable.class));
+    @Test void createPersistsTrimmedNumberWithoutCreatingBedsOrPrices() {
+        activeWard(); when(auth.requireOrganizationId()).thenReturn(org);
+        when(repository.save(any())).thenAnswer(i -> { Room r=i.getArgument(0); r.setId(UUID.randomUUID()); return r; });
+        var response=service.create(request(" 101 ", 2, null));
+        assertThat(response.roomNumber()).isEqualTo("101"); assertThat(response.status()).isEqualTo("ACTIVE");
+        assertThat(response.capacity()).isEqualTo(2); assertThat(response.branchId()).isEqualTo(branch);
+        verify(auth).requireRole("HOSPITAL_ADMIN"); verify(beds, never()).save(any()); verify(audit).record(any());
     }
+    @Test void bulkCreateGeneratesSequentialRoomsInOneCallWithoutBeds() {
+        activeWard(); when(auth.requireOrganizationId()).thenReturn(org);
+        when(repository.save(any())).thenAnswer(i -> { Room r=i.getArgument(0); r.setId(UUID.randomUUID()); return r; });
+        var result=service.createBulk(new BulkRoomRequest(wardId,"R-",101,3,"GENERAL",4,"ANY","ACTIVE",null,null,null));
+        assertThat(result).extracting(com.hms.modules.ipd.dto.response.RoomResponse::roomNumber).containsExactly("R-101","R-102","R-103");
+        verify(repository,times(3)).save(any()); verify(beds,never()).save(any());
+        verify(audit).record(argThat(entry -> entry.action().equals("ROOMS_BULK_CREATED")));
+    }
+    @Test void bulkCreateRejectsExistingNumberBeforePersistingAnyRoom() {
+        activeWard(); when(auth.requireOrganizationId()).thenReturn(org);
+        when(repository.existsByWardIdAndRoomNumberIgnoreCase(eq(wardId), anyString())).thenReturn(false);
+        when(repository.existsByWardIdAndRoomNumberIgnoreCase(wardId,"R-102")).thenReturn(true);
+        assertThatThrownBy(() -> service.createBulk(new BulkRoomRequest(wardId,"R-",101,3,"GENERAL",4,"ANY","ACTIVE",null,null,null)))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("R-102");
+        verify(repository,never()).save(any());
+    }
+    @Test void unauthorizedRoleRejectedBeforePersistence() {
+        doThrow(new AuthorizationException("ACCESS_DENIED", "Denied")).when(auth).requireRole("HOSPITAL_ADMIN");
+        assertThatThrownBy(() -> service.create(request("101",1,"ACTIVE"))).isInstanceOf(AuthorizationException.class);
+        verifyNoInteractions(repository, wards, beds);
+    }
+    @Test void rejectsCrossBranchWard() {
+        activeWard(); when(auth.requireOrganizationId()).thenReturn(org); when(auth.requireBranchId()).thenReturn(UUID.randomUUID());
+        assertThatThrownBy(() -> service.create(request("101",1,"ACTIVE"))).isInstanceOf(AuthorizationException.class);
+        verify(repository, never()).save(any());
+    }
+    @Test void rejectsCrossOrganizationWard() {
+        activeWard(); when(auth.requireOrganizationId()).thenReturn(org);
+        doThrow(new AuthorizationException("ORGANIZATION_ACCESS_DENIED", "Denied")).when(auth).requireOrganizationMatch(org);
+        assertThatThrownBy(() -> service.create(request("101",1,"ACTIVE"))).isInstanceOf(AuthorizationException.class);
+    }
+    @Test void rejectsInactiveWard() {
+        activeWard(); when(auth.requireOrganizationId()).thenReturn(org);
+        wards.findForUpdate(wardId).orElseThrow().setStatus("INACTIVE");
+        assertThatThrownBy(() -> service.create(request("101",1,"ACTIVE"))).isInstanceOf(ConflictException.class).hasMessage("Select an active ward");
+    }
+    @Test void rejectsDuplicateWithinWardUnderParentLock() {
+        activeWard(); when(auth.requireOrganizationId()).thenReturn(org);
+        when(repository.existsByWardIdAndRoomNumberIgnoreCase(wardId,"101")).thenReturn(true);
+        assertThatThrownBy(() -> service.create(request("101",1,"ACTIVE"))).isInstanceOf(ConflictException.class);
+        var order=inOrder(wards,repository); order.verify(wards).findForUpdate(wardId); order.verify(repository).existsByWardIdAndRoomNumberIgnoreCase(wardId,"101");
+        verify(repository,never()).save(any());
+    }
+    @Test void rejectsInvalidCapacity() { assertThatThrownBy(() -> service.create(request("101",0,"ACTIVE"))).isInstanceOf(ConflictException.class); verifyNoInteractions(repository); }
+    @Test void rejectsUnknownFacility() {
+        var r=new RoomRequest(wardId,"101","GENERAL","ACTIVE",null,"Ground",1,"ANY","UNKNOWN",null);
+        assertThatThrownBy(() -> service.create(r)).isInstanceOf(ConflictException.class);
+    }
+    @Test void rejectsCapacityBelowConfiguredBeds() {
+        Room room=existing(); activeWard(); when(beds.countByRoomId(room.getId())).thenReturn(3L);
+        assertThatThrownBy(() -> service.update(room.getId(),request("101",2,"ACTIVE"))).isInstanceOf(ConflictException.class).hasMessageContaining("configured bed count");
+    }
+    @Test void rejectsDeactivationWithConfiguredBeds() {
+        Room room=existing(); activeWard(); when(beds.existsByRoomId(room.getId())).thenReturn(true);
+        assertThatThrownBy(() -> service.update(room.getId(),request("101",2,"INACTIVE"))).isInstanceOf(ConflictException.class).hasMessageContaining("cannot be deactivated");
+    }
+    @Test void rejectsStaleRoomEditsUnderLock() {
+        Room room=existing(); room.setUpdatedAt(java.time.Instant.now());
+        RoomRequest stale=new RoomRequest(wardId,"101","GENERAL","ACTIVE",null,"Ground",1,"ANY",null,null,java.time.Instant.EPOCH);
+        assertThatThrownBy(() -> service.update(room.getId(),stale)).isInstanceOf(ConflictException.class).hasMessageContaining("changed since");
+        verify(repository,never()).save(any());
+    }
+    @Test void rejectsWardMove() {
+        Room room=existing(); room.setWardId(UUID.randomUUID());
+        assertThatThrownBy(() -> service.update(room.getId(),request("101",2,"ACTIVE"))).isInstanceOf(ConflictException.class);
+    }
+    @Test void listAlwaysUsesAuthenticatedTenantAndBranch() {
+        when(auth.requireOrganizationId()).thenReturn(org); when(auth.requireBranchId()).thenReturn(branch);
+        when(repository.searchByOrgAndBranch(eq(org),eq(branch),eq(wardId),isNull(),isNull(),isNull(),any())).thenReturn(Page.empty());
+        service.list(wardId,null,0,20); verify(repository).searchByOrgAndBranch(eq(org),eq(branch),eq(wardId),isNull(),isNull(),isNull(),any());
+    }
+    @Test void viewRejectsAnotherBranch() {
+        Room room=new Room(); room.setOrganizationId(org); room.setBranchId(UUID.randomUUID());
+        UUID id=UUID.randomUUID(); when(repository.findById(id)).thenReturn(Optional.of(room)); when(auth.requireBranchId()).thenReturn(branch);
+        assertThatThrownBy(() -> service.get(id)).isInstanceOf(AuthorizationException.class);
+    }
+    @Test void missingRoomIsNotFound() { UUID id=UUID.randomUUID(); assertThatThrownBy(() -> service.get(id)).isInstanceOf(ResourceNotFoundException.class); }
 }

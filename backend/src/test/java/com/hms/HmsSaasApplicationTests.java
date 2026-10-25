@@ -48,6 +48,7 @@ import com.hms.security.JwtAccessTokenClaims;
 import com.hms.security.JwtAccessTokenService;
 import com.hms.security.JwtIdentityService;
 import com.hms.modules.user.service.RecoveryCodeService;
+import com.hms.modules.user.service.UserService;
 import com.hms.testing.RepositoryMockRegistrar;
 @SpringBootTest(properties = {
         "hms.security.cors.allowed-origins=https://portal.example.test",
@@ -65,6 +66,12 @@ class HmsSaasApplicationTests {
 
     @MockitoBean
     RecoveryCodeService recoveryCodeService;
+
+    // The test profile deliberately omits JPA.  This HTTP/security-envelope
+    // suite does not exercise user persistence; UserService is covered by the
+    // database-backed suites.
+    @MockitoBean
+    UserService userService;
 
     @MockitoBean
     org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;

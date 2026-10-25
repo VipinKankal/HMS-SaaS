@@ -54,7 +54,8 @@ class BedAssignmentServiceTest {
     @BeforeEach
     void setUp() {
         service = new BedAssignmentService(repository, bedRepository, admissionRepository,
-                authorizationService, auditService);
+                authorizationService, auditService, org.mockito.Mockito.mock(com.hms.modules.ipd.service.BedAllocationPolicy.class),
+                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdTariffSnapshots.class));
         lenient().when(authorizationService.requireBranchId()).thenReturn(branchId);
     }
 
@@ -149,7 +150,7 @@ class BedAssignmentServiceTest {
     }
 
     @Test
-    void releaseMakesBedAvailable() {
+    void dischargeReleaseMakesBedCleaning() {
         UUID admissionId = UUID.randomUUID();
         UUID bedId = UUID.randomUUID();
         BedAssignment current = new BedAssignment();
@@ -168,7 +169,23 @@ class BedAssignmentServiceTest {
         BedAssignmentResponse response = service.releaseBed(admissionId, new BedReleaseRequest("DISCHARGE"));
 
         assertThat(response.status()).isEqualTo("RELEASED");
-        assertThat(bed.getStatus()).isEqualTo("AVAILABLE");
+        assertThat(bed.getStatus()).isEqualTo("CLEANING");
+    }
+
+    @Test
+    void automaticDischargeClosureRequiresCleaning() {
+        for (String reason : new String[]{"DISCHARGE", "ADMISSION_DISCHARGED"}) {
+            UUID admissionId = UUID.randomUUID(), bedId = UUID.randomUUID();
+            BedAssignment assignment = new BedAssignment(); assignment.setId(UUID.randomUUID());
+            assignment.setAdmissionId(admissionId); assignment.setBedId(bedId); assignment.setStatus("ACTIVE");
+            Bed bed = bed(bedId, "OCCUPIED");
+            when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE")).thenReturn(Optional.of(assignment));
+            when(repository.save(any(BedAssignment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            when(bedRepository.findById(bedId)).thenReturn(Optional.of(bed));
+            service.releaseActiveBed(admissionId, reason);
+            assertThat(bed.getStatus()).isEqualTo("CLEANING");
+            assertThat(assignment.getStatus()).isEqualTo("RELEASED");
+        }
     }
 
     @Test

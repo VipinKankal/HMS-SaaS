@@ -35,6 +35,42 @@ public class RadiologyProcedure {
     @Column(name = "duration_minutes", nullable = true, columnDefinition = "INTEGER")
     private Integer durationMinutes;
 
+    @Column(name = "modality_id", nullable = true, columnDefinition = "UUID")
+    private UUID modalityId;
+
+    @Column(name = "body_part", nullable = true, columnDefinition = "VARCHAR(100)")
+    private String bodyPart;
+
+    @Column(name = "imaging_protocol", nullable = true, columnDefinition = "TEXT")
+    private String imagingProtocol;
+
+    @Column(name = "contrast_requirement", nullable = true, columnDefinition = "VARCHAR(50)")
+    private String contrastRequirement;
+
+    @Column(name = "patient_preparation", nullable = true, columnDefinition = "TEXT")
+    private String patientPreparation;
+
+    @Column(name = "reporting_turnaround", nullable = true, columnDefinition = "VARCHAR(100)")
+    private String reportingTurnaround;
+
+    @Column(name = "equipment_requirements", nullable = true, columnDefinition = "TEXT")
+    private String equipmentRequirements;
+
+    @Column(name = "reporting_department", nullable = true, columnDefinition = "VARCHAR(100)")
+    private String reportingDepartment;
+
+    @Column(name = "safety_flags", nullable = true, columnDefinition = "TEXT")
+    private String safetyFlags;
+
+    @Column(name = "eligibility_notes", nullable = true, columnDefinition = "TEXT")
+    private String eligibilityNotes;
+
+    @Column(name = "description", nullable = true, columnDefinition = "TEXT")
+    private String description;
+
+    @Column(name = "internal_notes", nullable = true, columnDefinition = "TEXT")
+    private String internalNotes;
+
     @Column(name = "status", nullable = true, columnDefinition = "VARCHAR(30)")
     private String status;
 
@@ -43,6 +79,9 @@ public class RadiologyProcedure {
 
     @Column(name = "updated_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant updatedAt;
+
+    @Column(name = "version", nullable = false, columnDefinition = "INTEGER DEFAULT 1")
+    private Integer version;
 
     @PrePersist
     protected void assignId() {
@@ -73,7 +112,30 @@ public class RadiologyProcedure {
 
     public Integer getDurationMinutes() { return durationMinutes; }
     public void setDurationMinutes(Integer durationMinutes) { this.durationMinutes = durationMinutes; }
-
+    public UUID getModalityId() { return modalityId; }
+    public void setModalityId(UUID modalityId) { this.modalityId = modalityId; }
+    public String getBodyPart() { return bodyPart; }
+    public void setBodyPart(String bodyPart) { this.bodyPart = bodyPart; }
+    public String getImagingProtocol() { return imagingProtocol; }
+    public void setImagingProtocol(String imagingProtocol) { this.imagingProtocol = imagingProtocol; }
+    public String getContrastRequirement() { return contrastRequirement; }
+    public void setContrastRequirement(String contrastRequirement) { this.contrastRequirement = contrastRequirement; }
+    public String getPatientPreparation() { return patientPreparation; }
+    public void setPatientPreparation(String patientPreparation) { this.patientPreparation = patientPreparation; }
+    public String getReportingTurnaround() { return reportingTurnaround; }
+    public void setReportingTurnaround(String reportingTurnaround) { this.reportingTurnaround = reportingTurnaround; }
+    public String getEquipmentRequirements() { return equipmentRequirements; }
+    public void setEquipmentRequirements(String equipmentRequirements) { this.equipmentRequirements = equipmentRequirements; }
+    public String getReportingDepartment() { return reportingDepartment; }
+    public void setReportingDepartment(String reportingDepartment) { this.reportingDepartment = reportingDepartment; }
+    public String getSafetyFlags() { return safetyFlags; }
+    public void setSafetyFlags(String safetyFlags) { this.safetyFlags = safetyFlags; }
+    public String getEligibilityNotes() { return eligibilityNotes; }
+    public void setEligibilityNotes(String eligibilityNotes) { this.eligibilityNotes = eligibilityNotes; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public String getInternalNotes() { return internalNotes; }
+    public void setInternalNotes(String internalNotes) { this.internalNotes = internalNotes; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
@@ -82,5 +144,7 @@ public class RadiologyProcedure {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public Integer getVersion() { return version; }
+    public void setVersion(Integer version) { this.version = version; }
 
 }

@@ -24,4 +24,8 @@ public interface PatientChargeRepository extends JpaRepository<PatientCharge, UU
                                Pageable pageable);
 
     List<PatientCharge> findByIdIn(List<UUID> ids);
+
+    boolean existsByLaboratoryOrderItemId(UUID laboratoryOrderItemId);
+
+    PatientCharge findByLaboratoryOrderItemId(UUID laboratoryOrderItemId);
 }

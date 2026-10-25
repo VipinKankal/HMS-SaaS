@@ -14,12 +14,14 @@ import BedBoardPage from './ipd/BedBoardPage';
 import BedTransferPage from './ipd/BedTransferPage';
 import AdmissionRequestPage from './ipd/AdmissionRequestPage';
 import BillingPage from './billing/BillingPage';
+import RadiologyBillingPanel from './billing/RadiologyBillingPanel';
 import WorklistPage from './worklist/WorklistPage';
 import TasksPage from './tasks/TasksPage';
 import ProfilePage from './profile/ProfilePage';
 import { screens } from './screens';
 import { Panel } from './components/ReceptionistUi';
 
+function BillingWorkspace() { return <><RadiologyBillingPanel /><BillingPage /></>; }
 const implemented = {
   'overview': DashboardPage,
   'daily-worklist': WorklistPage,
@@ -48,7 +50,7 @@ const implemented = {
   'discharge-details': IpdPage,
   'discharge-history': IpdPage,
   'emergency-admission': IpdPage,
-  'billing-overview': BillingPage,
+  'billing-overview': BillingWorkspace,
   'payment-collection': BillingPage,
   'receipts': BillingPage,
   'ipd-deposits': BillingPage,

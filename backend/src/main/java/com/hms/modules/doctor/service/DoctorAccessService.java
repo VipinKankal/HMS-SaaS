@@ -22,6 +22,11 @@ public class DoctorAccessService {
     public UUID organization() { return auth.requireOrganizationId(); }
     public UUID branch() { return auth.requireBranchId(); }
     public void permission(String permission) { auth.requirePermission(permission); }
+    public void requireFeePublication() {
+        auth.requireRole("HOSPITAL_OWNER");
+        throw new com.hms.common.exception.BusinessValidationException("PAIRED_FEE_PUBLICATION_REQUIRED",
+                "Use Doctor Fee Management preview and publish to create immutable consultation and follow-up fees together");
+    }
     public void requireUser(UUID id) {
         users.findById(id).filter(u -> organization().equals(u.getOrganizationId()))
                 .orElseThrow(() -> new ResourceNotFoundException("USER_NOT_FOUND", "User not found"));

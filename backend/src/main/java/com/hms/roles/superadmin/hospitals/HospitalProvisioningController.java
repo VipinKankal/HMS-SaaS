@@ -9,7 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "provisioning")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "superadmin")
 @RestController
 @RequestMapping("/api/v1/super-admin/hospital-provisioning")
 public class HospitalProvisioningController {

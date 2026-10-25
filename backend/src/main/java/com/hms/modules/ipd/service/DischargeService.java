@@ -42,24 +42,27 @@ public class DischargeService {
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final NumberingService numberingService;
+    private final IpdDischargeGate dischargeGate;
 
     public DischargeService(DischargeRepository repository,
                             AdmissionRepository admissionRepository,
                             BedAssignmentService bedAssignmentService,
                             AuthorizationService authorizationService,
                             AuditService auditService,
-                            NumberingService numberingService) {
+                            NumberingService numberingService, IpdDischargeGate dischargeGate) {
         this.repository = repository;
         this.admissionRepository = admissionRepository;
         this.bedAssignmentService = bedAssignmentService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.numberingService = numberingService;
+        this.dischargeGate = dischargeGate;
     }
 
     @Transactional
     public DischargeResponse create(UUID admissionId, DischargeRequest request) {
         Admission admission = requireAdmission(admissionId);
+        dischargeGate.medical(admissionId);
         if (admission.getStatus() == null || CLOSED_ADMISSION_STATUSES.contains(admission.getStatus())) {
             throw new ConflictException(INVALID_ADMISSION_STATE_CODE,
                     "A discharge can only be created for an open admission");
@@ -95,6 +98,7 @@ public class DischargeService {
     public DischargeResponse finalize(UUID dischargeId) {
         Discharge entity = repository.findById(dischargeId).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Discharge not found"));
+        dischargeGate.finalization(entity.getAdmissionId());
         if (FINALIZED_STATUS.equals(entity.getStatus())) {
             return DischargeMapper.toResponse(entity);
         }
@@ -124,7 +128,7 @@ public class DischargeService {
             admission.setUpdatedAt(now);
             admissionRepository.save(admission);
         }
-        bedAssignmentService.releaseActiveBed(admission.getId(), "DISCHARGE");
+        bedAssignmentService.releaseActiveBedAt(admission.getId(), "DISCHARGE", admission.getDischargeAt());
     }
 
     private Admission requireAdmission(UUID admissionId) {

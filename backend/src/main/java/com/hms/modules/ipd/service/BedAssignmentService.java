@@ -45,21 +45,30 @@ public class BedAssignmentService {
     private final AdmissionRepository admissionRepository;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final BedAllocationPolicy allocationPolicy;
+    private final IpdTariffSnapshots tariffSnapshots;
 
     public BedAssignmentService(BedAssignmentRepository repository,
                                 BedRepository bedRepository,
                                 AdmissionRepository admissionRepository,
                                 AuthorizationService authorizationService,
-                                AuditService auditService) {
+                                AuditService auditService, BedAllocationPolicy allocationPolicy, IpdTariffSnapshots tariffSnapshots) {
         this.repository = repository;
         this.bedRepository = bedRepository;
         this.admissionRepository = admissionRepository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.allocationPolicy = allocationPolicy;
+        this.tariffSnapshots = tariffSnapshots;
     }
 
     @Transactional
     public BedAssignmentResponse assignBed(UUID admissionId, BedAssignmentRequest request) {
+        return assignBedAt(admissionId, request, Instant.now());
+    }
+
+    @Transactional
+    public BedAssignmentResponse assignBedAt(UUID admissionId, BedAssignmentRequest request, Instant assignedAt) {
         Admission admission = requireAdmission(admissionId);
         requireTenantScope(admission);
         requireAssignable(admission);
@@ -69,7 +78,8 @@ public class BedAssignmentService {
                     "Admission already has an active bed assignment");
         }
         Bed bed = requireAvailableBed(request.bedId());
-        BedAssignment saved = createAssignment(admissionId, bed);
+        allocationPolicy.requireEligible(admission, bed);
+        BedAssignment saved = createAssignment(admissionId, bed, assignedAt);
         markOccupied(bed);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "BED_ASSIGN", AUDIT_ENTITY_TYPE, saved.getId())
@@ -92,11 +102,13 @@ public class BedAssignmentService {
                     "The transfer target bed must differ from the current bed");
         }
         Bed newBed = requireAvailableBed(request.bedId());
+        allocationPolicy.requireEligible(admission, newBed);
         String reason = (request.reason() == null || request.reason().isBlank())
                 ? "BED_TRANSFER" : request.reason();
-        release(current, reason);
+        Instant transferredAt = Instant.now();
+        release(current, reason, transferredAt);
         releaseBedResource(current.getBedId());
-        BedAssignment saved = createAssignment(admissionId, newBed);
+        BedAssignment saved = createAssignment(admissionId, newBed, transferredAt);
         markOccupied(newBed);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "BED_TRANSFER", AUDIT_ENTITY_TYPE, saved.getId())
@@ -116,7 +128,7 @@ public class BedAssignmentService {
         String reason = (request == null || request.reason() == null || request.reason().isBlank())
                 ? "BED_RELEASE" : request.reason();
         release(current, reason);
-        releaseBedResource(current.getBedId());
+        releaseBedResource(current.getBedId(), isDischargeReason(reason));
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "BED_RELEASE", AUDIT_ENTITY_TYPE, current.getId())
                 .withPatient(admission.getPatientId()));
@@ -125,22 +137,27 @@ public class BedAssignmentService {
 
     @Transactional
     public Optional<BedAssignmentResponse> releaseActiveBed(UUID admissionId, String reason) {
+        return releaseActiveBedAt(admissionId, reason, Instant.now());
+    }
+
+    @Transactional
+    public Optional<BedAssignmentResponse> releaseActiveBedAt(UUID admissionId, String reason, Instant releasedAt) {
         Optional<BedAssignment> active = repository
                 .findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, ACTIVE);
         if (active.isEmpty()) {
             return Optional.empty();
         }
         BedAssignment assignment = active.get();
-        release(assignment, reason == null || reason.isBlank() ? "ADMISSION_CLOSED" : reason);
-        releaseBedResource(assignment.getBedId());
+        release(assignment, reason == null || reason.isBlank() ? "ADMISSION_CLOSED" : reason, releasedAt);
+        releaseBedResource(assignment.getBedId(), isDischargeReason(reason));
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "BED_RELEASE", AUDIT_ENTITY_TYPE, assignment.getId()));
         return Optional.of(BedAssignmentMapper.toResponse(assignment));
     }
 
-    private BedAssignment createAssignment(UUID admissionId, Bed bed) {
-        Instant now = Instant.now();
+    private BedAssignment createAssignment(UUID admissionId, Bed bed, Instant now) {
         BedAssignment entity = new BedAssignment();
+        entity.setId(UUID.randomUUID());
         entity.setAdmissionId(admissionId);
         entity.setBedId(bed.getId());
         entity.setAssignedAt(now);
@@ -148,11 +165,15 @@ public class BedAssignmentService {
         entity.setAssignedBy(currentUserId());
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
+        tariffSnapshots.occupancy(entity, bed, now);
         return repository.save(entity);
     }
 
     private void release(BedAssignment assignment, String reason) {
-        Instant now = Instant.now();
+        release(assignment, reason, Instant.now());
+    }
+
+    private void release(BedAssignment assignment, String reason, Instant now) {
         assignment.setStatus(RELEASED);
         assignment.setReleasedAt(now);
         assignment.setReleaseReason(reason);
@@ -160,12 +181,18 @@ public class BedAssignmentService {
         repository.save(assignment);
     }
 
-    private void releaseBedResource(UUID bedId) {
+    private static boolean isDischargeReason(String reason) {
+        return "DISCHARGE".equals(reason) || "ADMISSION_DISCHARGED".equals(reason);
+    }
+
+    private void releaseBedResource(UUID bedId) { releaseBedResource(bedId, false); }
+
+    private void releaseBedResource(UUID bedId, boolean discharged) {
         if (bedId == null) {
             return;
         }
         bedRepository.findById(bedId).ifPresent(bed -> {
-            bed.setStatus(BED_AVAILABLE);
+            bed.setStatus(discharged ? "CLEANING" : BED_AVAILABLE);
             bed.setUpdatedAt(Instant.now());
             bedRepository.save(bed);
         });
@@ -188,7 +215,7 @@ public class BedAssignmentService {
             throw new com.hms.common.exception.AuthorizationException("BRANCH_ACCESS_DENIED",
                     "Bed belongs to a different branch");
         }
-        if (!BED_AVAILABLE.equals(bed.getStatus())
+        if (!bed.getActive() || !BED_AVAILABLE.equals(bed.getStatus())
                 || repository.existsByBedIdAndStatus(bedId, ACTIVE)) {
             throw new ConflictException(BED_NOT_AVAILABLE_CODE, "Bed is not available for assignment");
         }
@@ -203,6 +230,7 @@ public class BedAssignmentService {
     }
 
     private Admission requireAdmission(UUID admissionId) {
+        tariffSnapshots.lockAdmission(admissionId);
         return admissionRepository.findById(admissionId).orElseThrow(() ->
                 new ResourceNotFoundException(ADMISSION_NOT_FOUND_CODE, "Admission not found"));
     }

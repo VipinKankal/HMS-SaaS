@@ -90,7 +90,7 @@ class OwnerPricingServiceTest {
     }
 
     @Test
-    void createLabVersionSupersedesActiveAndWritesThroughCatalogPrice() {
+    void createLabVersionRequiresImmutableLaboratoryPublication() {
         stubOrgCurrency();
         UUID testId = UUID.randomUUID();
         LabTestMaster test = new LabTestMaster();
@@ -119,29 +119,18 @@ class OwnerPricingServiceTest {
         ServicePriceVersionCreateRequest request = new ServicePriceVersionCreateRequest(
                 "LAB_TEST", testId, null, null, new BigDecimal("250.0000"),
                 null, "Fee revision", null);
-        ServicePriceVersionResponse response = service.create(request);
-
-        ArgumentCaptor<ServicePriceVersion> captor = ArgumentCaptor.forClass(ServicePriceVersion.class);
-        verify(versionRepository).save(captor.capture());
-        ServicePriceVersion saved = captor.getValue();
-        assertThat(saved.getOrganizationId()).isEqualTo(organizationId);
-        assertThat(saved.getStatus()).isEqualTo(ServicePriceVersion.STATUS_ACTIVE);
-        assertThat(saved.getPrice()).isEqualByComparingTo("250");
-        assertThat(saved.getPreviousPrice()).isEqualByComparingTo("150");
-        assertThat(saved.getCurrencyCode()).isEqualTo("INR");
-
-        assertThat(active.getStatus()).isEqualTo(ServicePriceVersion.STATUS_SUPERSEDED);
-        assertThat(active.getEffectiveTo()).isEqualTo(saved.getEffectiveFrom());
-
-        assertThat(test.getPrice()).isEqualByComparingTo("250");
-        verify(labTestMasterRepository).save(test);
-        verify(auditService).record(any(AuditService.AuditEntry.class));
-        assertThat(response.serviceId()).isEqualTo(testId);
-        assertThat(response.serviceName()).isEqualTo("Complete Blood Count");
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(BusinessValidationException.class)
+                .hasFieldOrPropertyWithValue("code", "LAB_PRICING_PREVIEW_REQUIRED");
+        assertThat(active.getStatus()).isEqualTo(ServicePriceVersion.STATUS_ACTIVE);
+        assertThat(test.getPrice()).isEqualByComparingTo("150");
+        verify(versionRepository, never()).save(any());
+        verify(labTestMasterRepository, never()).save(any());
+        verify(auditService, never()).record(any(AuditService.AuditEntry.class));
     }
 
     @Test
-    void createFutureVersionSchedulesWithoutActivating() {
+    void createFutureLaboratoryVersionRequiresImmutableLaboratoryPublication() {
         stubOrgCurrency();
         UUID testId = UUID.randomUUID();
         LabTestMaster test = new LabTestMaster();
@@ -164,16 +153,17 @@ class OwnerPricingServiceTest {
         ServicePriceVersionCreateRequest request = new ServicePriceVersionCreateRequest(
                 "LAB_TEST", testId, null, null, new BigDecimal("350.0000"),
                 null, "Scheduled revision", future);
-        ServicePriceVersionResponse response = service.create(request);
-
-        assertThat(response.status()).isEqualTo(ServicePriceVersion.STATUS_SCHEDULED);
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(BusinessValidationException.class)
+                .hasFieldOrPropertyWithValue("code", "LAB_PRICING_PREVIEW_REQUIRED");
         verify(versionRepository, never()).saveAndFlush(any());
+        verify(versionRepository, never()).save(any());
         verify(labTestMasterRepository, never()).save(any());
         assertThat(test.getPrice()).isEqualByComparingTo("300");
     }
 
     @Test
-    void createDoctorFeeWithoutBranchIsRejected() {
+    void legacyDoctorFeeWriteRequiresPairedPreviewAndPublication() {
         when(authorization.requireOrganizationId()).thenReturn(organizationId);
 
         ServicePriceVersionCreateRequest request = new ServicePriceVersionCreateRequest(
@@ -182,7 +172,7 @@ class OwnerPricingServiceTest {
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(BusinessValidationException.class)
-                .hasFieldOrPropertyWithValue("code", "PRICING_BRANCH_REQUIRED");
+                .hasFieldOrPropertyWithValue("code", "PAIRED_FEE_PUBLICATION_REQUIRED");
     }
 
     @Test
@@ -268,6 +258,9 @@ class OwnerPricingServiceTest {
         when(versionRepository.findVersions(eq(organizationId),
                 eq(ServicePriceVersion.KIND_LAB_TEST), isNull(), isNull(),
                 eq(ServicePriceVersion.STATUS_ACTIVE))).thenReturn(List.of(due));
+        when(versionRepository.findVersions(eq(organizationId),
+                eq(ServicePriceVersion.KIND_LAB_TEST), isNull(), isNull(),
+                eq(ServicePriceVersion.STATUS_SCHEDULED))).thenReturn(List.of());
 
         LabTestMaster test = new LabTestMaster();
         test.setId(testId);
@@ -309,6 +302,9 @@ class OwnerPricingServiceTest {
         when(versionRepository.findVersions(eq(organizationId),
                 eq(ServicePriceVersion.KIND_DOCTOR_FEE), isNull(), eq(branchId),
                 eq(ServicePriceVersion.STATUS_ACTIVE))).thenReturn(List.of());
+        when(versionRepository.findVersions(eq(organizationId),
+                eq(ServicePriceVersion.KIND_DOCTOR_FEE), any(UUID.class), eq(branchId),
+                eq(ServicePriceVersion.STATUS_SCHEDULED))).thenReturn(List.of());
 
         UUID doctorId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
@@ -337,5 +333,49 @@ class OwnerPricingServiceTest {
         assertThat(item.specialization()).isEqualTo("Cardiology");
         assertThat(item.currentPrice()).isNull();
         assertThat(item.activeVersionId()).isNull();
+        assertThat(item.pricingStatus()).isEqualTo("PRICING_REQUIRED");
+        assertThat(item.upcomingPrice()).isNull();
+    }
+
+    @Test
+    void doctorCatalogExposesUpcomingDefaultFee() {
+        when(authorization.requireOrganizationId()).thenReturn(organizationId);
+        UUID branchId = UUID.randomUUID();
+        Branch branch = mock(Branch.class);
+        Organization organization = mock(Organization.class);
+        when(organization.getId()).thenReturn(organizationId);
+        when(branchRepository.findById(branchId)).thenReturn(Optional.of(branch));
+        when(branch.getOrganization()).thenReturn(organization);
+        when(versionRepository.findDue(eq(organizationId), eq(ServicePriceVersion.STATUS_SCHEDULED), any()))
+                .thenReturn(List.of());
+        when(versionRepository.findVersions(eq(organizationId), eq(ServicePriceVersion.KIND_DOCTOR_FEE),
+                isNull(), eq(branchId), eq(ServicePriceVersion.STATUS_ACTIVE))).thenReturn(List.of());
+        UUID doctorId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        DoctorProfile doctor = new DoctorProfile();
+        doctor.setId(doctorId);
+        doctor.setUserId(userId);
+        when(doctorProfileRepository.findByOrganization(organizationId, null)).thenReturn(List.of(doctor));
+        User user = mock(User.class);
+        when(user.getFirstName()).thenReturn("Asha");
+        when(user.getLastName()).thenReturn("Verma");
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(staffInvitationRepository.findFirstByUserIdAndRoleCodeIgnoreCaseOrderByCreatedAtDesc(userId, "DOCTOR"))
+                .thenReturn(Optional.empty());
+        when(doctorFeeRepository.findFirstByDoctorIdAndBranchIdAndAppointmentTypeIdIsNullOrderByEffectiveFromDesc(
+                doctorId, branchId)).thenReturn(Optional.empty());
+        ServicePriceVersion scheduled = new ServicePriceVersion();
+        scheduled.setPrice(new BigDecimal("600"));
+        scheduled.setEffectiveFrom(Instant.now().plus(3, ChronoUnit.DAYS));
+        when(versionRepository.findVersions(organizationId, ServicePriceVersion.KIND_DOCTOR_FEE,
+                doctorId, branchId, ServicePriceVersion.STATUS_SCHEDULED)).thenReturn(List.of(scheduled));
+
+        PricingCatalogResponse catalog = service.getCatalog("DOCTOR_FEE", branchId, null);
+
+        assertThat(catalog.items()).singleElement().satisfies(item -> {
+            assertThat(item.pricingStatus()).isEqualTo("PRICING_REQUIRED");
+            assertThat(item.upcomingPrice()).isEqualByComparingTo("600");
+            assertThat(item.upcomingEffectiveFrom()).isEqualTo(scheduled.getEffectiveFrom());
+        });
     }
 }

@@ -105,14 +105,13 @@ class DoctorIntegrationTests {
         assertThatThrownBy(() -> profiles.get(doctorB)).isInstanceOf(ResourceNotFoundException.class);
     }
 
-    @Test void feeCreateRejectsAppointmentTypeFromAnotherOrganization() {
+    @Test void adminCannotWriteDoctorFeesEvenWithDoctorUpdatePermission() {
         Fixture fix = fixture();
         UUID foreignType = insertAppointmentType(UUID.randomUUID(), null);
         authenticate(fix, Set.of("DOCTOR_VIEW", "DOCTOR_UPDATE"));
         var request = new DoctorFeeRequest(fix.branch(), foreignType, new BigDecimal("500.0000"), "INR", Instant.now(), null, "ACTIVE");
         assertThatThrownBy(() -> fees.create(fix.doctor(), request))
-                .isInstanceOf(BusinessValidationException.class)
-                .satisfies(e -> assertThat(((BusinessValidationException) e).getCode()).isEqualTo("APPOINTMENT_TYPE_NOT_AVAILABLE"));
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM doctor_fees WHERE doctor_id = ?", Integer.class, fix.doctor())).isZero();
     }
 

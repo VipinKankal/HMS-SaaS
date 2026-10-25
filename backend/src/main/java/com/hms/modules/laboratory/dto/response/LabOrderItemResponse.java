@@ -10,6 +10,7 @@ public record LabOrderItemResponse(
         String testCodeSnapshot,
         String testNameSnapshot,
         java.math.BigDecimal priceSnapshot,
+        UUID pricingVersionId,
         String status,
         String priority,
         Instant createdAt,

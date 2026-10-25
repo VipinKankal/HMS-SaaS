@@ -115,7 +115,7 @@ function PlanCard({ plan, selected, onSelect, monthlyVisitsEstimate, systemUsers
       </ul>
       {exceedsUsageLimit && (
         <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs font-medium text-amber-800">
-          Your estimates exceed this plan's{' '}
+          Your estimates exceed this plan&apos;s{' '}
           {visitsExceedLimit && usersExceedLimit
             ? 'visit and user'
             : visitsExceedLimit

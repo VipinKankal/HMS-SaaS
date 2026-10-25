@@ -47,6 +47,7 @@ public class DoctorFeeService {
 
     @Transactional
     public DoctorFeeResponse create(UUID doctorId, DoctorFeeRequest request) {
+        access.requireFeePublication();
         validate(request);
         requireDoctor(doctorId);
         access.permission("DOCTOR_UPDATE"); access.requireBranch(request.branchId());
@@ -65,6 +66,7 @@ public class DoctorFeeService {
 
     @Transactional
     public DoctorFeeResponse update(UUID doctorId, UUID feeId, DoctorFeeRequest request) {
+        access.requireFeePublication();
         validate(request);
         requireDoctor(doctorId);
         DoctorFee entity = require(feeId);
@@ -83,6 +85,7 @@ public class DoctorFeeService {
 
     @Transactional
     public DoctorFeeResponse updateStatus(UUID doctorId, UUID feeId, String status) {
+        access.requireFeePublication();
         requireDoctor(doctorId);
         DoctorFee entity = require(feeId);
         if (entity.getDoctorId() != null && !entity.getDoctorId().equals(doctorId)) {

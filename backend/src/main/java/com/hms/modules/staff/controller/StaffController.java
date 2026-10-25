@@ -96,7 +96,7 @@ public class StaffController {
     }
 
     // ------------------------------------------------------------------ onboarding ----
-    @io.swagger.v3.oas.annotations.Operation(summary = "onboard Staff", description = "onboard Staff. Service authorization checks include USER_CREATE. Checks may depend on request data and tenant scope.")
+    @io.swagger.v3.oas.annotations.Operation(summary = "onboard Staff", description = "onboard Staff. Service authorization checks include USER_CREATE, USER_UPDATE. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/onboarding")
     public ResponseEntity<ApiResponse<StaffOnboardResponse>> onboard(

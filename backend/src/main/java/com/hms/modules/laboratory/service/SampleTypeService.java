@@ -45,20 +45,24 @@ public class SampleTypeService {
 
     @Transactional(readOnly = true)
     public PageResponse<SampleTypeResponse> list(String status, int page, int size) {
+        UUID organizationId = authorizationService.requireOrganizationId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(SampleType::getName)));
         Page<SampleType> results = status == null || status.isBlank()
-                ? repository.findAll(pageRequest)
-                : repository.findByStatus(status, pageRequest);
+                ? repository.findByOrganizationId(organizationId, pageRequest)
+                : repository.findByOrganizationIdAndStatus(organizationId, status, pageRequest);
         return PageResponse.from(results, SampleTypeMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public SampleTypeResponse get(UUID id) {
-        return SampleTypeMapper.toResponse(require(id));
+        SampleType entity = require(id);
+        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        return SampleTypeMapper.toResponse(entity);
     }
 
     @Transactional
     public SampleTypeResponse create(SampleTypeRequest request) {
+        authorizationService.requireRole("HOSPITAL_ADMIN");
         UUID organizationId = authorizationService.requireOrganizationId();
         if (repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, request.code())) {
             throw new ConflictException(DUPLICATE_CODE, "A sample type with this code already exists");
@@ -78,6 +82,7 @@ public class SampleTypeService {
 
     @Transactional
     public SampleTypeResponse update(UUID id, SampleTypeRequest request) {
+        authorizationService.requireRole("HOSPITAL_ADMIN");
         SampleType entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
         if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(entity.getOrganizationId(), request.code(), id)) {
@@ -94,6 +99,7 @@ public class SampleTypeService {
 
     @Transactional
     public SampleTypeResponse delete(UUID id) {
+        authorizationService.requireRole("HOSPITAL_ADMIN");
         SampleType entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
         entity.setStatus(INACTIVE_STATUS);

@@ -32,6 +32,11 @@ public class LabOrderItem {
     @Column(name = "price_snapshot", nullable = true, columnDefinition = "NUMERIC(19,4)")
     private BigDecimal priceSnapshot;
 
+    @Column(name = "pricing_version_id")
+    private UUID pricingVersionId;
+    public UUID getPricingVersionId() { return pricingVersionId; }
+    public void setPricingVersionId(UUID value) { pricingVersionId=value; }
+
     @Column(name = "status", nullable = true, columnDefinition = "VARCHAR(40)")
     private String status;
 

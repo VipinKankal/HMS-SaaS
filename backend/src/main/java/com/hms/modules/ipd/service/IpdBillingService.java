@@ -1,0 +1,192 @@
+package com.hms.modules.ipd.service;
+
+import com.hms.common.exception.*;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.ipd.service.IpdAccommodationCalculator.*;
+import com.hms.security.AuthorizationService;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.*;
+
+/** Bridges locked occupancy into the existing patient charge / bill / payment ledger. */
+@Service
+public class IpdBillingService {
+    private final JdbcTemplate jdbc;
+    private final AuthorizationService auth;
+    private final AuditService audit;
+    private final ObjectMapper json;
+    private final com.hms.modules.ipdpackage.service.IpdPackageAccommodation packageAccommodation;
+    private final IpdBillingIdentities identities;
+    public IpdBillingService(JdbcTemplate jdbc,AuthorizationService auth,AuditService audit,ObjectMapper json,
+                             com.hms.modules.ipdpackage.service.IpdPackageAccommodation packageAccommodation,IpdBillingIdentities identities) {
+        this.jdbc=jdbc;this.auth=auth;this.audit=audit;this.json=json;
+        this.packageAccommodation=packageAccommodation;
+        this.identities=identities;
+    }
+    public Map<String,Object> admission(UUID id,boolean lock) {
+        var rows=jdbc.queryForList("select * from admissions where id=? and organization_id=?"+(lock?" for update":""),id,auth.requireOrganizationId());
+        if(rows.isEmpty()) throw new ResourceNotFoundException("ADMISSION_NOT_FOUND","Admission is unavailable");
+        var a=rows.getFirst();
+        if(!auth.hasRole("HOSPITAL_OWNER") && !Objects.equals(a.get("branch_id"),auth.requireBranchId()))
+            throw new AuthorizationException("BRANCH_ACCESS_DENIED","Admission belongs to another branch");
+        return a;
+    }
+    private BusinessValidationException invalid(String message) { return new BusinessValidationException("IPD_BILLING_REVIEW_REQUIRED",message); }
+    @Transactional(readOnly=true)
+    public Map<String,Object> preview(UUID id) {
+        if(!auth.hasRole("HOSPITAL_OWNER")) auth.requireAnyPermission("PATIENT_BILL_VIEW","RECEP_ADMISSION_VIEW","IPD_ADMISSION_VIEW");
+        var a=admission(id,false);
+        var result=new LinkedHashMap<String,Object>(); result.put("admissionId",id);
+        var prices=jdbc.queryForList("select * from ipd_admission_pricing where admission_id=?",id);
+        result.put("admissionPrice",prices.isEmpty()?null:prices.getFirst());
+        List<String> discrepancies=new ArrayList<>();
+        if(prices.isEmpty()) discrepancies.add("ADMISSION_TARIFF_SNAPSHOT_MISSING");
+        Calculation calculation=null;
+        if(a.get("discharge_at")==null) discrepancies.add("FINAL_DISCHARGE_TIMESTAMP_PENDING");
+        else {
+            try { calculation=calculate(id,a); }
+            catch(BusinessValidationException ex) { discrepancies.add(ex.getMessage()); }
+        }
+        result.put("accommodation",calculation);result.put("discrepancies",discrepancies);
+        result.put("ready",discrepancies.isEmpty());
+        return result;
+    }
+    private Calculation calculate(UUID id,Map<String,Object> a) {
+        return calculate(id,a,true);
+    }
+    private Calculation calculate(UUID id,Map<String,Object> a,boolean applyPackages) {
+        var segments=jdbc.query("""
+            select id,ipd_tariff_version_id,assigned_at,released_at,ipd_daily_tariff,ipd_currency_code
+            from bed_assignments where admission_id=? order by assigned_at,id
+            """,(rs,n)->new Segment(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),
+                rs.getTimestamp(3)==null?null:rs.getTimestamp(3).toInstant(),rs.getTimestamp(4)==null?null:rs.getTimestamp(4).toInstant(),
+                rs.getBigDecimal(5),rs.getString(6)==null?null:rs.getString(6).trim()),id);
+        return IpdAccommodationCalculator.calculate(((Timestamp)a.get("admitted_at")).toInstant(),((Timestamp)a.get("discharge_at")).toInstant(),applyPackages?packageAccommodation.apply(id,segments):segments);
+    }
+    @Transactional
+    public List<Map<String,Object>> postCharges(UUID id) {
+        auth.requirePermission("PATIENT_CHARGE_CREATE");
+        var a=admission(id,true);
+        if(a.get("discharge_at")==null) throw invalid("Final occupancy charges require the authoritative discharge timestamp");
+        var prices=jdbc.queryForList("select * from ipd_admission_pricing where admission_id=?",id);
+        if(prices.isEmpty()) throw invalid("Admission tariff snapshot is missing; do not infer historical prices");
+        var locked=prices.getFirst(); Calculation calculation=calculate(id,a);
+        if(!calculation.currency().equals(String.valueOf(locked.get("currency_code")).trim())) throw invalid("Admission and occupancy currencies differ");
+        charge(a,id,"ADMISSION",(BigDecimal)locked.get("amount"),Map.of("tariff",locked));
+        for(var cycle:calculation.cycles()) {
+            // Waived cycles are recorded too, providing a complete idempotent calculation trail.
+            charge(a,id,"ACCOMMODATION_CYCLE:"+cycle.number(),cycle.amount(),Map.of("cycle",cycle,"packages",jdbc.queryForList("select * from ipd_package_activations where admission_id=?",id)));
+        }
+        audit.record(AuditService.AuditEntry.of("IPD","POST_LOCKED_CHARGES","Admission",id).withOrganization((UUID)a.get("organization_id")));
+        return jdbc.queryForList("select s.*,c.gross_amount,c.status from ipd_charge_sources s join patient_charges c on c.id=s.patient_charge_id where s.admission_id=? order by s.source_key",id);
+    }
+    private void charge(Map<String,Object> a,UUID admission,String key,BigDecimal amount,Object calculation) {
+        var existing=jdbc.queryForList("select c.gross_amount from ipd_charge_sources s join patient_charges c on c.id=s.patient_charge_id where s.admission_id=? and s.source_key=?",admission,key);
+        if(!existing.isEmpty()) {
+            if(amount.compareTo((BigDecimal)existing.getFirst().get("gross_amount"))!=0) throw invalid("Existing charge differs from recalculated locked occupancy; use financial adjustment review");
+            return;
+        }
+        UUID service=billingIdentity(a,key.equals("ADMISSION")?"ADMISSION":key.startsWith("PACKAGE:")?"PACKAGE":"ACCOMMODATION");
+        UUID id=UUID.randomUUID();
+        Timestamp incurred=Timestamp.from(Instant.now());
+        if("ADMISSION".equals(key)) incurred=(Timestamp)a.get("admitted_at");
+        else if(calculation instanceof Map<?,?> map && map.get("cycle") instanceof Cycle cycle) incurred=Timestamp.from(cycle.start());
+        else if(calculation instanceof Map<?,?> map && map.get("activated_at") instanceof Timestamp activated) incurred=activated;
+        jdbc.update("""
+            insert into patient_charges(id,organization_id,branch_id,patient_id,service_id,admission_id,quantity,unit_price,gross_amount,charge_date,status,created_by,created_at,updated_at)
+            values(?,?,?,?,?,?,1,?,?,?,'ACTIVE',?,now(),now())
+            """,id,a.get("organization_id"),a.get("branch_id"),a.get("patient_id"),service,admission,amount,amount,incurred,auth.currentUserId());
+        jdbc.update("insert into ipd_charge_sources(id,admission_id,source_key,patient_charge_id,calculation) values(?,?,?,?,?::jsonb)",
+            UUID.randomUUID(),admission,key,id,json.writeValueAsString(calculation));
+    }
+    @Transactional
+    public void postPackageActivation(UUID admission,Map<String,Object> activation) {
+        auth.requirePermission("IPD_PACKAGE_ACTIVATE");
+        var a=admission(admission,true);
+        charge(a,admission,"PACKAGE:"+activation.get("id"),(BigDecimal)activation.get("amount"),activation);
+    }
+    @Transactional(readOnly=true)
+    public Map<String,Object> cancellationPreview(UUID admission,UUID activation) {
+        var a=admission(admission,false);
+        var packages=jdbc.queryForList("select * from ipd_package_activations where id=? and admission_id=?",activation,admission);
+        if(packages.isEmpty()) throw invalid("Package activation unavailable");
+        var p=packages.getFirst();
+        BigDecimal accommodation=BigDecimal.ZERO;
+        if(Boolean.TRUE.equals(p.get("includes_accommodation"))) {
+            if(a.get("discharge_at")==null) throw invalid("Cancellation rent reconciliation requires completed authoritative occupancy; active-stay cancellation posting remains review-required");
+            accommodation=calculate(admission,a,false).total().subtract(calculate(admission,a,true).total());
+        }
+        BigDecimal services=jdbc.queryForObject("select coalesce(sum(quantity*locked_unit_tariff),0) from ipd_package_consumption where activation_id=?",BigDecimal.class,activation);
+        BigDecimal delivered=accommodation.add(services),difference=delivered.subtract((BigDecimal)p.get("amount"));
+        var invoices=jdbc.queryForList("""
+            select b.id,b.status,b.grand_total,b.paid_amount,b.outstanding_amount from ipd_charge_sources s
+            join patient_bill_items i on i.patient_charge_id=s.patient_charge_id join patient_bills b on b.id=i.patient_bill_id
+            where s.admission_id=? and s.source_key=? and b.status='ISSUED'
+            """,admission,"PACKAGE:"+activation);
+        if(invoices.size()!=1) throw invalid("Package cancellation requires one issued package invoice; financial history will be corrected using an append-only note");
+        return Map.of("activationId",activation,"deliveredAccommodation",accommodation,"deliveredServices",services,"packageAmount",p.get("amount"),
+            "adjustment",difference,"invoice",invoices.getFirst(),"refundPolicy","Any credit balance requires the existing authorized refund workflow; no automatic refund.");
+    }
+    private UUID billingIdentity(Map<String,Object> a,String kind) {
+        return identities.require((UUID)a.get("organization_id"),(UUID)a.get("branch_id"),kind);
+    }
+    @Transactional
+    public void postAdmission(com.hms.modules.ipd.entity.Admission admission,Map<String,Object> snapshot) {
+        // Invoked only inside the authorized canonical admission creation transaction.
+        charge(admission(admission.getId(),true),admission.getId(),"ADMISSION",(BigDecimal)snapshot.get("amount"),Map.of("tariff",snapshot));
+    }
+    @Transactional(readOnly=true)
+    public Map<String,Object> reconciliation(UUID id) {
+        if(!auth.hasRole("HOSPITAL_OWNER")) auth.requireAnyPermission("PATIENT_BILL_VIEW","IPD_BILLING_CLEARANCE_APPROVE");
+        var admission=admission(id,false);
+        var charges=jdbc.queryForList("select id,status,gross_amount from patient_charges where admission_id=? order by charge_date",id);
+        var bills=jdbc.queryForList("""
+            select distinct b.id,b.bill_number,b.status,b.grand_total,b.paid_amount,b.outstanding_amount,
+              (select coalesce(sum(p.amount),0) from patient_payments p where p.patient_bill_id=b.id and p.status in ('SUCCESS','COMPLETED')) as ledger_paid,
+              (select coalesce(sum(r.amount),0) from patient_refunds r join patient_payments p on p.id=r.patient_payment_id where p.patient_bill_id=b.id and r.status='PROCESSED') as ledger_refunded
+            from patient_bills b join patient_bill_items i on i.patient_bill_id=b.id join patient_charges c on c.id=i.patient_charge_id
+            where c.admission_id=? order by b.bill_number
+            """,id);
+        List<String> discrepancies=new ArrayList<>();
+        if(admission.get("discharge_at")==null) discrepancies.add("FINAL_DISCHARGE_TIMESTAMP_PENDING");
+        else {
+            try {
+                Calculation expected=calculate(id,admission);
+                BigDecimal posted=jdbc.queryForObject("select coalesce(sum(c.gross_amount),0) from ipd_charge_sources s join patient_charges c on c.id=s.patient_charge_id where s.admission_id=? and s.source_key like 'ACCOMMODATION_CYCLE:%'",BigDecimal.class,id);
+                Integer count=jdbc.queryForObject("select count(*) from ipd_charge_sources where admission_id=? and source_key like 'ACCOMMODATION_CYCLE:%'",Integer.class,id);
+                if(expected.total().compareTo(posted)!=0 || expected.cycles().size()!=count) discrepancies.add("OCCUPANCY_CALCULATION_MISMATCH");
+            } catch(BusinessValidationException ex) {discrepancies.add(ex.getMessage());}
+        }
+        BigDecimal unapplied=jdbc.queryForObject("select coalesce(sum(case when entry_type='DEPOSIT' then amount when entry_type in ('DEPOSIT_APPLIED','DEPOSIT_REFUND') then -amount else 0 end),0) from ipd_financial_entries where admission_id=?",BigDecimal.class,id);
+        if(unapplied.signum()!=0) discrepancies.add("UNAPPLIED_DEPOSIT_BALANCE");
+        if(charges.isEmpty()) discrepancies.add("NO_POSTED_CHARGES");
+        if(charges.stream().anyMatch(c->!"BILLED".equals(c.get("status")))) discrepancies.add("UNBILLED_OR_CANCELLED_CHARGES");
+        if(!Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from ipd_charge_sources where admission_id=? and source_key='ADMISSION')",Boolean.class,id)))
+            discrepancies.add("ADMISSION_CHARGE_MISSING");
+        BigDecimal outstanding=BigDecimal.ZERO;
+        for(var bill:bills) {
+            BigDecimal expected=((BigDecimal)bill.get("grand_total")).subtract((BigDecimal)bill.get("ledger_paid")).add((BigDecimal)bill.get("ledger_refunded"));
+            BigDecimal notes=jdbc.queryForObject("select coalesce(sum(case when entry_type='DEBIT_NOTE' then amount when entry_type='CREDIT_NOTE' then -amount else 0 end),0) from ipd_financial_entries where patient_bill_id=?",BigDecimal.class,bill.get("id"));
+            expected=expected.add(notes);
+            if(expected.compareTo((BigDecimal)bill.get("outstanding_amount"))!=0) discrepancies.add("BILL_LEDGER_BALANCE_MISMATCH:"+bill.get("id"));
+            if(!"ISSUED".equals(bill.get("status"))) discrepancies.add("BILL_NOT_ISSUED:"+bill.get("id"));
+            outstanding=outstanding.add((BigDecimal)bill.get("outstanding_amount"));
+        }
+        return Map.of("admissionId",id,"charges",charges,"bills",bills,"outstanding",outstanding,
+            "discrepancies",discrepancies,"settled",!bills.isEmpty() && outstanding.signum()==0 && discrepancies.isEmpty());
+    }
+    @Transactional(readOnly=true)
+    public void requireSettlement(UUID id) {
+        var result=reconciliation(id);
+        if(Boolean.TRUE.equals(result.get("settled"))) return;
+        BigDecimal authorized=jdbc.queryForObject("select coalesce(max(amount),0) from ipd_financial_entries where admission_id=? and entry_type='FINANCIAL_EXCEPTION'",BigDecimal.class,id);
+        if(((List<?>)result.get("discrepancies")).isEmpty() && !((List<?>)result.get("bills")).isEmpty()
+            && authorized.compareTo((BigDecimal)result.get("outstanding"))>=0) return;
+        throw invalid("Billing clearance requires reconciled charges and full settlement or an Owner-authorized outstanding balance exception");
+    }
+}

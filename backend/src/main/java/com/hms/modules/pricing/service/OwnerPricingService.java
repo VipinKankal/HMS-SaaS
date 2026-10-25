@@ -104,6 +104,15 @@ public class OwnerPricingService {
         activateDueVersions(organizationId);
         String currency = currencyOf(organizationId);
         String searchTrimmed = search == null || search.isBlank() ? null : search.trim();
+        Map<UUID, ServicePriceVersion> scheduled = new HashMap<>();
+        if (ServicePriceVersion.KIND_LAB_TEST.equals(kind)
+                || ServicePriceVersion.KIND_RADIOLOGY_PROCEDURE.equals(kind)) {
+            for (ServicePriceVersion version : versionRepository.findVersions(
+                    organizationId, kind, null, null, ServicePriceVersion.STATUS_SCHEDULED)) {
+                scheduled.merge(version.getServiceId(), version,
+                        (left, right) -> left.getEffectiveFrom().isBefore(right.getEffectiveFrom()) ? left : right);
+            }
+        }
 
         List<PricingCatalogResponse.CatalogItem> items = new ArrayList<>();
         UUID effectiveBranch = null;
@@ -114,6 +123,7 @@ public class OwnerPricingService {
             Map<UUID, ServicePriceVersion> active = activeVersionIndex(organizationId, kind, null);
             for (LabTestMaster test : labTestMasterRepository.listForOwner(organizationId, null, searchTrimmed)) {
                 ServicePriceVersion version = active.get(test.getId());
+                ServicePriceVersion nextVersion = scheduled.get(test.getId());
                 items.add(new PricingCatalogResponse.CatalogItem(
                         test.getId(), test.getCode(), test.getName(), test.getDescription(),
                         test.getStatus(),
@@ -121,12 +131,17 @@ public class OwnerPricingService {
                         version != null ? version.getPreviousPrice() : null,
                         version != null ? version.getId() : null,
                         version != null ? version.getEffectiveFrom() : null,
-                        null, null));
+                        null, null,
+                        nextVersion == null ? null : nextVersion.getPrice(),
+                        nextVersion == null ? null : nextVersion.getEffectiveFrom(),
+                        (version == null && (test.getPrice() == null || test.getPrice().signum() <= 0))
+                                ? "PRICING_REQUIRED" : "CONFIGURED"));
             }
         } else {
             Map<UUID, ServicePriceVersion> active = activeVersionIndex(organizationId, kind, null);
             for (RadiologyProcedure procedure : radiologyProcedureRepository.listForOwner(organizationId, null, searchTrimmed)) {
                 ServicePriceVersion version = active.get(procedure.getId());
+                ServicePriceVersion nextVersion = scheduled.get(procedure.getId());
                 items.add(new PricingCatalogResponse.CatalogItem(
                         procedure.getId(), procedure.getCode(), procedure.getName(), null,
                         procedure.getStatus(),
@@ -134,7 +149,11 @@ public class OwnerPricingService {
                         version != null ? version.getPreviousPrice() : null,
                         version != null ? version.getId() : null,
                         version != null ? version.getEffectiveFrom() : null,
-                        null, null));
+                        null, null,
+                        nextVersion == null ? null : nextVersion.getPrice(),
+                        nextVersion == null ? null : nextVersion.getEffectiveFrom(),
+                        (version == null && (procedure.getPrice() == null || procedure.getPrice().signum() <= 0))
+                                ? "PRICING_REQUIRED" : "CONFIGURED"));
             }
         }
         return new PricingCatalogResponse(kind, effectiveBranch, currency, Instant.now(), items);
@@ -150,6 +169,8 @@ public class OwnerPricingService {
             BigDecimal previous = null;
             UUID versionId = null;
             Instant effectiveFrom = null;
+            Instant upcomingEffectiveFrom = null;
+            BigDecimal upcomingPrice = null;
             ServicePriceVersion version = active.get(doctor.getId());
             if (version != null) {
                 fee = version.getPrice();
@@ -165,6 +186,17 @@ public class OwnerPricingService {
                     fee = legacy.getFee();
                     effectiveFrom = legacy.getEffectiveFrom();
                 }
+            }
+            List<ServicePriceVersion> upcoming = versionRepository.findVersions(
+                    organizationId, ServicePriceVersion.KIND_DOCTOR_FEE, doctor.getId(),
+                    branchId, ServicePriceVersion.STATUS_SCHEDULED);
+            ServicePriceVersion nextVersion = upcoming.stream()
+                    .filter(candidate -> candidate.getAppointmentTypeId() == null)
+                    .min(java.util.Comparator.comparing(ServicePriceVersion::getEffectiveFrom))
+                    .orElse(null);
+            if (nextVersion != null) {
+                upcomingEffectiveFrom = nextVersion.getEffectiveFrom();
+                upcomingPrice = nextVersion.getPrice();
             }
             User user = doctor.getUserId() == null ? null
                     : userRepository.findById(doctor.getUserId()).orElse(null);
@@ -185,7 +217,8 @@ public class OwnerPricingService {
                     displayName,
                     doctor.getQualification(), doctor.getStatus(),
                     fee, previous, versionId, effectiveFrom,
-                    doctor.getSpecialization(), doctor.getUserId()));
+                    doctor.getSpecialization(), doctor.getUserId(), upcomingPrice, upcomingEffectiveFrom,
+                    fee == null ? "PRICING_REQUIRED" : "CONFIGURED"));
         }
         return items;
     }
@@ -219,6 +252,19 @@ branchRepository.findById(id).map(branch -> branch.getName()).orElse(null));
     public ServicePriceVersionResponse create(ServicePriceVersionCreateRequest request) {
         UUID organizationId = requireOwnerAndOrg();
         String kind = normalizeKind(request.serviceKind());
+        if (ServicePriceVersion.KIND_RADIOLOGY_PROCEDURE.equals(kind)) {
+            throw new BusinessValidationException("RADIOLOGY_PRICING_PREVIEW_REQUIRED",
+                    "Use Radiology Pricing to preview and publish immutable prices");
+        }
+        if (ServicePriceVersion.KIND_LAB_TEST.equals(kind)) {
+            throw new BusinessValidationException("LAB_PRICING_PREVIEW_REQUIRED",
+                    "Use Laboratory Pricing to preview and publish immutable prices");
+        }
+        if (ServicePriceVersion.KIND_DOCTOR_FEE.equals(kind)) {
+            if (request.branchId() != null) requireBranch(organizationId, request.branchId());
+            throw new BusinessValidationException("PAIRED_FEE_PUBLICATION_REQUIRED",
+                    "Use Doctor Fee Management to preview and publish both consultation fees together");
+        }
         BigDecimal price = request.price();
         if (price == null || price.signum() < 0) {
             throw new BusinessValidationException("PRICING_INVALID_PRICE",
@@ -282,17 +328,21 @@ branchRepository.findById(id).map(branch -> branch.getName()).orElse(null));
             }
             serviceName = procedure.getName();
             serviceCode = procedure.getCode();
-            catalogPrice = procedure.getPrice();
+            // New radiology prices are sourced only from immutable price versions.
+            // The legacy catalog column is a projection and must not be treated as history.
+            catalogPrice = versionRepository.findVersions(organizationId, kind, request.serviceId(), null, null)
+                    .stream()
+                    .filter(existing -> !ServicePriceVersion.STATUS_CANCELLED.equals(existing.getStatus()))
+                    .max(java.util.Comparator.comparing(ServicePriceVersion::getEffectiveFrom))
+                    .map(ServicePriceVersion::getPrice)
+                    .orElse(null);
         }
 
-        if (versionRepository.findVersions(organizationId, kind, request.serviceId(), branchId,
-                ServicePriceVersion.STATUS_SCHEDULED).stream()
-                .anyMatch(existing -> existing.getAppointmentTypeId() == null
-                        ? request.appointmentTypeId() == null && existing.getEffectiveFrom().equals(effectiveFrom)
-                        : existing.getAppointmentTypeId().equals(request.appointmentTypeId())
-                                && existing.getEffectiveFrom().equals(effectiveFrom))) {
+        if (versionRepository.findScheduledConflicts(organizationId, kind, request.serviceId(),
+                appointmentTypeId, branchId, ServicePriceVersion.STATUS_SCHEDULED,
+                effectiveFrom).stream().findAny().isPresent()) {
             throw new BusinessValidationException("PRICING_EFFECTIVE_TIME_CONFLICT",
-                    "A scheduled price version already exists for this service at the selected effective time");
+                    "A scheduled price version already exists for this service and pricing scope");
         }
 
         ServicePriceVersion active = versionRepository
@@ -355,6 +405,9 @@ branchRepository.findById(id).map(branch -> branch.getName()).orElse(null));
         ServicePriceVersion version = versionRepository.findByIdAndOrganizationId(versionId, organizationId)
                 .orElseThrow(() -> new ResourceNotFoundException("PRICE_VERSION_NOT_FOUND",
                         "Price version not found"));
+        if (ServicePriceVersion.KIND_RADIOLOGY_PROCEDURE.equals(version.getServiceKind())) {
+            throw new BusinessValidationException("RADIOLOGY_HISTORY_IMMUTABLE", "Use a compensating radiology price revision");
+        }
         if (!ServicePriceVersion.STATUS_SCHEDULED.equals(version.getStatus())) {
             throw new BusinessValidationException("PRICE_VERSION_NOT_CANCELLABLE",
                     "Only scheduled versions can be cancelled; create a new version to change an active price");
@@ -392,6 +445,7 @@ branchRepository.findById(id).map(branch -> branch.getName()).orElse(null));
         Instant now = Instant.now();
         for (ServicePriceVersion due : versionRepository.findDue(
                 organizationId, ServicePriceVersion.STATUS_SCHEDULED, now)) {
+            if (ServicePriceVersion.KIND_RADIOLOGY_PROCEDURE.equals(due.getServiceKind())) continue;
             supersedeCurrentActive(due.getServiceKind(), due.getServiceId(),
                     due.getAppointmentTypeId(), due.getBranchId(), due.getEffectiveFrom());
             due.setStatus(ServicePriceVersion.STATUS_ACTIVE);

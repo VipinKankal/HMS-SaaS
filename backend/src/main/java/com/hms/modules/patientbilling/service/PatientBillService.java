@@ -45,6 +45,8 @@ import com.hms.modules.patientbilling.repository.PatientDiscountRepository;
 import com.hms.modules.patientbilling.repository.PatientTaxRecordRepository;
 @Service
 public class PatientBillService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.jdbc.core.JdbcTemplate radiologyJdbc;
 
     private static final String NOT_FOUND_CODE = "PATIENT_BILL_NOT_FOUND";
     private static final String CHARGE_NOT_FOUND_CODE = "PATIENT_CHARGE_NOT_FOUND";
@@ -75,6 +77,8 @@ private static final String CHARGE_LIMIT_EXCEEDED_CODE = "PATIENT_CHARGE_LIMIT_E
     private final NumberingService numberingService;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
 
     public PatientBillService(PatientBillRepository repository,
                               PatientBillItemRepository itemRepository,
@@ -103,10 +107,15 @@ private static final String CHARGE_LIMIT_EXCEEDED_CODE = "PATIENT_CHARGE_LIMIT_E
         authorizationService.requirePermission(PERMISSION_CREATE);
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
+        if(request.admissionId()!=null) ipdPolicy.lock(request);
 
         if (request.chargeIds().size() > PatientBillCreateRequest.MAX_CHARGE_IDS) {
             throw new BusinessValidationException(CHARGE_LIMIT_EXCEEDED_CODE,
                     "A bill cannot contain more than " + PatientBillCreateRequest.MAX_CHARGE_IDS + " charges");
+        }
+        if (radiologyJdbc != null) {
+            request.chargeIds().stream().distinct().sorted().forEach(id -> radiologyJdbc.queryForList(
+                    "select id from patient_charges where id=? and organization_id=? and radiology_order_id is not null for update", id, organizationId));
         }
         List<PatientCharge> charges = chargeRepository.findByIdIn(request.chargeIds());
         if (charges.size() != request.chargeIds().size()) {
@@ -129,11 +138,36 @@ private static final String CHARGE_LIMIT_EXCEEDED_CODE = "PATIENT_CHARGE_LIMIT_E
         BigDecimal grossTotal = BigDecimal.ZERO;
         for (PatientCharge charge : charges) {
             validateChargeForBill(charge, request);
-            ServiceMaster service = serviceMasterRepository.findById(charge.getServiceId()).orElseThrow(() ->
+            if (charge.getLaboratoryOrderItemId()!=null) {
+                if (!branchId.equals(charge.getBranchId()))
+                    throw new BusinessValidationException("LAB_BRANCH_ACCESS_DENIED","Laboratory charge belongs to another branch");
+                if ((request.taxRate()!=null && request.taxRate().signum()!=0)
+                    || (request.discountPercentage()!=null && request.discountPercentage().signum()!=0)
+                    || (request.discountAmount()!=null && request.discountAmount().signum()!=0))
+                    throw new BusinessValidationException("LAB_POLICY_REQUIRED","Laboratory discounts and tax application require an approved policy");
+            }
+            ServiceMaster service;
+            if (charge.getRadiologyOrderId() != null) {
+                if (!branchId.equals(charge.getBranchId()))
+                    throw new BusinessValidationException("RADIOLOGY_BRANCH_DENIED", "Imaging charges must belong to the billing branch");
+                if (radiologyJdbc != null && !java.util.Objects.equals(charge.getRadiologyCurrencyCode(),
+                        radiologyJdbc.queryForObject("select currency_code from organizations where id=?", String.class, organizationId)))
+                    throw new BusinessValidationException("RADIOLOGY_CURRENCY_CHANGED", "Imaging snapshot currency differs from the current hospital currency; an approved conversion is required");
+                if ((request.taxRate()!=null && request.taxRate().signum()!=0)
+                    || (request.discountPercentage()!=null && request.discountPercentage().signum()!=0)
+                    || (request.discountAmount()!=null && request.discountAmount().signum()!=0))
+                    throw new BusinessValidationException("RADIOLOGY_POLICY_REQUIRED", "Imaging discount and tax application requires an approved policy");
+                service = new ServiceMaster();
+                service.setId(charge.getServiceId());
+                service.setName(charge.getRadiologyProcedureName());
+            } else {
+                service = serviceMasterRepository.findById(charge.getServiceId()).orElseThrow(() ->
                     new ResourceNotFoundException(SERVICE_NOT_FOUND_CODE, "Service master not found"));
+            }
             PatientBillItem item = new PatientBillItem();
             item.setPatientBillId(bill.getId());
             item.setPatientChargeId(charge.getId());
+            item.setLaboratoryOrderItemId(charge.getLaboratoryOrderItemId());
             item.setServiceNameSnapshot(service.getName());
             item.setQuantity(charge.getQuantity());
             item.setUnitPrice(charge.getUnitPrice());
@@ -150,6 +184,8 @@ private static final String CHARGE_LIMIT_EXCEEDED_CODE = "PATIENT_CHARGE_LIMIT_E
         }
 
         BigDecimal totalDiscount = resolveDiscountAmount(request, grossTotal);
+        boolean ipd=charges.stream().anyMatch(c->c.getAdmissionId()!=null);
+        if(ipd) ipdPolicy.validate(charges,request,totalDiscount);
         if (totalDiscount.compareTo(grossTotal) > 0) {
             throw new ConflictException("PATIENT_BILL_DISCOUNT_EXCEEDS_GROSS",
                     "Discount cannot exceed the gross amount");
@@ -162,21 +198,25 @@ private static final String CHARGE_LIMIT_EXCEEDED_CODE = "PATIENT_CHARGE_LIMIT_E
         for (int i = 0; i < items.size(); i++) {
             PatientBillItem item = items.get(i);
             ServiceMaster service = services.get(i);
+            var ipdTax=ipd?ipdPolicy.tax(charges.get(i)):null;
+            BigDecimal itemTaxRate=ipdTax==null?taxRate:ipdTax.rate();
             BigDecimal taxable = item.getGrossAmount().subtract(item.getDiscountAmount());
             item.setTaxableAmount(taxable);
             BigDecimal tax = BigDecimal.ZERO;
-            if (taxRate.signum() > 0) {
-                tax = taxable.multiply(taxRate)
+            if (itemTaxRate.signum() > 0) {
+                tax = taxable.multiply(itemTaxRate)
                         .divide(BigDecimal.valueOf(100), MONEY_SCALE, RoundingMode.HALF_UP);
             }
             item.setTaxAmount(tax);
             item.setTotalAmount(taxable.add(tax));
             totalTax = totalTax.add(tax);
-            if (Boolean.TRUE.equals(service.getTaxApplicable()) && tax.signum() > 0) {
+            if (ipd || (Boolean.TRUE.equals(service.getTaxApplicable()) && tax.signum() > 0)) {
                 PatientTaxRecord taxRecord = new PatientTaxRecord();
-                taxRecord.setTaxName(service.getTaxCode() == null ? "TAX" : service.getTaxCode());
-                taxRecord.setTaxCode(service.getTaxCode());
-                taxRecord.setRate(taxRate);
+                taxRecord.setTaxName(ipdTax==null?(service.getTaxCode() == null ? "TAX" : service.getTaxCode()):ipdTax.code());
+                taxRecord.setTaxCode(ipdTax==null?service.getTaxCode():ipdTax.code());
+                taxRecord.setRate(itemTaxRate);
+                if(ipdTax!=null) taxRecord.setIpdTaxVersionId(ipdTax.id());
+                taxRecord.setPatientBillItemId(item.getId());
                 taxRecord.setTaxableAmount(taxable);
                 taxRecord.setTaxAmount(tax);
                 taxRecord.setCreatedAt(now);

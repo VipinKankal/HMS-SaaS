@@ -10,5 +10,9 @@ public record ConsultationFeeResponse(
         UUID appointmentTypeId,
         UUID doctorFeeId,
         BigDecimal fee,
-        String currencyCode
-) { }
+        String currencyCode,
+        com.hms.modules.appointment.service.FollowUpEligibilityService.Eligibility eligibility
+) {
+    public ConsultationFeeResponse(UUID doctorId,UUID branchId,UUID appointmentTypeId,UUID doctorFeeId,
+            BigDecimal fee,String currencyCode) { this(doctorId,branchId,appointmentTypeId,doctorFeeId,fee,currencyCode,null); }
+}

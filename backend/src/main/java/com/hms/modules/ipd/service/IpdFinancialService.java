@@ -39,7 +39,22 @@ public class IpdFinancialService {
     public Map<String,Object> ledger(UUID admission) {
         if(!auth.hasRole("HOSPITAL_OWNER")) auth.requireAnyPermission("PATIENT_BILL_VIEW","PATIENT_PAYMENT_VIEW","IPD_BILLING_CLEARANCE_APPROVE");
         billing.admission(admission,false);
-        return Map.of("items",jdbc.queryForList("select * from ipd_financial_entries where admission_id=? order by created_at,id",admission),"unappliedDeposit",available(admission));
+        var result=new LinkedHashMap<String,Object>();
+        result.put("items",jdbc.queryForList("select * from ipd_financial_entries where admission_id=? order by created_at,id",admission));
+        result.put("unappliedDeposit",available(admission));
+        var requirement=jdbc.queryForList("select * from ipd_admission_deposit_requirements where admission_id=?",admission);
+        result.put("depositRequirement",requirement.isEmpty()?null:requirement.getFirst());
+        result.put("payments",jdbc.queryForList("""
+            select p.id,p.patient_bill_id,p.amount,p.currency_code,p.status,p.paid_at,p.reference_number,m.name as payment_method
+            from patient_payments p join patient_bills b on b.id=p.patient_bill_id left join payment_methods m on m.id=p.payment_method_id
+            where exists(select 1 from patient_bill_items i join patient_charges c on c.id=i.patient_charge_id where i.patient_bill_id=b.id and c.admission_id=?) order by p.paid_at,p.id
+            """,admission));
+        result.put("refunds",jdbc.queryForList("""
+            select r.id,r.patient_payment_id,r.amount,r.status,r.reason,r.approved_by,r.processed_at
+            from patient_refunds r join patient_payments p on p.id=r.patient_payment_id
+            where exists(select 1 from patient_bill_items i join patient_charges c on c.id=i.patient_charge_id where i.patient_bill_id=p.patient_bill_id and c.admission_id=?) order by r.created_at,r.id
+            """,admission));
+        return result;
     }
     @Transactional
     public Map<String,Object> entry(UUID admission,Entry entry) {
@@ -50,6 +65,7 @@ public class IpdFinancialService {
         var a=billing.admission(admission,true);
         amount(entry.amount());reason(entry.reason());
         if(entry.idempotencyKey()==null || (entry.reference()!=null && entry.reference().length()>150)) throw invalid("Idempotency key and valid reference are required");
+        if(Set.of("DEPOSIT","DEPOSIT_REFUND").contains(entry.type()) && (entry.reference()==null || entry.reference().isBlank())) throw invalid("Deposit collections and refunds require a receipt or transaction reference");
         var old=jdbc.queryForList("select * from ipd_financial_entries where admission_id=? and idempotency_key=?",admission,entry.idempotencyKey());
         if(!old.isEmpty()) {
             var stored=old.getFirst();
@@ -59,6 +75,9 @@ public class IpdFinancialService {
         }
         if(!"FINANCIAL_EXCEPTION".equals(entry.type()) && entry.amount().signum()==0) throw invalid("Positive amount is required");
         String currency=jdbc.queryForObject("select currency_code from organizations where id=?",String.class,a.get("organization_id")).trim();
+        var lockedCurrencies=jdbc.queryForList("select currency_code from ipd_admission_pricing where admission_id=? union select currency_code from ipd_admission_deposit_requirements where admission_id=? union select currency_code from ipd_financial_entries where admission_id=?",String.class,admission,admission,admission);
+        if(lockedCurrencies.size()>1) throw invalid("Admission financial records contain inconsistent currencies; reconciliation is required");
+        if(!lockedCurrencies.isEmpty()) currency=lockedCurrencies.getFirst().trim();
         Map<String,Object> bill=null;
         if(entry.billId()!=null) {
             var found=jdbc.queryForList("""
@@ -99,26 +118,41 @@ public class IpdFinancialService {
     @Transactional(readOnly=true)
     public List<Map<String,Object>> taxes(UUID branch) {
         auth.requireRole("HOSPITAL_OWNER");UUID org=auth.requireOrganizationId();
-        return jdbc.queryForList("select t.*,s.name as service_name from ipd_tax_versions t join service_masters s on s.id=t.service_id where t.organization_id=? and (?::uuid is null or t.branch_id=? or t.branch_id is null) order by t.effective_from desc",org,branch,branch);
+        return jdbc.queryForList("select t.*,coalesce(s.name,r.name) as service_name from ipd_tax_versions t left join service_masters s on s.id=t.service_id and t.service_kind='BILLING_SERVICE' left join radiology_procedures r on r.id=t.service_id and t.service_kind='RADIOLOGY_PROCEDURE' where t.organization_id=? and (?::uuid is null or t.branch_id=? or t.branch_id is null) order by t.effective_from desc",org,branch,branch);
     }
     @Transactional
     public Map<String,Object> tax(Tax tax) {
         auth.requireRole("HOSPITAL_OWNER");UUID org=auth.requireOrganizationId();amount(tax.rate());reason(tax.verifiedReference());
         if(tax.rate().compareTo(BigDecimal.valueOf(100))>0 || tax.effectiveFrom()==null || tax.effectiveFrom().isBefore(Instant.now().minusSeconds(60))
             || tax.taxCode()==null || tax.taxCode().isBlank() || tax.taxCode().length()>50) throw invalid("Tax requires a valid code, explicit rate and current/future effective date");
-        var services=jdbc.queryForList("select * from service_masters where id=? and organization_id=? and service_type='IPD_LOCKED'",tax.serviceId(),org);
-        if(services.isEmpty()) throw invalid("Select an IPD billing service in your hospital");
+        var services=jdbc.queryForList("select branch_id,'BILLING_SERVICE' as kind from service_masters where id=? and organization_id=? union all select null,'RADIOLOGY_PROCEDURE' from radiology_procedures where id=? and organization_id=?",tax.serviceId(),org,tax.serviceId(),org);
+        if(services.size()!=1) throw invalid("Select an unambiguous service catalog identity in your hospital");
         var s=services.getFirst();
-        if(tax.branchId()!=null && !tax.branchId().equals(s.get("branch_id"))) throw invalid("Tax branch must match its service");
+        if(s.get("branch_id")!=null && tax.branchId()!=null && !tax.branchId().equals(s.get("branch_id"))) throw invalid("Tax branch must match its service");
+        if(tax.branchId()!=null && !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from branches where id=? and organization_id=?",Integer.class,tax.branchId(),org))) throw invalid("Tax branch is outside your hospital");
         UUID id=UUID.randomUUID();
-        jdbc.update("insert into ipd_tax_versions(id,organization_id,branch_id,service_id,rate,tax_code,verified_reference,effective_from,actor_id) values(?,?,?,?,?,?,?,?,?)",id,org,tax.branchId(),tax.serviceId(),tax.rate(),tax.taxCode(),tax.verifiedReference(),Timestamp.from(tax.effectiveFrom()),auth.currentUserId());
+        jdbc.update("insert into ipd_tax_versions(id,organization_id,branch_id,service_id,rate,tax_code,verified_reference,effective_from,actor_id,service_kind) values(?,?,?,?,?,?,?,?,?,?)",id,org,tax.branchId(),tax.serviceId(),tax.rate(),tax.taxCode(),tax.verifiedReference(),Timestamp.from(tax.effectiveFrom()),auth.currentUserId(),s.get("kind"));
         audit.record(AuditService.AuditEntry.of("IPD","PUBLISH_TAX","IpdTaxVersion",id).withOrganization(org));
         return jdbc.queryForMap("select * from ipd_tax_versions where id=?",id);
     }
     @Transactional(readOnly=true)
     public List<Map<String,Object>> payers(UUID admission) {
         if(!auth.hasRole("HOSPITAL_OWNER")) auth.requireAnyPermission("PATIENT_BILL_VIEW","RECEP_ADMISSION_VIEW");billing.admission(admission,false);
-        return jdbc.queryForList("select * from ipd_payer_versions where admission_id=? order by created_at desc,id",admission);
+        var history=jdbc.queryForList("select * from ipd_payer_versions where admission_id=? order by created_at desc,id",admission);
+        BigDecimal total=jdbc.queryForObject("""
+            select coalesce(sum(b.grand_total),0) from patient_bills b where b.status='ISSUED' and exists
+            (select 1 from patient_bill_items i join patient_charges c on c.id=i.patient_charge_id where i.patient_bill_id=b.id and c.admission_id=?)
+            """,BigDecimal.class,admission);
+        BigDecimal notes=jdbc.queryForObject("select coalesce(sum(case when entry_type='DEBIT_NOTE' then amount when entry_type='CREDIT_NOTE' then -amount else 0 end),0) from ipd_financial_entries where admission_id=?",BigDecimal.class,admission);
+        total=total.add(notes).max(BigDecimal.ZERO);
+        for(var version:history) {
+            boolean approved=Set.of("APPROVED","PAID").contains(String.valueOf(version.get("claim_status")));
+            BigDecimal insurer=approved?((BigDecimal)version.get("approved_amount")).subtract((BigDecimal)version.get("copay")).min(total):BigDecimal.ZERO;
+            version.put("current_invoice_total",total);version.put("approved_insurer_responsibility",insurer);
+            version.put("current_patient_responsibility",total.subtract(insurer));
+            version.put("reported_outstanding_claim","PAID".equals(version.get("claim_status"))?BigDecimal.ZERO:insurer);
+        }
+        return history;
     }
     @Transactional
     public Map<String,Object> payer(UUID admission,Payer payer) {
@@ -126,6 +160,7 @@ public class IpdFinancialService {
         if(!Set.of("SELF","INSURANCE","TPA","CASHLESS").contains(payer.payerType()==null?"":payer.payerType()) || !Set.of("PENDING","APPROVED","REJECTED","PAID").contains(payer.claimStatus()==null?"":payer.claimStatus())
             || payer.copay().compareTo(payer.approvedAmount())>0) throw invalid("Invalid payer or co-pay");
         if(Set.of("PENDING","REJECTED").contains(payer.claimStatus()) && payer.approvedAmount().signum()>0) throw invalid("Pending or rejected claims cannot carry approved amounts");
+        if("SELF".equals(payer.payerType()) && (payer.approvedAmount().signum()!=0 || payer.copay().signum()!=0)) throw invalid("Self-pay cannot carry insurer coverage or co-pay");
         if(Set.of("APPROVED","PAID").contains(payer.claimStatus()) && (payer.authorizationReference()==null || payer.authorizationReference().isBlank() || payer.authorizationReference().length()>150)) throw invalid("Approved coverage requires authorization reference");
         UUID id=UUID.randomUUID();
         jdbc.update("insert into ipd_payer_versions(id,admission_id,payer_type,authorization_reference,approved_amount,copay,claim_status,reason,actor_id) values(?,?,?,?,?,?,?,?,?)",id,admission,payer.payerType(),payer.authorizationReference(),payer.approvedAmount(),payer.copay(),payer.claimStatus(),payer.reason(),auth.currentUserId());

@@ -21,9 +21,6 @@ export default function StaffHome({ children }) {
   const name =
     [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'Staff member';
   const isDoctor = roles.includes('DOCTOR');
-  const isReceptionist = roles.includes('RECEPTIONIST');
-
-  if (isReceptionist) return <Navigate to="/receptionist/dashboard" replace />;
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6">
@@ -36,7 +33,7 @@ export default function StaffHome({ children }) {
             <div>
               <p className="font-bold text-slate-900">HMS SaaS</p>
               <p className="text-sm text-slate-500">
-                {isDoctor ? 'Doctor workspace' : isReceptionist ? 'Receptionist home' : 'Staff workspace'}
+                {isDoctor ? 'Doctor workspace' : 'Staff workspace'}
               </p>
             </div>
           </div>
@@ -58,14 +55,12 @@ export default function StaffHome({ children }) {
             <ShieldCheck size={25} />
           </span>
           <p className="mt-6 text-sm font-semibold uppercase tracking-[0.14em] text-blue-700">
-            {isDoctor ? 'Doctor dashboard' : isReceptionist ? 'Receptionist home' : 'Account active'}
+            {isDoctor ? 'Doctor dashboard' : 'Account active'}
           </p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Welcome, {name}</h1>
           <p className="mt-3 max-w-xl text-base leading-7 text-slate-600">
             {isDoctor
               ? 'Your clinical workspace is ready. Review your daily care activities and assigned schedule here.'
-              : isReceptionist
-                ? 'Welcome to the receptionist home page. Your account is active and hospital tools will appear here when enabled.'
               : 'Your account has been created successfully. Your assigned hospital tools will appear here as they are enabled for your role.'}
           </p>
           {isDoctor && (

@@ -1,11 +1,15 @@
 
 # Local Maven verification cache
 /.m2-codex-verify/
+/.m2-codex/
 
 # Local verification output and Maven cache
 /.verification-current/
 /.m2-check/
 /.verification-ipd/
+/e2e-isolated-env/
+/backend/.verification/
+/backend/target-doctor-stabilization/
 
 # Java compiled files
 *.class
@@ -20,6 +24,7 @@
 # Frontend generated files
 **/node_modules/
 **/dist/
+**/test-results/
 
 # Logs
 *.log

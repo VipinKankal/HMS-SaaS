@@ -67,7 +67,7 @@ class HospitalAdminStaffManagementIntegrationTests {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"DOCTOR", "ACCOUNTANT", "RECEPTIONIST", "LAB_TECHNICIAN", "RADIOLOGIST"})
     void extendedWizardCreatesActivatesAndIsolatesEachRole(String role) throws Exception {
-        Env env = onboardHospital(2);
+        Env env = withOwner(onboardHospital(2));
         String admin = provisionAdministrator(env, env.branchA());
         String email = "wizard-" + UUID.randomUUID() + "@example.test";
         Map<String, Object> details = professionalDetails(role);

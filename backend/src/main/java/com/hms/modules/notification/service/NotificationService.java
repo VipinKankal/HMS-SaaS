@@ -164,7 +164,7 @@ public class NotificationService {
     public Instant clearAll() {
         if (isPlatformSuperAdmin(authorizationService.currentUserOptional())) {
             UUID userId = authorizationService.currentUserId();
-            Instant clearedBefore = Instant.now();
+            Instant clearedBefore = jdbcTemplate.queryForObject("select clock_timestamp()", Instant.class);
             jdbcTemplate.update("""
                     insert into notification_inbox_state
                         (id, organization_id, user_id, scope_key, cleared_before, created_at, updated_at)
@@ -439,7 +439,8 @@ public class NotificationService {
                                String eventType, String channel, String title, String body,
                                String templateCode, java.util.Map<String, Object> templateParams,
                                String recipient, Instant scheduledAt) {
-        Instant now = Instant.now();
+        // Inbox cursors use database time, so creation must use the same clock.
+        Instant now = jdbcTemplate.queryForObject("select clock_timestamp()", Instant.class);
         String normalizedChannel = channel == null || channel.isBlank()
                 ? DEFAULT_CHANNEL : channel.toUpperCase(Locale.ROOT);
         Notification notification = new Notification();

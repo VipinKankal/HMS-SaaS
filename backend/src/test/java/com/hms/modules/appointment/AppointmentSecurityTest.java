@@ -14,9 +14,10 @@ import com.hms.security.AuthorizationService;
 class AppointmentSecurityTest {
     final AppointmentRepository repository = mock(AppointmentRepository.class);
     final AuthorizationService auth = mock(AuthorizationService.class);
+    final com.hms.modules.opd.service.OpdVisitService opdVisits = mock(com.hms.modules.opd.service.OpdVisitService.class);
     final AppointmentService service = new AppointmentService(repository, auth, mock(com.hms.modules.opd.service.NumberingService.class),
             mock(com.hms.modules.doctor.service.DoctorAvailabilityService.class), mock(org.springframework.jdbc.core.JdbcTemplate.class),
-            mock(com.hms.modules.audit.service.AuditService.class), mock(com.hms.modules.doctor.repository.DoctorFeeRepository.class));
+            mock(com.hms.modules.audit.service.AuditService.class), mock(com.hms.modules.doctor.repository.DoctorFeeRepository.class), opdVisits);
     final UUID organization = UUID.randomUUID(), branch = UUID.randomUUID(), id = UUID.randomUUID();
     Appointment appointment(String status) {
         Appointment a = new Appointment(); a.setId(id); a.setOrganizationId(organization); a.setBranchId(branch); a.setStatus(status);
@@ -46,5 +47,14 @@ class AppointmentSecurityTest {
         assertThat(service.updateStatus(id, "CONFIRMED").status()).isEqualTo("CONFIRMED");
         assertThat(service.updateStatus(id, "CANCELLED").status()).isEqualTo("CANCELLED");
         verify(auth).requirePermission("APPOINTMENT_CANCEL");
+    }
+    @Test void checkInUsesTheCanonicalOpdVisitPathAndDedicatedPermission() {
+        Appointment a = appointment("CONFIRMED");
+        a.setPatientId(UUID.randomUUID()); a.setDoctorId(UUID.randomUUID()); a.setDepartmentId(UUID.randomUUID());
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(a)); when(repository.save(a)).thenReturn(a);
+        service.checkIn(id);
+        verify(auth).requirePermission("APPOINTMENT_CHECK_IN");
+        verify(opdVisits).createCheckedInAppointmentVisit(any());
+        assertThat(a.getStatus()).isEqualTo("CHECKED_IN");
     }
 }

@@ -121,7 +121,7 @@ public class StaffProfessionalDetailsService {
         return jdbc.query("select details::text, credential_status from staff_professional_details where user_id = ?",
                 (rs, row) -> {
                     try {
-                        return Map.<String, Object>of("details", mapper.readTree(rs.getString(1)), "credentialStatus", rs.getString(2));
+                        return Map.<String, Object>of("details", mapper.readValue(rs.getString(1), Map.class), "credentialStatus", rs.getString(2));
                     } catch (JsonProcessingException ex) {
                         throw new IllegalStateException("Unable to read staff details", ex);
                     }

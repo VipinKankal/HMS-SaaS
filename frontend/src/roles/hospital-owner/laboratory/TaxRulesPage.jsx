@@ -16,7 +16,7 @@ export default function TaxRulesPage() {
     mutationFn: () => laboratoryApi.createTaxRule({
       ruleName: form.ruleName, serviceCategory: form.serviceCategory,
       applicableRate: form.applicableRate === '' ? null : Number(form.applicableRate),
-      effectiveFrom: form.effectiveFrom || null, branchId: form.branchId || null, exemptionClassification: form.exemptionClassification,
+      effectiveFrom: form.effectiveFrom ? new Date(form.effectiveFrom).toISOString() : null, branchId: form.branchId || null, exemptionClassification: form.exemptionClassification,
     }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['laboratory'] }),
   });

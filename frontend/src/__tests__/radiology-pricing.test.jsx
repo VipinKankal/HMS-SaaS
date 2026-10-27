@@ -5,8 +5,8 @@ import RadiologyPricingPage from '../roles/hospital-owner/radiology/RadiologyPri
 import { radiologyPricingApi as api } from '../api/radiologyPricing.api';
 vi.mock('../api/radiologyPricing.api', () => ({ radiologyPricingApi: { catalog: vi.fn(), history: vi.fn(), preview: vi.fn(), publish: vi.fn(), analytics: vi.fn() } }));
 vi.mock('../api/branch.api', () => ({ branchService: { list: vi.fn().mockResolvedValue({ items: [{ id: 'b1', name: 'Branch one' }] }) } }));
-const records = [{ id: 's1', name: 'Chest X-Ray', code: 'XR1', category: 'X-Ray', status: 'ACTIVE', pricing_status: 'PRICING_PENDING' },
-  { id: 's2', name: 'CT Head', code: 'CT1', category: 'CT', status: 'ACTIVE', current_price: 1000, latest_version_id: 'v1', pricing_status: 'ACTIVE' }];
+const records = [{ id: 's1', name: 'Chest X-Ray', code: 'XR1', category: 'X-Ray', modality_id: 'xray', modality: 'Radiography', status: 'ACTIVE', pricing_status: 'PRICING_PENDING' },
+  { id: 's2', name: 'CT Head', code: 'CT1', category: 'CT', modality_id: 'ct', modality: 'Computed tomography', status: 'ACTIVE', current_price: 1000, latest_version_id: 'v1', pricing_status: 'ACTIVE' }];
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={client}><RadiologyPricingPage /></QueryClientProvider>);
@@ -14,6 +14,14 @@ function setup() {
 beforeEach(() => { vi.clearAllMocks(); api.catalog.mockResolvedValue(records); api.history.mockResolvedValue([]); api.publish.mockResolvedValue({ published: true }); });
 afterEach(cleanup);
 describe('Radiology pricing', () => {
+  it('filters the pricing catalog and analytics by the configured modality', async () => {
+    api.analytics.mockResolvedValue({ services: [] });
+    setup(); await screen.findByText('Chest X-Ray');
+    fireEvent.change(screen.getByLabelText('Modality'), { target: { value: 'xray' } });
+    expect(screen.getByText('Chest X-Ray')).toBeInTheDocument();expect(screen.queryByText('CT Head')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pricing Analytics' }));
+    await waitFor(() => expect(api.analytics).toHaveBeenCalledWith(expect.objectContaining({ modalityId: 'xray' })));
+  });
   it('keeps unpriced services visible and filters pending services', async () => {
     setup(); await screen.findByText('Chest X-Ray'); fireEvent.click(screen.getByRole('button', { name: 'Pending Initial Pricing' }));
     expect(screen.getByText('Chest X-Ray')).toBeInTheDocument(); expect(screen.queryByText('CT Head')).not.toBeInTheDocument();

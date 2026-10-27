@@ -42,12 +42,14 @@ public class DischargeClearanceService {
     @Transactional(readOnly = true)
     public List<DischargeClearance> listForAdmission(UUID admissionId) {
         authorizationService.requirePermission("RECEP_DISCHARGE_VIEW");
+        billing.admission(admissionId,false);
         return clearanceRepository.findByAdmissionId(admissionId);
     }
 
     @Transactional(readOnly = true)
     public List<DischargeClearance> listPending(UUID admissionId) {
         authorizationService.requirePermission("RECEP_DISCHARGE_VIEW");
+        billing.admission(admissionId,false);
         return clearanceRepository.findByAdmissionId(admissionId).stream()
                 .filter(c -> STATUS_PENDING.equals(c.getStatus()))
                 .toList();
@@ -109,6 +111,7 @@ public class DischargeClearanceService {
     @Transactional(readOnly = true)
     public boolean isAdmissionCleared(UUID admissionId) {
         authorizationService.requirePermission("RECEP_DISCHARGE_VIEW");
+        billing.admission(admissionId,false);
         List<DischargeClearance> clearances = clearanceRepository.findByAdmissionId(admissionId);
         if (clearances.size() < ALL_TYPES.size()) {
             return false;

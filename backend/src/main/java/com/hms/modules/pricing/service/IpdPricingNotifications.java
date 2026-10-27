@@ -44,6 +44,33 @@ public class IpdPricingNotifications {
             """);
         for(var g:pending) if(claim("inventory:"+g.get("kind")+":"+g.get("service_id")))
             send((UUID)g.get("organization_id"),(UUID)g.get("branch_id"),true,"IPD inventory requires pricing","New IPD inventory is available for Owner pricing review.");
+        var financial=jdbc.queryForList("""
+            select a.organization_id,a.branch_id,r.id from ipd_financial_review_requests r join admissions a on a.id=r.admission_id
+            where not exists(select 1 from ipd_pricing_events e where e.event_key=concat('financial-review:',r.id)) limit 100
+            """);
+        for(var g:financial) if(claim("financial-review:"+g.get("id")))
+            send((UUID)g.get("organization_id"),(UUID)g.get("branch_id"),true,"IPD financial review required","Emergency care continued with incomplete financial setup. Review the admission reconciliation queue.");
+        var ledger=jdbc.queryForList("""
+            select a.organization_id,a.branch_id,f.id,f.entry_type from ipd_financial_entries f join admissions a on a.id=f.admission_id
+            where not exists(select 1 from ipd_pricing_events e where e.event_key=concat('ledger:',f.id)) limit 100
+            """);
+        for(var g:ledger) if(claim("ledger:"+g.get("id")))
+            send((UUID)g.get("organization_id"),(UUID)g.get("branch_id"),false,"IPD financial ledger updated","An authorized "+g.get("entry_type")+" was recorded. Review financial reconciliation for details.");
+        var transfers=jdbc.queryForList("""
+            select a.organization_id,a.branch_id,x.id from bed_assignments x join admissions a on a.id=x.admission_id
+            where x.ipd_tariff_version_id is not null and exists(select 1 from bed_assignments previous
+             where previous.admission_id=x.admission_id and previous.assigned_at<x.assigned_at)
+            and not exists(select 1 from ipd_pricing_events e where e.event_key=concat('transfer:',x.id)) limit 100
+            """);
+        for(var g:transfers) if(claim("transfer:"+g.get("id")))
+            send((UUID)g.get("organization_id"),(UUID)g.get("branch_id"),false,"IPD transfer billing segment recorded","An authorized transfer started a new locked tariff segment. The admission billing clock is preserved.");
+        var clearances=jdbc.queryForList("""
+            select c.organization_id,c.branch_id,concat('clearance:',c.id,':',c.updated_at) as event_key
+            from discharge_clearances c where c.clearance_type='BILLING' and c.status='CLEARED'
+            and not exists(select 1 from ipd_pricing_events e where e.event_key=concat('clearance:',c.id,':',c.updated_at)) limit 100
+            """);
+        for(var g:clearances) if(claim((String)g.get("event_key")))
+            send((UUID)g.get("organization_id"),(UUID)g.get("branch_id"),false,"IPD financial clearance updated","Authorized billing clearance has been recorded. Medical clearance remains a separate clinical decision.");
     }
     private boolean claim(String key) {return jdbc.update("insert into ipd_pricing_events(event_key) values(?) on conflict do nothing",key)>0;}
     private void send(UUID org,UUID branch,boolean ownersOnly,String title,String body) {

@@ -1,12 +1,12 @@
 # Owner Radiology & Imaging Pricing — Implementation Report
 
-Date: 2026-10-25. **Production readiness is not established.**
+Final verification date: 2026-10-26. **Production readiness is not established.**
 
 ## Implemented behavior
 
 - Added an authenticated owner workspace at `/hospital-owner/radiology-pricing`, integrated with the Owner navigation and the existing service-pricing selector.
 - Added thirteen view selections covering overview, pending/current services, single/bulk initial pricing and revisions, scheduled prices, immutable history, import/export and analytics. Package and tax/discount views explicitly explain blocked configuration rather than presenting demo functionality.
-- Reused the existing radiology catalog. No administrator Create Forms or View Records were rebuilt. Categories come from configured catalog records.
+- Reused the existing radiology catalog. No administrator Create Forms or View Records were rebuilt. Categories and modalities come from configured catalog records. The modality column and catalog/analytics filters use the procedure mapping added by the concurrent V86 work.
 - Added multi-select pricing with individual amounts, applying one amount to selected rows, fixed and percentage increases/decreases, optional exact row overrides, explicit effective dates and mandatory reasons.
 - Preview calculates from authoritative scope versions using `BigDecimal`, four-decimal `HALF_UP` rounding and database precision bounds. It returns old/new prices, differences, currency and row errors. Invalid batches persist nothing.
 - Valid previews persist the calculated rows and authenticated actor. Publication locks the preview, checks a 30-minute expiry, revalidates authorization/scope/currency, serializes service publications with transaction-scoped PostgreSQL advisory locks, checks stale base version IDs, and inserts every version atomically.
@@ -40,7 +40,7 @@ All Owner endpoints require `HOSPITAL_OWNER`; hospital identity comes from authe
 | GET | `/api/v1/owner/radiology-pricing/import-template` | Eight-column CSV template |
 | POST | `/api/v1/owner/radiology-pricing/import/validate` | Multipart `file` and `mode`; validates CSV/XLSX without publication |
 | GET | `/api/v1/owner/radiology-pricing/export?view=&branchId=` | CSV CURRENT, PENDING, UPCOMING or HISTORY |
-| GET | `/api/v1/owner/radiology-pricing/analytics?branchId=&procedureId=&from=&to=` | Read-only database metrics and history |
+| GET | `/api/v1/owner/radiology-pricing/analytics?branchId=&procedureId=&modalityId=&from=&to=` | Read-only database metrics and history |
 | GET | `/api/v1/radiology/billing/orders/{id}/preview` | Branch-authorized charge preview |
 | POST | `/api/v1/radiology/billing/orders/{id}/charge` | Admin/Receptionist with `PATIENT_CHARGE_CREATE`; idempotent snapshot |
 | GET | `/api/v1/radiology/billing/effective/{id}` | Effective price for an authorized clinical/billing role in the authenticated branch |
@@ -53,7 +53,7 @@ CSV/XLSX columns: Procedure ID, Scope, Branch ID, Amount, Effective Date, Reason
 
 `backend/src/main/resources/db/migration/V79__radiology_immutable_pricing.sql` adds the radiology version flag and constraints, unique scope/date and scope/version indexes, immutable version trigger, preview operation/row tables, durable notification deduplication tables, charge snapshot columns, a unique order-charge index and immutable financial snapshot trigger.
 
-The initial migration sequence ended at V76. Concurrent Laboratory work occupied V77 and the radiology file became V79; concurrent IPD work subsequently added V80–V84. This task did not edit historical migrations. Concurrent correction of V76 means existing installations still require checksum/upgrade review by the owner of that change; a fresh-database pass does not validate an upgrade from an already-applied different V76.
+The initial migration sequence ended at V76. Concurrent Laboratory work occupied V77 and the radiology file became V79; concurrent IPD/catalog/Laboratory work subsequently added V80–V88. This task did not edit historical migrations. Concurrent correction of V76 means existing installations still require checksum/upgrade review by the owner of that change; a fresh-database pass does not validate an upgrade from an already-applied different V76.
 
 ## Security verification and limits
 
@@ -63,23 +63,25 @@ The existing notification read/unread/Clear All implementation is reused without
 
 ## Verification results
 
-- Radiology backend policy/database/migration run: **18 passed**, zero failures/errors/skips. Included 8 policy cases, 9 real-PostgreSQL pricing/billing/import/concurrency cases, and 1 full migration-chain smoke test.
-- Full migration chain: **83 migrations applied through V84 on PostgreSQL 18.6** in a disposable schema. A separate radiology fixture used V1–V75 plus the unchanged V79 SQL; this isolated fixture is not represented as full application validation.
-- Frontend final regression run: **100 passed, 1 failed, 101 total** across 16 files. The remaining failure is the existing Bed test `saves Room placement and invalidates inventory and IPD`; no radiology test failed. New radiology tests comprise 3 pricing interactions and 2 billing interactions.
+- Full-source focused backend regression: **111 passed**, zero failures/errors/skips. Includes radiology catalog/order/report/study services, clinical transition policies, Owner pricing readiness, patient billing and the database-free HTTP/security envelope suite. Evidence: `backend/.radiology-verification/focused-current.log`.
+- Final radiology database/policy verification after modality integration: **22 passed**, zero failures/errors/skips. Includes 8 policy cases, 10 PostgreSQL pricing/import/concurrency/isolation/analytics cases, 1 package-consumption unit test, 1 migration-chain test and 2 real application/JPA invoice tests. This run overlaps the preceding regression run; the counts must not be added together. Evidence: `backend/.radiology-verification/final-database.log`.
+- Full migration chain: **87 migrations through V88 passed on PostgreSQL 18.6** in disposable schemas. The final pricing fixture runs the complete available chain. Earlier V1–V75 plus V79 isolation was temporary and has been replaced.
+- Real Spring application startup with **`spring.jpa.hibernate.ddl-auto=validate` passed** against the migrated PostgreSQL database. The real invoice tests verify issued invoice amount/name preservation after a revision, charge retry idempotency and rejection of an unapproved Receptionist discount. These use authenticated service contexts, not browser login.
+- Frontend final regression run: **103 passed**, zero failures, across 17 files. New radiology tests comprise 4 pricing interactions (including modality filtering) and 2 billing interactions. Earlier Bed/Staff failures were resolved by concurrent work; they are not outstanding in this run. Evidence: `frontend/radiology-regression-current.log`; targeted six-test evidence: `frontend/radiology-tests-current.log`.
 - Frontend production build: **passed**, with the existing large-chunk warning.
-- Targeted ESLint for new pricing/billing/API/tests and Receptionist routing: **passed**.
-- Earlier broad backend attempts encountered missing shared compiler output and unrelated Laboratory package compilation errors. Those attempts are not counted as successful tests. A final full-source regression/startup run is recorded below when complete.
+- Targeted ESLint covering pricing/billing/API/tests and edited navigation/routing: **zero errors**, one existing Fast Refresh warning in `frontend/src/app/router.jsx:67`. Evidence: `frontend/radiology-lint-current.log`.
+- Earlier broad backend attempts encountered missing shared compiler output and unrelated Laboratory package/request/response compilation errors. Those attempts are not counted as successful tests and are superseded by the successful full-source focused run above.
 - Authenticated browser E2E: **not verified**. The repository's authenticated suite requires explicitly authorized owner credentials; component tests and SecurityContext/JDBC integration tests are not a browser login/payment journey.
+- The entire backend regression suite and external notification delivery providers were not run. No live deployment or existing-database migration was performed.
 
 ## Remaining requirements and risks
 
 1. Dedicated imaging package creation/composition definitions and a corresponding package-pricing contract are absent. The Package Pricing view remains blocked. Existing IPD inclusion is reused, and does not establish a new outpatient imaging-package product.
 2. Approved imaging tax classification, effective tax rules, and restricted-discount approval policy are absent. No GST rate or exemption was invented. Nonzero ad hoc imaging invoice discounts/taxes are rejected pending an approved policy. Base-price invoices retain existing billing behavior; this is not a legal tax determination.
-3. Procedure-to-modality mapping is absent from the current catalog. Category filtering works; catalog pricing/analytics modality filtering is not implemented.
-4. Mixed-invoice service-level payment/refund allocation is unavailable. No synthetic allocation is presented as revenue.
-5. The services/history API currently returns scope lists and the UI paginates locally in pages of 20. Large-catalog server pagination and performance/load verification remain follow-up work. Branch selection loads the first 100 branches.
-6. The billing panel loads the first 100 imaging orders. A larger searchable/paginated billing order picker remains follow-up work.
-7. Full authenticated Doctor order → Receptionist invoice/payment → Radiology worklist/report → Doctor review, external delivery, existing-database upgrade checks and production rollout are not certified by this work.
+3. Mixed-invoice service-level payment/refund allocation is unavailable. No synthetic allocation is presented as revenue.
+4. The services/history API currently returns scope lists and the UI paginates locally in pages of 20. Large-catalog server pagination and performance/load verification remain follow-up work. Branch selection loads the first 100 branches.
+5. The billing panel loads the first 100 imaging orders. A larger searchable/paginated billing order picker remains follow-up work.
+6. Full authenticated Doctor order → Receptionist invoice/payment → Radiology worklist/report → Doctor review, external delivery, existing-database upgrade checks and production rollout are not certified by this work.
 
 ## Files added
 
@@ -96,6 +98,7 @@ The existing notification read/unread/Clear All implementation is reused without
 - `backend/src/test/java/com/hms/modules/pricing/service/RadiologyPricingPostgresTest.java`
 - `backend/src/test/java/com/hms/modules/pricing/service/RadiologyMigrationChainTest.java`
 - `backend/src/test/java/com/hms/modules/pricing/service/RadiologyPackageBillingTest.java`
+- `backend/src/test/java/com/hms/modules/pricing/service/RadiologyBillingIntegrationTest.java`
 - `frontend/src/api/radiologyPricing.api.js`
 - `frontend/src/roles/hospital-owner/radiology/RadiologyPricingPage.jsx`
 - `frontend/src/roles/receptionist/billing/RadiologyBillingPanel.jsx`

@@ -156,10 +156,9 @@ describe('Create Bed and inventory', () => {
     for (const key of [
       ['hospital-admin', 'beds'],
       ['hospital-admin', 'rooms'],
-      ['receptionist', 'ipd'],
     ])
       expect(invalidate).toHaveBeenCalledWith({ queryKey: key });
-    expect(bedService.list).toHaveBeenCalled();
+    await waitFor(() => expect(bedService.list).toHaveBeenCalled());
   });
   it('offers only backend initial statuses', async () => {
     show();

@@ -102,9 +102,7 @@
 
     <build>
         <directory>${project.basedir}/.verification/owner-lab</directory>
-        <plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><configuration><testIncludes>
-<testInclude>**/LaboratoryPricingPolicyTest.java</testInclude><testInclude>**/LaboratoryPricingTransferTest.java</testInclude><testInclude>**/LaboratoryBillingSnapshotTest.java</testInclude><testInclude>**/LabOrderServiceTest.java</testInclude><testInclude>**/PatientBillServiceTest.java</testInclude><testInclude>**/PatientChargeServiceTest.java</testInclude><testInclude>**/DoctorConsultationPricingIntegrationTest.java</testInclude><testInclude>**/LaboratoryPricingIntegrationTest.java</testInclude><testInclude>**/PostgresTestDatabase.java</testInclude>
-</testIncludes></configuration></plugin>
+        <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

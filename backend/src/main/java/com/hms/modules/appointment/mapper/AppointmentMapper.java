@@ -25,7 +25,23 @@ public final class AppointmentMapper {
                 entity.getNotes(),
                 entity.getBookedBy(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                null, null, null, null, null, null, null, null, null);
+    }
+
+    public static AppointmentResponse withDisplay(Appointment entity, java.util.Map<String, Object> display) {
+        AppointmentResponse base = toResponse(entity);
+        return new AppointmentResponse(base.id(), base.organizationId(), base.branchId(), base.patientId(), base.doctorId(),
+                base.departmentId(), base.appointmentTypeId(), base.appointmentNumber(), base.scheduledStartAt(),
+                base.scheduledEndAt(), base.status(), base.reason(), base.notes(), base.bookedBy(), base.createdAt(),
+                base.updatedAt(), text(display, "patient_name"), text(display, "patient_mrn"), text(display, "doctor_name"),
+                text(display, "department_name"), text(display, "appointment_type_name"),
+                (java.math.BigDecimal) display.get("booking_fee"), null, text(display, "opd_token"), text(display, "queue_status"));
+    }
+
+    private static String text(java.util.Map<String, Object> values, String key) {
+        Object value = values.get(key);
+        return value == null ? null : value.toString();
     }
 
     public static void apply(Appointment entity, AppointmentRequest request) {

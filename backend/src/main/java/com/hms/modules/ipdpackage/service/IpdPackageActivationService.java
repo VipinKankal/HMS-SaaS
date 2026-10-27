@@ -76,9 +76,12 @@ public class IpdPackageActivationService {
     }
     @Transactional(readOnly=true)
     public Map<String,Object> preview(UUID admission,UUID packageId) {
+        return previewAt(admission,packageId,Instant.now());
+    }
+    private Map<String,Object> previewAt(UUID admission,UUID packageId,Instant now) {
         if(!auth.hasRole("HOSPITAL_OWNER")) auth.requireAnyPermission("IPD_PACKAGE_ACTIVATE","PATIENT_BILL_VIEW");
         var a=billing.admission(admission,false);var p=catalog(packageId,(UUID)a.get("branch_id"));
-        Instant now=Instant.now();var price=pricing.resolve(auth.requireOrganizationId(),"IPD_PACKAGE",packageId,(UUID)a.get("branch_id"),now);
+        var price=pricing.resolve(auth.requireOrganizationId(),"IPD_PACKAGE",packageId,(UUID)a.get("branch_id"),now);
         var coverage=jdbc.queryForList("select * from ipd_package_coverage_versions where package_id=? and definition_version_id=? and effective_from<=? order by effective_from desc,id limit 1",packageId,p.get("definition_version_id"),Timestamp.from(now));
         List<String> gaps=new ArrayList<>();
         if(price==null || !Objects.equals(price.definitionVersionId(),p.get("definition_version_id"))) gaps.add("CURRENT_DEFINITION_PUBLISHED_PRICE_REQUIRED");
@@ -101,10 +104,12 @@ public class IpdPackageActivationService {
         if(!"ADMITTED".equals(a.get("status")) || a.get("discharge_at")!=null) throw invalid("Package activation requires an open admission");
         if(Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from ipd_package_activations where admission_id=?)",Boolean.class,admission)))
             throw invalid("Existing package activation requires controlled cancellation or conversion; overlapping activation is forbidden");
-        Instant at=Instant.now();
-        var preview=preview(admission,request.packageId());
+        Instant at=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        var preview=previewAt(admission,request.packageId(),at);
         if(!((List<?>)preview.get("postingBlockers")).isEmpty()) throw invalid(String.join("; ",((List<String>)preview.get("postingBlockers"))));
         var p=(Map<String,Object>)preview.get("package");var c=(Map<String,Object>)preview.get("coverage");var price=(IpdPricingService.Effective)preview.get("price");
+        var admissionCurrencies=jdbc.queryForList("select currency_code from ipd_admission_pricing where admission_id=?",String.class,admission);
+        if(!admissionCurrencies.isEmpty() && !price.currency().equals(admissionCurrencies.getFirst().trim())) throw invalid("Package currency differs from the admission's locked currency; an explicit conversion policy is required");
         if(!Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from ipd_package_clinical_confirmations where id=? and admission_id=? and package_id=? and definition_version_id=?",Integer.class,request.clinicalConfirmationId(),admission,request.packageId(),p.get("definition_version_id")))) throw invalid("Doctor clinical eligibility confirmation is required for this exact package definition");
         IpdPricingService.Effective base=null;String category=null;
         if(Boolean.TRUE.equals(c.get("includes_accommodation"))) {
@@ -140,8 +145,11 @@ public class IpdPackageActivationService {
     public Map<String,Object> requestAdjustment(UUID admission,UUID activation,Adjustment request) {
         auth.requirePermission("PATIENT_BILL_CREATE");billing.admission(admission,true);reason(request.reason());
         if(!Set.of("CANCELLATION","CONVERSION").contains(request.type()==null?"":request.type())) throw invalid("Select cancellation or conversion");
-        if(!Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from ipd_package_activations where id=? and admission_id=?",Integer.class,activation,admission))) throw invalid("Activation unavailable");
-        if(request.clinicalConfirmationId()==null || !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from ipd_package_clinical_confirmations where id=? and admission_id=?",Integer.class,request.clinicalConfirmationId(),admission))) throw invalid("Authorized clinical eligibility-change confirmation is required");
+        var activations=jdbc.queryForList("select package_id,activated_at from ipd_package_activations where id=? and admission_id=?",activation,admission);
+        if(activations.isEmpty()) throw invalid("Activation unavailable");
+        UUID expectedPackage="CONVERSION".equals(request.type())?request.replacementPackageId():(UUID)activations.getFirst().get("package_id");
+        if("CONVERSION".equals(request.type()) && Objects.equals(expectedPackage,activations.getFirst().get("package_id"))) throw invalid("Replacement package must differ from the original package");
+        if(expectedPackage==null || request.clinicalConfirmationId()==null || !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from ipd_package_clinical_confirmations where id=? and admission_id=? and package_id=? and confirmed_at>=?",Integer.class,request.clinicalConfirmationId(),admission,expectedPackage,activations.getFirst().get("activated_at")))) throw invalid("Fresh Doctor eligibility-change confirmation is required for the affected package");
         UUID id=UUID.randomUUID();
         jdbc.update("insert into ipd_package_adjustment_requests(id,activation_id,request_type,replacement_package_id,clinical_confirmation_id,reason,actor_id) values(?,?,?,?,?,?,?)",id,activation,request.type(),request.replacementPackageId(),request.clinicalConfirmationId(),request.reason(),auth.currentUserId());
         audit.record(AuditService.AuditEntry.of("IPD","REQUEST_PACKAGE_"+request.type(),"IpdPackageAdjustmentRequest",id));
@@ -151,6 +159,7 @@ public class IpdPackageActivationService {
     public Map<String,Object> reject(UUID admission,UUID request,String reason) {
         auth.requireRole("HOSPITAL_OWNER");billing.admission(admission,true);reason(reason);
         if(!Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from ipd_package_adjustment_requests r join ipd_package_activations a on a.id=r.activation_id where r.id=? and a.admission_id=?",Integer.class,request,admission))) throw invalid("Adjustment request unavailable");
+        if(Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from ipd_package_adjustment_decisions where request_id=? and decision='APPROVED')",Boolean.class,request))) throw invalid("Request has already been approved");
         jdbc.update("insert into ipd_package_adjustment_decisions(id,request_id,decision,reason,actor_id) values(?,?,'REJECTED',?,?) on conflict(request_id) do nothing",UUID.randomUUID(),request,reason,auth.currentUserId());
         audit.record(AuditService.AuditEntry.of("IPD","REJECT_PACKAGE_ADJUSTMENT","IpdPackageAdjustmentRequest",request));
         return jdbc.queryForMap("select * from ipd_package_adjustment_decisions where request_id=?",request);
@@ -167,6 +176,7 @@ public class IpdPackageActivationService {
     @Transactional
     public Map<String,Object> approve(UUID admission,UUID request,java.math.BigDecimal confirmedAdjustment,String reason) {
         auth.requireRole("HOSPITAL_OWNER");billing.admission(admission,true);reason(reason);
+        if(!Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from ipd_package_adjustment_requests r join ipd_package_activations a on a.id=r.activation_id where r.id=? and a.admission_id=?",Integer.class,request,admission))) throw invalid("Adjustment request unavailable");
         var decisions=jdbc.queryForList("select * from ipd_package_adjustment_decisions where request_id=?",request);
         if(!decisions.isEmpty()) {
             if(!"APPROVED".equals(decisions.getFirst().get("decision"))) throw invalid("Request has already been rejected");
@@ -180,5 +190,11 @@ public class IpdPackageActivationService {
         jdbc.update("insert into ipd_package_adjustment_decisions(id,request_id,decision,reason,actor_id) values(?,?,'APPROVED',?,?)",id,request,reason,auth.currentUserId());
         audit.record(AuditService.AuditEntry.of("IPD","APPROVE_PACKAGE_CANCELLATION","IpdPackageAdjustmentRequest",request).withSnapshot(null,preview));
         return jdbc.queryForMap("select * from ipd_package_adjustment_decisions where id=?",id);
+    }
+    @Transactional(readOnly=true)
+    public List<Map<String,Object>> adjustments(UUID admission) {
+        if(!auth.hasRole("HOSPITAL_OWNER")) auth.requirePermission("PATIENT_BILL_VIEW");
+        billing.admission(admission,false);
+        return jdbc.queryForList("select r.*,d.decision,d.reason as decision_reason,d.created_at as decided_at from ipd_package_adjustment_requests r join ipd_package_activations a on a.id=r.activation_id left join ipd_package_adjustment_decisions d on d.request_id=r.id where a.admission_id=? order by r.created_at desc,r.id",admission);
     }
 }

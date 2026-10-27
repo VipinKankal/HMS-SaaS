@@ -32,8 +32,8 @@ public interface RoomRepository extends JpaRepository<Room, UUID> {
               and (:wardId is null or r.wardId = :wardId)
               and (:status is null or r.status = :status)
               and (:roomType is null or r.roomType = :roomType)
-              and (:search is null or locate(lower(:search), lower(r.roomNumber)) > 0
-                   or locate(lower(:search), lower(coalesce(r.roomName, ''))) > 0)
+              and (cast(:search as string) is null or locate(lower(cast(:search as string)), lower(r.roomNumber)) > 0
+                   or locate(lower(cast(:search as string)), lower(coalesce(r.roomName, ''))) > 0)
             """)
     Page<Room> searchByOrgAndBranch(@Param("organizationId") UUID organizationId,
                                     @Param("branchId") UUID branchId,

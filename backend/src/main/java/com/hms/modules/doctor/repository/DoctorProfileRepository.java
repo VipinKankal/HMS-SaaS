@@ -29,4 +29,21 @@ Page<DoctorProfile> findByStatus(String status, Pageable pageable);
             """)
     java.util.List<DoctorProfile> findByOrganization(@org.springframework.data.repository.query.Param("org") UUID organization,
             @org.springframework.data.repository.query.Param("status") String status);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select d from DoctorProfile d join UserBranch ub on ub.userId = d.userId
+            where ub.organizationId = :organization and ub.branchId = :branch and ub.status = 'ACTIVE'
+              and (:status is null or d.status = :status)
+            """)
+    Page<DoctorProfile> findByOrganizationAndBranch(@org.springframework.data.repository.query.Param("organization") UUID organization,
+            @org.springframework.data.repository.query.Param("branch") UUID branch,
+            @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select count(d) > 0 from DoctorProfile d join UserBranch ub on ub.userId = d.userId
+            where d.id = :doctorId and ub.organizationId = :organization and ub.branchId = :branch and ub.status = 'ACTIVE'
+            """)
+    boolean existsByIdAndOrganizationAndBranch(@org.springframework.data.repository.query.Param("doctorId") UUID doctorId,
+            @org.springframework.data.repository.query.Param("organization") UUID organization,
+            @org.springframework.data.repository.query.Param("branch") UUID branch);
 }

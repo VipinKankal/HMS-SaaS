@@ -42,8 +42,37 @@ public class IpdPricingAnalytics {
             from service_price_versions where organization_id=? and ipd_pricing and (?::uuid is null or branch_id=? or branch_id is null)
             and created_at>=? and created_at<? group by service_kind,currency_code order by service_kind
             """,scope);
-        return Map.of("from",start,"to",end,"admissions",admissions,"occupancy",occupancy,"charges",charges,"versions",versions,
-            "attribution","Charge totals are observed posted amounts; ward/room grouping uses initial placement and is not transfer revenue allocation. No causal inference.");
+        var allocations=jdbc.queryForList("""
+            select b.branch_id,w.name as ward_name,r.room_number,v.id as tariff_version_id,
+             coalesce(sum(z.amount),0) as accommodation_charge
+            from ipd_charge_sources s join admissions a on a.id=s.admission_id
+            cross join lateral jsonb_to_recordset(coalesce(s.calculation->'cycle'->'allocations',s.calculation->'allocations','[]'::jsonb))
+             as z("assignmentId" uuid,"versionId" uuid,amount numeric)
+            join bed_assignments x on x.id=z."assignmentId" join beds b on b.id=x.bed_id
+            left join wards w on w.id=b.ward_id left join rooms r on r.id=b.room_id
+            left join service_price_versions v on v.id=z."versionId"
+            where a.organization_id=? and (?::uuid is null or a.branch_id=?) and s.created_at>=? and s.created_at<?
+            group by b.branch_id,w.name,r.room_number,v.id order by w.name,r.room_number
+            """,scope);
+        var finance=jdbc.queryForMap("""
+            with cohort as (select distinct b.* from patient_bills b join patient_bill_items i on i.patient_bill_id=b.id
+             join patient_charges c on c.id=i.patient_charge_id join admissions a on a.id=c.admission_id
+             where a.organization_id=? and (?::uuid is null or a.branch_id=?) and a.admitted_at>=? and a.admitted_at<? and b.status='ISSUED')
+            select coalesce(sum(grand_total),0) as issued_invoice_total,coalesce(sum(discount_amount),0) as discounts,
+             coalesce(sum(tax_amount),0) as taxes,coalesce(sum(outstanding_amount),0) as outstanding,
+             (select coalesce(sum(p.amount),0) from patient_payments p join cohort c on c.id=p.patient_bill_id where p.status in ('SUCCESS','COMPLETED')) as received_payments,
+             (select coalesce(sum(r.amount),0) from patient_refunds r join patient_payments p on p.id=r.patient_payment_id join cohort c on c.id=p.patient_bill_id where r.status='PROCESSED') as processed_refunds
+            from cohort
+            """,scope);
+        var packages=jdbc.queryForMap("""
+            select count(*) as package_activations,coalesce(sum(p.amount),0) as locked_package_gross
+            from ipd_package_activations p where p.organization_id=? and (?::uuid is null or p.branch_id=?) and p.activated_at>=? and p.activated_at<?
+            """,scope);
+        var result=new LinkedHashMap<String,Object>();
+        result.put("from",start);result.put("to",end);result.put("admissions",admissions);result.put("occupancy",occupancy);
+        result.put("charges",charges);result.put("versions",versions);result.put("accommodationAllocations",allocations);result.put("financialTotals",finance);result.put("packages",packages);
+        result.put("attribution","Posted charges are observed amounts. Accommodation allocations follow actual transfer segments and tariff versions. Financial totals use the admission-date cohort; package totals use activation dates. Deposits are not counted again as revenue. No causal inference.");
+        return result;
     }
     @Transactional(readOnly=true)
     public Map<String,Object> reconciliation(UUID branch,int page,int size) {

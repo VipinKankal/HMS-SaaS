@@ -1,4 +1,0 @@
-import { useQuery } from '@tanstack/react-query';
-import { doctorService } from '../../../api/doctor.api';
-import { DataTable, ErrorState, LoadingState, PageIntro, Panel } from '../components/ReceptionistUi';
-export default function SchedulePage(){const q=useQuery({queryKey:['doctors'],queryFn:()=>doctorService.list({page:0,size:50})});const rows=q.data?.content||q.data?.items||q.data||[];return <div className="space-y-6"><PageIntro title="Doctor auto schedule" description="View authorized provider availability before booking; duty schedules cannot be edited here."/><Panel title="Doctor directory"><>{q.isLoading?<LoadingState/>:q.isError?<ErrorState message={q.error.message} onRetry={q.refetch}/>:<DataTable rows={rows} columns={[{label:'Doctor',render:r=>r.name||[r.firstName,r.lastName].filter(Boolean).join(' ')},{label:'Department',key:'departmentName'},{label:'Status',key:'status'},{label:'Next available',key:'nextAvailableSlot'}]}/>}</></Panel></div>}

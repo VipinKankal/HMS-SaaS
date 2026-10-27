@@ -14,6 +14,8 @@ import java.time.ZoneId;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.List;
+import java.util.HashMap;
 
 import com.hms.modules.appointment.dto.request.AppointmentRequest;
 import com.hms.modules.appointment.dto.response.AppointmentResponse;
@@ -43,6 +45,7 @@ public class AppointmentService {
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.hms.modules.audit.service.AuditService audit;
     private final DoctorFeeRepository doctorFeeRepository;
+    private final com.hms.modules.opd.service.OpdVisitService opdVisitService;
     @org.springframework.beans.factory.annotation.Autowired
     private com.hms.modules.pricing.service.DoctorConsultationPricing consultationPricing;
     @org.springframework.beans.factory.annotation.Autowired
@@ -54,13 +57,15 @@ public class AppointmentService {
                              DoctorAvailabilityService availabilityService,
                              org.springframework.jdbc.core.JdbcTemplate jdbc,
                              com.hms.modules.audit.service.AuditService audit,
-                             DoctorFeeRepository doctorFeeRepository) {
+                             DoctorFeeRepository doctorFeeRepository,
+                             com.hms.modules.opd.service.OpdVisitService opdVisitService) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.numberingService = numberingService;
         this.jdbc = jdbc;
         this.audit = audit;
         this.doctorFeeRepository = doctorFeeRepository;
+        this.opdVisitService = opdVisitService;
     }
 
     /**
@@ -184,13 +189,15 @@ public class AppointmentService {
                 start == null ? builder.conjunction() : builder.greaterThanOrEqualTo(root.get("scheduledStartAt"), start),
                 end == null ? builder.conjunction() : builder.lessThan(root.get("scheduledStartAt"), end));
         Page<Appointment> results = repository.findAll(criteria, pageable);
-        return PageResponse.from(results, AppointmentMapper::toResponse);
+        Map<UUID, Map<String, Object>> displays = appointmentDisplays(results.getContent());
+        return PageResponse.from(results, appointment -> AppointmentMapper.withDisplay(appointment,
+                displays.getOrDefault(appointment.getId(), Map.of())));
     }
 
     @Transactional(readOnly = true)
     public AppointmentResponse get(UUID id) {
         authorizationService.requirePermission("APPOINTMENT_VIEW");
-        return AppointmentMapper.toResponse(require(id));
+        return response(require(id));
     }
 
     @Transactional
@@ -221,7 +228,7 @@ public class AppointmentService {
                 fee.doctorFeeId(), fee.fee(), fee.currencyCode(),fee.eligibility()==null?"NEW":fee.eligibility().feeType(),
                 fee.eligibility()==null?null:fee.eligibility().eligible()?fee.eligibility().originalConsultationId():null,saved.getId());
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_CREATED", "Appointment", saved.getId()).withPatient(saved.getPatientId()));
-        return AppointmentMapper.toResponse(saved);
+        return response(saved);
     }
 
     @Transactional
@@ -240,7 +247,7 @@ public class AppointmentService {
         entity.setScheduledEndAt(end);
         entity.setUpdatedAt(Instant.now());
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_UPDATED", "Appointment", id).withPatient(entity.getPatientId()));
-        return AppointmentMapper.toResponse(repository.save(entity));
+        return response(repository.save(entity));
     }
 
     @Transactional
@@ -258,7 +265,7 @@ public class AppointmentService {
         entity.setStatus(newStatus);
         entity.setUpdatedAt(Instant.now());
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_STATUS_CHANGED", "Appointment", id).withPatient(entity.getPatientId()).withSnapshot(current, newStatus));
-        return AppointmentMapper.toResponse(repository.save(entity));
+        return response(repository.save(entity));
     }
 
     @Transactional
@@ -268,7 +275,22 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentResponse checkIn(UUID id) {
-        return updateStatus(id, "CHECKED_IN");
+        authorizationService.requirePermission("APPOINTMENT_CHECK_IN");
+        Appointment entity = requireLocked(id);
+        if (!"CHECKED_IN".equals(entity.getStatus()) && !isValidTransition(entity.getStatus(), "CHECKED_IN")) {
+            throw new InvalidStateTransitionException("Invalid appointment state transition from " + entity.getStatus() + " to CHECKED_IN");
+        }
+        UUID doctorUserId = jdbc.queryForObject("select user_id from doctor_profiles where id=?", UUID.class, entity.getDoctorId());
+        opdVisitService.createCheckedInAppointmentVisit(new com.hms.modules.opd.dto.request.OpdVisitRequest(
+                entity.getOrganizationId(), entity.getBranchId(), entity.getPatientId(), doctorUserId,
+                entity.getDepartmentId(), entity.getId(), null, "REGISTERED", Instant.now()));
+        if (!"CHECKED_IN".equals(entity.getStatus())) {
+            entity.setStatus("CHECKED_IN");
+            entity.setUpdatedAt(Instant.now());
+            audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_CHECKED_IN", "Appointment", id).withPatient(entity.getPatientId()));
+            repository.save(entity);
+        }
+        return response(entity);
     }
 
     @Transactional
@@ -299,6 +321,34 @@ public class AppointmentService {
                 "NO_SHOW", Set.of()
         );
         return allowed.getOrDefault(from, Set.of()).contains(to) || from.equals(to);
+    }
+
+    private AppointmentResponse response(Appointment appointment) {
+        return AppointmentMapper.withDisplay(appointment,
+                appointmentDisplays(List.of(appointment)).getOrDefault(appointment.getId(), Map.of()));
+    }
+
+    /** Read-only joins keep receptionist lists human-readable without trusting client-side IDs. */
+    private Map<UUID, Map<String, Object>> appointmentDisplays(List<Appointment> appointments) {
+        if (appointments.isEmpty()) return Map.of();
+        UUID[] ids = appointments.stream().map(Appointment::getId).toArray(UUID[]::new);
+        return jdbc.query("select a.id, p.uhid patient_mrn, concat_ws(' ', p.first_name, p.middle_name, p.last_name) patient_name, "
+                        + "concat_ws(' ', u.first_name, u.last_name) doctor_name, d.name department_name, at.name appointment_type_name, "
+                        + "a.consultation_fee_snapshot booking_fee, ov.visit_number opd_token, ov.status queue_status "
+                        + "from appointments a join patients p on p.id=a.patient_id "
+                        + "join doctor_profiles dp on dp.id=a.doctor_id join users u on u.id=dp.user_id "
+                        + "join departments d on d.id=a.department_id join appointment_types at on at.id=a.appointment_type_id "
+                        + "left join opd_visits ov on ov.appointment_id=a.id where a.id = any (?::uuid[])",
+                statement -> statement.setArray(1, statement.getConnection().createArrayOf("uuid", ids)),
+                resultSet -> {
+                    Map<UUID, Map<String, Object>> result = new HashMap<>();
+                    while (resultSet.next()) {
+                        Map<String, Object> row = new HashMap<>();
+                        for (String column : List.of("patient_mrn", "patient_name", "doctor_name", "department_name", "appointment_type_name", "booking_fee", "opd_token", "queue_status")) row.put(column, resultSet.getObject(column));
+                        result.put(resultSet.getObject("id", UUID.class), row);
+                    }
+                    return result;
+                });
     }
 
     private Appointment require(UUID id) {

@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.hms.modules.laboratory.LabOrderServiceTest
 -------------------------------------------------------------------------------
-Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.796 s -- in com.hms.modules.laboratory.LabOrderServiceTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.225 s -- in com.hms.modules.laboratory.LabOrderServiceTest

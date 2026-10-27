@@ -46,3 +46,25 @@ Extensive staged/unstaged changes and deleted reports predate this task. No rese
 historical migration rewrite or doctor fee refactor is authorized. Verification
 must distinguish unit/build checks from authenticated application and PostgreSQL
 schema checks. No production readiness claim is warranted by existing reports.
+
+## Follow-up audit, 2026-10-26
+
+Other work changed this workspace during execution. The user agreed to pause
+overlapping edits. The initial findings above describe the initial snapshot,
+not the final implementation. V76 was corrected externally to use an expression
+index; this task did not rewrite it. Existing deployment checksums remain
+unverified. Additional external migrations reached V87 before this task added
+V88. V77 and V88 are this task's additive preview changes.
+
+The final tree also contains pre-existing/concurrent package catalog, discount,
+tax and owner pages. These were inspected and reused. Confirmed remaining gaps
+were direct package publication without persisted confirmation, inability to
+select unpriced packages, draft policy scope validation, placeholder analytics,
+and missing receptionist laboratory billing UI. These gaps are addressed as
+described in OWNER-LAB-PRICING-IMPLEMENTATION-REPORT.md.
+
+Standalone laboratory packages still have no package purchase/order-to-invoice
+association. Catalog membership alone cannot safely prove that an investigation
+has already been purchased in a package. Existing IPD package coverage is a
+separate workflow and was preserved. A laboratory package billing contract is
+required before implementing independent laboratory package charge suppression.

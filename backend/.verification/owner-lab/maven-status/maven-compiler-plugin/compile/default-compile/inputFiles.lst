@@ -375,6 +375,7 @@ D:\HMS-SaaS\backend\src\main\java\com\hms\modules\laboratory\dto\request\LabResu
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\laboratory\dto\request\LabResultValueRequest.java
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\laboratory\dto\request\LabSampleRejectRequest.java
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\laboratory\dto\request\LabSampleRequest.java
+D:\HMS-SaaS\backend\src\main\java\com\hms\modules\laboratory\dto\request\LabTestMasterBulkUpdateRequest.java
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\laboratory\dto\request\LabTestMasterRequest.java
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\laboratory\dto\request\LabTestMasterStatusUpdateRequest.java
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\laboratory\dto\request\SampleTypeRequest.java
@@ -753,6 +754,7 @@ D:\HMS-SaaS\backend\src\main\java\com\hms\modules\radiology\controller\Radiology
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\radiology\controller\RadiologyStudyController.java
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\radiology\dto\request\RadiologyModalityRequest.java
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\radiology\dto\request\RadiologyOrderRequest.java
+D:\HMS-SaaS\backend\src\main\java\com\hms\modules\radiology\dto\request\RadiologyProcedureBulkUpdateRequest.java
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\radiology\dto\request\RadiologyProcedureCategoryRequest.java
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\radiology\dto\request\RadiologyProcedureRequest.java
 D:\HMS-SaaS\backend\src\main\java\com\hms\modules\radiology\dto\request\RadiologyReportRequest.java

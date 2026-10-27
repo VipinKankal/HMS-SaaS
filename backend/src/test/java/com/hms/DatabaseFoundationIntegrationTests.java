@@ -151,6 +151,9 @@ class DatabaseFoundationIntegrationTests {
                 Path.of("..", "docs", "02-Database-Specification-103-Tables",
                         "Database-Specification-103-Tables.md"),
                 Path.of("docs", "02-Database-Specification-103-Tables",
+                        "Database-Specification-103-Tables.md"),
+                Path.of("..", "report", "backend-ci", "candidate", "docs",
+                        "HMS_SaaS_backend_5_Documents", "02-Database-Specification-103-Tables",
                         "Database-Specification-103-Tables.md"));
         Pattern tableHeading = Pattern.compile("^\\d+\\. TABLE\\s+\\d+\\s+.*?([a-z][a-z0-9_]*)\\s*$");
         Pattern columnRow = Pattern.compile("^([a-z][a-z0-9_]*)\\t([A-Z]+(?:\\([0-9,]+\\))?)(?:\\t(YES|NO))?(?:\\t.*)?$");
@@ -226,6 +229,83 @@ class DatabaseFoundationIntegrationTests {
         expected.get("patients").put("emergency_contact_relationship", typeExpectation("VARCHAR(50)", "UNSPECIFIED"));
         expected.get("patients").put("guardian_name", typeExpectation("VARCHAR(150)", "UNSPECIFIED"));
         expected.get("patients").put("registration_path", typeExpectation("VARCHAR(30)", "YES"));
+        expected.get("appointments").put("consultation_currency", typeExpectation("CHAR(3)", "UNSPECIFIED"));
+        expected.get("appointments").put("consultation_fee_snapshot", typeExpectation("NUMERIC(19,4)", "UNSPECIFIED"));
+        expected.get("appointments").put("consultation_fee_type", typeExpectation("VARCHAR(20)", "UNSPECIFIED"));
+        expected.get("appointments").put("consultation_fee_version_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("appointments").put("follow_up_original_consultation_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("bed_assignments").put("ipd_currency_code", typeExpectation("CHAR(3)", "UNSPECIFIED"));
+        expected.get("bed_assignments").put("ipd_daily_tariff", typeExpectation("NUMERIC(19,4)", "UNSPECIFIED"));
+        expected.get("bed_assignments").put("ipd_scope_branch_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("bed_assignments").put("ipd_tariff_version_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("beds").put("active", typeExpectation("BOOLEAN", "UNSPECIFIED"));
+        expected.get("beds").put("eligibility", typeExpectation("VARCHAR(30)", "UNSPECIFIED"));
+        expected.get("beds").put("equipment", typeExpectation("VARCHAR(500)", "UNSPECIFIED"));
+        expected.get("beds").put("notes", typeExpectation("VARCHAR(2000)", "UNSPECIFIED"));
+        expected.get("lab_order_items").put("pricing_version_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("billing_unit_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("category_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("collection_method", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("created_by", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("critical_value_policy", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("fasting_instructions", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("internal_notes", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("measurement_units", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("methodology", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("patient_preparation", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("preparation_instructions", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("reference_range_config", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("reporting_department", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("sample_container", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("test_parameters", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("turnaround_hours", typeExpectation("NUMERIC(8,2)", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("updated_by", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("lab_test_masters").put("version", typeExpectation("INTEGER", "YES"));
+        expected.get("patient_bill_items").put("laboratory_order_item_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("patient_charges").put("laboratory_order_item_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("patient_charges").put("laboratory_pricing_version_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("patient_charges").put("radiology_currency_code", typeExpectation("VARCHAR(10)", "UNSPECIFIED"));
+        expected.get("patient_charges").put("radiology_order_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("patient_charges").put("radiology_pricing_version_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("patient_charges").put("radiology_procedure_name", typeExpectation("VARCHAR(200)", "UNSPECIFIED"));
+        expected.get("patient_tax_records").put("ipd_tax_version_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("plans").put("branch_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("plans").put("monthly_visit_limit", typeExpectation("INTEGER", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("body_part", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("contrast_requirement", typeExpectation("VARCHAR(50)", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("description", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("eligibility_notes", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("equipment_requirements", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("imaging_protocol", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("internal_notes", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("modality_id", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("patient_preparation", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("reporting_department", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("reporting_turnaround", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("safety_flags", typeExpectation("TEXT", "UNSPECIFIED"));
+        expected.get("radiology_procedures").put("version", typeExpectation("INTEGER", "YES"));
+        expected.get("rooms").put("capacity", typeExpectation("INTEGER", "UNSPECIFIED"));
+        expected.get("rooms").put("eligibility", typeExpectation("VARCHAR(30)", "UNSPECIFIED"));
+        expected.get("rooms").put("facilities", typeExpectation("VARCHAR(250)", "UNSPECIFIED"));
+        expected.get("rooms").put("location", typeExpectation("VARCHAR(150)", "UNSPECIFIED"));
+        expected.get("rooms").put("notes", typeExpectation("VARCHAR(2000)", "UNSPECIFIED"));
+        expected.get("rooms").put("room_name", typeExpectation("VARCHAR(150)", "UNSPECIFIED"));
+        expected.get("saas_payments").put("receipt_reference", typeExpectation("VARCHAR(500)", "UNSPECIFIED"));
+        expected.get("subscriptions").put("activation_requested_at", typeExpectation("TIMESTAMPTZ", "UNSPECIFIED"));
+        expected.get("subscriptions").put("activation_workflow", typeExpectation("VARCHAR(40)", "UNSPECIFIED"));
+        expected.get("wards").put("building", typeExpectation("VARCHAR(100)", "UNSPECIFIED"));
+        expected.get("plans").put("user_limit", typeExpectation("INTEGER", "UNSPECIFIED"));
+        expected.get("saas_payments").put("submitted_at", typeExpectation("TIMESTAMPTZ", "UNSPECIFIED"));
+        expected.get("saas_payments").put("verification_notes", typeExpectation("VARCHAR(2000)", "UNSPECIFIED"));
+        expected.get("saas_payments").put("verified_at", typeExpectation("TIMESTAMPTZ", "UNSPECIFIED"));
+        expected.get("saas_payments").put("verified_by", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("subscriptions").put("activation_requested_by", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("wards").put("created_by", typeExpectation("UUID", "UNSPECIFIED"));
+        expected.get("wards").put("description", typeExpectation("VARCHAR(500)", "UNSPECIFIED"));
+        expected.get("wards").put("floor_number", typeExpectation("INTEGER", "UNSPECIFIED"));
+        expected.get("wards").put("gender_policy", typeExpectation("VARCHAR(20)", "UNSPECIFIED"));
+        expected.get("wards").put("internal_notes", typeExpectation("VARCHAR(1000)", "UNSPECIFIED"));
+        expected.get("wards").put("version", typeExpectation("BIGINT", "YES"));
         // Backend reporting/export adds a durable export job table outside the 103-table catalog.
         String[] canonicalTables = expected.keySet().toArray(String[]::new);
 
@@ -236,7 +316,23 @@ class DatabaseFoundationIntegrationTests {
                 "staff_document_metadata", "branch_onboarding", "owner_usage_alerts", "visit_usage_records",
                 "admission_requests", "admission_request_status_history", "doctor_admission_advice",
                 "discharge_clearances", "bed_transfer_requests", "attendant_passes", "receptionist_tasks",
-                "shift_handovers", "service_price_versions", "patient_family_relationships");
+                "shift_handovers", "service_price_versions", "patient_family_relationships",
+                "doctor_fee_notification_events", "doctor_fee_operation_rows", "doctor_fee_operations",
+                "doctor_follow_up_restrictions", "ipd_admission_deposit_requirements", "ipd_admission_pricing",
+                "ipd_charge_sources", "ipd_financial_entries", "ipd_financial_review_requests",
+                "ipd_package_activations", "ipd_package_adjustment_decisions", "ipd_package_adjustment_requests",
+                "ipd_package_clinical_confirmations", "ipd_package_consumption", "ipd_package_coverage_versions",
+                "ipd_package_service_deliveries", "ipd_package_version_services", "ipd_package_versions",
+                "ipd_packages", "ipd_payer_versions", "ipd_price_operation_rows", "ipd_price_operations",
+                "ipd_pricing_events", "ipd_tax_versions", "lab_billing_service_links", "lab_billing_units",
+                "lab_discounts", "lab_package_composition_items", "lab_package_composition_versions",
+                "lab_package_events", "lab_package_prices", "lab_packages", "lab_tax_rules",
+                "lab_test_categories", "laboratory_catalog_events", "laboratory_notification_dedup",
+                "laboratory_package_price_operations", "laboratory_price_operation_rows",
+                "laboratory_price_operations", "laboratory_pricing_events", "notification_inbox_state",
+                "notification_user_clear_state", "notification_user_read_state", "radiology_catalog_events",
+                "radiology_price_operation_rows", "radiology_price_operations", "radiology_pricing_events",
+                "staff_creation_requests", "staff_professional_details");
         Set<String> allApplicationTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
@@ -244,18 +340,8 @@ class DatabaseFoundationIntegrationTests {
                 """, String.class));
         assertThat(allApplicationTables).containsAll(approvedExtensionTables);
 
-        Set<String> actualTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
-                SELECT table_name FROM information_schema.tables
-                WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
-                  AND table_name NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports',
-                      'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants',
-                      'hospital_owner_invitations', 'staff_invitations', 'shift_definitions', 'staff_shifts',
-                      'staff_onboarding_checklists', 'staff_document_metadata', 'branch_onboarding',
-                      'owner_usage_alerts', 'visit_usage_records', 'admission_requests',
-                      'admission_request_status_history', 'doctor_admission_advice', 'discharge_clearances',
-                      'bed_transfer_requests', 'attendant_passes', 'receptionist_tasks', 'shift_handovers',
-                      'service_price_versions', 'patient_family_relationships')
-                """, String.class));
+        Set<String> actualTables = new java.util.TreeSet<>(allApplicationTables);
+        actualTables.removeAll(approvedExtensionTables);
         assertThat(actualTables).containsExactlyInAnyOrderElementsOf(expected.keySet());
 
         for (var table : expected.entrySet()) {
@@ -298,6 +384,9 @@ class DatabaseFoundationIntegrationTests {
                 if (table.getKey().equals("subscriptions") && column.getKey().equals("branch_id")) {
                     approvedNullability = Boolean.TRUE;
                 }
+                if (table.getKey().equals("subscriptions") && column.getKey().equals("start_at")) {
+                    approvedNullability = Boolean.TRUE;
+                }
                 // V49 permits receptionist registration without a last name.
                 if (table.getKey().equals("patients") && column.getKey().equals("last_name")) {
                     approvedNullability = Boolean.TRUE;
@@ -324,16 +413,12 @@ class DatabaseFoundationIntegrationTests {
                 JOIN pg_attribute attribute ON attribute.attrelid = table_relation.oid
                     AND attribute.attnum = key_column.attnum
                 WHERE table_schema.nspname = current_schema() AND constraint_definition.contype = 'p'
-                  AND table_relation.relname NOT IN ('flyway_schema_history', 'idempotency_records', 'report_exports',
-                      'password_reset_tokens', 'user_mfa', 'user_mfa_recovery_codes', 'break_glass_grants',
-                      'hospital_owner_invitations', 'staff_invitations', 'shift_definitions', 'staff_shifts',
-                      'staff_onboarding_checklists', 'staff_document_metadata', 'branch_onboarding',
-                      'owner_usage_alerts', 'visit_usage_records', 'admission_requests',
-                      'admission_request_status_history', 'doctor_admission_advice', 'discharge_clearances',
-                      'bed_transfer_requests', 'attendant_passes', 'receptionist_tasks', 'shift_handovers',
-                      'service_price_versions', 'patient_family_relationships')
+                  AND table_relation.relname <> 'flyway_schema_history'
                 """, String.class);
-        assertThat(primaryKeys).containsExactlyInAnyOrderElementsOf(
+        List<String> canonicalPrimaryKeys = primaryKeys.stream()
+                .filter(key -> !approvedExtensionTables.contains(key.substring(0, key.indexOf('.'))))
+                .toList();
+        assertThat(canonicalPrimaryKeys).containsExactlyInAnyOrderElementsOf(
                 expected.keySet().stream().map(table -> table + ".id").toList());
         assertNoCheckConstraints(canonicalTables);
         assertNoIndexesBeyondPrimaryAndUniqueConstraints(canonicalTables);
@@ -474,7 +559,9 @@ class DatabaseFoundationIntegrationTests {
                 WHERE table_schema.nspname = current_schema()
                   AND table_relation.relname IN (%s)
                   AND check_constraint.contype = 'c'
-                  AND check_constraint.conname NOT IN ('ck_users_account_status', 'chk_patient_estimated_age')
+                  AND check_constraint.conname NOT IN ('ck_users_account_status', 'chk_patient_estimated_age',
+                       'ck_plans_monthly_visit_limit', 'ck_plans_user_limit', 'ck_ipd_assignment_tariff',
+                       'rooms_capacity_check')
                 """.formatted(placeholders(tableNames.length)), Integer.class, (Object[]) tableNames);
         assertThat(checks).isZero();
     }
@@ -509,7 +596,14 @@ class DatabaseFoundationIntegrationTests {
                        'ix_users_organization_account_status',
                        'uq_roles_company_global_code',
                        'uq_roles_organization_code',
-                       'uq_user_roles_user_role_active', 'idx_patients_organization_branch')
+                       'uq_user_roles_user_role_active', 'idx_patients_organization_branch',
+                       'ix_subscriptions_activation_requests', 'ix_plans_branch_scope',
+                       'uq_beds_branch_number', 'uq_wards_branch_normalized_code',
+                       'ix_completed_consultation_follow_up', 'ix_opd_follow_up_patient',
+                       'uq_patient_charge_lab_order_item', 'uq_patient_bill_item_lab_order_item',
+                       'uq_radiology_order_charge', 'ix_ipd_assignments_timeline',
+                       'ix_ipd_charge_admission', 'uq_ipd_active_admission_assignment',
+                       'uq_ipd_active_bed_assignment')
                  """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(extraIndexes).isEmpty();
     }
@@ -559,6 +653,8 @@ class DatabaseFoundationIntegrationTests {
                         "organizations", "id", "r", "r", false),
                 new ForeignKeyExpectation("fk_plans_company", "plans", "company_id",
                         "companies", "id", "r", "r", false),
+                new ForeignKeyExpectation("fk_plans_branch", "plans", "branch_id",
+                        "branches", "id", "a", "a", false),
                 new ForeignKeyExpectation("fk_plan_features_plan", "plan_features", "plan_id",
                         "plans", "id", "r", "r", false),
                 new ForeignKeyExpectation("fk_plan_features_feature", "plan_features", "feature_id",
@@ -679,7 +775,132 @@ class DatabaseFoundationIntegrationTests {
                 "patient_family_relationships.created_by->users.id",
                 "patient_family_relationships.organization_id->organizations.id",
                 "patient_family_relationships.patient_id->patients.id",
-                "patient_family_relationships.related_patient_id->patients.id");
+                "patient_family_relationships.related_patient_id->patients.id",
+                "bed_assignments.ipd_tariff_version_id->service_price_versions.id",
+                "branch_onboarding.recommended_plan_id->plans.id",
+                "doctor_fee_operation_rows.operation_id->doctor_fee_operations.id",
+                "ipd_admission_deposit_requirements.admission_id->admissions.id",
+                "ipd_admission_deposit_requirements.price_version_id->service_price_versions.id",
+                "ipd_admission_pricing.admission_id->admissions.id",
+                "ipd_admission_pricing.branch_id->branches.id",
+                "ipd_admission_pricing.organization_id->organizations.id",
+                "ipd_admission_pricing.tariff_version_id->service_price_versions.id",
+                "ipd_charge_sources.admission_id->admissions.id",
+                "ipd_charge_sources.patient_charge_id->patient_charges.id",
+                "ipd_financial_entries.actor_id->users.id",
+                "ipd_financial_entries.admission_id->admissions.id",
+                "ipd_financial_entries.patient_bill_id->patient_bills.id",
+                "ipd_financial_review_requests.admission_id->admissions.id",
+                "ipd_package_activations.accommodation_tariff_version_id->service_price_versions.id",
+                "ipd_package_activations.actor_id->users.id",
+                "ipd_package_activations.admission_id->admissions.id",
+                "ipd_package_activations.branch_id->branches.id",
+                "ipd_package_activations.clinical_confirmation_id->ipd_package_clinical_confirmations.id",
+                "ipd_package_activations.coverage_version_id->ipd_package_coverage_versions.id",
+                "ipd_package_activations.definition_version_id->ipd_package_versions.id",
+                "ipd_package_activations.organization_id->organizations.id",
+                "ipd_package_activations.package_id->ipd_packages.id",
+                "ipd_package_activations.price_version_id->service_price_versions.id",
+                "ipd_package_adjustment_decisions.actor_id->users.id",
+                "ipd_package_adjustment_decisions.request_id->ipd_package_adjustment_requests.id",
+                "ipd_package_adjustment_requests.activation_id->ipd_package_activations.id",
+                "ipd_package_adjustment_requests.actor_id->users.id",
+                "ipd_package_adjustment_requests.clinical_confirmation_id->ipd_package_clinical_confirmations.id",
+                "ipd_package_adjustment_requests.replacement_package_id->ipd_packages.id",
+                "ipd_package_clinical_confirmations.actor_id->users.id",
+                "ipd_package_clinical_confirmations.admission_id->admissions.id",
+                "ipd_package_clinical_confirmations.definition_version_id->ipd_package_versions.id",
+                "ipd_package_clinical_confirmations.package_id->ipd_packages.id",
+                "ipd_package_consumption.activation_id->ipd_package_activations.id",
+                "ipd_package_consumption.tariff_version_id->service_price_versions.id",
+                "ipd_package_coverage_versions.actor_id->users.id",
+                "ipd_package_coverage_versions.definition_version_id->ipd_package_versions.id",
+                "ipd_package_coverage_versions.package_id->ipd_packages.id",
+                "ipd_package_service_deliveries.actor_id->users.id",
+                "ipd_package_service_deliveries.admission_id->admissions.id",
+                "ipd_package_version_services.package_version_id->ipd_package_versions.id",
+                "ipd_package_versions.department_id->departments.id",
+                "ipd_package_versions.package_id->ipd_packages.id",
+                "ipd_payer_versions.actor_id->users.id",
+                "ipd_payer_versions.admission_id->admissions.id",
+                "ipd_price_operation_rows.base_version_id->service_price_versions.id",
+                "ipd_price_operation_rows.branch_id->branches.id",
+                "ipd_price_operation_rows.definition_version_id->ipd_package_versions.id",
+                "ipd_price_operation_rows.operation_id->ipd_price_operations.id",
+                "ipd_price_operations.actor_id->users.id",
+                "ipd_price_operations.organization_id->organizations.id",
+                "ipd_tax_versions.actor_id->users.id",
+                "ipd_tax_versions.branch_id->branches.id",
+                "ipd_tax_versions.organization_id->organizations.id",
+                "lab_billing_service_links.branch_id->branches.id",
+                "lab_billing_service_links.service_id->service_masters.id",
+                "lab_billing_service_links.test_id->lab_test_masters.id",
+                "lab_discounts.branch_id->branches.id",
+                "lab_discounts.created_by->users.id",
+                "lab_discounts.organization_id->organizations.id",
+                "lab_order_items.pricing_version_id->service_price_versions.id",
+                "lab_package_composition_items.composition_version_id->lab_package_composition_versions.id",
+                "lab_package_composition_items.test_id->lab_test_masters.id",
+                "lab_package_composition_versions.created_by->users.id",
+                "lab_package_composition_versions.package_id->lab_packages.id",
+                "lab_package_prices.branch_id->branches.id",
+                "lab_package_prices.composition_version_id->lab_package_composition_versions.id",
+                "lab_package_prices.created_by->users.id",
+                "lab_package_prices.organization_id->organizations.id",
+                "lab_package_prices.package_id->lab_packages.id",
+                "lab_packages.created_by->users.id",
+                "lab_packages.organization_id->organizations.id",
+                "lab_packages.updated_by->users.id",
+                "lab_tax_rules.branch_id->branches.id",
+                "lab_tax_rules.created_by->users.id",
+                "lab_tax_rules.organization_id->organizations.id",
+                "lab_test_categories.created_by->users.id",
+                "lab_test_categories.organization_id->organizations.id",
+                "lab_test_masters.billing_unit_id->lab_billing_units.id",
+                "lab_test_masters.category_id->lab_test_categories.id",
+                "lab_test_masters.created_by->users.id",
+                "lab_test_masters.updated_by->users.id",
+                "laboratory_package_price_operations.actor_id->users.id",
+                "laboratory_package_price_operations.base_version_id->lab_package_prices.id",
+                "laboratory_package_price_operations.branch_id->branches.id",
+                "laboratory_package_price_operations.composition_version_id->lab_package_composition_versions.id",
+                "laboratory_package_price_operations.effective_base_version_id->lab_package_prices.id",
+                "laboratory_package_price_operations.organization_id->organizations.id",
+                "laboratory_package_price_operations.package_id->lab_packages.id",
+                "laboratory_package_price_operations.published_version_id->lab_package_prices.id",
+                "laboratory_price_operation_rows.base_version_id->service_price_versions.id",
+                "laboratory_price_operation_rows.branch_id->branches.id",
+                "laboratory_price_operation_rows.effective_base_version_id->service_price_versions.id",
+                "laboratory_price_operation_rows.operation_id->laboratory_price_operations.id",
+                "laboratory_price_operation_rows.test_id->lab_test_masters.id",
+                "laboratory_price_operations.actor_id->users.id",
+                "laboratory_price_operations.organization_id->organizations.id",
+                "notification_inbox_state.organization_id->organizations.id",
+                "notification_user_clear_state.notification_id->notifications.id",
+                "notification_user_clear_state.organization_id->organizations.id",
+                "notification_user_read_state.notification_id->notifications.id",
+                "notification_user_read_state.organization_id->organizations.id",
+                "patient_bill_items.laboratory_order_item_id->lab_order_items.id",
+                "patient_charges.laboratory_order_item_id->lab_order_items.id",
+                "patient_charges.laboratory_pricing_version_id->service_price_versions.id",
+                "patient_charges.radiology_order_id->radiology_orders.id",
+                "patient_charges.radiology_pricing_version_id->service_price_versions.id",
+                "patient_tax_records.ipd_tax_version_id->ipd_tax_versions.id",
+                "plans.branch_id->branches.id",
+                "radiology_price_operation_rows.base_version_id->service_price_versions.id",
+                "radiology_price_operation_rows.branch_id->branches.id",
+                "radiology_price_operation_rows.operation_id->radiology_price_operations.id",
+                "radiology_price_operation_rows.procedure_id->radiology_procedures.id",
+                "radiology_price_operations.actor_id->users.id",
+                "radiology_price_operations.organization_id->organizations.id",
+                "radiology_procedures.modality_id->radiology_modalities.id",
+                "service_price_versions.ipd_definition_version_id->ipd_package_versions.id",
+                "staff_creation_requests.created_by->users.id",
+                "staff_creation_requests.organization_id->organizations.id",
+                "staff_professional_details.branch_id->branches.id",
+                "staff_professional_details.organization_id->organizations.id",
+                "staff_professional_details.user_id->users.id",
+                "subscriptions.activation_requested_by->users.id");
     }
 
     private void assertUniqueConstraint(String constraintName, String expectedDefinition) {

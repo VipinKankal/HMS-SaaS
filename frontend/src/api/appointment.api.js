@@ -42,4 +42,9 @@ export const appointmentService = {
     const response = await apiClient.post(`/appointments/${id}/cancel`);
     return unwrapApiResponse(response);
   },
+
+  async noShow(id) {
+    const response = await apiClient.post(`/appointments/${id}/no-show`);
+    return unwrapApiResponse(response);
+  },
 };

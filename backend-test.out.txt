@@ -1,0 +1,984 @@
+[INFO] Scanning for projects...
+[INFO] Loaded 24236 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] --------------------------< com.hms:hms-saas >--------------------------
+[INFO] Building HMS SaaS 0.1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Loaded 24236 auto-discovered prefixes for remote repository maven-central (prefixes-maven-central.txt)
+[WARNING] Could not transfer metadata /.meta/prefixes.txt from/to flyway-community-db-support (https://maven.pkg.github.com/flyway/flyway-community-db-support): HTTP Status: 401
+[WARNING] Could not transfer metadata /.meta/prefixes.txt from/to MavenFeed (https://red-gate.pkgs.visualstudio.com/MavenFeed/_packaging/MavenFeed/maven/v1/): HTTP Status: 401
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ hms-saas ---
+[INFO] Copying 5 resources from src\main\resources to target\classes
+[INFO] Copying 90 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ hms-saas ---
+[INFO] Loaded 74 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ hms-saas ---
+[INFO] skip non existing resourceDirectory D:\HMS-SaaS\backend\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ hms-saas ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ hms-saas ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.hms.common.pagination.PropertyPathsTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.531 s -- in com.hms.common.pagination.PropertyPathsTest
+[INFO] Running com.hms.common.ratelimit.InMemoryRateLimiterTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.034 s -- in com.hms.common.ratelimit.InMemoryRateLimiterTest
+[INFO] Running com.hms.common.ratelimit.RateLimitInterceptorTest
+19:06:22.119 [main] INFO org.hibernate.validator.internal.util.Version -- HV000001: Hibernate Validator 9.1.3.Final
+19:06:22.643 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+19:06:22.644 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+19:06:22.649 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 3 ms
+19:06:22.811 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+19:06:22.811 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+19:06:22.812 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 1 ms
+19:06:22.932 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+19:06:22.932 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+19:06:22.932 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+19:06:23.046 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+19:06:23.047 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+19:06:23.047 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+19:06:23.131 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+19:06:23.132 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+19:06:23.132 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+19:06:23.179 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+19:06:23.179 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+19:06:23.179 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.286 s -- in com.hms.common.ratelimit.RateLimitInterceptorTest
+[INFO] Running com.hms.common.redis.HmsRedisClientTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.098 s -- in com.hms.common.redis.HmsRedisClientTest
+[INFO] Running com.hms.common.redis.RedisDiagnosticTest
+FIRST PING OK
+SECOND PING OK
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.hms.common.redis.RedisDiagnosticTest
+[INFO] Running com.hms.common.redis.RedisRateLimiterTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in com.hms.common.redis.RedisRateLimiterTest
+[INFO] Running com.hms.config.PasswordEncoderConfigurationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.213 s -- in com.hms.config.PasswordEncoderConfigurationTest
+19:06:24.584 [main] INFO org.testcontainers.DockerClientFactory -- Testcontainers version: 2.0.5
+19:06:24.962 [main] INFO org.testcontainers.dockerclient.DockerClientProviderStrategy -- Loaded org.testcontainers.dockerclient.NpipeSocketClientProviderStrategy from ~/.testcontainers.properties, will try it first
+19:06:25.695 [main] INFO org.testcontainers.dockerclient.DockerClientProviderStrategy -- Found Docker environment with local Npipe socket (npipe:////./pipe/docker_engine)
+19:06:25.697 [main] INFO org.testcontainers.DockerClientFactory -- Docker host IP address is localhost
+19:06:25.733 [main] INFO org.testcontainers.DockerClientFactory -- Connected to docker: 
+  Server Version: 29.9.2
+  API Version: 1.56
+  Operating System: Docker Desktop
+  Total Memory: 3575 MB
+  Labels: 
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli
+19:06:25.783 [main] INFO org.testcontainers.images.PullPolicy -- Image pull policy will be performed by: DefaultPullPolicy()
+19:06:25.787 [main] INFO org.testcontainers.utility.ImageNameSubstitutor -- Image name substitution will be performed by: DefaultImageNameSubstitutor (composite of 'ConfigurationFileImageNameSubstitutor' and 'PrefixingImageNameSubstitutor')
+19:06:26.012 [main] INFO tc.testcontainers/ryuk:0.14.0 -- Creating container for image: testcontainers/ryuk:0.14.0
+19:06:26.477 [main] INFO tc.testcontainers/ryuk:0.14.0 -- Container testcontainers/ryuk:0.14.0 is starting: f4d3b1d1cbbdebdd6a419b03366f6716ff0a78db53d99a0e9e4e96cde3bf41e7
+19:06:27.542 [main] INFO tc.testcontainers/ryuk:0.14.0 -- Container testcontainers/ryuk:0.14.0 started in PT1.5294465S
+19:06:27.553 [main] INFO org.testcontainers.utility.RyukResourceReaper -- Ryuk started - will monitor and terminate Testcontainers containers on JVM exit
+19:06:27.553 [main] INFO org.testcontainers.DockerClientFactory -- Checking the system...
+19:06:27.554 [main] INFO org.testcontainers.DockerClientFactory -- ?? Docker server version should be at least 1.6.0
+[INFO] Running com.hms.DatabaseFoundationIntegrationTests
+19:06:27.617 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.hms.DatabaseFoundationIntegrationTests]: DatabaseFoundationIntegrationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+19:06:27.925 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.hms.HmsSaasApplication for test class com.hms.DatabaseFoundationIntegrationTests
+19:06:28.030 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.hms.DatabaseFoundationIntegrationTests]: DatabaseFoundationIntegrationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+19:06:28.036 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.hms.HmsSaasApplication for test class com.hms.DatabaseFoundationIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:06:28.732+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] tc.postgres:14-alpine - Creating container for image: postgres:14-alpine
+2026-10-26T19:06:28.921+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] tc.postgres:14-alpine - Container postgres:14-alpine is starting: ba5f9fde6ca09f8fa04ad61628df5ac1e0b736fe9d8648a311f821587d66b4a1
+2026-10-26T19:06:33.367+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] tc.postgres:14-alpine - Container postgres:14-alpine started in PT4.634793S
+2026-10-26T19:06:33.368+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] tc.postgres:14-alpine - Container is started (JDBC URL: jdbc:postgresql://localhost:62724/hms_test?loggerLevel=OFF)
+2026-10-26T19:06:33.383+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] c.h.DatabaseFoundationIntegrationTests - Starting DatabaseFoundationIntegrationTests using Java 21.0.12.1 with PID 23180 (started by vipin in D:\HMS-SaaS\backend)
+2026-10-26T19:06:33.384+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] c.h.DatabaseFoundationIntegrationTests - No active profile set, falling back to 1 default profile: "dev"
+2026-10-26T19:06:36.567+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-10-26T19:06:37.345+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 758 ms. Found 135 JPA repository interfaces.
+2026-10-26T19:06:39.556+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] org.flywaydb.core.FlywayExecutor - Database: jdbc:postgresql://localhost:62724/hms_test?loggerLevel=OFF (PostgreSQL 14.24)
+2026-10-26T19:06:39.797+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.c.i.s.JdbcTableSchemaHistory - Schema history table "public"."flyway_schema_history" does not exist yet
+2026-10-26T19:06:39.806+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbValidate - Successfully validated 89 migrations (execution time 00:00.145s)
+2026-10-26T19:06:39.846+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.c.i.s.JdbcTableSchemaHistory - Creating Schema History table "public"."flyway_schema_history" ...
+2026-10-26T19:06:39.990+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Current version of schema "public": << Empty Schema >>
+2026-10-26T19:06:40.007+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "1 - database foundation"
+2026-10-26T19:06:40.017+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.c.i.s.DefaultSqlScriptExecutor - +----------+
+| ?column? |
++----------+
+| 1        |
++----------+
+
+2026-10-26T19:06:40.071+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "2 - batch 1 company organization branch"
+2026-10-26T19:06:40.211+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "3 - batch 2 plan feature catalog"
+2026-10-26T19:06:40.323+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "4 - batch 3 tables 7 20"
+2026-10-26T19:06:40.622+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "5 - batch 4 tables 21 44"
+2026-10-26T19:06:40.980+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "6 - batch 5 tables 45 70"
+2026-10-26T19:06:41.313+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "7 - batch 6 tables 71 103"
+2026-10-26T19:06:41.737+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "8 - apply approved schema corrections"
+2026-10-26T19:06:41.777+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "9 - clinical note amendment history"
+2026-10-26T19:06:41.824+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "10 - credential and refresh security"
+2026-10-26T19:06:41.882+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "11 - append only audit"
+2026-10-26T19:06:41.940+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "12 - numbering namespace uniqueness"
+2026-10-26T19:06:42.005+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "13 - payment callback uniqueness"
+2026-10-26T19:06:42.061+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "14 - durable idempotency"
+2026-10-26T19:06:42.111+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "15 - notification delivery"
+2026-10-26T19:06:42.173+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "16 - pacs uid uniqueness"
+2026-10-26T19:06:42.237+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "17 - report exports"
+2026-10-26T19:06:42.297+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "18 - password reset tokens"
+2026-10-26T19:06:42.359+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "19 - refresh token session metadata"
+2026-10-26T19:06:42.398+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "20 - user mfa"
+2026-10-26T19:06:42.458+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "21 - break glass grants"
+2026-10-26T19:06:42.516+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "22 - notification read state"
+2026-10-26T19:06:42.556+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "23 - mfa replay protection and recovery codes"
+2026-10-26T19:06:42.615+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "24 - align entity schema drift"
+2026-10-26T19:06:42.661+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "25 - subscription lookup indexes"
+2026-10-26T19:06:42.718+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "26 - seed permission catalog"
+2026-10-26T19:06:42.774+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "27 - platform super admin bootstrap support"
+2026-10-26T19:06:42.819+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "28 - subscription organization scope"
+2026-10-26T19:06:42.874+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "29 - hospital owner invitations"
+2026-10-26T19:06:42.934+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "30 - flow2 invitation acceptance and staff scoping"
+2026-10-26T19:06:42.988+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "31 - align hospital owner audit permission"
+2026-10-26T19:06:43.029+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "32 - seed enforced permissions"
+2026-10-26T19:06:43.067+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "33 - rbac and subscription uniqueness"
+2026-10-26T19:06:43.120+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "34 - organization subscription scope uniqueness"
+2026-10-26T19:06:43.164+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "35 - hospital admin staff management"
+2026-10-26T19:06:43.415+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "36 - flow03 branch onboarding visit metering alerts"
+2026-10-26T19:06:43.641+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "37 - receptionist module schema"
+2026-10-26T19:06:43.956+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "38 - ipd clearance and bed cleaning permissions"
+2026-10-26T19:06:43.994+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "39 - admission request advice and finalization"
+2026-10-26T19:06:44.044+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "40 - seed receptionist permissions"
+2026-10-26T19:06:44.081+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "41 - organization slug and invitation delivery"
+2026-10-26T19:06:44.139+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "42 - owner service price versions"
+2026-10-26T19:06:44.220+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "43 - branch request approval workflow"
+2026-10-26T19:06:44.266+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "44 - branch setup request details"
+2026-10-26T19:06:44.312+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "45 - branch setup visit workflow"
+2026-10-26T19:06:44.352+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "46 - staff invitation doctor level"
+2026-10-26T19:06:44.395+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "47 - backfill doctor profiles for staff"
+2026-10-26T19:06:44.433+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "48 - patient family relationships"
+2026-10-26T19:06:44.505+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "49 - patient registration profile fields"
+2026-10-26T19:06:44.568+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "50 - hospital owner invitation resend count"
+2026-10-26T19:06:44.616+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "51 - subscription activation requests"
+2026-10-26T19:06:44.671+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "52 - branch onboarding verification and first login"
+2026-10-26T19:06:44.744+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "53 - branch onboarding plan recommendation confirmation"
+2026-10-26T19:06:44.780+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "54 - provisioned subscription admin login activation"
+2026-10-26T19:06:44.818+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "55 - branch usage estimates"
+2026-10-26T19:06:44.860+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "56 - plan usage limits"
+2026-10-26T19:06:44.898+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "57 - branch onboarding patient admissions"
+2026-10-26T19:06:44.935+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "58 - branch scoped custom plans"
+2026-10-26T19:06:44.980+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "59 - branch onboarding admin login activation"
+2026-10-26T19:06:45.017+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "60 - owner alert dismissals"
+2026-10-26T19:06:45.077+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "61 - remove owner alert dismissals"
+2026-10-26T19:06:45.115+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "62 - notification inbox clear state"
+2026-10-26T19:06:45.169+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "63 - notification recipient read state"
+2026-10-26T19:06:45.219+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "64 - backfill pending owner onboarding notifications"
+2026-10-26T19:06:45.262+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "65 - notification recipient clear state"
+2026-10-26T19:06:45.313+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "66 - staff professional details"
+2026-10-26T19:06:45.395+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "67 - room configuration"
+2026-10-26T19:06:45.445+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "68 - bed inventory configuration"
+2026-10-26T19:06:45.500+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "69 - ward management metadata"
+2026-10-26T19:06:45.548+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "70 - ipd package catalog"
+2026-10-26T19:06:45.660+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "71 - paired doctor consultation versions"
+2026-10-26T19:06:45.765+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "72 - follow up eligibility anchors"
+2026-10-26T19:06:45.828+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "73 - laboratory immutable pricing"
+2026-10-26T19:06:45.939+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "74 - ipd package optimistic locking"
+2026-10-26T19:06:45.976+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "75 - laboratory catalog packages and billing"
+2026-10-26T19:06:46.202+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "76 - laboratory package pricing discount tax"
+2026-10-26T19:06:46.333+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "77 - laboratory preview effective base"
+2026-10-26T19:06:46.368+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "79 - radiology immutable pricing"
+2026-10-26T19:06:46.489+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "80 - owner ipd pricing and snapshots"
+2026-10-26T19:06:46.685+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "81 - ipd financial ledger"
+2026-10-26T19:06:46.872+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "82 - ipd authorized package activation"
+2026-10-26T19:06:47.060+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "83 - ipd emergency financial review"
+2026-10-26T19:06:47.113+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "84 - ipd package delivery evidence"
+2026-10-26T19:06:47.182+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "85 - laboratory test catalog metadata"
+2026-10-26T19:06:47.244+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "86 - radiology service catalog metadata"
+2026-10-26T19:06:47.320+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "87 - catalog optimistic locking version"
+2026-10-26T19:06:47.360+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "88 - laboratory package price previews"
+2026-10-26T19:06:47.442+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "89 - ipd deposit requirement snapshot"
+2026-10-26T19:06:47.513+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Migrating schema "public" to version "90 - ipd tax service catalog scope"
+2026-10-26T19:06:47.593+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.f.core.internal.command.DbMigrate - Successfully applied 89 migrations to schema "public", now at version v90 (execution time 00:04.996s)
+2026-10-26T19:06:47.927+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] org.hibernate.orm.jpa - HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-10-26T19:06:48.093+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] org.hibernate.orm.core - HHH000001: Hibernate ORM core version 7.4.5.Final
+2026-10-26T19:06:49.019+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-10-26T19:06:49.087+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-1 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+2026-10-26T19:06:49.087+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-10-26T19:06:49.142+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@2300d2b4
+2026-10-26T19:06:49.145+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-10-26T19:06:49.333+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://localhost:62724/hms_test?loggerLevel=OFF]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 14.24
+	Default catalog/schema: hms_test/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-10-26T19:06:54.174+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] org.hibernate.orm.core - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-10-26T19:06:54.448+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-10-26T19:06:55.086+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.d.j.r.q.QueryEnhancerFactories - Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-10-26T19:07:13.931+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.t.m.w.SpringBootMockServletContext - Initializing Spring TestDispatcherServlet ''
+2026-10-26T19:07:13.938+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Initializing Servlet ''
+2026-10-26T19:07:13.960+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.a.e.web.EndpointLinksResolver - Exposing 1 endpoint beneath base path '/actuator'
+2026-10-26T19:07:13.978+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Completed initialization in 40 ms
+2026-10-26T19:07:14.276+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] c.h.DatabaseFoundationIntegrationTests - Started DatabaseFoundationIntegrationTests in 46.108 seconds (process running for 57.557)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (C:\Users\vipin\.m2\repository\net\bytebuddy\byte-buddy-agent\1.18.11\byte-buddy-agent-1.18.11.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+2026-10-26T19:07:16.163+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] org.flywaydb.core.FlywayExecutor - Database: jdbc:postgresql://localhost:62724/hms_test?loggerLevel=OFF (PostgreSQL 14.24)
+2026-10-26T19:07:17.161+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] c.h.DatabaseFoundationIntegrationTests - Disposable PostgreSQL code comparison: LC_COLLATE=en_US.utf8, 'Batch1-Code' = 'batch1-code' is false
+2026-10-26T19:07:17.327+05:30 INFO  [main] [requestId:14160cf2-16b7-4a8d-8f64-6091e66391f0 userId: organizationId: branchId:] c.h.s.tenant.TenantContextFilter - operation=GET /actuator/health durationMs=135 result=200
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 49.79 s -- in com.hms.DatabaseFoundationIntegrationTests
+[INFO] Running com.hms.flow.FlowJourneyIntegrationTests
+2026-10-26T19:07:17.357+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.c.s.AnnotationConfigContextLoaderUtils - Could not detect default configuration classes for test class [com.hms.flow.FlowJourneyIntegrationTests]: FlowJourneyIntegrationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-10-26T19:07:17.509+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.t.c.SpringBootTestContextBootstrapper - Found @SpringBootConfiguration com.hms.HmsSaasApplication for test class com.hms.flow.FlowJourneyIntegrationTests
+2026-10-26T19:07:17.511+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.c.s.AnnotationConfigContextLoaderUtils - Could not detect default configuration classes for test class [com.hms.flow.FlowJourneyIntegrationTests]: FlowJourneyIntegrationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-10-26T19:07:17.515+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.t.c.SpringBootTestContextBootstrapper - Found @SpringBootConfiguration com.hms.HmsSaasApplication for test class com.hms.flow.FlowJourneyIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:07:20.860+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-2 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.62 s -- in com.hms.flow.FlowJourneyIntegrationTests
+[INFO] Running com.hms.HmsSaasApplicationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:07:37.040+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] com.hms.HmsSaasApplicationTests - Starting HmsSaasApplicationTests using Java 21.0.12.1 with PID 23180 (started by vipin in D:\HMS-SaaS\backend)
+2026-10-26T19:07:37.040+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] com.hms.HmsSaasApplicationTests - The following 1 profile is active: "test"
+2026-10-26T19:08:03.833+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.t.m.w.SpringBootMockServletContext - Initializing Spring TestDispatcherServlet ''
+2026-10-26T19:08:03.833+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Initializing Servlet ''
+2026-10-26T19:08:03.857+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.a.e.web.EndpointLinksResolver - Exposing 1 endpoint beneath base path '/actuator'
+2026-10-26T19:08:03.877+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Completed initialization in 44 ms
+2026-10-26T19:08:04.149+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] com.hms.HmsSaasApplicationTests - Started HmsSaasApplicationTests in 27.152 seconds (process running for 107.43)
+2026-10-26T19:08:04.284+05:30 INFO  [main] [requestId:d8a677ce-b21a-4cd4-8575-43426f4c2f45 userId: organizationId: branchId:] c.h.s.tenant.TenantContextFilter - operation=GET unmapped durationMs=2 result=401
+2026-10-26T19:08:04.338+05:30 ERROR [main] [requestId:46236bf4-b2be-4121-bb60-f686cd506c7b userId:1a27e173-5fa8-498f-a1be-d59f17254592 organizationId:1383e625-a252-413b-8301-346e80d0615c branchId:d31a48a1-f445-4171-bb70-dd2b302635e5] c.h.c.e.GlobalExceptionHandler - Unhandled exception type java.lang.IllegalStateException
+2026-10-26T19:08:04.352+05:30 INFO  [main] [requestId:46236bf4-b2be-4121-bb60-f686cd506c7b userId:1a27e173-5fa8-498f-a1be-d59f17254592 organizationId:1383e625-a252-413b-8301-346e80d0615c branchId:d31a48a1-f445-4171-bb70-dd2b302635e5] c.h.s.tenant.TenantContextFilter - operation=GET /test/request-id/error durationMs=22 result=500
+2026-10-26T19:08:04.409+05:30 INFO  [main] [requestId:fe2dbf96-1f93-4fbf-b4ae-92c7d865f0b0 userId:e72efc3b-d149-4bad-a6c6-26c480d8d967 organizationId:901274c5-72c3-4930-beba-8eb1160c1354 branchId:1b7b7acb-37e7-4da5-ab6a-94837d3bc46c] c.h.s.tenant.TenantContextFilter - operation=GET /** durationMs=28 result=404
+2026-10-26T19:08:04.431+05:30 INFO  [main] [requestId:1dce8b91-325c-43a0-a64d-4d1d45e2528c userId: organizationId: branchId:] c.h.s.tenant.TenantContextFilter - operation=GET unmapped durationMs=2 result=401
+2026-10-26T19:08:04.465+05:30 INFO  [main] [requestId:aa831d8f-e287-4d1e-9cbc-bfcf3828969e userId:d788efc4-caf6-410d-9f86-67af6d7babc5 organizationId:756e3fc8-b045-4700-b15d-a0f0baf586fc branchId:b6df49d3-3109-4221-8f86-d4e71acaa539] c.h.s.tenant.TenantContextFilter - operation=GET /api/v1/__test/errors durationMs=6 result=409
+2026-10-26T19:08:04.478+05:30 INFO  [main] [requestId:877dab04-4787-4fd6-876d-65105e3d894d userId:c90796dc-cad8-4767-b9bf-12a0c1a5e95f organizationId:fa7576e6-95f6-4547-902d-12f065450106 branchId:7de922f4-8c04-4b7a-8276-02dc81268658] c.h.s.tenant.TenantContextFilter - operation=GET /api/v1/__test/errors durationMs=6 result=409
+2026-10-26T19:08:04.492+05:30 INFO  [main] [requestId:2dd701e4-53b9-400e-b924-60ca933e041c userId:f767447a-1a20-4240-9f77-10ddb30fef3c organizationId:0d712d54-6a4b-4550-9d72-d680f29b6327 branchId:8413dbd7-a4fd-497f-88ec-1235b5515066] c.h.s.tenant.TenantContextFilter - operation=GET /api/v1/__test/errors durationMs=5 result=400
+2026-10-26T19:08:04.527+05:30 INFO  [main] [requestId:71d3607e-3354-41a6-a580-d1b6486b1612 userId: organizationId: branchId:] c.h.s.tenant.TenantContextFilter - operation=GET /actuator/health durationMs=14 result=200
+2026-10-26T19:08:04.550+05:30 INFO  [main] [requestId:61e0ff2f-a460-47f2-a1aa-c1988162a30b userId: organizationId: branchId:] c.h.s.tenant.TenantContextFilter - operation=GET /actuator/health durationMs=5 result=200
+2026-10-26T19:08:04.573+05:30 INFO  [main] [requestId:67d558ad-ab46-4c8a-9fc0-8d0e9cce4b8d userId: organizationId: branchId:] c.h.s.tenant.TenantContextFilter - operation=GET /actuator/health durationMs=4 result=200
+2026-10-26T19:08:04.845+05:30 INFO  [main] [requestId:3b947202-f44e-4631-b95a-fec35146eb5f userId:10eaf43e-60ec-4f2f-917e-5d4525745b4a organizationId:13e93e74-0559-4a79-86cc-ff1119550178 branchId:e09b0a3e-244c-4a45-acf5-94b723fcd55d] c.h.s.tenant.TenantContextFilter - operation=GET /test/security/forbidden durationMs=29 result=403
+2026-10-26T19:08:04.871+05:30 INFO  [main] [requestId:967a95d9-ef53-4e1c-8133-08b10dfb41ed userId:e2742fea-c8c7-4a18-a45b-579d52edfd6c organizationId:38b64b37-2a4c-4acf-9d30-21c0d5b2707c branchId:713d09de-cf76-469d-8b6d-60031a1bcb56] c.h.s.tenant.TenantContextFilter - operation=GET /test/security/protected durationMs=3 result=200
+2026-10-26T19:08:05.003+05:30 INFO  [main] [requestId:30b069a0-9be0-4dbb-b55e-7896f32c0c91 userId:68dc9391-9646-4f12-aed1-93f7e0c1b5fa organizationId:49eb5563-8257-43ae-a3d9-83a66317636f branchId:b43a8250-7410-46d0-8186-8c6b15620a7c] c.h.s.tenant.TenantContextFilter - operation=POST /test/validation durationMs=90 result=400
+2026-10-26T19:08:05.035+05:30 INFO  [main] [requestId:97bfef29-c663-40fb-b6c7-9230e24f6d1d userId:97d13a3f-8e60-4920-a77a-32e934aaecf3 organizationId:a8046193-e6cb-4b54-9433-a1825f3259d5 branchId:9f0f4a81-1524-4671-a947-0eaa94c0b00e] c.h.s.tenant.TenantContextFilter - operation=POST /test/validation durationMs=5 result=400
+2026-10-26T19:08:05.061+05:30 INFO  [main] [requestId:ccce8f95-c0d2-49e9-9548-733ff05fcc77 userId:5dcbee64-a163-437f-9562-dc8bd108d63f organizationId:dd04d030-0a76-43ed-afa8-95bbbcd51563 branchId:c342f225-00ea-46f0-ad1a-d2e2a44e08f5] c.h.s.tenant.TenantContextFilter - operation=GET /test/state-transition durationMs=4 result=409
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 28.10 s -- in com.hms.HmsSaasApplicationTests
+[INFO] Running com.hms.jobs.ReportExportDispatchJobTest
+2026-10-26T19:08:05.355+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] c.h.j.task.ReportExportDispatchJob - Report export worker iteration failed
+java.lang.IllegalStateException: db unavailable
+	at com.hms.modules.report.service.ReportExportService.processPending(ReportExportService.java:164) ~[classes/:na]
+	at com.hms.jobs.task.ReportExportDispatchJob.drainDueExports(ReportExportDispatchJob.java:35) ~[classes/:na]
+	at com.hms.jobs.ReportExportDispatchJobTest.lambda$swallowsWorkerFailureSoSchedulingContinues$0(ReportExportDispatchJobTest.java:34) ~[test-classes/:na]
+	at org.assertj.core.api.ThrowableAssert.catchThrowable(ThrowableAssert.java:66) ~[assertj-core-3.27.7.jar:na]
+	at org.assertj.core.api.AssertionsForClassTypes.catchThrowable(AssertionsForClassTypes.java:908) ~[assertj-core-3.27.7.jar:na]
+	at org.assertj.core.api.AssertionsForClassTypes.assertThatCode(AssertionsForClassTypes.java:879) ~[assertj-core-3.27.7.jar:na]
+	at org.assertj.core.api.Assertions.assertThatCode(Assertions.java:1396) ~[assertj-core-3.27.7.jar:na]
+	at com.hms.jobs.ReportExportDispatchJobTest.swallowsWorkerFailureSoSchedulingContinues(ReportExportDispatchJobTest.java:34) ~[test-classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:701) ~[junit-platform-commons-6.0.3.jar:6.0.3]
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:502) ~[junit-platform-commons-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.support.MethodReflectionUtils.invoke(MethodReflectionUtils.java:45) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:61) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:124) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:163) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:148) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:123) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:105) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:99) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:66) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:47) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:39) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:104) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:98) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invokeVoid(InterceptingExecutableInvoker.java:71) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$0(TestMethodTestDescriptor.java:219) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:215) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:157) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:70) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:176) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596) ~[na:na]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596) ~[na:na]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:36) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:52) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:58) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:246) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:218) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:179) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:108) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:66) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:157) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:65) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:125) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:114) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$2(InterceptingLauncher.java:57) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:56) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.apache.maven.surefire.api.util.ReflectionUtils.invokeMethodWithArray(ReflectionUtils.java:125) ~[surefire-api-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithCancellationToken(LauncherAdapter.java:68) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:54) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495) ~[surefire-booter-3.5.6.jar:3.5.6]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.286 s -- in com.hms.jobs.ReportExportDispatchJobTest
+[INFO] Running com.hms.jobs.SubscriptionExpiryJobTest
+2026-10-26T19:08:05.710+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] c.h.jobs.task.SubscriptionExpiryJob - Expired subscription null for organization d3f113ef-6ea0-494e-8808-3d0533e8cc83
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.348 s -- in com.hms.jobs.SubscriptionExpiryJobTest
+[INFO] Running com.hms.jobs.TokenCleanupJobTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.hms.jobs.TokenCleanupJobTest
+[INFO] Running com.hms.modules.appointment.AppointmentAvailabilityTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.517 s -- in com.hms.modules.appointment.AppointmentAvailabilityTest
+[INFO] Running com.hms.modules.appointment.AppointmentConcurrencyIntegrationTests
+2026-10-26T19:08:06.260+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.c.s.AnnotationConfigContextLoaderUtils - Could not detect default configuration classes for test class [com.hms.modules.appointment.AppointmentConcurrencyIntegrationTests]: AppointmentConcurrencyIntegrationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-10-26T19:08:06.474+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.t.c.SpringBootTestContextBootstrapper - Found @SpringBootConfiguration com.hms.HmsSaasApplication for test class com.hms.modules.appointment.AppointmentConcurrencyIntegrationTests
+2026-10-26T19:08:06.480+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.c.s.AnnotationConfigContextLoaderUtils - Could not detect default configuration classes for test class [com.hms.modules.appointment.AppointmentConcurrencyIntegrationTests]: AppointmentConcurrencyIntegrationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-10-26T19:08:06.486+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.t.c.SpringBootTestContextBootstrapper - Found @SpringBootConfiguration com.hms.HmsSaasApplication for test class com.hms.modules.appointment.AppointmentConcurrencyIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:08:13.078+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-3 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 18.19 s -- in com.hms.modules.appointment.AppointmentConcurrencyIntegrationTests
+[INFO] Running com.hms.modules.appointment.AppointmentSecurityTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in com.hms.modules.appointment.AppointmentSecurityTest
+[INFO] Running com.hms.modules.audit.AuditIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:08:28.757+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-4 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.05 s -- in com.hms.modules.audit.AuditIntegrationTests
+[INFO] Running com.hms.modules.audit.HospitalAdminAuditScopeIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:08:38.020+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-5 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.012 s -- in com.hms.modules.audit.HospitalAdminAuditScopeIntegrationTests
+[INFO] Running com.hms.modules.auth.AuthenticationIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:08:44.124+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-6 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.18 s -- in com.hms.modules.auth.AuthenticationIntegrationTests
+[INFO] Running com.hms.modules.auth.AuthServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.166 s -- in com.hms.modules.auth.AuthServiceTest
+[INFO] Running com.hms.modules.auth.MfaIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:09:08.780+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-7 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.43 s -- in com.hms.modules.auth.MfaIntegrationTests
+[INFO] Running com.hms.modules.branch.BranchControllerWebTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.510 s -- in com.hms.modules.branch.BranchControllerWebTest
+[INFO] Running com.hms.modules.branch.BranchServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.293 s -- in com.hms.modules.branch.BranchServiceTest
+[INFO] Running com.hms.modules.branch.BranchSettingServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.hms.modules.branch.BranchSettingServiceTest
+[INFO] Running com.hms.modules.breakglass.BreakGlassServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.045 s -- in com.hms.modules.breakglass.BreakGlassServiceTest
+[INFO] Running com.hms.modules.clinical.ClinicalNoteControllerWebTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.268 s -- in com.hms.modules.clinical.ClinicalNoteControllerWebTest
+[INFO] Running com.hms.modules.clinical.ClinicalNoteServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.474 s -- in com.hms.modules.clinical.ClinicalNoteServiceTest
+[INFO] Running com.hms.modules.clinical.ClinicalWorkflowSecurityTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.352 s -- in com.hms.modules.clinical.ClinicalWorkflowSecurityTest
+[INFO] Running com.hms.modules.clinical.DiagnosisMasterServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in com.hms.modules.clinical.DiagnosisMasterServiceTest
+[INFO] Running com.hms.modules.dicom.DicomUidFactoryTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.023 s -- in com.hms.modules.dicom.DicomUidFactoryTest
+[INFO] Running com.hms.modules.dicom.HttpPacsClientTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.481 s -- in com.hms.modules.dicom.HttpPacsClientTest
+[INFO] Running com.hms.modules.dicom.PacsControllerWebTest
+2026-10-26T19:09:27.106+05:30 ERROR [main] [requestId: userId: organizationId: branchId:] c.h.c.e.GlobalExceptionHandler - External service failure code=PACS_NOT_CONFIGURED
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.351 s -- in com.hms.modules.dicom.PacsControllerWebTest
+[INFO] Running com.hms.modules.dicom.PacsServiceTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.486 s -- in com.hms.modules.dicom.PacsServiceTest
+[INFO] Running com.hms.modules.doctor.DoctorIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:09:31.734+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-8 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.668 s -- in com.hms.modules.doctor.DoctorIntegrationTests
+[INFO] Running com.hms.modules.doctor.DoctorScheduleMappingTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.hms.modules.doctor.DoctorScheduleMappingTest
+[INFO] Running com.hms.modules.doctor.DoctorSecurityTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.121 s -- in com.hms.modules.doctor.DoctorSecurityTest
+[INFO] Running com.hms.modules.document.DocumentAccessTokenServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.hms.modules.document.DocumentAccessTokenServiceTest
+[INFO] Running com.hms.modules.document.DocumentServiceTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.213 s -- in com.hms.modules.document.DocumentServiceTest
+[INFO] Running com.hms.modules.invitation.Flow01Flow02EndToEndIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:09:39.082+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-9 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.98 s -- in com.hms.modules.invitation.Flow01Flow02EndToEndIntegrationTests
+[INFO] Running com.hms.modules.invitation.HospitalOwnerInvitationServiceTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.461 s -- in com.hms.modules.invitation.HospitalOwnerInvitationServiceTest
+[INFO] Running com.hms.modules.ipd.AdmissionDoctorServiceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in com.hms.modules.ipd.AdmissionDoctorServiceTest
+[INFO] Running com.hms.modules.ipd.AdmissionServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.389 s -- in com.hms.modules.ipd.AdmissionServiceTest
+[INFO] Running com.hms.modules.ipd.AdmissionStateTransitionPolicyTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.hms.modules.ipd.AdmissionStateTransitionPolicyTest
+[INFO] Running com.hms.modules.ipd.AdmissionTypeServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.hms.modules.ipd.AdmissionTypeServiceTest
+[INFO] Running com.hms.modules.ipd.BedAllocationPolicyTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.hms.modules.ipd.BedAllocationPolicyTest
+[INFO] Running com.hms.modules.ipd.BedAssignmentServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.161 s -- in com.hms.modules.ipd.BedAssignmentServiceTest
+[INFO] Running com.hms.modules.ipd.BedControllerContractTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.247 s -- in com.hms.modules.ipd.BedControllerContractTest
+[INFO] Running com.hms.modules.ipd.BedInventoryBrowserFixtureTest
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.001 s -- in com.hms.modules.ipd.BedInventoryBrowserFixtureTest
+[INFO] Running com.hms.modules.ipd.BedInventoryIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:10:02.235+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-10-26T19:10:02.448+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 211 ms. Found 135 JPA repository interfaces.
+2026-10-26T19:10:03.045+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-10-26T19:10:03.045+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-10 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+2026-10-26T19:10:03.841+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-10-26T19:10:06.521+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.a.e.web.EndpointLinksResolver - Exposing 1 endpoint beneath base path '/actuator'
+2026-10-26T19:10:07.533+05:30 WARN  [pool-8-thread-1] [requestId: userId: organizationId: branchId:] org.hibernate.orm.jdbc.error - HHH000247: ErrorCode: 0, SQLState: 23505
+2026-10-26T19:10:07.536+05:30 WARN  [pool-8-thread-1] [requestId: userId: organizationId: branchId:] org.hibernate.orm.jdbc.error - ERROR: duplicate key value violates unique constraint "uq_beds_branch_number"
+  Detail: Key (branch_id, lower(btrim(bed_number::text)))=(feeb4c7d-b0bc-4ceb-a0ab-5f39865d2595, b1) already exists.
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.657 s -- in com.hms.modules.ipd.BedInventoryIntegrationTest
+[INFO] Running com.hms.modules.ipd.BedServiceTest
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.297 s -- in com.hms.modules.ipd.BedServiceTest
+[INFO] Running com.hms.modules.ipd.DischargeServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.034 s -- in com.hms.modules.ipd.DischargeServiceTest
+[INFO] Running com.hms.modules.ipd.IpdAccommodationCalculatorTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.hms.modules.ipd.IpdAccommodationCalculatorTest
+[INFO] Running com.hms.modules.ipd.IpdControllerWebTest
+2026-10-26T19:10:08.692+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.mock.web.MockServletContext - Initializing Spring TestDispatcherServlet ''
+2026-10-26T19:10:08.692+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Initializing Servlet ''
+2026-10-26T19:10:08.692+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Completed initialization in 0 ms
+2026-10-26T19:10:08.712+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.mock.web.MockServletContext - Initializing Spring TestDispatcherServlet ''
+2026-10-26T19:10:08.712+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Initializing Servlet ''
+2026-10-26T19:10:08.714+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Completed initialization in 2 ms
+2026-10-26T19:10:08.730+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.mock.web.MockServletContext - Initializing Spring TestDispatcherServlet ''
+2026-10-26T19:10:08.730+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Initializing Servlet ''
+2026-10-26T19:10:08.730+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Completed initialization in 0 ms
+2026-10-26T19:10:08.755+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.mock.web.MockServletContext - Initializing Spring TestDispatcherServlet ''
+2026-10-26T19:10:08.755+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Initializing Servlet ''
+2026-10-26T19:10:08.755+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Completed initialization in 0 ms
+2026-10-26T19:10:08.770+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.mock.web.MockServletContext - Initializing Spring TestDispatcherServlet ''
+2026-10-26T19:10:08.770+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Initializing Servlet ''
+2026-10-26T19:10:08.770+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.w.s.TestDispatcherServlet - Completed initialization in 0 ms
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.651 s -- in com.hms.modules.ipd.IpdControllerWebTest
+[INFO] Running com.hms.modules.ipd.IpdPricingPostgresTest
+2026-10-26T19:10:08.781+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.c.s.AnnotationConfigContextLoaderUtils - Could not detect default configuration classes for test class [com.hms.modules.ipd.IpdPricingPostgresTest]: IpdPricingPostgresTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-10-26T19:10:08.784+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.t.c.SpringBootTestContextBootstrapper - Found @SpringBootConfiguration com.hms.HmsSaasApplication for test class com.hms.modules.ipd.IpdPricingPostgresTest
+2026-10-26T19:10:08.785+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.t.c.s.AnnotationConfigContextLoaderUtils - Could not detect default configuration classes for test class [com.hms.modules.ipd.IpdPricingPostgresTest]: IpdPricingPostgresTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-10-26T19:10:08.786+05:30 INFO  [main] [requestId: userId: organizationId: branchId:] o.s.b.t.c.SpringBootTestContextBootstrapper - Found @SpringBootConfiguration com.hms.HmsSaasApplication for test class com.hms.modules.ipd.IpdPricingPostgresTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:10:10.367+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-11 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.64 s -- in com.hms.modules.ipd.IpdPricingPostgresTest
+[INFO] Running com.hms.modules.ipd.RoomConfigurationIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:10:22.132+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-12 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.440 s -- in com.hms.modules.ipd.RoomConfigurationIntegrationTest
+[INFO] Running com.hms.modules.ipd.RoomControllerContractTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.923 s -- in com.hms.modules.ipd.RoomControllerContractTest
+[INFO] Running com.hms.modules.ipd.RoomServiceTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.125 s -- in com.hms.modules.ipd.RoomServiceTest
+[INFO] Running com.hms.modules.ipd.WardServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.044 s -- in com.hms.modules.ipd.WardServiceTest
+[INFO] Running com.hms.modules.laboratory.LaboratoryBillingSnapshotTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.075 s -- in com.hms.modules.laboratory.LaboratoryBillingSnapshotTest
+[INFO] Running com.hms.modules.laboratory.LaboratoryControllerWebTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.708 s -- in com.hms.modules.laboratory.LaboratoryControllerWebTest
+[INFO] Running com.hms.modules.laboratory.LabOrderBillingServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.hms.modules.laboratory.LabOrderBillingServiceTest
+[INFO] Running com.hms.modules.laboratory.LabOrderServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.288 s -- in com.hms.modules.laboratory.LabOrderServiceTest
+[INFO] Running com.hms.modules.laboratory.LabOrderStatusTransitionPolicyTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.hms.modules.laboratory.LabOrderStatusTransitionPolicyTest
+[INFO] Running com.hms.modules.laboratory.LabPackageServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.372 s -- in com.hms.modules.laboratory.LabPackageServiceTest
+[INFO] Running com.hms.modules.laboratory.LabReportServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.hms.modules.laboratory.LabReportServiceTest
+[INFO] Running com.hms.modules.laboratory.LabResultServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.205 s -- in com.hms.modules.laboratory.LabResultServiceTest
+[INFO] Running com.hms.modules.laboratory.LabResultTransitionPolicyTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.hms.modules.laboratory.LabResultTransitionPolicyTest
+[INFO] Running com.hms.modules.laboratory.LabSampleServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in com.hms.modules.laboratory.LabSampleServiceTest
+[INFO] Running com.hms.modules.laboratory.LabTestMasterServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.037 s -- in com.hms.modules.laboratory.LabTestMasterServiceTest
+[INFO] Running com.hms.modules.master.BloodGroupMasterServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in com.hms.modules.master.BloodGroupMasterServiceTest
+[INFO] Running com.hms.modules.master.DepartmentControllerWebTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.225 s -- in com.hms.modules.master.DepartmentControllerWebTest
+[INFO] Running com.hms.modules.master.DepartmentServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.033 s -- in com.hms.modules.master.DepartmentServiceTest
+[INFO] Running com.hms.modules.master.GenderMasterServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.hms.modules.master.GenderMasterServiceTest
+[INFO] Running com.hms.modules.master.GlobalCatalogSecurityTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.hms.modules.master.GlobalCatalogSecurityTest
+[INFO] Running com.hms.modules.master.MasterControllerWebTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.662 s -- in com.hms.modules.master.MasterControllerWebTest
+[INFO] Running com.hms.modules.master.MasterTenantControllerWebTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.402 s -- in com.hms.modules.master.MasterTenantControllerWebTest
+[INFO] Running com.hms.modules.master.ServiceMasterServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.047 s -- in com.hms.modules.master.ServiceMasterServiceTest
+[INFO] Running com.hms.modules.notification.NotificationDeliveryServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.571 s -- in com.hms.modules.notification.NotificationDeliveryServiceTest
+[INFO] Running com.hms.modules.notification.NotificationExternalDeliveryTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.083 s -- in com.hms.modules.notification.NotificationExternalDeliveryTest
+[INFO] Running com.hms.modules.notification.NotificationIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:10:35.420+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-13 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.566 s -- in com.hms.modules.notification.NotificationIntegrationTests
+[INFO] Running com.hms.modules.notification.NotificationProviderRegistryTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.hms.modules.notification.NotificationProviderRegistryTest
+[INFO] Running com.hms.modules.notification.NotificationServiceTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.339 s -- in com.hms.modules.notification.NotificationServiceTest
+[INFO] Running com.hms.modules.notification.NotificationTemplateRendererTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.hms.modules.notification.NotificationTemplateRendererTest
+[INFO] Running com.hms.modules.onboarding.Flow03HospitalOwnerBackendIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:10:43.534+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-14 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 35.93 s -- in com.hms.modules.onboarding.Flow03HospitalOwnerBackendIntegrationTests
+[INFO] Running com.hms.modules.opd.NumberingIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:11:21.195+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-15 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.492 s -- in com.hms.modules.opd.NumberingIntegrationTests
+[INFO] Running com.hms.modules.opd.OpdVisitServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.278 s -- in com.hms.modules.opd.OpdVisitServiceTest
+[INFO] Running com.hms.modules.opd.OpdVisitStatusTransitionPolicyTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.hms.modules.opd.OpdVisitStatusTransitionPolicyTest
+[INFO] Running com.hms.modules.opd.VisitTypeServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.hms.modules.opd.VisitTypeServiceTest
+[INFO] Running com.hms.modules.organization.HolidaySecurityTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.hms.modules.organization.HolidaySecurityTest
+[INFO] Running com.hms.modules.organization.HolidayServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.hms.modules.organization.HolidayServiceTest
+[INFO] Running com.hms.modules.organization.HospitalSettingServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.hms.modules.organization.HospitalSettingServiceTest
+[INFO] Running com.hms.modules.organization.OrganizationControllerWebTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.400 s -- in com.hms.modules.organization.OrganizationControllerWebTest
+[INFO] Running com.hms.modules.organization.OrganizationServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.hms.modules.organization.OrganizationServiceTest
+[INFO] Running com.hms.modules.owner.OwnerPricingImpactServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in com.hms.modules.owner.OwnerPricingImpactServiceTest
+[INFO] Running com.hms.modules.owner.OwnerPricingServiceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.392 s -- in com.hms.modules.owner.OwnerPricingServiceTest
+[INFO] Running com.hms.modules.owner.OwnerSubscriptionServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.014 s -- in com.hms.modules.owner.OwnerSubscriptionServiceTest
+[INFO] Running com.hms.modules.patient.PatientConsentServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.hms.modules.patient.PatientConsentServiceTest
+[INFO] Running com.hms.modules.patient.PatientContactServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.014 s -- in com.hms.modules.patient.PatientContactServiceTest
+[INFO] Running com.hms.modules.patient.PatientIdentifierServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.hms.modules.patient.PatientIdentifierServiceTest
+[INFO] Running com.hms.modules.patient.PatientServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in com.hms.modules.patient.PatientServiceTest
+[INFO] Running com.hms.modules.patient.PatientVitalServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.hms.modules.patient.PatientVitalServiceTest
+[INFO] Running com.hms.modules.patient.ReceptionistPatientRegistrationServiceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.050 s -- in com.hms.modules.patient.ReceptionistPatientRegistrationServiceTest
+[INFO] Running com.hms.modules.patientbilling.PatientBillingControllerWebTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.031 s -- in com.hms.modules.patientbilling.PatientBillingControllerWebTest
+[INFO] Running com.hms.modules.patientbilling.PatientBillServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.304 s -- in com.hms.modules.patientbilling.PatientBillServiceTest
+[INFO] Running com.hms.modules.patientbilling.PatientBillStatusTransitionPolicyTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.hms.modules.patientbilling.PatientBillStatusTransitionPolicyTest
+[INFO] Running com.hms.modules.patientbilling.PatientChargeServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.hms.modules.patientbilling.PatientChargeServiceTest
+[INFO] Running com.hms.modules.patientbilling.PatientPaymentServiceTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.169 s -- in com.hms.modules.patientbilling.PatientPaymentServiceTest
+[INFO] Running com.hms.modules.patientbilling.PatientPaymentTransactionServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.hms.modules.patientbilling.PatientPaymentTransactionServiceTest
+[INFO] Running com.hms.modules.patientbilling.PatientRefundServiceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.164 s -- in com.hms.modules.patientbilling.PatientRefundServiceTest
+[INFO] Running com.hms.modules.patientbilling.PatientRefundStatusTransitionPolicyTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.hms.modules.patientbilling.PatientRefundStatusTransitionPolicyTest
+[INFO] Running com.hms.modules.patientbilling.PaymentCallbackIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:11:31.501+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-16 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.270 s -- in com.hms.modules.patientbilling.PaymentCallbackIntegrationTests
+[INFO] Running com.hms.modules.patientbilling.PaymentWebhookSignatureVerifierTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.hms.modules.patientbilling.PaymentWebhookSignatureVerifierTest
+[INFO] Running com.hms.modules.patientportal.PatientPortalAuthServiceTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.042 s -- in com.hms.modules.patientportal.PatientPortalAuthServiceTest
+[INFO] Running com.hms.modules.patientportal.PatientPortalControllerWebTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.526 s -- in com.hms.modules.patientportal.PatientPortalControllerWebTest
+[INFO] Running com.hms.modules.patientportal.PatientPortalServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.hms.modules.patientportal.PatientPortalServiceTest
+[INFO] Running com.hms.modules.patientportal.PortalSecurityIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:11:40.970+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-17 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.035 s -- in com.hms.modules.patientportal.PortalSecurityIntegrationTests
+[INFO] Running com.hms.modules.pricing.OwnerRadiologyPricingReadinessTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.hms.modules.pricing.OwnerRadiologyPricingReadinessTest
+[INFO] Running com.hms.modules.pricing.service.DoctorConsultationPricingIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:11:48.689+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-18 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.019 s -- in com.hms.modules.pricing.service.DoctorConsultationPricingIntegrationTest
+[INFO] Running com.hms.modules.pricing.service.DoctorFeePolicyTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.196 s -- in com.hms.modules.pricing.service.DoctorFeePolicyTest
+[INFO] Running com.hms.modules.pricing.service.LaboratoryPricingIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:11:57.277+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-19 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.837 s -- in com.hms.modules.pricing.service.LaboratoryPricingIntegrationTest
+[INFO] Running com.hms.modules.pricing.service.LaboratoryPricingPolicyTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.hms.modules.pricing.service.LaboratoryPricingPolicyTest
+[INFO] Running com.hms.modules.pricing.service.LaboratoryPricingTransferTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.025 s -- in com.hms.modules.pricing.service.LaboratoryPricingTransferTest
+[INFO] Running com.hms.modules.pricing.service.RadiologyBillingIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:12:05.660+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-20 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.968 s -- in com.hms.modules.pricing.service.RadiologyBillingIntegrationTest
+[INFO] Running com.hms.modules.pricing.service.RadiologyMigrationChainTest
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.029 s -- in com.hms.modules.pricing.service.RadiologyMigrationChainTest
+[INFO] Running com.hms.modules.pricing.service.RadiologyPackageBillingTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.603 s -- in com.hms.modules.pricing.service.RadiologyPackageBillingTest
+[INFO] Running com.hms.modules.pricing.service.RadiologyPricingPolicyTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.190 s -- in com.hms.modules.pricing.service.RadiologyPricingPolicyTest
+[INFO] Running com.hms.modules.pricing.service.RadiologyPricingPostgresTest
+[INFO] Tests run: 0, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.hms.modules.pricing.service.RadiologyPricingPostgresTest
+[INFO] Running com.hms.modules.radiology.RadiologyControllerWebTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.898 s -- in com.hms.modules.radiology.RadiologyControllerWebTest
+[INFO] Running com.hms.modules.radiology.RadiologyModalityServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in com.hms.modules.radiology.RadiologyModalityServiceTest
+[INFO] Running com.hms.modules.radiology.RadiologyOrderServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.171 s -- in com.hms.modules.radiology.RadiologyOrderServiceTest
+[INFO] Running com.hms.modules.radiology.RadiologyOrderStatusTransitionPolicyTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.hms.modules.radiology.RadiologyOrderStatusTransitionPolicyTest
+[INFO] Running com.hms.modules.radiology.RadiologyProcedureServiceTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.hms.modules.radiology.RadiologyProcedureServiceTest
+[INFO] Running com.hms.modules.radiology.RadiologyReportServiceTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.175 s -- in com.hms.modules.radiology.RadiologyReportServiceTest
+[INFO] Running com.hms.modules.radiology.RadiologyReportStatusTransitionPolicyTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.hms.modules.radiology.RadiologyReportStatusTransitionPolicyTest
+[INFO] Running com.hms.modules.radiology.RadiologyStudyServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.157 s -- in com.hms.modules.radiology.RadiologyStudyServiceTest
+[INFO] Running com.hms.modules.radiology.RadiologyStudyStatusTransitionPolicyTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.hms.modules.radiology.RadiologyStudyStatusTransitionPolicyTest
+[INFO] Running com.hms.modules.receptionist.service.BedTransferRequestServiceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.hms.modules.receptionist.service.BedTransferRequestServiceTest
+[INFO] Running com.hms.modules.receptionist.service.ReceptionistIpdReadServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.hms.modules.receptionist.service.ReceptionistIpdReadServiceTest
+[INFO] Running com.hms.modules.receptionist.service.ReceptionistPatientDirectoryServiceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.169 s -- in com.hms.modules.receptionist.service.ReceptionistPatientDirectoryServiceTest
+[INFO] Running com.hms.modules.report.ReportExportServiceTest
+2026-10-26T19:12:12.172+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] c.h.m.r.service.ReportExportService - Report export b9ec5345-008f-4ff3-9017-a938b77945a4 failed: report source unavailable
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.323 s -- in com.hms.modules.report.ReportExportServiceTest
+[INFO] Running com.hms.modules.report.ReportExportTokenServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.hms.modules.report.ReportExportTokenServiceTest
+[INFO] Running com.hms.modules.report.ReportQueryServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.hms.modules.report.ReportQueryServiceTest
+[INFO] Running com.hms.modules.saasbilling.SaasInvoiceServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.178 s -- in com.hms.modules.saasbilling.SaasInvoiceServiceTest
+[INFO] Running com.hms.modules.saasbilling.SaasPaymentServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.hms.modules.saasbilling.SaasPaymentServiceTest
+[INFO] Running com.hms.modules.staff.HospitalAdminStaffManagementIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-10-26T19:12:14.953+05:30 WARN  [main] [requestId: userId: organizationId: branchId:] com.zaxxer.hikari.HikariConfig - HikariPool-21 - keepaliveTime is greater than or equal to maxLifetime, disabling it.
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 80.07 s -- in com.hms.modules.staff.HospitalAdminStaffManagementIntegrationTests
+[INFO] Running com.hms.modules.staff.StaffControllerWebTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.422 s -- in com.hms.modules.staff.StaffControllerWebTest
+[INFO] Running com.hms.modules.subscription.SubscriptionAccessPolicyTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.hms.modules.subscription.SubscriptionAccessPolicyTest
+[INFO] Running com.hms.modules.subscription.SubscriptionFeatureServiceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.hms.modules.subscription.SubscriptionFeatureServiceTest
+[INFO] Running com.hms.modules.subscription.SubscriptionServiceTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.203 s -- in com.hms.modules.subscription.SubscriptionServiceTest
+[INFO] Running com.hms.modules.subscription.SubscriptionStateTransitionPolicyTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.hms.modules.subscription.SubscriptionStateTransitionPolicyTest
+[INFO] Running com.hms.modules.user.MfaServiceTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.371 s -- in com.hms.modules.user.MfaServiceTest
+[INFO] Running com.hms.modules.user.PasswordResetServiceTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.hms.modules.user.PasswordResetServiceTest
+[INFO] Running com.hms.modules.user.RecoveryCodeServiceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.hms.modules.user.RecoveryCodeServiceTest
+[INFO] Running com.hms.modules.user.SessionManagementServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.hms.modules.user.SessionManagementServiceTest
+[INFO] Running com.hms.modules.user.TotpServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.hms.modules.user.TotpServiceTest
+[INFO] Running com.hms.modules.user.UserAdminServiceTest
+[INFO] Tests run: 19, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.077 s -- in com.hms.modules.user.UserAdminServiceTest
+[INFO] Running com.hms.modules.user.UserServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.hms.modules.user.UserServiceTest
+[INFO] Running com.hms.OpenApiDocumentationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+Verified 792 API operations; JSON/YAML exported to docs/.
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 34.66 s -- in com.hms.OpenApiDocumentationTest
+[INFO] Running com.hms.roles.hospitalowner.monitoring.OwnerMonitoringServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.559 s -- in com.hms.roles.hospitalowner.monitoring.OwnerMonitoringServiceTest
+[INFO] Running com.hms.roles.superadmin.company.CompanyControllerWebTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.134 s -- in com.hms.roles.superadmin.company.CompanyControllerWebTest
+[INFO] Running com.hms.roles.superadmin.company.CompanyServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.hms.roles.superadmin.company.CompanyServiceTest
+[INFO] Running com.hms.roles.superadmin.features.FeatureServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.hms.roles.superadmin.features.FeatureServiceTest
+[INFO] Running com.hms.roles.superadmin.plans.PlanFeatureServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.025 s -- in com.hms.roles.superadmin.plans.PlanFeatureServiceTest
+[INFO] Running com.hms.roles.superadmin.plans.PlanServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.hms.roles.superadmin.plans.PlanServiceTest
+[INFO] Running com.hms.roles.superadmin.PlatformSecurityTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.hms.roles.superadmin.PlatformSecurityTest
+[INFO] Running com.hms.security.JwtAccessTokenServiceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.830 s -- in com.hms.security.JwtAccessTokenServiceTest
+[INFO] Running com.hms.security.JwtIdentityServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in com.hms.security.JwtIdentityServiceTest
+[INFO] Running com.hms.security.JwtKeyConfigurationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.381 s -- in com.hms.security.JwtKeyConfigurationTest
+[INFO] Running com.hms.security.PasswordPolicyTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.hms.security.PasswordPolicyTest
+[INFO] Running com.hms.security.rbac.PermissionServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.hms.security.rbac.PermissionServiceTest
+[INFO] Running com.hms.security.rbac.RbacSecurityTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.hms.security.rbac.RbacSecurityTest
+[INFO] Running com.hms.security.rbac.RoleServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in com.hms.security.rbac.RoleServiceTest
+[INFO] Running com.hms.security.rbac.UserRoleServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.hms.security.rbac.UserRoleServiceTest
+[INFO] Running com.hms.security.tenant.TenantContextFilterTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.hms.security.tenant.TenantContextFilterTest
+[INFO] Running com.hms.security.tenant.TenantContextScopeTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.hms.security.tenant.TenantContextScopeTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1034, Failures: 0, Errors: 0, Skipped: 2
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  08:05 min
+[INFO] Finished at: 2026-10-26T19:14:15+05:30
+[INFO] ------------------------------------------------------------------------

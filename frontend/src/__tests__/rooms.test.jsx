@@ -77,7 +77,7 @@ describe('Create Room', () => {
     );
     expect(roomService.create.mock.calls[0][0]).not.toHaveProperty('branchId');
     expect(invalidate).toHaveBeenCalled();
-    expect(roomService.list).toHaveBeenCalled();
+    await waitFor(() => expect(roomService.list).toHaveBeenCalled());
   });
   it.each([
     'This room number already exists in the selected ward.',

@@ -7,10 +7,12 @@ import com.hms.modules.patient.dto.request.ReceptionistPatientRegistrationReques
 import com.hms.modules.patient.dto.response.ReceptionistPatientRegistrationResponse;
 import com.hms.modules.patient.entity.*;
 import com.hms.modules.patient.repository.*;
+import com.hms.modules.master.repository.GenderMasterRepository;
 import com.hms.security.AuthorizationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.Locale;
 import java.util.Map;
@@ -19,13 +21,19 @@ import java.util.UUID;
 @Service
 public class ReceptionistPatientRegistrationService {
     private final PatientRepository patients; private final PatientContactRepository contacts; private final PatientIdentifierRepository identifiers;
-    private final PatientFamilyRelationshipRepository relationships; private final NumberingService numbering; private final AuthorizationService auth; private final AuditService audit;
-    public ReceptionistPatientRegistrationService(PatientRepository patients, PatientContactRepository contacts, PatientIdentifierRepository identifiers, PatientFamilyRelationshipRepository relationships, NumberingService numbering, AuthorizationService auth, AuditService audit) { this.patients=patients; this.contacts=contacts; this.identifiers=identifiers; this.relationships=relationships; this.numbering=numbering; this.auth=auth; this.audit=audit; }
+    private final PatientFamilyRelationshipRepository relationships; private final NumberingService numbering; private final AuthorizationService auth; private final AuditService audit; private final GenderMasterRepository genders;
+    public ReceptionistPatientRegistrationService(PatientRepository patients, PatientContactRepository contacts, PatientIdentifierRepository identifiers, PatientFamilyRelationshipRepository relationships, NumberingService numbering, AuthorizationService auth, AuditService audit, GenderMasterRepository genders) { this.patients=patients; this.contacts=contacts; this.identifiers=identifiers; this.relationships=relationships; this.numbering=numbering; this.auth=auth; this.audit=audit; this.genders=genders; }
 
     @Transactional
     public ReceptionistPatientRegistrationResponse register(ReceptionistPatientRegistrationRequest request) {
         auth.requirePermission("RECEP_PATIENT_CREATE"); UUID org=auth.requireOrganizationId(); Instant now=Instant.now();
-        List<Map<String,Object>> duplicateCandidates = new ArrayList<>();
+        if (request.dateOfBirth() == null || request.dateOfBirth().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Date of birth must not be in the future");
+        }
+        if (request.genderId() == null || genders.findById(request.genderId()).filter(gender -> "ACTIVE".equals(gender.getStatus())).isEmpty()) {
+            throw new ResourceNotFoundException("GENDER_NOT_FOUND", "Choose an active gender");
+        }
+        List<Map<String,Object>> duplicateCandidates = new ArrayList<>(); Set<UUID> duplicatePatientIds = new HashSet<>();
         boolean duplicateCheckPerformed = false;
         String mobile = normalizePhone(request.mobileNumber());
         if(mobile != null){
@@ -38,7 +46,7 @@ public class ReceptionistPatientRegistrationService {
                     candidate.put("uhid", existingPatient.getUhid());
                     candidate.put("name", existingPatient.getFirstName() + (existingPatient.getLastName()==null?"":" "+existingPatient.getLastName()));
                     candidate.put("matchField", "mobileNumber");
-                    duplicateCandidates.add(candidate);
+                    addCandidate(duplicateCandidates, duplicatePatientIds, candidate);
                 }
             }
         }
@@ -53,7 +61,7 @@ public class ReceptionistPatientRegistrationService {
                     candidate.put("uhid", existingPatient.getUhid());
                     candidate.put("name", existingPatient.getFirstName() + (existingPatient.getLastName()==null?"":" "+existingPatient.getLastName()));
                     candidate.put("matchField", "identityDocument");
-                    duplicateCandidates.add(candidate);
+                    addCandidate(duplicateCandidates, duplicatePatientIds, candidate);
                 }
             }
         }
@@ -68,8 +76,18 @@ public class ReceptionistPatientRegistrationService {
                     candidate.put("uhid", existingPatient.getUhid());
                     candidate.put("name", existingPatient.getFirstName() + (existingPatient.getLastName()==null?"":" "+existingPatient.getLastName()));
                     candidate.put("matchField", "abhaNumber");
-                    duplicateCandidates.add(candidate);
+                    addCandidate(duplicateCandidates, duplicatePatientIds, candidate);
                 }
+            }
+        }
+        String lastName = blank(request.lastName());
+        if (request.dateOfBirth() != null && lastName != null) {
+            for (Patient existingPatient : patients.findByOrganizationIdAndBranchIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndDateOfBirth(
+                    org, auth.currentUser().branch().orElseThrow(), request.firstName().trim(), lastName, request.dateOfBirth())) {
+                Map<String,Object> candidate = new LinkedHashMap<>();
+                candidate.put("patientId", existingPatient.getId()); candidate.put("uhid", existingPatient.getUhid());
+                candidate.put("name", existingPatient.getFirstName() + " " + existingPatient.getLastName()); candidate.put("matchField", "nameAndDateOfBirth");
+                addCandidate(duplicateCandidates, duplicatePatientIds, candidate);
             }
         }
         duplicateCheckPerformed = true;
@@ -83,6 +101,7 @@ public class ReceptionistPatientRegistrationService {
         return new ReceptionistPatientRegistrationResponse(patient.getId(), patient.getFirstName()+(patient.getLastName()==null?"":" "+patient.getLastName()), patient.getUhid(), patient.getCreatedAt(), patient.getBranchId(), familyStatus, duplicateCandidates, duplicateCheckPerformed);
     }
     private void saveContact(UUID patientId,String type,String value,boolean primary,Instant now){ value=type.contains("MOBILE")?normalizePhone(value):blank(value); if(value==null)return; PatientContact c=new PatientContact();c.setPatientId(patientId);c.setContactType(type);c.setContactValue(value);c.setIsPrimary(primary);c.setVerified(false);c.setCreatedAt(now);c.setUpdatedAt(now);contacts.save(c); }
+    private static void addCandidate(List<Map<String,Object>> candidates, Set<UUID> patientIds, Map<String,Object> candidate) { if (patientIds.add((UUID) candidate.get("patientId"))) candidates.add(candidate); }
     private void saveIdentifier(UUID patientId,String type,String value,Instant now){ if(blank(type)==null||blank(value)==null)return; PatientIdentifier i=new PatientIdentifier();i.setPatientId(patientId);i.setIdentifierType(type.trim().toUpperCase(Locale.ROOT));i.setIdentifierValue(value.trim());i.setIsPrimary(false);i.setCreatedAt(now);i.setUpdatedAt(now);identifiers.save(i); }
     private static String normalizePhone(String v){ if(v==null)return null; String n=v.replaceAll("[^0-9+]",""); return n.isBlank()?null:n; } private static String blank(String v){ return v==null||v.isBlank()?null:v.trim(); }
 }

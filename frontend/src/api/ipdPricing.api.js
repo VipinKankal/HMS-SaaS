@@ -3,15 +3,21 @@ const get = async (url, params) => unwrapApiResponse(await apiClient.get(url, { 
 const post = async (url, body) => unwrapApiResponse(await apiClient.post(url, body));
 const base = '/owner/ipd-pricing';
 export const ipdPricingApi = {
+  admissionPrice: () => get('/ipd-pricing/admission'),
+  effectiveBedPrice: (id) => get(`/ipd-pricing/beds/${id}`),
   branches: () => get(`${base}/branches`),
   billingServices: (params) => get(`${base}/billing-services`, params),
-  paymentMethods: () => get('/payment-methods', { size: 100 }),
+  paymentMethods: () => get(`${base}/payment-methods`),
   packageCoverage: (id) => get(`${base}/package-coverage/${id}`),
   publishCoverage: (body) => post(`${base}/package-coverage`, body),
   activations: (id) => get(`/admissions/${id}/packages`),
   packagePreview: (admissionId, packageId) => get(`/admissions/${admissionId}/packages/${packageId}/preview`),
   clinicalConfirmations: (id) => get(`/admissions/${id}/packages/clinical-confirmations`),
   activatePackage: (id, body) => post(`/admissions/${id}/packages/activate`, body),
+  packageAdjustments: (id) => get(`/admissions/${id}/packages/adjustment-requests`),
+  packageAdjustmentPreview: (id, request) => get(`/admissions/${id}/packages/adjustment-requests/${request}/preview`),
+  approvePackageAdjustment: (id, request, body) => post(`/admissions/${id}/packages/adjustment-requests/${request}/approve`, body),
+  rejectPackageAdjustment: (id, request, reason) => post(`/admissions/${id}/packages/adjustment-requests/${request}/reject`, { reason }),
   catalog: (params) => get(`${base}/catalog`, params),
   overview: (params) => get(`${base}/overview`, params),
   preview: (batch) => post(`${base}/${batch.mode === 'INITIAL' ? 'bulk-initial' : 'bulk-revision'}/preview`, batch),

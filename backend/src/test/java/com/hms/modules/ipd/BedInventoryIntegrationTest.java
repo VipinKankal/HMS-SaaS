@@ -34,6 +34,7 @@ class BedInventoryIntegrationTest {
     @Autowired BedAssignmentRepository assignments;
     @Autowired ReceptionistIpdReadService reception;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.hms.modules.pricing.service.IpdPricingService pricing;
     UUID org=UUID.randomUUID(),branch=UUID.randomUUID(),user=UUID.randomUUID();
     @BeforeEach void admin(){identity("HOSPITAL_ADMIN",branch,Set.of());}
     @AfterEach void clear(){SecurityContextHolder.clearContext();}
@@ -95,7 +96,15 @@ class BedInventoryIntegrationTest {
         identity("HOSPITAL_ADMIN",UUID.randomUUID(),Set.of());assertThatThrownBy(()->service.get(bed.id())).isInstanceOf(AuthorizationException.class);assertThat(service.list(null,null,null,0,20).content()).isEmpty();
     }
     @Test void inactiveBedsCannotBeAssignedAndDischargeRequiresCleaning(){
+        UUID company=UUID.randomUUID();
+        jdbc.update("insert into companies(id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,'Inventory',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",company,company.toString(),company+"@inventory.invalid");
+        jdbc.update("insert into organizations(id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,?,'Inventory',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,company,org.toString(),org+"@inventory.invalid");
+        jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values(?,?,'Inventory',?,'Asia/Kolkata','ACTIVE',now(),now())",branch,org,branch.toString());
+        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,status,created_at,updated_at) values(?,?,'Inventory','Owner',?,'ACTIVE',now(),now())",user,org,user+"@inventory.invalid");
         UUID ward=ward(branch,"ACTIVE");var bed=service.create(request(ward,null,"B1"));
+        identity("HOSPITAL_OWNER",branch,Set.of());
+        var preview=pricing.preview(new com.hms.modules.pricing.service.IpdPricingService.Batch("INITIAL",List.of(new com.hms.modules.pricing.service.IpdPricingService.Row("IPD_BED",bed.id(),branch,new java.math.BigDecimal("2400"),java.time.Instant.now().minusSeconds(1),"Owner approved inventory test tariff",null,null))));
+        assertThat(preview.valid()).isTrue();pricing.publish(preview.operationId());admin();
         Admission admission=new Admission();admission.setOrganizationId(org);admission.setBranchId(branch);admission.setStatus("ADMITTED");UUID admissionId=admissions.saveAndFlush(admission).getId();
         var inactive=new BedRequest(null,ward,"B1","STANDARD","AVAILABLE","ANY",Set.of(),null,false,null);service.update(bed.id(),inactive);
         identity("DOCTOR",branch,Set.of("IPD_BED_ASSIGN","IPD_BED_RELEASE"));

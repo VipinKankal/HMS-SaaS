@@ -12,7 +12,7 @@ public interface LabPackagePriceRepository extends JpaRepository<LabPackagePrice
     @Query("select coalesce(max(p.versionNumber), 0) + 1 from LabPackagePrice p"
         + " where p.organizationId = :org and p.packageId = :packageId"
         + " and p.compositionVersionId = :compositionVersionId"
-        + " and (:branchId is null or p.branchId = :branchId)")
+        + " and p.branchId is not distinct from :branchId")
     Integer nextVersionNumber(
         @Param("org") UUID organizationId,
         @Param("packageId") UUID packageId,

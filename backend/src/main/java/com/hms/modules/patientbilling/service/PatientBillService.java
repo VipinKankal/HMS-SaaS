@@ -141,9 +141,9 @@ private static final String CHARGE_LIMIT_EXCEEDED_CODE = "PATIENT_CHARGE_LIMIT_E
             if (charge.getLaboratoryOrderItemId()!=null) {
                 if (!branchId.equals(charge.getBranchId()))
                     throw new BusinessValidationException("LAB_BRANCH_ACCESS_DENIED","Laboratory charge belongs to another branch");
-                if ((request.taxRate()!=null && request.taxRate().signum()!=0)
+                if (request.admissionId()==null && ((request.taxRate()!=null && request.taxRate().signum()!=0)
                     || (request.discountPercentage()!=null && request.discountPercentage().signum()!=0)
-                    || (request.discountAmount()!=null && request.discountAmount().signum()!=0))
+                    || (request.discountAmount()!=null && request.discountAmount().signum()!=0)))
                     throw new BusinessValidationException("LAB_POLICY_REQUIRED","Laboratory discounts and tax application require an approved policy");
             }
             ServiceMaster service;

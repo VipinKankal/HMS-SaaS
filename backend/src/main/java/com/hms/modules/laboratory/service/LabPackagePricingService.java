@@ -86,7 +86,7 @@ public class LabPackagePricingService {
     }
 
     @Transactional
-    public LabPackagePriceResponse publishPrice(com.hms.modules.laboratory.dto.request.LabPackagePriceRequest request) {
+    private LabPackagePriceResponse insertVersion(com.hms.modules.laboratory.dto.request.LabPackagePriceRequest request) {
         UUID org = owner();
         if (request.packageId() == null || request.compositionVersion() == null) {
             throw new BusinessValidationException("LAB_PACKAGE_PRICE_INVALID", "Package and composition version are required");
@@ -131,9 +131,123 @@ public class LabPackagePricingService {
         price.setStatus(status);
         price.setVersionNumber(next);
         price.setCreatedBy(authorizationService.currentUserId());
-        var saved = priceRepository.save(price);
+        var saved = priceRepository.saveAndFlush(price);
         auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "LAB_PACKAGE_PRICE_PUBLISH", "LabPackagePrice", saved.getId()).withOrganization(org));
         return mapper.toResponse(saved);
+    }
+
+    public record Preview(UUID operationId, com.hms.modules.laboratory.dto.request.LabPackagePriceRequest change,
+            BigDecimal oldPrice, BigDecimal newPrice, List<java.util.Map<String,Object>> includedTests) {}
+
+    @Transactional
+    public Preview preview(com.hms.modules.laboratory.dto.request.LabPackagePriceRequest request) {
+        UUID org=owner();
+        if(request==null || request.packageId()==null)throw new BusinessValidationException("LAB_PACKAGE_PRICE_INVALID","Package is required");
+        lock(org,request.packageId());
+        var version=validatePreview(org,request);
+        UUID base=latest(org,request.packageId(),version.getId(),request.branchId());
+        if(base!=null) {
+            Instant previous=jdbc.queryForObject("select effective_from from lab_package_prices where id=?",java.sql.Timestamp.class,base).toInstant();
+            if(!request.effectiveFrom().isAfter(previous)) throw new BusinessValidationException("LAB_PACKAGE_DATE_INVALID","Effective date must follow the latest scope version");
+        }
+        var effective=effective(org,request.packageId(),version.getId(),request.branchId());
+        BigDecimal current=effective==null?null:effective.rate();
+        UUID id=UUID.randomUUID();
+        jdbc.update("""
+            insert into laboratory_package_price_operations(id,organization_id,actor_id,package_id,composition_version_id,
+            branch_id,package_price,mrp,selling_price,effective_from,reason,base_version_id,effective_base_version_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """,id,org,authorizationService.currentUserId(),request.packageId(),version.getId(),request.branchId(),
+            request.packagePrice(),request.mrp(),request.hospitalSellingPrice(),java.sql.Timestamp.from(request.effectiveFrom()),request.reason(),base,effective==null?null:effective.id());
+        return new Preview(id,request,current,request.hospitalSellingPrice()==null?request.packagePrice():request.hospitalSellingPrice(),
+            jdbc.queryForList("select test_id,test_code_snapshot,test_name_snapshot from lab_package_composition_items where composition_version_id=? order by test_code_snapshot",version.getId()));
+    }
+    private record EffectiveBase(UUID id,BigDecimal rate) {}
+    private EffectiveBase effective(UUID org,UUID pack,UUID composition,UUID branch) {
+        return jdbc.query("""
+            select id,coalesce(hospital_selling_price,package_price) from lab_package_prices
+            where organization_id=? and package_id=? and composition_version_id=?
+              and (branch_id=? or branch_id is null) and effective_from<=now()
+            order by case when branch_id is null then 1 else 0 end,effective_from desc limit 1
+            """,(rs,n)->new EffectiveBase(rs.getObject(1,UUID.class),rs.getBigDecimal(2)),org,pack,composition,branch).stream().findFirst().orElse(null);
+    }
+
+    @Transactional
+    public LabPackagePriceResponse publishPreview(UUID id) {
+        UUID org=owner();
+        var operations=jdbc.queryForList("select * from laboratory_package_price_operations where id=? and organization_id=? and actor_id=? for update",id,org,authorizationService.currentUserId());
+        if(operations.isEmpty())throw new ResourceNotFoundException("LAB_PACKAGE_PREVIEW_NOT_FOUND","Package preview not found");
+        var op=operations.getFirst();
+        if(op.get("published_version_id")!=null)return getPrice((UUID)op.get("published_version_id"));
+        if(((java.sql.Timestamp)op.get("created_at")).toInstant().isBefore(Instant.now().minusSeconds(1800)))
+            throw new BusinessValidationException("LAB_PACKAGE_PREVIEW_EXPIRED","Package preview expired; preview again");
+        UUID pack=(UUID)op.get("package_id"),composition=(UUID)op.get("composition_version_id"),branch=(UUID)op.get("branch_id");
+        lock(org,pack);
+        var version=versionRepository.findById(composition).orElseThrow(()->new ResourceNotFoundException("LAB_PACKAGE_COMPOSITION_NOT_FOUND","Composition not found"));
+        var request=new com.hms.modules.laboratory.dto.request.LabPackagePriceRequest(pack,version.getVersionNumber(),branch,
+            (BigDecimal)op.get("package_price"),(BigDecimal)op.get("mrp"),(BigDecimal)op.get("selling_price"),
+            ((java.sql.Timestamp)op.get("effective_from")).toInstant(),(String)op.get("reason"));
+        validatePreview(org,request);
+        if(!java.util.Objects.equals(op.get("base_version_id"),latest(org,pack,composition,branch)))
+            throw new BusinessValidationException("LAB_PACKAGE_PREVIEW_STALE","Package price changed; preview again");
+        var effective=effective(org,pack,composition,branch);
+        if(!java.util.Objects.equals(op.get("effective_base_version_id"),effective==null?null:effective.id()))
+            throw new BusinessValidationException("LAB_PACKAGE_PREVIEW_STALE","Effective package price changed; preview again");
+        var result=insertVersion(request);
+        jdbc.update("update laboratory_package_price_operations set published_version_id=? where id=?",result.id(),id);
+        return result;
+    }
+
+    private LabPackageCompositionVersion validatePreview(UUID org,com.hms.modules.laboratory.dto.request.LabPackagePriceRequest r) {
+        if(r==null || r.packageId()==null || r.compositionVersion()==null)
+            throw new BusinessValidationException("LAB_PACKAGE_PRICE_INVALID","Package and composition are required");
+        var pack=packageRepository.findById(r.packageId()).filter(p->org.equals(p.getOrganizationId()))
+            .orElseThrow(()->new ResourceNotFoundException(NOT_FOUND,"Package not found"));
+        if(!"ACTIVE".equals(pack.getCatalogStatus()) || !java.util.Objects.equals(pack.getCurrentCompositionVersion(),r.compositionVersion()))
+            throw new BusinessValidationException("LAB_PACKAGE_COMPOSITION_CHANGED","Use the active current package composition");
+        if(r.branchId()!=null && !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from branches where id=? and organization_id=?",Integer.class,r.branchId(),org)))
+            throw new AuthorizationException("LAB_BRANCH_ACCESS_DENIED","Branch unavailable in your hospital");
+        for(BigDecimal amount:new BigDecimal[]{r.packagePrice(),r.mrp(),r.hospitalSellingPrice()})
+            if(amount!=null && (amount.signum()<0 || amount.stripTrailingZeros().scale()>4 || amount.precision()-amount.scale()>15))
+                throw new BusinessValidationException("LAB_PACKAGE_PRICE_INVALID","Amounts must be nonnegative with at most four decimals");
+        if(r.packagePrice()==null || r.effectiveFrom()==null || r.reason()==null || r.reason().isBlank() || r.reason().length()>500)
+            throw new BusinessValidationException("LAB_PACKAGE_PRICE_INVALID","Price, effective date and reason are required");
+        var version=versionRepository.findByPackageIdAndVersionNumber(r.packageId(),r.compositionVersion())
+            .orElseThrow(()->new ResourceNotFoundException("LAB_PACKAGE_COMPOSITION_NOT_FOUND","Composition not found"));
+        Integer total=jdbc.queryForObject("select count(*) from lab_package_composition_items where composition_version_id=?",Integer.class,version.getId());
+        Integer invalid=jdbc.queryForObject("""
+            select count(*) from lab_package_composition_items i left join lab_test_masters t on t.id=i.test_id
+            where i.composition_version_id=? and (t.id is null or t.organization_id is distinct from ?::uuid or t.status is distinct from 'ACTIVE')
+            """,Integer.class,version.getId(),org);
+        if(total==0 || invalid>0)throw new BusinessValidationException("LAB_PACKAGE_TEST_INVALID","Package must contain authorized active tests");
+        return version;
+    }
+    private void lock(UUID org,UUID pack) {
+        jdbc.queryForObject("select pg_advisory_xact_lock(hashtextextended(?,0))",Object.class,"lab-package-price:"+org+":"+pack);
+        jdbc.queryForList("select id from lab_packages where id=? and organization_id=? for update",pack,org);
+    }
+    private UUID latest(UUID org,UUID pack,UUID composition,UUID branch) {
+        return jdbc.query("select id from lab_package_prices where organization_id=? and package_id=? and composition_version_id=? and branch_id is not distinct from ?::uuid order by effective_from desc,created_at desc limit 1",
+            (rs,n)->rs.getObject(1,UUID.class),org,pack,composition,branch).stream().findFirst().orElse(null);
+    }
+    @Transactional(readOnly=true)
+    public List<java.util.Map<String,Object>> definitions(UUID branch,String search) {
+        UUID org=owner();
+        if(branch!=null && !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from branches where id=? and organization_id=?",Integer.class,branch,org)))
+            throw new AuthorizationException("LAB_BRANCH_ACCESS_DENIED","Branch unavailable in your hospital");
+        String pattern="%"+(search==null?"":search.toLowerCase(java.util.Locale.ROOT))+"%";
+        return jdbc.queryForList("""
+            select p.id,p.code,p.name,p.current_composition_version,p.catalog_status,v.id as latest_version_id,
+              coalesce(v.hospital_selling_price,v.package_price) as latest_price,v.effective_from,
+              coalesce(c.hospital_selling_price,c.package_price) as current_price
+            from lab_packages p join lab_package_composition_versions cv on cv.package_id=p.id and cv.version_number=p.current_composition_version
+            left join lateral (select * from lab_package_prices pp where pp.organization_id=p.organization_id
+              and pp.package_id=p.id and pp.composition_version_id=cv.id and pp.branch_id is not distinct from ?::uuid
+              order by pp.effective_from desc,pp.created_at desc limit 1) v on true
+            left join lateral (select * from lab_package_prices pp where pp.organization_id=p.organization_id
+              and pp.package_id=p.id and pp.composition_version_id=cv.id and (pp.branch_id=? or pp.branch_id is null)
+              and pp.effective_from<=now() order by case when pp.branch_id is null then 1 else 0 end,pp.effective_from desc limit 1) c on true
+            where p.organization_id=? and (lower(p.name) like ? or lower(p.code) like ?) order by p.name
+            """,branch,branch,org,pattern,pattern);
     }
 
     @Transactional(readOnly = true)

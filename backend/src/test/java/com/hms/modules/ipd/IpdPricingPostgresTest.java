@@ -27,8 +27,15 @@ class IpdPricingPostgresTest {
     @Autowired IpdPricingAnalytics analytics;
     @Autowired IpdPricingNotifications notifications;
     @Autowired JdbcTemplate jdbc;
+    @Autowired jakarta.persistence.EntityManagerFactory entityManagers;
+    @Autowired AdmissionService admissions;
+    @Autowired com.hms.modules.patientbilling.service.PatientBillService bills;
+    @Autowired com.hms.modules.patientbilling.service.PatientPaymentService payments;
+    @Autowired com.hms.modules.patientbilling.service.PatientRefundService refunds;
     @Autowired com.hms.modules.ipdpackage.service.IpdPackageActivationService packages;
     @Autowired com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage packageServices;
+    @Autowired com.hms.modules.ipdpackage.service.IpdPackageAccommodation packageAccommodation;
+    @Autowired com.hms.modules.ipd.controller.IpdEffectivePricingController effectivePrices;
     UUID org,branch,user,patient,ward,bed,admission;
     @BeforeEach void setup() {
         UUID company=UUID.randomUUID();org=UUID.randomUUID();branch=UUID.randomUUID();user=UUID.randomUUID();patient=UUID.randomUUID();ward=UUID.randomUUID();bed=UUID.randomUUID();admission=UUID.randomUUID();
@@ -42,7 +49,7 @@ class IpdPricingPostgresTest {
         authenticate("HOSPITAL_OWNER",org,branch);
     }
     void authenticate(String role,UUID tenant,UUID scope) {
-        var principal=new AuthenticatedUser(user,null,tenant,scope,Set.of(role),Set.of("PATIENT_BILL_VIEW","PATIENT_CHARGE_CREATE","PATIENT_PAYMENT_CREATE","IPD_BILLING_CLEARANCE_APPROVE","PATIENT_BILL_CREATE","PATIENT_REFUND_APPROVE","PATIENT_REFUND_PROCESS","IPD_PACKAGE_ACTIVATE"),0);
+        var principal=new AuthenticatedUser(user,null,tenant,scope,Set.of(role),Set.of("PATIENT_BILL_VIEW","PATIENT_CHARGE_CREATE","PATIENT_PAYMENT_CREATE","IPD_BILLING_CLEARANCE_APPROVE","PATIENT_BILL_CREATE","PATIENT_REFUND_APPROVE","PATIENT_REFUND_PROCESS","PATIENT_REFUND_REQUEST","IPD_PACKAGE_ACTIVATE","IPD_ADMISSION_CREATE","IPD_BED_ASSIGN","IPD_VIEW"),0);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of()));
     }
     @AfterEach void clear() {SecurityContextHolder.clearContext();}
@@ -52,7 +59,28 @@ class IpdPricingPostgresTest {
     }
     @Test void validatesAllMappingsAndPackageVersionSchema() {
         assertThat(jdbc.queryForObject("select data_type from information_schema.columns where table_name='ipd_packages' and column_name='row_version'",String.class)).isEqualTo("bigint");
+        assertThat(jdbc.queryForObject("select is_nullable from information_schema.columns where table_name='ipd_packages' and column_name='row_version'",String.class)).isEqualTo("NO");
+        assertThat(jdbc.queryForObject("select column_default from information_schema.columns where table_name='ipd_packages' and column_name='row_version'",String.class)).isEqualTo("0");
+        assertThat(jdbc.queryForObject("select count(*) from flyway_schema_history where version='74' and success",Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select max(version::integer) from flyway_schema_history where success",Integer.class)).isGreaterThanOrEqualTo(81);
+    }
+    @Test void packageRowVersionRejectsAStaleJpaUpdate() {
+        UUID id=UUID.randomUUID();
+        jdbc.update("insert into ipd_packages(id,organization_id,branch_id,code,catalog_status,created_by) values(?,?,?,'LOCK_TEST','DRAFT',?)",id,org,branch,user);
+        try(var first=entityManagers.createEntityManager();var second=entityManagers.createEntityManager()) {
+            first.getTransaction().begin();second.getTransaction().begin();
+            var winner=first.find(com.hms.modules.ipdpackage.entity.IpdPackage.class,id);
+            var stale=second.find(com.hms.modules.ipdpackage.entity.IpdPackage.class,id);
+            winner.setCode("LOCK_WINNER");first.getTransaction().commit();
+            stale.setCode("LOCK_STALE");
+            try {
+                assertThatThrownBy(second::flush).isInstanceOf(jakarta.persistence.OptimisticLockException.class);
+            } finally {
+                if(second.getTransaction().isActive()) second.getTransaction().rollback();
+            }
+        }
+        assertThat(jdbc.queryForObject("select row_version from ipd_packages where id=?",Long.class,id)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("select code from ipd_packages where id=?",String.class,id)).isEqualTo("LOCK_WINNER");
     }
     @Test void resolvesCentralBranchAndExactScheduledBoundaryWithoutMutatingHistory() {
         Instant now=Instant.now();publish(row("IPD_BED",bed,null,"2400",now.minusSeconds(5),null),"INITIAL");
@@ -86,6 +114,26 @@ class IpdPricingPostgresTest {
         assertThat(pricing.accommodation(org,branch,bed,Instant.now())).isNull();
         publish(row("IPD_WARD",ward,null,"1200",Instant.now().minusSeconds(1),null),"INITIAL");
         assertThat(pricing.accommodation(org,branch,bed,Instant.now()).amount()).isEqualByComparingTo("1200");
+    }
+    @Test void canonicalAdmissionPostsFeeOnceAndLocksTariffAgainstLaterOwnerRevision() {
+        Instant now=Instant.now();publish(row("IPD_ADMISSION",org,null,"500",now.minusSeconds(1),null),"INITIAL");
+        publish(row("IPD_BED",bed,branch,"2400",now.minusSeconds(1),null),"INITIAL");
+        var admitted=admissions.create(new com.hms.modules.ipd.dto.request.AdmissionRequest(patient,null,null,bed,"Clinical admission"));
+        var assigned=jdbc.queryForMap("select * from bed_assignments where admission_id=?",admitted.id());
+        assertThat(jdbc.queryForObject("select sum(gross_amount) from patient_charges where admission_id=?",BigDecimal.class,admitted.id())).isEqualByComparingTo("500");
+        var version=pricing.resolve(org,"IPD_BED",bed,branch,Instant.now());
+        publish(row("IPD_BED",bed,branch,"5000",Instant.now(),version.versionId()),"REVISION");
+        assertThat(assigned.get("ipd_daily_tariff")).isEqualTo(new BigDecimal("2400.0000"));
+        assertThat(jdbc.queryForObject("select ipd_daily_tariff from bed_assignments where admission_id=?",BigDecimal.class,admitted.id())).isEqualByComparingTo("2400");
+        assertThatThrownBy(()->jdbc.update("update bed_assignments set ipd_daily_tariff=1 where id=?",assigned.get("id"))).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+    @Test void emergencyClinicalAdmissionContinuesWithoutAnInventedZeroPrice() {
+        UUID type=UUID.randomUUID();jdbc.update("insert into admission_types(id,organization_id,name,code,status) values(?,?,'Emergency','EMERGENCY','ACTIVE')",type,org);
+        var admitted=admissions.create(new com.hms.modules.ipd.dto.request.AdmissionRequest(patient,type,null,bed,"Emergency care"));
+        assertThat(admitted.status()).isEqualTo("ADMITTED");
+        assertThat(jdbc.queryForObject("select count(*) from ipd_financial_review_requests where admission_id=?",Integer.class,admitted.id())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from patient_charges where admission_id=?",Integer.class,admitted.id())).isZero();
+        assertThat(jdbc.queryForObject("select ipd_daily_tariff from bed_assignments where admission_id=?",BigDecimal.class,admitted.id())).isNull();
     }
     void closedAdmission() {
         Instant now=Instant.now();
@@ -130,11 +178,51 @@ class IpdPricingPostgresTest {
         assertThat((List<?>)analytics.reconciliation(branch,0,25).get("items")).hasSize(1);
         assertThat((List<?>)pricing.history(null,null,branch,false,0,25).get("items")).hasSize(2);
     }
-    UUID packageId,definitionId,labId;
+    @Test void depositsPartialPaymentsNotesAndRefundsReconcileWithoutChangingIssuedTotals() {
+        closedAdmission();billing.postCharges(admission);
+        var serviceIds=jdbc.query("select distinct service_id from patient_charges where admission_id=?",(rs,n)->rs.getObject(1,UUID.class),admission);
+        for(UUID service:serviceIds) jdbc.update("insert into ipd_tax_versions(id,organization_id,branch_id,service_id,rate,tax_code,verified_reference,effective_from,actor_id) values(?,?,?,?,0,'EXPLICIT_TEST_ZERO','Verified test-only historical rule',now()-interval '10 days',?)",UUID.randomUUID(),org,branch,service,user);
+        var chargeIds=jdbc.query("select id from patient_charges where admission_id=? order by id",(rs,n)->rs.getObject(1,UUID.class),admission);
+        var draft=bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient,chargeIds,null,admission,null,null,null,null,null));
+        var issued=bills.issue(draft.id());assertThat(issued.grandTotal()).isEqualByComparingTo("5300");
+        assertThat(jdbc.queryForObject("select count(*) from patient_tax_records where patient_bill_id=? and ipd_tax_version_id is not null",Integer.class,issued.id())).isEqualTo(chargeIds.size());
+        UUID method=UUID.randomUUID();jdbc.update("insert into payment_methods(id,organization_id,name,code,status) values(?,?,'Cash','CASH','ACTIVE')",method,org);
+        UUID foreignMethod=UUID.randomUUID();jdbc.update("insert into payment_methods(id,organization_id,name,code,status) values(?,?,'Foreign','FOREIGN','ACTIVE')",foreignMethod,UUID.randomUUID());
+        assertThat((List<Map<String,Object>>)pricing.paymentMethods().get("items")).extracting(m->m.get("id")).contains(method).doesNotContain(foreignMethod);
+        finance.entry(admission,new IpdFinancialService.Entry("DEPOSIT",new BigDecimal("1000"),null,"Advance received","receipt",UUID.randomUUID(),null));
+        UUID applyKey=UUID.randomUUID();var apply=new IpdFinancialService.Entry("DEPOSIT_APPLIED",new BigDecimal("1000"),issued.id(),"Apply advance",null,applyKey,method);
+        finance.entry(admission,apply);finance.entry(admission,apply);
+        assertThat(bills.get(issued.id()).outstandingAmount()).isEqualByComparingTo("4300");
+        assertThatThrownBy(()->payments.create(issued.id(),new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(method,new BigDecimal("4300"),"USD","wrong currency"))).isInstanceOf(BusinessValidationException.class);
+        var payment=payments.create(issued.id(),new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(method,new BigDecimal("4300"),"INR","balance"));
+        assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);
+        finance.entry(admission,new IpdFinancialService.Entry("CREDIT_NOTE",new BigDecimal("100"),issued.id(),"Owner correction",null,UUID.randomUUID(),null));
+        assertThat(bills.get(issued.id()).grandTotal()).isEqualByComparingTo("5300");
+        assertThat(bills.get(issued.id()).outstandingAmount()).isEqualByComparingTo("-100");
+        UUID refundMethod=UUID.randomUUID();jdbc.update("insert into refund_methods(id,organization_id,name,code,status) values(?,?,'Cash','CASH','ACTIVE')",refundMethod,org);
+        var refund=refunds.request(new com.hms.modules.patientbilling.dto.request.PatientRefundRequest(payment.id(),refundMethod,new BigDecimal("100"),"Refund approved credit"));
+        refunds.approve(refund.id());refunds.process(refund.id());
+        assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);
+        finance.entry(admission,new IpdFinancialService.Entry("DEBIT_NOTE",new BigDecimal("200"),issued.id(),"Owner additional correction",null,UUID.randomUUID(),null));
+        payments.create(issued.id(),new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(method,new BigDecimal("200"),"INR","debit settlement"));
+        assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);
+        assertThat(bills.get(issued.id()).grandTotal()).isEqualByComparingTo("5300");
+    }
+    @Test void receptionistCannotAuthorizeAnIpdDiscountAndNoClientTaxOverridesAreAccepted() {
+        closedAdmission();billing.postCharges(admission);
+        var ids=jdbc.query("select id from patient_charges where admission_id=?",(rs,n)->rs.getObject(1,UUID.class),admission);
+        authenticate("RECEPTIONIST",org,branch);
+        assertThatThrownBy(()->bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient,ids,null,admission,"FIXED","Unapproved discount",null,BigDecimal.TEN,null))).isInstanceOf(AuthorizationException.class);
+        authenticate("HOSPITAL_OWNER",org,branch);
+        assertThatThrownBy(()->bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient,ids,null,admission,null,null,null,null,BigDecimal.TEN))).isInstanceOf(BusinessValidationException.class);
+    }
+    UUID packageId,definitionId,labId,labTariffId;
     void packageCatalog(boolean accommodation,boolean validate) {
         UUID department=UUID.randomUUID();packageId=UUID.randomUUID();definitionId=UUID.randomUUID();labId=UUID.randomUUID();
         jdbc.update("insert into departments(id,organization_id,branch_id,name,code,status,created_at,updated_at) values(?,?,?,'General','GEN','ACTIVE',now(),now())",department,org,branch);
         jdbc.update("insert into lab_test_masters(id,organization_id,code,name,price,status,created_at,updated_at) values(?,?,'L1','Included test',100,'ACTIVE',now(),now())",labId,org);
+        labTariffId=UUID.randomUUID();
+        jdbc.update("insert into service_price_versions(id,organization_id,branch_id,service_kind,service_id,price,currency_code,effective_from,status,created_by,version_number,operation_id,lab_pricing) values(?,?,?,'LAB_TEST',?,100,'INR',now()-interval '1 day','PUBLISHED',?,1,?,true)",labTariffId,org,branch,labId,user,UUID.randomUUID());
         jdbc.update("insert into ipd_packages(id,organization_id,branch_id,code,catalog_status,created_by) values(?,?,?,'PKG','ACTIVE',?)",packageId,org,branch,user);
         jdbc.update("insert into ipd_package_versions(id,package_id,version_number,name,category,department_id,description,room_category,included_days,coverage_start_rule,created_by) values(?,?,1,'Package','GENERAL_IPD',?,'Definition','GENERAL',1,'Legacy free text',?)",definitionId,packageId,department,user);
         jdbc.update("insert into ipd_package_version_services(id,package_version_id,service_type,service_id,service_name,quantity) values(?,?,'LAB',?,'Included test',1)",UUID.randomUUID(),definitionId,labId);
@@ -186,12 +274,123 @@ class IpdPricingPostgresTest {
         var activated=packages.activate(admission,new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Activation(packageId,confirmation,"Activate",UUID.randomUUID()));
         Instant at=((Timestamp)activated.get("activated_at")).toInstant();
         UUID before=deliverySource(at.minusSeconds(1));
-        assertThat(packageServices.consume(admission,"LAB",before,labId,new BigDecimal("100"),UUID.randomUUID())).isFalse();
+        assertThat(packageServices.consume(admission,"LAB",before,labId,new BigDecimal("100"),labTariffId)).isFalse();
         UUID included=deliverySource(at);
-        assertThat(packageServices.consume(admission,"LAB",included,labId,new BigDecimal("100"),UUID.randomUUID())).isTrue();
-        assertThat(packageServices.consume(admission,"LAB",included,labId,new BigDecimal("100"),UUID.randomUUID())).isTrue();
+        assertThat(packageServices.consume(admission,"LAB",included,labId,new BigDecimal("100"),labTariffId)).isTrue();
+        assertThat(packageServices.consume(admission,"LAB",included,labId,new BigDecimal("100"),labTariffId)).isTrue();
         UUID extra=deliverySource(at);
-        assertThat(packageServices.consume(admission,"LAB",extra,labId,new BigDecimal("100"),UUID.randomUUID())).isFalse();
+        assertThat(packageServices.consume(admission,"LAB",extra,labId,new BigDecimal("100"),labTariffId)).isFalse();
         assertThat(jdbc.queryForObject("select count(*) from ipd_package_consumption where activation_id=?",Integer.class,activated.get("id"))).isEqualTo(1);
+    }
+    @Test void packageAccommodationSplitsAtActivationAndExpiryWithoutRestartingAdmissionClock() {
+        packageCatalog(true,true);
+        // Explicit structured validation accepts case differences in an existing category label.
+        jdbc.update("update ipd_package_versions set room_category='general' where id=?",definitionId);
+        packages.coverage(new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Coverage(packageId,definitionId,false,true,"IPD_WARD",ward,false,"Same category; upgrades not authorized"));
+        UUID confirmation=clinical();
+        var activated=packages.activate(admission,new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Activation(packageId,confirmation,"Activate",UUID.randomUUID()));
+        Instant at=((Timestamp)activated.get("activated_at")).toInstant(),start=at.minusSeconds(43200),end=at.plusSeconds(129600);
+        UUID assignment=UUID.randomUUID(),version=pricing.resolve(org,"IPD_WARD",ward,branch,Instant.now()).versionId();
+        jdbc.update("insert into bed_assignments(id,admission_id,bed_id,assigned_at,released_at,status) values(?,?,?,?,?,'RELEASED')",assignment,admission,bed,Timestamp.from(start),Timestamp.from(end));
+        var original=List.of(new IpdAccommodationCalculator.Segment(assignment,version,start,end,new BigDecimal("2400"),"INR"));
+        var covered=packageAccommodation.apply(admission,original);
+        assertThat(covered).hasSize(3);
+        var calculated=IpdAccommodationCalculator.calculate(start,end,covered);
+        assertThat(calculated.cycles()).hasSize(2);assertThat(calculated.total()).isEqualByComparingTo("2400");
+        assertThat(original.getFirst().dailyTariff()).isEqualByComparingTo("2400");
+    }
+    @Test void packageUpgradeUsesLockedPositiveDifferentialAndNoDowngradeRefund() {
+        packageCatalog(true,true);UUID confirmation=clinical();
+        var activated=packages.activate(admission,new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Activation(packageId,confirmation,"Activate",UUID.randomUUID()));
+        Instant at=((Timestamp)activated.get("activated_at")).toInstant();UUID upgradedWard=UUID.randomUUID(),upgradedBed=UUID.randomUUID(),assignment=UUID.randomUUID();
+        jdbc.update("insert into wards(id,organization_id,branch_id,name,code,ward_type,status) values(?,?,?,'ICU','ICU','ICU','ACTIVE')",upgradedWard,org,branch);
+        jdbc.update("insert into beds(id,organization_id,branch_id,ward_id,bed_number,bed_type,status,active) values(?,?,?,?,'ICU1','ICU','AVAILABLE',true)",upgradedBed,org,branch,upgradedWard);
+        jdbc.update("insert into bed_assignments(id,admission_id,bed_id,assigned_at,released_at,status) values(?,?,?,?,?,'RELEASED')",assignment,admission,upgradedBed,Timestamp.from(at),Timestamp.from(at.plusSeconds(86400)));
+        UUID version=(UUID)activated.get("accommodation_tariff_version_id");
+        var upgrade=packageAccommodation.apply(admission,List.of(new IpdAccommodationCalculator.Segment(assignment,version,at,at.plusSeconds(86400),new BigDecimal("4800"),"INR")));
+        assertThat(upgrade.getFirst().dailyTariff()).isEqualByComparingTo("2400");
+        var downgrade=packageAccommodation.apply(admission,List.of(new IpdAccommodationCalculator.Segment(assignment,version,at,at.plusSeconds(86400),new BigDecimal("1200"),"INR")));
+        assertThat(downgrade.getFirst().dailyTariff()).isZero();
+        jdbc.update("update wards set ward_type=null where id=?",upgradedWard);
+        assertThatThrownBy(()->packageAccommodation.apply(admission,List.of(new IpdAccommodationCalculator.Segment(assignment,version,at,at.plusSeconds(86400),new BigDecimal("4800"),"INR")))).isInstanceOf(BusinessValidationException.class);
+    }
+    @Test void concurrentPublicationRejectsOneStalePreview() throws Exception {
+        var first=pricing.preview(new IpdPricingService.Batch("INITIAL",List.of(row("IPD_BED",bed,branch,"2400",Instant.now(),null))));
+        var second=pricing.preview(new IpdPricingService.Batch("INITIAL",List.of(row("IPD_BED",bed,branch,"2500",Instant.now().plusSeconds(1),null))));
+        try(var executor=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var futures=executor.invokeAll(List.of((java.util.concurrent.Callable<Boolean>)()->concurrentPublish(first.operationId()),()->concurrentPublish(second.operationId())));
+            assertThat(futures.stream().map(f->{try{return f.get();}catch(Exception e){throw new RuntimeException(e);}}).filter(Boolean::booleanValue).count()).isEqualTo(1);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from service_price_versions where organization_id=? and ipd_pricing",Integer.class,org)).isEqualTo(1);
+    }
+    boolean concurrentPublish(UUID operation) {
+        authenticate("HOSPITAL_OWNER",org,branch);
+        try {pricing.publish(operation);return true;} catch(BusinessValidationException stale) {return false;} finally {SecurityContextHolder.clearContext();}
+    }
+    UUID packageInvoice() {
+        var ids=jdbc.query("select id from patient_charges where admission_id=?",(rs,n)->rs.getObject(1,UUID.class),admission);
+        UUID service=jdbc.queryForObject("select service_id from patient_charges where id=?",UUID.class,ids.getFirst());
+        finance.tax(new IpdFinancialService.Tax(service,branch,BigDecimal.ZERO,"EXPLICIT_TEST_ZERO","Verified test-only zero rate",Instant.now().minusSeconds(10)));
+        var bill=bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient,ids,null,admission,null,null,null,null,null));
+        bills.issue(bill.id());return bill.id();
+    }
+    @Test void cancellationBeforeServiceDeliveryAppendsCreditWithoutRewritingInvoiceOrRefunding() {
+        packageCatalog(false,true);UUID firstClinical=clinical();
+        var activation=packages.activate(admission,new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Activation(packageId,firstClinical,"Activate",UUID.randomUUID()));
+        UUID bill=packageInvoice();UUID changedClinical=clinical();
+        var request=packages.requestAdjustment(admission,(UUID)activation.get("id"),new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Adjustment("CANCELLATION",null,changedClinical,"Eligibility changed before delivery"));
+        UUID requestId=(UUID)request.get("id");
+        assertThat(packages.adjustmentPreview(admission,requestId).get("adjustmentExact")).isEqualTo("-5000.0000");
+        packages.approve(admission,requestId,new BigDecimal("-5000"),"Owner approved reconciled cancellation");
+        packages.approve(admission,requestId,new BigDecimal("-5000"),"Idempotent approval retry");
+        assertThat(bills.get(bill).grandTotal()).isEqualByComparingTo("5000");
+        assertThat(bills.get(bill).outstandingAmount()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from ipd_financial_entries where admission_id=? and entry_type='CREDIT_NOTE'",Integer.class,admission)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from patient_refunds r join patient_payments p on p.id=r.patient_payment_id where p.patient_bill_id=?",Integer.class,bill)).isZero();
+        assertThatThrownBy(()->packages.reject(admission,requestId,"Cannot reject approved request")).isInstanceOf(BusinessValidationException.class);
+    }
+    @Test void cancellationAfterDeliveryUsesHistoricalConsumedTariffAndRejectsChangedPreview() {
+        packageCatalog(false,true);UUID confirmation=clinical();
+        var activation=packages.activate(admission,new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Activation(packageId,confirmation,"Activate",UUID.randomUUID()));
+        UUID source=deliverySource(((Timestamp)activation.get("activated_at")).toInstant());
+        packageServices.consume(admission,"LAB",source,labId,new BigDecimal("100"),labTariffId);
+        UUID bill=packageInvoice();UUID changedClinical=clinical();
+        var request=packages.requestAdjustment(admission,(UUID)activation.get("id"),new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Adjustment("CANCELLATION",null,changedClinical,"Delivered test retained"));
+        UUID requestId=(UUID)request.get("id");
+        assertThat(packages.adjustmentPreview(admission,requestId).get("adjustmentExact")).isEqualTo("-4900.0000");
+        assertThatThrownBy(()->packages.approve(admission,requestId,new BigDecimal("-5000"),"Stale amount")).isInstanceOf(BusinessValidationException.class);
+        packages.approve(admission,requestId,new BigDecimal("-4900"),"Owner approved historical test charge");
+        assertThat(bills.get(bill).grandTotal()).isEqualByComparingTo("5000");assertThat(bills.get(bill).outstandingAmount()).isEqualByComparingTo("100");
+    }
+    @Test void concurrentActivationRetryCreatesOneSnapshotAndOneCharge() throws Exception {
+        packageCatalog(false,true);UUID confirmation=clinical();var request=new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Activation(packageId,confirmation,"Activate once",UUID.randomUUID());
+        try(var executor=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<UUID> action=()->{authenticate("HOSPITAL_OWNER",org,branch);try{return (UUID)packages.activate(admission,request).get("id");}finally{SecurityContextHolder.clearContext();}};
+            var result=executor.invokeAll(List.of(action,action));assertThat(result.get(0).get()).isEqualTo(result.get(1).get());
+        }
+        assertThat(jdbc.queryForObject("select count(*) from ipd_package_activations where admission_id=?",Integer.class,admission)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from ipd_charge_sources where admission_id=?",Integer.class,admission)).isEqualTo(1);
+    }
+    @Test void durablePricingNotificationsAreScopedAndDeduplicated() {
+        UUID role=UUID.randomUUID();
+        jdbc.update("insert into roles(id,organization_id,code,name,scope_type,system_role,status,created_at,updated_at) values(?,?,'HOSPITAL_OWNER','Owner','ORGANIZATION',false,'ACTIVE',now(),now())",role,org);
+        jdbc.update("insert into user_roles(id,user_id,role_id,organization_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),user,role,org,user);
+        publish(row("IPD_BED",bed,branch,"2400",Instant.now().minusSeconds(1),null),"INITIAL");
+        notifications.reconcile();
+        Integer first=jdbc.queryForObject("select count(*) from notifications where organization_id=? and user_id=? and event_type='IPD_PRICING_CHANGED'",Integer.class,org,user);
+        assertThat(first).isPositive();notifications.reconcile();
+        assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id=? and user_id=? and event_type='IPD_PRICING_CHANGED'",Integer.class,org,user)).isEqualTo(first);
+        assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id<>? and user_id=?",Integer.class,org,user)).isZero();
+    }
+    @Test void receptionistReadsEffectivePricesOnlyInTheAuthenticatedBranch() {
+        publish(row("IPD_ADMISSION",org,null,"500",Instant.now().minusSeconds(1),null),"INITIAL");
+        publish(row("IPD_BED",bed,branch,"2400",Instant.now().minusSeconds(1),null),"INITIAL");
+        authenticate("RECEPTIONIST",org,branch);
+        var response=(com.hms.common.response.ApiResponse<?>)effectivePrices.admission();
+        var available=(com.hms.modules.ipd.controller.IpdEffectivePricingController.Availability)response.data();
+        assertThat(available.status()).isEqualTo("CONFIGURED");assertThat(available.price().amount()).isEqualByComparingTo("500");
+        assertThat(effectivePrices.bed(bed)).isNotNull();
+        authenticate("RECEPTIONIST",org,UUID.randomUUID());
+        assertThatThrownBy(()->effectivePrices.bed(bed)).isInstanceOf(AuthorizationException.class);
     }
 }

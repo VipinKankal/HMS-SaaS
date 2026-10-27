@@ -139,12 +139,19 @@ public class OpenApiConfiguration {
             ModelConverters.getInstance().read(ApiErrorResponse.class).forEach(api.getComponents()::addSchemas);
             ModelConverters.getInstance().read(ApiError.class).forEach(api.getComponents()::addSchemas);
             api.getPaths().forEach((path, item) -> item.readOperations().forEach(operation -> {
+            if (operation.getSummary() == null || operation.getSummary().isBlank()) {
+                operation.setSummary("API operation for " + path);
+            }
+            if (operation.getDescription() == null || operation.getDescription().isBlank()) {
+                operation.setDescription("Performs the documented workflow for " + path + ".");
+            }
             String scheme = PUBLIC.contains(path) ? null : path.startsWith("/api/v1/webhooks/")
                     ? "webhookSignature" : path.startsWith("/api/v1/portal/") ? "portalSession" : "staffJwt";
             operation.setSecurity(scheme == null ? List.of() : List.of(new SecurityRequirement().addList(scheme)));
             if (operation.getParameters() != null) {
-                operation.getParameters().removeIf(parameter -> "header".equals(parameter.getIn())
-                        && "Authorization".equalsIgnoreCase(parameter.getName()));
+                operation.getParameters().removeIf(parameter -> "requestId".equals(parameter.getName())
+                        || ("header".equals(parameter.getIn())
+                        && "Authorization".equalsIgnoreCase(parameter.getName())));
                 operation.getParameters().stream().filter(parameter -> parameter.getName().startsWith("X-Webhook-"))
                         .forEach(parameter -> parameter.setRequired(true));
             }

@@ -33,3 +33,15 @@ Existing changes cover Admin inventory/packages, doctor pricing, lab/radiology, 
 ## Verification plan
 
 Run focused pricing/security/financial tests against a disposable loopback PostgreSQL cluster with Flyway; verify immutable versions, concurrent publish, stale previews, exact dates, tenant/branch checks and snapshots. Run frontend tests and production build. Record full-suite failures and authenticated browser status honestly. Never reset or truncate the application database.
+
+## Follow-up evidence and approved policy
+
+The user resolved the rolling-transfer policy: preserve admission-wide 24-hour cycles; waive the entire final partial cycle when it is at most two hours; otherwise weight one full day over the actual partial-cycle segment durations. Never subtract grace from a completed cycle or restart it at transfers.
+
+The user subsequently approved package Option A: coverage begins only at successful authorized activation using server time. Structured coverage and price are snapshotted, pre-activation fees are not silently absorbed, and services need actual clinical performance evidence. Conversion effective-time and consumed-benefit treatment remain explicit decision gaps; do not invent them.
+
+Read-only inspection of the configured application PostgreSQL database found Flyway at V66, before the package table migrations. The existing V74 is the confirmed safe forward correction for V70's missing optimistic-lock column; no duplicate fix was added. Isolated PostgreSQL verification has since passed with Hibernate `ddl-auto=validate` enabled. The configured application database was not reset or migrated by these checks.
+
+Other lab/radiology work changed concurrently during implementation. The IPD pricing migration moved to V80; financial/package additions follow it. Preserve the concurrent V77/V79/V85–V88 work. A mechanical LabPackage callback correction merged invocation of its existing two PrePersist behaviors into one, because Hibernate rejects duplicate callbacks. No laboratory pricing/catalog business rule was changed by that correction.
+
+See `OWNER-IPD-PRICING-IMPLEMENTATION-REPORT.md` for final implementation classifications and executed checks, and `backend/docs/OWNER-IPD-PRICING-API.md` for the actual API contract.

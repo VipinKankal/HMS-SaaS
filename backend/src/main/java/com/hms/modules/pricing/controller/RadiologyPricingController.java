@@ -1,10 +1,7 @@
 package com.hms.modules.pricing.controller;
 
 import com.hms.common.response.ApiResponse;
-import com.hms.common.exception.BusinessValidationException;
 import com.hms.modules.pricing.service.RadiologyPricing;
-import com.hms.modules.radiology.service.RadiologyBillingService;
-import com.hms.security.AuthorizationService;
 import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
 import java.util.*;
@@ -34,7 +31,7 @@ public class RadiologyPricingController {
     }
     @GetMapping(value="/export",produces="text/csv") public String export(@RequestParam(required=false) UUID branchId,@RequestParam String view) {return imports.export(branchId,view);}
     @GetMapping("/analytics") public Object analytics(@RequestParam(required=false) UUID branchId,@RequestParam(required=false) UUID procedureId,
-            @RequestParam(required=false) Instant from,@RequestParam(required=false) Instant to) {
-        return ApiResponse.success(analytics.read(branchId,procedureId,from,to),"Imaging pricing analytics",null);
+            @RequestParam(required=false) UUID modalityId,@RequestParam(required=false) Instant from,@RequestParam(required=false) Instant to) {
+        return ApiResponse.success(analytics.read(branchId,procedureId,modalityId,from,to),"Imaging pricing analytics",null);
     }
 }

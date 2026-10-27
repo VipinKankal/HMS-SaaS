@@ -1,88 +1,49 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { laboratoryApi } from '../../../api/laboratoryPricing.api';
 import { branchService } from '../../../api/branch.api';
+
+const inputClass = 'w-full rounded border border-slate-300 p-2';
 
 export default function PackagePricingPage() {
   const client = useQueryClient();
   const [branch, setBranch] = useState('');
   const [search, setSearch] = useState('');
-  const [form, setForm] = useState({ packageId: '', compositionVersion: '', branchId: '', packagePrice: '', mrp: '', hospitalSellingPrice: '', effectiveFrom: '', reason: '' });
+  const [page, setPage] = useState(0);
+  const [form, setForm] = useState({ packageId: '', packagePrice: '', mrp: '', hospitalSellingPrice: '', effectiveFrom: '', reason: '' });
   const [preview, setPreview] = useState(null);
-  const catalog = useQuery({
-    queryKey: ['laboratory', 'package-pricing', branch, search],
-    queryFn: () => laboratoryApi.packagePricingCatalog({ branchId: branch || undefined, search }),
-  });
+  const catalog = useQuery({ queryKey: ['laboratory', 'package-definitions', branch, search], queryFn: () => laboratoryApi.packageDefinitions({ branchId: branch || undefined, search }) });
   const branches = useQuery({ queryKey: ['laboratory', 'branches'], queryFn: () => branchService.list({ size: 100 }) });
-  const publish = useMutation({
-    mutationFn: () => laboratoryApi.publishPackagePrice({
-      packageId: form.packageId || null,
-      compositionVersion: form.compositionVersion === '' ? null : Number(form.compositionVersion),
-      branchId: form.branchId || null,
-      packagePrice: form.packagePrice === '' ? null : Number(form.packagePrice),
-      mrp: form.mrp === '' ? null : Number(form.mrp),
-      hospitalSellingPrice: form.hospitalSellingPrice === '' ? null : Number(form.hospitalSellingPrice),
-      effectiveFrom: form.effectiveFrom || null,
-      reason: form.reason,
-    }),
-    onSuccess: () => { setPreview(null); client.invalidateQueries({ queryKey: ['laboratory'] }); },
-  });
-  const error = catalog.error || branches.error || publish.error;
+  const history = useQuery({ queryKey: ['laboratory', 'package-history', form.packageId, branch], queryFn: () => laboratoryApi.packagePriceHistory(form.packageId, { branchId: branch || undefined }), enabled: !!form.packageId });
   const rows = catalog.data || [];
-  const change = (field, value) => setForm({ ...form, [field]: value });
-  return (
-    <div className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold">Laboratory Package Pricing</h1>
-        <p>Set initial and revised package prices. Selling price, when present, is the applicable rate.</p>
-      </header>
-      {error && <p role="alert" className="text-red-700">{error.response?.data?.message || error.message}</p>}
-      <label className="block">Package scope <select className="rounded border p-2" value={branch} onChange={(e) => { setBranch(e.target.value); setForm({ ...form, branchId: e.target.value || null }); }}>
-        <option value="">Central Hospital Default</option>
-        {(branches.data?.items || branches.data?.content || []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-      </select></label>
-      <label className="block">Search packages <input className="rounded border p-2" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-      {catalog.isLoading ? <p role="status">Loading package pricing…</p> : (
-        <div className="overflow-auto rounded-xl border bg-white">
-          <table className="w-full text-left text-sm">
-            <thead><tr><th>Package</th><th>Composition Version</th><th>Scope</th><th>Package Price</th><th>Selling Price</th><th>Status</th><th>Effective</th></tr></thead>
-            <tbody>
-              {rows.filter((r) => `${r.package_code} ${r.package_name}`.toLowerCase().includes(search.toLowerCase())).map((r) => (
-                <tr key={r.id} className="border-t">
-                  <td className="p-2">{r.package_name}</td><td className="p-2">{r.composition_version}</td>
-                  <td className="p-2">{r.branch_id ? 'Branch' : 'Central'}</td>
-                  <td className="p-2">{r.package_price}</td>
-                  <td className="p-2">{r.hospital_selling_price ?? 'Uses package price'}</td>
-                  <td className="p-2">{r.status}</td>
-                  <td className="p-2">{r.effective_from}</td>
-                </tr>
-              ))}
-              {rows.length === 0 && <tr><td colSpan="7" className="p-4">No package prices found.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <div className="rounded-xl border bg-white p-4">
-        <h2 className="font-semibold mb-3">Publish package price</h2>
-        <form className="grid gap-3 md:grid-cols-3" onSubmit={(e) => { e.preventDefault(); publish.mutate(); }}>
-          <label>Package <select className="rounded border p-2" required value={form.packageId} onChange={(e) => change('packageId', e.target.value)} disabled={publish.isPending}>
-            <option value="">Select a package</option>
-            {rows.map((r) => <option key={r.package_id} value={r.package_id}>{r.package_name}</option>)}
-          </select></label>
-          <label>Composition version <input className="rounded border p-2" type="number" required min="1" value={form.compositionVersion} onChange={(e) => change('compositionVersion', e.target.value)} disabled={publish.isPending} /></label>
-          <label>Branch (override, optional) <select className="rounded border p-2" value={form.branchId} onChange={(e) => change('branchId', e.target.value)} disabled={publish.isPending}>
-            <option value="">Central</option>
-            {(branches.data?.items || branches.data?.content || []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select></label>
-          <label>Package price (INR) <input className="rounded border p-2" type="number" min="0" step="0.0001" required value={form.packagePrice} onChange={(e) => change('packagePrice', e.target.value)} disabled={publish.isPending} /></label>
-          <label>MRP (optional) <input className="rounded border p-2" type="number" min="0" step="0.0001" value={form.mrp} onChange={(e) => change('mrp', e.target.value)} disabled={publish.isPending} /></label>
-          <label>Hospital selling price (optional) <input className="rounded border p-2" type="number" min="0" step="0.0001" value={form.hospitalSellingPrice} onChange={(e) => change('hospitalSellingPrice', e.target.value)} disabled={publish.isPending} /></label>
-          <label>Effective from <input className="rounded border p-2" type="datetime-local" required value={form.effectiveFrom} onChange={(e) => change('effectiveFrom', e.target.value)} disabled={publish.isPending} /></label>
-          <label className="col-span-3">Reason <textarea className="rounded border p-2" required maxLength={500} value={form.reason} onChange={(e) => change('reason', e.target.value)} disabled={publish.isPending} /></label>
-          <button type="submit" disabled={publish.isPending} className="rounded bg-blue-700 px-4 py-2 text-white">{publish.isPending ? 'Publishing…' : 'Publish package price'}</button>
-        </form>
-      </div>
-      {publish.isSuccess && <p role="status">Package price published successfully.</p>}
-    </div>
-  );
+  const selected = rows.find((r) => r.id === form.packageId);
+  const validate = useMutation({ mutationFn: () => laboratoryApi.previewPackagePrice({ ...form,
+    compositionVersion: selected.current_composition_version, branchId: branch || null,
+    mrp: form.mrp || null, hospitalSellingPrice: form.hospitalSellingPrice || null,
+    effectiveFrom: new Date(form.effectiveFrom).toISOString() }), onSuccess: setPreview });
+  const publish = useMutation({ mutationFn: () => laboratoryApi.publishPackagePrice(preview.operationId), onSuccess: () => { setPreview(null); client.invalidateQueries({ queryKey: ['laboratory'] }); } });
+  const change = (field, value) => { setForm({ ...form, [field]: value }); setPreview(null); };
+  const error = catalog.error || branches.error || validate.error || publish.error || history.error;
+  return <div className="space-y-5">
+    <header className="space-y-1"><h1 className="text-2xl font-bold">Laboratory Package Pricing</h1><p className="text-slate-600">Review the existing clinical composition, preview a price, then confirm publication.</p></header>
+    {error && <p role="alert">{error.response?.data?.message || error.message}</p>}
+    {publish.isSuccess && <p role="status">Package price published successfully.</p>}
+    <section className="grid gap-4 rounded-xl border bg-white p-4 sm:grid-cols-2"><label className="grid gap-1 text-sm font-medium">Package scope <select className={inputClass} value={branch} onChange={(e) => { setBranch(e.target.value); setPreview(null); setPage(0); }}><option value="">Central Hospital Default</option>{(branches.data?.items || branches.data?.content || []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+    <label className="grid gap-1 text-sm font-medium">Search packages <input className={inputClass} placeholder="Package name or code" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); setForm({ ...form, packageId: '' }); setPreview(null); }} /></label></section>
+    {catalog.isLoading ? <p role="status">Loading package catalog...</p> : <div className="overflow-x-auto rounded-xl border bg-white"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{['Package', 'Composition', 'Current effective price', 'Latest scope price', 'Effective date', 'Action'].map((label) => <th className="p-3" key={label}>{label}</th>)}</tr></thead><tbody>
+      {rows.slice(page * 20, page * 20 + 20).map((r) => <tr className="border-t" key={r.id}><td className="p-3">{r.name} / {r.code}</td><td className="p-3">{r.current_composition_version}</td><td className="p-3">{r.current_price ?? 'Pricing pending'}</td><td className="p-3">{r.latest_price ?? 'No scope price'}</td><td className="p-3">{r.effective_from && new Date(r.effective_from).toLocaleString()}</td><td className="p-3"><button type="button" onClick={() => change('packageId', r.id)}>Price / history</button></td></tr>)}
+    </tbody></table>{!rows.length && <p>No packages match this search.</p>}</div>}
+    <div className="flex gap-3"><button type="button" disabled={!page} onClick={() => setPage(page - 1)}>Previous packages</button><span>Page {page + 1}</span><button type="button" disabled={(page + 1) * 20 >= rows.length} onClick={() => setPage(page + 1)}>Next packages</button></div>
+    <form className="grid gap-4 rounded-xl border bg-white p-4 md:grid-cols-3" onSubmit={(e) => { e.preventDefault(); validate.mutate(); }}>
+      <label className="grid gap-1 text-sm font-medium">Package <select className={inputClass} required value={form.packageId} onChange={(e) => change('packageId', e.target.value)}><option value="">Select package</option>{rows.filter((r) => r.catalog_status === 'ACTIVE').map((r) => <option key={r.id} value={r.id}>{r.name} / composition {r.current_composition_version}</option>)}</select></label>
+      {[['packagePrice', 'Package price (INR)'], ['mrp', 'MRP (optional)'], ['hospitalSellingPrice', 'Selling price (optional)']].map(([field, label]) => <label className="grid gap-1 text-sm font-medium" key={field}>{label}<input className={inputClass} type="number" min="0" step="0.0001" required={field === 'packagePrice'} value={form[field]} onChange={(e) => change(field, e.target.value)} /></label>)}
+      <label className="grid gap-1 text-sm font-medium">Effective from <input className={inputClass} type="datetime-local" required value={form.effectiveFrom} onChange={(e) => change('effectiveFrom', e.target.value)} /></label>
+      <label className="grid gap-1 text-sm font-medium md:col-span-2">Reason <textarea className={inputClass} required maxLength={500} value={form.reason} onChange={(e) => change('reason', e.target.value)} /></label>
+      <button disabled={!selected || validate.isPending || publish.isPending}>Preview package price</button>
+    </form>
+    {preview && <section className="rounded-xl border bg-white p-4" aria-label="Package price preview"><h2 className="font-semibold">Confirm persisted package preview</h2><p>Composition {preview.change.compositionVersion}; scope {preview.change.branchId || 'Central hospital'}. Old price: {preview.oldPrice ?? 'Initial pricing'}. New price: {preview.newPrice}. Effective: {preview.change.effectiveFrom}. Reason: {preview.change.reason}.</p>
+      <ul>{preview.includedTests.map((test) => <li key={test.test_id}>{test.test_code_snapshot} / {test.test_name_snapshot}</li>)}</ul>
+      <button type="button" disabled={publish.isPending} onClick={() => publish.mutate()}>Confirm and publish package price</button></section>}
+    {form.packageId && <section className="rounded-xl border bg-white p-4"><h2 className="font-semibold">Package price history</h2>{history.isLoading ? <p>Loading package history...</p> : <ul>{history.data?.map((v) => <li key={v.id}>Version {v.versionNumber}: {v.hospitalSellingPrice ?? v.packagePrice}, effective {new Date(v.effectiveFrom).toLocaleString()} / {v.reason}</li>)}</ul>}</section>}
+  </div>;
 }

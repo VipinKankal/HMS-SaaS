@@ -886,3 +886,5 @@ Reusable error schemas describe the shared exception/security envelope; listed e
 | Users | PATCH | `/api/v1/users/{userId}/status` | Staff JWT | change Status User. Service authorization checks include INACTIVE. Checks may depend on request data and tenant scope. |
 | Users | POST | `/api/v1/users/{userId}/unlock` | Staff JWT | unlock User. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope. |
 
+
+Owner IPD pricing, package activation and financial API details: [OWNER-IPD-PRICING-API.md](docs/OWNER-IPD-PRICING-API.md).

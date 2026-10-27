@@ -28,13 +28,15 @@ public class LabDiscountService {
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final LabDiscountMapper mapper;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public LabDiscountService(LabDiscountRepository repository, AuthorizationService authorizationService,
-            AuditService auditService, LabDiscountMapper mapper) {
+            AuditService auditService, LabDiscountMapper mapper, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.mapper = mapper;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -52,13 +54,21 @@ public class LabDiscountService {
     public LabDiscountResponse create(DiscountCreateRequest request) {
         authorizationService.requireRole("HOSPITAL_OWNER");
         UUID organizationId = authorizationService.requireOrganizationId();
-        if (request.name == null || request.name.isBlank()) {
+        if(request==null) throw new BusinessValidationException("LAB_DISCOUNT_INVALID","Discount is required");
+        if(request.branchId()!=null && !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from branches where id=? and organization_id=?",Integer.class,request.branchId(),organizationId)))
+            throw new BusinessValidationException("LAB_BRANCH_ACCESS_DENIED","Branch unavailable in your hospital");
+        String table="TEST".equals(request.eligibleType())?"lab_test_masters":"lab_packages";
+        if(request.eligibleId()==null || !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from "+table+" where id=? and organization_id=?",Integer.class,request.eligibleId(),organizationId)))
+            throw new BusinessValidationException("LAB_DISCOUNT_INVALID","Eligible service must belong to your hospital");
+        if(request.effectiveUntil()!=null && (request.effectiveFrom()==null || !request.effectiveUntil().isAfter(request.effectiveFrom())))
+            throw new BusinessValidationException("LAB_DISCOUNT_INVALID","End date must follow the effective date");
+        if (request.name == null || request.name.isBlank() || request.name.length()>200) {
             throw new BusinessValidationException("LAB_DISCOUNT_INVALID", "Discount name is required");
         }
         if (!"PERCENTAGE".equals(request.kind) && !"FIXED".equals(request.kind)) {
             throw new BusinessValidationException("LAB_DISCOUNT_INVALID", "Discount kind must be PERCENTAGE or FIXED");
         }
-        if (request.value == null || request.value.signum() < 0) {
+        if (request.value == null || request.value.signum() < 0 || request.value.stripTrailingZeros().scale()>4 || request.value.precision()-request.value.scale()>15) {
             throw new BusinessValidationException("LAB_DISCOUNT_INVALID", "Discount value must be nonnegative");
         }
         if ("PERCENTAGE".equals(request.kind) && request.value.compareTo(BigDecimal.valueOf(100)) > 0) {

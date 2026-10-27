@@ -18,8 +18,7 @@ import java.time.*;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 
-// Flyway owns this disposable schema. Unrelated in-progress IPD entities currently have schema drift.
-@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=none","logging.level.root=WARN","debug=false","logging.level.org.springframework=WARN"})
+@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=validate","logging.level.root=WARN","debug=false","logging.level.org.springframework=WARN"})
 @EnabledIf("databaseAvailable")
 class DoctorConsultationPricingIntegrationTest {
     static boolean databaseAvailable() {return PostgresTestDatabase.available();}

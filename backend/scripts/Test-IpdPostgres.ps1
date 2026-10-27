@@ -32,6 +32,19 @@ foreach ($resource in @(@('resources','resource','src/main/resources'), @('testR
     $null = $entry.AppendChild($directory); $null = $container.AppendChild($entry); $null = $ipdBuild.AppendChild($container)
 }
 $ipdPomPath = Join-Path $ipdVerification 'pom.xml'
+$ipdPlugins=$ipdBuild.SelectSingleNode("*[local-name()='plugins']")
+if($null -eq $ipdPlugins) { $ipdPlugins=$ipdPom.CreateElement('plugins',$ipdNs);$null=$ipdBuild.AppendChild($ipdPlugins) }
+$ipdSurefire=$ipdPlugins.SelectSingleNode("*[local-name()='plugin'][*[local-name()='artifactId']='maven-surefire-plugin']")
+if($null -eq $ipdSurefire) {
+    $ipdSurefire=$ipdPom.CreateElement('plugin',$ipdNs)
+    foreach($pair in @(@('groupId','org.apache.maven.plugins'),@('artifactId','maven-surefire-plugin'))) {
+        $ipdElement=$ipdPom.CreateElement($pair[0],$ipdNs);$ipdElement.InnerText=$pair[1];$null=$ipdSurefire.AppendChild($ipdElement)
+    }
+    $null=$ipdPlugins.AppendChild($ipdSurefire)
+}
+$ipdSurefireConfig=$ipdSurefire.SelectSingleNode("*[local-name()='configuration']")
+if($null -eq $ipdSurefireConfig) { $ipdSurefireConfig=$ipdPom.CreateElement('configuration',$ipdNs);$null=$ipdSurefire.AppendChild($ipdSurefireConfig) }
+$ipdWorkingDirectory=$ipdPom.CreateElement('workingDirectory',$ipdNs);$ipdWorkingDirectory.InnerText=$ipdBackend.Replace('\','/');$null=$ipdSurefireConfig.AppendChild($ipdWorkingDirectory)
 $ipdPom.Save($ipdPomPath)
 $ipdStarted = $false
 function Invoke-IpdPg([string]$tool, [string[]]$arguments) {

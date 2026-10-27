@@ -39,7 +39,6 @@ function Editor({ initial, wards, readOnly, id }) {
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: key }),
-        client.invalidateQueries({ queryKey: ['receptionist', 'ipd'] }),
       ]);
       toast.success(id ? 'Room updated' : 'Room created');
       navigate(base);

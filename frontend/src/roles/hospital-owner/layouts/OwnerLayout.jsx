@@ -35,9 +35,7 @@ const NAV_SECTIONS = [
     ],
   },
   {
-    label: 'Service & Pricing',
-    items: [
-      { key: 'service-pricing', label: 'Service & Pricing', icon: FileBarChart, to: '/hospital-owner/service-pricing', enabled: true },
+     items: [
       { key: 'laboratory-pricing', label: 'Laboratory Test Pricing', icon: FileBarChart, to: '/hospital-owner/laboratory-pricing', enabled: true },
       { key: 'radiology-pricing', label: 'Radiology & Imaging Pricing', icon: FileBarChart, to: '/hospital-owner/radiology-pricing', enabled: true },
       { key: 'package-pricing', label: 'Laboratory Package Pricing', icon: Package, to: '/hospital-owner/package-pricing', enabled: true },
@@ -221,7 +219,7 @@ export default function OwnerLayout() {
         </header>
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-5xl">
+          <div className="mx-auto w-full max-w-7xl">
             <Outlet />
           </div>
         </main>

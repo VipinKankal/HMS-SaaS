@@ -20,10 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import com.hms.modules.patient.service.PatientAge;
 
 @Service
 public class PatientProfileService {
@@ -74,7 +74,7 @@ public class PatientProfileService {
         dto.setDisplayName(patient.getFirstName() + " " + (patient.getMiddleName() != null ? patient.getMiddleName() + " " : "") + patient.getLastName());
         dto.setDateOfBirth(patient.getDateOfBirth() != null ? patient.getDateOfBirth().toString() : null);
         if (patient.getDateOfBirth() != null) {
-            dto.setAge(Period.between(patient.getDateOfBirth(), LocalDate.now()).getYears());
+            dto.setAge(PatientAge.completedYears(patient.getDateOfBirth(), LocalDate.now()));
         }
         dto.setMaritalStatus(patient.getMaritalStatus());
         dto.setStatus(patient.getStatus());

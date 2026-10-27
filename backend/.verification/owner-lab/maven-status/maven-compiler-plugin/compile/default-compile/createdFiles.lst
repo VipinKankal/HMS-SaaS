@@ -81,6 +81,7 @@ com\hms\modules\clinical\controller\PrescriptionController.class
 com\hms\modules\user\entity\UserCredential.class
 com\hms\modules\staff\dto\response\StaffInvitationResponse.class
 com\hms\modules\receptionist\service\AttendantPassService.class
+com\hms\modules\laboratory\dto\request\LabTestMasterBulkUpdateRequest.class
 com\hms\modules\opd\mapper\OpdVisitMapper.class
 com\hms\modules\document\entity\Document.class
 com\hms\modules\pricing\controller\LaboratoryPricingController.class
@@ -163,6 +164,7 @@ com\hms\modules\patientbilling\mapper\PatientPaymentMapper.class
 com\hms\modules\laboratory\service\LabOrderService.class
 com\hms\modules\saasbilling\controller\SaasCouponController.class
 com\hms\modules\user\repository\RecoveryCodeRepository.class
+com\hms\modules\laboratory\service\LabPackagePricingService$EffectiveBase.class
 com\hms\modules\staff\dto\response\StaffChecklistResponse.class
 com\hms\common\exception\UnauthorizedException.class
 com\hms\modules\organization\controller\HospitalSettingController.class
@@ -248,6 +250,7 @@ com\hms\modules\auth\dto\request\RefreshRequest.class
 com\hms\security\JwtAccessTokenService.class
 com\hms\modules\saasbilling\repository\SaasTaxRecordRepository.class
 com\hms\security\rbac\repository\RolePermissionRepository.class
+com\hms\modules\radiology\controller\RadiologyProcedureController$BulkRadiologyProcedureUpdateRequest.class
 com\hms\config\package-info.class
 com\hms\modules\saasbilling\entity\SaasReceipt.class
 com\hms\common\redis\RedisConnectionException.class
@@ -388,6 +391,7 @@ com\hms\modules\notification\service\NotificationService.class
 com\hms\modules\document\util\StorageKeyFactory.class
 com\hms\modules\subscription\entity\Subscription.class
 com\hms\roles\hospitalowner\dashboard\dto\OwnerDashboardResponse$UsageTrendPoint.class
+com\hms\modules\laboratory\service\LabPackagePricingService$Preview.class
 com\hms\modules\laboratory\controller\LabTestCategoryController.class
 com\hms\modules\receptionist\controller\AttendantPassController.class
 com\hms\modules\staff\dto\request\StaffProfessionalDetailsRequest.class
@@ -747,6 +751,7 @@ com\hms\modules\appointment\service\FollowUpEligibilityService$Restriction.class
 com\hms\modules\dicom\dto\response\PacsSeriesMetadata.class
 com\hms\modules\doctor\mapper\DoctorProfileMapper.class
 com\hms\modules\auth\exception\InvalidCredentialsException.class
+com\hms\modules\radiology\dto\request\RadiologyProcedureBulkUpdateRequest.class
 com\hms\modules\laboratory\dto\response\LabPackageCompositionItemResponse.class
 com\hms\modules\master\repository\BloodGroupMasterRepository.class
 com\hms\modules\ipdpackage\dto\IpdPackageRequest.class
@@ -926,6 +931,7 @@ com\hms\modules\organization\repository\OrganizationRepository.class
 com\hms\security\rbac\repository\UserRoleRepository.class
 com\hms\modules\doctor\repository\DoctorFeeRepository.class
 com\hms\modules\dicom\controller\PacsController.class
+com\hms\modules\laboratory\controller\LabTestMasterController$BulkLabTestMasterUpdateRequest.class
 com\hms\modules\patientportal\entity\PatientPortalAccount.class
 com\hms\modules\radiology\dto\request\RadiologyReportRequest.class
 com\hms\roles\superadmin\hospitals\HospitalProvisioningService.class

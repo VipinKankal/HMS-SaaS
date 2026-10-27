@@ -1,6 +1,9 @@
 import { apiClient, unwrapApiResponse } from './client';
 
 export const billingService = {
+  async issueBill(id) {
+    return unwrapApiResponse(await apiClient.post(`/patient-bills/${id}/issue`));
+  },
   async listBills(params = {}) {
     const response = await apiClient.get('/patient-bills', { params });
     return unwrapApiResponse(response);

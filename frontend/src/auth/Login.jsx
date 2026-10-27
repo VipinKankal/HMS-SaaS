@@ -61,6 +61,8 @@ export default function Login() {
               ? '/hospital-admin/overview'
               : roles.includes('DOCTOR')
                 ? '/doctor/dashboard'
+                : roles.includes('RECEPTIONIST')
+                  ? '/receptionist/dashboard'
                 : roles.length > 0
                   ? '/staff/home'
                   : '/access-denied';

@@ -36,6 +36,7 @@ import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
 import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
 @Service
 public class PatientPaymentService {
+    private final com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
 
     private static final String BILL_NOT_FOUND_CODE = "PATIENT_BILL_NOT_FOUND";
     private static final String PAYMENT_NOT_FOUND_CODE = "PATIENT_PAYMENT_NOT_FOUND";
@@ -68,7 +69,7 @@ public class PatientPaymentService {
                                  PaymentMethodRepository paymentMethodRepository,
                                  NumberingService numberingService,
                                  AuthorizationService authorizationService,
-                                 AuditService auditService) {
+                                 AuditService auditService,com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy) {
         this.repository = repository;
         this.billRepository = billRepository;
         this.receiptRepository = receiptRepository;
@@ -77,6 +78,7 @@ public class PatientPaymentService {
         this.numberingService = numberingService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.ipdPolicy = ipdPolicy;
     }
 
     @Transactional
@@ -85,6 +87,7 @@ public class PatientPaymentService {
         PatientBill bill = billRepository.findForUpdate(billId).orElseThrow(() ->
                 new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
         requireBillAccess(bill);
+        ipdPolicy.requirePaymentCurrency(bill.getId(),request.currencyCode());
         if (!STATUS_ISSUED.equals(bill.getStatus())) {
             throw new ConflictException("PATIENT_PAYMENT_BILL_NOT_ISSUED",
                     "Payment is only allowed on issued bills");
@@ -169,6 +172,7 @@ public class PatientPaymentService {
                 new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
 
         if ("SUCCESS".equals(request.status())) {
+            ipdPolicy.requirePaymentCurrency(bill.getId(),payment.getCurrencyCode());
             if (!"PENDING".equals(payment.getStatus())) {
                 throw new ConflictException("INVALID_PAYMENT_STATE", "Payment callback cannot change this state");
             }
@@ -250,6 +254,7 @@ public class PatientPaymentService {
         BigDecimal paid = (bill.getPaidAmount() == null ? BigDecimal.ZERO : bill.getPaidAmount()).add(amount);
         BigDecimal grandTotal = bill.getGrandTotal() == null ? BigDecimal.ZERO : bill.getGrandTotal();
         BigDecimal outstanding = grandTotal.subtract(paid);
+        if(ipdPolicy.isIpdBill(bill.getId())) outstanding=bill.getOutstandingAmount().subtract(amount);
         if (outstanding.signum() < 0) {
             outstanding = BigDecimal.ZERO;
         }

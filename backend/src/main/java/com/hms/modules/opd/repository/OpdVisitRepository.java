@@ -25,6 +25,8 @@ public interface OpdVisitRepository extends JpaRepository<OpdVisit, UUID> {
 
     boolean existsByAppointmentId(UUID appointmentId);
 
+    java.util.Optional<OpdVisit> findByAppointmentId(UUID appointmentId);
+
     org.springframework.data.domain.Page<OpdVisit> findByPatientIdAndOrganizationId(UUID patientId, UUID organizationId, org.springframework.data.domain.Pageable pageable);
 
     org.springframework.data.domain.Page<OpdVisit> findByPatientIdAndOrganizationIdAndBranchId(UUID patientId, UUID organizationId, UUID branchId, org.springframework.data.domain.Pageable pageable);

@@ -7,15 +7,12 @@ import com.hms.modules.radiology.service.RadiologyBillingService;
 import com.hms.security.*;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.*;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -23,7 +20,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Isolated V1..V75 + radiology migration verification only. Does not certify the blocked full migration chain. */
+/** Pricing behavior against the complete migration chain on disposable PostgreSQL. */
 class RadiologyPricingPostgresTest {
     static JdbcTemplate jdbc;
     static TransactionTemplate tx;
@@ -31,16 +28,14 @@ class RadiologyPricingPostgresTest {
     RadiologyBillingService billing;
     AuditService audit;
     UUID org,branch,user,procedure,patient;
-    @BeforeAll static void schema() throws java.io.IOException {
+    @BeforeAll static void schema() {
         String url=System.getProperty("hms.test.jdbc-url");
         Assumptions.assumeTrue(url!=null,"Run with Test-Postgres.ps1 against its disposable database");
         if(!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test")) throw new IllegalArgumentException("Disposable loopback database required");
         String schema="radiology_"+UUID.randomUUID().toString().replace("-","");
         var ds=new DriverManagerDataSource(url+"?currentSchema="+schema,"hms_test","");
-        Flyway.configure().dataSource(ds).schemas(schema).defaultSchema(schema).target("75").load().migrate();
+        Flyway.configure().dataSource(ds).schemas(schema).defaultSchema(schema).load().migrate();
         jdbc=new JdbcTemplate(ds);
-        // Send the complete script to PostgreSQL; generic semicolon splitters cannot parse dollar-quoted functions.
-        jdbc.execute(new ClassPathResource("db/migration/V79__radiology_immutable_pricing.sql").getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
         tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
     }
     @BeforeEach void fixture() {
@@ -150,5 +145,18 @@ class RadiologyPricingPostgresTest {
         assertThat(exact.rows().getFirst().proposedPrice()).isEqualByComparingTo("1100");
         transaction(()->prices.publish(exact.operationId()));
         assertThatThrownBy(()->transaction(()->prices.publish(percent.operationId()))).isInstanceOf(BusinessValidationException.class);
+    }
+    @Test void modalityFilterUsesCatalogMappingForOrdersAndPricingCounts() {
+        UUID modality=UUID.randomUUID();
+        jdbc.update("insert into radiology_modalities(id,organization_id,name,code,status) values(?,?,'X-Ray',?,'ACTIVE')",modality,org,modality.toString());
+        jdbc.update("update radiology_procedures set modality_id=? where id=?",modality,procedure);
+        jdbc.update("insert into radiology_orders(id,organization_id,branch_id,patient_id,procedure_id,status,ordered_at) values(?,?,?,?,?,'ORDERED',now())",UUID.randomUUID(),org,branch,patient,procedure);
+        var analytics=new RadiologyPricingAnalytics(jdbc,new AuthorizationService(),prices);
+        assertThat(prices.catalog(branch,null).getFirst()).containsEntry("modality_id",modality).containsEntry("modality","X-Ray");
+        var matching=analytics.read(branch,null,modality,null,null);
+        assertThat(matching.get("totalServices")).isEqualTo(1);
+        assertThat((List<?>)matching.get("services")).hasSize(1);
+        var other=analytics.read(branch,null,UUID.randomUUID(),null,null);
+        assertThat(other.get("totalServices")).isEqualTo(0);assertThat((List<?>)other.get("services")).isEmpty();
     }
 }

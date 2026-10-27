@@ -42,7 +42,6 @@ export function useBedMutation(mutationFn, callbacks = {}) {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['hospital-admin', 'beds'] }),
         client.invalidateQueries({ queryKey: ['hospital-admin', 'rooms'] }),
-        client.invalidateQueries({ queryKey: ['receptionist', 'ipd'] }),
       ]);
       await callbacks.onSuccess?.(...args);
     },

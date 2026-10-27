@@ -1,6 +1,7 @@
 package com.hms.modules.appointment.dto.response;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 public record AppointmentResponse(
@@ -19,6 +20,15 @@ public record AppointmentResponse(
         String notes,
         UUID bookedBy,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String patientName,
+        String patientMrn,
+        String doctorDisplayName,
+        String departmentName,
+        String appointmentTypeName,
+        BigDecimal bookingFee,
+        String paymentStatus,
+        String opdToken,
+        String queueStatus
 ) {
 }

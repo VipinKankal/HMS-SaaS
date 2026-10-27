@@ -522,6 +522,10 @@ class Flow01Flow02EndToEndIntegrationTests {
     }
 
     private JsonNode okData(ResultActions actions) throws Exception {
+        MvcResult response = actions.andReturn();
+        if (response.getResponse().getStatus() >= 500 && response.getResolvedException() != null) {
+            throw new AssertionError("Unexpected server exception during onboarding", response.getResolvedException());
+        }
         MvcResult result = actions.andExpect(status().isOk()).andReturn();
         return data(result);
     }

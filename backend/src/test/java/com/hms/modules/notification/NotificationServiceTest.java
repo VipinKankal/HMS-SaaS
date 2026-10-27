@@ -63,6 +63,9 @@ class NotificationServiceTest {
 
     @Test
     void createPersistsPendingNotificationWithServerDerivedTenant() {
+        var databaseTime = java.time.Instant.parse("2026-10-26T00:00:00Z");
+        when(jdbcTemplate.queryForObject("select clock_timestamp()", java.time.Instant.class))
+                .thenReturn(databaseTime);
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(repository.save(any(Notification.class))).thenAnswer(invocation -> {
@@ -77,6 +80,7 @@ class NotificationServiceTest {
         assertThat(response.status()).isEqualTo("PENDING");
         assertThat(response.organizationId()).isEqualTo(organizationId);
         assertThat(response.attemptCount()).isZero();
+        assertThat(response.createdAt()).isEqualTo(databaseTime);
         verify(authorizationService).requirePermission("NOTIFICATION_SEND");
         verify(auditService).record(any(AuditService.AuditEntry.class));
     }
@@ -92,6 +96,8 @@ class NotificationServiceTest {
 
     @Test
     void createRendersTemplateIntoTitleAndBody() {
+        when(jdbcTemplate.queryForObject("select clock_timestamp()", java.time.Instant.class))
+                .thenReturn(java.time.Instant.now());
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         NotificationTemplate template = new NotificationTemplate();
@@ -161,6 +167,8 @@ class NotificationServiceTest {
 
     @Test
     void platformSuperAdminCanAccessOnlyTheirRecipientScopedInboxWithoutOrganizationContext() {
+        when(jdbcTemplate.queryForObject("select clock_timestamp()", java.time.Instant.class))
+                .thenReturn(java.time.Instant.now());
         UUID userId = UUID.randomUUID();
         AuthenticatedUser platformAdmin = new AuthenticatedUser(
                 userId, null, null, null, Set.of("SUPER_ADMIN"), Set.of(), 0);

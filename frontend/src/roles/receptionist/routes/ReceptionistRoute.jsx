@@ -4,5 +4,6 @@ import { useSession } from '../../../shared/hooks/useSession';
 export default function ReceptionistRoute({ children }) {
   const { accessToken, roles } = useSession();
   if (!accessToken) return <Navigate to="/login" replace />;
-  return Array.isArray(roles) && roles.includes('RECEPTIONIST') ? children : <Navigate to="/access-denied" replace />;
+  if (!roles.includes('RECEPTIONIST')) return <Navigate to="/access-denied" replace />;
+  return children;
 }

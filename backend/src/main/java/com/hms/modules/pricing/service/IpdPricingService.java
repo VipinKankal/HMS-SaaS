@@ -229,6 +229,12 @@ public class IpdPricingService {
             h.id as base_version_id,
             case when v.id is null then 'PRICING_REQUIRED' else 'CONFIGURED' end as pricing_status
             """+query+" order by i.name,i.service_id limit ? offset ?",args.toArray());
+        if("IPD_BED".equals(kind)) for(var item:items) {
+            var applicable=accommodation(org,(UUID)item.get("branch_id"),(UUID)item.get("service_id"),Instant.now());
+            item.put("applicable_price",applicable==null?null:applicable.amount());
+            item.put("applicable_price_kind",applicable==null?null:applicable.kind());
+            item.put("applicable_price_version_id",applicable==null?null:applicable.versionId());
+        }
         Long total=jdbc.queryForObject("select count(*) "+query,Long.class,params);
         return Map.of("items",items,"totalElements",total,"page",Math.max(0,page),"size",limit);
     }
@@ -254,6 +260,10 @@ public class IpdPricingService {
     @Transactional(readOnly=true)
     public List<Map<String,Object>> billingServices(UUID branch) {
         UUID org=owner();branch(org,branch);
-        return jdbc.queryForList("select id,branch_id,name,code from service_masters where organization_id=? and service_type='IPD_LOCKED' and (?::uuid is null or branch_id=?) order by branch_id,code",org,branch,branch);
+        return jdbc.queryForList("select id,branch_id,name,code,'BILLING_SERVICE' as service_kind from service_masters where organization_id=? and (?::uuid is null or branch_id=? or branch_id is null) union all select id,null,name,code,'RADIOLOGY_PROCEDURE' from radiology_procedures where organization_id=? order by name,code",org,branch,branch,org);
+    }
+    @Transactional(readOnly=true)
+    public Map<String,Object> paymentMethods() {
+        return Map.of("items",jdbc.queryForList("select id,name,code from payment_methods where organization_id=? and status='ACTIVE' order by name,id",owner()));
     }
 }

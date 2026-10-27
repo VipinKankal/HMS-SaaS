@@ -70,6 +70,22 @@ class OpdVisitServiceTest {
     }
 
     @Test
+    void appointmentCheckInReturnsTheExistingVisitInsteadOfIssuingAnotherToken() {
+        UUID patient = UUID.randomUUID(), appointment = UUID.randomUUID();
+        OpdVisit existing = new OpdVisit(); existing.setId(UUID.randomUUID()); existing.setOrganizationId(organization);
+        existing.setBranchId(branch); existing.setPatientId(patient); existing.setVisitNumber("OPD000001"); existing.setStatus("REGISTERED");
+        var request = new OpdVisitRequest(organization, branch, patient, null, null, appointment, null, "REGISTERED", null);
+        when(jdbc.queryForObject(any(String.class), eq(Integer.class), eq(patient), eq(organization))).thenReturn(1);
+        when(jdbc.queryForObject(org.mockito.ArgumentMatchers.contains("from appointments"), eq(Integer.class), eq(appointment), eq(organization), eq(branch), eq(patient))).thenReturn(1);
+        when(repository.findByAppointmentId(appointment)).thenReturn(Optional.of(existing));
+
+        OpdVisitResponse response = service.createCheckedInAppointmentVisit(request);
+
+        assertEquals("OPD000001", response.visitNumber());
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
     void get_notFound_throws() {
         UUID id = UUID.randomUUID();
         when(repository.findById(id)).thenReturn(Optional.empty());

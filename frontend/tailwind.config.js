@@ -4,6 +4,15 @@ export default {
   theme: {
     extend: {
       colors: {
+        canvas: '#f8fafc',
+        surface: '#ffffff',
+        ink: '#0f172a',
+        muted: '#64748b',
+        border: '#e2e8f0',
+        primary: '#2563eb',
+        success: '#15803d',
+        warning: '#b45309',
+        danger: '#b91c1c',
         navy: '#0e223a',
         mist: '#f4f8fd',
         blue: {

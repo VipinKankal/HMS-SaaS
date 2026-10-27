@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,6 +31,8 @@ import com.hms.modules.patient.repository.PatientContactRepository;
 import com.hms.modules.patient.repository.PatientFamilyRelationshipRepository;
 import com.hms.modules.patient.repository.PatientIdentifierRepository;
 import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.modules.master.repository.GenderMasterRepository;
+import com.hms.modules.master.entity.GenderMaster;
 import com.hms.modules.patient.service.ReceptionistPatientRegistrationService;
 import com.hms.security.AuthorizationService;
 
@@ -43,6 +46,7 @@ class ReceptionistPatientRegistrationServiceTest {
     @Mock private NumberingService numbering;
     @Mock private AuthorizationService auth;
     @Mock private AuditService audit;
+    @Mock private GenderMasterRepository genders;
 
     @InjectMocks
     private ReceptionistPatientRegistrationService service;
@@ -78,6 +82,9 @@ class ReceptionistPatientRegistrationServiceTest {
     }
 
     private void mockRepositories() {
+        GenderMaster activeGender = new GenderMaster();
+        activeGender.setStatus("ACTIVE");
+        lenient().when(genders.findById(GENDER_ID)).thenReturn(Optional.of(activeGender));
         lenient().when(contacts.save(any(PatientContact.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(identifiers.save(any(PatientIdentifier.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(relationships.existsByOrganizationIdAndPatientIdAndRelatedPatientIdAndRelationshipType(any(), any(), any(), any())).thenReturn(false);
@@ -109,11 +116,8 @@ class ReceptionistPatientRegistrationServiceTest {
     }
 
     @Test
-    void registerAcceptsEstimatedAgeWithoutDob() {
-        mockAuth(); mockNumbering(); mockRepositories(); mockPatientSave();
-        lenient().when(contacts.findByOrganizationIdAndContactTypeAndContactValue(eq(ORG_ID), eq("MOBILE"), any())).thenReturn(Optional.empty());
-        lenient().when(identifiers.findByOrganizationIdAndIdentifierTypeAndIdentifierValue(eq(ORG_ID), eq("AADHAAR"), any())).thenReturn(Optional.empty());
-        lenient().when(identifiers.findByOrganizationIdAndIdentifierTypeAndIdentifierValue(eq(ORG_ID), eq("ABHA"), any())).thenReturn(Optional.empty());
+    void registerRejectsMissingDobEvenWhenLegacyEstimatedAgeIsSupplied() {
+        org.mockito.Mockito.doReturn(ORG_ID).when(auth).requireOrganizationId();
 
         ReceptionistPatientRegistrationRequest withAge = new ReceptionistPatientRegistrationRequest(
                 "John", null, null, 45, GENDER_ID,
@@ -122,10 +126,9 @@ class ReceptionistPatientRegistrationServiceTest {
                 "NON_ABHA", null, null
         );
 
-        ReceptionistPatientRegistrationResponse response = service.register(withAge);
-
-        assertThat(response.patientId()).isNotNull();
-        assertThat(response.duplicateCandidates()).isNotNull();
+        assertThatThrownBy(() -> service.register(withAge))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Date of birth");
     }
 
     @Test
@@ -341,5 +344,21 @@ class ReceptionistPatientRegistrationServiceTest {
 
         assertThat(response.patientId()).isNotNull();
         assertThat(response.duplicateCandidates()).hasSize(1);
+    }
+
+    @Test
+    void registerDetectsSameNameAndDateOfBirthCandidate() {
+        mockAuth(); mockNumbering(); mockRepositories(); mockPatientSave();
+        Patient existing = new Patient(); existing.setId(UUID.randomUUID()); existing.setUhid("UHID777777"); existing.setFirstName("John"); existing.setLastName("Doe");
+        lenient().when(contacts.findByOrganizationIdAndContactTypeAndContactValue(eq(ORG_ID), eq("MOBILE"), any())).thenReturn(Optional.empty());
+        lenient().when(identifiers.findByOrganizationIdAndIdentifierTypeAndIdentifierValue(eq(ORG_ID), eq("AADHAAR"), any())).thenReturn(Optional.empty());
+        lenient().when(identifiers.findByOrganizationIdAndIdentifierTypeAndIdentifierValue(eq(ORG_ID), eq("ABHA"), any())).thenReturn(Optional.empty());
+        when(patients.findByOrganizationIdAndBranchIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndDateOfBirth(
+                ORG_ID, BRANCH_ID, "John", "Doe", LocalDate.of(1990, 1, 1))).thenReturn(List.of(existing));
+
+        ReceptionistPatientRegistrationResponse response = service.register(baseRequest());
+
+        assertThat(response.duplicateCandidates()).singleElement().satisfies(candidate ->
+                assertThat(candidate.get("matchField")).isEqualTo("nameAndDateOfBirth"));
     }
 }

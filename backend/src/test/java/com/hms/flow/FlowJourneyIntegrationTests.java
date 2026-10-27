@@ -217,6 +217,9 @@ class FlowJourneyIntegrationTests {
         UUID companyId = createCompany(superToken);
         UUID organizationId = createOrganization(superToken, companyId);
         UUID branchId = createBranch(superToken, organizationId, "Race");
+        String ownerEmail = "race-owner-" + shortId() + "@example.test";
+        String ownerToken = issueInvitation(superToken, organizationId, ownerEmail, "HOSPITAL_OWNER", null);
+        acceptInvitation(ownerToken, ownerEmail, "Race", "Owner", OWNER_PASSWORD);
         String email = "race-" + shortId() + "@example.test";
         String rawToken = issueInvitation(superToken, organizationId, email, "HOSPITAL_ADMIN", branchId);
 
@@ -387,7 +390,7 @@ class FlowJourneyIntegrationTests {
                 invitationBody(organizationId, email, roleCode, branchId), 201));
         String inviteUrl = data.path("inviteUrl").asText();
         assertThat(inviteUrl).contains("token=");
-        return inviteUrl.substring(inviteUrl.indexOf("token=") + "token=".length());
+        return inviteUrl.substring(inviteUrl.indexOf("token=") + "token=".length()).split("&", 2)[0];
     }
 
     private Map<String, Object> invitationBody(UUID organizationId, String email, String roleCode, UUID branchId) {

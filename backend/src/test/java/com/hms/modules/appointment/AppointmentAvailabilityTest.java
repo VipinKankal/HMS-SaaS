@@ -19,7 +19,8 @@ class AppointmentAvailabilityTest {
     private final AppointmentService service = new AppointmentService(
             mock(AppointmentRepository.class), authorization, mock(com.hms.modules.opd.service.NumberingService.class),
             mock(com.hms.modules.doctor.service.DoctorAvailabilityService.class), jdbc,
-            mock(com.hms.modules.audit.service.AuditService.class), mock(com.hms.modules.doctor.repository.DoctorFeeRepository.class));
+            mock(com.hms.modules.audit.service.AuditService.class), mock(com.hms.modules.doctor.repository.DoctorFeeRepository.class),
+            mock(com.hms.modules.opd.service.OpdVisitService.class));
 
     @Test
     void doesNotOfferSlotsOnAnActiveBranchHoliday() {

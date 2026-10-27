@@ -38,6 +38,7 @@ import com.hms.modules.patientbilling.repository.RefundMethodRepository;
 import com.hms.modules.patientbilling.service.PatientRefundService;
 @ExtendWith(MockitoExtension.class)
 class PatientRefundServiceTest {
+    @Mock private com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
 
     private final UUID branchId = UUID.randomUUID();
 

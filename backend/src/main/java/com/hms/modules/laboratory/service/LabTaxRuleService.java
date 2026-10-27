@@ -27,13 +27,15 @@ public class LabTaxRuleService {
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final LabTaxRuleMapper mapper;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public LabTaxRuleService(LabTaxRuleRepository repository, AuthorizationService authorizationService,
-            AuditService auditService, LabTaxRuleMapper mapper) {
+            AuditService auditService, LabTaxRuleMapper mapper, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.mapper = mapper;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -51,13 +53,16 @@ public class LabTaxRuleService {
     public LabTaxRuleResponse create(TaxRuleCreateRequest request) {
         authorizationService.requireRole("HOSPITAL_OWNER");
         UUID organizationId = authorizationService.requireOrganizationId();
+        if(request==null) throw new BusinessValidationException("LAB_TAX_RULE_INVALID","Tax draft is required");
+        if(request.branchId()!=null && !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from branches where id=? and organization_id=?",Integer.class,request.branchId(),organizationId)))
+            throw new BusinessValidationException("LAB_BRANCH_ACCESS_DENIED","Branch unavailable in your hospital");
         if (request.ruleName == null || request.ruleName.isBlank()) {
             throw new BusinessValidationException("LAB_TAX_RULE_INVALID", "Tax rule name is required");
         }
         if (request.serviceCategory == null || request.serviceCategory.isBlank()) {
             throw new BusinessValidationException("LAB_TAX_RULE_INVALID", "Service category is required");
         }
-        if (request.applicableRate == null || request.applicableRate.signum() < 0) {
+        if (request.applicableRate == null || request.applicableRate.signum() < 0 || request.applicableRate.stripTrailingZeros().scale()>4 || request.applicableRate.precision()-request.applicableRate.scale()>15) {
             throw new BusinessValidationException("LAB_TAX_RULE_INVALID", "Applicable rate must be nonnegative");
         }
         if (request.effectiveFrom == null) {

@@ -8,10 +8,10 @@ import java.util.UUID;
 public record ReceptionistPatientRegistrationRequest(
         @NotBlank @Size(max = 100) String firstName,
         @Size(max = 100) String lastName,
-        LocalDate dateOfBirth,
+        @NotNull @PastOrPresent LocalDate dateOfBirth,
         @Min(0) @Max(130) Integer estimatedAgeYears,
         @NotNull UUID genderId,
-        @Pattern(regexp = "|[0-9+() -]{7,30}") String mobileNumber,
+        @NotBlank @Pattern(regexp = "(?:[6-9][0-9]{9}|\\+91[ -]?[6-9][0-9]{9})") String mobileNumber,
         @Pattern(regexp = "|[0-9+() -]{7,30}") String alternateMobile,
         @Email @Size(max = 255) String emailAddress,
         @Size(max = 300) String addressLine,
@@ -29,8 +29,6 @@ public record ReceptionistPatientRegistrationRequest(
         UUID relatedPatientId,
         @Pattern(regexp = "|FATHER|MOTHER|SON|DAUGHTER|HUSBAND|WIFE|BROTHER|SISTER|GRANDFATHER|GRANDMOTHER|GRANDSON|GRANDDAUGHTER|GUARDIAN|OTHER") String relationshipType
 ) {
-    @AssertTrue(message = "Provide either date of birth or estimated age")
-    public boolean hasAgeInformation() { return dateOfBirth != null || estimatedAgeYears != null; }
     @AssertTrue(message = "ABHA number is required for the ABHA registration pathway")
     public boolean hasAbhaWhenRequired() { return !"ABHA".equals(registrationPath) || (abhaNumber != null && !abhaNumber.isBlank()); }
     @AssertTrue(message = "Choose both an existing patient and relationship, or neither")

@@ -66,6 +66,12 @@ public class OpdVisitService {
     @Transactional
     public OpdVisitResponse create(OpdVisitRequest request) {
         authorization.requirePermission("OPD_CREATE");
+        return createCheckedInAppointmentVisit(request);
+    }
+
+    /** Creates the canonical queue/token visit for an already-authorized appointment check-in. */
+    @Transactional
+    public OpdVisitResponse createCheckedInAppointmentVisit(OpdVisitRequest request) {
         UUID org = authorization.requireOrganizationId(), branch = authorization.requireBranchId();
         validatePatient(request.patientId(), org);
         validateReferences(request, org);
@@ -75,7 +81,8 @@ public class OpdVisitService {
             jdbc.execute("select pg_advisory_xact_lock(hashtextextended('opd-appointment:" + request.appointmentId() + "',0))");
             Integer matches = jdbc.queryForObject("select count(*) from appointments where id=? and organization_id=? and branch_id=? and patient_id=? and status in ('BOOKED','SCHEDULED','CONFIRMED','CHECKED_IN')", Integer.class, request.appointmentId(), org, branch, request.patientId());
             if (!Integer.valueOf(1).equals(matches)) throw new ResourceNotFoundException("APPOINTMENT_NOT_FOUND", "Appointment not found or unavailable");
-            if (repository.existsByAppointmentId(request.appointmentId())) throw new com.hms.common.exception.ConflictException("OPD_APPOINTMENT_EXISTS", "Appointment is already checked in");
+            var existing = repository.findByAppointmentId(request.appointmentId());
+            if (existing.isPresent()) return OpdVisitMapper.toResponse(existing.get());
         }
         OpdVisit entity = new OpdVisit();
         OpdVisitMapper.apply(entity, request);

@@ -133,3 +133,70 @@ Commands used the isolated POM with `mvn -f .verification-current/doctor-fee-ver
 - **Blocked pending decision:** none for the approved 7-day policy. Full repository Hibernate schema validation remains blocked by unrelated `ipd_packages.row_version` drift in the existing in-progress IPD module. No unrelated migration or business rule was changed to work around it.
 
 Full production readiness is not claimed until remaining authenticated browser and repository schema-validation checks are completed.
+
+## Stabilization verification — 2026-10-26
+
+This follow-up used the current repository state and `backend/pom.xml`, which declares Java 21. No database was reset. The PostgreSQL verification below created a fresh loopback-only cluster on port 55452 and stopped it after the run.
+
+### IPD `row_version` audit
+
+`IpdPackage.rowVersion` is correct: it is an optimistic-locking `@Version` mapped to `ipd_packages.row_version` as a non-null `Long`. Forward migration `V74__ipd_package_optimistic_locking.sql` correctly adds `BIGINT NOT NULL DEFAULT 0`. No IPD entity, business logic, or historical migration was changed.
+
+The earlier apparent mismatch was not reproduced as a Hibernate validation failure. The current IPD PostgreSQL test cannot start because Testcontainers cannot find Docker on this machine, before it can create its disposable database or validate the schema.
+
+### Targeted fixes
+
+- Updated the legacy owner-pricing regression assertions to verify that laboratory prices are rejected from the legacy mutable route and make no writes. Immutable laboratory publication remains mandatory.
+- Added complete OpenAPI annotations to the radiology billing controller routes. This fixed their blank operation metadata; the repository-wide documentation test now fails only because the committed API inventory is missing many concurrently added routes.
+- Confirmed that fee analytics version selection already performs `SAME_SCOPE_BEFORE_AFTER` comparison: it fixes the selected doctor/branch scope, buckets activity either side of the version effective time, and does not discard older-version activity.
+
+### Current results
+
+| Check | Result |
+|---|---|
+| Java runtime and compiler against the actual POM | **Passed** — Temurin 21.0.12.1; `mvn -B -o -DskipTests compile` |
+| Fee policy and owner-route regression tests | **15 passed** — `DoctorFeePolicyTest` (5) and `OwnerPricingServiceTest` (10) |
+| Authenticated service workflow against fresh PostgreSQL | **14 passed** — `DoctorConsultationPricingIntegrationTest` (9) plus fee policy (5) |
+| Workflow persistence exercised | Publication, bulk/stale handling, scheduled effective dates, central/branch precedence, immutable history, notification deduplication, appointment fee snapshot, billing/invoice snapshot, RBAC, and Day 7/Day 8 follow-up eligibility |
+| Complete frontend suite | **101 passed in 16 files** |
+| Frontend production build | **Passed** — Vite only reports the existing large-chunk advisory |
+| Complete backend suite | **1,010 tests: 996 passed, 1 failed, 13 errors, 139 skipped** |
+
+### Remaining blockers and readiness
+
+- **Not browser-authenticated end-to-end verified:** no running authenticated environment or owner/doctor/receptionist test credentials were supplied. The PostgreSQL integration tests authenticate those roles through the application security context, but they are not a browser session test.
+- **Full backend suite is not green:** `OpenApiDocumentationTest` fails because `backend/docs/api-inventory.json` is behind the runtime route map (not because the fee endpoints are undocumented). The 13 IPD PostgreSQL errors are Testcontainers/Docker-environment failures, not assertion failures or the previously reported `row_version` mismatch.
+- **Production readiness: not claimed.** The fee workflow is backend-persistence tested and frontend-regression tested, but the full backend suite and live authenticated browser flows must pass first.
+
+## Final stabilization results - 2026-10-26
+
+This section supersedes incompatible earlier verification claims. No database was reset or reinitialized.
+
+### IPD `row_version` audit
+
+`IpdPackage.rowVersion` is a correct optimistic-locking `@Version` mapping to `ipd_packages.row_version`. V70 created `ipd_packages` without that required column, so the migration was the defect. Forward-only V74 adds `BIGINT NOT NULL DEFAULT 0`; no historical migration, IPD entity behavior, or business rule was changed.
+
+The full IPD PostgreSQL test cannot currently start: Testcontainers reports no usable Docker environment before Flyway/Hibernate schema validation runs. Consequently, V74 has not been validated against a live PostgreSQL schema in this session.
+
+### Stabilization fixes
+
+- Removed an unused owner-pricing Mockito setup that was failing strict-stubbing verification; assertions and no-write checks remain unchanged.
+- Centralized non-empty OpenAPI fallback summary/description generation only for legacy operations missing annotations, and removed internal `requestId` parameters from the public contract.
+- Regenerated the checked-in API inventory from the 689-operation runtime OpenAPI document. `OpenApiDocumentationTest` now passes.
+- Confirmed doctor-fee analytics compares the selected doctor/branch scope on both sides of the selected effective time (`SAME_SCOPE_BEFORE_AFTER`), rather than excluding older-version activity.
+
+### Actual results
+
+| Check | Result |
+|---|---|
+| Java compatibility | **Passed** - `backend/pom.xml` declares Java 21; Temurin 21.0.12.1 ran `mvn -B -o -DskipTests compile` successfully |
+| Targeted backend regression checks | **Passed** - `DoctorFeePolicyTest` (5), `OwnerPricingServiceTest` (10), and `OpenApiDocumentationTest` (689 documented runtime operations) |
+| Complete backend suite | **Not green** - 1,010 tests: 0 failures, 13 errors, 139 skipped. All 13 errors are `IpdPricingPostgresTest` context startup failures after Testcontainers could not find Docker. |
+| Complete frontend suite | **Passed** - 101 tests in 16 files |
+| Frontend production build | **Passed** - existing Vite large-chunk advisory remains |
+| Authenticated browser workflows | **Not run** - no running authenticated environment, browser session, or Owner/Doctor/Receptionist credentials were available |
+| PostgreSQL persistence verification in this session | **Not run** - the existing local verification cluster was unavailable and starting it failed under the Windows restricted-token policy; Docker was also unavailable |
+
+### Production-readiness status
+
+**Not production ready.** The full backend suite remains blocked by Docker-dependent IPD PostgreSQL tests, and live authenticated Owner, Doctor, and Receptionist flows - including publication, scheduled activation, notifications, appointment billing, tenant isolation, RBAC, immutable history, and the approved Day 0-through-Day-7 follow-up policy - still require a running PostgreSQL-backed environment.

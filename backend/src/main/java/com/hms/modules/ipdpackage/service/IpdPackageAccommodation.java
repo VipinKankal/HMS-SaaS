@@ -35,7 +35,10 @@ public class IpdPackageAccommodation {
                         from bed_assignments x join beds b on b.id=x.bed_id left join wards w on w.id=b.ward_id
                         left join rooms r on r.id=b.room_id join service_price_versions v on v.id=? where x.id=?
                         """,p.get("accommodation_tariff_version_id"),s.assignmentId());
-                    boolean same=!categories.isEmpty() && Objects.equals(p.get("accommodation_category"),categories.getFirst().get("category"));
+                    if(categories.isEmpty() || categories.getFirst().get("category")==null)
+                        throw new BusinessValidationException("IPD_PACKAGE_CATEGORY_REVIEW_REQUIRED","Occupancy has no validated accommodation category; upgrade eligibility cannot be inferred");
+                    boolean same=p.get("accommodation_category") instanceof String included
+                        && included.equalsIgnoreCase(String.valueOf(categories.getFirst().get("category")));
                     if(same) effective=BigDecimal.ZERO;
                     else {
                         if(!Boolean.TRUE.equals(p.get("upgrades_allowed"))) throw new BusinessValidationException("IPD_PACKAGE_CATEGORY_REVIEW_REQUIRED","Unapproved accommodation category change requires package financial review");

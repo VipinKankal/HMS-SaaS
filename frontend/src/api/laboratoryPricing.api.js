@@ -1,8 +1,6 @@
 import { apiClient, unwrapApiResponse } from './client';
 const get = async (url, params) => unwrapApiResponse(await apiClient.get(url, { params }));
 const post = async (url, body) => unwrapApiResponse(await apiClient.post(url, body));
-const put = async (url, body) => unwrapApiResponse(await apiClient.put(url, body));
-const del = async (url) => unwrapApiResponse(await apiClient.delete(url));
 const patch = async (url, body) => unwrapApiResponse(await apiClient.patch(url, body));
 
 export const laboratoryApi = {
@@ -33,7 +31,9 @@ export const laboratoryApi = {
   selectPackageTests: (id, body) => post(`/laboratory/packages/${id}/composition`, body),
   // Laboratory package pricing (Hospital Owner)
   packagePricingCatalog: (params) => get('/laboratory/package-pricing', params),
-  publishPackagePrice: (body) => post('/laboratory/package-pricing', body),
+  packageDefinitions: (params) => get('/laboratory/package-pricing/catalog', params),
+  previewPackagePrice: (body) => post('/laboratory/package-pricing/preview', body),
+  publishPackagePrice: (id) => post(`/laboratory/package-pricing/operations/${id}/publish`),
   getPackagePrice: (id) => get(`/laboratory/package-pricing/${id}`),
   packagePriceHistory: (packageId, params) => get(`/laboratory/package-pricing/history/${packageId}`, params),
   // Laboratory discounts (Hospital Owner, draft config)
@@ -46,10 +46,6 @@ export const laboratoryApi = {
   createTaxRule: (body) => post('/laboratory/tax-rules', body),
   getTaxRule: (id) => get(`/laboratory/tax-rules/${id}`),
   publishTaxRule: (id) => post(`/laboratory/tax-rules/${id}/publish`),
-  // Laboratory order-item billing (Receptionist)
-  chargePreview: (orderItemId) => get(`/laboratory/billing/order-items/${orderItemId}/charge-preview`),
-  createCharge: (orderItemId) => post(`/laboratory/billing/order-items/${orderItemId}/charge`),
-  isBillable: (orderItemId) => get(`/laboratory/billing/order-items/${orderItemId}/billable`),
   // Lab orders
   orders: (params) => get('/lab-orders', params),
   getOrder: (id) => get(`/lab-orders/${id}`),

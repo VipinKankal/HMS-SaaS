@@ -17,6 +17,9 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
 
     boolean existsByOrganizationIdAndUhid(UUID organizationId, String uhid);
 
+    java.util.List<Patient> findByOrganizationIdAndBranchIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndDateOfBirth(
+            UUID organizationId, UUID branchId, String firstName, String lastName, LocalDate dateOfBirth);
+
     @Query("""
             select p from Patient p
             where p.organizationId = :organizationId

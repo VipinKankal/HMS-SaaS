@@ -33,6 +33,7 @@ import com.hms.modules.patientbilling.repository.PatientRefundRepository;
 import com.hms.modules.patientbilling.repository.RefundMethodRepository;
 @Service
 public class PatientRefundService {
+    private final com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
 
     private static final String PAYMENT_NOT_FOUND_CODE = "PATIENT_PAYMENT_NOT_FOUND";
     private static final String BILL_NOT_FOUND_CODE = "PATIENT_BILL_NOT_FOUND";
@@ -62,7 +63,7 @@ public class PatientRefundService {
                                 RefundMethodRepository refundMethodRepository,
                                 PatientRefundStatusTransitionPolicy transitionPolicy,
                                 AuthorizationService authorizationService,
-                                AuditService auditService) {
+                                AuditService auditService,com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy) {
         this.repository = repository;
         this.paymentRepository = paymentRepository;
         this.billRepository = billRepository;
@@ -70,6 +71,7 @@ public class PatientRefundService {
         this.transitionPolicy = transitionPolicy;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.ipdPolicy = ipdPolicy;
     }
 
     @Transactional
@@ -160,6 +162,12 @@ public class PatientRefundService {
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "PATIENT_REFUND_PROCESS", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(payment.getPatientId()));
+        if(ipdPolicy.isIpdBill(payment.getPatientBillId())) {
+            PatientBill bill=billRepository.findForUpdate(payment.getPatientBillId()).orElseThrow(() ->
+                new ResourceNotFoundException(BILL_NOT_FOUND_CODE,"Patient bill not found"));
+            bill.setOutstandingAmount(bill.getOutstandingAmount().add(saved.getAmount()));
+            bill.setUpdatedAt(Instant.now());billRepository.save(bill);
+        }
         return PatientRefundMapper.toResponse(saved);
     }
 

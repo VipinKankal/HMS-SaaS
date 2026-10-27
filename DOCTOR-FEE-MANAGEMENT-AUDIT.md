@@ -13,3 +13,7 @@ The approved follow-up policy was supplied during this implementation: Day 0 thr
 The existing `NotificationService.enqueue` and dispatch worker are reused. Durable recipient/event claims prevent duplicate publication and activation alerts. A periodic reconciler discovers pending doctor setup independently of the account-creation transaction, so a notification failure cannot block staff creation. Doctor notifications are personal; receptionist updates are consolidated per branch, operation and effective date. Central changes exclude branches with an applicable override.
 
 Verification discovered unrelated IPD schema drift: Hibernate validation reports missing `ipd_packages.row_version` against a freshly migrated database. The focused pricing integration suite therefore uses Flyway-owned schema with Hibernate DDL disabled, while separately recording that full application schema validation did not pass. Production configuration and existing migrations were not changed to conceal that issue.
+
+## Stabilization audit - 2026-10-26
+
+The `IpdPackage` entity is correct: it maps its optimistic-lock version to non-null `ipd_packages.row_version`. V70 created that table without the column, so the migration was incomplete. Forward migration V74 adds the non-destructive `BIGINT NOT NULL DEFAULT 0` column; historical migrations and IPD behavior were left intact. A live validation remains pending because Testcontainers cannot access Docker and the existing local PostgreSQL verification cluster was unavailable; no database was reset.

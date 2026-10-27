@@ -61,6 +61,7 @@ public class DischargeService {
 
     @Transactional
     public DischargeResponse create(UUID admissionId, DischargeRequest request) {
+        authorizationService.requirePermission("IPD_DISCHARGE");
         Admission admission = requireAdmission(admissionId);
         dischargeGate.medical(admissionId);
         if (admission.getStatus() == null || CLOSED_ADMISSION_STATUSES.contains(admission.getStatus())) {
@@ -96,6 +97,7 @@ public class DischargeService {
 
     @Transactional
     public DischargeResponse finalize(UUID dischargeId) {
+        authorizationService.requirePermission("IPD_DISCHARGE");
         Discharge entity = repository.findById(dischargeId).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Discharge not found"));
         dischargeGate.finalization(entity.getAdmissionId());

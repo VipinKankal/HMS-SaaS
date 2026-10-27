@@ -76,7 +76,7 @@ public class SubscriptionActivationRequestService {
         if (branchIds.size() != 1) return;
 
         for (Subscription candidate : subscriptions.findByOrganizationIdOrderByCreatedAtDesc(organizationId)) {
-            if (!FIRST_ADMIN_LOGIN_WORKFLOWS.contains(candidate.getActivationWorkflow())
+            if (candidate.getActivationWorkflow() == null || !FIRST_ADMIN_LOGIN_WORKFLOWS.contains(candidate.getActivationWorkflow())
                     || !"PENDING".equals(candidate.getStatus())) continue;
             boolean assignedToAdmin = candidate.getBranchId() == null
                     ? branchIds.size() == 1
@@ -84,7 +84,7 @@ public class SubscriptionActivationRequestService {
             if (!assignedToAdmin) continue;
 
             Subscription locked = subscriptions.findForUpdate(candidate.getId()).orElse(null);
-            if (locked == null || !FIRST_ADMIN_LOGIN_WORKFLOWS.contains(locked.getActivationWorkflow())
+            if (locked == null || locked.getActivationWorkflow() == null || !FIRST_ADMIN_LOGIN_WORKFLOWS.contains(locked.getActivationWorkflow())
                     || !"PENDING".equals(locked.getStatus()) || locked.getCurrentPeriodStart() != null) continue;
             BranchOnboarding onboarding = onboardings.findBySubscriptionId(locked.getId()).orElse(null);
             if (onboarding != null && (onboarding.getInvitationId() == null

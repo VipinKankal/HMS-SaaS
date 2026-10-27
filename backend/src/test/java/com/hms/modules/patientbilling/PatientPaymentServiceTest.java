@@ -40,6 +40,7 @@ import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
 import com.hms.modules.patientbilling.service.PatientPaymentService;
 @ExtendWith(MockitoExtension.class)
 class PatientPaymentServiceTest {
+    @Mock private com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
 
     @Mock
     private PatientPaymentRepository repository;

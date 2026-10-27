@@ -15,7 +15,7 @@ export default function DiscountsPage() {
     mutationFn: () => laboratoryApi.createDiscount({
       name: form.name, kind: form.kind, value: form.value === '' ? null : Number(form.value),
       eligibleType: form.eligibleType, eligibleId: form.eligibleId || null, branchId: form.branchId || null,
-      effectiveFrom: form.effectiveFrom || null, effectiveUntil: form.effectiveUntil || null, reason: form.reason,
+      effectiveFrom: form.effectiveFrom ? new Date(form.effectiveFrom).toISOString() : null, effectiveUntil: form.effectiveUntil ? new Date(form.effectiveUntil).toISOString() : null, reason: form.reason,
     }),
     onSuccess: () => { client.invalidateQueries({ queryKey: ['laboratory'] }); },
   });

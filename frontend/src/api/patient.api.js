@@ -1,11 +1,6 @@
 import { apiClient, unwrapApiResponse } from './client';
 
 export const patientService = {
-  async receptionistDirectory(params = {}) {
-    const response = await apiClient.get('/receptionist/patient-directory', { params });
-    return unwrapApiResponse(response);
-  },
-
   async list(params = {}) {
     const response = await apiClient.get('/patients', { params });
     return unwrapApiResponse(response);
@@ -48,27 +43,6 @@ export const patientService = {
 
   async removeFamilyRelationship(patientId, relationshipId) {
     const response = await apiClient.delete(`/patients/${patientId}/family-relationships/${relationshipId}`);
-    return unwrapApiResponse(response);
-  },
-
-  async lookupByHospitalPatientId(hospitalPatientId) {
-    const response = await apiClient.get('/receptionist/patient-lookup', { params: { hospitalPatientId } });
-    return unwrapApiResponse(response);
-  },
-
-  async lookupByAadhaarNumber(aadhaarNumber) {
-    const response = await apiClient.post('/receptionist/patient-lookup/aadhaar', { aadhaarNumber });
-    return unwrapApiResponse(response);
-  },
-
-  async registerReceptionPatient(registrationData) {
-    const response = await apiClient.post('/receptionist/patient-registration', registrationData);
-    return unwrapApiResponse(response);
-  },
-
-  async uploadRegistrationDocument(patientId, file) {
-    const contentBase64 = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(file); });
-    const response = await apiClient.post('/documents', { patientId, title: 'Registration identity document', fileName: file.name, mimeType: file.type || 'application/octet-stream', visibility: 'PRIVATE', contentBase64 });
     return unwrapApiResponse(response);
   },
 

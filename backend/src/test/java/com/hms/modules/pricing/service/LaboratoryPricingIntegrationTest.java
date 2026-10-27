@@ -26,6 +26,10 @@ class LaboratoryPricingIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired com.hms.modules.laboratory.service.LabOrderBillingService billing;
     @Autowired com.hms.modules.patientbilling.service.PatientBillService bills;
+    @Autowired com.hms.modules.laboratory.service.LabPackagePricingService packagePricing;
+    @Autowired com.hms.modules.laboratory.service.LabDiscountService discounts;
+    @Autowired com.hms.modules.laboratory.service.LabTaxRuleService taxes;
+    @Autowired LaboratoryPricingNotifications notifications;
     UUID org,branch,user,test,patient;
     @BeforeEach void fixture(){
         UUID company=UUID.randomUUID();org=UUID.randomUUID();branch=UUID.randomUUID();user=UUID.randomUUID();test=UUID.randomUUID();patient=UUID.randomUUID();
@@ -77,6 +81,65 @@ class LaboratoryPricingIntegrationTest {
     @Test void tenantAndRoleChecksRejectPricingWrites(){
         authenticate("HOSPITAL_ADMIN",org,branch);assertThatThrownBy(()->pricing.preview(List.of(row(null,"1",Instant.now(),null)))).hasMessageContaining("HOSPITAL_OWNER");
         authenticate("HOSPITAL_OWNER",UUID.randomUUID(),branch);assertThatThrownBy(()->pricing.history(test,null)).hasMessageContaining("unavailable");
+    }
+    @Test void deactivatedCatalogCannotBePublishedFromAnOldPreview(){
+        var preview=pricing.preview(List.of(row(null,"100",Instant.now(),null)));
+        jdbc.update("update lab_test_masters set status='INACTIVE' where id=?",test);
+        assertThatThrownBy(()->pricing.publish(preview.operationId())).hasMessageContaining("active catalog");
+        assertThat(pricing.history(test,null)).isEmpty();
+    }
+    UUID packageFixture(){
+        UUID pack=UUID.randomUUID(),composition=UUID.randomUUID();
+        jdbc.update("insert into lab_packages(id,organization_id,code,name,created_by) values(?,?,?,'CBC package',?)",pack,org,pack.toString(),user);
+        jdbc.update("insert into lab_package_composition_versions(id,package_id,version_number,created_by) values(?,?,1,?)",composition,pack,user);
+        jdbc.update("insert into lab_package_composition_items(composition_version_id,test_id,test_code_snapshot,test_name_snapshot) values(?,?,'CBC','CBC')",composition,test);
+        return pack;
+    }
+    com.hms.modules.laboratory.dto.request.LabPackagePriceRequest packageRow(UUID pack,String amount){
+        return new com.hms.modules.laboratory.dto.request.LabPackagePriceRequest(pack,1,null,new BigDecimal(amount),null,null,Instant.now().minusSeconds(1),"Approved package price");
+    }
+    @Test void packagePreviewPublishesImmutablyAndRejectsCompetingPreview(){
+        UUID pack=packageFixture();
+        assertThat(packagePricing.definitions(null,null).getFirst().get("current_price")).isNull();
+        var first=packagePricing.preview(packageRow(pack,"150"));
+        var second=packagePricing.preview(packageRow(pack,"160"));
+        assertThat(first.includedTests()).hasSize(1);
+        assertThat(packagePricing.history(pack,1,null)).isEmpty();
+        var price=packagePricing.publishPreview(first.operationId());
+        assertThat(packagePricing.publishPreview(first.operationId()).id()).isEqualTo(price.id());
+        assertThatThrownBy(()->packagePricing.publishPreview(second.operationId())).hasMessageContaining("changed");
+        assertThatThrownBy(()->jdbc.update("update lab_package_prices set package_price=1 where id=?",price.id())).hasMessageContaining("immutable");
+    }
+    @Test void packageCompositionMustStillMatchAtPublication(){
+        UUID pack=packageFixture();var preview=packagePricing.preview(packageRow(pack,"150"));
+        jdbc.update("update lab_packages set current_composition_version=2 where id=?",pack);
+        assertThatThrownBy(()->packagePricing.publishPreview(preview.operationId())).hasMessageContaining("current package composition");
+        assertThat(packagePricing.history(pack,1,null)).isEmpty();
+    }
+    @Test void draftPoliciesAreScopedAndCannotBeActivated(){
+        var draft=discounts.create(new com.hms.modules.laboratory.service.LabDiscountService.DiscountCreateRequest("Draft","PERCENTAGE",BigDecimal.TEN,"TEST",test,branch,Instant.now(),null,"Pending policy"));
+        assertThat(draft.status()).isEqualTo("DRAFT");
+        assertThatThrownBy(()->discounts.activate(draft.id())).hasMessageContaining("policy");
+        assertThatThrownBy(()->discounts.create(new com.hms.modules.laboratory.service.LabDiscountService.DiscountCreateRequest("Draft","FIXED",BigDecimal.ONE,"TEST",UUID.randomUUID(),branch,Instant.now(),null,"Pending policy"))).hasMessageContaining("hospital");
+        assertThatThrownBy(()->taxes.create(new com.hms.modules.laboratory.service.LabTaxRuleService.TaxRuleCreateRequest("Draft","Lab",BigDecimal.ZERO,Instant.now(),UUID.randomUUID(),null))).hasMessageContaining("hospital");
+    }
+    @Test void committedNotificationsAreDeduplicated(){
+        UUID role=UUID.randomUUID(),otherBranch=UUID.randomUUID(),otherUser=UUID.randomUUID();
+        jdbc.update("insert into roles(id,organization_id,code,name,scope_type,system_role,status,created_at,updated_at) values(?,?,'RECEPTIONIST','Receptionist','BRANCH',false,'ACTIVE',now(),now())",role,org);
+        jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values(?,?,'Other branch',?,'Asia/Kolkata','ACTIVE',now(),now())",otherBranch,org,otherBranch.toString());
+        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,status,created_at,updated_at) values(?,?,'Other','Staff',?,'ACTIVE',now(),now())",otherUser,org,otherUser+"@test.invalid");
+        for(UUID recipient:List.of(user,otherUser)){
+            UUID assigned=recipient.equals(user)?branch:otherBranch;
+            jdbc.update("insert into user_roles(id,user_id,role_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),recipient,role,org,assigned,user);
+            jdbc.update("insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),recipient,org,assigned,user);
+        }
+        var preview=pricing.preview(List.of(row(branch,"100",Instant.now().minusSeconds(1),null)));pricing.publish(preview.operationId());
+        UUID pack=packageFixture();var packagePreview=packagePricing.preview(new com.hms.modules.laboratory.dto.request.LabPackagePriceRequest(pack,1,branch,new BigDecimal("150"),null,null,Instant.now().minusSeconds(1),"Scoped package price"));packagePricing.publishPreview(packagePreview.operationId());
+        notifications.reconcile();notifications.reconcile();
+        assertThat(jdbc.queryForObject("select count(*) from laboratory_pricing_events where event_key=?",Integer.class,"published:"+preview.operationId()+":"+branch)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from laboratory_pricing_events where event_key=?",Integer.class,"published:"+packagePreview.operationId()+":"+branch)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id=? and user_id=? and event_type='LABORATORY_PRICING_CHANGED'",Integer.class,org,user)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id=? and user_id=? and event_type='LABORATORY_PRICING_CHANGED'",Integer.class,org,otherUser)).isZero();
     }
     @Test void chargeAndInvoiceRetainOrderSnapshotAndAnalyticsReadRealRows(){
         Instant now=Instant.now();publish(row(null,"100",now.minusSeconds(10),null));

@@ -118,6 +118,7 @@ public class IpdBillingService {
         var p=packages.getFirst();
         BigDecimal accommodation=BigDecimal.ZERO;
         if(Boolean.TRUE.equals(p.get("includes_accommodation"))) {
+            // shortcut: require closed occupancy; add a provisional settlement workflow before supporting active-stay accommodation cancellation.
             if(a.get("discharge_at")==null) throw invalid("Cancellation rent reconciliation requires completed authoritative occupancy; active-stay cancellation posting remains review-required");
             accommodation=calculate(admission,a,false).total().subtract(calculate(admission,a,true).total());
         }
@@ -130,7 +131,7 @@ public class IpdBillingService {
             """,admission,"PACKAGE:"+activation);
         if(invoices.size()!=1) throw invalid("Package cancellation requires one issued package invoice; financial history will be corrected using an append-only note");
         return Map.of("activationId",activation,"deliveredAccommodation",accommodation,"deliveredServices",services,"packageAmount",p.get("amount"),
-            "adjustment",difference,"invoice",invoices.getFirst(),"refundPolicy","Any credit balance requires the existing authorized refund workflow; no automatic refund.");
+            "adjustment",difference,"adjustmentExact",difference.toPlainString(),"invoice",invoices.getFirst(),"refundPolicy","Any credit balance requires the existing authorized refund workflow; no automatic refund.");
     }
     private UUID billingIdentity(Map<String,Object> a,String kind) {
         return identities.require((UUID)a.get("organization_id"),(UUID)a.get("branch_id"),kind);

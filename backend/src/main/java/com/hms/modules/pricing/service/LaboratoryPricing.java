@@ -120,6 +120,8 @@ public class LaboratoryPricing {
         List<String> errors=new ArrayList<>();
         if(row==null) return List.of("Row is required");
         scope(org,row.testId(),row.branchId());
+        if (!"ACTIVE".equals(jdbc.queryForObject("select status from lab_test_masters where id=? for share",String.class,row.testId())))
+            errors.add("Only active catalog tests can receive a new price");
         if(!scopes.add(row.testId()+":"+row.branchId())) errors.add("Duplicate test and pricing scope");
         UUID latest=latest(org,row.testId(),row.branchId());
         if(!Objects.equals(latest,row.baseVersionId())) errors.add("Price changed; reload and preview again");
@@ -214,12 +216,15 @@ public class LaboratoryPricing {
         if(branch!=null && !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from branches where id=? and organization_id=?",Integer.class,branch,org)))
             throw new AuthorizationException("LAB_BRANCH_ACCESS_DENIED","Branch unavailable");
         return jdbc.queryForList("""
-            select t.*,v.id as latest_version_id,v.price as latest_price,v.selling_price,v.mrp,v.effective_from,
+            select t.*,category.name as category_name,v.id as latest_version_id,v.price as latest_price,v.selling_price,v.mrp,v.effective_from,
             current_price.id as current_version_id,coalesce(current_price.selling_price,current_price.price) as current_price,
-            current_price.branch_id as effective_branch_id, v.created_by as last_published_by,
+            current_price.branch_id as effective_branch_id,current_price.effective_from as current_effective_from,
+            coalesce(v.created_by,current_price.created_by) as last_published_by,
             case when v.effective_from>now() then coalesce(v.selling_price,v.price) end as scheduled_price,
-            case when v.id is null then 'PRICING_PENDING' when v.effective_from>now() then 'SCHEDULED' else 'CONFIGURED' end as pricing_status
-            from lab_test_masters t left join lateral
+            case when v.id is null and current_price.id is null then 'PRICING_PENDING'
+              when v.effective_from>now() then 'SCHEDULED' when v.id is null then 'INHERITED' else 'CONFIGURED' end as pricing_status
+            from lab_test_masters t left join lab_test_categories category on category.id=t.category_id and category.organization_id=t.organization_id
+            left join lateral
             (select * from service_price_versions p where p.organization_id=t.organization_id and p.service_id=t.id
              and p.service_kind='LAB_TEST' and p.branch_id is not distinct from ?::uuid and p.lab_pricing
              order by effective_from desc,created_at desc limit 1) v on true

@@ -1,5 +1,5 @@
 export const STAFF_ROLES = {
-  DOCTOR: 'Doctor', ACCOUNTANT: 'Accountant', RECEPTIONIST: 'Receptionist',
+  DOCTOR: 'Doctor', ACCOUNTANT: 'Accountant',
   LAB_TECHNICIAN: 'Laboratory Staff', RADIOLOGIST: 'Radiologist',
 };
 
@@ -17,10 +17,6 @@ export const PROFESSIONAL_FIELDS = {
     field('consultationModes', 'Consultation modes', ['OPD', 'IPD'], false, 'multi')],
   ACCOUNTANT: [qualification, { ...experience, label: 'Finance experience (years)' },
     field('designation', 'Designation', ['Accountant', 'Senior Accountant', 'Billing Accountant'], true)],
-  RECEPTIONIST: [qualification, experience,
-    field('designation', 'Designation', ['Receptionist', 'Senior Receptionist'], true),
-    field('languages', 'Languages known', ['English', 'Hindi', 'Bengali', 'Tamil', 'Telugu', 'Marathi', 'Other'], false, 'multi'),
-    field('assignedDesk', 'Assigned desk', ['OPD Reception', 'Patient Registration', 'Appointment Desk', 'IPD Admission Desk'])],
   LAB_TECHNICIAN: [field('qualification', 'Qualification', ['DMLT', 'BMLT', 'MLT', 'Other approved qualification'], true),
     field('registrationNumber', 'Professional registration number'), field('medicalCouncil', 'Issuing authority (if registered)'),
     field('registrationJurisdiction', 'Registration jurisdiction (if registered)'),

@@ -166,7 +166,7 @@ public class RadiologyPricing {
         UUID org=owner(); branch(org,branch);
         String term="%"+(search==null?"":search.trim().toLowerCase(Locale.ROOT))+"%";
         return jdbc.queryForList("""
-            select t.id,t.code,t.name,t.status,t.category_id,c.name as category,
+            select t.id,t.code,t.name,t.status,t.category_id,c.name as category,t.modality_id,m.name as modality,
             v.id as latest_version_id,v.price as latest_price,v.effective_from as latest_effective_from,
             a.id as current_version_id,a.price as current_price,a.currency_code,a.branch_id as applied_branch_id,
             a.effective_from,a.created_by,a.created_at,
@@ -174,6 +174,7 @@ public class RadiologyPricing {
             case when a.id is null and s.id is not null then 'SCHEDULED'
                  when a.id is null then 'PRICING_PENDING' else 'ACTIVE' end as pricing_status
             from radiology_procedures t left join radiology_procedure_categories c on c.id=t.category_id
+            left join radiology_modalities m on m.id=t.modality_id and m.organization_id=t.organization_id
             left join lateral (select * from service_price_versions p where p.organization_id=t.organization_id
               and p.service_id=t.id and p.service_kind='RADIOLOGY_PROCEDURE' and p.status<>'CANCELLED'
               and p.branch_id is not distinct from ?::uuid order by p.effective_from desc,p.created_at desc,p.id desc limit 1) v on true

@@ -82,39 +82,16 @@ class OwnerPricingServiceTest {
                 appointmentTypeRepository, impactService);
     }
 
-    private void stubOrgCurrency() {
-        Organization organization = mock(Organization.class);
-        when(organization.getCurrencyCode()).thenReturn("INR");
-        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
-        when(authorization.requireOrganizationId()).thenReturn(organizationId);
-    }
-
     @Test
     void createLabVersionRequiresImmutableLaboratoryPublication() {
-        stubOrgCurrency();
+        when(authorization.requireOrganizationId()).thenReturn(organizationId);
         UUID testId = UUID.randomUUID();
         LabTestMaster test = new LabTestMaster();
         test.setId(testId);
-        test.setOrganizationId(organizationId);
-        test.setName("Complete Blood Count");
-        test.setCode("LAB-CBC");
         test.setPrice(new BigDecimal("150.0000"));
-        when(labTestMasterRepository.findById(testId)).thenReturn(Optional.of(test));
 
         ServicePriceVersion active = new ServicePriceVersion();
-        active.setId(UUID.randomUUID());
         active.setStatus(ServicePriceVersion.STATUS_ACTIVE);
-        active.setPrice(new BigDecimal("150.0000"));
-        when(versionRepository.findActive(eq(ServicePriceVersion.KIND_LAB_TEST), eq(testId),
-                isNull(), isNull(), eq(ServicePriceVersion.STATUS_ACTIVE)))
-                .thenReturn(Optional.of(active));
-        when(versionRepository.save(any(ServicePriceVersion.class))).thenAnswer(invocation -> {
-            ServicePriceVersion entity = invocation.getArgument(0);
-            if (entity.getId() == null) {
-                entity.setId(UUID.randomUUID());
-            }
-            return entity;
-        });
 
         ServicePriceVersionCreateRequest request = new ServicePriceVersionCreateRequest(
                 "LAB_TEST", testId, null, null, new BigDecimal("250.0000"),
@@ -131,23 +108,11 @@ class OwnerPricingServiceTest {
 
     @Test
     void createFutureLaboratoryVersionRequiresImmutableLaboratoryPublication() {
-        stubOrgCurrency();
+        when(authorization.requireOrganizationId()).thenReturn(organizationId);
         UUID testId = UUID.randomUUID();
         LabTestMaster test = new LabTestMaster();
         test.setId(testId);
-        test.setOrganizationId(organizationId);
-        test.setCode("LAB-LIPID");
         test.setPrice(new BigDecimal("300.0000"));
-        when(labTestMasterRepository.findById(testId)).thenReturn(Optional.of(test));
-        when(versionRepository.findActive(any(), eq(testId), isNull(), isNull(),
-                eq(ServicePriceVersion.STATUS_ACTIVE))).thenReturn(Optional.empty());
-        when(versionRepository.save(any(ServicePriceVersion.class))).thenAnswer(invocation -> {
-            ServicePriceVersion entity = invocation.getArgument(0);
-            if (entity.getId() == null) {
-                entity.setId(UUID.randomUUID());
-            }
-            return entity;
-        });
 
         Instant future = Instant.now().plus(7, ChronoUnit.DAYS);
         ServicePriceVersionCreateRequest request = new ServicePriceVersionCreateRequest(

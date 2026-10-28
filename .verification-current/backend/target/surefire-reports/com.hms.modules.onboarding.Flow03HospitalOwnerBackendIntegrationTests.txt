@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.hms.modules.onboarding.Flow03HospitalOwnerBackendIntegrationTests
--------------------------------------------------------------------------------
-Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 24.87 s -- in com.hms.modules.onboarding.Flow03HospitalOwnerBackendIntegrationTests

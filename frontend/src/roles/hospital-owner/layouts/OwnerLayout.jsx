@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
+  BedDouble,
+  ChevronDown,
   FileBarChart,
   LayoutDashboard,
   LogOut,
@@ -9,10 +11,6 @@ import {
   Settings,
   Users,
   X,
-  Package,
-  Percent,
-  Sliders,
-  BarChart3,
 } from 'lucide-react';
 import { clearSession } from '../../../auth/session';
 import { useSession } from '../../../shared/hooks/useSession';
@@ -22,42 +20,84 @@ const NAV_SECTIONS = [
   {
     label: 'Workspace',
     items: [
-      { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, to: '/hospital-owner/dashboard', enabled: true },
-      { key: 'branches', label: 'Branches', icon: Building2, to: '/hospital-owner/branches', enabled: true },
-      { key: 'my-organization', label: 'My Organization', icon: Building2, to: '/hospital-owner/organization', enabled: true },
-      { key: 'reports', label: 'Reports & Analytics', icon: FileBarChart, to: '/hospital-owner/reports', enabled: true },
+      {
+        key: 'dashboard',
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        to: '/hospital-owner/dashboard',
+        enabled: true,
+      },
+      {
+        key: 'branches',
+        label: 'Branches',
+        icon: Building2,
+        to: '/hospital-owner/branches',
+        enabled: true,
+      },
+      {
+        key: 'my-organization',
+        label: 'My Organization',
+        icon: Building2,
+        to: '/hospital-owner/organization',
+        enabled: true,
+      },
+      {
+        key: 'reports',
+        label: 'Reports & Analytics',
+        icon: FileBarChart,
+        to: '/hospital-owner/reports',
+        enabled: true,
+      },
     ],
   },
   {
     label: 'Hospital Admins',
     items: [
-      { key: 'hospital-admins', label: 'Hospital Admins', icon: Users, to: '/hospital-owner/hospital-admins', enabled: true },
-    ],
-  },
-  {
-     items: [
-      { key: 'laboratory-pricing', label: 'Laboratory Test Pricing', icon: FileBarChart, to: '/hospital-owner/laboratory-pricing', enabled: true },
-      { key: 'radiology-pricing', label: 'Radiology & Imaging Pricing', icon: FileBarChart, to: '/hospital-owner/radiology-pricing', enabled: true },
-      { key: 'package-pricing', label: 'Laboratory Package Pricing', icon: Package, to: '/hospital-owner/package-pricing', enabled: true },
-      { key: 'discounts', label: 'Discounts', icon: Percent, to: '/hospital-owner/discounts', enabled: true },
-      { key: 'tax-rules', label: 'Tax Rules', icon: Sliders, to: '/hospital-owner/tax-rules', enabled: true },
-      { key: 'pricing-analytics', label: 'Pricing Analytics', icon: BarChart3, to: '/hospital-owner/pricing-analytics', enabled: true },
-      { key: 'doctor-fees', label: 'Doctor Fee Management', icon: FileBarChart, to: '/hospital-owner/doctor-fees', enabled: true },
-      { key: 'ipd-pricing', label: 'IPD Pricing Management', icon: FileBarChart, to: '/hospital-owner/ipd-pricing', enabled: true },
+      {
+        key: 'hospital-admins',
+        label: 'Hospital Admins',
+        icon: Users,
+        to: '/hospital-owner/hospital-admins',
+        enabled: true,
+      },
     ],
   },
   {
     label: 'Monitoring',
     items: [
-      { key: 'opd-ipd', label: 'OPD & IPD Monitoring', icon: LayoutDashboard, to: '/hospital-owner/monitoring/opd-ipd', enabled: true },
-      { key: 'doctors', label: 'Doctor Monitoring', icon: Users, to: '/hospital-owner/monitoring/doctors', enabled: true },
+      {
+        key: 'opd-ipd',
+        label: 'OPD & IPD Monitoring',
+        icon: LayoutDashboard,
+        to: '/hospital-owner/monitoring/opd-ipd',
+        enabled: true,
+      },
+      {
+        key: 'doctors',
+        label: 'Doctor Monitoring',
+        icon: Users,
+        to: '/hospital-owner/monitoring/doctors',
+        enabled: true,
+      },
     ],
   },
   {
     label: 'Operations',
     items: [
-      { key: 'staff-overview', label: 'Staff Overview', icon: Users, to: '/hospital-owner/staff', enabled: true },
-      { key: 'profile-security', label: 'Profile & Security', icon: Settings, to: '/hospital-owner/profile-security', enabled: true },
+      {
+        key: 'staff-overview',
+        label: 'Staff Overview',
+        icon: Users,
+        to: '/hospital-owner/staff',
+        enabled: true,
+      },
+      {
+        key: 'profile-security',
+        label: 'Profile & Security',
+        icon: Settings,
+        to: '/hospital-owner/profile-security',
+        enabled: true,
+      },
     ],
   },
 ];
@@ -84,7 +124,9 @@ function NavItem({ item, onNavigate }) {
       onClick={onNavigate}
       className={({ isActive }) =>
         `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-          isActive ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          isActive
+            ? 'bg-blue-600 text-white shadow-sm'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
         }`
       }
     >
@@ -94,11 +136,32 @@ function NavItem({ item, onNavigate }) {
   );
 }
 
+const IPD_LINKS = [
+  ['overview', 'Overview'],
+  ['directory', 'Tariff Directory'],
+  ['pending', 'Pending Pricing'],
+  ['admission', 'Admission Fees'],
+  ['rules', 'Billing Rules'],
+  ['transfer', 'Transfer Pricing'],
+  ['bulk', 'Bulk Revision'],
+  ['scheduled', 'Scheduled Changes'],
+  ['history', 'Price History'],
+  ['analytics', 'Analytics'],
+  ['audit', 'Audit Trail'],
+];
+
 function SidebarContent({ onNavigate }) {
   const { user, organization } = useSession();
   const navigate = useNavigate();
   const hospitalName = organization?.name || 'Hospital';
-  const ownerName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'Owner';
+  const ownerName =
+    [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'Owner';
+  const location = useLocation();
+  const ipdActive = location.pathname.startsWith('/hospital-owner/ipd-pricing');
+  const [ipdOpen, setIpdOpen] = useState(ipdActive);
+  useEffect(() => {
+    if (ipdActive) setIpdOpen(true);
+  }, [ipdActive]);
 
   const logout = () => {
     clearSession('logout');
@@ -118,20 +181,51 @@ function SidebarContent({ onNavigate }) {
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-4">
+        <div className="mb-6">
+          <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Fee &amp; Pricing Management
+          </p>
+          <button
+            type="button"
+            onClick={() => setIpdOpen((open) => !open)}
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition ${ipdActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'}`}
+            aria-expanded={ipdOpen}
+          >
+            <BedDouble size={18} />
+            <span className="flex-1">Bed &amp; IPD Pricing Management</span>
+            <ChevronDown size={16} className={ipdOpen ? 'rotate-180' : ''} />
+          </button>
+          {ipdOpen && (
+            <div className="ml-6 mt-1 space-y-1 border-l border-slate-200 pl-2">
+              {IPD_LINKS.map(([key, label]) => (
+                <NavLink
+                  key={key}
+                  to={`/hospital-owner/ipd-pricing/${key}`}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    `block rounded-md px-3 py-2 text-sm ${isActive ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`
+                  }
+                >
+                  {label}
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </div>
         {NAV_SECTIONS.map((section) => {
           const visibleItems = section.items;
           if (!visibleItems.length) return null;
           return (
-          <div key={section.label} className="mb-6">
-            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              {section.label}
-            </p>
-            <div className="space-y-1">
-              {visibleItems.map((item) => (
-                <NavItem key={item.key} item={item} onNavigate={onNavigate} />
-              ))}
+            <div key={section.label} className="mb-6">
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                {section.label}
+              </p>
+              <div className="space-y-1">
+                {visibleItems.map((item) => (
+                  <NavItem key={item.key} item={item} onNavigate={onNavigate} />
+                ))}
+              </div>
             </div>
-          </div>
           );
         })}
       </nav>

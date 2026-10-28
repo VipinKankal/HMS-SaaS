@@ -552,9 +552,7 @@ export function OwnerPricingPage() {
                   key={value}
                   type="button"
                   onClick={() => {
-                    if (value === 'DOCTOR_FEE') { navigateDoctorFees('/hospital-owner/doctor-fees/overview'); return; }
-                    if (value === 'LAB_TEST') { navigateDoctorFees('/hospital-owner/laboratory-pricing'); return; }
-                    if (value === 'RADIOLOGY_PROCEDURE') { navigateDoctorFees('/hospital-owner/radiology-pricing'); return; }
+                    if (value === 'DOCTOR_FEE' || value === 'LAB_TEST' || value === 'RADIOLOGY_PROCEDURE') { navigateDoctorFees('/hospital-owner/service-pricing'); return; }
                     setKind(value);
                     setSelected(null);
                     setDepartmentId('');

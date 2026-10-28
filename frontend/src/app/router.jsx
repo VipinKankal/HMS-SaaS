@@ -17,14 +17,7 @@ import SuperAdminRoute from '../auth/guards/SuperAdminRoute';
 import { SuperAdminFeature } from '../roles/super-admin/SuperAdminFeature';
 import OwnerRoute from '../roles/hospital-owner/routes/OwnerRoute';
 import OwnerLayout from '../roles/hospital-owner/layouts/OwnerLayout';
-import DoctorFeesPage from '../roles/hospital-owner/doctorFees/DoctorFeesPage';
 import IpdPricingPage from '../roles/hospital-owner/ipdPricing/IpdPricingPage';
-import LaboratoryPricingPage from '../roles/hospital-owner/laboratory/LaboratoryPricingPage';
-import RadiologyPricingPage from '../roles/hospital-owner/radiology/RadiologyPricingPage';
-import PackagePricingPage from '../roles/hospital-owner/laboratory/PackagePricingPage';
-import DiscountsPage from '../roles/hospital-owner/laboratory/DiscountsPage';
-import TaxRulesPage from '../roles/hospital-owner/laboratory/TaxRulesPage';
-import PricingAnalyticsPage from '../roles/hospital-owner/laboratory/PricingAnalyticsPage';
 import LaboratoryCatalogPage from '../roles/hospital-admin/laboratory/LaboratoryCatalogPage';
 import { RadiologyCatalogPage, RadiologyEditorPage, RadiologyDetailsPage } from '../roles/hospital-admin/radiology/RadiologyCatalogPage';
 import LaboratoryPackagesPage from '../roles/hospital-admin/laboratory/LaboratoryPackagesPage';
@@ -123,14 +116,14 @@ export const router = createBrowserRouter([
       { path: 'subscriptions', element: <Navigate to="/hospital-owner/branches" replace /> },
       { path: 'hospital-admins', element: <OwnerHospitalAdmins /> },
       { path: 'service-pricing', element: <OwnerPricingPage /> },
-      { path: 'laboratory-pricing', element: <LaboratoryPricingPage /> },
-      { path: 'radiology-pricing', element: <RadiologyPricingPage /> },
-      { path: 'package-pricing', element: <PackagePricingPage /> },
-      { path: 'discounts', element: <DiscountsPage /> },
-      { path: 'tax-rules', element: <TaxRulesPage /> },
-      { path: 'pricing-analytics', element: <PricingAnalyticsPage /> },
-      { path: 'doctor-fees', element: <Navigate to="overview" replace /> },
-      { path: 'doctor-fees/:section', element: <DoctorFeesPage /> },
+      { path: 'laboratory-pricing', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
+      { path: 'radiology-pricing', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
+      { path: 'package-pricing', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
+      { path: 'discounts', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
+      { path: 'tax-rules', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
+      { path: 'pricing-analytics', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
+      { path: 'doctor-fees', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
+      { path: 'doctor-fees/:section', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
       { path: 'ipd-pricing', element: <Navigate to="overview" replace /> },
       { path: 'ipd-pricing/:section', element: <IpdPricingPage /> },
       { path: 'reports', element: <OwnerReportsPage /> },

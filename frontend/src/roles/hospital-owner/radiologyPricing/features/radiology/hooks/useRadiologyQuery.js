@@ -1,0 +1,2 @@
+import{useQuery}from'@tanstack/react-query';import{radiologyApi}from'../api/radiologyApi';// Future-only hook; not mounted by the demo.
+export const useRadiologyQuery=(enabled=false)=>useQuery({queryKey:['radiology-prices'],queryFn:()=>radiologyApi.list().then(r=>r.data),enabled});

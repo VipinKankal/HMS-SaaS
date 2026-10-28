@@ -1,0 +1,16 @@
+.ipd-pricing { color: #0f172a; }
+.ipd-pricing .heading { margin-bottom: 20px; }
+.ipd-pricing .heading h1 { margin: 0 0 6px; font-size: 25px; letter-spacing: -.6px; }
+.ipd-pricing .heading p, .ipd-pricing small { color: #64748b; font-size: 13px; }
+.ipd-pricing .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.ipd-pricing .kpi, .ipd-pricing .panel { border: 1px solid #e2e8f0; border-radius: 13px; background: #fff; }
+.ipd-pricing .kpi { padding: 20px; }.ipd-pricing .kpi span { color: #64748b; font-size: 12px; }.ipd-pricing .kpi strong { display: block; margin-top: 12px; font-size: 30px; }
+.ipd-pricing .panel { margin-bottom: 18px; padding: 22px; }.ipd-pricing .panelhead, .ipd-pricing .item, .ipd-pricing .actions, .ipd-pricing .rule, .ipd-pricing .detailrow { display: flex; align-items: center; gap: 12px; }.ipd-pricing .panelhead { justify-content: space-between; margin-bottom: 16px; }.ipd-pricing .panelhead h2 { margin: 0; font-size: 16px; }
+.ipd-pricing .item { flex-wrap: wrap; border-bottom: 1px solid #eef2f7; padding: 14px 0; }.ipd-pricing .item:last-child { border: 0; }.ipd-pricing .item > div:first-child { min-width: 170px; flex: 1; }.ipd-pricing .item b, .ipd-pricing .item small { display: block; }.ipd-pricing .item small { margin-top: 5px; font-size: 11px; }
+.ipd-pricing .btn { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #2563eb; border-radius: 8px; background: #2563eb; padding: 9px 13px; color: #fff; font-size: 12px; font-weight: 600; }.ipd-pricing .btn.secondary { border-color: #cbd5e1; background: #fff; color: #334155; }
+.ipd-pricing .badge { border-radius: 999px; padding: 4px 10px; background: #dcfce7; color: #166534; font-size: 11px; font-weight: 650; }.ipd-pricing .badge.pending { background: #fef3c7; color: #92400e; }
+.ipd-pricing .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }.ipd-pricing .quicklink { border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; color: #1d4ed8; font-size: 13px; }
+.ipd-pricing input, .ipd-pricing select, .ipd-pricing textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 11px; background: #fff; }.ipd-pricing .form { display: grid; max-width: 650px; gap: 16px; }.ipd-pricing .form label { display: grid; gap: 7px; font-size: 13px; font-weight: 600; }
+.ipd-pricing .detailprice, .ipd-pricing .info { border-radius: 10px; background: #eff6ff; padding: 16px; }.ipd-pricing .detailprice { margin-bottom: 16px; font-size: 28px; font-weight: 700; }.ipd-pricing .detailprice small { display: block; margin-top: 5px; }.ipd-pricing .detailrow { justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding: 12px 0; }.ipd-pricing .detailrow span { color: #64748b; }.ipd-pricing .rule { justify-content: space-between; border: 1px solid #e2e8f0; border-radius: 10px; margin: 10px 0; padding: 16px; }.ipd-pricing .error { color: #b91c1c; font-size: 12px; }
+.ipd-pricing .overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0f172a77; padding: 20px; }.ipd-pricing .dialog { width: min(440px, 100%); border-radius: 14px; background: #fff; padding: 26px; }
+@media (max-width: 700px) { .ipd-pricing .kpis, .ipd-pricing .quick { grid-template-columns: 1fr; } }

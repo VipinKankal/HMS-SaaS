@@ -18,6 +18,34 @@ import { SuperAdminFeature } from '../roles/super-admin/SuperAdminFeature';
 import OwnerRoute from '../roles/hospital-owner/routes/OwnerRoute';
 import OwnerLayout from '../roles/hospital-owner/layouts/OwnerLayout';
 import IpdPricingPage from '../roles/hospital-owner/ipdPricing/IpdPricingPage';
+import LaboratoryPricingPage from '../roles/hospital-owner/laboratory/LaboratoryPricingPage';
+import LaboratoryPricingOverviewPage from '../roles/hospital-owner/laboratory/pages/Overview';
+import LaboratoryPricingDirectoryPage from '../roles/hospital-owner/laboratory/pages/Directory';
+import { ItemDetails as LaboratoryPricingDetailsPage, EditItem as LaboratoryPricingEditorPage } from '../roles/hospital-owner/laboratory/pages/Item';
+import LaboratoryPricingBulkPage from '../roles/hospital-owner/laboratory/pages/Bulk';
+import LaboratoryPricingCopyPage from '../roles/hospital-owner/laboratory/pages/BranchCopy';
+import LaboratoryPricingScheduledPage from '../roles/hospital-owner/laboratory/pages/Scheduled';
+import LaboratoryPricingHistoryPage from '../roles/hospital-owner/laboratory/pages/History';
+import LaboratoryPricingAnalyticsPage from '../roles/hospital-owner/laboratory/pages/Analytics';
+import RadiologyPricingPage from '../roles/hospital-owner/radiologyPricing/RadiologyPricingPage';
+import RadiologyOverviewPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/Overview';
+import RadiologyDirectoryPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/ServiceDirectory';
+import OwnerRadiologyDetailsPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/ServiceDetails';
+import OwnerRadiologyEditorPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/PriceEditor';
+import RadiologyAddPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/AddService';
+import RadiologyBulkPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/BulkRevision';
+import RadiologyCopyPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/BranchCopy';
+import RadiologyScheduledPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/ScheduledChanges';
+import RadiologyHistoryPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/PriceHistory';
+import RadiologyAnalyticsPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/Analytics';
+import RadiologyAuditPage from '../roles/hospital-owner/radiologyPricing/pages/radiology/AuditTrail';
+import IpdPricingOverviewPage from '../roles/hospital-owner/ipdPricing/pages/Overview';
+import IpdPricingDirectoryPage from '../roles/hospital-owner/ipdPricing/pages/TariffDirectory';
+import IpdAdmissionFeesPage from '../roles/hospital-owner/ipdPricing/pages/AdmissionFees';
+import IpdBillingRulesPage from '../roles/hospital-owner/ipdPricing/pages/BillingRules';
+import IpdTransferPricingPage from '../roles/hospital-owner/ipdPricing/pages/TransferPricing';
+import IpdBulkRevisionPage from '../roles/hospital-owner/ipdPricing/pages/BulkRevision';
+import { Analytics as IpdAnalyticsPage, Audit as IpdAuditTrailPage, History as IpdPriceHistoryPage, Scheduled as IpdScheduledChangesPage } from '../roles/hospital-owner/ipdPricing/pages/Records';
 import LaboratoryCatalogPage from '../roles/hospital-admin/laboratory/LaboratoryCatalogPage';
 import { RadiologyCatalogPage, RadiologyEditorPage, RadiologyDetailsPage } from '../roles/hospital-admin/radiology/RadiologyCatalogPage';
 import LaboratoryPackagesPage from '../roles/hospital-admin/laboratory/LaboratoryPackagesPage';
@@ -116,16 +144,36 @@ export const router = createBrowserRouter([
       { path: 'subscriptions', element: <Navigate to="/hospital-owner/branches" replace /> },
       { path: 'hospital-admins', element: <OwnerHospitalAdmins /> },
       { path: 'service-pricing', element: <OwnerPricingPage /> },
-      { path: 'laboratory-pricing', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
-      { path: 'radiology-pricing', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
+      { path: 'laboratory-pricing', element: <LaboratoryPricingPage />, children: [
+        { index: true, element: <Navigate to="overview" replace /> }, { path: 'overview', element: <LaboratoryPricingOverviewPage /> }, { path: 'directory', element: <LaboratoryPricingDirectoryPage /> }, { path: 'pending', element: <LaboratoryPricingDirectoryPage pending /> }, { path: 'item/:id', element: <LaboratoryPricingDetailsPage /> }, { path: 'item/:id/edit', element: <LaboratoryPricingEditorPage /> }, { path: 'bulk', element: <LaboratoryPricingBulkPage /> }, { path: 'copy', element: <LaboratoryPricingCopyPage /> }, { path: 'scheduled', element: <LaboratoryPricingScheduledPage /> }, { path: 'history', element: <LaboratoryPricingHistoryPage /> }, { path: 'analytics', element: <LaboratoryPricingAnalyticsPage /> },
+      ] },
+      { path: 'radiology-pricing', element: <RadiologyPricingPage />, children: [
+        { index: true, element: <Navigate to="overview" replace /> }, { path: 'overview', element: <RadiologyOverviewPage /> }, { path: 'services', element: <RadiologyDirectoryPage /> }, { path: 'pending', element: <RadiologyDirectoryPage pendingOnly /> }, { path: 'new', element: <RadiologyAddPage /> }, { path: 'services/:id', element: <OwnerRadiologyDetailsPage /> }, { path: 'services/:id/edit', element: <OwnerRadiologyEditorPage /> }, { path: 'bulk', element: <RadiologyBulkPage /> }, { path: 'copy', element: <RadiologyCopyPage /> }, { path: 'scheduled', element: <RadiologyScheduledPage /> }, { path: 'history', element: <RadiologyHistoryPage /> }, { path: 'analytics', element: <RadiologyAnalyticsPage /> }, { path: 'audit', element: <RadiologyAuditPage /> },
+      ] },
       { path: 'package-pricing', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
       { path: 'discounts', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
       { path: 'tax-rules', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
       { path: 'pricing-analytics', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
       { path: 'doctor-fees', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
       { path: 'doctor-fees/:section', element: <Navigate to="/hospital-owner/service-pricing" replace /> },
-      { path: 'ipd-pricing', element: <Navigate to="overview" replace /> },
-      { path: 'ipd-pricing/:section', element: <IpdPricingPage /> },
+      {
+        path: 'ipd-pricing',
+        element: <IpdPricingPage />,
+        children: [
+          { index: true, element: <Navigate to="overview" replace /> },
+          { path: 'overview', element: <IpdPricingOverviewPage /> },
+          { path: 'directory', element: <IpdPricingDirectoryPage /> },
+          { path: 'pending', element: <IpdPricingDirectoryPage /> },
+          { path: 'admission', element: <IpdAdmissionFeesPage /> },
+          { path: 'rules', element: <IpdBillingRulesPage /> },
+          { path: 'transfer', element: <IpdTransferPricingPage /> },
+          { path: 'bulk', element: <IpdBulkRevisionPage /> },
+          { path: 'scheduled', element: <IpdScheduledChangesPage /> },
+          { path: 'history', element: <IpdPriceHistoryPage /> },
+          { path: 'analytics', element: <IpdAnalyticsPage /> },
+          { path: 'audit', element: <IpdAuditTrailPage /> },
+        ],
+      },
       { path: 'reports', element: <OwnerReportsPage /> },
       { path: 'alerts', element: <Navigate to="/hospital-owner/notifications" replace /> },
       { path: 'notifications', element: <NotificationInboxPage /> },

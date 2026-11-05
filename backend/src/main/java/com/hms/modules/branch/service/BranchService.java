@@ -26,6 +26,7 @@ import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.common.code.DisplayCodeService;
 @Service
 public class BranchService {
 
@@ -42,16 +43,18 @@ public class BranchService {
     private final BranchSettingRepository branchSettingRepository;
     private final com.hms.security.TenantAdministrationAccessService access;
     private final AuditService auditService;
+    private final DisplayCodeService displayCodes;
 
     public BranchService(BranchRepository repository, OrganizationRepository organizationRepository,
                          BranchSettingRepository branchSettingRepository,
                          com.hms.security.TenantAdministrationAccessService access,
-                         AuditService auditService) {
+                         AuditService auditService, DisplayCodeService displayCodes) {
         this.repository = repository;
         this.organizationRepository = organizationRepository;
         this.branchSettingRepository = branchSettingRepository;
         this.access=access;
         this.auditService=auditService;
+        this.displayCodes=displayCodes;
     }
 
     @Transactional(readOnly = true)
@@ -88,11 +91,11 @@ public class BranchService {
     public BranchResponse create(BranchRequest request) {
         access.permission("BRANCH_CREATE"); access.requireOrganization(request.organizationId());
         Organization organization = requireOrganization(request.organizationId());
-        if (repository.existsByOrganizationIdAndCode(request.organizationId(), request.code())) {
-            throw new ConflictException(DUPLICATE_CODE, "Branch code already exists for this organization");
-        }
         Branch entity = new Branch();
-        BranchMapper.apply(entity, request, organization);
+        BranchMapper.apply(entity, new BranchRequest(request.organizationId(), request.name(),
+                displayCodes.next("branch_code_seq", "BRN-"), request.registrationNumber(), request.phone(), request.email(),
+                request.addressLine1(), request.addressLine2(), request.city(), request.state(), request.country(),
+                request.postalCode(), request.timezone(), request.status()), organization);
         Branch saved = repository.save(entity);
 
         // Create default branch settings (Section 7: System creates Branch Settings with default configuration)
@@ -116,13 +119,9 @@ public class BranchService {
         Branch entity = require(id);
         if (!entity.getOrganization().getId().equals(request.organizationId())) throw new com.hms.common.exception.BusinessValidationException("BRANCH_ORGANIZATION_IMMUTABLE","Branch cannot be moved between organizations");
         Organization organization = requireOrganization(request.organizationId());
-        boolean duplicate = repository.findByOrganizationIdAndCode(request.organizationId(), request.code())
-                .filter(existing -> !existing.getId().equals(id))
-                .isPresent();
-        if (duplicate) {
-            throw new ConflictException(DUPLICATE_CODE, "Branch code already exists for this organization");
-        }
-        BranchMapper.apply(entity, request, organization);
+        BranchMapper.apply(entity, new BranchRequest(request.organizationId(), request.name(), entity.getCode(),
+                request.registrationNumber(), request.phone(), request.email(), request.addressLine1(), request.addressLine2(),
+                request.city(), request.state(), request.country(), request.postalCode(), request.timezone(), request.status()), organization);
         return BranchMapper.toResponse(repository.save(entity));
     }
 

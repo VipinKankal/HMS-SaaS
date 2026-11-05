@@ -1,0 +1,74 @@
+.notifications-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+.notifications-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.notifications-kpis .MuiCard-root {
+  padding: 20px;
+}
+.notifications-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+}
+.notification-filter-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notification-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 18px 20px;
+  cursor: pointer;
+}
+.notification-row:hover,
+.notification-row:focus {
+  background: #f4f6f8;
+  outline: none;
+}
+.notification-row.is-unread {
+  background: #f0f7ff;
+}
+.notification-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 64px 20px;
+  color: #637381;
+}
+.drawer-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+}
+@media (max-width: 700px) {
+  .notifications-heading,
+  .notifications-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .notifications-kpis {
+    grid-template-columns: 1fr;
+  }
+  .notification-filter-buttons {
+    flex-wrap: wrap;
+  }
+}

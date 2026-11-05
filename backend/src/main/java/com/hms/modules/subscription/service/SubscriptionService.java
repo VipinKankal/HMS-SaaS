@@ -2,7 +2,6 @@ package com.hms.modules.subscription.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,12 +16,14 @@ import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.modules.subscription.dto.request.SubscriptionRequest;
 import com.hms.modules.subscription.dto.response.SubscriptionResponse;
+import com.hms.modules.subscription.dto.request.SubscriptionPlanChangeRequest;
 import com.hms.roles.superadmin.plans.entity.Plan;
 import com.hms.modules.subscription.entity.Subscription;
 import com.hms.modules.subscription.mapper.SubscriptionMapper;
 import com.hms.roles.superadmin.plans.repository.PlanRepository;
 import com.hms.modules.subscription.repository.SubscriptionRepository;
 import com.hms.modules.subscription.policy.SubscriptionStateTransitionPolicy;
+import com.hms.common.code.DisplayCodeService;
 @Service
 public class SubscriptionService {
 
@@ -35,17 +36,18 @@ public class SubscriptionService {
     private final SubscriptionStateTransitionPolicy transitionPolicy;
     private final com.hms.security.PlatformAccessService access;
     private final com.hms.modules.audit.service.AuditService audit;
+    private final DisplayCodeService displayCodes;
 
     public SubscriptionService(SubscriptionRepository repository,
                                PlanRepository planRepository,
                                com.hms.modules.organization.repository.OrganizationRepository organizationRepository,
                                SubscriptionStateTransitionPolicy transitionPolicy,
-                               com.hms.security.PlatformAccessService access, com.hms.modules.audit.service.AuditService audit) {
+                               com.hms.security.PlatformAccessService access, com.hms.modules.audit.service.AuditService audit, DisplayCodeService displayCodes) {
         this.repository = repository;
         this.planRepository = planRepository;
         this.organizationRepository = organizationRepository;
         this.transitionPolicy = transitionPolicy;
-        this.access = access; this.audit = audit;
+        this.access = access; this.audit = audit; this.displayCodes = displayCodes;
     }
 
     @Transactional(readOnly = true)
@@ -62,7 +64,7 @@ public class SubscriptionService {
             organizationId = callerOrganization;
             companyId = null;
         }
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(Subscription::getCreatedAt)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         boolean hasStatus = status != null && !status.isBlank();
         Page<Subscription> results;
         if (companyId != null) {
@@ -128,6 +130,7 @@ public class SubscriptionService {
         }
 
         Subscription subscription = new Subscription();
+        subscription.setCode(displayCodes.next("subscription_code_seq", "SUB-"));
         subscription.setOrganizationId(orgId);
         subscription.setBranchId(branchId);
         subscription.setPlanId(plan.getId());
@@ -199,6 +202,27 @@ public class SubscriptionService {
             default -> { }
         }
         return SubscriptionMapper.toResponse(repository.save(subscription));
+    }
+
+    @Transactional
+    public SubscriptionResponse changePlan(UUID id, SubscriptionPlanChangeRequest request) {
+        access.requireAdministrator();
+        Subscription subscription = repository.findForUpdate(id).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Subscription not found"));
+        access.requireOrganization(subscription.getOrganizationId());
+        if (List.of("CANCELLED", "EXPIRED").contains(subscription.getStatus()))
+            throw new com.hms.common.exception.BusinessValidationException("SUBSCRIPTION_TERMINAL", "A terminal subscription cannot change plan");
+        Plan plan = planRepository.findById(request.planId()).orElseThrow(() -> new ResourceNotFoundException(PLAN_NOT_FOUND_CODE, "Plan not found"));
+        if (!"ACTIVE".equals(plan.getStatus()))
+            throw new com.hms.common.exception.BusinessValidationException("PLAN_INACTIVE", "The selected plan is not active");
+        UUID previous = subscription.getPlanId();
+        subscription.setPlanId(plan.getId());
+        subscription.setPriceSnapshot(plan.getPrice());
+        subscription.setCurrencyCode(plan.getCurrencyCode());
+        subscription.setUpdatedAt(Instant.now());
+        Subscription saved = repository.save(subscription);
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("SUBSCRIPTION", "SUBSCRIPTION_PLAN_CHANGED", "Subscription", id)
+                .withOrganization(saved.getOrganizationId()).withSnapshot(java.util.Map.of("planId", previous == null ? "" : previous.toString()), java.util.Map.of("planId", plan.getId().toString())));
+        return SubscriptionMapper.toResponse(saved);
     }
 
     private Subscription require(UUID id) {

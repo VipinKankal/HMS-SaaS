@@ -1,0 +1,17 @@
+.inspection-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 12px 0 24px;
+}
+.inspection-card {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+  padding: 24px;
+}
+.inspection-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}

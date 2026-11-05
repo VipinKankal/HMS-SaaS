@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import java.util.List;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
@@ -33,14 +34,19 @@ public class PlanController {
     public PlanController(PlanService service) {
         this.service = service;
     }
+    @GetMapping("/modules")
+    public ResponseEntity<ApiResponse<List<String>>> modules(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.modules(), "Plan modules retrieved", requestId));
+    }
     @io.swagger.v3.oas.annotations.Operation(summary = "list Plan", description = "list Plan. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<PlanResponse>>> list(
-            @RequestParam(required = false) UUID companyId,
-            @RequestParam(required = false) String status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(name = "companyId", required = false) UUID companyId,
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(companyId, status, page, size), "Plans retrieved", requestId));

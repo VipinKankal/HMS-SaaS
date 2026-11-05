@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -28,6 +29,7 @@ import com.hms.modules.auth.dto.request.RefreshRequest;
 import com.hms.modules.auth.service.AccessContextService;
 import com.hms.modules.auth.service.AuthService;
 import com.hms.common.exception.UnauthorizedException;
+import com.hms.common.exception.LoginRateLimitedException;
 import com.hms.security.JwtAccessTokenService;
 import com.hms.modules.subscription.service.SubscriptionActivationRequestService;
 import com.hms.modules.user.entity.RefreshToken;
@@ -140,6 +142,33 @@ class AuthServiceTest {
                 .isInstanceOf(UnauthorizedException.class);
 
         verify(userService).registerFailedLogin(credential);
+    }
+
+    @Test
+    void activeSuperAdminRestrictionReturns429WithoutPasswordVerification() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(null);
+        user.setEmail("platform@example.test");
+        user.setStatus("ACTIVE");
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setLockedUntil(Instant.now().plusSeconds(120));
+
+        when(userRepository.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull("platform@example.test"))
+                .thenReturn(List.of(user));
+        when(accessContextService.resolve(user)).thenReturn(new AccessContextService.UserAccessContext(
+                user, null, UUID.randomUUID(), null, Set.of("SUPER_ADMIN"), Set.of(), List.of(), Set.of()));
+        when(userService.credentialForUpdate(userId)).thenReturn(credential);
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("platform@example.test", "pw", null, null)))
+                .isInstanceOf(LoginRateLimitedException.class)
+                .satisfies(error -> assertThat(((LoginRateLimitedException) error).getRetryAfterSeconds()).isPositive());
+
+        verify(passwordEncoder, never()).matches(any(), any());
+        verify(loginAuditService).record(userId, null, "platform@example.test", "LOGIN", false,
+                "SUPER_ADMIN_RESTRICTION_REJECTED");
     }
 
     @Test

@@ -10,7 +10,7 @@ public record OrganizationRequest(
         @NotNull UUID companyId,
         @NotBlank @Size(max = 250) String name,
         @Size(max = 300) String legalName,
-        @NotBlank @Size(max = 50) String code,
+        @Size(max = 50) String code,
         @Size(max = 100) String registrationNumber,
         @NotBlank @Size(max = 255) String email,
         @Size(max = 30) String phone,

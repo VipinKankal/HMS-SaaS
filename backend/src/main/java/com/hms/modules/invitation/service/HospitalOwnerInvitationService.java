@@ -215,6 +215,19 @@ public class HospitalOwnerInvitationService {
         if (branchId != null) {
             requireInvitationBranch(organization.getId(), branchId, ownerIssued, roleCode);
         }
+        if (!ownerIssued && ROLE_HOSPITAL_OWNER.equals(roleCode)) {
+            boolean firstAuthorizedBranch = onboardingRepository != null
+                    && onboardingRepository.findByOrganizationIdOrderByCreatedAtDesc(organization.getId()).stream()
+                    .anyMatch(onboarding -> (BranchOnboarding.STATUS_APPROVED.equals(onboarding.getStatus())
+                            || BranchOnboarding.STATUS_ACTIVATED.equals(onboarding.getStatus())
+                            || BranchOnboarding.STATUS_INVITED.equals(onboarding.getStatus())
+                            || BranchOnboarding.STATUS_ACCEPTED.equals(onboarding.getStatus()))
+                            && onboarding.getReviewedAt() != null);
+            if (!firstAuthorizedBranch) {
+                throw new BusinessValidationException("OWNER_INVITATION_LOCKED",
+                        "An owner invitation is available only after the first branch is authorized");
+            }
+        }
         if (ROLE_HOSPITAL_ADMIN.equals(roleCode) && branchId != null
                 && repository.existsByBranchIdAndRoleCodeAndStatusIn(branchId, ROLE_HOSPITAL_ADMIN,
                 List.of(HospitalOwnerInvitation.STATUS_PENDING, HospitalOwnerInvitation.STATUS_ACCEPTED))) {
@@ -526,16 +539,6 @@ public class HospitalOwnerInvitationService {
         return authorization.hasRole(ROLE_HOSPITAL_OWNER)
                 && !authorization.hasRole("SUPER_ADMIN")
                 && !authorization.hasRole("COMPANY_ADMIN");
-    }
-
-    private Branch requireActiveBranch(UUID organizationId, UUID branchId) {
-        Branch branch = branchRepository.findByIdAndOrganizationId(branchId, organizationId)
-                .orElseThrow(() -> new ResourceNotFoundException("BRANCH_NOT_FOUND",
-                        "Branch not found for this hospital"));
-        if (!STATUS_ACTIVE.equals(branch.getStatus())) {
-            throw new BusinessValidationException("BRANCH_INACTIVE", "The selected branch is not active");
-        }
-        return branch;
     }
 
     private Branch requireInvitationBranch(UUID organizationId, UUID branchId, boolean ownerIssued, String roleCode) {

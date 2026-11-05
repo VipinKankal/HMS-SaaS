@@ -23,6 +23,7 @@ import com.hms.modules.onboarding.dto.request.BranchPaymentSubmissionRequest;
 import com.hms.modules.onboarding.dto.request.BranchPaymentVerificationRequest;
 import com.hms.modules.onboarding.dto.request.BranchVisitCompletionRequest;
 import com.hms.modules.onboarding.dto.request.BranchVisitScheduleRequest;
+import com.hms.modules.onboarding.dto.request.BranchOwnerPlanDecisionRequest;
 import com.hms.modules.onboarding.dto.request.BranchRequestRejectRequest;
 import com.hms.modules.onboarding.dto.request.BranchOnboardingInvitationRequest;
 import com.hms.modules.onboarding.dto.response.BranchOnboardingInvitationStatusResponse;
@@ -121,6 +122,12 @@ public class BranchOnboardingController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.confirmRecommendedPlan(id, accepted),
                 accepted ? "Recommended plan accepted" : "Recommended plan declined", requestId));
+    }
+    @PostMapping("/{id}/plan-recommendation/decision")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> planDecision(
+            @PathVariable UUID id, @Valid @RequestBody BranchOwnerPlanDecisionRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.decideRecommendedPlan(id, request), "Plan decision saved", requestId));
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "submit Payment Branch Onboarding", description = "submit Payment Branch Onboarding. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")

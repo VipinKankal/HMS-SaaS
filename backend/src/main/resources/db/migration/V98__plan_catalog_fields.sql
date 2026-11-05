@@ -1,0 +1,13 @@
+ALTER TABLE plans ADD COLUMN category VARCHAR(30) NOT NULL DEFAULT 'STANDARD';
+ALTER TABLE plans ADD COLUMN setup_fee NUMERIC(19,4);
+ALTER TABLE plans ADD COLUMN discount_percent NUMERIC(5,2);
+ALTER TABLE plans ADD COLUMN tax_percent NUMERIC(5,2);
+ALTER TABLE plans ADD COLUMN grace_period_days INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE plans ADD COLUMN yearly_visit_limit INTEGER;
+ALTER TABLE plans ADD COLUMN storage_limit_gb INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE plans ADD CONSTRAINT ck_plans_category CHECK (category IN ('STANDARD','CUSTOM','ENTERPRISE'));
+ALTER TABLE plans ADD CONSTRAINT ck_plans_discount_percent CHECK (discount_percent IS NULL OR discount_percent BETWEEN 0 AND 100);
+ALTER TABLE plans ADD CONSTRAINT ck_plans_tax_percent CHECK (tax_percent IS NULL OR tax_percent BETWEEN 0 AND 100);
+ALTER TABLE plans ADD CONSTRAINT ck_plans_grace_period_days CHECK (grace_period_days >= 0);
+ALTER TABLE plans ADD CONSTRAINT ck_plans_yearly_visit_limit CHECK (yearly_visit_limit IS NULL OR yearly_visit_limit >= 0);
+ALTER TABLE plans ADD CONSTRAINT ck_plans_storage_limit_gb CHECK (storage_limit_gb >= 1);

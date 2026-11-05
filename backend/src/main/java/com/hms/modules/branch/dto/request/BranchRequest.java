@@ -9,7 +9,7 @@ import java.util.UUID;
 public record BranchRequest(
         @NotNull UUID organizationId,
         @NotBlank @Size(max = 200) String name,
-        @NotBlank @Size(max = 50) String code,
+        @Size(max = 50) String code,
         @Size(max = 100) String registrationNumber,
         @Size(max = 30) String phone,
         @Size(max = 255) String email,

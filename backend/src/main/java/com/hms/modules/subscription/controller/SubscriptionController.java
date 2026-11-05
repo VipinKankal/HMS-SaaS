@@ -20,6 +20,7 @@ import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.subscription.dto.request.SubscriptionRequest;
 import com.hms.modules.subscription.dto.request.SubscriptionStatusRequest;
+import com.hms.modules.subscription.dto.request.SubscriptionPlanChangeRequest;
 import com.hms.modules.subscription.dto.response.SubscriptionResponse;
 import com.hms.modules.subscription.service.SubscriptionService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
@@ -36,11 +37,11 @@ public class SubscriptionController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<SubscriptionResponse>>> list(
-            @RequestParam(required = false) UUID companyId,
-            @RequestParam(required = false) UUID organizationId,
-            @RequestParam(required = false) String status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(name = "companyId", required = false) UUID companyId,
+            @RequestParam(name = "organizationId", required = false) UUID organizationId,
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(companyId, organizationId, status, page, size),
@@ -73,6 +74,12 @@ public class SubscriptionController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.transitionStatus(id, request.status()), "Subscription status updated", requestId));
+    }
+    @PostMapping("/{id}/plan")
+    public ResponseEntity<ApiResponse<SubscriptionResponse>> changePlan(
+            @PathVariable UUID id, @Valid @RequestBody SubscriptionPlanChangeRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.changePlan(id, request), "Subscription plan changed", requestId));
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "activate Subscription", description = "activate Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")

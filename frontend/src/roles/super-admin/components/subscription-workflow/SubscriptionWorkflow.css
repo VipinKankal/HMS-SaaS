@@ -1,0 +1,266 @@
+.subscription-workflow-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.subscription-kpi {
+  padding: 20px;
+}
+.subscription-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px;
+}
+.standard-plans-table {
+  width: 100%;
+}
+.standard-plans-table .MuiTableContainer-root {
+  width: 100%;
+  overflow-x: hidden;
+}
+.standard-plans-table .MuiTable-root {
+  width: 100%;
+  table-layout: fixed;
+}
+.standard-plans-table .MuiTableCell-root {
+  padding: 8px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+}
+.standard-plans-table .MuiTableCell-root:nth-child(4),
+.standard-plans-table .MuiTableCell-root:nth-child(5),
+.standard-plans-table .MuiTableCell-root:nth-child(6),
+.standard-plans-table .MuiTableCell-root:nth-child(7),
+.standard-plans-table .MuiTableCell-root:nth-child(8) {
+  text-align: right;
+}
+.standard-plans-table .MuiTableCell-root:nth-child(2) {
+  width: 20%;
+  white-space: normal;
+}
+.standard-plans-table .MuiTableCell-root:nth-child(3) { width: 10%; }
+.standard-plans-table .MuiTableCell-root:nth-child(4) { width: 9%; }
+.standard-plans-table .MuiTableCell-root:nth-child(5) { width: 10%; }
+.standard-plans-table .MuiTableCell-root:nth-child(6) { width: 9%; }
+.standard-plans-table .MuiTableCell-root:nth-child(7) { width: 8%; }
+.standard-plans-table .MuiTableCell-root:nth-child(8) { width: 8%; }
+.standard-plans-table .MuiTableCell-root:nth-child(9) { width: 8%; }
+.standard-plans-table .MuiTableCell-root:nth-child(10) { width: 8%; }
+.standard-plans-table .MuiTableCell-root:nth-child(11) { width: 8%; }
+.standard-plans-table .MuiTableCell-root .MuiTypography-root {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.subscription-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 18px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+.plan-builder-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  align-items: start;
+  gap: 24px;
+  width: min(100%, 1080px);
+  margin: 0 auto;
+}
+.add-on-plan-builder-layout {
+  grid-template-columns: minmax(0, 1fr) 380px;
+  max-width: 1080px;
+}
+.add-on-plan-builder-layout .subscription-form {
+  max-width: none;
+}
+.plan-section-title {
+  grid-column: 1 / -1;
+  padding-top: 8px;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.25);
+}
+.plan-module-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.subscription-form > .MuiTypography-root:not(.plan-section-title),
+.subscription-form > .MuiBox-root,
+.subscription-form > .form-actions {
+  min-width: 0;
+}
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  grid-column: 1 / -1;
+}
+.subscription-form > .MuiTypography-colorError {
+  grid-column: 1 / -1;
+}
+.subscription-preview-wrapper {
+  width: 380px;
+  margin: 0;
+  max-width: 100%;
+   top: calc(var(--layout-header-desktop-height, 72px) + 20px);
+  align-self: start;
+  max-height: none;
+  overflow: visible;
+  right: 24px;
+  z-index: 1;
+}
+.subscription-preview {
+  width: 100%;
+  margin: 0;
+  padding: 16px;
+  border-radius: 12px;
+}
+.subscription-preview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+}
+.subscription-preview-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.subscription-preview-meta,
+.subscription-preview-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+.subscription-preview-price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 18px;
+}
+.subscription-preview-price h3 {
+  line-height: 1;
+}
+.subscription-preview-discount {
+  color: #2eaf70;
+  font-weight: 700;
+}
+.subscription-preview-pricing-summary {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(127, 127, 127, 0.2);
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+}
+.subscription-preview-pricing-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.subscription-preview-pricing-summary .subscription-preview-total {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(127, 127, 127, 0.2);
+}
+.subscription-preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.subscription-preview-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(127, 127, 127, 0.2);
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+}
+.detail-line {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 16px;
+}
+@media (max-width: 600px) {
+  .subscription-workflow-heading,
+  .subscription-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .detail-line {
+    grid-template-columns: 1fr;
+  }
+  .subscription-form {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+  .plan-builder-layout {
+    display: block;
+    width: 100%;
+  }
+  .subscription-preview {
+    margin-top: 16px;
+  }
+  .subscription-preview-wrapper {
+    position: static;
+    margin-top: 16px;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+  }
+  .plan-module-grid {
+    grid-template-columns: 1fr;
+  }
+  .subscription-preview-head {
+    flex-direction: column;
+  }
+  .standard-plans-table .MuiTableContainer-root {
+    overflow: visible;
+  }
+  .standard-plans-table .MuiTableHead-root {
+    display: none;
+  }
+  .standard-plans-table .MuiTable-root,
+  .standard-plans-table .MuiTableBody-root,
+  .standard-plans-table .MuiTableRow-root,
+  .standard-plans-table .MuiTableCell-root {
+    display: block;
+    width: 100% !important;
+  }
+  .standard-plans-table .MuiTableRow-root {
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+  }
+  .standard-plans-table .MuiTableCell-root {
+    text-align: left;
+    white-space: normal;
+    overflow: visible;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .subscription-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .plan-builder-layout {
+    display: block;
+    width: 100%;
+  }
+  .subscription-preview-wrapper {
+    position: static;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin-top: 16px;
+    overflow: visible;
+  }
+}

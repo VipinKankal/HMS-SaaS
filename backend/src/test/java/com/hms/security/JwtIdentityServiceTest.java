@@ -21,6 +21,8 @@ import static org.mockito.Mockito.when;
 import com.hms.modules.auth.service.AccessContextService;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.entity.UserCredential;
+import com.hms.modules.user.entity.RefreshToken;
+import com.hms.modules.user.repository.RefreshTokenRepository;
 import com.hms.modules.user.repository.UserCredentialRepository;
 import com.hms.modules.user.repository.UserRepository;
 
@@ -30,22 +32,29 @@ class JwtIdentityServiceTest {
     @Mock private UserRepository users;
     @Mock private UserCredentialRepository credentials;
     @Mock private AccessContextService contexts;
+    @Mock private RefreshTokenRepository refreshTokens;
 
     private JwtIdentityService service;
 
     @BeforeEach
     void setUp() {
-        service = new JwtIdentityService(users, credentials, contexts);
+        service = new JwtIdentityService(users, credentials, contexts, refreshTokens);
     }
 
     private Jwt token(UUID userId, UUID organizationId, UUID companyId, Object tokenVersion) {
-        return Jwt.withTokenValue("token")
+        return token(userId, organizationId, companyId, tokenVersion, null);
+    }
+
+    private Jwt token(UUID userId, UUID organizationId, UUID companyId, Object tokenVersion, UUID sessionId) {
+        Jwt.Builder builder = Jwt.withTokenValue("token")
                 .header("alg", "RS256")
                 .subject(userId.toString())
                 .claim("userId", userId.toString())
                 .claim("organizationId", organizationId.toString())
                 .claim("companyId", companyId.toString())
-                .claim("tokenVersion", tokenVersion)
+                .claim("tokenVersion", tokenVersion);
+        if (sessionId != null) builder.claim("sessionId", sessionId.toString());
+        return builder
                 .issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(60))
                 .build();
@@ -106,6 +115,54 @@ class JwtIdentityServiceTest {
         when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
 
         assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, companyId, 3)))
+                .isInstanceOf(InvalidBearerTokenException.class);
+    }
+
+    @Test
+    void rejectsAccessTokenWhenItsSessionIsRevoked() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID companyId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        user.setStatus("ACTIVE");
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setTokenVersion(1);
+        RefreshToken session = new RefreshToken();
+        session.setUserId(userId);
+        session.setRevokedAt(Instant.now());
+        when(users.findById(userId)).thenReturn(Optional.of(user));
+        when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
+        when(refreshTokens.findById(sessionId)).thenReturn(Optional.of(session));
+
+        assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, companyId, 1, sessionId)))
+                .isInstanceOf(InvalidBearerTokenException.class);
+    }
+
+    @Test
+    void rejectsAccessTokenAfterSessionIdleExpiry() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID companyId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        user.setStatus("ACTIVE");
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setTokenVersion(1);
+        RefreshToken session = new RefreshToken();
+        session.setUserId(userId);
+        session.setIdleExpiresAt(Instant.now().minusSeconds(1));
+        when(users.findById(userId)).thenReturn(Optional.of(user));
+        when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
+        when(refreshTokens.findById(sessionId)).thenReturn(Optional.of(session));
+
+        assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, companyId, 1, sessionId)))
                 .isInstanceOf(InvalidBearerTokenException.class);
     }
 }

@@ -3,10 +3,10 @@ package com.hms.roles.superadmin.plans.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.UUID;
 
@@ -22,6 +22,7 @@ import com.hms.roles.superadmin.plans.entity.Plan;
 import com.hms.roles.superadmin.plans.mapper.PlanMapper;
 import com.hms.roles.superadmin.plans.repository.PlanRepository;
 import com.hms.modules.subscription.repository.SubscriptionRepository;
+import com.hms.roles.superadmin.features.repository.FeatureRepository;
 @Service
 public class PlanService {
 
@@ -33,13 +34,17 @@ public class PlanService {
     private final CompanyRepository companyRepository;
     private final com.hms.security.PlatformAccessService access;
     private final SubscriptionRepository subscriptionRepository;
+    private final FeatureRepository featureRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     public PlanService(PlanRepository repository, CompanyRepository companyRepository, com.hms.security.PlatformAccessService access,
-                       SubscriptionRepository subscriptionRepository) {
+                       SubscriptionRepository subscriptionRepository, FeatureRepository featureRepository, JdbcTemplate jdbcTemplate) {
         this.repository = repository;
         this.companyRepository = companyRepository;
         this.access=access;
         this.subscriptionRepository = subscriptionRepository;
+        this.featureRepository = featureRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional(readOnly = true)
@@ -47,7 +52,7 @@ public class PlanService {
         access.requireAdministrator();
         if (companyId == null) companyId=access.currentCompanyOrAll();
         else access.requireCompany(companyId);
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(Plan::getName)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         boolean hasStatus = status != null && !status.isBlank();
         Page<Plan> results;
         if (companyId != null && hasStatus) {
@@ -70,9 +75,17 @@ public class PlanService {
     @Transactional
     public PlanResponse create(PlanRequest request) {
         access.requireCompany(request.companyId());
-        ensureUniqueCompanyCode(request.companyId(), request.code(), null);
+        validatePercent(request.discountPercent(), "discount");
+        validatePercent(request.taxPercent(), "tax");
+        validateBilling(request.billingCycle(), request.durationMonths());
+        validateModules(request.modules());
+        validateBilling(request.billingCycle(), request.durationMonths());
         Plan plan = new Plan();
-        PlanMapper.apply(plan, request);
+        String code = nextCode(request.companyId(), request.name());
+        PlanMapper.apply(plan, new PlanRequest(request.companyId(), request.name(), code, request.description(), request.billingCycle(), request.durationMonths(),
+                request.price(), request.yearlyPrice(), request.currencyCode(), request.trialDays(), request.monthlyVisitLimit(),
+                request.userLimit(), request.status(), request.modules(), request.category(), request.setupFee(), request.discountPercent(),
+                request.taxPercent(), request.gracePeriodDays(), request.yearlyVisitLimit(), request.storageLimitGb()));
         plan.setCompany(requireCompany(request.companyId()));
         return PlanMapper.toResponse(repository.save(plan));
     }
@@ -80,8 +93,13 @@ public class PlanService {
     @Transactional
     public PlanResponse update(UUID id, PlanRequest request) {
         access.requireCompany(request.companyId());
+        validateModules(request.modules());
         Plan plan = require(id);
-        ensureUniqueCompanyCode(request.companyId(), request.code(), id);
+        if (!plan.getCompany().getId().equals(request.companyId())) {
+            throw new BusinessValidationException("PLAN_COMPANY_IMMUTABLE", "A plan cannot be moved between companies");
+        }
+        validateBilling(request.billingCycle(), request.durationMonths());
+        request = new PlanRequest(request.companyId(), request.name(), plan.getCode(), request.description(), request.billingCycle(), request.durationMonths(), request.price(), request.yearlyPrice(), request.currencyCode(), request.trialDays(), request.monthlyVisitLimit(), request.userLimit(), request.status(), request.modules(), request.category(), request.setupFee(), request.discountPercent(), request.taxPercent(), request.gracePeriodDays(), request.yearlyVisitLimit(), request.storageLimitGb());
         PlanMapper.apply(plan, request);
         plan.setCompany(requireCompany(request.companyId()));
         return PlanMapper.toResponse(repository.save(plan));
@@ -103,6 +121,40 @@ public class PlanService {
                         "A plan with the same company and code already exists");
             }
         });
+    }
+
+    private String nextCode(UUID companyId, String name) {
+        long sequence = jdbcTemplate.queryForObject("select nextval('plan_code_seq')", Long.class);
+        return "HMS-" + String.format("%04d", sequence);
+    }
+
+    private static void validatePercent(java.math.BigDecimal value, String name) {
+        if (value != null && (value.signum() < 0 || value.compareTo(java.math.BigDecimal.valueOf(100)) > 0))
+            throw new BusinessValidationException("PLAN_" + name.toUpperCase() + "_INVALID", name + " percentage must be between 0 and 100");
+    }
+
+    private static void validateBilling(String cycle, Integer duration) {
+        if (!java.util.Set.of("MONTHLY", "YEARLY", "CUSTOM", "QUARTERLY").contains(cycle))
+            throw new BusinessValidationException("PLAN_BILLING_INVALID", "Unsupported billing cycle");
+        if ("CUSTOM".equals(cycle) && (duration == null || duration < 1))
+            throw new BusinessValidationException("PLAN_DURATION_REQUIRED", "Custom billing requires duration in months");
+    }
+
+    private void validateModules(java.util.List<String> modules) {
+        if (modules == null || modules.isEmpty()) return;
+        var allowed = featureRepository.findByCodeIn(modules == null ? java.util.List.of() : modules).stream()
+                .filter(feature -> "ACTIVE".equals(feature.getStatus()))
+                .map(com.hms.roles.superadmin.features.entity.Feature::getCode)
+                .collect(java.util.stream.Collectors.toSet());
+        if (modules != null && modules.stream().anyMatch(module -> !allowed.contains(module)))
+            throw new BusinessValidationException("PLAN_MODULE_INVALID", "Plan contains an unregistered module");
+    }
+
+    public java.util.List<String> modules() {
+        access.requireAdministrator();
+        return java.util.List.of("PATIENT_REGISTRATION", "APPOINTMENTS_QUEUE", "DOCTOR_CONSULTATION",
+                "PRESCRIPTION_MANAGEMENT", "OPD", "IPD", "LABORATORY", "RADIOLOGY", "BILLING",
+                "REPORTS", "NOTIFICATIONS", "SECURITY_AUDIT");
     }
 
     private Plan require(UUID id) {

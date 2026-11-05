@@ -6,6 +6,7 @@ import java.util.UUID;
 
 public record SubscriptionResponse(
         UUID id,
+        String code,
         UUID organizationId,
         UUID branchId,
         UUID planId,

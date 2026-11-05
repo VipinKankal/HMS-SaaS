@@ -1,3 +1,0 @@
-import { Info, LogOut, X } from 'lucide-react';
-
-export default function Modal({ title, children, onClose, footer, danger }) { return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><div className="modal" role="dialog" aria-modal="true" aria-label={title}><div className="modal-head"><span className={`modal-icon ${danger ? 'modal-danger' : ''}`}>{danger ? <LogOut size={21}/> : <Info size={21}/>}</span><h2>{title}</h2><button className="icon-btn" aria-label="Close dialog" onClick={onClose}><X size={19}/></button></div><div className="modal-body">{children}</div>{footer && <div className="modal-foot">{footer}</div>}</div></div>; }

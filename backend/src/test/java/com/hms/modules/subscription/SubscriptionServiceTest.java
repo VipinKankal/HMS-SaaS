@@ -35,10 +35,12 @@ import com.hms.modules.subscription.entity.Subscription;
 import com.hms.roles.superadmin.plans.repository.PlanRepository;
 import com.hms.modules.subscription.repository.SubscriptionRepository;
 import com.hms.modules.subscription.service.SubscriptionService;
+import com.hms.common.code.DisplayCodeService;
 @ExtendWith(MockitoExtension.class)
 class SubscriptionServiceTest {
     @Mock private com.hms.security.PlatformAccessService access;
     @Mock private com.hms.modules.audit.service.AuditService audit;
+    @Mock private DisplayCodeService displayCodes;
 
     @Mock
     private SubscriptionRepository repository;
@@ -54,7 +56,7 @@ class SubscriptionServiceTest {
     @BeforeEach
     void setUp() {
         service = new SubscriptionService(repository, planRepository, organizationRepository,
-                new SubscriptionStateTransitionPolicy(), access, audit);
+                new SubscriptionStateTransitionPolicy(), access, audit, displayCodes);
     }
 
     @Test

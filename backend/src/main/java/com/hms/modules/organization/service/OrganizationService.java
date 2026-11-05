@@ -25,6 +25,7 @@ import com.hms.modules.organization.dto.response.OrganizationResponse;
 import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.mapper.OrganizationMapper;
 import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.common.code.DisplayCodeService;
 @Service
 public class OrganizationService {
 
@@ -41,14 +42,16 @@ public class OrganizationService {
     private final CompanyRepository companyRepository;
     private final com.hms.security.TenantAdministrationAccessService access;
     private final AuditService auditService;
+    private final DisplayCodeService displayCodes;
 
     public OrganizationService(OrganizationRepository repository, CompanyRepository companyRepository,
                                com.hms.security.TenantAdministrationAccessService access,
-                               AuditService auditService) {
+                               AuditService auditService, DisplayCodeService displayCodes) {
         this.repository = repository;
         this.companyRepository = companyRepository;
         this.access=access;
         this.auditService=auditService;
+        this.displayCodes=displayCodes;
     }
 
     @Transactional(readOnly = true)
@@ -94,11 +97,11 @@ public class OrganizationService {
     public OrganizationResponse create(OrganizationRequest request) {
         access.permission("ORGANIZATION_CREATE"); access.requireOrganizationCreation(request.companyId());
         Company company = requireCompany(request.companyId());
-        if (repository.existsByCompanyIdAndCode(request.companyId(), request.code())) {
-            throw new ConflictException(DUPLICATE_CODE, "Organization code already exists for this company");
-        }
         Organization entity = new Organization();
-        OrganizationMapper.apply(entity, request, company);
+        OrganizationMapper.apply(entity, new OrganizationRequest(request.companyId(), request.name(), request.name(),
+                displayCodes.next("hospital_code_seq", "HSP-"), request.registrationNumber(), request.email(), request.phone(),
+                request.addressLine1(), request.addressLine2(), request.city(), request.state(), request.country(),
+                request.postalCode(), request.timezone(), request.currencyCode(), request.status()), company);
         entity.setSlug(uniqueSlug(slugify(request.name()), null));
         return OrganizationMapper.toResponse(repository.save(entity));
     }
@@ -109,13 +112,10 @@ public class OrganizationService {
         Organization entity = require(id);
         if (!entity.getCompany().getId().equals(request.companyId())) throw new com.hms.common.exception.BusinessValidationException("ORGANIZATION_COMPANY_IMMUTABLE","Organization cannot be moved between companies");
         Company company = requireCompany(request.companyId());
-        boolean duplicate = repository.findByCompanyIdAndCode(request.companyId(), request.code())
-                .filter(existing -> !existing.getId().equals(id))
-                .isPresent();
-        if (duplicate) {
-            throw new ConflictException(DUPLICATE_CODE, "Organization code already exists for this company");
-        }
-        OrganizationMapper.apply(entity, request, company);
+        OrganizationMapper.apply(entity, new OrganizationRequest(request.companyId(), request.name(), request.legalName(),
+                entity.getCode(), request.registrationNumber(), request.email(), request.phone(), request.addressLine1(),
+                request.addressLine2(), request.city(), request.state(), request.country(), request.postalCode(),
+                request.timezone(), request.currencyCode(), request.status()), company);
         // Slugs are routing identities; retain them across ordinary organization edits.
         return OrganizationMapper.toResponse(repository.save(entity));
     }

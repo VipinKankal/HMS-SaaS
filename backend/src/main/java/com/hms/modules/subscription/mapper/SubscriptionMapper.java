@@ -13,6 +13,7 @@ public final class SubscriptionMapper {
     public static SubscriptionResponse toResponse(Subscription entity) {
         return new SubscriptionResponse(
                 entity.getId(),
+                entity.getCode(),
                 entity.getOrganizationId(),
                 entity.getBranchId(),
                 entity.getPlanId(),

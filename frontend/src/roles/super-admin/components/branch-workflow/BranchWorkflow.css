@@ -1,0 +1,29 @@
+.branch-workflow-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+.branch-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+}
+.branch-kpi-card svg {
+  color: #2065d1;
+}
+.branch-table-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px;
+}
+@media (max-width: 600px) {
+  .branch-workflow-heading,
+  .branch-table-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

@@ -13,6 +13,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.UUID;
+import java.time.Instant;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.hms.modules.auth.dto.request.ChangePasswordRequest;
 import com.hms.modules.auth.dto.request.ForgotPasswordRequest;
@@ -25,6 +32,12 @@ import com.hms.modules.auth.dto.response.AuthResponse;
 import com.hms.modules.auth.dto.response.MfaRecoveryCodesResponse;
 import com.hms.modules.auth.dto.response.MfaSetupResponse;
 import com.hms.modules.auth.dto.response.SessionResponse;
+import com.hms.modules.auth.dto.response.LoginHistoryResponse;
+import com.hms.modules.audit.repository.LoginAuditLogRepository;
+import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.common.web.IpLocationService;
+import com.hms.modules.auth.dto.response.LoginHistoryGroupResponse;
 import com.hms.modules.auth.service.AuthService;
 import com.hms.modules.auth.service.TenantHostResolver;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,10 +52,17 @@ public class AuthController {
     private final AuthService authService;
     private final AuthorizationService authorizationService;
     private final TenantHostResolver tenantHostResolver;
+    private final LoginAuditLogRepository loginAuditLogs;
+    private final UserRepository users;
+    private final IpLocationService ipLocationService;
 
-    public AuthController(AuthService authService, AuthorizationService authorizationService, TenantHostResolver tenantHostResolver) {
+    public AuthController(AuthService authService, AuthorizationService authorizationService, TenantHostResolver tenantHostResolver,
+                          LoginAuditLogRepository loginAuditLogs, UserRepository users, IpLocationService ipLocationService) {
         this.authService = authService; this.tenantHostResolver = tenantHostResolver;
         this.authorizationService = authorizationService;
+        this.loginAuditLogs = loginAuditLogs;
+        this.users = users;
+        this.ipLocationService = ipLocationService;
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "login Auth", description = "login Auth.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
@@ -114,8 +134,102 @@ public class AuthController {
     @GetMapping("/sessions")
     public ResponseEntity<ApiResponse<List<SessionResponse>>> sessions(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        UUID currentSessionId = null;
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof JwtAuthenticationToken jwt) {
+            String value = jwt.getToken().getClaimAsString("sessionId");
+            if (value != null) currentSessionId = UUID.fromString(value);
+        }
         return ResponseEntity.ok(ApiResponse.success(
-                authService.sessions(authorizationService.currentUserId()), "Active sessions", requestId));
+                authService.sessions(authorizationService.currentUserId(), currentSessionId).stream().map(session ->
+                        new SessionResponse(session.id(), session.createdAt(), session.expiresAt(), session.lastUsedAt(), session.ipAddress(),
+                                ipLocationService.resolve(session.ipAddress()), session.userAgent(), session.current())).toList(),
+                "Active sessions", requestId));
+    }
+
+    @GetMapping("/login-history")
+    public ResponseEntity<ApiResponse<?>> loginHistory(
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String eventType, @RequestParam(required = false) String status,
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to,
+            @RequestParam(defaultValue = "true") boolean grouped,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        authorizationService.requireRole("SUPER_ADMIN");
+        if (page < 0 || size < 1 || size > 50) throw new IllegalArgumentException("Invalid pagination");
+        Boolean parsedSuccess = null;
+        if (status != null && !status.isBlank()) {
+            if ("SUCCESS".equalsIgnoreCase(status)) parsedSuccess = true;
+            else if ("FAILURE".equalsIgnoreCase(status)) parsedSuccess = false;
+            else throw new IllegalArgumentException("Invalid status");
+        }
+        final Boolean success = parsedSuccess;
+        String normalizedEvent = eventType == null || eventType.isBlank() ? null : eventType.trim().toUpperCase();
+        Instant fromInstant = from == null || from.isBlank() ? null : Instant.parse(from);
+        Instant toInstant = to == null || to.isBlank() ? null : Instant.parse(to);
+        if (fromInstant == null && toInstant == null) fromInstant = Instant.now().minus(30, java.time.temporal.ChronoUnit.DAYS);
+        final Instant filterFrom = fromInstant;
+        final Instant filterTo = toInstant;
+        UUID userId = authorizationService.currentUserId();
+        Instant clearedBefore = users.findById(userId).map(User::getLoginHistoryClearedBefore).orElse(null);
+        Specification<com.hms.modules.audit.entity.LoginAuditLog> filter = (root, query, cb) -> {
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            predicates.add(cb.equal(root.get("userId"), userId));
+            if (clearedBefore != null) predicates.add(cb.greaterThan(root.<Instant>get("createdAt"), clearedBefore));
+            if (normalizedEvent != null) predicates.add(cb.equal(root.get("eventType"), normalizedEvent));
+            if (success != null) predicates.add(cb.equal(root.get("success"), success));
+            if (filterFrom != null) predicates.add(cb.greaterThanOrEqualTo(root.<Instant>get("createdAt"), filterFrom));
+            if (filterTo != null) predicates.add(cb.lessThanOrEqualTo(root.<Instant>get("createdAt"), filterTo));
+            return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        var allHistory = loginAuditLogs.findAll(filter, Sort.by(Sort.Direction.DESC, "createdAt")).stream().map(log -> new LoginHistoryResponse(log.getId(), log.getEventType(),
+                Boolean.TRUE.equals(log.getSuccess()) ? "SUCCESS" : "FAILURE", log.getFailureReason(),
+                log.getIpAddress(), safeIpLocation(log.getIpAddress()), safeUserAgent(log.getUserAgent()), log.getRequestId(), log.getCreatedAt())).toList();
+        if (grouped) {
+            var groups = allHistory.stream().collect(java.util.stream.Collectors.groupingBy(
+                    item -> item.eventType() + "|" + item.outcome(), java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()));
+            var summaries = groups.values().stream().sorted((a,b) -> b.get(0).createdAt().compareTo(a.get(0).createdAt())).map(items -> {
+                LoginHistoryResponse first = items.get(0);
+                return new LoginHistoryGroupResponse("Current SUPER_ADMIN", first.eventType(), items.size(),
+                        items.stream().map(LoginHistoryResponse::createdAt).max(Instant::compareTo).orElse(first.createdAt()),
+                        first.outcome(), first.eventType(), items);
+            }).toList();
+            int start = Math.min(page * size, summaries.size());
+            int end = Math.min(start + size, summaries.size());
+            return ResponseEntity.ok(ApiResponse.success(new org.springframework.data.domain.PageImpl<>(summaries.subList(start, end),
+                    PageRequest.of(page, size), summaries.size()), "Login history summary retrieved", requestId));
+        }
+        int start = Math.min(page * size, allHistory.size());
+        int end = Math.min(start + size, allHistory.size());
+        return ResponseEntity.ok(ApiResponse.success(new org.springframework.data.domain.PageImpl<>(allHistory.subList(start, end), PageRequest.of(page, size), allHistory.size()), "Login history retrieved", requestId));
+    }
+
+    @PostMapping("/login-history/clear")
+    public ResponseEntity<ApiResponse<Void>> clearLoginHistory(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        authorizationService.requireRole("SUPER_ADMIN");
+        User user = users.findById(authorizationService.currentUserId())
+                .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found"));
+        user.setLoginHistoryClearedBefore(Instant.now());
+        users.save(user);
+        return ResponseEntity.ok(ApiResponse.success(null, "Login history cleared", requestId));
+    }
+
+    private static String maskIp(String ip) {
+        if (ip == null || ip.isBlank()) return null;
+        return ip;
+    }
+
+    private static String safeUserAgent(String value) {
+        if (value == null || value.isBlank()) return null;
+        return value.length() > 180 ? value.substring(0, 180) : value;
+    }
+
+    private String safeIpLocation(String ip) {
+        try {
+            return ipLocationService.resolve(ip);
+        } catch (RuntimeException ignored) {
+            return "Location unavailable";
+        }
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "revoke Session Auth", description = "revoke Session Auth. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")

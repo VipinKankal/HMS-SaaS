@@ -21,7 +21,7 @@ hms:
     super-admin:
       enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:false}
       email: ${HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL:superadmin.codex@hms.local}
-      password: ${HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD:Vishu@123}
+      password: ${HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD:}
       first-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_FIRST_NAME:Platform}
       last-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_LAST_NAME:Administrator}
     company:
@@ -30,7 +30,7 @@ hms:
       email: contact@hms.com
   security:
     cors:
-      allowed-origins: ${HMS_SECURITY_CORS_ALLOWED_ORIGINS:http://admin.lvh.me:5173,http://10922.lvh.me:5173,http://localhost:5173,http://localhost:8080}
+      allowed-origins: ${HMS_SECURITY_CORS_ALLOWED_ORIGINS:http://admin.lvh.me:5173,http://10922.lvh.me:5173,http://localhost:3039,http://localhost:5173,http://localhost:5174,http://localhost:8080}
     refresh-token-lifetime-days: 30
     access-token-ttl-minutes: 15
     password-reset-url-template: ${HMS_PASSWORD_RESET_URL_TEMPLATE:http://sveea-hospital.lvh.me:5173/reset-password?token=__TOKEN__}

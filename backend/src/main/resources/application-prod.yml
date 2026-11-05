@@ -12,7 +12,12 @@ spring:
     driver-class-name: org.postgresql.Driver
 
 hms:
+  bootstrap:
+    super-admin:
+      enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:false}
   security:
+    mfa:
+      enabled: true
     jwt:
       private-key-location: ${HMS_JWT_PRIVATE_KEY_LOCATION}
     cors:

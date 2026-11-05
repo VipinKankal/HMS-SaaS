@@ -1,0 +1,24 @@
+.branch-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 12px 0 24px;
+}
+.branch-mini-card {
+  padding: 20px;
+}
+.branch-section-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+@media (max-width: 600px) {
+  .branch-detail-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .branch-section-grid {
+    grid-template-columns: 1fr;
+  }
+}

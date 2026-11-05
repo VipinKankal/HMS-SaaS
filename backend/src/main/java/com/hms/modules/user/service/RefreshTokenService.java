@@ -27,6 +27,8 @@ import com.hms.modules.user.repository.UserCredentialRepository;
 public class RefreshTokenService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Duration SUPER_ADMIN_IDLE_TIMEOUT = Duration.ofMinutes(15);
+    private static final Duration SUPER_ADMIN_ABSOLUTE_TIMEOUT = Duration.ofHours(8);
 
     private final RefreshTokenRepository repository;
     private final Duration lifetime;
@@ -43,6 +45,15 @@ public class RefreshTokenService {
 
     @Transactional
     public IssuedRefreshToken issue(UUID userId) {
+        return issue(userId, null);
+    }
+
+    @Transactional
+    public IssuedRefreshToken issueSuperAdmin(UUID userId) {
+        return issue(userId, Instant.now().plus(SUPER_ADMIN_ABSOLUTE_TIMEOUT));
+    }
+
+    private IssuedRefreshToken issue(UUID userId, Instant absoluteExpiry) {
         String raw = generateRawToken();
         Instant now = Instant.now();
         RefreshToken token = new RefreshToken();
@@ -52,10 +63,13 @@ public class RefreshTokenService {
         token.setExpiresAt(now.plus(lifetime));
         token.setCreatedAt(now);
         token.setLastUsedAt(now);
+        token.setAbsoluteExpiresAt(absoluteExpiry);
+        token.setIdleExpiresAt(absoluteExpiry == null ? null : now.plus(SUPER_ADMIN_IDLE_TIMEOUT));
+        token.setLastActivityAt(absoluteExpiry == null ? null : now);
         token.setIpAddress(ClientRequestContext.currentIp());
         token.setUserAgent(ClientRequestContext.currentUserAgent());
         repository.save(token);
-        return new IssuedRefreshToken(raw, token.getExpiresAt());
+        return new IssuedRefreshToken(raw, token.getExpiresAt(), token.getId());
     }
 
     @Transactional
@@ -69,6 +83,20 @@ public class RefreshTokenService {
         if (token.getExpiresAt() == null || !token.getExpiresAt().isAfter(Instant.now())) {
             throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token has expired");
         }
+        Instant now = Instant.now();
+        if (token.getAbsoluteExpiresAt() != null && !token.getAbsoluteExpiresAt().isAfter(now)) {
+            revokeEntity(token);
+            throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Session has expired");
+        }
+        if (token.getIdleExpiresAt() != null && !token.getIdleExpiresAt().isAfter(now)) {
+            revokeEntity(token);
+            throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Session has expired");
+        }
+        if (token.getAbsoluteExpiresAt() != null) {
+            token.setLastActivityAt(now);
+            token.setIdleExpiresAt(now.plus(SUPER_ADMIN_IDLE_TIMEOUT));
+            repository.save(token);
+        }
         UserCredential credential = credentials.findByUserIdForUpdate(token.getUserId()).orElseThrow(RefreshTokenService::invalid);
         if (token.getTokenVersion() != credential.getTokenVersion()) throw invalid();
         return token;
@@ -79,10 +107,18 @@ public class RefreshTokenService {
         current = repository.findByTokenHashForUpdate(current.getTokenHash()).orElseThrow(RefreshTokenService::invalid);
         if (current.getRevokedAt() != null || current.getExpiresAt() == null
                 || !current.getExpiresAt().isAfter(Instant.now())) throw invalid();
+        Instant now = Instant.now();
+        if ((current.getAbsoluteExpiresAt() != null && !current.getAbsoluteExpiresAt().isAfter(now))
+                || (current.getIdleExpiresAt() != null && !current.getIdleExpiresAt().isAfter(now))) {
+            revokeEntity(current);
+            throw invalid();
+        }
         UserCredential credential = credentials.findByUserIdForUpdate(current.getUserId()).orElseThrow(RefreshTokenService::invalid);
         if (credential.getTokenVersion() != current.getTokenVersion()) throw invalid();
         revokeEntity(current);
-        return issue(current.getUserId());
+        return current.getAbsoluteExpiresAt() == null
+                ? issue(current.getUserId())
+                : issue(current.getUserId(), current.getAbsoluteExpiresAt());
     }
 
     @Transactional
@@ -119,7 +155,10 @@ public class RefreshTokenService {
         }
     }
 
-    public record IssuedRefreshToken(String rawToken, Instant expiresAt) {
+    public record IssuedRefreshToken(String rawToken, Instant expiresAt, UUID sessionId) {
+        public IssuedRefreshToken(String rawToken, Instant expiresAt) {
+            this(rawToken, expiresAt, null);
+        }
         @Override public String toString() { return "IssuedRefreshToken[redacted]"; }
     }
 

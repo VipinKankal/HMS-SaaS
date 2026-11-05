@@ -29,6 +29,7 @@ public interface PlanRepository extends JpaRepository<Plan, UUID> {
     List<Plan> findByStatusOrderByNameAsc(String status);
 
     Optional<Plan> findByCompanyIdAndCode(UUID companyId, String code);
+    Optional<Plan> findFirstByCompanyIdAndNameIgnoreCase(UUID companyId, String name);
 
     Optional<Plan> findByIdAndCompanyId(UUID id, UUID companyId);
 }

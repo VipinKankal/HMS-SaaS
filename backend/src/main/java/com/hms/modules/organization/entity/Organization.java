@@ -38,6 +38,30 @@ public class Organization extends ApplicationAssignedUuidAuditEntity {
     @Column(name = "registration_number", length = 100)
     private String registrationNumber;
 
+    @Column(name = "hospital_type", length = 30)
+    private String hospitalType;
+
+    @Column(name = "established_year")
+    private Integer establishedYear;
+
+    @Column(name = "gstin", length = 30)
+    private String gstin;
+
+    @Column(name = "website", length = 255)
+    private String website;
+
+    @Column(name = "owner_name", length = 200)
+    private String ownerName;
+
+    @Column(name = "owner_email", length = 255)
+    private String ownerEmail;
+
+    @Column(name = "owner_mobile", length = 30)
+    private String ownerMobile;
+
+    @Column(name = "registration_notes", length = 4000)
+    private String registrationNotes;
+
     @Column(nullable = false, length = 255)
     private String email;
 
@@ -89,6 +113,22 @@ public class Organization extends ApplicationAssignedUuidAuditEntity {
 
     public String getRegistrationNumber() { return registrationNumber; }
     public void setRegistrationNumber(String registrationNumber) { this.registrationNumber = registrationNumber; }
+    public String getHospitalType() { return hospitalType; }
+    public void setHospitalType(String hospitalType) { this.hospitalType = hospitalType; }
+    public Integer getEstablishedYear() { return establishedYear; }
+    public void setEstablishedYear(Integer establishedYear) { this.establishedYear = establishedYear; }
+    public String getGstin() { return gstin; }
+    public void setGstin(String gstin) { this.gstin = gstin; }
+    public String getWebsite() { return website; }
+    public void setWebsite(String website) { this.website = website; }
+    public String getOwnerName() { return ownerName; }
+    public void setOwnerName(String ownerName) { this.ownerName = ownerName; }
+    public String getOwnerEmail() { return ownerEmail; }
+    public void setOwnerEmail(String ownerEmail) { this.ownerEmail = ownerEmail; }
+    public String getOwnerMobile() { return ownerMobile; }
+    public void setOwnerMobile(String ownerMobile) { this.ownerMobile = ownerMobile; }
+    public String getRegistrationNotes() { return registrationNotes; }
+    public void setRegistrationNotes(String registrationNotes) { this.registrationNotes = registrationNotes; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }

@@ -103,15 +103,14 @@ return new HospitalProvisioningResponse(organization.id(), savedBranches.stream(
     }
     private String organizationsSlug(UUID organizationId) { return organizations.slugFor(organizationId); }
     private static void validate(HospitalProvisioningRequest request) {
-        if (request.code() == null || !request.code().matches("\\d{6}"))
-            throw new BusinessValidationException("HOSPITAL_CODE_INVALID", "Hospital code must contain exactly six digits");
         if (!Set.of("FLOW-01", "FLOW-02").contains(request.flow())) throw new BusinessValidationException("PROVISIONING_FLOW_INVALID", "flow must be FLOW-01 or FLOW-02");
         if ("FLOW-01".equals(request.flow()) && (request.planId()==null || request.branches().size()!=1))
             throw new BusinessValidationException("PROVISIONING_FLOW_INVALID", "FLOW-01 requires one branch and one organization plan");
         if ("FLOW-02".equals(request.flow()) && request.branches().stream().anyMatch(branch -> branch.planId()==null))
             throw new BusinessValidationException("PROVISIONING_PLAN_REQUIRED", "Every FLOW-02 branch requires a plan");
         Set<String> codes=new HashSet<>();
-        for (ProvisioningBranchRequest branch: request.branches()) if (!codes.add(branch.code().trim().toUpperCase(Locale.ROOT)))
-            throw new BusinessValidationException("BRANCH_CODE_DUPLICATE", "Branch codes must be unique");
+        for (ProvisioningBranchRequest branch: request.branches())
+            if (branch.code() != null && !branch.code().isBlank() && !codes.add(branch.code().trim().toUpperCase(Locale.ROOT)))
+                throw new BusinessValidationException("BRANCH_CODE_DUPLICATE", "Branch codes must be unique");
     }
 }

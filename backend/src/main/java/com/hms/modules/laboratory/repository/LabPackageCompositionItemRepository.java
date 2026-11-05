@@ -6,8 +6,9 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.UUID;
 import com.hms.modules.laboratory.entity.LabPackageCompositionItem;
+import com.hms.modules.laboratory.entity.LabPackageCompositionItemId;
 
-public interface LabPackageCompositionItemRepository extends JpaRepository<LabPackageCompositionItem, UUID> {
+public interface LabPackageCompositionItemRepository extends JpaRepository<LabPackageCompositionItem, LabPackageCompositionItemId> {
 
     List<LabPackageCompositionItem> findByCompositionVersionId(UUID compositionVersionId);
 

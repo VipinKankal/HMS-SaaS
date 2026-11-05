@@ -11,7 +11,8 @@ public record JwtAccessTokenClaims(
         String branchId,
         List<String> roles,
         List<String> permissions,
-        long tokenVersion
+        long tokenVersion,
+        String sessionId
 ) {
     public JwtAccessTokenClaims {
         if (subject == null || subject.isBlank() || userId == null || userId.isBlank()) {
@@ -24,6 +25,11 @@ public record JwtAccessTokenClaims(
         permissions = permissions == null ? List.of() : List.copyOf(permissions);
     }
 
+    public JwtAccessTokenClaims(String subject, String userId, String companyId, String organizationId,
+                                String branchId, List<String> roles, List<String> permissions, long tokenVersion) {
+        this(subject, userId, companyId, organizationId, branchId, roles, permissions, tokenVersion, null);
+    }
+
     /** Backward-compatible constructor without company or permission claims. */
     public JwtAccessTokenClaims(
             String subject,
@@ -33,6 +39,6 @@ public record JwtAccessTokenClaims(
             List<String> roles,
             long tokenVersion
     ) {
-        this(subject, userId, null, organizationId, branchId, roles, List.of(), tokenVersion);
+        this(subject, userId, null, organizationId, branchId, roles, List.of(), tokenVersion, null);
     }
 }

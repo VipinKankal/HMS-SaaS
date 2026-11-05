@@ -6,6 +6,6 @@ import java.util.UUID;
 
 public record ProvisioningBranchRequest(
         @NotBlank @Size(max = 200) String name,
-        @NotBlank @Size(max = 50) String code,
+        @Size(max = 50) String code,
         UUID planId
 ) { }

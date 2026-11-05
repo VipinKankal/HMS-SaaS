@@ -67,7 +67,7 @@ public class PlatformBootstrapRunner implements ApplicationRunner {
         require(companyCode, "HMS_BOOTSTRAP_COMPANY_CODE");
         require(companyEmail, "HMS_BOOTSTRAP_COMPANY_EMAIL");
         require(adminEmail, "HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL");
-        require(adminPassword, "HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD");
+        requireBootstrapPassword(adminPassword);
 
         Company company = companies.findByCode(companyCode.trim()).orElseGet(this::createCompany);
         Role role = roles.findByCompanyIdAndOrganizationIdIsNullAndCode(company.getId(), "SUPER_ADMIN")
@@ -101,5 +101,12 @@ public class PlatformBootstrapRunner implements ApplicationRunner {
 
     private static void require(String value, String variable) {
         if (value == null || value.isBlank()) throw new IllegalStateException(variable + " is required when bootstrap is enabled");
+    }
+
+    private static void requireBootstrapPassword(String value) {
+        if (value == null || value.length() < 12 || value.isBlank()
+                || value.equalsIgnoreCase("password") || value.equalsIgnoreCase("vishu@123")) {
+            throw new IllegalStateException("HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD must be an explicit strong secret");
+        }
     }
 }

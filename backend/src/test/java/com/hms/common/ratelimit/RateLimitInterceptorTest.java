@@ -15,6 +15,10 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -121,6 +125,25 @@ class RateLimitInterceptorTest {
             request.setRemoteAddr("192.0.2.2");
             return request;
         })).andExpect(status().isOk());
+    }
+
+    @Test
+    void concurrentBoundaryNeverAllowsMoreThanConfiguredLimit() throws Exception {
+        var limiter = new InMemoryRateLimiter(clock);
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<RateLimitResult>> results = new ArrayList<>();
+            for (int i = 0; i < AUTH_LIMIT + 10; i++) {
+                results.add(executor.submit(() -> limiter.tryAcquire("concurrent|login", AUTH_LIMIT, 60)));
+            }
+            long allowed = 0;
+            for (Future<RateLimitResult> result : results) {
+                if (result.get().allowed()) allowed++;
+            }
+            assertTrue(allowed <= AUTH_LIMIT);
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     private static final class MutableClock extends Clock {

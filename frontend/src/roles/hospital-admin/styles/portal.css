@@ -1,0 +1,74 @@
+.hospital-admin-page {
+  min-width: 0;
+}
+.admin-page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 24px 0;
+}
+.admin-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.admin-section {
+  padding: 24px;
+  margin-bottom: 24px;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.admin-details-grid,
+.admin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.admin-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.admin-toolbar .MuiFormControl-root {
+  min-width: 180px;
+}
+.admin-full-width {
+  grid-column: 1/-1;
+}
+@media (max-width: 700px) {
+  .admin-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .admin-form-grid,
+  .admin-details-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-section {
+    padding: 16px;
+  }
+}
+.admin-dashboard-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+@media (max-width: 700px) {
+  .admin-dashboard-panels {
+    grid-template-columns: 1fr;
+  }
+}
+.staff-status-timeline {
+  padding: 12px;
+  border: 1px solid var(--mui-palette-divider, #e5e7eb);
+  border-radius: 12px;
+  background: var(--mui-palette-background-paper, #fff);
+}
+
+.staff-status-timeline .MuiChip-root { max-width: 100%; }

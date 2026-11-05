@@ -133,6 +133,14 @@ public class BranchOnboarding {
     @Column(name = "verification_report", columnDefinition = "TEXT") private String verificationReport;
     @Column(name = "recommended_plan_id", columnDefinition = "UUID") private UUID recommendedPlanId;
     @Column(name = "plan_recommendation_status", nullable = false, length = 30) private String planRecommendationStatus = "NONE";
+    @Column(name = "plan_recommendation_reason", length = 2000) private String planRecommendationReason;
+    @Column(name = "plan_recommendation_inspection_id", columnDefinition = "UUID") private UUID planRecommendationInspectionId;
+    @Column(name = "plan_recommendation_by", columnDefinition = "UUID") private UUID planRecommendationBy;
+    @Column(name = "plan_recommendation_at", columnDefinition = "TIMESTAMPTZ") private Instant planRecommendationAt;
+    @Column(name = "owner_plan_decision", length = 30) private String ownerPlanDecision;
+    @Column(name = "owner_plan_decision_reason", length = 2000) private String ownerPlanDecisionReason;
+    @Column(name = "owner_plan_decision_by", columnDefinition = "UUID") private UUID ownerPlanDecisionBy;
+    @Column(name = "owner_plan_decision_at", columnDefinition = "TIMESTAMPTZ") private Instant ownerPlanDecisionAt;
     @Column(name = "payment_receipt_reference", length = 500) private String paymentReceiptReference;
     @Column(name = "payment_submitted_at", columnDefinition = "TIMESTAMPTZ") private Instant paymentSubmittedAt;
     @Column(name = "payment_verified_at", columnDefinition = "TIMESTAMPTZ") private Instant paymentVerifiedAt;
@@ -141,6 +149,10 @@ public class BranchOnboarding {
     @Column(name = "client_interest_status", nullable = false, length = 30) private String clientInterestStatus = "INTERESTED";
     @Column(name = "client_interest_reason", length = 1000) private String clientInterestReason;
     @Column(name = "onboarding_status", nullable = false, length = 30) private String onboardingStatus = "IN_PROGRESS";
+    @Column(name = "request_source", nullable = false, length = 40) private String requestSource = "HOSPITAL_OWNER";
+    @Column(name = "waiver_reason", length = 2000) private String waiverReason;
+    @Column(name = "waiver_authorized_by", columnDefinition = "UUID") private UUID waiverAuthorizedBy;
+    @Column(name = "waiver_authorized_at", columnDefinition = "TIMESTAMPTZ") private Instant waiverAuthorizedAt;
 
     @Column(name = "created_by", columnDefinition = "UUID")
     private UUID createdBy;
@@ -270,6 +282,22 @@ public class BranchOnboarding {
     public void setRecommendedPlanId(UUID value) { recommendedPlanId = value; }
     public String getPlanRecommendationStatus() { return planRecommendationStatus; }
     public void setPlanRecommendationStatus(String value) { planRecommendationStatus = value; }
+    public String getPlanRecommendationReason() { return planRecommendationReason; }
+    public void setPlanRecommendationReason(String value) { planRecommendationReason = value; }
+    public UUID getPlanRecommendationInspectionId() { return planRecommendationInspectionId; }
+    public void setPlanRecommendationInspectionId(UUID value) { planRecommendationInspectionId = value; }
+    public UUID getPlanRecommendationBy() { return planRecommendationBy; }
+    public void setPlanRecommendationBy(UUID value) { planRecommendationBy = value; }
+    public Instant getPlanRecommendationAt() { return planRecommendationAt; }
+    public void setPlanRecommendationAt(Instant value) { planRecommendationAt = value; }
+    public String getOwnerPlanDecision() { return ownerPlanDecision; }
+    public void setOwnerPlanDecision(String value) { ownerPlanDecision = value; }
+    public String getOwnerPlanDecisionReason() { return ownerPlanDecisionReason; }
+    public void setOwnerPlanDecisionReason(String value) { ownerPlanDecisionReason = value; }
+    public UUID getOwnerPlanDecisionBy() { return ownerPlanDecisionBy; }
+    public void setOwnerPlanDecisionBy(UUID value) { ownerPlanDecisionBy = value; }
+    public Instant getOwnerPlanDecisionAt() { return ownerPlanDecisionAt; }
+    public void setOwnerPlanDecisionAt(Instant value) { ownerPlanDecisionAt = value; }
     public String getPaymentReceiptReference() { return paymentReceiptReference; }
     public void setPaymentReceiptReference(String value) { paymentReceiptReference = value; }
     public Instant getPaymentSubmittedAt() { return paymentSubmittedAt; }
@@ -295,6 +323,14 @@ public class BranchOnboarding {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public String getRequestSource() { return requestSource; }
+    public void setRequestSource(String requestSource) { this.requestSource = requestSource; }
+    public String getWaiverReason() { return waiverReason; }
+    public void setWaiverReason(String waiverReason) { this.waiverReason = waiverReason; }
+    public UUID getWaiverAuthorizedBy() { return waiverAuthorizedBy; }
+    public void setWaiverAuthorizedBy(UUID waiverAuthorizedBy) { this.waiverAuthorizedBy = waiverAuthorizedBy; }
+    public Instant getWaiverAuthorizedAt() { return waiverAuthorizedAt; }
+    public void setWaiverAuthorizedAt(Instant waiverAuthorizedAt) { this.waiverAuthorizedAt = waiverAuthorizedAt; }
 
     /** The Super Admin's final approval unlocks the owner invite; the subscription starts on first Admin login. */
     public boolean isInvitationUnlocked() {

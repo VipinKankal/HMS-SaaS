@@ -1,0 +1,32 @@
+.hms-data-table {
+  min-width: 0;
+}
+
+.hms-data-table .MuiCard-root {
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.hms-data-table .MuiTableContainer-root {
+  overflow: unset;
+}
+
+.hms-data-table .MuiTable-root {
+  min-width: 800;
+}
+
+.hms-data-table .MuiTableRow-root:hover {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+.hms-data-table .MuiToolbar-root {
+  height: 96px;
+}
+
+.hms-data-table .MuiTablePagination-root {
+  margin-top: 0;
+}
+
+.hms-data-table .MuiSelect-root {
+  min-width: 60px;
+}

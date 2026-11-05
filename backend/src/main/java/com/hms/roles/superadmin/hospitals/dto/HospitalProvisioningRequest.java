@@ -12,7 +12,7 @@ import java.util.UUID;
 public record HospitalProvisioningRequest(
         @NotNull UUID companyId,
         @NotBlank @Size(max = 250) String name,
-        @NotBlank @Size(max = 50) String code,
+        @Size(max = 50) String code,
         @NotBlank @Email @Size(max = 255) String email,
         @Size(max = 30) String phone,
         @Size(max = 255) String addressLine1,

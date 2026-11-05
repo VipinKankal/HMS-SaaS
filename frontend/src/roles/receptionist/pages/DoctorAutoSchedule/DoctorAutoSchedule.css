@@ -1,0 +1,31 @@
+.rx-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.rx-slot {
+  border: 1px solid #d9eee5;
+  background: #f1fbf6;
+  padding: 15px;
+  border-radius: 9px;
+  color: #308c70;
+  font-size: 12px;
+}
+.rx-slot.booked {
+  background: #eef3fc;
+  border-color: #d8e2f7;
+  color: #5b76ac;
+}
+.rx-slot b,
+.rx-slot span {
+  display: block;
+}
+.rx-slot span {
+  font-size: 10px;
+  margin-top: 7px;
+}
+@media (max-width: 600px) {
+  .rx-slot-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

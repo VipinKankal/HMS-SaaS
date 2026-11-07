@@ -123,7 +123,7 @@ function DashboardLayout({
       ]}
     >
       {renderMain()}
-      <SessionWarning />
+      {/* <SessionWarning /> */}
     </LayoutSection></PageSearchProvider>
   );
 }

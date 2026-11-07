@@ -111,13 +111,55 @@ function CreateHospitalPage() {
   const [registration, setRegistration] = useState(null);
   const [error, setError] = useState('');
   const [hospitalData, setHospitalData] = useState(null);
+  const [formValues, setFormValues] = useState({
+    hospitalName: '',
+    hospitalType: '',
+    establishedYear: '',
+    gstin: '',
+    licenseNumber: '',
+    officialEmail: '',
+    contactNumber: '',
+    website: '',
+    address: '',
+    city: '',
+    state: '',
+    pinCode: '',
+    country: '',
+    ownerName: '',
+    ownerEmail: '',
+    ownerMobile: '',
+    notes: '',
+  });
+
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (isEditMode && !hospitalData) {
       apiFetch(`/api/v1/organizations/${hospitalId}`)
         .then(async (response) => {
           const body = await response.json().catch(() => ({}));
-          if (response.ok) setHospitalData(body.data || null);
+          if (response.ok) {
+            setHospitalData(body.data || null);
+            setFormValues({
+              hospitalName: body.data?.name || '',
+              hospitalType: body.data?.hospitalType || '',
+              establishedYear: body.data?.establishedYear || '',
+              gstin: body.data?.gstin || '',
+              licenseNumber: body.data?.licenseNumber || '',
+              officialEmail: body.data?.officialEmail || '',
+              contactNumber: body.data?.contactNumber || '',
+              website: body.data?.website || '',
+              address: body.data?.address || '',
+              city: body.data?.city || '',
+              state: body.data?.state || '',
+              pinCode: body.data?.pinCode || '',
+              country: body.data?.country || 'India',
+              ownerName: body.data?.ownerName || '',
+              ownerEmail: body.data?.ownerEmail || '',
+              ownerMobile: body.data?.ownerMobile || '',
+              notes: body.data?.notes || '',
+            });
+          }
         })
         .catch((err) => {
           console.error('Failed to load hospital data for edit:', err);
@@ -173,6 +215,7 @@ function CreateHospitalPage() {
 
       <Card
         component="form"
+        ref={formRef}
         noValidate
         onSubmit={handleSubmit}
         onReset={() => {
@@ -318,7 +361,9 @@ function CreateHospitalPage() {
               <Button
                 variant="contained"
                 onClick={() => {
-                  const formData = Object.fromEntries(new FormData(event.currentTarget.form).entries());
+                  const formData = formRef.current
+                    ? Object.fromEntries(new FormData(formRef.current).entries())
+                    : {};
                   const stepErrors = validateStep(activeStep, formData);
                   if (stepErrors.length > 0) {
                     setError(stepErrors.join('\n'));

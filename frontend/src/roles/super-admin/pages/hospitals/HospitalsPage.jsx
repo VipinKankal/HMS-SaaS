@@ -44,7 +44,23 @@ function HospitalsPage() {
       onCreate={() => navigate('/super-admin/hospitals/create')}
       onView={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}`)}
       onEdit={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}`)}
-      onRemove={(hospital) => setRemovedIds((ids) => [...ids, hospital.id])}
+      onRemove={async (hospital) => {
+        if (!window.confirm(`Delete hospital "${hospital.name}"? This cannot be undone.`)) return;
+        try {
+          const response = await apiFetch(`/api/v1/organizations/${hospital.id}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ organizationName: hospital.name }),
+          });
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            throw new Error(body.message || 'Unable to delete hospital.');
+          }
+          setRemovedIds((ids) => [...ids, hospital.id]);
+        } catch (error) {
+          alert(error.message || 'Delete failed. Please try again.');
+        }
+      }}
     />
   );
 }

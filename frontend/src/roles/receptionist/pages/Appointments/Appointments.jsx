@@ -1,9 +1,8 @@
 import './Appointments.css';
 
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-
 import { Button, TextField } from '@mui/material';
+import { useSearchParams } from 'react-router-dom';
 
 import { useDemo } from '../../context/DemoContext';
 import PrintDialog from '../../components/PrintDialog';
@@ -147,16 +146,16 @@ export default function Appointments() {
                       </Button>
                       {a.paid < a.fee && <Button onClick={() => setPayment(a)}>Pay</Button>}
                       {['Booked', 'Late', 'Missed'].includes(a.status) && (
-                        <Button
-                          onClick={() => act('appointment', { id: a.id, status: 'Checked-in' })}
-                        >
-                          Check-in
-                        </Button>
+                         <Button
+                           onClick={async () => { await act('appointment', { id: a.id, status: 'Checked-in' }); }}
+                         >
+                           Check-in
+                         </Button>
                       )}
                       {['Booked', 'Checked-in'].includes(a.status) && (
-                        <Button onClick={() => act('appointment', { id: a.id, status: 'Late' })}>
-                          Late arrival
-                        </Button>
+                         <Button onClick={async () => { await act('appointment', { id: a.id, status: 'Late' }); }}>
+                           Late arrival
+                         </Button>
                       )}
                     </>
                   )}
@@ -195,14 +194,14 @@ export default function Appointments() {
           actions={
             <Button
               variant="contained"
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  act('appointment', {
+                  await act('appointment', {
                     id: reschedule.id,
                     status: 'Rescheduled',
                     date: reschedule.date,
                     time: reschedule.time,
-                  }).ok
+                  })
                 )
                   setReschedule(null);
               }}
@@ -238,8 +237,8 @@ export default function Appointments() {
             <Button
               color="error"
               variant="contained"
-              onClick={() => {
-                if (act('appointment', { id: cancel.id, status: 'Cancelled' }).ok) setCancel(null);
+              onClick={async () => {
+                if (await act('appointment', { id: cancel.id, status: 'Cancelled' })) setCancel(null);
               }}
             >
               Cancel appointment

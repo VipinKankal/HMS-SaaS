@@ -23,16 +23,19 @@ import { useAdminQuery } from '../hooks/useAdminQuery';
 import { parseCsv, downloadCsv } from '../services/csv';
 import { saveCatalog } from '../services/catalogService';
 import { catalogPath } from '../constants/catalogRoutes';
-import { demoSnapshot } from '../services/adminEnhancements';
 import { bulkHeaders, validateBulk } from '../services/bulkImport';
+import { directory } from '../services/adminService';
 import { AdminPage, QueryState, DetailsSection } from './AdminPage';
 
 export function BulkImport({ kind = 'staff' }) {
   const context = useAdmin();
   const permission = kind === 'staff' ? 'USER_CREATE' : 'USER_UPDATE';
-  const query = useAdminQuery(
+  const refQuery = useAdminQuery(
     ['bulk-context', kind],
-    (ctx) => demoSnapshot(ctx, permission),
+    async (ctx) => {
+      const depts = kind === 'staff' ? await directory(ctx.api, ctx.session, ctx.branch) : [];
+      return { departments: depts, catalogs: { wards: [], rooms: [] }, sampleTypes: [], modalities: [] };
+    },
     permission
   );
   const [rows, setRows] = useState([]),
@@ -51,7 +54,7 @@ export function BulkImport({ kind = 'staff' }) {
       const current = validateBulk(
         rows,
         kind,
-        demoSnapshot(context, permission),
+        refQuery.data || { departments: [], catalogs: { wards: [], rooms: [] }, sampleTypes: [], modalities: [] },
         context.branch.id
       );
       for (const entry of current) {
@@ -70,7 +73,7 @@ export function BulkImport({ kind = 'staff' }) {
       }
       setPreview(results);
       setDone(true);
-      await query.refetch();
+      await refQuery.refetch();
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -82,24 +85,24 @@ export function BulkImport({ kind = 'staff' }) {
       title={kind === 'staff' ? 'Bulk Staff Onboarding' : 'Bulk Catalog Management'}
       permission={permission}
     >
-      <QueryState query={query}>
+      <QueryState query={refQuery}>
         <Alert severity="info">
-          Local demo import only. Use exact template headers. Existing records, pricing and account
-          activation remain protected. For packages, includedServices is a JSON array of existing
+          Use exact template headers. Existing records, pricing and account
+          activation remain protected by backend validation. For packages, includedServices is a JSON array of existing
           service references.
         </Alert>
         <DetailsSection
           title="Reference IDs for CSV"
           value={
-            query.data
+            refQuery.data
               ? {
-                  departments: query.data.departments.map((row) => ({
+                  departments: refQuery.data.departments.map((row) => ({
                     id: row.id,
                     name: row.name,
                   })),
                   ...(kind === 'rooms'
                     ? {
-                        wards: query.data.catalogs.wards.map((row) => ({
+                        wards: refQuery.data.catalogs.wards.map((row) => ({
                           id: row.id,
                           name: row.name,
                         })),
@@ -107,14 +110,14 @@ export function BulkImport({ kind = 'staff' }) {
                     : {}),
                   ...(kind === 'beds'
                     ? {
-                        rooms: query.data.catalogs.rooms.map((row) => ({
+                        rooms: refQuery.data.catalogs.rooms.map((row) => ({
                           id: row.id,
                           number: row.roomNumber,
                         })),
                       }
                     : {}),
-                  ...(kind === 'laboratory' ? { sampleTypes: query.data.sampleTypes } : {}),
-                  ...(kind === 'radiology' ? { modalities: query.data.modalities } : {}),
+                  ...(kind === 'laboratory' ? { sampleTypes: refQuery.data.sampleTypes } : {}),
+                  ...(kind === 'radiology' ? { modalities: refQuery.data.modalities } : {}),
                 }
               : {}
           }
@@ -151,7 +154,7 @@ export function BulkImport({ kind = 'staff' }) {
           <Button
             disabled={!rows.length || busy || done}
             onClick={() => {
-              setPreview(validateBulk(rows, kind, query.data, context.branch.id));
+              setPreview(validateBulk(rows, kind, refQuery.data, context.branch.id));
               setError('');
             }}
           >
@@ -215,10 +218,9 @@ export function BulkImport({ kind = 'staff' }) {
           </TableBody>
         </MinimalsTable>
         <Dialog open={confirm} onClose={() => setConfirm(false)}>
-          <DialogTitle>Confirm local demo import?</DialogTitle>
+          <DialogTitle>Confirm import?</DialogTitle>
           <DialogContent>
-            {preview.length} validated rows will be imported through the existing demo workflows.
-            Staff invitations stay pending; no emails are sent.
+            {preview.length} validated rows will be imported through backend APIs.
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setConfirm(false)}>Cancel</Button>

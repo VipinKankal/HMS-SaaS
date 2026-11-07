@@ -1,74 +1,82 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import { useState, useEffect } from 'react';
 import Checkbox from '@mui/material/Checkbox';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
+import { useNavigate } from 'react-router-dom';
 import TableCell from '@mui/material/TableCell';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-
+import { apiFetch } from 'src/services/apiClient';
 import { DashboardContent } from 'src/layouts/dashboard';
-import {
-  listenHospitalOnboardingEvent,
-  readHospitalOnboarding,
-  registeredSetupBranches,
-} from 'src/roles/super-admin/services/hospitalOnboardingDemoService';
 import { HmsDataTable } from 'src/components/common/table';
 
-const branches = [
-  {
-    id: 'br001',
-    name: 'Main Branch',
-    code: 'BR001',
-    hospital: 'City Care Hospital',
-    city: 'New Delhi',
-    status: 'Pending',
-  },
-  {
-    id: 'br002',
-    name: 'City Branch',
-    code: 'BR002',
-    hospital: 'City Care Hospital',
-    city: 'New Delhi',
-    status: 'Pending',
-  },
-  {
-    id: 'br003',
-    name: 'West Branch',
-    code: 'BR003',
-    hospital: 'City Care Hospital',
-    city: 'Gurugram',
-    status: 'Pending',
-  },
-];
+let branches = [];
 
 function BranchSetupPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const getBranchList = () => {
-    const { hospitals } = readHospitalOnboarding();
-    const registeredBranches = registeredSetupBranches();
-    const hospitalsPendingBranchSetup = hospitals
-      .filter((hospital) => !(hospital.registeredBranches || []).length)
-      .map((hospital) => ({
-        id: `${hospital.id}-setup`,
-        hospitalId: hospital.id,
-        isHospitalSetup: true,
-        name: hospital.setupDraft?.mainBranch?.name || hospital.hospitalName,
-        code: hospital.setupDraft?.mainBranch?.code || hospital.hospitalCode || '-',
-        hospital: hospital.hospitalName,
-        city: hospital.city,
-        status: 'Pending',
-        setupStatus: 'PENDING_SETUP',
-      }));
+  const [branchList, setBranchList] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-    return [...branches, ...hospitalsPendingBranchSetup, ...registeredBranches];
+  const loadBranchList = async () => {
+    try {
+      const orgResponse = await apiFetch('/api/v1/organizations?size=100');
+      const orgBody = await orgResponse.json().catch(() => ({}));
+      const organizations = orgBody.data?.content || [];
+
+      const branchResponse = await apiFetch('/api/v1/branches?size=100');
+      const branchBody = await branchResponse.json().catch(() => ({}));
+      const serverBranches = branchBody.data?.content || [];
+
+      const list = [];
+
+      organizations.forEach((hospital) => {
+        const hospitalBranches = serverBranches.filter((b) => b.organizationId === hospital.id);
+        if (hospitalBranches.length === 0) {
+          list.push({
+            id: `${hospital.id}-setup`,
+            hospitalId: hospital.id,
+            isHospitalSetup: true,
+            name: hospital.name,
+            code: hospital.code || '-',
+            hospital: hospital.name,
+            city: hospital.city || '-',
+            hospitalType: '-',
+            setupStatus: 'PENDING_SETUP',
+          });
+        }
+      });
+
+      serverBranches.forEach((branch) => {
+        const hospital = organizations.find((h) => h.id === branch.organizationId);
+        list.push({
+          id: branch.id,
+          branchId: branch.id,
+          hospitalId: branch.organizationId,
+          isHospitalSetup: false,
+          name: branch.name || '-',
+          code: branch.code || '-',
+          hospital: hospital?.name || '-',
+          city: branch.city || '-',
+          hospitalType: '-',
+          setupStatus: branch.status === 'ACTIVE' ? 'SUBSCRIPTION_ACTIVE' : 'PENDING_SETUP',
+        });
+      });
+
+      branches = list;
+      setBranchList(list);
+    } catch {
+      setBranchList([]);
+      branches = [];
+    } finally {
+      setLoading(false);
+    }
   };
-  const [branchList, setBranchList] = useState(getBranchList);
 
-  useEffect(() => listenHospitalOnboardingEvent(() => setBranchList(getBranchList())), []);
+  useEffect(() => {
+    loadBranchList();
+  }, []);
 
   const headLabel = [
     { id: 'name', label: 'Hospital Name' },
@@ -89,8 +97,6 @@ function BranchSetupPage() {
       ? `/super-admin/branch-setup/register?hospitalId=${encodeURIComponent(row.hospitalId)}`
       : `/super-admin/branch-setup/${branchKey}?hospitalId=${encodeURIComponent(row.hospitalId || '')}`;
     const handleEdit = () => navigate(destination);
-    const handleRemove = () =>
-      setBranchList(branchList.filter((item) => item.id !== rowKey));
     return (
       <TableRow key={rowKey} hover tabIndex={-1} role="checkbox" selected={selected}>
         <TableCell padding="checkbox">
@@ -115,7 +121,10 @@ function BranchSetupPage() {
         <Typography variant="h4">Hospital Branches</Typography>
         <TextField fullWidth size="small" sx={{ mt: 2, maxWidth: 520 }} placeholder="Search hospital name, code or city..." value={search} onChange={(event) => setSearch(event.target.value)} />
       </Box>
-      <HmsDataTable title="" data={branchList} filterQuery={search.trim()} headLabel={headLabel} showSelection rowRenderer={renderRow} rowsPerPageOptions={[5, 10, 25]} defaultRowsPerPage={5} notFoundMessage="No matching hospitals found" />
+      {loading && <Typography color="text.secondary">Loading branches...</Typography>}
+      {!loading && (
+        <HmsDataTable title="" data={branchList} filterQuery={search.trim()} headLabel={headLabel} showSelection rowRenderer={renderRow} rowsPerPageOptions={[5, 10, 25]} defaultRowsPerPage={5} notFoundMessage="No matching hospitals found" />
+      )}
     </DashboardContent>
   );
 }

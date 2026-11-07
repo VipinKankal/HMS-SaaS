@@ -4,7 +4,6 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-
 import { Alert, Button, Checkbox, MenuItem, TextField, FormControlLabel } from '@mui/material';
 
 import { today } from '../../mock/seed';
@@ -141,8 +140,8 @@ export default function PatientRegistration() {
       >
         <form
           className="rx-panel-body"
-          onSubmit={handleSubmit((data) => {
-            const result = act('register', {
+          onSubmit={handleSubmit(async (data) => {
+            const result = await act('register', {
               ...data,
               dob: data.unknownDob ? '' : data.dob,
               age: data.unknownDob ? data.age : ageFromDob(data.dob),
@@ -286,8 +285,8 @@ export default function PatientRegistration() {
             </Button>
             <Button
               variant="contained"
-              onClick={() => {
-                const response = act('appointment', { id: appointment.id, status: 'Checked-in' });
+              onClick={async () => {
+                const response = await act('appointment', { id: appointment.id, status: 'Checked-in' });
                 if (response.ok) setPrint(response.result);
               }}
             >

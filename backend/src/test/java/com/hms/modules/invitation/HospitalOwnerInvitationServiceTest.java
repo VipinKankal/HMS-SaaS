@@ -62,17 +62,19 @@ class HospitalOwnerInvitationServiceTest {
     @Mock private UserService userService;
     @Mock private TenantRoleProvisioner roleProvisioner;
     @Mock private TenantHostResolver tenantHostResolver;
+    @Mock private com.hms.modules.onboarding.repository.BranchOnboardingRepository onboardingRepository;
 
     private HospitalOwnerInvitationService service;
 
     @BeforeEach
     void setUp() {
         service = new HospitalOwnerInvitationService(
-                repository, organizationRepository, branchRepository, userRepository,
+                repository, organizationRepository, branchRepository, userRepository, null,
                 access, authorization, notificationPublisher, auditService,
                 userService, roleProvisioner,
                 72L,
-                "https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__");
+                "https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__",
+                "http://{slug}.vishukankal.com/login", null, onboardingRepository);
     }
 
     @Test
@@ -85,6 +87,11 @@ class HospitalOwnerInvitationServiceTest {
         when(organization.getSlug()).thenReturn("10922");
         when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
         when(authorization.currentUserId()).thenReturn(createdBy);
+        var approvedBranch = new com.hms.modules.onboarding.entity.BranchOnboarding();
+        approvedBranch.setStatus("APPROVED");
+        approvedBranch.setReviewedAt(Instant.now());
+        when(onboardingRepository.findByOrganizationIdOrderByCreatedAtDesc(organizationId))
+                .thenReturn(List.of(approvedBranch));
         when(repository.save(any(HospitalOwnerInvitation.class))).thenAnswer(invocation -> {
             HospitalOwnerInvitation entity = invocation.getArgument(0);
             entity.setId(UUID.randomUUID());
@@ -106,6 +113,22 @@ class HospitalOwnerInvitationServiceTest {
         assertThat(response.expiresAt()).isAfter(java.time.Instant.now());
         assertThat(response.inviteUrl()).startsWith("https://10922.app.hms-saas.local/accept-invitation?token=");
         assertThat(response.inviteUrl()).doesNotContain("null");
+    }
+
+    @Test
+    void ownerInvitationIsDeniedWithoutAuthorizedBranchOrPlatformOnboarding() {
+        UUID organizationId = UUID.randomUUID();
+        Organization organization = mock(Organization.class);
+        when(organization.getId()).thenReturn(organizationId);
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
+
+        assertThatThrownBy(() -> service.create(new HospitalOwnerInvitationRequest(
+                organizationId, "owner@example.com", "HOSPITAL_OWNER", null)))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(error -> assertThat(((BusinessValidationException) error).getCode())
+                        .isEqualTo("OWNER_INVITATION_LOCKED"));
+        verify(repository, never()).save(any());
+        verify(notificationPublisher, never()).publish(any());
     }
 
     @Test

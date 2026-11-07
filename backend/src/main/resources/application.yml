@@ -55,11 +55,6 @@ hms:
       require-digit: ${HMS_PASSWORD_REQUIRE_DIGIT:true}
     password-reset-token-ttl-minutes: ${HMS_PASSWORD_RESET_TOKEN_TTL_MINUTES:30}
     password-reset-url-template: ${HMS_PASSWORD_RESET_URL_TEMPLATE:http://localhost:5173/reset-password?token=__TOKEN__}
-    mfa:
-      enabled: ${HMS_SECURITY_MFA_ENABLED:false}
-      encryption-key: ${HMS_SECURITY_MFA_ENCRYPTION_KEY:}
-      issuer: ${HMS_SECURITY_MFA_ISSUER:HMS SaaS}
-      required-roles: ${HMS_SECURITY_MFA_REQUIRED_ROLES:SUPER_ADMIN,HOSPITAL_OWNER,HOSPITAL_ADMIN}
     break-glass:
       default-ttl-minutes: ${HMS_BREAK_GLASS_DEFAULT_TTL_MINUTES:30}
       min-ttl-minutes: ${HMS_BREAK_GLASS_MIN_TTL_MINUTES:15}

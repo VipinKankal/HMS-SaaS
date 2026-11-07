@@ -1,0 +1,10 @@
+-------------------------------------------------------------------------------
+Test set: com.hms.modules.subscription.SubscriptionStateTransitionPolicyTest
+-------------------------------------------------------------------------------
+Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.005 s <<< FAILURE! -- in com.hms.modules.subscription.SubscriptionStateTransitionPolicyTest
+com.hms.modules.subscription.SubscriptionStateTransitionPolicyTest.rejectsUnspecifiedTransitionsAndTerminalStateReactivation -- Time elapsed: 0.002 s <<< FAILURE!
+java.lang.AssertionError: 
+
+Expecting code to raise a throwable.
+	at com.hms.modules.subscription.SubscriptionStateTransitionPolicyTest.rejectsUnspecifiedTransitionsAndTerminalStateReactivation(SubscriptionStateTransitionPolicyTest.java:30)
+

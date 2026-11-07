@@ -17,8 +17,6 @@ import TableContainer from '@mui/material/TableContainer';
 
 import { DashboardContent } from 'src/layouts/dashboard';
 import { apiFetch } from 'src/services/apiClient';
-import { useBranchDemoState } from 'src/roles/super-admin/demo/branch-workflow/branchDemoStore';
-import { useSubscriptionDemoState } from 'src/roles/super-admin/demo/subscriptions/subscriptionDemoStore';
 
 import { usePageSearch } from 'src/components/search/PageSearchContext';
 import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
@@ -29,27 +27,33 @@ function SuperAdminDashboardPage() {
   const [updatedAt, setUpdatedAt] = useState(new Date());
   const [hospitals, setHospitals] = useState([]);
   const [serverSubscriptions, setServerSubscriptions] = useState([]);
+  const [branchRequests, setBranchRequests] = useState([]);
+  const [notifications, setNotifications] = useState([]);
   useEffect(() => {
     let activeRequest = true;
     Promise.all([
       apiFetch('/api/v1/organizations?size=100'),
       apiFetch('/api/v1/subscriptions?size=100'),
-    ]).then(async ([organizationsResponse, subscriptionsResponse]) => {
+      apiFetch('/api/v1/super-admin/onboarding'),
+      apiFetch('/api/v1/notifications?size=10'),
+    ]).then(async ([organizationsResponse, subscriptionsResponse, requestsResponse, notificationsResponse]) => {
       const organizationsBody = await organizationsResponse.json().catch(() => ({}));
       const subscriptionsBody = await subscriptionsResponse.json().catch(() => ({}));
+      const requestsBody = await requestsResponse.json().catch(() => ({}));
+      const notificationsBody = await notificationsResponse.json().catch(() => ({}));
       if (!activeRequest) return;
       if (organizationsResponse.ok) setHospitals(organizationsBody.data?.content || []);
       if (subscriptionsResponse.ok) setServerSubscriptions(subscriptionsBody.data?.content || []);
+      if (requestsResponse.ok) setBranchRequests(requestsBody.data || []);
+      if (notificationsResponse.ok) setNotifications(notificationsBody.data?.content || []);
     }).catch(() => undefined);
     return () => { activeRequest = false; };
   }, [updatedAt]);
-  const branch = useBranchDemoState();
-  const subscriptions = useSubscriptionDemoState();
-  const pending = branch.requests.filter((item) =>
-    ['NEW', 'UNDER_REVIEW', 'VISIT_REQUIRED'].includes(item.status)
+  const pending = branchRequests.filter((item) =>
+    ['NEW', 'PENDING_REVIEW', 'UNDER_REVIEW', 'VISIT_REQUIRED', 'INSPECTION_REVIEW_READY'].includes(item.status)
   );
   const active = serverSubscriptions.filter((item) => item.status === 'ACTIVE').length;
-  const awaiting = subscriptions.subscriptions.filter(
+  const awaiting = serverSubscriptions.filter(
     (item) => item.status === 'ACTIVE_PENDING_START'
   ).length;
   const recentHospitals = useMemo(
@@ -60,18 +64,15 @@ function SuperAdminDashboardPage() {
     [hospitalSearch]
   );
   const funnel = [
-    ['Requests received', branch.requests.length],
+    ['Requests received', branchRequests.length],
     ['Review in progress', pending.length],
-    ['Visits scheduled', branch.visits.filter((item) => item.status === 'SCHEDULED').length],
-    [
-      'Authorized branches',
-      branch.approved.filter((item) => item.authorization === 'AUTHORIZED').length,
-    ],
+    ['Visits scheduled', branchRequests.filter((item) => item.visitStatus === 'SCHEDULED').length],
+    ['Authorized branches', branchRequests.filter((item) => ['AUTHORIZED', 'ACTIVE'].includes(item.status)).length],
   ];
-  const recentActivity = branch.notifications.slice(0, 3);
+  const recentActivity = notifications.slice(0, 3);
   const kpis = [
     ['Hospitals', hospitals.length, 'Registered organizations'],
-    ['Branches', branch.requests.length, 'Created and requested branches'],
+    ['Branches', branchRequests.length, 'Created and requested branches'],
     ['Active Subscriptions', active, 'Admin first login completed'],
     ['Awaiting Activation', awaiting, 'First admin login pending'],
     ['Pending Actions', pending.length, 'Awaiting admin decision'],
@@ -86,13 +87,13 @@ function SuperAdminDashboardPage() {
     ],
     [
       'Site Visits',
-      branch.visits.filter((item) => item.status === 'SCHEDULED').length,
+      branchRequests.filter((item) => item.visitStatus === 'SCHEDULED').length,
       'Visit scheduling or inspection pending',
       '/super-admin/site-visits',
     ],
     [
       'Plan Recommendations',
-      branch.recommendations.filter((item) => item.status === 'SENT').length,
+      branchRequests.filter((item) => item.recommendationStatus === 'SENT').length,
       'Owner response or review pending',
       '/super-admin/plan-recommendations',
     ],
@@ -109,7 +110,7 @@ function SuperAdminDashboardPage() {
         <Box>
           <Typography variant="h4">Platform Overview</Typography>
           <Typography color="text.secondary">
-            SUPER_ADMIN · Analytics workspace <span className="sa-demo-label">Demo data</span>
+            SUPER_ADMIN · Analytics workspace
           </Typography>
         </Box>
         <Box className="sa-header-actions">
@@ -169,7 +170,7 @@ function SuperAdminDashboardPage() {
                   Branch-scoped lifecycle counts
                 </Typography>
               </Box>
-              <Chip size="small" label="Demo data" color="info" />
+              <Chip size="small" label="Live data" color="success" />
             </Box>
             {[
               [

@@ -1,6 +1,3 @@
-import { useMemo, useState, useEffect } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
@@ -13,15 +10,11 @@ import Checkbox from '@mui/material/Checkbox';
 import StepLabel from '@mui/material/StepLabel';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import FormControlLabel from '@mui/material/FormControlLabel';
-
-import { demoUuid } from 'src/utils/demo-uuid';
-
-import { DashboardContent } from 'src/layouts/dashboard';
 import { apiFetch } from 'src/services/apiClient';
-import { getOnboardedHospital, saveHospitalSetupDraft, submitHospitalBranchRegistration } from 'src/roles/super-admin/services/hospitalOnboardingDemoService';
-
-import { branches } from './BranchSetupPage';
+import { useMemo, useState, useEffect } from 'react';
+import { DashboardContent } from 'src/layouts/dashboard';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 
 const steps = [
   'Branch Structure',
@@ -29,11 +22,6 @@ const steps = [
   'Subscription Selection',
   'Owner Invitation',
   'Preferred Admin Emails',
-];
-const plans = [
-  { name: 'Basic', price: '₹2,999', users: '20', trialDays: '7' },
-  { name: 'Professional', price: '₹5,999', users: '50', trialDays: '14' },
-  { name: 'Enterprise', price: '₹9,999', users: '150', trialDays: '30' },
 ];
 function PlanCard({ plan, selectedPlan, onSelect }) {
   return (
@@ -43,12 +31,12 @@ function PlanCard({ plan, selectedPlan, onSelect }) {
         p: 2,
         flex: 1,
         minWidth: 180,
-        borderColor: selectedPlan === plan.name ? 'primary.main' : 'divider',
+        borderColor: selectedPlan === plan.id ? 'primary.main' : 'divider',
       }}
     >
       <Typography variant="subtitle1">{plan.name}</Typography>
       <Typography variant="h6" sx={{ my: 1 }}>
-        {plan.price}
+        {plan.currencyCode || 'INR'} {plan.price}
         <Typography component="span" variant="body2">
           {' '}
           / month
@@ -58,22 +46,22 @@ function PlanCard({ plan, selectedPlan, onSelect }) {
         Visits / Month: 3,000
       </Typography>
       <Typography variant="caption" display="block">
-        Max Users: {plan.users}
+        Max Users: {plan.userLimit ?? 'Not specified'}
       </Typography>
       <Typography variant="caption" display="block">
         Trial Days: {plan.trialDays}
       </Typography>
       <Typography variant="caption" display="block" sx={{ mt: 1 }}>
-        OPD · IPD · Appointments · Billing · Reports
+        OPD Â· IPD Â· Appointments Â· Billing Â· Reports
       </Typography>
       <Button
         fullWidth
         size="small"
-        variant={selectedPlan === plan.name ? 'contained' : 'outlined'}
-        onClick={() => onSelect(plan.name)}
+        variant={selectedPlan === plan.id ? 'contained' : 'outlined'}
+        onClick={() => onSelect(plan.id)}
         sx={{ mt: 2 }}
       >
-        {selectedPlan === plan.name ? 'Selected' : 'Select Plan'}
+        {selectedPlan === plan.id ? 'Selected' : 'Select Plan'}
       </Button>
     </Card>
   );
@@ -85,77 +73,66 @@ function BranchOnboardingPage() {
   const [search] = useSearchParams();
   const hospitalId = search.get('hospitalId');
   const [persistedHospital, setPersistedHospital] = useState(null);
-  const onboardingHospital = useMemo(() => persistedHospital || (hospitalId ? getOnboardedHospital(hospitalId) : null), [hospitalId, persistedHospital]);
+  const onboardingHospital = useMemo(() => persistedHospital || null, [persistedHospital]);
   useEffect(() => {
     if (!hospitalId || !/^[0-9a-f-]{36}$/i.test(hospitalId)) return undefined;
     let active = true;
     apiFetch(`/api/v1/organizations/${hospitalId}`).then(async (response) => {
       const body = await response.json().catch(() => ({}));
-      if (active && response.ok && body.data) setPersistedHospital({ ...body.data, id: body.data.id, hospitalName: body.data.name, hospitalCode: body.data.code, officialEmail: body.data.email, contactNumber: body.data.phone, address: body.data.addressLine1, pinCode: body.data.postalCode, setupDraft: {} });
+      if (active && response.ok && body.data) setPersistedHospital({ ...body.data, id: body.data.id, hospitalName: body.data.name, hospitalCode: body.data.code, officialEmail: body.data.email, contactNumber: body.data.phone, address: body.data.addressLine1, pinCode: body.data.postalCode });
     }).catch(() => undefined);
     return () => { active = false; };
   }, [hospitalId]);
-  const branch = branchId
-    ? onboardingHospital?.registeredBranches?.find((item) => item.branchId === branchId) || branches.find((item) => item.id === branchId) || null
-    : null;
+  const branch = branchId ? onboardingHospital?.registeredBranches?.find((item) => item.branchId === branchId) || null : null;
   const branchHospitalName = onboardingHospital?.hospitalName || branch?.hospital;
-  const savedDraft = onboardingHospital?.setupDraft;
-  const [activeStep, setActiveStep] = useState(savedDraft?.activeStep || 0);
-  const [structure, setStructure] = useState(savedDraft?.structure || 'single');
-  const [selectedPlan, setSelectedPlan] = useState(savedDraft?.selectedPlan || '');
-  const [extraBranches, setExtraBranches] = useState(savedDraft?.additionalBranches || []);
-  const [mainVisitRequired, setMainVisitRequired] = useState(savedDraft?.mainBranch?.visitRequired ?? true);
-  const [mainSameAddress, setMainSameAddress] = useState(!!savedDraft?.mainBranch?.sameAddress);
+  const [activeStep, setActiveStep] = useState(0);
+  const [structure, setStructure] = useState('single');
+  const [selectedPlan, setSelectedPlan] = useState('');
+  const [planOptions, setPlanOptions] = useState([]);
+  const [plansError, setPlansError] = useState('');
+  const [ownerEmail, setOwnerEmail] = useState(onboardingHospital?.officialEmail || '');
+  const [invitationSent, setInvitationSent] = useState(false);
+  const [extraBranches, setExtraBranches] = useState([]);
+  const [mainVisitRequired, setMainVisitRequired] = useState(true);
+  const [mainSameAddress, setMainSameAddress] = useState(false);
   const [mainHospital, setMainHospital] = useState({
-    id: savedDraft?.mainBranch?.id || (onboardingHospital ? `${onboardingHospital.id}-main` : 'main-branch'),
-    name: savedDraft?.mainBranch?.name || onboardingHospital?.hospitalName || branch?.name || '',
-    code: savedDraft?.mainBranch?.code || onboardingHospital?.hospitalCode || branch?.code || '',
-    contact: savedDraft?.mainBranch?.contact || onboardingHospital?.contactNumber || '',
-    email: savedDraft?.mainBranch?.email || onboardingHospital?.officialEmail || '',
-    address: savedDraft?.mainBranch?.address || onboardingHospital?.address || '',
-    city: savedDraft?.mainBranch?.city || onboardingHospital?.city || branch?.city || '',
-    state: savedDraft?.mainBranch?.state || onboardingHospital?.state || '',
-    pin: savedDraft?.mainBranch?.pin || onboardingHospital?.pinCode || '',
-    waiverReason: savedDraft?.mainBranch?.waiverReason || '',
-    waiverAuthorized: !!savedDraft?.mainBranch?.waiverAuthorized,
+    id: onboardingHospital ? `${onboardingHospital.id}-main` : 'main-branch',
+    name: onboardingHospital?.hospitalName || '',
+    code: onboardingHospital?.hospitalCode || '',
+    contact: onboardingHospital?.contactNumber || '',
+    email: onboardingHospital?.officialEmail || '',
+    address: onboardingHospital?.address || '',
+    city: onboardingHospital?.city || '',
+    state: onboardingHospital?.state || '',
+    pin: onboardingHospital?.pinCode || '',
+    waiverReason: '',
+    waiverAuthorized: false,
   });
   const setupIdentity = branch
-    ? `${branchHospitalName} · ${branch.name} (${branch.code})`
+    ? `${branchHospitalName} Â· ${branch.name} (${branch.code})`
     : onboardingHospital
-      ? `${onboardingHospital.hospitalName} · ${mainHospital.name} (${mainHospital.code})`
+      ? `${onboardingHospital.hospitalName} Â· ${mainHospital.name} (${mainHospital.code})`
       : null;
   const isSingleBranch = structure === 'single';
   const workflowSteps = steps;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState('');
 
-  const saveDraft = (overrides = {}) => {
-    if (!onboardingHospital) return;
-    saveHospitalSetupDraft(onboardingHospital.id, {
-      activeStep, structure, selectedPlan, mainBranch: { ...mainHospital, sameAddress: mainSameAddress, visitRequired: mainVisitRequired },
-      additionalBranches: extraBranches, ownerEmail: onboardingHospital.ownerEmail,
-      preferredAdminEmails: {}, ...overrides,
-    });
-  };
   useEffect(() => {
-    if (!onboardingHospital) return undefined;
-    const timer = window.setTimeout(() => {
-      try {
-        saveHospitalSetupDraft(onboardingHospital.id, {
-          activeStep,
-          structure,
-          selectedPlan,
-          mainBranch: { ...mainHospital, sameAddress: mainSameAddress, visitRequired: mainVisitRequired },
-          additionalBranches: extraBranches,
-          ownerEmail: onboardingHospital.ownerEmail,
-          preferredAdminEmails: {},
-        });
-      } catch (failure) {
-        setSubmissionError(failure.message);
-      }
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [activeStep, structure, selectedPlan, mainHospital, mainSameAddress, mainVisitRequired, extraBranches, onboardingHospital]);
+    let active = true;
+    apiFetch('/api/v1/plans?status=ACTIVE&size=100')
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok || !body.success) throw new Error(body.message || 'Unable to load active plans.');
+        if (active) setPlanOptions(body.data?.content || []);
+      })
+      .catch((error) => { if (active) setPlansError(error.message || 'Unable to load active plans.'); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!ownerEmail && onboardingHospital?.officialEmail) setOwnerEmail(onboardingHospital.officialEmail);
+  }, [onboardingHospital, ownerEmail]);
 
   const goNext = () => {
     if (activeStep === 1 && !validateBranches()) return;
@@ -163,10 +140,31 @@ function BranchOnboardingPage() {
       setSubmissionError('Select a subscription plan before continuing.');
       return;
     }
+    if (activeStep === 3 && !invitationSent) {
+      setSubmissionError('Send the owner invitation before continuing.');
+      return;
+    }
     setSubmissionError('');
     const nextStep = Math.min(activeStep + 1, steps.length - 1);
     setActiveStep(nextStep);
-    saveDraft({ activeStep: nextStep });
+  };
+  const sendOwnerInvitation = async () => {
+    if (!onboardingHospital || !/^\S+@\S+\.\S+$/.test(ownerEmail)) {
+      setSubmissionError('Enter a valid owner email before sending the invitation.');
+      return;
+    }
+    setIsSubmitting(true);
+    setSubmissionError('');
+    try {
+      const response = await apiFetch('/api/v1/invitations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ organizationId: onboardingHospital.id, email: ownerEmail, roleCode: 'HOSPITAL_OWNER' }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.success) throw new Error(body.message || 'Unable to send owner invitation.');
+      setInvitationSent(true);
+    } catch (error) { setSubmissionError(error.message || 'Unable to send owner invitation.'); }
+    finally { setIsSubmitting(false); }
   };
   const selectStructure = (nextStructure) => {
     setStructure(nextStructure);
@@ -212,25 +210,18 @@ function BranchOnboardingPage() {
     if (!validateBranches()) return;
     setIsSubmitting(true);
     try {
-      saveDraft();
-      let selected;
-      if (/^[0-9a-f-]{36}$/i.test(onboardingHospital.id)) {
-        const branchEntries = [mainHospital, ...extraBranches].map((item) => ({
-          name: item.name, phone: item.contact, email: item.email, address: item.address,
-          city: item.city, state: item.state, pin: item.pin, country: 'India',
-          visitRequired: item.visitRequired !== false, waiverReason: item.waiverReason || null,
-        }));
-        const response = await apiFetch('/api/v1/super-admin/branch-registrations', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-          body: JSON.stringify({ organizationId: onboardingHospital.id, planId: selectedPlan, branches: branchEntries }),
-        });
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.message || 'Unable to register branches.');
-        selected = body.data?.branches?.find((item) => item.id === branchId) || body.data?.branches?.[0];
-      } else {
-        const updated = submitHospitalBranchRegistration(onboardingHospital.id);
-        selected = updated.registeredBranches.find((item) => item.branchId === branchId) || updated.registeredBranches[0];
-      }
+      const branchEntries = [mainHospital, ...extraBranches].map((item) => ({
+        name: item.name, phone: item.contact, email: item.email, address: item.address,
+        city: item.city, state: item.state, pin: item.pin, country: 'India',
+        visitRequired: item.visitRequired !== false, waiverReason: item.waiverReason || null,
+      }));
+      const response = await apiFetch('/api/v1/super-admin/branch-registrations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({ organizationId: onboardingHospital.id, planId: selectedPlan, branches: branchEntries }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'Unable to register branches.');
+      const selected = body.data?.branches?.find((item) => item.id === branchId) || body.data?.branches?.[0];
       if (!selected?.id && !selected?.branchId) throw new Error('Branch registration returned no persisted branch.');
       setSubmissionError('');
       navigate(`/super-admin/branch-registration-success/${selected.id || selected.branchId}?hospitalId=${encodeURIComponent(onboardingHospital.id)}`);
@@ -489,7 +480,7 @@ function BranchOnboardingPage() {
                   onClick={() =>
                     setExtraBranches((currentBranches) => [
                       ...currentBranches,
-                      { id: demoUuid(), name: '', code: '', contact: '', email: '', address: '', city: '', state: '', pin: '', sameAddress: false, visitRequired: true, waiverReason: '', waiverAuthorized: false, plan: '' },
+                      { id: crypto.randomUUID(), name: '', code: '', contact: '', email: '', address: '', city: '', state: '', pin: '', sameAddress: false, visitRequired: true, waiverReason: '', waiverAuthorized: false, plan: '' },
                     ])
                   }
                   sx={{ mt: 2 }}
@@ -509,15 +500,17 @@ function BranchOnboardingPage() {
                 Select a plan for {branch?.name || (isSingleBranch ? 'the hospital' : 'the main branch')}.
               </Typography>
               <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ mt: 2 }}>
-                {plans.map((plan) => (
+                {planOptions.map((plan) => (
                   <PlanCard
-                    key={plan.name}
+                    key={plan.id}
                     plan={plan}
                     selectedPlan={selectedPlan}
                     onSelect={setSelectedPlan}
                   />
                 ))}
               </Stack>
+              {plansError && <Alert severity="error" sx={{ mt: 2 }}>{plansError}</Alert>}
+              {!plansError && planOptions.length === 0 && <Alert severity="info" sx={{ mt: 2 }}>No active plans are available for this registration.</Alert>}
               <Card variant="outlined" sx={{ p: 2, mt: 2, borderStyle: 'dashed' }}>
                 <Typography variant="subtitle2">Custom Customer Plan</Typography>
                 <Typography variant="body2" color="text.secondary">
@@ -541,60 +534,43 @@ function BranchOnboardingPage() {
                 required
                 type="email"
                 label="Owner Email"
-                defaultValue={onboardingHospital?.ownerEmail || 'owner@citycarehospital.com'}
+                value={ownerEmail}
+                onChange={(event) => setOwnerEmail(event.target.value)}
+                disabled={isSubmitting || invitationSent}
                 sx={{ mt: 2 }}
               />
-              <Alert severity="info" sx={{ mt: 2 }}>
-                Demo only. The owner invitation is not sent from this UI.
-              </Alert>
+              <Button variant="contained" disabled={isSubmitting || invitationSent} onClick={sendOwnerInvitation} sx={{ mt: 2 }}>
+                {invitationSent ? 'Invitation sent' : 'Send owner invitation'}
+              </Button>
+              {invitationSent && <Alert severity="success" sx={{ mt: 2 }}>Owner invitation sent successfully.</Alert>}
             </Box>
           )}
 
           {activeStep === 4 && (
             <Box>
-              <Typography variant="h6">Add Preferred Hospital Admin Emails (Optional)</Typography>
+              <Typography variant="h6">Hospital Admin Setup</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                Hospital Admin invitations will not be sent now. Owner confirmation and payment
-                verification are required later.
+                Hospital Admin access is provisioned after the owner completes activation. This
+                registration does not collect or store an admin email without an authorized
+                backend invitation workflow.
               </Typography>
-              <Stack spacing={2} sx={{ mt: 2 }}>
-                {(structure === 'multiple'
-                  ? branches
-                  : [branch || { id: 'main-branch', name: 'Main Branch', code: '', status: 'DRAFT' }]
-                ).map((item) => (
-                  <Card key={item.id} variant="outlined" sx={{ p: 2 }}>
-                    <Typography variant="subtitle2">{item.name}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {item.code} · {item.status}
-                    </Typography>
-                    <TextField
-                      fullWidth
-                      type="email"
-                      label="Preferred Hospital Admin Email"
-                      placeholder="admin@hospital.com"
-                      sx={{ mt: 1.5 }}
-                    />
-                    <FormControlLabel
-                      control={<Checkbox />}
-                      label="I confirm this email is correct for this branch's Hospital Admin."
-                      sx={{ mt: 0.5 }}
-                    />
-                  </Card>
-                ))}
-              </Stack>
+              <Alert severity="info" sx={{ mt: 2 }}>
+                Submit the branch registration to continue. The owner invitation has already
+                been sent in the previous step.
+              </Alert>
             </Box>
           )}
 
           {submissionError && <Alert severity="error">{submissionError}</Alert>}
 
           <Stack direction="row" justifyContent="flex-end" spacing={1}>
-            {activeStep > 0 && <Button onClick={() => { const previous = activeStep - 1; setActiveStep(previous); saveDraft({ activeStep: previous }); }}>Back</Button>}
+            {activeStep > 0 && <Button onClick={() => { const previous = activeStep - 1; setActiveStep(previous); }}>Back</Button>}
             {activeStep < steps.length - 1 ? (
               <Button variant="contained" onClick={goNext}>
                 {activeStep === 1 ? 'Continue to Subscription' : activeStep === 2 ? 'Continue to Owner Invitation' : 'Next'}
               </Button>
             ) : (
-              <Button variant="contained" disabled={isSubmitting} onClick={submitRegistration}>{isSubmitting ? 'Submitting…' : 'Submit'}</Button>
+              <Button variant="contained" disabled={isSubmitting} onClick={submitRegistration}>{isSubmitting ? 'Submittingâ€¦' : 'Submit'}</Button>
             )}
           </Stack>
         </Stack>

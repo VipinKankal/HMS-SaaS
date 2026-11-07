@@ -2,20 +2,17 @@ import './layouts/ReceptionistLayout.css';
 import './layouts/tailwind.css';
 
 import { useState } from 'react';
-import { Bell, LogOut } from 'lucide-react';
-import { Outlet, useNavigate } from 'react-router-dom';
-
 import Badge from '@mui/material/Badge';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import Drawer from '@mui/material/Drawer';
+import { Bell, LogOut } from 'lucide-react';
 import TextField from '@mui/material/TextField';
+import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import Autocomplete from '@mui/material/Autocomplete';
-
+import { Outlet, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from 'src/layouts/dashboard';
-
-import { Iconify } from 'src/components/iconify';
 
 import DemoTools from './components/DemoTools';
 import { useDemo, DemoProvider } from './context/DemoContext';
@@ -47,8 +44,8 @@ function ReceptionistNotificationControl() {
     <Drawer anchor="right" open={notificationsOpen} onClose={() => setNotificationsOpen(false)}>
       <div style={{ width: 360, maxWidth: '90vw', padding: 24 }}>
         <h2 style={{ marginTop: 0 }}>Notifications</h2>
-        <Button onClick={() => act('read')}>Mark all as read</Button>
-        {state.notifications.map((item) => <button type="button" key={item.id} onClick={() => act('read', { id: item.id })} style={{ display: 'block', width: '100%', padding: '12px 0', border: 0, borderBottom: '1px solid #edf2f3', background: 'transparent', textAlign: 'left' }}><strong>{item.text}</strong><br /><small>{item.read ? 'Read' : 'Unread · click to mark read'}</small></button>)}
+        <Button onClick={async () => { await act('read'); }}>Mark all as read</Button>
+        {state.notifications.map((item) => <button type="button" key={item.id} onClick={async () => { await act('read', { id: item.id }); }} style={{ display: 'block', width: '100%', padding: '12px 0', border: 0, borderBottom: '1px solid #edf2f3', background: 'transparent', textAlign: 'left' }}><strong>{item.text}</strong><br /><small>{item.read ? 'Read' : 'Unread · click to mark read'}</small></button>)}
       </div>
     </Drawer>
   </>;

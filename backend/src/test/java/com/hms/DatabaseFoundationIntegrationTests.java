@@ -310,8 +310,8 @@ class DatabaseFoundationIntegrationTests {
         String[] canonicalTables = expected.keySet().toArray(String[]::new);
 
         Set<String> approvedExtensionTables = Set.of(
-                "idempotency_records", "report_exports", "password_reset_tokens", "user_mfa",
-                "user_mfa_recovery_codes", "break_glass_grants", "hospital_owner_invitations",
+                "idempotency_records", "report_exports", "password_reset_tokens", "user_credentials",
+                "break_glass_grants", "hospital_owner_invitations",
                 "staff_invitations", "shift_definitions", "staff_shifts", "staff_onboarding_checklists",
                 "staff_document_metadata", "branch_onboarding", "owner_usage_alerts", "visit_usage_records",
                 "admission_requests", "admission_request_status_history", "doctor_admission_advice",
@@ -319,18 +319,14 @@ class DatabaseFoundationIntegrationTests {
                 "shift_handovers", "service_price_versions", "patient_family_relationships",
                 "doctor_fee_notification_events", "doctor_fee_operation_rows", "doctor_fee_operations",
                 "doctor_follow_up_restrictions", "ipd_admission_deposit_requirements", "ipd_admission_pricing",
-                "ipd_charge_sources", "ipd_financial_entries", "ipd_financial_review_requests",
                 "ipd_package_activations", "ipd_package_adjustment_decisions", "ipd_package_adjustment_requests",
                 "ipd_package_clinical_confirmations", "ipd_package_consumption", "ipd_package_coverage_versions",
-                "ipd_package_service_deliveries", "ipd_package_version_services", "ipd_package_versions",
+                "ipd_package_service_deliveries", "ipd_package_versions",
                 "ipd_packages", "ipd_payer_versions", "ipd_price_operation_rows", "ipd_price_operations",
                 "ipd_pricing_events", "ipd_tax_versions", "lab_billing_service_links", "lab_billing_units",
                 "lab_discounts", "lab_package_composition_items", "lab_package_composition_versions",
                 "lab_package_events", "lab_package_prices", "lab_packages", "lab_tax_rules",
-                "lab_test_categories", "laboratory_catalog_events", "laboratory_notification_dedup",
-                "laboratory_package_price_operations", "laboratory_price_operation_rows",
-                "laboratory_price_operations", "laboratory_pricing_events", "notification_inbox_state",
-                "notification_user_clear_state", "notification_user_read_state", "radiology_catalog_events",
+                "laboratory_catalog_events", "laboratory_notification_dedup", "radiology_catalog_events",
                 "radiology_price_operation_rows", "radiology_price_operations", "radiology_pricing_events",
                 "staff_creation_requests", "staff_professional_details");
         Set<String> allApplicationTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""

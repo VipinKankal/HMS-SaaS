@@ -1,48 +1,12 @@
-import { SubscriptionTabs } from 'src/roles/super-admin/components/SubscriptionTabs';
-
+import { useState, useEffect } from 'react';
 import { UserView } from 'src/sections/user/view';
-
-const customerSubscriptions = [
-  {
-    id: 'SUB-1001',
-    name: 'City Care Hospital',
-    company: 'Main Branch',
-    role: 'Professional',
-    isVerified: true,
-    status: 'active',
-  },
-  {
-    id: 'SUB-1002',
-    name: 'Apollo Medical Centre',
-    company: 'East Branch',
-    role: 'Enterprise',
-    isVerified: false,
-    status: 'pending',
-  },
-];
-const expiredSubscriptions = [
-  {
-    id: 'SUB-0981',
-    name: 'Wellness Heart Centre',
-    company: 'Main Branch',
-    role: 'Professional',
-    isVerified: true,
-    status: 'expired',
-  },
-  {
-    id: 'SUB-0982',
-    name: 'Sunrise Children Hospital',
-    company: 'City Branch',
-    role: 'Basic',
-    isVerified: false,
-    status: 'expired',
-  },
-];
+import { apiFetch } from 'src/services/apiClient';
+import { SubscriptionTabs } from 'src/roles/super-admin/components/SubscriptionTabs';
 
 const customerHeadLabel = [
   { id: 'name', label: 'Hospital' },
   { id: 'company', label: 'Branch' },
-  { id: 'role', label: 'Current Plan' },
+  { id: 'plan', label: 'Current Plan' },
   { id: 'isVerified', label: 'Ready', align: 'center' },
   { id: 'status', label: 'Status' },
   { id: '' },
@@ -51,7 +15,7 @@ const customerHeadLabel = [
 const expiredHeadLabel = [
   { id: 'name', label: 'Hospital' },
   { id: 'company', label: 'Branch' },
-  { id: 'role', label: 'Previous Plan' },
+  { id: 'plan', label: 'Previous Plan' },
   { id: 'isVerified', label: 'Eligible', align: 'center' },
   { id: 'status', label: 'Status' },
   { id: '' },
@@ -59,6 +23,68 @@ const expiredHeadLabel = [
 
 function SubscriptionPreviewPage({ tab, title }) {
   const expired = tab.endsWith('/expired');
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/v1/subscriptions?size=100')
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!active) return;
+        if (response.ok) {
+          const data = body.data?.content || [];
+          const mapped = data.map((item) => ({
+            id: item.id,
+            name: item.organizationId,
+            company: item.branchId || 'Main Branch',
+            role: item.planId || 'Professional',
+            isVerified: true,
+            status: item.status || 'ACTIVE',
+          }));
+          setRows(expired ? mapped.filter((item) => item.status === 'EXPIRED') : mapped.filter((item) => item.status !== 'EXPIRED'));
+        } else {
+          setError(body.message || 'Unable to load subscriptions.');
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) {
+          setError('Unable to load subscriptions.');
+          setLoading(false);
+        }
+      });
+    return () => { active = false; };
+  }, [expired]);
+
+  if (loading) {
+    return (
+      <UserView
+        title={title}
+        showCreate={false}
+        showAvatar={false}
+        topContent={<SubscriptionTabs value={tab} />}
+        data={[]}
+        headLabel={expired ? expiredHeadLabel : customerHeadLabel}
+        searchPlaceholder={expired ? 'Search expired subscription...' : 'Search customer subscription...'}
+      />
+    );
+  }
+
+  if (error) {
+    return (
+      <UserView
+        title={title}
+        showCreate={false}
+        showAvatar={false}
+        topContent={<SubscriptionTabs value={tab} />}
+        data={[]}
+        headLabel={expired ? expiredHeadLabel : customerHeadLabel}
+        searchPlaceholder={expired ? 'Search expired subscription...' : 'Search customer subscription...'}
+      />
+    );
+  }
 
   return (
     <UserView
@@ -66,11 +92,9 @@ function SubscriptionPreviewPage({ tab, title }) {
       showCreate={false}
       showAvatar={false}
       topContent={<SubscriptionTabs value={tab} />}
-      data={expired ? expiredSubscriptions : customerSubscriptions}
+      data={rows}
       headLabel={expired ? expiredHeadLabel : customerHeadLabel}
-      searchPlaceholder={
-        expired ? 'Search expired subscription...' : 'Search customer subscription...'
-      }
+      searchPlaceholder={expired ? 'Search expired subscription...' : 'Search customer subscription...'}
     />
   );
 }

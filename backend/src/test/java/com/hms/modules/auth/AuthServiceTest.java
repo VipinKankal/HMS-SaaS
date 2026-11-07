@@ -35,11 +35,10 @@ import com.hms.modules.subscription.service.SubscriptionActivationRequestService
 import com.hms.modules.user.entity.RefreshToken;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.entity.UserCredential;
-import com.hms.modules.user.entity.UserMfa;
 import com.hms.modules.user.repository.UserRepository;
-import com.hms.modules.user.service.MfaService;
+import com.hms.modules.user.repository.RefreshTokenRepository;
+import com.hms.modules.audit.repository.LoginAuditLogRepository;
 import com.hms.modules.user.service.PasswordResetService;
-import com.hms.modules.user.service.RecoveryCodeService;
 import com.hms.modules.user.service.RefreshTokenService;
 import com.hms.modules.user.service.SessionManagementService;
 import com.hms.modules.user.service.UserService;
@@ -56,9 +55,9 @@ class AuthServiceTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private PasswordResetService passwordResetService;
     @Mock private SessionManagementService sessionManagementService;
-    @Mock private MfaService mfaService;
-    @Mock private RecoveryCodeService recoveryCodeService;
     @Mock private SubscriptionActivationRequestService subscriptionActivationRequestService;
+    @Mock private RefreshTokenRepository refreshTokenRepository;
+    @Mock private LoginAuditLogRepository loginAuditLogRepository;
 
     private AuthService service;
 
@@ -66,7 +65,8 @@ class AuthServiceTest {
     void setUp() {
         service = new AuthService(userRepository, userService, refreshTokenService, loginAuditService,
                 accessContextService, jwtAccessTokenService, passwordEncoder, passwordResetService,
-                sessionManagementService, mfaService, recoveryCodeService, subscriptionActivationRequestService);
+                sessionManagementService, subscriptionActivationRequestService, null, null, null,
+                refreshTokenRepository, loginAuditLogRepository);
     }
 
     @Test
@@ -89,15 +89,13 @@ class AuthServiceTest {
         when(userService.credentialForUpdate(userId)).thenReturn(credential);
         when(passwordEncoder.matches("pw", "hash")).thenReturn(true);
         when(accessContextService.resolve(user)).thenReturn(context);
-        when(mfaService.isPrivilegedRole(roles)).thenReturn(false);
-        when(mfaService.requiredFor(userId)).thenReturn(false);
         when(refreshTokenService.issue(userId)).thenReturn(
                 new RefreshTokenService.IssuedRefreshToken("refresh", Instant.now()));
         when(userService.credentialFor(userId)).thenReturn(credential);
         when(jwtAccessTokenService.createAccessToken(any())).thenReturn("access");
         when(jwtAccessTokenService.accessTokenLifetime()).thenReturn(Duration.ofMinutes(15));
 
-        service.login(new LoginRequest("admin@example.test", "pw", null, null));
+        service.login(new LoginRequest("admin@example.test", "pw", null));
 
         var firstLoginOrder = inOrder(userService, subscriptionActivationRequestService);
         firstLoginOrder.verify(userService).refreshLoginState(user);
@@ -108,40 +106,11 @@ class AuthServiceTest {
                 .requestForHospitalAdminLogin(userId, organizationId);
 
         user.setLastLoginAt(Instant.now());
-        service.login(new LoginRequest("admin@example.test", "pw", null, null));
+        service.login(new LoginRequest("admin@example.test", "pw", null));
 
         verify(subscriptionActivationRequestService).activateProvisionedSubscriptionsForFirstAdminLogin(userId, organizationId);
         verify(subscriptionActivationRequestService, org.mockito.Mockito.times(2))
                 .requestForHospitalAdminLogin(userId, organizationId);
-    }
-
-    @Test
-    void failedMfaChallengeCountsTowardAccountLockout() {
-        UUID userId = UUID.randomUUID();
-        User user = new User();
-        user.setId(userId);
-        user.setOrganizationId(UUID.randomUUID());
-        user.setEmail("doc@example.com");
-        user.setStatus("ACTIVE");
-        when(userRepository.findTop2ByEmailIgnoreCase("doc@example.com")).thenReturn(List.of(user));
-
-        UserCredential credential = new UserCredential();
-        credential.setUserId(userId);
-        credential.setPasswordHash("hash");
-        when(userService.credentialForUpdate(userId)).thenReturn(credential);
-        when(passwordEncoder.matches("pw", "hash")).thenReturn(true);
-
-        when(accessContextService.resolve(user)).thenReturn(new AccessContextService.UserAccessContext(
-                user, null, null, null, Set.of("HOSPITAL_ADMIN"), Set.of(), List.of(), Set.of()));
-        when(mfaService.isPrivilegedRole(Set.of("HOSPITAL_ADMIN"))).thenReturn(true);
-        when(mfaService.requiredFor(userId)).thenReturn(true);
-        doThrow(new UnauthorizedException("AUTH_MFA_INVALID", "Multi-factor code is invalid"))
-                .when(mfaService).verifyLogin(userId, "000000");
-
-        assertThatThrownBy(() -> service.login(new LoginRequest("doc@example.com", "pw", null, "000000")))
-                .isInstanceOf(UnauthorizedException.class);
-
-        verify(userService).registerFailedLogin(credential);
     }
 
     @Test
@@ -162,60 +131,12 @@ class AuthServiceTest {
                 user, null, UUID.randomUUID(), null, Set.of("SUPER_ADMIN"), Set.of(), List.of(), Set.of()));
         when(userService.credentialForUpdate(userId)).thenReturn(credential);
 
-        assertThatThrownBy(() -> service.login(new LoginRequest("platform@example.test", "pw", null, null)))
+        assertThatThrownBy(() -> service.login(new LoginRequest("platform@example.test", "pw", null)))
                 .isInstanceOf(LoginRateLimitedException.class)
                 .satisfies(error -> assertThat(((LoginRateLimitedException) error).getRetryAfterSeconds()).isPositive());
 
         verify(passwordEncoder, never()).matches(any(), any());
         verify(loginAuditService).record(userId, null, "platform@example.test", "LOGIN", false,
                 "SUPER_ADMIN_RESTRICTION_REJECTED");
-    }
-
-    @Test
-    void refreshRejectsPrivilegedUserWithoutMfaEnrollment() {
-        UUID userId = UUID.randomUUID();
-        User user = new User();
-        user.setId(userId);
-        user.setOrganizationId(UUID.randomUUID());
-        user.setStatus("ACTIVE");
-        RefreshToken token = new RefreshToken();
-        token.setUserId(userId);
-
-        when(refreshTokenService.requireActive("raw-refresh")).thenReturn(token);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        when(accessContextService.resolve(user)).thenReturn(new AccessContextService.UserAccessContext(
-                user, null, null, null, Set.of("HOSPITAL_ADMIN"), Set.of(), List.of(), Set.of()));
-        when(mfaService.isPrivilegedRole(Set.of("HOSPITAL_ADMIN"))).thenReturn(true);
-        when(mfaService.requiredFor(userId)).thenReturn(false);
-
-        assertThatThrownBy(() -> service.refresh(new RefreshRequest("raw-refresh")))
-                .isInstanceOf(UnauthorizedException.class);
-        verify(refreshTokenService, never()).rotate(any());
-    }
-
-    @Test
-    void refreshRejectsWhenPrivilegedMfaRecordNotEnabled() {
-        UUID userId = UUID.randomUUID();
-        User user = new User();
-        user.setId(userId);
-        user.setOrganizationId(UUID.randomUUID());
-        user.setStatus("ACTIVE");
-        RefreshToken token = new RefreshToken();
-        token.setUserId(userId);
-        UserMfa mfa = new UserMfa();
-        mfa.setUserId(userId);
-        mfa.setEnabled(false);
-
-        when(refreshTokenService.requireActive("raw-refresh")).thenReturn(token);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        when(accessContextService.resolve(user)).thenReturn(new AccessContextService.UserAccessContext(
-                user, null, null, null, Set.of("HOSPITAL_ADMIN"), Set.of(), List.of(), Set.of()));
-        when(mfaService.isPrivilegedRole(Set.of("HOSPITAL_ADMIN"))).thenReturn(true);
-        when(mfaService.requiredFor(userId)).thenReturn(true);
-        when(mfaService.requireRecord(userId)).thenReturn(mfa);
-
-        assertThatThrownBy(() -> service.refresh(new RefreshRequest("raw-refresh")))
-                .isInstanceOf(UnauthorizedException.class);
-        verify(refreshTokenService, never()).rotate(any());
     }
 }

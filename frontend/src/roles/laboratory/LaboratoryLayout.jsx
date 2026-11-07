@@ -1,10 +1,8 @@
 import './styles/laboratory.css';
 
 import { Outlet } from 'react-router-dom';
-
-import { DashboardLayout } from 'src/layouts/dashboard';
-
 import { Iconify } from 'src/components/iconify';
+import { DashboardLayout } from 'src/layouts/dashboard';
 
 import { useLaboratoryDemo, LaboratoryDemoProvider } from './context/LaboratoryDemoContext';
 

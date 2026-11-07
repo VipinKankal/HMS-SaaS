@@ -1,0 +1,16 @@
+-------------------------------------------------------------------------------
+Test set: com.hms.modules.appointment.AppointmentSecurityTest
+-------------------------------------------------------------------------------
+Tests run: 5, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 0.076 s <<< FAILURE! -- in com.hms.modules.appointment.AppointmentSecurityTest
+com.hms.modules.appointment.AppointmentSecurityTest.checkInUsesTheCanonicalOpdVisitPathAndDedicatedPermission -- Time elapsed: 0.027 s <<< ERROR!
+java.lang.NullPointerException: Cannot invoke "java.util.Map.getOrDefault(Object, Object)" because the return value of "com.hms.modules.appointment.service.AppointmentService.appointmentDisplays(java.util.List)" is null
+	at com.hms.modules.appointment.service.AppointmentService.response(AppointmentService.java:328)
+	at com.hms.modules.appointment.service.AppointmentService.checkIn(AppointmentService.java:293)
+	at com.hms.modules.appointment.AppointmentSecurityTest.checkInUsesTheCanonicalOpdVisitPathAndDedicatedPermission(AppointmentSecurityTest.java:55)
+
+com.hms.modules.appointment.AppointmentSecurityTest.bookedCanBeConfirmedAndCancellationNeedsDedicatedPermission -- Time elapsed: 0.005 s <<< ERROR!
+java.lang.NullPointerException: Cannot invoke "java.util.Map.getOrDefault(Object, Object)" because the return value of "com.hms.modules.appointment.service.AppointmentService.appointmentDisplays(java.util.List)" is null
+	at com.hms.modules.appointment.service.AppointmentService.response(AppointmentService.java:328)
+	at com.hms.modules.appointment.service.AppointmentService.updateStatus(AppointmentService.java:268)
+	at com.hms.modules.appointment.AppointmentSecurityTest.bookedCanBeConfirmedAndCancellationNeedsDedicatedPermission(AppointmentSecurityTest.java:47)
+

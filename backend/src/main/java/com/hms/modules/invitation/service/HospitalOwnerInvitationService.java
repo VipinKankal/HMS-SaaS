@@ -49,7 +49,9 @@ import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.security.rbac.entity.Role;
 import com.hms.security.rbac.service.TenantRoleProvisioner;
 import com.hms.modules.user.entity.User;
+import com.hms.modules.user.entity.UserBranch;
 import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.repository.UserBranchRepository;
 import com.hms.modules.user.service.UserService;
 
 /**
@@ -83,6 +85,7 @@ public class HospitalOwnerInvitationService {
     private final OrganizationRepository organizationRepository;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
+    private final UserBranchRepository userBranchRepository;
     private final PlatformAccessService access;
     private final AuthorizationService authorization;
     private final NotificationEventPublisher notificationPublisher;
@@ -100,6 +103,7 @@ public class HospitalOwnerInvitationService {
                                           OrganizationRepository organizationRepository,
                                           BranchRepository branchRepository,
                                           UserRepository userRepository,
+                                          UserBranchRepository userBranchRepository,
                                           PlatformAccessService access,
                                           AuthorizationService authorization,
                                           NotificationEventPublisher notificationPublisher,
@@ -124,6 +128,7 @@ public class HospitalOwnerInvitationService {
         this.organizationRepository = organizationRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
+        this.userBranchRepository = userBranchRepository;
         this.access = access;
         this.authorization = authorization;
         this.notificationPublisher = notificationPublisher;
@@ -150,7 +155,7 @@ public class HospitalOwnerInvitationService {
                                           TenantRoleProvisioner roleProvisioner,
                                           long tokenTtlHours,
                                           String inviteUrlTemplate) {
-        this(repository, organizationRepository, branchRepository, userRepository, access, authorization,
+        this(repository, organizationRepository, branchRepository, userRepository, null, access, authorization,
                 notificationPublisher, auditService, userService, roleProvisioner, tokenTtlHours,
                 inviteUrlTemplate, "http://{slug}.vishukankal.com/login", null, null);
     }
@@ -170,7 +175,7 @@ public class HospitalOwnerInvitationService {
                                           String inviteUrlTemplate,
                                           String hospitalLoginUrlTemplate,
                                           TenantHostResolver tenantHostResolver) {
-        this(repository, organizationRepository, branchRepository, userRepository, access, authorization,
+        this(repository, organizationRepository, branchRepository, userRepository, null, access, authorization,
                 notificationPublisher, auditService, userService, roleProvisioner, tokenTtlHours,
                 inviteUrlTemplate, hospitalLoginUrlTemplate, tenantHostResolver, null);
     }
@@ -223,7 +228,13 @@ public class HospitalOwnerInvitationService {
                             || BranchOnboarding.STATUS_INVITED.equals(onboarding.getStatus())
                             || BranchOnboarding.STATUS_ACCEPTED.equals(onboarding.getStatus()))
                             && onboarding.getReviewedAt() != null);
-            if (!firstAuthorizedBranch) {
+            // FLOW-1 (SUPER_ADMIN_ONBOARDING): the owner is invited immediately after branch
+            // registration, before branch authorization completes. FLOW-2 (HOSPITAL_OWNER issued)
+            // never reaches here because owners may only invite administrators.
+            boolean flow1Onboarding = onboardingRepository != null
+                    && onboardingRepository.findByOrganizationIdOrderByCreatedAtDesc(organization.getId()).stream()
+                    .anyMatch(onboarding -> "SUPER_ADMIN_ONBOARDING".equals(onboarding.getRequestSource()));
+            if (!firstAuthorizedBranch && !flow1Onboarding) {
                 throw new BusinessValidationException("OWNER_INVITATION_LOCKED",
                         "An owner invitation is available only after the first branch is authorized");
             }
@@ -497,7 +508,18 @@ public class HospitalOwnerInvitationService {
         Role role = roleProvisioner.ensureRole(organization.getId(), roleCode);
         roleProvisioner.ensureRoleAssignment(user.getId(), organization.getId(), role.getId(), null, user.getId());
         for (UUID branchId : branchIds) {
-            roleProvisioner.ensureBranchAssignment(user.getId(), organization.getId(), branchId, user.getId());
+            if (ROLE_HOSPITAL_ADMIN.equals(roleCode) && userBranchRepository != null) {
+                UserBranch assignment = new UserBranch();
+                assignment.setUserId(user.getId());
+                assignment.setOrganizationId(organization.getId());
+                assignment.setBranchId(branchId);
+                assignment.setStatus("PENDING_ADMIN_ACTIVATION");
+                assignment.setAssignedAt(now);
+                assignment.setAssignedBy(user.getId());
+                userBranchRepository.save(assignment);
+            } else {
+                roleProvisioner.ensureBranchAssignment(user.getId(), organization.getId(), branchId, user.getId());
+            }
         }
 
         invitation.setStatus(HospitalOwnerInvitation.STATUS_ACCEPTED);

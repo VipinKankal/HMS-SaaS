@@ -17,7 +17,11 @@ import com.hms.common.response.PageResponse;
 import com.hms.modules.subscription.dto.request.SubscriptionRequest;
 import com.hms.modules.subscription.dto.response.SubscriptionResponse;
 import com.hms.modules.subscription.dto.request.SubscriptionPlanChangeRequest;
+import com.hms.modules.subscription.dto.request.SubscriptionAddOnRequest;
 import com.hms.roles.superadmin.plans.entity.Plan;
+import com.hms.roles.superadmin.addons.entity.AddOn;
+import com.hms.roles.superadmin.addons.entity.AddOnAssignment;
+import com.hms.modules.subscription.dto.response.SubscriptionAddOnResponse;
 import com.hms.modules.subscription.entity.Subscription;
 import com.hms.modules.subscription.mapper.SubscriptionMapper;
 import com.hms.roles.superadmin.plans.repository.PlanRepository;
@@ -32,6 +36,8 @@ public class SubscriptionService {
 
     private final SubscriptionRepository repository;
     private final PlanRepository planRepository;
+    private final com.hms.roles.superadmin.addons.repository.AddOnRepository addOnRepository;
+    private final com.hms.roles.superadmin.addons.repository.AddOnAssignmentRepository addOnAssignmentRepository;
     private final com.hms.modules.organization.repository.OrganizationRepository organizationRepository;
     private final SubscriptionStateTransitionPolicy transitionPolicy;
     private final com.hms.security.PlatformAccessService access;
@@ -40,11 +46,15 @@ public class SubscriptionService {
 
     public SubscriptionService(SubscriptionRepository repository,
                                PlanRepository planRepository,
+                               com.hms.roles.superadmin.addons.repository.AddOnRepository addOnRepository,
+                               com.hms.roles.superadmin.addons.repository.AddOnAssignmentRepository addOnAssignmentRepository,
                                com.hms.modules.organization.repository.OrganizationRepository organizationRepository,
                                SubscriptionStateTransitionPolicy transitionPolicy,
                                com.hms.security.PlatformAccessService access, com.hms.modules.audit.service.AuditService audit, DisplayCodeService displayCodes) {
         this.repository = repository;
         this.planRepository = planRepository;
+        this.addOnRepository = addOnRepository;
+        this.addOnAssignmentRepository = addOnAssignmentRepository;
         this.organizationRepository = organizationRepository;
         this.transitionPolicy = transitionPolicy;
         this.access = access; this.audit = audit; this.displayCodes = displayCodes;
@@ -178,7 +188,7 @@ public class SubscriptionService {
         transitionPolicy.validate(subscription.getStatus(), requestedStatus);
         subscription.setStatus(requestedStatus);
         Instant now = Instant.now();
-        if ("PENDING".equals(previousStatus) && "ACTIVE".equals(requestedStatus)) {
+        if (List.of("PENDING", "EXPIRED").contains(previousStatus) && "ACTIVE".equals(requestedStatus)) {
             Plan plan = planRepository.findById(subscription.getPlanId()).orElseThrow(() ->
                     new ResourceNotFoundException(PLAN_NOT_FOUND_CODE, "Plan not found"));
             subscription.setCurrentPeriodStart(now);
@@ -223,6 +233,64 @@ public class SubscriptionService {
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("SUBSCRIPTION", "SUBSCRIPTION_PLAN_CHANGED", "Subscription", id)
                 .withOrganization(saved.getOrganizationId()).withSnapshot(java.util.Map.of("planId", previous == null ? "" : previous.toString()), java.util.Map.of("planId", plan.getId().toString())));
         return SubscriptionMapper.toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SubscriptionAddOnResponse> listAddOns(UUID subscriptionId) {
+        Subscription subscription = require(subscriptionId);
+        return addOnAssignmentRepository.findBySubscriptionIdOrderByCreatedAtDesc(subscription.getId()).stream()
+                .map(assignment -> {
+                    AddOn addOn = addOnRepository.findById(assignment.getAddOnId()).orElse(null);
+                    return new SubscriptionAddOnResponse(assignment.getId(), assignment.getAddOnId(),
+                            addOn == null ? "Removed add-on" : addOn.getName(),
+                            addOn == null ? "" : addOn.getCode(), assignment.getStatus(),
+                            assignment.getPriceSnapshot(), assignment.getCreatedAt());
+                }).toList();
+    }
+
+    @Transactional
+    public SubscriptionAddOnResponse assignAddOn(UUID subscriptionId, SubscriptionAddOnRequest request) {
+        Subscription subscription = require(subscriptionId);
+        if (!List.of("TRIAL", "ACTIVE").contains(subscription.getStatus())) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "SUBSCRIPTION_ADD_ON_INACTIVE", "Add-ons can only be assigned to active or trial subscriptions");
+        }
+        AddOn addOn = addOnRepository.findById(request.addOnId()).orElseThrow(() ->
+                new ResourceNotFoundException("ADD_ON_NOT_FOUND", "Add-on not found"));
+        if (!"ACTIVE".equals(addOn.getStatus())) {
+            throw new com.hms.common.exception.BusinessValidationException("ADD_ON_INACTIVE", "The selected add-on is not active");
+        }
+        var organization = organizationRepository.findById(subscription.getOrganizationId()).orElseThrow(() ->
+                new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
+        if (!organization.getCompany().getId().equals(addOn.getCompany().getId())) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "ADD_ON_COMPANY_MISMATCH", "The selected add-on belongs to another company");
+        }
+        Plan plan = planRepository.findById(subscription.getPlanId()).orElseThrow(() ->
+                new ResourceNotFoundException(PLAN_NOT_FOUND_CODE, "Plan not found"));
+        if (addOn.getEligiblePlanCodes() != null && !addOn.getEligiblePlanCodes().isEmpty()
+                && !addOn.getEligiblePlanCodes().contains(plan.getCode())) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "ADD_ON_PLAN_INELIGIBLE", "The selected add-on is not eligible for this plan");
+        }
+        if (addOnAssignmentRepository.existsBySubscriptionIdAndAddOnId(subscriptionId, addOn.getId())) {
+            throw new com.hms.common.exception.BusinessValidationException("ADD_ON_ALREADY_ASSIGNED", "This add-on is already assigned");
+        }
+        AddOnAssignment assignment = new AddOnAssignment();
+        Instant now = Instant.now();
+        assignment.setId(UUID.randomUUID());
+        assignment.setSubscriptionId(subscriptionId);
+        assignment.setAddOnId(addOn.getId());
+        assignment.setStatus("ACTIVE");
+        assignment.setPriceSnapshot(addOn.getPrice());
+        assignment.setCreatedAt(now);
+        assignment.setUpdatedAt(now);
+        addOnAssignmentRepository.save(assignment);
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of(
+                "SUBSCRIPTION", "SUBSCRIPTION_ADD_ON_ASSIGNED", "Subscription", subscriptionId)
+                .withOrganization(subscription.getOrganizationId()));
+        return new SubscriptionAddOnResponse(assignment.getId(), addOn.getId(), addOn.getName(), addOn.getCode(),
+                assignment.getStatus(), assignment.getPriceSnapshot(), assignment.getCreatedAt());
     }
 
     private Subscription require(UUID id) {

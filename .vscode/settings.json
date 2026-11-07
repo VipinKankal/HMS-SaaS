@@ -1,4 +1,15 @@
 {
+    "java.configuration.runtimes": [
+        {
+            "name": "JavaSE-25",
+            "path": "D:/HMS-SaaS/.java/jdk-25.0.2",
+            "default": true
+        }
+    ],
+    "terminal.integrated.env.windows": {
+        "JAVA_HOME": "${workspaceFolder}/.java/jdk-25.0.2",
+        "PATH": "${workspaceFolder}/.java/jdk-25.0.2/bin;${env:PATH}"
+    },
     "java.compile.nullAnalysis.mode": "automatic",
     "java.configuration.updateBuildConfiguration": "interactive",
     "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx4G -Xms100m -Xlog:disable"

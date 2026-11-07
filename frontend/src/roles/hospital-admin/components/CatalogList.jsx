@@ -21,7 +21,6 @@ import {
   DialogActions,
 } from '@mui/material';
 
-import { requestError } from 'src/roles/hospital-admin/services/demoResponse';
 
 import { usePageSearch } from 'src/components/search/PageSearchContext';
 import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
@@ -33,8 +32,6 @@ import { HmsRowActionsMenu } from './HmsRowActionsMenu';
 import { catalogReadiness } from '../services/readiness';
 import { catalogPath } from '../constants/catalogRoutes';
 import { catalogList } from '../services/catalogService';
-import { catalogSummary } from '../demo-data/demoSummary';
-import { demoSnapshot } from '../services/adminEnhancements';
 import { read, write, readAll } from '../services/adminService';
 import { catalogs, catalogPayload } from '../schemas/catalogSchema';
 import { AdminPage, QueryState, StatusChip, SummaryCards, DetailsSection } from './AdminPage';
@@ -84,14 +81,14 @@ export function CatalogList({ kind }) {
     kind === 'ipd-packages' ? undefined : 'AUDIT_VIEW',
     Boolean(history?.id)
   );
-  const snapshot = useAdminQuery(['catalog-readiness'], (ctx) => demoSnapshot(ctx));
   const { query: search } = usePageSearch();
   const statusFilter = '';
   const rows = (query.data || []).filter(
     (row) =>
       (!params.get('wardId') || row.wardId === params.get('wardId')) &&
       (!params.get('roomId') || row.roomId === params.get('roomId')) &&
-      (!statusFilter||row.status===statusFilter) && Object.values(row).some((value) => String(value).toLowerCase().includes(search.toLowerCase()))
+      (!statusFilter || row.status === statusFilter) &&
+      Object.values(row).some((value) => String(value).toLowerCase().includes(search.toLowerCase()))
   );
   async function deactivate() {
     if (!pending || busy) return;
@@ -115,10 +112,10 @@ export function CatalogList({ kind }) {
         await write(api, 'put', `${config.path}/${pending.id}`, payload);
       }
       setPending(null);
-      toast.success('Demo catalog updated.');
+      toast.success('Catalog updated.');
       await client.invalidateQueries({ queryKey: ['hospital-admin'] });
     } catch (failure) {
-      setError(requestError(failure));
+      setError(failure?.response?.data?.message || failure?.message || 'Unable to complete the request.');
     } finally {
       setBusy(false);
     }
@@ -158,37 +155,24 @@ export function CatalogList({ kind }) {
         </Button>
       </Box>
       <QueryState query={query}>
-        <SummaryCards entries={catalogSummary(kind, rows)} />
         <SummaryCards
           entries={[
+            ['Total Records', rows.length],
             [
               'Complete Configuration',
-              snapshot.data
-                ? rows.filter(
-                    (row) => catalogReadiness(snapshot.data, kind, row).status === 'COMPLETE'
-                  ).length
-                : 0,
+              rows.filter((row) => catalogReadiness({}, kind, row).status === 'COMPLETE').length,
             ],
             [
               'Incomplete Configuration',
-              snapshot.data
-                ? rows.filter(
-                    (row) => catalogReadiness(snapshot.data, kind, row).status === 'INCOMPLETE'
-                  ).length
-                : 0,
+              rows.filter((row) => catalogReadiness({}, kind, row).status === 'INCOMPLETE').length,
+            ],
+            [
+              'Missing Required Metadata',
+              rows.reduce((sum, row) => sum + catalogReadiness({}, kind, row).missing.length, 0),
             ],
             [
               'Inactive Records',
               rows.filter((row) => row.status === 'INACTIVE' || row.active === false).length,
-            ],
-            [
-              'Missing Required Metadata',
-              snapshot.data
-                ? rows.reduce(
-                    (sum, row) => sum + catalogReadiness(snapshot.data, kind, row).missing.length,
-                    0
-                  )
-                : 0,
             ],
           ]}
         />
@@ -222,15 +206,13 @@ export function CatalogList({ kind }) {
                   </TableCell>
                 ))}
                 <TableCell>
-                  {snapshot.data
-                    ? (() => {
-                        const result = catalogReadiness(snapshot.data, kind, row);
-                        return (
-                          result.status +
-                          (result.missing.length ? ' ? ' + result.missing.join(', ') : '')
-                        );
-                      })()
-                    : 'Loading'}
+                  {(() => {
+                    const result = catalogReadiness({}, kind, row);
+                    return (
+                      result.status +
+                      (result.missing.length ? ' ? ' + result.missing.join(', ') : '')
+                    );
+                  })()}
                 </TableCell>
                 <TableCell>
                   <HmsRowActionsMenu
@@ -318,11 +300,11 @@ export function CatalogList({ kind }) {
       <Dialog open={!!pending} onClose={busy ? undefined : () => setPending(null)}>
         <DialogTitle>
           {pending?.nextStatus === 'ACTIVE'
-            ? 'Make this demo catalog item available?'
-            : 'Deactivate demo catalog record?'}
+            ? 'Make this catalog item available?'
+            : 'Deactivate catalog record?'}
         </DialogTitle>
         <DialogContent>
-          Referenced and operational records remain protected by demo validation. Historical records
+          Referenced and operational records remain protected. Historical records
           and invoices are preserved.{error && <Alert severity="error">{error}</Alert>}
         </DialogContent>
         <DialogActions>

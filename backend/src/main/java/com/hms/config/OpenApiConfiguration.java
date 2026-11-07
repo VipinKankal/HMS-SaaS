@@ -53,7 +53,7 @@ public class OpenApiConfiguration {
     private List<Tag> roleWorkflowTags() {
         return List.of(
                 // ==================== DOCTOR WORKFLOW ====================
-                new Tag().name("01 Doctor - Authentication").description("Doctor login, MFA, token refresh, logout"),
+                new Tag().name("01 Doctor - Authentication").description("Doctor login, token refresh, logout"),
                 new Tag().name("02 Doctor - Profile & Settings").description("Doctor profile management, schedule, fees, leaves, blocked slots"),
                 new Tag().name("03 Doctor - Dashboard").description("Doctor dashboard, today's appointments, queue, stats"),
                 new Tag().name("04 Doctor - Appointments").description("View, confirm, check-in, complete, cancel appointments"),
@@ -120,7 +120,7 @@ public class OpenApiConfiguration {
                 new Tag().name("06 Radiologist - Orders").description("View and manage radiology orders"),
 
                 // ==================== SHARED/COMMON ====================
-                new Tag().name("Shared - Authentication").description("Common auth endpoints: login, refresh, forgot/reset password, MFA"),
+                new Tag().name("Shared - Authentication").description("Common auth endpoints: login, refresh, forgot/reset password"),
                 new Tag().name("Shared - User Profile (Me)").description("Current user profile, permissions, features, branches"),
                 new Tag().name("Shared - Notifications").description("View, send, dispatch, mark read notifications"),
                 new Tag().name("Shared - Documents").description("Upload, download, version, archive documents"),

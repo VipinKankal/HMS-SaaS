@@ -19,6 +19,7 @@ import com.hms.modules.branch.repository.BranchSettingRepository;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.code.DisplayCodeService;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.invitation.dto.request.HospitalOwnerInvitationRequest;
 import com.hms.modules.invitation.dto.response.HospitalOwnerInvitationResponse;
@@ -30,6 +31,7 @@ import com.hms.modules.onboarding.dto.request.BranchOwnerPlanDecisionRequest;
 import com.hms.modules.onboarding.dto.request.BranchClientInterestRequest;
 import com.hms.modules.onboarding.dto.request.BranchPaymentSubmissionRequest;
 import com.hms.modules.onboarding.dto.request.BranchPaymentVerificationRequest;
+import com.hms.modules.onboarding.dto.request.SuperAdminBranchRegistrationRequest;
 import com.hms.modules.onboarding.dto.response.BranchOnboardingInvitationStatusResponse;
 import com.hms.modules.onboarding.dto.response.BranchOnboardingPaymentResponse;
 import com.hms.modules.onboarding.dto.response.BranchOnboardingResponse;
@@ -89,6 +91,7 @@ public class BranchOnboardingService {
     private final AuditService auditService;
     private final UserRepository userRepository;
     private final NotificationEventPublisher notificationPublisher;
+    private final DisplayCodeService displayCodes;
 
     public BranchOnboardingService(BranchOnboardingRepository repository,
                                    BranchRepository branchRepository,
@@ -105,7 +108,8 @@ public class BranchOnboardingService {
                                    com.hms.modules.invitation.repository.HospitalOwnerInvitationRepository invitationRepository,
                                    AuditService auditService,
                                    UserRepository userRepository,
-                                   NotificationEventPublisher notificationPublisher) {
+                                   NotificationEventPublisher notificationPublisher,
+                                   DisplayCodeService displayCodes) {
         this.repository = repository;
         this.branchRepository = branchRepository;
         this.branchSettingRepository = branchSettingRepository;
@@ -122,6 +126,7 @@ public class BranchOnboardingService {
         this.auditService = auditService;
         this.userRepository = userRepository;
         this.notificationPublisher = notificationPublisher;
+        this.displayCodes = displayCodes;
     }
 
     // ------------------------------------------------------------------ Page 04: Create Branch
@@ -192,27 +197,15 @@ public class BranchOnboardingService {
         settings.setUpdatedAt(Instant.now());
         branchSettingRepository.save(settings);
 
-        // Create pending subscription for the branch.
-        Subscription subscription = new Subscription();
-        subscription.setOrganizationId(organizationId);
-        subscription.setBranchId(savedBranch.getId());
-        subscription.setPlanId(plan.getId());
-        subscription.setStatus("PENDING");
-        subscription.setActivationWorkflow("OWNER_BRANCH_ONBOARDING_ADMIN_LOGIN");
-        subscription.setStartAt(null);
-        subscription.setPriceSnapshot(plan.getPrice());
-        subscription.setCurrencyCode(plan.getCurrencyCode());
         Instant now = Instant.now();
-        subscription.setCreatedAt(now);
-        subscription.setUpdatedAt(now);
-        Subscription savedSubscription = subscriptionRepository.save(subscription);
 
-        // Create onboarding record with immutable admin email.
+        // Keep the request subscription-free until Super Admin approval. This prevents an
+        // owner-submitted, unapproved branch from consuming a live subscription scope.
         BranchOnboarding onboarding = new BranchOnboarding();
         onboarding.setOrganizationId(organizationId);
         onboarding.setBranchId(savedBranch.getId());
         onboarding.setPlanId(plan.getId());
-        onboarding.setSubscriptionId(savedSubscription.getId());
+        onboarding.setSubscriptionId(null);
         // Admin assignment is deliberately separate from the branch setup request.
         onboarding.setAdminEmail(null);
         onboarding.setBranchType(request.branchType());
@@ -244,7 +237,9 @@ public class BranchOnboardingService {
         onboarding.setVisitStatus("NOT_SCHEDULED");
         onboarding.setOnboardingStatus("IN_PROGRESS");
         onboarding.setClientInterestStatus("INTERESTED");
-        onboarding.setVisitRequired(requiresVerificationVisit(request, plan));
+        onboarding.setVisitRequired(requiresVerificationVisit(
+                Boolean.TRUE.equals(request.admitsPatients()),
+                request.monthlyVisitsEstimate(), request.systemUsersEstimate(), plan));
 
         BranchOnboarding saved = repository.save(onboarding);
 
@@ -289,6 +284,166 @@ public class BranchOnboardingService {
         }
         throw new ConflictException("BRANCH_CODE_GENERATION_FAILED",
                 "Could not allocate a unique branch code. Please retry the request");
+    }
+
+    // ------------------------------------------------------------------ Page 04: Super Admin Branch Registration (Flow 1)
+
+    /**
+     * Super Admin registers a branch for an existing registered hospital (FLOW-1).
+     * Creates the branch as INACTIVE, a PENDING subscription with NULL start date,
+     * and a branch_onboarding record with source SUPER_ADMIN_ONBOARDING.
+     * Automatically enqueues the Hospital Owner Account Setup Invitation email.
+     */
+    @Transactional
+    public BranchOnboardingResponse registerBranchForSuperAdmin(SuperAdminBranchRegistrationRequest request) {
+        authorization.requireRole("SUPER_ADMIN");
+        UUID organizationId = request.organizationId();
+        Organization organization = organizationRepository.findById(organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
+
+        Plan plan = planRepository.findById(request.planId())
+                .orElseThrow(() -> new ResourceNotFoundException("PLAN_NOT_FOUND", "Plan not found"));
+        if (!STATUS_ACTIVE.equals(plan.getStatus())) {
+            throw new BusinessValidationException("PLAN_INACTIVE", "The selected plan is not active");
+        }
+        if (plan.getCompany() == null || organization.getCompany() == null
+                || !plan.getCompany().getId().equals(organization.getCompany().getId())) {
+            throw new BusinessValidationException("PLAN_COMPANY_MISMATCH",
+                    "The selected plan does not belong to this hospital's company");
+        }
+
+        String branchCode = request.branchCode() == null || request.branchCode().isBlank()
+                ? displayCodes.next("branch_code_seq", "BRN-")
+                : request.branchCode().trim();
+        if (branchRepository.existsByOrganizationIdAndCode(organizationId, branchCode)) {
+            throw new ConflictException("BRANCH_CODE_ALREADY_EXISTS",
+                    "Branch code already exists for this organization");
+        }
+
+        Boolean isMain = request.isMainBranch() != null && request.isMainBranch();
+        if (Boolean.TRUE.equals(isMain) && branchRepository.existsByOrganizationIdAndMainBranch(organizationId)) {
+            throw new ConflictException("DUPLICATE_MAIN_BRANCH",
+                    "This hospital already has a Main Branch registered");
+        }
+
+        Branch branch = new Branch();
+        branch.setOrganization(organization);
+        branch.setName(request.branchName());
+        branch.setCode(branchCode);
+        branch.setAddressLine1(request.addressLine1());
+        branch.setAddressLine2(request.addressLine2());
+        branch.setCity(request.city());
+        branch.setState(request.state());
+        branch.setCountry(request.country());
+        branch.setPostalCode(request.postalCode());
+        branch.setPhone(request.phone());
+        branch.setEmail(request.email());
+        branch.setRegistrationNumber(request.registrationNumber());
+        branch.setTimezone(request.timezone() == null || request.timezone().isBlank() ? "UTC" : request.timezone());
+        branch.setStatus(STATUS_INACTIVE);
+        branch.setMainBranch(Boolean.TRUE.equals(isMain));
+        Branch savedBranch = branchRepository.save(branch);
+
+        BranchSetting settings = new BranchSetting();
+        settings.setBranchId(savedBranch.getId());
+        settings.setTimezone(branch.getTimezone());
+        settings.setCreatedAt(Instant.now());
+        settings.setUpdatedAt(Instant.now());
+        branchSettingRepository.save(settings);
+
+        Instant now = Instant.now();
+
+        BranchOnboarding onboarding = new BranchOnboarding();
+        onboarding.setOrganizationId(organizationId);
+        onboarding.setBranchId(savedBranch.getId());
+        onboarding.setPlanId(plan.getId());
+        onboarding.setSubscriptionId(null);
+        onboarding.setAdminEmail(null);
+        onboarding.setBranchType(request.branchType());
+        onboarding.setMapsLink(request.mapsLink());
+        onboarding.setSetupType(request.setupType());
+        onboarding.setExpectedDoctors(request.expectedDoctors());
+        onboarding.setExpectedStaff(request.expectedStaff());
+        onboarding.setBedCapacity(request.bedCapacity());
+        onboarding.setMonthlyVisitsEstimate(request.monthlyVisitsEstimate());
+        onboarding.setSystemUsersEstimate(request.systemUsersEstimate());
+        onboarding.setAdmitsPatients(Boolean.TRUE.equals(request.admitsPatients()));
+        onboarding.setExpectedOpeningDate(request.expectedOpeningDate());
+        onboarding.setFacilities(request.facilities() == null ? null : String.join(",", request.facilities()));
+        onboarding.setVisitContactName(request.visitContactName());
+        onboarding.setVisitContactMobile(request.visitContactMobile());
+        onboarding.setPreferredVisitDate(request.preferredVisitDate());
+        onboarding.setSetupNotes(request.notes());
+        onboarding.setBranchNameSnapshot(request.branchName());
+        onboarding.setPlanNameSnapshot(plan.getName());
+        onboarding.setAmountDue(plan.getPrice());
+        onboarding.setCurrencyCode(plan.getCurrencyCode());
+        onboarding.setCreatedBy(authorization.currentUserId());
+        onboarding.setCreatedAt(now);
+        onboarding.setUpdatedAt(now);
+        onboarding.setStatus(BranchOnboarding.STATUS_PENDING_APPROVAL);
+        onboarding.setVisitStatus("NOT_SCHEDULED");
+        onboarding.setOnboardingStatus("IN_PROGRESS");
+        onboarding.setClientInterestStatus("INTERESTED");
+        onboarding.setVisitRequired(requiresVerificationVisit(
+                Boolean.TRUE.equals(request.admitsPatients()),
+                request.monthlyVisitsEstimate(), request.systemUsersEstimate(), plan));
+        onboarding.setRequestSource("SUPER_ADMIN_ONBOARDING");
+
+        BranchOnboarding saved = repository.save(onboarding);
+
+        Subscription subscription = new Subscription();
+        subscription.setCode(displayCodes.next("subscription_code_seq", "SUB-"));
+        subscription.setOrganizationId(organizationId);
+        subscription.setBranchId(savedBranch.getId());
+        subscription.setPlanId(plan.getId());
+        subscription.setStatus("PENDING");
+        subscription.setActivationWorkflow("SUPER_ADMIN_ONBOARDING_ADMIN_LOGIN");
+        subscription.setStartAt(null);
+        subscription.setPriceSnapshot(plan.getPrice());
+        subscription.setCurrencyCode(plan.getCurrencyCode());
+        subscription.setCreatedAt(now);
+        subscription.setUpdatedAt(now);
+        onboarding.setSubscriptionId(subscriptionRepository.save(subscription).getId());
+        repository.save(onboarding);
+
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "SUPER_ADMIN_BRANCH_REGISTERED", "BranchOnboarding", saved.getId())
+                .withOrganization(organizationId).withSnapshot(null, Map.of(
+                        "branchId", savedBranch.getId(), "planId", plan.getId(),
+                        "isMainBranch", branch.isMainBranch(), "requestSource", "SUPER_ADMIN_ONBOARDING")));
+
+        publishToPlatformAdmins(saved, "SUPER_ADMIN_BRANCH_REGISTERED", "Branch registered",
+                "Branch " + saved.getBranchNameSnapshot() + " registered for " + organization.getName() + ".");
+
+        enqueueOwnerAccountSetupInvitation(saved, organization);
+
+        return toResponse(saved);
+    }
+
+    private void enqueueOwnerAccountSetupInvitation(BranchOnboarding onboarding, Organization organization) {
+        String ownerEmail = organization.getOwnerEmail();
+        if (ownerEmail == null || ownerEmail.isBlank()) {
+            return;
+        }
+        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(ownerEmail, organization.getId())) {
+            return;
+        }
+        if (repository.existsByOrganizationIdAndAdminEmailAndStatusNot(
+                organization.getId(), ownerEmail, BranchOnboarding.STATUS_CANCELLED)) {
+            return;
+        }
+        notificationPublisher.publish(new NotificationEvent(
+                organization.getId(), onboarding.getBranchId(), null, null,
+                "HOSPITAL_OWNER_ACCOUNT_SETUP", "EMAIL", ownerEmail, "HOSPITAL_OWNER_ACCOUNT_SETUP",
+                Map.of("organizationName", organization.getName(), "branchName", onboarding.getBranchNameSnapshot(),
+                        "hospitalName", organization.getName()),
+                "Hospital Owner Account Setup Invitation",
+                "Hello,\n\nYour hospital \"" + organization.getName() + "\" has a registered Main Branch ("
+                        + onboarding.getBranchNameSnapshot() + ").\n\nPlease set up your Hospital Owner account "
+                        + "by creating a password. This invitation is single-use and expires after the configured TTL.\n\n"
+                        + "Use the secure setup link delivered to this email to activate your account.\n\nThank you,\nHMS SaaS",
+                Instant.now()));
     }
 
     // ------------------------------------------------------------------ Page 05/06: Payment
@@ -632,6 +787,23 @@ public class BranchOnboardingService {
             throw new BusinessValidationException("OWNER_CONFIRMATION_REQUIRED", "Owner acceptance is required before branch authorization");
         }
         Instant now = Instant.now();
+        if (onboarding.getSubscriptionId() == null) {
+            Plan plan = planRepository.findById(onboarding.getPlanId())
+                    .orElseThrow(() -> new ResourceNotFoundException("PLAN_NOT_FOUND", "Selected plan not found"));
+            Subscription subscription = new Subscription();
+            subscription.setCode(displayCodes.next("subscription_code_seq", "SUB-"));
+            subscription.setOrganizationId(onboarding.getOrganizationId());
+            subscription.setBranchId(onboarding.getBranchId());
+            subscription.setPlanId(plan.getId());
+            subscription.setStatus("PENDING");
+            subscription.setActivationWorkflow("OWNER_BRANCH_ONBOARDING_ADMIN_LOGIN");
+            subscription.setStartAt(null);
+            subscription.setPriceSnapshot(plan.getPrice());
+            subscription.setCurrencyCode(plan.getCurrencyCode());
+            subscription.setCreatedAt(now);
+            subscription.setUpdatedAt(now);
+            onboarding.setSubscriptionId(subscriptionRepository.save(subscription).getId());
+        }
         onboarding.setStatus(BranchOnboarding.STATUS_APPROVED);
         onboarding.setReviewedBy(authorization.currentUserId());
         onboarding.setReviewedAt(now);
@@ -1386,10 +1558,10 @@ public class BranchOnboardingService {
         return verificationWasRequired && !"COMPLETED".equals(onboarding.getVisitStatus());
     }
 
-    private boolean requiresVerificationVisit(BranchOnboardingCreateRequest request, Plan plan) {
-        if (Boolean.TRUE.equals(request.admitsPatients())) return true;
-        return exceedsLimit(request.monthlyVisitsEstimate(), plan.getMonthlyVisitLimit())
-                || exceedsLimit(request.systemUsersEstimate(), plan.getUserLimit());
+    private boolean requiresVerificationVisit(Boolean admitsPatients, Integer monthlyVisitsEstimate, Integer systemUsersEstimate, Plan plan) {
+        if (Boolean.TRUE.equals(admitsPatients)) return true;
+        return exceedsLimit(monthlyVisitsEstimate, plan.getMonthlyVisitLimit())
+                || exceedsLimit(systemUsersEstimate, plan.getUserLimit());
     }
 
     private boolean exceedsUsageLimits(BranchOnboarding onboarding, Plan plan) {

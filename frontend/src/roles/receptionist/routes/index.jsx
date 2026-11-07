@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react';
 import { Navigate } from 'react-router-dom';
-
 import { LinearProgress } from '@mui/material';
 
 const Dashboard = lazy(() => import('../pages/Dashboard/Dashboard'));

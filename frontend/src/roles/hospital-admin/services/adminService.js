@@ -1,35 +1,17 @@
 import { staffName } from './staffName.js';
-import { apiData } from './demoResponse.js';
-import { registerPersistedStaffWorkflowResponse } from './staffWorkflowRecoveryHook.js';
-import { readOnboardingSession } from '../../super-admin/services/onboardingDemoSession.js';
-import { assertOnboardingAdminAccess } from '../../super-admin/services/adminReplacementDemoService.js';
 
-export function requireAdmin(session, branch) {
-  if (typeof sessionStorage !== 'undefined') {
-    const onboarding = readOnboardingSession('HOSPITAL_ADMIN');
-    if (onboarding) {
-      assertOnboardingAdminAccess(onboarding);
-      if (branch?.id !== onboarding.branchId || session?.user?.id !== onboarding.adminId)
-        throw new Error('Hospital Admin access denied for this branch session.');
-    }
-  }
-  if (
-    !session?.roles?.includes('HOSPITAL_ADMIN') ||
-    !session?.user?.organizationId ||
-    !branch?.id ||
-    !session.branches?.some((item) => item.id === branch.id)
-  )
-    throw new Error('Sign in as an assigned-branch Hospital Admin.');
-}
 export const staffBase = '/api/v1/staff';
 export async function read(api, path, params) {
-  return apiData(await api.get(path, { params }));
+  const response = await api.get(path, { params });
+  if (response?.data?.success !== true)
+    throw new Error(response?.data?.message || 'The request was not confirmed.');
+  return response.data.data;
 }
 export async function write(api, method, path, payload, params) {
-  const result = apiData(await api.request({ method, url: path, data: payload, params }));
-  const onboarding = typeof sessionStorage === 'undefined' ? null : readOnboardingSession('HOSPITAL_ADMIN');
-  if (onboarding) registerPersistedStaffWorkflowResponse(onboarding, method, path, result);
-  return result;
+  const response = await api.request({ method, url: path, data: payload, params });
+  if (response?.data?.success !== true)
+    throw new Error(response?.data?.message || 'The request was not confirmed.');
+  return response.data.data;
 }
 export async function readAll(api, path, params = {}) {
   const result = [];
@@ -65,7 +47,6 @@ export async function directory(api, session, branch, params = {}) {
 export async function staffExtras(api, session, branch, resource, permission) {
   if (!session.permissions?.includes(permission)) throw new Error('Permission denied.');
   const staff = await directory(api, session, branch);
-  // Per-staff endpoints preserve the backend scope; batches limit concurrent requests.
   const output = [];
   for (let start = 0; start < staff.length; start += 8) {
     const batch = await Promise.all(
@@ -120,4 +101,13 @@ export async function loadList(api, session, branch, module, params = {}) {
   }
   if (module === 'notifications') return readAll(api, '/api/v1/notifications');
   throw new Error('Unsupported staff resource.');
+}
+export function requireAdmin(session, branch) {
+  if (
+    !session?.roles?.includes('HOSPITAL_ADMIN') ||
+    !session?.user?.organizationId ||
+    !branch?.id ||
+    !session.branches?.some((item) => item.id === branch.id)
+  )
+    throw new Error('Sign in as an assigned-branch Hospital Admin.');
 }

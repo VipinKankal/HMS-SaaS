@@ -137,7 +137,7 @@ export default function Appointments() {
       </div>
       <div className="doctor-appointment-footer">
         Demo action:{' '}
-        <button onClick={() => updateAppointment(appointments[2].id, 'Completed')}>
+        <button onClick={async () => { await updateAppointment(appointments[2].id, 'Completed'); }}>
           Mark next appointment completed
         </button>
       </div>

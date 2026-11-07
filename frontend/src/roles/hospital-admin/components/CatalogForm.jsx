@@ -7,10 +7,6 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Box, Card, Alert, Stack, Button, MenuItem, TextField } from '@mui/material';
 
-import { requestError } from 'src/roles/hospital-admin/services/demoResponse';
-
-import { useAdmin } from './AdminContext';
-import { AdminPage, QueryState } from './AdminPage';
 import { IncludedServices } from './IncludedServices';
 import { useAdminQuery } from '../hooks/useAdminQuery';
 import { catalogPath } from '../constants/catalogRoutes';
@@ -80,12 +76,12 @@ export function CatalogForm({ kind, editing = false }) {
     try {
       setError('');
       const result = await saveCatalog(api, session, branch, kind, values, query.data.record);
-      if (!result?.id) throw new Error('The demo store did not return the saved record.');
+      if (!result?.id) throw new Error('The backend did not return the saved record.');
       await client.invalidateQueries({ queryKey: ['hospital-admin'] });
-      toast.success('Demo catalog saved.');
+      toast.success('Catalog saved.');
       navigate(`${catalogPath(kind)}/${result.id}`);
     } catch (failure) {
-      setError(requestError(failure));
+      setError(failure?.response?.data?.message || failure?.message || 'Unable to complete the request.');
       setReview(false);
     }
   };
@@ -94,8 +90,7 @@ export function CatalogForm({ kind, editing = false }) {
       <QueryState query={query}>
         <Card className="admin-section">
           <Alert severity="info">
-            Local demo catalog metadata only. No prices, real account changes or clinical occupancy
-            actions.
+            Catalog metadata only. No prices or clinical occupancy actions.
           </Alert>
           {error && <Alert severity="error">{error}</Alert>}
           <Box component="form" noValidate onSubmit={form.handleSubmit(submit)}>

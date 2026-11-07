@@ -100,8 +100,8 @@ function SubscriptionDashboard() {
         </Button>
       </Box>
       <Alert severity="info" sx={{ mb: 3 }}>
-        Demo Mode - Illustrative branch subscriptions and usage. Expiry warning threshold:{' '}
-        {threshold} days (demo configuration). No live account is connected.
+        Monitor branch subscriptions, visit limits and expiry dates. Warning threshold:{' '}
+        {threshold} days. No live account is connected.
       </Alert>
       {query.isPending ? (
         <Box aria-label="Loading subscriptions" className="owner-subscription-grid">

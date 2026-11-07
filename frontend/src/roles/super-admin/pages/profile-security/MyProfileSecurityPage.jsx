@@ -1,54 +1,62 @@
 import './MyProfileSecurityPage.css';
 
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
+import Table from '@mui/material/Table';
 import Drawer from '@mui/material/Drawer';
 import Button from '@mui/material/Button';
-import Divider from '@mui/material/Divider';
-import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
-import Typography from '@mui/material/Typography';
-import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
-import Table from '@mui/material/Table';
+import Dialog from '@mui/material/Dialog';
+import Divider from '@mui/material/Divider';
+import MenuItem from '@mui/material/MenuItem';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-import Dialog from '@mui/material/Dialog';
+import IconButton from '@mui/material/IconButton';
+import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 
+import { apiFetch } from 'src/services/apiClient';
 import { DashboardContent } from 'src/layouts/dashboard';
 
 import { Iconify } from 'src/components/iconify';
-import { apiFetch } from 'src/services/apiClient';
 
 function MyProfileSecurityPage() {
   const [drawer, setDrawer] = useState('');
   const [sessions, setSessions] = useState([]);
   const [sessionError, setSessionError] = useState('');
+  const [profile, setProfile] = useState(() => readAuth()?.user || null);
+  const [profileDraft, setProfileDraft] = useState(null);
+  const [profileError, setProfileError] = useState('');
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [password, setPassword] = useState({ currentPassword: '', newPassword: '', confirm: '' });
   const [loginHistory, setLoginHistory] = useState([]);
   const [sessionBusy, setSessionBusy] = useState(false);
   const [clearDialog, setClearDialog] = useState(false);
   const [groupedHistory, setGroupedHistory] = useState(true);
-  const auth = JSON.parse(localStorage.getItem('hms-super-admin-auth') || 'null');
-  const profile = auth?.user;
   const name = `${profile?.firstName || ''} ${profile?.lastName || ''}`.trim() || profile?.email || 'Super Admin';
-  const unavailable =
-    'This feature requires an authenticated backend API contract and is unavailable in the current frontend.';
   useEffect(() => {
     let active = true;
+    apiFetch('/api/v1/me')
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok || !body.success) throw new Error(body.message || 'Unable to load profile');
+        if (active) setProfile(body.data);
+      })
+      .catch((error) => { if (active) setProfileError(error.message || 'Unable to load profile'); });
     apiFetch('/api/v1/auth/sessions')
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok || !body.success) throw new Error(body.message || 'Unable to load sessions');
         if (active) {
-          const sessionId = jwtClaim(auth?.accessToken, 'sessionId');
+          const sessionId = jwtClaim(readAuth()?.accessToken, 'sessionId');
           setSessions((body.data || []).map((session) => ({
             ...session,
             current: Boolean(session.current || (sessionId && session.id === sessionId)),
@@ -56,7 +64,13 @@ function MyProfileSecurityPage() {
         }
       })
       .catch((error) => { if (active) setSessionError(error.message || 'Unable to load sessions'); });
-    loadHistory(0, '', true);
+    apiFetch('/api/v1/auth/login-history?page=0&size=20&grouped=true')
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok || !body.success) throw new Error(body.message || 'Unable to load login history');
+        if (active) setLoginHistory(body.data || { content: [], totalElements: 0, number: 0 });
+      })
+      .catch((error) => { if (active) setLoginHistory({ content: [], totalElements: 0, number: 0, error: error.message || 'Unable to load login history' }); });
     return () => { active = false; };
   }, []);
   async function loadHistory(page = 0, status = '', grouped = groupedHistory) {
@@ -103,6 +117,45 @@ function MyProfileSecurityPage() {
       }
     } finally { setSessionBusy(false); }
   };
+  const openProfile = () => {
+    setProfileError('');
+    setProfileDraft(profile ? { ...profile } : null);
+    setDrawer('profile');
+  };
+  const saveProfile = async () => {
+    if (!validProfile(profileDraft)) return;
+    setProfileBusy(true);
+    setProfileError('');
+    try {
+      const response = await apiFetch('/api/v1/super-admin/profile', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileDraft),
+      });
+      const body = await response.json();
+      if (!response.ok || !body.success) throw new Error(body.message || 'Unable to save profile');
+      setProfile(body.data);
+      const current = readAuth();
+      if (current) localStorage.setItem('hms-super-admin-auth', JSON.stringify({ ...current, user: { ...current.user, ...body.data } }));
+      setDrawer('');
+    } catch (error) { setProfileError(error.message || 'Unable to save profile'); }
+    finally { setProfileBusy(false); }
+  };
+  const changePassword = async () => {
+    if (!password.currentPassword || password.newPassword.length < 8 || password.newPassword !== password.confirm) return;
+    setProfileBusy(true);
+    setProfileError('');
+    try {
+      const response = await apiFetch('/api/v1/auth/change-password', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword: password.currentPassword, newPassword: password.newPassword }),
+      });
+      const body = await response.json();
+      if (!response.ok || !body.success) throw new Error(body.message || 'Unable to change password');
+      localStorage.removeItem('hms-super-admin-auth');
+      window.location.assign('/super-admin/login');
+    } catch (error) { setProfileError(error.message || 'Unable to change password'); }
+    finally { setProfileBusy(false); }
+  };
   return (
     <DashboardContent>
       <Box className="profile-header">
@@ -125,7 +178,7 @@ function MyProfileSecurityPage() {
           </Typography>
           <Chip size="small" label="SUPER_ADMIN" />
         </Box>
-        <Button variant="contained" color="inherit" onClick={() => setDrawer('profile')}>
+        <Button variant="contained" color="inherit" onClick={openProfile}>
           Edit Profile
         </Button>
       </Card>
@@ -133,7 +186,7 @@ function MyProfileSecurityPage() {
         <Summary
           icon="solar:lock-password-bold"
           title="Password"
-          status="Status unavailable"
+          status="Configured"
           action="Change Password"
           onClick={() => setDrawer('password')}
         />
@@ -147,15 +200,15 @@ function MyProfileSecurityPage() {
       <Box className="profile-content-grid">
         <Section
           title="Personal Information"
-          text="Name, email, phone and profile photo are shown only from the authenticated profile API."
+          text="Name, email and phone are loaded from your authenticated profile."
           action="Edit Profile"
-          onClick={() => setDrawer('profile')}
+          onClick={openProfile}
         />
         <Card className="profile-section security-center">
           <Typography variant="h6">Security Center</Typography>
           <SecurityRow
             title="Password & Authentication"
-            text="Password status requires backend support."
+            text="Change your password and end existing refresh sessions."
             action="Change Password"
             onClick={() => setDrawer('password')}
           />
@@ -208,21 +261,26 @@ function MyProfileSecurityPage() {
         </Box>
         <Divider />
         <Box className="profile-drawer-body">
+          {profileError && <Typography color="error">{profileError}</Typography>}
           {drawer === 'profile' ? (
-            <>
-              <TextField disabled label="Full name" value={name} />
-              <TextField disabled label="Email" value={profile?.email || ''} />
-              <TextField disabled label="Phone number" value="Not available" />
-            </>
+            <Box component="form" onSubmit={(event) => { event.preventDefault(); saveProfile(); }} sx={{ display: 'grid', gap: 2 }}>
+              <TextField required label="First name" value={profileDraft?.firstName || ''} disabled={profileBusy} onChange={(event) => setProfileDraft({ ...profileDraft, firstName: event.target.value })} />
+              <TextField label="Middle name" value={profileDraft?.middleName || ''} disabled={profileBusy} onChange={(event) => setProfileDraft({ ...profileDraft, middleName: event.target.value })} />
+              <TextField required label="Last name" value={profileDraft?.lastName || ''} disabled={profileBusy} onChange={(event) => setProfileDraft({ ...profileDraft, lastName: event.target.value })} />
+              <TextField required type="email" label="Email" value={profileDraft?.email || ''} disabled={profileBusy} onChange={(event) => setProfileDraft({ ...profileDraft, email: event.target.value })} />
+              <TextField required label="Phone number" inputProps={{ inputMode: 'numeric', maxLength: 10 }} value={profileDraft?.phone || ''} disabled={profileBusy} onChange={(event) => setProfileDraft({ ...profileDraft, phone: event.target.value.replace(/\D/g, '') })} />
+              <Button type="submit" variant="contained" disabled={profileBusy || !validProfile(profileDraft)}>Save profile</Button>
+            </Box>
           ) : (
-            <>
-              <TextField disabled type="password" label="Current Password" />
-              <TextField disabled type="password" label="New Password" />
-              <TextField disabled type="password" label="Confirm New Password" />
-            </>
+            <Box component="form" onSubmit={(event) => { event.preventDefault(); changePassword(); }} sx={{ display: 'grid', gap: 2 }}>
+              <TextField required type="password" autoComplete="current-password" label="Current Password" value={password.currentPassword} disabled={profileBusy} onChange={(event) => setPassword({ ...password, currentPassword: event.target.value })} />
+              <TextField required type="password" autoComplete="new-password" label="New Password" inputProps={{ minLength: 8, maxLength: 200 }} value={password.newPassword} disabled={profileBusy} onChange={(event) => setPassword({ ...password, newPassword: event.target.value })} />
+              <TextField required type="password" autoComplete="new-password" label="Confirm New Password" value={password.confirm} disabled={profileBusy} onChange={(event) => setPassword({ ...password, confirm: event.target.value })} />
+              <Typography color="text.secondary">Changing your password signs you out of active refresh sessions.</Typography>
+              <Button type="submit" variant="contained" disabled={profileBusy || !password.currentPassword || password.newPassword.length < 8 || password.newPassword !== password.confirm}>Change password</Button>
+            </Box>
           )}
-          <Typography color="text.secondary">{unavailable}</Typography>
-          <Button variant="outlined" onClick={() => setDrawer('')}>
+          <Button variant="outlined" disabled={profileBusy} onClick={() => setDrawer('')}>
             Close
           </Button>
         </Box>
@@ -304,4 +362,13 @@ function SecurityRow({ title, text, action, onClick, badge }) {
     </Box>
   );
 }
+function readAuth() {
+  try { return JSON.parse(localStorage.getItem('hms-super-admin-auth') || 'null'); }
+  catch { return null; }
+}
+
+function validProfile(profile) {
+  return Boolean(profile?.firstName?.trim() && profile?.lastName?.trim() && /^\S+@\S+\.\S+$/.test(profile?.email || '') && /^\d{10}$/.test(profile?.phone || ''));
+}
+
 export { MyProfileSecurityPage };

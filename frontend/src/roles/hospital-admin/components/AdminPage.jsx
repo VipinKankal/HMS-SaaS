@@ -13,18 +13,16 @@ import {
 } from '@mui/material';
 
 import { DashboardContent } from 'src/layouts/dashboard';
-import { requestError } from 'src/roles/hospital-admin/services/demoResponse';
 
 import { can, useAdmin } from './AdminContext';
+
+const requestError = (error) =>
+  error?.response?.data?.message || error?.message || 'Unable to complete the request.';
 
 export function AdminPage({ title, children, action, description, permission }) {
   const { session, branch } = useAdmin();
   return (
     <DashboardContent className="hospital-admin-page">
-      <Alert severity="info" sx={{ mb: 2 }}>
-        Demo Mode - synthetic records and local changes only. No backend requests or real account
-        changes.
-      </Alert>
       <Breadcrumbs>
         <Typography component={Link} to="/hospital-admin">
           Hospital Admin

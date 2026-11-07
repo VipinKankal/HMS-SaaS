@@ -1,7 +1,6 @@
 import './BillingPayments.css';
 
 import { useState } from 'react';
-
 import { Button } from '@mui/material';
 
 import { useDemo } from '../../context/DemoContext';

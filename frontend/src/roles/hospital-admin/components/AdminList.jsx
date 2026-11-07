@@ -24,7 +24,6 @@ import {
   DialogActions,
 } from '@mui/material';
 
-import { requestError } from 'src/roles/hospital-admin/services/demoResponse';
 
 import { matchesSearch } from 'src/components/search/search';
 import { usePageSearch } from 'src/components/search/PageSearchContext';
@@ -34,15 +33,23 @@ import { ShiftPlanner } from './ShiftPlanner';
 import { downloadCsv } from '../services/csv';
 import { can, useAdmin } from './AdminContext';
 import { root, modules } from '../constants/modules';
-import { demoSummary } from '../demo-data/demoSummary';
 import { useAdminQuery } from '../hooks/useAdminQuery';
 import { HmsRowActionsMenu } from './HmsRowActionsMenu';
 import { StaffQuickViewDrawer } from './StaffQuickViewDrawer';
 import { accessRisk, staffReadiness } from '../services/readiness';
-import { documentBlob, DemoDocumentDrawer } from './DemoDocumentDrawer';
-import { read, write, loadList, staffBase } from '../services/adminService';
+import { read, write, loadList, staffBase, directory } from '../services/adminService';
 import { AdminPage, QueryState, StatusChip, SummaryCards } from './AdminPage';
-import { demoSnapshot, recordAuditExport } from '../services/adminEnhancements';
+
+const requestError = (error) =>
+  error?.response?.data?.message || error?.message || 'Unable to complete the request.';
+
+const documentBlob = (grant) => {
+  if (!grant?.contentBase64) throw new Error('This document has no file content.');
+  const binary = atob(grant.contentBase64);
+  return new Blob([Uint8Array.from(binary, (char) => char.charCodeAt(0))], {
+    type: grant.mimeType || 'application/octet-stream',
+  });
+};
 
 export function AdminList({ module }) {
   const config = modules[module];
@@ -83,8 +90,15 @@ export function AdminList({ module }) {
     'USER_VIEW',
     ['access', 'shifts'].includes(module)
   );
-  const snapshot = useAdminQuery(['list-readiness'], (ctx) => demoSnapshot(ctx));
-  const advanced = {};
+  const directoryQuery = useAdminQuery(
+    ['directory-readiness'],
+    (ctx) => directory(ctx.api, ctx.session, ctx.branch),
+    'USER_VIEW'
+  );
+  const staffIndex = {};
+  (directoryQuery.data || []).forEach((person) => {
+    staffIndex[person.id] = person;
+  });
   const rows = (query.data || [])
     .filter(
       (row) =>
@@ -107,19 +121,15 @@ export function AdminList({ module }) {
       staffName: row.staffName ?? (row.firstName ? `${row.firstName} ${row.lastName}` : undefined),
     }))
     .map((row) => {
-      const person = snapshot.data?.staff.find(
-        (entry) => entry.id === (row.staffId || row.userId || row.id)
-      );
-      const readiness = person ? staffReadiness(snapshot.data, person) : null;
+      const person = staffIndex[row.staffId || row.userId || row.id] || row;
+      const readiness = staffReadiness({ staff: directoryQuery.data || [], checklists: {} }, person);
       return {
         ...row,
         readinessStatus: readiness?.status,
         readinessScore: readiness?.score,
         nextAction: readiness?.nextAction,
-        riskIndicator: person
-          ? accessRisk(snapshot.data, person).join(', ') || 'No modeled risk'
-          : undefined,
-        designation: person ? snapshot.data.professional[person.id]?.designation : undefined,
+        riskIndicator: accessRisk({ staff: directoryQuery.data || [], invitations: [], audit: [] }, person).join(', ') || 'No modeled risk',
+        designation: person.designation || undefined,
       };
     })
     .filter((row) =>
@@ -279,7 +289,7 @@ export function AdminList({ module }) {
           allowed: permitted('USER_UPDATE'),
         },
         {
-          label: 'Download Demo Document',
+          label: 'Download Document',
           allowed: permitted('DOCUMENT_VIEW'),
           run: () => download(row),
         },
@@ -348,11 +358,11 @@ export function AdminList({ module }) {
       const url = URL.createObjectURL(documentBlob(grant));
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = grant.fileName || 'demo-document';
+      anchor.download = grant.fileName || 'document';
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (failure) {
-      setError(requestError(failure));
+      setError(failure?.response?.data?.message || failure?.message || 'Unable to complete the request.');
     }
   }
   async function confirm() {
@@ -361,10 +371,10 @@ export function AdminList({ module }) {
     try {
       await write(api, 'post', confirmation.path);
       setConfirmation(null);
-      toast.success('Demo action completed.');
+      toast.success('Action completed.');
       await client.invalidateQueries({ queryKey: ['hospital-admin'] });
     } catch (failure) {
-      setError(requestError(failure));
+      setError(failure?.response?.data?.message || failure?.message || 'Unable to complete the request.');
     } finally {
       setBusy(false);
     }
@@ -404,12 +414,7 @@ export function AdminList({ module }) {
           {module === 'audit' && permitted('STAFF_AUDIT_EXPORT') && (
             <Button
               onClick={() => {
-                recordAuditExport(context, { search: pageQuery, branchId: branch?.id || null });
-                downloadCsv(
-                  'staff-audit-filtered.csv',
-                  ['Event ID', 'Timestamp', 'Actor', 'Action', 'Target', 'Branch', 'Outcome'],
-                  matchingRows.map((row) => [row.id, row.timestamp, row.actor, row.action, row.entityId, row.branchName, row.outcome])
-                );
+                setError('Backend audit export API is not yet available.');
               }}
             >
               Export Audit CSV
@@ -449,7 +454,14 @@ export function AdminList({ module }) {
             ]}
           />
         )}
-        <SummaryCards entries={demoSummary(module, rows, metrics.data)} />
+        <SummaryCards
+          entries={[
+            ['Total Records', matchingRows.length],
+            ['Ready', rows.filter((row) => row.readinessStatus === 'READY').length],
+            ['Partially Ready', rows.filter((row) => row.readinessStatus === 'PARTIALLY_READY').length],
+            ['Not Ready', rows.filter((row) => row.readinessStatus === 'NOT_READY').length],
+          ]}
+        />
         {module === 'shifts' && <ShiftPlanner weekStart={weekStart} />}
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
@@ -597,9 +609,9 @@ export function AdminList({ module }) {
                 try {
                   await write(api, 'post', `/api/v1/notifications/${notification.id}/read`);
                   setNotification({ ...notification, readAt: new Date().toISOString() });
-                  toast.success('Demo notification marked read.');
+                  toast.success('Notification marked read.');
                 } catch (failure) {
-                  toast.error(requestError(failure));
+                  toast.error(failure?.response?.data?.message || failure?.message || 'Unable to complete the request.');
                 }
               }}
             >
@@ -617,11 +629,10 @@ export function AdminList({ module }) {
           )}
         </Box>
       </Drawer>
-      <DemoDocumentDrawer document={previewDocument} onClose={() => setPreviewDocument(null)} />
       <StaffQuickViewDrawer staff={quickStaff} open={!!quickStaff} onClose={() => setQuickStaff(null)} />
       <Drawer anchor="right" open={!!auditEvent} onClose={() => setAuditEvent(null)} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 480 }, p: 3 } } }}>
         <Typography variant="h6">Administrative Activity Details</Typography>
-        <Stack spacing={1} sx={{ mt: 2 }}><Typography><b>Event:</b> {auditEvent?.action || 'Not recorded'}</Typography><Typography><b>Actor:</b> {auditEvent?.actor || 'Not recorded'}</Typography><Typography><b>Timestamp:</b> {auditEvent?.timestamp || 'Not recorded'}</Typography><Typography><b>Branch:</b> {auditEvent?.branchName || branch?.name || 'Assigned branch'}</Typography><Typography><b>Reason:</b> {auditEvent?.reason || 'Not recorded'}</Typography><Typography><b>Changes:</b> {JSON.stringify(auditEvent?.newValues || {})}</Typography><Alert severity="info">Sensitive values are masked in the demo audit view.</Alert></Stack>
+        <Stack spacing={1} sx={{ mt: 2 }}><Typography><b>Event:</b> {auditEvent?.action || 'Not recorded'}</Typography><Typography><b>Actor:</b> {auditEvent?.actor || 'Not recorded'}</Typography><Typography><b>Timestamp:</b> {auditEvent?.timestamp || 'Not recorded'}</Typography><Typography><b>Branch:</b> {auditEvent?.branchName || branch?.name || 'Assigned branch'}</Typography><Typography><b>Reason:</b> {auditEvent?.reason || 'Not recorded'}</Typography><Typography><b>Changes:</b> {JSON.stringify(auditEvent?.newValues || {})}</Typography><Alert severity="info">Sensitive values are masked.</Alert></Stack>
         <Button sx={{ mt: 2 }} onClick={() => setAuditEvent(null)}>Close</Button>
       </Drawer>
       <Drawer anchor="right" open={!!conflict} onClose={() => setConflict(null)} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 440 }, p: 3 } } }}>
@@ -633,7 +644,7 @@ export function AdminList({ module }) {
       <Dialog open={!!confirmation} onClose={busy ? undefined : () => setConfirmation(null)}>
         <DialogTitle>{confirmation?.label}?</DialogTitle>
         <DialogContent>
-          The local demo store validates the record state before applying this action.
+          The backend validates the record state before applying this action.
           {error && <Alert severity="error">{error}</Alert>}
         </DialogContent>
         <DialogActions>

@@ -9,7 +9,6 @@ public record StaffAccountAccessResponse(
         String employmentStatus,
         String accountStatus,
         boolean locked,
-        boolean mfaEnabled,
         int activeSessions,
         Instant lastLoginAt,
         Instant updatedAt

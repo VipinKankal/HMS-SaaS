@@ -14,9 +14,6 @@ import {
   LinearProgress,
 } from '@mui/material';
 
-import { readOnboardingSession } from 'src/roles/super-admin/services/onboardingDemoSession';
-import { pendingTaskReviews } from 'src/roles/super-admin/services/pendingTaskRecoveryDemoService';
-
 import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 
 import { can, useAdmin } from './AdminContext';
@@ -51,16 +48,11 @@ export function AdminDashboard() {
     'USER_VIEW'
   );
   const data = query.data;
-  const onboarding = readOnboardingSession('HOSPITAL_ADMIN');
-  let pending = [];
-  try { pending = onboarding ? pendingTaskReviews(onboarding) : []; } catch { pending = []; }
-  const unresolved = pending.filter((item) => !['INVALID', 'RESOLVED'].includes(item.status));
   return (
     <AdminPage
       title="Dashboard"
       description="People, onboarding and branch operations at a glance."
     >
-      {!!unresolved.length && <Card sx={{ p: 2, mb: 2 }}><Typography variant="h6">Pending Tasks Review Required</Typography><Typography color="text.secondary">{unresolved.length} unresolved · {unresolved.filter((item) => item.overdue).length} overdue</Typography><Button component={Link} to="/hospital-admin/pending-tasks" sx={{ mt: 1 }}>Review Tasks</Button></Card>}
       <QueryState query={query}>
         <PendingActionCenter data={data} />
         {(data?.accessAlerts || data?.suspendedAccounts) > 0 && <Alert severity="error" sx={{ mb: 2 }}>Access &amp; Security Alerts: {data.accessAlerts || data.suspendedAccounts} account(s) require review. <Button component={Link} to="/hospital-admin/access">Open Access Control</Button></Alert>}

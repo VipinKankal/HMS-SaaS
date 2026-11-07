@@ -1,34 +1,224 @@
-import { useEffect, useContext, useState, useMemo, useReducer, createContext, useSyncExternalStore } from 'react';
-/* eslint-disable perfectionist/sort-imports */
+import { useState, useEffect, useContext, createContext } from 'react';
 
-import { radiologySeed } from '../data/radiologyDemoData';
-import { isDemoDataReset, listenForDemoDataReset } from '../../../services/demoDataReset';
-import { createClinicalProviderBridge, initializeClinicalDemoIntegration } from '../../../services/clinicalDemoIntegration.js';
-import { getClinicalDemoCapabilities, getClinicalDemoSession } from '../../../services/clinicalDemoSession.js';
-import { getCanonicalRadiologyViews } from '../../../services/canonicalClinicalView.js';
-/* eslint-enable perfectionist/sort-imports */
+import { radiologyApi } from '../services/radiologyApiService';
 
-const KEY = 'hms-radiology-demo-v1';
-const seed = () => JSON.parse(JSON.stringify(radiologySeed));
-const emptyDemoState = (value) => Array.isArray(value) ? [] : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, emptyDemoState(entry)])) : value;
-const initial = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || (isDemoDataReset() ? emptyDemoState(seed()) : seed()); } catch { return isDemoDataReset() ? emptyDemoState(seed()) : seed(); } })();
-function reducer(state, action) {
-  const now = new Date().toLocaleString('en-IN', { hour12: false }); const study = state.studies.find((item) => item.id === action.studyId);
-  if (action.type === 'reset') return emptyDemoState(seed());
-  if (action.type === 'upload' && study) return { ...state, studies: state.studies.map((item) => item.id === study.id ? { ...item, status: 'QC Pending', attempt: item.attempt + 1, images: action.files } : item), timeline: [{ id: `${study.id}-${Date.now()}`, studyId: study.id, action: 'Upload completed', actor: 'Radiology Staff', time: now }, ...state.timeline] };
-  if (action.type === 'pass' && study && action.permission) return { ...state, studies: state.studies.map((item) => item.id === study.id ? { ...item, status: 'Images Shared', sharingStatus: 'Shared', qcStatus: 'Passed' } : item), notifications: [{ id: `RN-${Date.now()}`, title: 'Images shared', message: `${study.id} is now available to the ordering doctor.`, type: 'Images shared', read: false, studyId: study.id }, ...state.notifications], timeline: [{ id: `${study.id}-${Date.now()}`, studyId: study.id, action: 'QC passed and images shared', actor: 'Authorized QC Staff', time: now }, ...state.timeline] };
-  if (action.type === 'fail' && study && action.reason) return { ...state, studies: state.studies.map((item) => item.id === study.id ? { ...item, status: 'Re-upload Required', qcStatus: 'Failed', qcReason: action.reason } : item), notifications: [{ id: `RN-${Date.now()}`, title: 'QC failed', message: `${study.id}: ${action.reason}`, type: 'Re-upload required', read: false, studyId: study.id }, ...state.notifications] };
-  if (action.type === 'draftReport' && study && study.status === 'Images Shared') { const report = { reportId: `RPT-${study.id}`, studyId: study.id, patientId: study.patientId, findings: action.findings || '', impression: action.impression || '', status: 'Draft', version: 1, updatedAt: now }; return { ...state, reports: [...(state.reports || []).filter((item) => item.reportId !== report.reportId), report] }; }
-  if (action.type === 'returnReport') { const report = (state.reports || []).find((item) => item.reportId === action.reportId); if (!report || report.status !== 'Submitted for Verification' || action.permission !== 'RADIOLOGY_VERIFY' || !action.reason?.trim()) return state; return { ...state, reports: state.reports.map((item) => item.reportId === report.reportId ? { ...item, status: 'Returned for Correction', correctionReason: action.reason.trim(), returnedAt: now } : item) }; }
-  if (action.type === 'submitReport') { const report = (state.reports || []).find((item) => item.reportId === action.reportId); if (!report || report.status !== 'Draft') return state; return { ...state, reports: state.reports.map((item) => item.reportId === report.reportId ? { ...item, status: 'Submitted for Verification', submittedAt: now } : item) }; }
-  if (action.type === 'verifyReport') { const report = (state.reports || []).find((item) => item.reportId === action.reportId); if (!report || report.status !== 'Submitted for Verification' || action.permission !== 'RADIOLOGY_VERIFY') return state; return { ...state, reports: state.reports.map((item) => item.reportId === report.reportId ? { ...item, status: 'Verified', verifiedBy: action.radiologist || 'Authorized Radiologist', verifiedAt: now } : item) }; }
-  if (action.type === 'releaseReport') { const report = (state.reports || []).find((item) => item.reportId === action.reportId); if (!report || report.status !== 'Verified' || action.permission !== 'RADIOLOGY_RELEASE') return state; const released = { ...report, status: 'Released', releasedBy: action.releaser || 'Authorized Radiology Releaser', releasedAt: now }; return { ...state, reports: state.reports.map((item) => item.reportId === report.reportId ? released : item), notifications: [{ id: `RN-${Date.now()}`, title: 'Report released', message: `${report.reportId} is available to the ordering doctor.`, type: 'Report Released', read: false, createdAt: now, studyId: report.studyId, reportId: report.reportId }, ...state.notifications] }; }
-  if (action.type === 'read') return { ...state, notifications: state.notifications.map((item) => item.id === action.id ? { ...item, read: true } : item) };
-  if (action.type === 'readAll') return { ...state, notifications: state.notifications.map((item) => ({ ...item, read: true })) };
-  return state;
+const emptyDemoState = (value) =>
+  Array.isArray(value)
+    ? []
+    : value && typeof value === 'object'
+      ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, emptyDemoState(entry)]))
+      : value;
+
+const RadiologyDemoContext = createContext(null);
+
+export function RadiologyDemoProvider({ children }) {
+  const [state, setState] = useState({
+    studies: [],
+    images: [],
+    reports: [],
+    notifications: [],
+    ...emptyDemoState({}),
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const loadStudies = async () => {
+    setLoading(true);
+    try {
+      const response = await radiologyApi.listStudies();
+      const body = await response.json().catch(() => ({}));
+      if (response.ok && body.data) {
+        setState((prev) => ({ ...prev, studies: body.data.content || [] }));
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadStudies();
+  }, []);
+
+  const dispatch = async (action) => {
+    setError(null);
+    try {
+      switch (action.type) {
+        case 'upload': {
+          const study = state.studies.find((s) => s.id === action.studyId);
+          if (!study) throw new Error('Study not found');
+          const formData = new FormData();
+          action.files.forEach((f) => formData.append('files', f));
+          const response = await radiologyApi.uploadImages(study.id, formData);
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || 'Image upload failed');
+          setState((prev) => ({
+            ...prev,
+            studies: prev.studies.map((s) =>
+              s.id === study.id ? { ...s, status: 'QC Pending', attempt: (s.attempt || 0) + 1 } : s
+            ),
+            notifications: [
+              { id: `RN-${Date.now()}`, title: 'Images shared', message: `${study.id} is now available to the ordering doctor.`, type: 'Images shared', read: false, studyId: study.id },
+              ...prev.notifications,
+            ],
+          }));
+          return { ok: true, result: body.data };
+        }
+        case 'pass': {
+          const response = await radiologyApi.completeStudy(action.studyId);
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || 'QC pass failed');
+          setState((prev) => ({
+            ...prev,
+            studies: prev.studies.map((s) =>
+              s.id === action.studyId ? { ...s, status: 'Images Shared', sharingStatus: 'Shared', qcStatus: 'Passed' } : s
+            ),
+            notifications: [
+              { id: `RN-${Date.now()}`, title: 'Images shared', message: `${action.studyId} is now available to the ordering doctor.`, type: 'Images shared', read: false, studyId: action.studyId },
+              ...prev.notifications,
+            ],
+          }));
+          return { ok: true, result: body.data };
+        }
+        case 'fail': {
+          const response = await radiologyApi.completeStudy(action.studyId);
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || 'QC fail failed');
+          setState((prev) => ({
+            ...prev,
+            studies: prev.studies.map((s) =>
+              s.id === action.studyId ? { ...s, status: 'Re-upload Required', qcStatus: 'Failed', qcReason: action.reason } : s
+            ),
+            notifications: [
+              { id: `RN-${Date.now()}`, title: 'QC failed', message: `${action.studyId}: ${action.reason}`, type: 'Re-upload required', read: false, studyId: action.studyId },
+              ...prev.notifications,
+            ],
+          }));
+          return { ok: true, result: body.data };
+        }
+        case 'draftReport': {
+          const study = state.studies.find((s) => s.id === action.studyId);
+          if (!study || study.status !== 'Images Shared') throw new Error('Study must be shared first');
+          const report = {
+            reportId: `RPT-${action.studyId}`,
+            studyId: action.studyId,
+            patientId: action.patientId,
+            findings: action.findings || '',
+            impression: action.impression || '',
+            status: 'Draft',
+            version: 1,
+            updatedAt: new Date().toISOString(),
+          };
+          setState((prev) => ({
+            ...prev,
+            reports: [...(prev.reports || []).filter((r) => r.reportId !== report.reportId), report],
+          }));
+          return { ok: true, result: report };
+        }
+        case 'returnReport': {
+          const report = (state.reports || []).find((r) => r.reportId === action.reportId);
+          if (!report || report.status !== 'Submitted for Verification' || !action.reason?.trim()) return state;
+          setState((prev) => ({
+            ...prev,
+            reports: prev.reports.map((r) =>
+              r.reportId === action.reportId ? { ...r, status: 'Returned for Correction', correctionReason: action.reason.trim(), returnedAt: new Date().toISOString() } : r
+            ),
+          }));
+          return { ok: true, result: report };
+        }
+        case 'submitReport': {
+          const report = (state.reports || []).find((r) => r.reportId === action.reportId);
+          if (!report || report.status !== 'Draft') return state;
+          setState((prev) => ({
+            ...prev,
+            reports: prev.reports.map((r) =>
+              r.reportId === action.reportId ? { ...r, status: 'Submitted for Verification', submittedAt: new Date().toISOString() } : r
+            ),
+          }));
+          return { ok: true, result: report };
+        }
+        case 'verifyReport': {
+          const report = (state.reports || []).find((r) => r.reportId === action.reportId);
+          if (!report || report.status !== 'Submitted for Verification') return state;
+          setState((prev) => ({
+            ...prev,
+            reports: prev.reports.map((r) =>
+              r.reportId === action.reportId ? { ...r, status: 'Verified', verifiedBy: action.radiologist || 'Authorized Radiologist', verifiedAt: new Date().toISOString() } : r
+            ),
+          }));
+          return { ok: true, result: report };
+        }
+        case 'releaseReport': {
+          const report = (state.reports || []).find((r) => r.reportId === action.reportId);
+          if (!report || report.status !== 'Verified') return state;
+          const released = { ...report, status: 'Released', releasedBy: action.releaser || 'Authorized Radiology Releaser', releasedAt: new Date().toISOString() };
+          setState((prev) => ({
+            ...prev,
+            reports: prev.reports.map((r) => (r.reportId === action.reportId ? released : r)),
+            notifications: [
+              { id: `RN-${Date.now()}`, title: 'Report released', message: `${report.reportId} is available to the ordering doctor.`, type: 'Report Released', read: false, createdAt: new Date().toISOString(), studyId: report.studyId, reportId: report.reportId },
+              ...prev.notifications,
+            ],
+          }));
+          return { ok: true, result: released };
+        }
+        case 'read': {
+          setState((prev) => ({
+            ...prev,
+            notifications: prev.notifications.map((n) => (n.id === action.id ? { ...n, read: true } : n)),
+          }));
+          return { ok: true };
+        }
+        case 'readAll': {
+          setState((prev) => ({
+            ...prev,
+            notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+          }));
+          return { ok: true };
+        }
+        case 'reset': {
+          setState(emptyDemoState({}));
+          return { ok: true };
+        }
+        default:
+          throw new Error('Unknown radiology action');
+      }
+    } catch (err) {
+      setError(err.message);
+      return { ok: false, error: err.message };
+    }
+  };
+
+  const reset = () => {
+    setState(emptyDemoState({}));
+  };
+
+  const value = {
+    ...state,
+    dispatch,
+    loading,
+    error,
+    reset,
+    completeCanonicalQC: async (studyId) => {
+      const result = await dispatch({ type: 'pass', studyId });
+      return result;
+    },
+    submitCanonicalReport: async (report) => {
+      const result = await dispatch({ type: 'submitReport', reportId: report.reportId, findings: report.findings, impression: report.impression });
+      return result;
+    },
+    uploadImages: async (studyId, files) => {
+      const result = await dispatch({ type: 'upload', studyId, files });
+      return result;
+    },
+  };
+
+  return <RadiologyDemoContext.Provider value={value}>{children}</RadiologyDemoContext.Provider>;
 }
-const Ctx = createContext(null);
-const unavailableSnapshot = Object.freeze({ status: 'LEGACY_FALLBACK', records: {} });
-const unavailableClinical = { status: 'LEGACY_FALLBACK', read: () => unavailableSnapshot, subscribe: () => () => {} };
-export function RadiologyDemoProvider({ children }) { const [state, dispatch] = useReducer(reducer, initial); const [sessionRevision, setSessionRevision] = useState(0); const session = getClinicalDemoSession(); const capabilities = getClinicalDemoCapabilities(); const canRadiology = session?.role === 'RADIOLOGY_STAFF'; useEffect(() => { const onSessionChange = () => setSessionRevision((value) => value + 1); globalThis.addEventListener?.('hms-clinical-demo-session-change', onSessionChange); globalThis.addEventListener?.('storage', onSessionChange); return () => { globalThis.removeEventListener?.('hms-clinical-demo-session-change', onSessionChange); globalThis.removeEventListener?.('storage', onSessionChange); }; }, []); const clinical = useMemo(() => session?.role === 'RADIOLOGY_STAFF' ? createClinicalProviderBridge({ role: session.role, actorId: session.actorId, organizationId: session.organizationId, branchId: session.branchId }) : unavailableClinical, [session, sessionRevision]); const clinicalSnapshot = useSyncExternalStore(clinical.subscribe, clinical.read, clinical.read); const canonicalViews = useMemo(() => canRadiology ? getCanonicalRadiologyViews(clinicalSnapshot.records, { organizationId: session.organizationId, branchId: session.branchId }) : [], [canRadiology, clinicalSnapshot, session]); const canonical = () => { const current = getClinicalDemoSession(); if (!current || current.role !== 'RADIOLOGY_STAFF') throw new Error('A valid Radiology demo session is required'); return initializeClinicalDemoIntegration({ role: current.role, actorId: current.actorId, organizationId: current.organizationId, branchId: current.branchId, permissions: current.permissions }); }; const completeCanonicalQC = (studyId) => { const result = canonical().adapter.markImagesReady(studyId); dispatch({ type: 'pass', studyId, permission: 'RADIOLOGY_QC' }); return result; }; const submitCanonicalReport = (report) => { const result = canonical().adapter.submitReport(report); dispatch({ type: 'draftReport', studyId: report.studyId, findings: report.findings, impression: report.impression }); return result; }; const verifyCanonicalReport = (reportId) => { const result = canonical().adapter.verifyReport(reportId); dispatch({ type: 'verifyReport', reportId, permission: 'RADIOLOGY_VERIFY', radiologist: result.verifiedBy }); return result; }; const releaseCanonicalReport = (reportId) => { const result = canonical().adapter.releaseReport(reportId); dispatch({ type: 'releaseReport', reportId, permission: 'RADIOLOGY_RELEASE', releaser: result.releasedBy }); return result; }; useEffect(() => localStorage.setItem(KEY, JSON.stringify(state)), [state]); useEffect(() => listenForDemoDataReset(() => dispatch({ type: 'reset' })), []); return <Ctx.Provider value={{ state, canonicalViews, dispatch, completeCanonicalQC, submitCanonicalReport, verifyCanonicalReport, releaseCanonicalReport, clinicalActor: session, clinicalSessionStatus: session ? 'ACTIVE' : 'INVALID', canProcess: canRadiology && capabilities.canProcess, canPerformQC: canRadiology && capabilities.canPerformQC, canVerify: canRadiology && capabilities.canVerify, canRelease: canRadiology && capabilities.canRelease, clinical: { ...clinical, snapshot: clinicalSnapshot } }}>{children}</Ctx.Provider>; }
-export function useRadiologyDemo() { const context = useContext(Ctx); const dispatch = (action) => { if (action?.type === 'upload') { const result = context.clinical.adapter.uploadImages(action.studyId, action.files); context.dispatch(action); return result; } return context.dispatch(action); }; return { ...context, dispatch }; }
+
+export function useRadiologyDemo() {
+  const context = useContext(RadiologyDemoContext);
+  if (!context) throw new Error('useRadiologyDemo must be used inside RadiologyDemoProvider');
+  return context;
+}

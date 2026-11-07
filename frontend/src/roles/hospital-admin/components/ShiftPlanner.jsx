@@ -4,22 +4,35 @@ import { Link } from 'react-router-dom';
 import { Box, Card, Alert, Button, MenuItem, TextField, Typography } from '@mui/material';
 
 import { SummaryCards } from './AdminPage';
+import { useAdmin } from './AdminContext';
 import { useAdminQuery } from '../hooks/useAdminQuery';
-import { demoSnapshot } from '../services/adminEnhancements';
+import { directory } from '../services/adminService';
+import { loadList } from '../services/adminService';
 
 export function ShiftPlanner({ weekStart }) {
+  const context = useAdmin();
   const [view, setView] = useState('TABLE'),
     department = '',
     [unassigned, setUnassigned] = useState(false);
-  const query = useAdminQuery(['shift-planner'], (ctx) => demoSnapshot(ctx));
-  const data = query.data;
+  const staffQuery = useAdminQuery(
+    ['shift-planner-staff'],
+    (ctx) => directory(ctx.api, ctx.session, ctx.branch),
+    'USER_VIEW'
+  );
+  const shiftsQuery = useAdminQuery(
+    ['shift-planner-shifts'],
+    (ctx) => loadList(ctx.api, ctx.session, ctx.branch, 'shifts', { weekStart }),
+    'USER_VIEW'
+  );
+  const data = staffQuery.data || [];
+  const shifts = shiftsQuery.data || [];
   const base = new Date(weekStart + 'T12:00:00');
   const month = base.getMonth();
-  const assignments = (data?.shifts || []).filter(
+  const assignments = shifts.filter(
     (row) =>
       row.status !== 'CANCELLED' &&
       (!department ||
-        data.staff.find((person) => person.id === row.userId)?.departmentId === department)
+        data.find((person) => person.id === row.userId)?.departmentId === department)
   );
   const conflicts = assignments.filter((row) =>
     assignments.some(
@@ -30,9 +43,7 @@ export function ShiftPlanner({ weekStart }) {
         Date.parse(other.startAt) < Date.parse(row.endAt)
     )
   );
-  const people = (data?.staff || []).filter(
-    (person) => !department || person.departmentId === department
-  );
+  const people = data.filter((person) => !department || person.departmentId === department);
   const days = Array.from(
     { length: view === 'MONTHLY' ? new Date(base.getFullYear(), month + 1, 0).getDate() : 7 },
     (_, index) => {
@@ -99,7 +110,7 @@ export function ShiftPlanner({ weekStart }) {
             .map((person) => (
               <Box key={person.id}>
                 <Typography>
-                  {person.firstName} {person.lastName} - No assignment in demo schedule
+                  {person.firstName} {person.lastName} - No assignment in schedule
                 </Typography>
                 <Button component={Link} to={'/hospital-admin/shifts/assign?staffId=' + person.id}>
                   Assign Shift
@@ -127,7 +138,7 @@ export function ShiftPlanner({ weekStart }) {
                     component={Link}
                     to={'/hospital-admin/shifts/' + row.id + '?weekStart=' + weekStart}
                   >
-                    {data?.staff.find((person) => person.id === row.userId)?.firstName} -{' '}
+                    {data.find((person) => person.id === row.userId)?.firstName} -{' '}
                     {row.startAt?.slice(11, 16)} / {row.endAt?.slice(11, 16)}
                   </Button>
                 ))}

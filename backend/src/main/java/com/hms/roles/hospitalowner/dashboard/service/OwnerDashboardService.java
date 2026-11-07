@@ -184,6 +184,18 @@ public class OwnerDashboardService {
                 .getContent().stream().map(PlanMapper::toResponse).toList();
     }
 
+    @Transactional
+    public OwnerOrganizationResponse updateOrganization(
+            com.hms.roles.hospitalowner.dashboard.dto.OwnerOrganizationUpdateRequest request) {
+        requireOwner();
+        Organization organization = organizationRepository.findById(authorization.requireOrganizationId())
+                .orElseThrow(() -> new AuthorizationException("ORGANIZATION_NOT_FOUND", "Organization not found"));
+        organization.setName(request.name().trim());
+        organization.setEmail(request.email().trim());
+        organizationRepository.save(organization);
+        return getOrganization();
+    }
+
     // ------------------------------------------------------- Page 02: My Organization
 
     @Transactional(readOnly = true)

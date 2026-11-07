@@ -23,28 +23,32 @@ import {
   ListItemButton,
 } from '@mui/material';
 
-import { useOnboardingNotifications } from 'src/roles/super-admin/services/useOnboardingNotifications';
+import { useQuery } from '@tanstack/react-query';
 
 import { Iconify } from 'src/components/iconify';
 
 import { hospitalOwnerNavData } from '../../nav-config';
-import { useOwnerWorkspace } from '../../hooks/useOwnerWorkspace';
-import { updateDemoNotifications } from '../../services/ownerWorkspaceService';
-import { ownerDemoContext, ownerErrorMessage } from '../../services/ownerPortalClient';
+import { ownerErrorMessage } from '../../services/ownerPortalClient';
+import { ownerBackendApi } from '../../services/ownerBackendApi';
+import { useOwnerRuntime } from '../OwnerRuntimeContext';
 
 export function OwnerNotificationsBell() {
-  const onboarding = useOnboardingNotifications('HOSPITAL_OWNER');
-  const query = useOwnerWorkspace(undefined, !onboarding.context);
+  const { api, identity } = useOwnerRuntime();
+  const query = useQuery({
+    queryKey: ['owner-notifications', identity?.organizationId],
+    queryFn: () => ownerBackendApi.notifications(api, { size: 100 }),
+    enabled: Boolean(api && identity?.organizationId),
+  });
   const [anchor, setAnchor] = useState(null);
   const [error, setError] = useState('');
-  const records = onboarding.context ? onboarding.records : (query.data?.notifications || []).filter((row) => !row.cleared);
+  const records = (query.data?.content || []).map((row) => ({ ...row, read: Boolean(row.readAt) }));
   const unread = records.filter((row) => !row.read).length;
   const newRecords = records.filter((row) => !row.read);
   const earlierRecords = records.filter((row) => row.read);
-  const read = () => {
+  const read = async () => {
     try {
-      if (onboarding.context) onboarding.update('read-all');
-      else updateDemoNotifications(ownerDemoContext, 'read-all');
+      await ownerBackendApi.notificationAction(api, 'read-all');
+      await query.refetch();
       setError('');
     } catch (failure) {
       setError(failure.message);
@@ -82,7 +86,7 @@ export function OwnerNotificationsBell() {
           </Box>
           {unread > 0 && (
             <Tooltip title="Mark all as read">
-              <IconButton color="primary" onClick={read} disabled={!!onboarding.error || (!onboarding.context && query.isError)}>
+              <IconButton color="primary" onClick={read} disabled={query.isError}>
                 <Iconify icon="eva:done-all-fill" />
               </IconButton>
             </Tooltip>
@@ -90,9 +94,9 @@ export function OwnerNotificationsBell() {
         </Box>
         <Divider />
         <Box sx={{ maxHeight: 480, overflowY: 'auto' }}>
-          {((!onboarding.context && query.isError) || onboarding.error || error) && (
+          {(query.isError || error) && (
             <Alert severity="error" sx={{ m: 2 }}>
-              {error || onboarding.error || ownerErrorMessage(query.error)}
+              {error || ownerErrorMessage(query.error)}
             </Alert>
           )}
           {!records.length && (

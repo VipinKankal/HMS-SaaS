@@ -20,7 +20,6 @@ import {
 import {
   states,
   branchTypes,
-  planCatalog,
   capacityFields,
   facilityFields,
   branchCategories,
@@ -205,7 +204,7 @@ export function CapacityFacilitySections() {
     </>
   );
 }
-export function SubscriptionPlanSection() {
+export function SubscriptionPlanSection({ plans = [] }) {
   const { control } = useFormContext();
   return (
     <Card component="section" className="branch-request-section">
@@ -226,7 +225,7 @@ export function SubscriptionPlanSection() {
               aria-labelledby="preferred-plan-label"
               className="branch-request-plans"
             >
-              {planCatalog.map((plan) => (
+              {plans.map((plan) => (
                 <Box
                   component="label"
                   className={`branch-request-plan ${field.value === plan.id ? 'is-selected' : ''}`}
@@ -247,13 +246,14 @@ export function SubscriptionPlanSection() {
                   <Typography variant="body2" color="text.secondary">
                     {plan.description}
                   </Typography>
-                  <Typography variant="subtitle2">Demo Plan - Pricing Not Connected</Typography>
+                  <Typography variant="subtitle2">{plan.currencyCode || 'INR'} {plan.price ?? 'Pricing on request'} · {plan.billingCycle || 'Subscription'}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    Features, visit limits and entitlements will be confirmed from the live catalog.
+                    {(plan.modules || []).join(', ') || 'Plan entitlements are managed by the platform.'}
                   </Typography>
                 </Box>
               ))}
             </RadioGroup>
+            {!plans.length && <FormHelperText>There are no active plans available for this organization.</FormHelperText>}
             {fieldState.error && <FormHelperText>{fieldState.error.message}</FormHelperText>}
           </FormControl>
         )}

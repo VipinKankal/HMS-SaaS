@@ -1,5 +1,4 @@
 import { useState } from 'react';
-
 import { Alert, Button, TextField } from '@mui/material';
 
 import { Select, DetailDialog } from './Shared';
@@ -21,8 +20,8 @@ export default function PaymentDialog({ target, onClose, onPaid }) {
       actions={
         <Button
           variant="contained"
-          onClick={() => {
-            const response = act('payment', { targetId: current.id, amount, method, reference });
+          onClick={async () => {
+            const response = await act('payment', { targetId: current.id, amount, method, reference });
             if (response.ok) {
               onClose();
               onPaid?.(response.result);

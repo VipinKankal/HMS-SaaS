@@ -12,7 +12,6 @@ import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
 
 import { useRouter, usePathname } from 'src/routes/hooks';
 
-import { _myAccount } from 'src/_mock';
 import { apiFetch, clearSuperAdminAuth } from 'src/services/apiClient';
 
 function AccountPopover({ data = [], sx, ...other }) {
@@ -23,7 +22,7 @@ function AccountPopover({ data = [], sx, ...other }) {
   const profile = auth?.user;
   const account = profile
     ? { displayName: `${profile.firstName || ''} ${profile.lastName || ''}`.trim() || profile.email, email: profile.email }
-    : _myAccount;
+    : { displayName: 'User', email: '' };
   const handleOpenPopover = useCallback((event) => {
     setOpenPopover(event.currentTarget);
   }, []);

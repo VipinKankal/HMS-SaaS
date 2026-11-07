@@ -56,7 +56,7 @@ export function BranchAdminCard({ branch, mutation, now, onDetails }) {
         branchId: branch.branchId,
         invitationId: branch.invitation.id,
       });
-      toast.success('Demo resend simulated for the existing invitation. No email was sent.');
+      toast.success('Invitation resent for the existing invitation.');
     } catch (error) {
       toast.error(ownerErrorMessage(error));
     }
@@ -149,7 +149,7 @@ export function BranchAdminCard({ branch, mutation, now, onDetails }) {
       </Stack>
       {pending && !canResendAdmin(branch, now) && (
         <Typography variant="caption" color="text.secondary">
-          Demo resend available after{' '}
+          Resend available after{' '}
           {new Date(branch.invitation.resendEligibleAt).toLocaleTimeString('en-IN')} (5-minute
           cooldown).
         </Typography>
@@ -233,7 +233,7 @@ export function HospitalAdminDetails({ branch, onClose }) {
             <Button onClick={onClose}>Close</Button>
           </Stack>
           <Alert severity="info">
-            Illustrative demo data. Branch assignment and account details are read-only.
+            Read-only branch assignment and account details.
           </Alert>
           <Box component="dl" className="owner-admin-details">
             {rows.map(([label, value]) => (

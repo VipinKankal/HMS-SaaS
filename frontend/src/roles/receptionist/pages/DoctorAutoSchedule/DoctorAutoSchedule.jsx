@@ -1,7 +1,6 @@
 import './DoctorAutoSchedule.css';
 
 import { useState } from 'react';
-
 import { Alert, Button, TextField } from '@mui/material';
 
 import { useDemo } from '../../context/DemoContext';

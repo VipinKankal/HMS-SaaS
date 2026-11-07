@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
@@ -8,16 +6,17 @@ import Stack from '@mui/material/Stack';
 import Radio from '@mui/material/Radio';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
-import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
+import Checkbox from '@mui/material/Checkbox';
+import { useNavigate } from 'react-router-dom';
 import TextField from '@mui/material/TextField';
 import FormLabel from '@mui/material/FormLabel';
 import Typography from '@mui/material/Typography';
 import RadioGroup from '@mui/material/RadioGroup';
+import { apiFetch } from 'src/services/apiClient';
 import FormControl from '@mui/material/FormControl';
-import FormControlLabel from '@mui/material/FormControlLabel';
-
 import { DashboardContent } from 'src/layouts/dashboard';
+import FormControlLabel from '@mui/material/FormControlLabel';
 
 const defaultModules = [
   'OPD',
@@ -38,6 +37,8 @@ function CreateSubscriptionPlanPage() {
   const [billingCycle, setBillingCycle] = useState('MONTHLY');
   const [modules, setModules] = useState(defaultModules);
   const [newModule, setNewModule] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   const addModule = () => {
     const moduleName = newModule.trim();
@@ -54,21 +55,66 @@ function CreateSubscriptionPlanPage() {
     );
   };
 
+  const save = async (event) => {
+    event.preventDefault();
+    setError('');
+    setIsSubmitting(true);
+    try {
+      const companyResponse = await apiFetch('/api/v1/companies/current');
+      const companyBody = await companyResponse.json();
+      if (!companyResponse.ok || !companyBody.data?.id) {
+        throw new Error('Current company could not be resolved.');
+      }
+      const durationMonths = billingCycle === 'CUSTOM' ? 1 : billingCycle === 'YEARLY' ? 12 : 1;
+      const response = await apiFetch('/api/v1/plans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyId: companyBody.data.id,
+          name: document.querySelector('input[name="planName"]')?.value || '',
+          code: document.querySelector('input[name="planCode"]')?.value || '',
+          description: document.querySelector('textarea[name="description"]')?.value || null,
+          billingCycle,
+          durationMonths,
+          price: Number(document.querySelector('input[name="monthlyPrice"]')?.value || 0),
+          yearlyPrice: document.querySelector('input[name="yearlyPrice"]')?.value ? Number(document.querySelector('input[name="yearlyPrice"]')?.value) : null,
+          currencyCode: document.querySelector('select[name="currency"]')?.value || 'INR',
+          trialDays: Number(document.querySelector('input[name="trialDays"]')?.value || 0),
+          monthlyVisitLimit: Number(document.querySelector('input[name="visitsPerMonth"]')?.value || 0),
+          userLimit: Number(document.querySelector('input[name="maxUsers"]')?.value || 0),
+          storageLimitGb: 1,
+          category: 'STANDARD',
+          setupFee: 0,
+          discountPercent: 0,
+          taxPercent: 0,
+          gracePeriodDays: 0,
+          status: 'ACTIVE',
+          modules,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'Unable to create plan.');
+      navigate('/super-admin/plans');
+    } catch (saveError) {
+      setError(saveError.message || 'Unable to create plan.');
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <DashboardContent maxWidth="md">
       <Box sx={{ mb: 5 }}>
-        <Typography variant="h4">Subscription Plans</Typography>
+        <Typography variant="h4">Create Subscription Plan</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
           Create and manage subscription plans
         </Typography>
       </Box>
 
+      {error && <Box sx={{ mb: 2 }}><Typography color="error">{error}</Typography></Box>}
+
       <Card
         component="form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          navigate('/super-admin/plans');
-        }}
+        onSubmit={save}
         sx={{ p: 3 }}
       >
         <Stack spacing={4}>
@@ -81,6 +127,7 @@ function CreateSubscriptionPlanPage() {
                 <TextField fullWidth required label="Plan Name" name="planName" />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
+                <TextField fullWidth label="Plan Code" name="planCode" />
               </Grid>
             </Grid>
           </Box>
@@ -97,17 +144,16 @@ function CreateSubscriptionPlanPage() {
                   type="number"
                   label="Monthly Price"
                   name="monthlyPrice"
-                  slotProps={{ input: { startAdornment: '₹' } }}
+                  inputProps={{ min: 0 }}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
-                  required
                   type="number"
                   label="Yearly Price"
                   name="yearlyPrice"
-                  slotProps={{ input: { startAdornment: '₹' } }}
+                  inputProps={{ min: 0 }}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
@@ -257,8 +303,8 @@ function CreateSubscriptionPlanPage() {
             <Button color="inherit" onClick={() => navigate('/super-admin/plans')}>
               Cancel
             </Button>
-            <Button type="submit" variant="contained">
-              Create Subscription Plan
+            <Button type="submit" variant="contained" disabled={isSubmitting}>
+              {isSubmitting ? 'Creating…' : 'Create Subscription Plan'}
             </Button>
           </Stack>
         </Stack>

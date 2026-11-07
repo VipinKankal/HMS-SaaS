@@ -39,6 +39,9 @@ import { DoctorPortalProvider } from 'src/roles/doctor/context/DoctorPortalConte
 import { HospitalsPage } from 'src/roles/super-admin/pages/hospitals/HospitalsPage';
 import DoctorConsultations from 'src/roles/doctor/pages/consultations/Consultations';
 import { SuperAdminLoginPage } from 'src/roles/super-admin/pages/SuperAdminLoginPage';
+import { HospitalOwnerLoginPage } from 'src/roles/hospital-owner/pages/HospitalOwnerLoginPage';
+import { HospitalAdminLoginPage } from 'src/roles/hospital-admin/pages/login/LoginPage';
+import { HospitalLoginPage } from 'src/roles/hospital-admin/pages/login/HospitalLoginPage';
 import { BranchSetupPage } from 'src/roles/super-admin/pages/branches/BranchSetupPage';
 import { CreateAddOnPlanPage } from 'src/roles/super-admin/pages/addons/CreateAddOnPlanPage';
 import { CreateHospitalPage } from 'src/roles/super-admin/pages/hospitals/CreateHospitalPage';
@@ -243,6 +246,30 @@ const routesSection = [
       </HospitalOwnerLayout>
     ),
   })),
+  {
+    path: 'hospital-owner/login',
+    element: (
+      <AuthLayout>
+        <HospitalOwnerLoginPage />
+      </AuthLayout>
+    ),
+  },
+  {
+    path: 'hospital-admin/login',
+    element: (
+      <AuthLayout>
+        <HospitalAdminLoginPage />
+      </AuthLayout>
+    ),
+  },
+  {
+    path: 'hospital/login',
+    element: (
+      <AuthLayout>
+        <HospitalLoginPage />
+      </AuthLayout>
+    ),
+  },
   {
     path: 'hospital-owner/subscriptions',
     element: (

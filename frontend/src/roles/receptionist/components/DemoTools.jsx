@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
-
 import { Alert, Button, Drawer, IconButton } from '@mui/material';
 
 import { Select } from './Shared';
@@ -66,8 +65,8 @@ export default function DemoTools({ open, onClose }) {
         <Button
           variant="contained"
           disabled={!id}
-          onClick={() => {
-            if (act(event, { id }, true).ok) setId('');
+          onClick={async () => {
+            if (await act(event, { id }, true)) setId('');
           }}
         >
           Simulate authorized event

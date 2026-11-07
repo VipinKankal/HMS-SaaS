@@ -22,8 +22,7 @@ export function OwnerHistoryDrawer({ open, onClose, title = 'History & Audit', e
         <Button onClick={onClose}>Close</Button>
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Read-only history. Local demo entries are labelled and never represent backend audit
-        records.
+        Read-only history. Entries are never modified locally.
       </Typography>
       {!entries.length && (
         <Typography color="text.secondary">

@@ -3,6 +3,7 @@ package com.hms.modules.branch.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,4 +29,7 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
     Optional<Branch> findByOrganizationIdAndCode(UUID organizationId, String code);
 
     boolean existsByOrganizationIdAndCode(UUID organizationId, String code);
+
+    @Query("SELECT CASE WHEN COUNT(b) > 0 THEN TRUE ELSE FALSE END FROM Branch b WHERE b.organization.id = ?1 AND b.mainBranch = TRUE")
+    boolean existsByOrganizationIdAndMainBranch(UUID organizationId);
 }

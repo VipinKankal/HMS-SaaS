@@ -18,26 +18,15 @@ import ListItemButton from '@mui/material/ListItemButton';
 
 import { fToNow } from 'src/utils/format-time';
 
-import {
-  useBranchDemoState,
-  markDemoNotificationsRead,
-} from 'src/roles/super-admin/demo/branch-workflow/branchDemoStore';
-import {
-  useSubscriptionDemoState,
-  markSubscriptionNotificationsRead,
-} from 'src/roles/super-admin/demo/subscriptions/subscriptionDemoStore';
-
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 
 function NotificationsPopover({ data = [], sx, ...other }) {
   const [notifications, setNotifications] = useState(data);
-  const branchDemo = useBranchDemoState();
-  const subscriptionDemo = useSubscriptionDemoState();
   const navigate = useNavigate();
   const branchNotifications = useMemo(
     () =>
-      branchDemo.notifications.map((item) => ({
+      data.map((item) => ({
         id: item.id,
         title: item.title,
         description: item.message,
@@ -45,21 +34,9 @@ function NotificationsPopover({ data = [], sx, ...other }) {
         isUnRead: !item.read,
         requestId: item.requestId,
       })),
-    [branchDemo.notifications]
+    [data]
   );
-  const subscriptionNotifications = useMemo(
-    () =>
-      subscriptionDemo.notifications.map((item) => ({
-        id: item.id,
-        title: item.title,
-        description: item.message,
-        postedAt: item.createdAt,
-        isUnRead: !item.read,
-        subscriptionId: item.subscriptionId,
-      })),
-    [subscriptionDemo.notifications]
-  );
-  const allNotifications = [...subscriptionNotifications, ...branchNotifications, ...notifications];
+  const allNotifications = branchNotifications;
   const totalUnRead = allNotifications.filter((item) => item.isUnRead === true).length;
   const [openPopover, setOpenPopover] = useState(null);
   const handleOpenPopover = useCallback((event) => {
@@ -74,8 +51,6 @@ function NotificationsPopover({ data = [], sx, ...other }) {
       isUnRead: false,
     }));
     setNotifications(updatedNotifications);
-    markDemoNotificationsRead();
-    markSubscriptionNotificationsRead();
   }, [notifications]);
   return (
     <>

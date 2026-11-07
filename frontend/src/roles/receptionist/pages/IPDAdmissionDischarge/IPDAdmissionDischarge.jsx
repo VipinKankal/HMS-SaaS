@@ -1,7 +1,6 @@
 import './IPDAdmissionDischarge.css';
 
 import { useState } from 'react';
-
 import { Alert, Button, TextField } from '@mui/material';
 
 import { useDemo } from '../../context/DemoContext';
@@ -168,8 +167,8 @@ export default function IPDAdmissionDischarge() {
           actions={
             <Button
               variant="contained"
-              onClick={() => {
-                if (act('requestAdmission', data).ok) {
+              onClick={async () => {
+                if (await act('requestAdmission', data)) {
                   setRequestOpen(false);
                   setData({
                     patientId: '',
@@ -335,7 +334,7 @@ export default function IPDAdmissionDischarge() {
                 )}
                 <Button
                   disabled={!ipd.clinical || !ipd.clearance || ipd.paid < ipd.total || ipd.handover}
-                  onClick={() => act('handover', { id: ipd.id })}
+                  onClick={async () => { await act('handover', { id: ipd.id }); }}
                 >
                   Record handover
                 </Button>
@@ -344,7 +343,7 @@ export default function IPDAdmissionDischarge() {
                   disabled={
                     !ipd.clinical || !ipd.clearance || ipd.paid < ipd.total || !ipd.handover
                   }
-                  onClick={() => act('checkout', { id: ipd.id })}
+                  onClick={async () => { await act('checkout', { id: ipd.id }); }}
                 >
                   Complete checkout
                 </Button>

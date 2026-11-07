@@ -1,5 +1,4 @@
 import { Printer } from 'lucide-react';
-
 import { Button, Dialog, DialogTitle, DialogActions, DialogContent } from '@mui/material';
 
 import { useDemo } from '../context/DemoContext';
@@ -72,8 +71,8 @@ export default function PrintDialog({ record, kind, onClose }) {
         <Button
           variant="contained"
           startIcon={<Printer size={16} />}
-          onClick={() => {
-            if (act('print', { id: record.id, kind }).ok) window.print();
+          onClick={async () => {
+            if (await act('print', { id: record.id, kind })) window.print();
           }}
         >
           Print / audited reprint

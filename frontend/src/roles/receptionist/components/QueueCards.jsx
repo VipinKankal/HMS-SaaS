@@ -1,6 +1,5 @@
-import { Stethoscope } from 'lucide-react';
-
 import { Alert } from '@mui/material';
+import { Stethoscope } from 'lucide-react';
 
 import { Status } from './Shared';
 import { today } from '../mock/seed';

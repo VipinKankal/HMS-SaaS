@@ -2,7 +2,6 @@ import './ProfileSecurity.css';
 
 import { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
-
 import { Alert, Button, TextField } from '@mui/material';
 
 import { stamp } from '../../utils/display';
@@ -23,9 +22,9 @@ export default function ProfileSecurity() {
         <Panel title="Receptionist profile">
           <form
             className="rx-panel-body"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              act('profile', profile);
+              await act('profile', profile);
             }}
           >
             <div className="rx-profile-avatar">

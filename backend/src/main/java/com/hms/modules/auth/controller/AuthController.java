@@ -25,12 +25,9 @@ import com.hms.modules.auth.dto.request.ChangePasswordRequest;
 import com.hms.modules.auth.dto.request.ForgotPasswordRequest;
 import com.hms.modules.auth.dto.request.LoginRequest;
 import com.hms.modules.auth.dto.request.LogoutRequest;
-import com.hms.modules.auth.dto.request.MfaCodeRequest;
 import com.hms.modules.auth.dto.request.RefreshRequest;
 import com.hms.modules.auth.dto.request.ResetPasswordRequest;
 import com.hms.modules.auth.dto.response.AuthResponse;
-import com.hms.modules.auth.dto.response.MfaRecoveryCodesResponse;
-import com.hms.modules.auth.dto.response.MfaSetupResponse;
 import com.hms.modules.auth.dto.response.SessionResponse;
 import com.hms.modules.auth.dto.response.LoginHistoryResponse;
 import com.hms.modules.audit.repository.LoginAuditLogRepository;
@@ -72,7 +69,8 @@ public class AuthController {
             HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                authService.login(request, tenantHostResolver.requireKnownOrganizationForLogin(httpRequest.getServerName())), "Login successful", requestId));
+                authService.login(request, tenantHostResolver.requireKnownOrganizationForLogin(httpRequest.getServerName()),
+                        clientIp(httpRequest), httpRequest.getHeader("User-Agent")), "Login successful", requestId));
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "tenant Context Auth", description = "tenant Context Auth. Subject to service authorization, tenant scope and subscription feature checks.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
@@ -248,40 +246,16 @@ public class AuthController {
         authService.logoutAll(authorizationService.currentUserId());
         return ResponseEntity.ok(ApiResponse.success(null, "All sessions revoked", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "setup Mfa Auth", description = "setup Mfa Auth. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @PostMapping("/mfa/setup")
-    public ResponseEntity<ApiResponse<MfaSetupResponse>> setupMfa(
-            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                authService.setupMfa(authorizationService.currentUserId()),
-                "Multi-factor authentication setup started", requestId));
-    }
-    @io.swagger.v3.oas.annotations.Operation(summary = "enable Mfa Auth", description = "enable Mfa Auth. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @PostMapping("/mfa/enable")
-    public ResponseEntity<ApiResponse<Void>> enableMfa(
-            @Valid @RequestBody MfaCodeRequest request,
-            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        authService.enableMfa(authorizationService.currentUserId(), request.code());
-        return ResponseEntity.ok(ApiResponse.success(null, "Multi-factor authentication enabled", requestId));
-    }
-    @io.swagger.v3.oas.annotations.Operation(summary = "disable Mfa Auth", description = "disable Mfa Auth. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @PostMapping("/mfa/disable")
-    public ResponseEntity<ApiResponse<Void>> disableMfa(
-            @Valid @RequestBody MfaCodeRequest request,
-            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        authService.disableMfa(authorizationService.currentUserId(), request.code());
-        return ResponseEntity.ok(ApiResponse.success(null, "Multi-factor authentication disabled", requestId));
-    }
-    @io.swagger.v3.oas.annotations.Operation(summary = "generate Recovery Codes Auth", description = "generate Recovery Codes Auth. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
-    @PostMapping("/mfa/recovery-codes")
-    public ResponseEntity<ApiResponse<MfaRecoveryCodesResponse>> generateRecoveryCodes(
-            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                authService.generateRecoveryCodes(authorizationService.currentUserId()),
-                "Recovery codes generated", requestId));
+
+    private static String clientIp(HttpServletRequest request) {
+        String xff = request.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.isBlank()) {
+            return xff.split(",")[0].trim();
+        }
+        String xReal = request.getHeader("X-Real-IP");
+        if (xReal != null && !xReal.isBlank()) {
+            return xReal.trim();
+        }
+        return request.getRemoteAddr();
     }
 }

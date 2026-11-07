@@ -1,6 +1,19 @@
+import { useEffect } from 'react';
+import { useTheme as useMuiTheme } from '@mui/material/styles';
 import { useRouteError, isRouteErrorResponse } from 'react-router';
 
-import GlobalStyles from '@mui/material/GlobalStyles';
+function GlobalStyles({ styles }) {
+  const theme = useMuiTheme();
+  useEffect(() => {
+    const bodyStyles = styles(theme)?.body;
+    if (bodyStyles) {
+      Object.entries(bodyStyles).forEach(([key, value]) => {
+        document.body.style.setProperty(key, String(value));
+      });
+    }
+  });
+  return null;
+}
 
 function ErrorBoundary() {
   const error = useRouteError();

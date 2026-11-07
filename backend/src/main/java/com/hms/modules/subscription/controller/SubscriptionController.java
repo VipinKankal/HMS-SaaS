@@ -21,6 +21,8 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.subscription.dto.request.SubscriptionRequest;
 import com.hms.modules.subscription.dto.request.SubscriptionStatusRequest;
 import com.hms.modules.subscription.dto.request.SubscriptionPlanChangeRequest;
+import com.hms.modules.subscription.dto.request.SubscriptionAddOnRequest;
+import com.hms.modules.subscription.dto.response.SubscriptionAddOnResponse;
 import com.hms.modules.subscription.dto.response.SubscriptionResponse;
 import com.hms.modules.subscription.service.SubscriptionService;
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
@@ -80,6 +82,19 @@ public class SubscriptionController {
             @PathVariable UUID id, @Valid @RequestBody SubscriptionPlanChangeRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.changePlan(id, request), "Subscription plan changed", requestId));
+    }
+    @GetMapping("/{id}/add-ons")
+    public ResponseEntity<ApiResponse<java.util.List<SubscriptionAddOnResponse>>> listAddOns(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.listAddOns(id), "Subscription add-ons retrieved", requestId));
+    }
+    @PostMapping("/{id}/add-ons")
+    public ResponseEntity<ApiResponse<SubscriptionAddOnResponse>> assignAddOn(
+            @PathVariable UUID id, @Valid @RequestBody SubscriptionAddOnRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                service.assignAddOn(id, request), "Subscription add-on assigned", requestId));
     }
     @io.swagger.v3.oas.annotations.Operation(summary = "activate Subscription", description = "activate Subscription. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")

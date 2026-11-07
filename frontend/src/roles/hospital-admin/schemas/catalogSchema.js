@@ -226,7 +226,7 @@ export function catalogSchema(kind) {
                       .array(
                         z.object({
                           serviceType: z.enum(['LAB', 'RADIOLOGY']),
-                          serviceId: z.uuid(),
+                          serviceId: z.string().uuid(),
                           quantity: z.coerce.number().int().positive(),
                           coverageNotes: z.string().max(1000).optional(),
                         })
@@ -241,7 +241,7 @@ export function catalogSchema(kind) {
                   : ['labCategory', 'sample', 'modality', 'ward', 'room', 'department'].includes(
                         field.type
                       )
-                    ? z.uuid()
+                  ? z.string().uuid()
                     : field.options
                       ? z.enum(field.options)
                       : z

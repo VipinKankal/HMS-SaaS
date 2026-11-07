@@ -1,5 +1,4 @@
 import { useState } from 'react';
-
 import { Alert, Button, TextField } from '@mui/material';
 
 import { today } from '../mock/seed';
@@ -35,8 +34,8 @@ export default function BookingDialog({ patientId = '', followup, onClose, onBoo
       actions={
         <Button
           variant="contained"
-          onClick={() => {
-            const response = act('book', data);
+          onClick={async () => {
+            const response = await act('book', data);
             if (response.ok) {
               onClose();
               onBooked?.(response.result);

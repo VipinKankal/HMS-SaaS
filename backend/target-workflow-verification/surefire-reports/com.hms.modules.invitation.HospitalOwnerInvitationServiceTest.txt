@@ -1,0 +1,9 @@
+-------------------------------------------------------------------------------
+Test set: com.hms.modules.invitation.HospitalOwnerInvitationServiceTest
+-------------------------------------------------------------------------------
+Tests run: 12, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 1.061 s <<< FAILURE! -- in com.hms.modules.invitation.HospitalOwnerInvitationServiceTest
+com.hms.modules.invitation.HospitalOwnerInvitationServiceTest.createPersistsHashedTokenAndPublishesInvitation -- Time elapsed: 0.011 s <<< ERROR!
+com.hms.common.exception.BusinessValidationException: An owner invitation is available only after the first branch is authorized
+	at com.hms.modules.invitation.service.HospitalOwnerInvitationService.create(HospitalOwnerInvitationService.java:232)
+	at com.hms.modules.invitation.HospitalOwnerInvitationServiceTest.createPersistsHashedTokenAndPublishesInvitation(HospitalOwnerInvitationServiceTest.java:94)
+

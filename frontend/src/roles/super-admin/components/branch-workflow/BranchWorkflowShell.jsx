@@ -1,6 +1,6 @@
 import './BranchWorkflow.css';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import Box from '@mui/material/Box';
@@ -16,15 +16,7 @@ import Typography from '@mui/material/Typography';
 import TableContainer from '@mui/material/TableContainer';
 
 import { DashboardContent } from 'src/layouts/dashboard';
-import {
-  resetDemoState,
-  useBranchDemoState,
-} from 'src/roles/super-admin/demo/branch-workflow/branchDemoStore';
-import {
-  advanceApproved,
-  sendRecommendation,
-  respondRecommendation,
-} from 'src/roles/super-admin/demo/branch-workflow/branchDemoService';
+import { apiFetch } from 'src/services/apiClient';
 
 import { Iconify } from 'src/components/iconify';
 import { usePageSearch } from 'src/components/search/PageSearchContext';
@@ -87,21 +79,51 @@ function KpiCard({ title, value, icon }) {
 }
 
 function BranchWorkflowShell({ active, title, description }) {
-  const state = useBranchDemoState();
+  const [realRequests, setRealRequests] = useState([]);
+  const [requestError, setRequestError] = useState('');
   const { query } = usePageSearch();
   const filter = 'ALL';
   const navigate = useNavigate();
+  useEffect(() => {
+    let mounted = true;
+    apiFetch('/api/v1/owner/onboarding/management').then(async (response) => {
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'Unable to load branch requests.');
+      if (!mounted || !Array.isArray(body.data)) return;
+      setRealRequests(body.data.map((item) => ({ ...item, hospital: item.hospitalName || item.organizationId, branch: item.branchName, city: item.city || '', state: item.state || '', source: 'HOSPITAL_OWNER', submittedAt: item.createdAt, siteVisitStatus: item.visitStatus, siteVisitRequired: item.visitRequired })));
+    }).catch((error) => mounted && setRequestError(error.message));
+    return () => { mounted = false; };
+  }, []);
 
   const requests = useMemo(
     () =>
-      state.requests.filter((item) => {
+      realRequests.filter((item) => {
         const searchable = `${item.id} ${item.hospital} ${item.branch} ${item.city}`.toLowerCase();
         return (
           searchable.includes(query.toLowerCase()) && (filter === 'ALL' || item.status === filter)
         );
       }),
-    [state.requests, query, filter]
+    [realRequests, query, filter]
   );
+  const visits = realRequests.filter((item) => item.scheduledVisitDate).map((item) => ({
+    id: item.id, requestId: item.id, hospital: item.hospitalName || item.organizationId,
+    branch: item.branchName, inspector: item.assignedVerificationPerson || 'Unassigned',
+    scheduledAt: `${item.scheduledVisitDate}T00:00:00`, status: item.visitStatus || 'SCHEDULED',
+    result: item.visitStatus === 'COMPLETED' ? 'COMPLETED' : 'PENDING',
+  }));
+  const recommendations = realRequests.filter((item) => item.recommendedPlanId).map((item) => ({
+    id: item.id, requestId: item.id, hospital: item.hospitalName || item.organizationId,
+    branch: item.branchName, plan: item.recommendedPlanName || item.recommendedPlanId,
+    duration: item.recommendedPlanBillingCycle || 'Not specified',
+    status: item.planRecommendationStatus || 'PENDING',
+  }));
+  const approved = realRequests.filter((item) => ['APPROVED', 'ACTIVATED', 'INVITED'].includes(item.status)).map((item) => ({
+    id: item.id, hospital: item.hospitalName || item.organizationId, branch: item.branchName,
+    plan: item.planName || item.planId, inspection: item.visitStatus || 'NOT_REQUIRED',
+    ownerAcceptance: item.planRecommendationStatus || 'NOT_APPLICABLE', authorization: item.status,
+    payment: item.paymentRequired ? (item.paymentVerifiedAt ? 'VERIFIED' : 'PENDING') : 'NOT_REQUIRED',
+    invitation: item.invitedAt ? 'SENT' : item.invitationEligible ? 'READY' : 'LOCKED', subscription: item.subscriptionId ? 'ASSIGNED' : 'NOT_ASSIGNED',
+  }));
 
   const panel =
     active === 'requests' ? (
@@ -111,33 +133,33 @@ function BranchWorkflowShell({ active, title, description }) {
       />
     ) : active === 'visits' ? (
       <VisitTable
-        rows={state.visits}
-        onInspect={(visit) => navigate(`/super-admin/site-visits/${visit.id}/inspection`)}
+        rows={visits}
+        onInspect={(visit) => navigate(`/super-admin/branch-requests/${visit.requestId}`)}
       />
     ) : active === 'recommendations' ? (
-      <RecommendationTable rows={state.recommendations} state={state} />
+      <RecommendationTable rows={recommendations} />
     ) : (
-      <ApprovedTable rows={state.approved} />
+      <ApprovedTable rows={approved} />
     );
 
   const totals =
     active === 'requests'
       ? [
-          ['Total Requests', state.requests.length, 'solar:clipboard-list-bold'],
+          ['Total Requests', requests.length, 'solar:clipboard-list-bold'],
           [
             'Pending Review',
-            state.requests.filter((item) => ['PENDING_REVIEW', 'UNDER_REVIEW', 'INSPECTION_REVIEW_READY'].includes(item.status))
+            requests.filter((item) => ['PENDING_APPROVAL', 'PENDING_REVIEW', 'UNDER_REVIEW', 'INSPECTION_REVIEW_READY'].includes(item.status))
               .length,
             'solar:clock-circle-bold',
           ],
           [
             'Site Visit Required',
-            state.requests.filter((item) => item.siteVisitRequired).length,
+            requests.filter((item) => item.siteVisitRequired).length,
             'solar:buildings-2-bold',
           ],
           [
             'Awaiting Owner Response',
-            state.requests.filter((item) => item.status === 'AWAITING_OWNER_CONFIRMATION').length,
+            requests.filter((item) => item.status === 'AWAITING_OWNER_CONFIRMATION').length,
             'solar:chat-round-dots-bold',
           ],
         ]
@@ -145,17 +167,17 @@ function BranchWorkflowShell({ active, title, description }) {
         ? [
             [
               'Scheduled Visits',
-              state.visits.filter((item) => item.status === 'SCHEDULED').length,
+              visits.filter((item) => item.status === 'SCHEDULED').length,
               'solar:calendar-bold',
             ],
             [
               'Completed Visits',
-              state.visits.filter((item) => item.status === 'COMPLETED').length,
+              visits.filter((item) => item.status === 'COMPLETED').length,
               'solar:check-circle-bold',
             ],
             [
               'Reports Pending Review',
-              state.requests.filter((item) => item.siteVisitStatus === 'REPORT_PENDING_REVIEW').length,
+              visits.filter((item) => item.status === 'COMPLETED').length,
               'solar:document-text-bold',
             ],
             ['Cancelled / Rescheduled', 0, 'solar:restart-bold'],
@@ -164,44 +186,44 @@ function BranchWorkflowShell({ active, title, description }) {
           ? [
               [
                 'Recommendations Pending',
-                state.recommendations.filter((item) => item.status === 'PENDING').length,
+                recommendations.filter((item) => item.status === 'PENDING').length,
                 'solar:clock-circle-bold',
               ],
               [
                 'Sent to Owners',
-                state.recommendations.filter((item) => item.status === 'SENT').length,
+                recommendations.filter((item) => item.status === 'SENT').length,
                 'solar:letter-bold',
               ],
               [
                 'Accepted',
-                state.recommendations.filter((item) => item.status === 'ACCEPTED').length,
+                recommendations.filter((item) => item.status === 'ACCEPTED').length,
                 'solar:check-circle-bold',
               ],
               [
                 'Declined',
-                state.recommendations.filter((item) => item.status === 'DECLINED').length,
+                recommendations.filter((item) => item.status === 'DECLINED').length,
                 'solar:close-circle-bold',
               ],
             ]
           : [
               [
                 'Authorized',
-                state.approved.filter((item) => item.authorization === 'AUTHORIZED').length,
+                approved.length,
                 'solar:shield-check-bold',
               ],
               [
                 'Payment Pending',
-                state.approved.filter((item) => item.payment === 'PENDING').length,
+                approved.filter((item) => item.payment === 'PENDING').length,
                 'solar:card-bold',
               ],
               [
                 'Invitation Ready',
-                state.approved.filter((item) => item.invitation === 'READY').length,
+                approved.filter((item) => item.invitation === 'READY').length,
                 'solar:letter-bold',
               ],
               [
-                'Subscriptions Active',
-                state.approved.filter((item) => item.subscription === 'ACTIVE').length,
+                'Subscriptions Assigned',
+                approved.filter((item) => item.subscription === 'ASSIGNED').length,
                 'solar:bolt-bold',
               ],
             ];
@@ -212,18 +234,11 @@ function BranchWorkflowShell({ active, title, description }) {
         <Box>
           <Typography variant="h4">{title}</Typography>
           <Typography variant="body2" color="text.secondary">
-            {description} <b>Demo mode</b> — synthetic records only.
+            {description}
           </Typography>
         </Box>
-        <Button
-          color="inherit"
-          variant="outlined"
-          onClick={resetDemoState}
-          startIcon={<Iconify icon="solar:restart-bold" />}
-        >
-          Reset demo data
-        </Button>
       </Box>
+      {requestError && <Typography color="error" sx={{ mb: 2 }}>{requestError}</Typography>}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {totals.map(([name, value, icon]) => (
           <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={name}>
@@ -270,7 +285,7 @@ function RequestTable({ rows, onOpen }) {
             <TableCell>
               {item.city}, {item.state}
             </TableCell>
-            <TableCell>{item.submittedAt.slice(0, 10)}</TableCell>
+            <TableCell>{item.submittedAt?.slice(0, 10) || '—'}</TableCell>
             <TableCell>
               <SiteVisitStatus value={item.siteVisitStatus} />
             </TableCell>
@@ -343,7 +358,7 @@ function RecommendationTable({ rows }) {
             'Plan',
             'Duration',
             'Status',
-            'Demo Owner Response',
+            'Owner Response',
           ].map((item) => (
             <TableCell key={item}>{item}</TableCell>
           ))}
@@ -361,33 +376,7 @@ function RecommendationTable({ rows }) {
               <Status value={item.status} />
             </TableCell>
             <TableCell>
-              {item.status === 'PENDING' ? (
-                <Button
-                  size="small"
-                  onClick={() => sendRecommendation(item.requestId, item.plan, item.duration)}
-                >
-                  Send to Owner
-                </Button>
-              ) : item.status === 'SENT' ? (
-                <>
-                  <Button
-                    size="small"
-                    color="success"
-                    onClick={() => respondRecommendation(item.id, 'ACCEPTED')}
-                  >
-                    Demo Accept
-                  </Button>
-                  <Button
-                    size="small"
-                    color="error"
-                    onClick={() => respondRecommendation(item.id, 'DECLINED')}
-                  >
-                    Demo Decline
-                  </Button>
-                </>
-              ) : (
-                '—'
-              )}
+              {item.status === 'ACCEPTED' ? 'Accepted by owner' : item.status === 'DECLINED' ? 'Declined by owner' : 'Awaiting owner decision'}
             </TableCell>
           </TableRow>
         ))}
@@ -410,7 +399,7 @@ function ApprovedTable({ rows }) {
             'Payment Gate',
             'Admin Invitation',
             'Subscription',
-            'Demo Actions',
+            'Actions',
           ].map((item) => (
             <TableCell key={item}>{item}</TableCell>
           ))}
@@ -441,34 +430,7 @@ function ApprovedTable({ rows }) {
               <Status value={item.subscription} />
             </TableCell>
             <TableCell>
-              <Button
-                size="small"
-                disabled={item.authorization === 'AUTHORIZED'}
-                onClick={() => advanceApproved(item.id, 'AUTHORIZE')}
-              >
-                Authorize
-              </Button>
-              <Button
-                size="small"
-                disabled={item.payment === 'VERIFIED'}
-                onClick={() => advanceApproved(item.id, 'PAYMENT')}
-              >
-                Payment verified
-              </Button>
-              <Button
-                size="small"
-                disabled={item.invitation !== 'READY'}
-                onClick={() => advanceApproved(item.id, 'INVITE')}
-              >
-                Send invite
-              </Button>
-              <Button
-                size="small"
-                disabled={item.invitation !== 'SENT'}
-                onClick={() => advanceApproved(item.id, 'LOGIN')}
-              >
-                Admin login
-              </Button>
+              <Button href={`/super-admin/branch-requests/${item.id}`}>View request</Button>
             </TableCell>
           </TableRow>
         ))}

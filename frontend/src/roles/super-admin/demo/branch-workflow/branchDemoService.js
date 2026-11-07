@@ -1,6 +1,5 @@
 import { timelineEvent, addNotification, updateDemoState } from './branchDemoStore.js';
-import { ownerDemoContext } from '../../../hospital-owner/services/ownerPortalClient.js';
-import { addDemoOwnerNotification } from '../../../hospital-owner/services/ownerWorkspaceService.js';
+const demoOwnerContext = { role: 'HOSPITAL_OWNER', organizationId: 'demo-aarogya-001' };
 
 const planDetails = {
   basic: { name: 'Basic Plan', price: '₹4,999 / Month', billingCycle: 'Monthly', visitLimit: '2,000 monthly visits' },
@@ -265,10 +264,6 @@ function publishReviewedInspectionRecommendation(requestId, reviewReason) {
       } : item),
     };
     const plan = planDetails[report.recommendedPlanId || report.ownerPlanId] || planDetails.professional;
-    addDemoOwnerNotification(
-      { ...ownerDemoContext, organizationId: request.organizationId || ownerDemoContext.organizationId },
-      { title: 'Inspection Report Reviewed — Owner Confirmation Required', body: `The inspection report for ${request.branch} was reviewed by SUPER_ADMIN. Recommended plan: ${plan.name}. Please confirm or decline.`, metadata: { type: 'PLAN_RECOMMENDATION', requestId, recommendationId: `recommendation-${requestId}-${version}`, recommendationVersion: version, hospital: request.hospital, branch: request.branch, requestSource: request.source || 'HOSPITAL_OWNER', recommendedPlan: plan.name, planPrice: plan.price, billingCycle: plan.billingCycle, visitLimit: plan.visitLimit, recommendedBy: 'SUPER_ADMIN', organizationId: request.organizationId || request.hospitalId } }
-    );
     return next;
   });
 }
@@ -336,10 +331,6 @@ function submitRevisedRecommendation(requestId, details) {
       ...state,
       requests: state.requests.map((item) => item.id === requestId ? { ...appendTimeline(item, 'SUPER_ADMIN_SUBMITTED_REVISED_RECOMMENDATION', 'SUPER_ADMIN submitted revised recommendation', 'SUPER_ADMIN', `recommendation-${requestId}-${version}`), status: 'AWAITING_OWNER_CONFIRMATION', inspectionReport: nextReport } : item),
     };
-    addDemoOwnerNotification(
-      { ...ownerDemoContext, organizationId: request.organizationId || ownerDemoContext.organizationId },
-      { title: 'Revised Subscription Recommendation', body: ownerCreated ? `Your branch request for ${request.branch} has been reviewed. We have recommended the ${plan.name}. Please review and confirm your decision.` : `We have prepared a branch registration proposal for ${request.branch} and recommended the ${plan.name}. Please review the details and confirm your decision.`, metadata: { type: 'PLAN_RECOMMENDATION', requestId, recommendationId: `recommendation-${requestId}-${version}`, recommendationVersion: version, hospital: request.hospital, branch: request.branch, requestSource: request.source || 'HOSPITAL_OWNER', recommendedPlan: plan.name, planPrice: plan.price, billingCycle: plan.billingCycle, visitLimit: plan.visitLimit, recommendedBy: 'SUPER_ADMIN', organizationId: request.organizationId || request.hospitalId } }
-    );
     return next;
   });
 }

@@ -10,26 +10,16 @@ import {
   validateDraft,
   branchRequestSchema,
 } from '../schemas/branchRequestSchema';
-import {
-  saveBranchDraft,
-  demoOwnerContext,
-  resetBranchDraft,
-  readBranchRequests,
-  submitBranchRequest,
-} from '../services/branchRequestService';
+import { unwrapOwnerResponse } from '../services/ownerPortalClient';
 
-export function useBranchRequest(context = demoOwnerContext) {
-  const [initial] = useState(() => {
-    try {
-      return { data: readBranchRequests(context) };
-    } catch (error) {
-      return { error: error.message };
-    }
-  });
-  const [record, setRecord] = useState(initial.data?.draft);
-  const [step, setStep] = useState(initial.data?.draft.step || 0);
-  const [completed, setCompleted] = useState(initial.data?.draft.step || 0);
-  const [error, setError] = useState(initial.error || '');
+const number = (value) => value === '' ? 0 : Number(value);
+const facilities = (values) => Object.entries(values).filter(([key, value]) => value && ['opd', 'ipd', 'emergency', 'laboratory', 'radiology', 'operationTheatre'].includes(key)).map(([key]) => key.toUpperCase());
+
+export function useBranchRequest({ api, context }) {
+  const [record, setRecord] = useState(() => ({ id: null, status: 'DRAFT', step: 0, values: { ...defaultValues }, updatedAt: null }));
+  const [step, setStep] = useState(0);
+  const [completed, setCompleted] = useState(0);
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const form = useForm({
@@ -38,7 +28,7 @@ export function useBranchRequest(context = demoOwnerContext) {
     mode: 'onBlur',
     shouldUnregister: false,
   });
-  const dirty = record?.status === 'Draft' && (form.formState.isDirty || step !== record.step);
+  const dirty = record?.status === 'DRAFT' && (form.formState.isDirty || step !== record.step);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       !!dirty && currentLocation.pathname !== nextLocation.pathname
@@ -65,17 +55,11 @@ export function useBranchRequest(context = demoOwnerContext) {
       toast.error('Correct the highlighted fields before saving.');
       return false;
     }
-    try {
-      const data = saveBranchDraft(context, { ...record, step, values: form.getValues() });
-      setRecord(data.draft);
-      form.reset(data.draft.values);
-      setError('');
-      toast.success('Branch request draft saved successfully');
-      return true;
-    } catch (failure) {
-      setError(failure.message);
-      return false;
-    }
+    const next = { ...record, step, values: form.getValues(), updatedAt: new Date().toISOString() };
+    setRecord(next);
+    setError('');
+    toast.success('Draft saved for this session. Submit to create the server record.');
+    return true;
   };
   const next = async () => {
     if (await form.trigger(stepFields[step], { shouldFocus: true })) {
@@ -97,16 +81,36 @@ export function useBranchRequest(context = demoOwnerContext) {
     return false;
   };
   const submit = async () => {
-    if (saving.current || record?.status === 'Submitted') return false;
+    if (saving.current || record?.status !== 'DRAFT') return false;
     saving.current = true;
     setBusy(true);
     try {
-      const data = submitBranchRequest(context, { ...record, values: form.getValues() });
-      setRecord(data.draft);
-      form.reset(data.draft.values);
+      const values = branchRequestSchema.parse(form.getValues());
+      const response = await api.post('/api/v1/owner/onboarding', {
+        organizationId: context.organizationId,
+        branchName: values.branchName,
+        branchType: values.branchType,
+        phone: values.contactNumber,
+        email: values.branchEmail || null,
+        addressLine1: values.fullAddress,
+        city: values.city,
+        state: values.state,
+        postalCode: values.pinCode,
+        setupType: values.branchCategory,
+        expectedDoctors: number(values.expectedDoctors),
+        expectedStaff: number(values.expectedStaff),
+        bedCapacity: 0,
+        monthlyVisitsEstimate: number(values.expectedMonthlyVisits),
+        systemUsersEstimate: number(values.expectedStaff),
+        admitsPatients: values.ipd,
+        facilities: facilities(values),
+        planId: values.preferredPlan,
+      });
+      const created = unwrapOwnerResponse(response);
+      setRecord({ id: created.id, status: created.status, step: 2, values, updatedAt: created.updatedAt || new Date().toISOString() });
       setStep(2);
       setError('');
-      toast.success('Demo branch request submitted locally.');
+      toast.success('Branch request submitted for Super Admin review.');
       return true;
     } catch (failure) {
       setError(failure.message);
@@ -117,16 +121,12 @@ export function useBranchRequest(context = demoOwnerContext) {
     }
   };
   const reset = () => {
-    try {
-      const data = resetBranchDraft(context);
-      setRecord(data.draft);
-      form.reset(data.draft.values);
-      setStep(0);
-      setCompleted(0);
-      setError('');
-    } catch (failure) {
-      setError(failure.message);
-    }
+    const draft = { id: null, status: 'DRAFT', step: 0, values: { ...defaultValues }, updatedAt: null };
+    setRecord(draft);
+    form.reset(draft.values);
+    setStep(0);
+    setCompleted(0);
+    setError('');
   };
   return {
     form,

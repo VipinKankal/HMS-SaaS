@@ -29,7 +29,7 @@ export function BranchAdminInvitationForm({ branch, mutation, onCancel, onSucces
         type: 'invite',
         values: { ...values, branchId: branch.branchId },
       });
-      toast.success('Demo invitation simulated. No email was sent.');
+      toast.success('Invitation sent. The administrator will receive a secure setup link by email.');
       onSuccess();
     } catch (error) {
       const message = ownerErrorMessage(error);
@@ -50,7 +50,7 @@ export function BranchAdminInvitationForm({ branch, mutation, onCancel, onSucces
     >
       <Typography variant="subtitle1">Branch-wise Hospital Admin Invitation</Typography>
       <Typography variant="body2" color="text.secondary">
-        Demo only - no real email or backend account will be created.
+        Branch-wise Hospital Admin Invitation
       </Typography>
       <TextField
         label="Assigned Branch (Read-only)"
@@ -99,7 +99,7 @@ export function BranchAdminInvitationForm({ branch, mutation, onCancel, onSucces
           startIcon={<Send size={16} />}
           disabled={mutation.isPending}
         >
-          {mutation.isPending ? 'Simulating...' : 'Send Invitation'}
+          {mutation.isPending ? 'Sending…' : 'Send Invitation'}
         </Button>
       </Stack>
     </Box>

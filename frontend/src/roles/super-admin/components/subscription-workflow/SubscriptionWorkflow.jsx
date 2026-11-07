@@ -37,19 +37,6 @@ import CloseIcon from '@mui/icons-material/Close';
 import { DashboardContent } from 'src/layouts/dashboard';
 import { apiFetch } from 'src/services/apiClient';
 import { SubscriptionTabs } from 'src/roles/super-admin/components/SubscriptionTabs';
-import {
-  modules,
-  resetSubscriptionDemo,
-  useSubscriptionDemoState,
-} from 'src/roles/super-admin/demo/subscriptions/subscriptionDemoStore';
-import {
-  renew,
-  upgrade,
-  assignAddOn,
-  createAddOn,
-  activateCatalog,
-  scheduleDowngrade,
-} from 'src/roles/super-admin/demo/subscriptions/subscriptionDemoService';
 
 import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 
@@ -73,15 +60,12 @@ const calculatePlanPricing = ({ monthly, setupFee, discountPercent, taxPercent }
   const gst = taxRate ? money(basePrice * taxRate / (100 + taxRate)) : 0;
   return { basePrice, discount, gst, setup, finalPayable: money(basePrice - discount + setup), taxRate };
 };
-function Shell({ tab, title, children, showReset = true }) {
+function Shell({ tab, title, children }) {
   return (
     <DashboardContent>
       <SubscriptionTabs value={tab} />
       <Box className="subscription-workflow-heading">
         <Typography variant="h4">{title}</Typography>
-        {showReset && <Button variant="outlined" color="inherit" onClick={resetSubscriptionDemo}>
-          Reset demo data
-        </Button>}
       </Box>
       {children}
     </DashboardContent>
@@ -177,7 +161,6 @@ function DetailsCard({ item, addOn }) {
 }
 
 function CatalogPage({ addOn = false }) {
-  const state = useSubscriptionDemoState();
   const navigate = useNavigate();
   const [backendPlans, setBackendPlans] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -208,7 +191,6 @@ function CatalogPage({ addOn = false }) {
     <Shell
       tab={addOn ? '/super-admin/plans/add-ons' : '/super-admin/plans/standard'}
       title={addOn ? 'Add-on Plans' : 'Standard Plans'}
-      showReset={false}
     >
       {loadError && <Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography>}
       <Kpis
@@ -1053,6 +1035,65 @@ function SubscriptionDetails() {
 
 function ActionPage({ type }) {
   const { subscriptionId } = useParams();
+  const navigate = useNavigate();
+  const [item, setItem] = useState(null);
+  const [plans, setPlans] = useState([]);
+  const [addOns, setAddOns] = useState([]);
+  const [selection, setSelection] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const requests = [apiFetch(`/api/v1/subscriptions/${subscriptionId}`), apiFetch('/api/v1/plans?status=ACTIVE&size=100')];
+    if (type === 'addon') requests.push(apiFetch('/api/v1/add-ons?status=ACTIVE&size=100'));
+    Promise.all(requests).then(async (responses) => {
+      const bodies = await Promise.all(responses.map((response) => response.json()));
+      const failed = responses.findIndex((response) => !response.ok);
+      if (failed >= 0) throw new Error(bodies[failed].message || 'Unable to load subscription action.');
+      setItem(bodies[0].data);
+      setPlans(bodies[1].data?.content || []);
+      setAddOns(bodies[2]?.data?.content || []);
+    }).catch((loadError) => setError(loadError.message));
+  }, [subscriptionId, type]);
+
+  if (!item) return <Shell tab="/super-admin/plans/customer-subscriptions" title={error || 'Loading subscription...'} />;
+  const currentPlan = plans.find((plan) => plan.id === item.planId);
+  const choices = type === 'addon'
+    ? addOns.filter((addOn) => !addOn.eligiblePlanCodes?.length || addOn.eligiblePlanCodes.includes(currentPlan?.code))
+    : plans.filter((plan) => type === 'activate' ? plan.id === item.planId : type === 'upgrade' ? Number(plan.price) > Number(currentPlan?.price || 0) : Number(plan.price) < Number(currentPlan?.price || Infinity));
+  const selectedId = selection || choices[0]?.id || '';
+  const action = async () => {
+    if (!confirmed || !selectedId) return;
+    setSaving(true);
+    setError('');
+    const url = type === 'activate' ? `/api/v1/subscriptions/${item.id}/activate` : type === 'addon' ? `/api/v1/subscriptions/${item.id}/add-ons` : `/api/v1/subscriptions/${item.id}/plan`;
+    const response = await apiFetch(url, { method: 'POST', headers: type === 'activate' ? undefined : { 'Content-Type': 'application/json' }, body: type === 'activate' ? undefined : JSON.stringify(type === 'addon' ? { addOnId: selectedId } : { planId: selectedId }) });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      setError(body.message || 'Unable to save subscription action.');
+      setSaving(false);
+      return;
+    }
+    navigate(type === 'activate' ? '/super-admin/plans/expired' : `/super-admin/plans/customers/${item.id}`);
+  };
+  const heading = type === 'activate' ? 'Reactivate Expired Subscription' : type === 'addon' ? 'Manage Add-ons' : `${type === 'upgrade' ? 'Upgrade' : 'Change'} Plan`;
+  return <Shell tab={type === 'activate' ? '/super-admin/plans/expired' : '/super-admin/plans/customer-subscriptions'} title={heading}>
+    <Card className="subscription-form">
+      {error && <Typography color="error">{error}</Typography>}
+      <TextField label="Organization" value={item.organizationId} slotProps={{ input: { readOnly: true } }} />
+      <TextField label="Current Plan" value={currentPlan?.name || item.planId} slotProps={{ input: { readOnly: true } }} />
+      {type === 'activate' ? <Typography color="text.secondary">Reactivation restores the current plan and starts a new billing period.</Typography> : <TextField select label={type === 'addon' ? 'Compatible Add-on' : 'New Plan'} value={selectedId} onChange={(event) => setSelection(event.target.value)} helperText={!choices.length ? 'No compatible active options are available.' : undefined}>{choices.map((choice) => <MenuItem key={choice.id} value={choice.id}>{choice.name} — {choice.currencyCode || 'INR'} {choice.price}</MenuItem>)}</TextField>}
+      {type === 'downgrade' && <Typography color="warning.main">Plan changes are effective immediately.</Typography>}
+      <FormControlLabel control={<Checkbox checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />} label="I confirm this subscription change." />
+      <Box className="form-actions"><Button onClick={() => navigate(-1)}>Cancel</Button><Button variant="contained" disabled={!confirmed || !selectedId || saving} onClick={action}>{type === 'activate' ? 'Confirm Reactivation' : type === 'addon' ? 'Assign Add-on' : 'Confirm Change'}</Button></Box>
+    </Card>
+  </Shell>;
+}
+
+/* Retained temporarily for source-history comparison; not included in the application bundle.
+function LegacyActionPage({ type }) {
+  const { subscriptionId } = useParams();
   const state = useSubscriptionDemoState();
   const navigate = useNavigate();
   const item = state.subscriptions.find((entry) => entry.id === subscriptionId);
@@ -1197,7 +1238,25 @@ function ActionPage({ type }) {
   );
 }
 
+*/
 function ComparisonPage() {
+  const [plans, setPlans] = useState([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    apiFetch('/api/v1/plans?status=ACTIVE&size=100').then(async (response) => {
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || 'Unable to load plans.');
+      setPlans(body.data?.content || []);
+    }).catch((loadError) => setError(loadError.message));
+  }, []);
+  return <Shell tab="/super-admin/plans/customer-subscriptions" title="Plan Comparison">
+    {error && <Typography color="error">{error}</Typography>}
+    <Grid container spacing={3}>{plans.slice(0, 2).map((plan) => <Grid key={plan.id} size={{ xs: 12, md: 6 }}><Card className="subscription-form"><Typography variant="h5">{plan.name}</Typography><Typography>{plan.currencyCode} {plan.price} / {plan.billingCycle.toLowerCase()}</Typography><Typography>{plan.monthlyVisitLimit || 'Unlimited'} visits / month</Typography><Typography>{plan.userLimit || 'Unlimited'} maximum users</Typography><Typography>{plan.modules?.join(', ') || 'No modules configured'}</Typography></Card></Grid>)}</Grid>
+  </Shell>;
+}
+
+/* Retained temporarily for source-history comparison; not included in the application bundle.
+function LegacyComparisonPage() {
   const state = useSubscriptionDemoState();
   const current = state.plans.find((item) => item.name === 'Starter');
   const proposed = state.plans.find((item) => item.name === 'Professional');
@@ -1219,4 +1278,5 @@ function ComparisonPage() {
     </Shell>
   );
 }
+*/
 export { FormPage, ActionPage, CatalogPage, CustomerPage, ComparisonPage, SubscriptionDetails };

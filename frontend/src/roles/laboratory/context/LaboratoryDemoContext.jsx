@@ -1,39 +1,200 @@
-import { useMemo, useEffect, useContext, useState, useReducer, createContext, useSyncExternalStore } from 'react';
 /* eslint-disable perfectionist/sort-imports */
-
-import { laboratoryDemoSeed } from '../demo/laboratoryDemoData';
+import { useState, useEffect, useContext, createContext } from 'react';
 import { isDemoDataReset, listenForDemoDataReset } from '../../../services/demoDataReset';
-import { createClinicalProviderBridge, initializeClinicalDemoIntegration } from '../../../services/clinicalDemoIntegration.js';
-import { getClinicalDemoCapabilities, getClinicalDemoSession } from '../../../services/clinicalDemoSession.js';
-import { getCanonicalLaboratoryViews } from '../../../services/canonicalClinicalView.js';
-/* eslint-enable perfectionist/sort-imports */
+import { laboratoryApi } from '../services/laboratoryApiService';
 
 const STORAGE_KEY = 'hms-laboratory-demo-v1';
-const cloneSeed = () => JSON.parse(JSON.stringify(laboratoryDemoSeed));
-const emptyDemoState = (value) => Array.isArray(value) ? [] : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, emptyDemoState(entry)])) : value;
-const initialState = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || (isDemoDataReset() ? emptyDemoState(cloneSeed()) : cloneSeed()); } catch { return isDemoDataReset() ? emptyDemoState(cloneSeed()) : cloneSeed(); } })();
+const emptyDemoState = (value) =>
+  Array.isArray(value)
+    ? []
+    : value && typeof value === 'object'
+      ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, emptyDemoState(entry)]))
+      : value;
 
-function reducer(state, action) {
-  const now = new Date().toLocaleString('en-IN', { hour12: false });
-  const sample = state.samples.find((item) => item.id === action.sampleId);
-  if (action.type === 'reset') return emptyDemoState(cloneSeed());
-  if (action.type === 'collect' && sample && sample.status === 'Pending Collection') return { ...state, samples: state.samples.map((item) => item.id === sample.id ? { ...item, status: 'Collected', collectedAt: now, collector: 'Laboratory Staff', events: [...item.events, { label: 'Sample collected', time: now }] } : item) };
-  if (action.type === 'receive' && sample && ['Collected', 'Recollection Required'].includes(sample.status)) return { ...state, samples: state.samples.map((item) => item.id === sample.id ? { ...item, status: 'Received', events: [...item.events, { label: 'Sample received', time: now }] } : item) };
-  if (action.type === 'process' && sample && sample.status === 'Received') return { ...state, samples: state.samples.map((item) => item.id === sample.id ? { ...item, status: 'Processing', events: [...item.events, { label: 'Processing started', time: now }] } : item) };
-  if (action.type === 'reject' && sample) return { ...state, samples: state.samples.map((item) => item.id === sample.id ? { ...item, status: 'Rejected', rejectionReason: action.reason, events: [...item.events, { label: 'Sample rejected', time: now, note: action.reason }] } : item), notifications: [{ id: `NTF-${Date.now()}`, type: 'Sample Rejected', title: 'Sample rejected', message: `${sample.id} requires recollection.`, read: false, createdAt: now, orderId: sample.orderId }, ...state.notifications] };
-  if (action.type === 'recollect' && sample) { const replacement = { ...sample, id: `SMP-${String(Date.now()).slice(-5)}`, status: 'Recollection Required', collectedAt: null, collector: null, originalSampleId: sample.id, events: [...sample.events, { label: 'Recollection requested', time: now }] }; return { ...state, samples: [...state.samples, replacement] }; }
-  if (action.type === 'draft') return { ...state, drafts: [...state.drafts.filter((item) => item.orderId !== action.payload.orderId), { ...action.payload, savedAt: now }] };
-  if (action.type === 'submit') { const submission = { ...action.payload, id: `SUB-${Date.now()}`, status: 'Submitted for Verification', submittedAt: now }; return { ...state, drafts: state.drafts.filter((item) => item.orderId !== action.payload.orderId), submissions: [...state.submissions, submission], notifications: [{ id: `NTF-${Date.now()}`, type: 'Result Submitted', title: 'Result submitted', message: `${action.payload.templateName} is awaiting verification.`, read: false, createdAt: now, orderId: action.payload.orderId }, ...state.notifications] }; }
-  if (action.type === 'returnForCorrection') { const submission = state.submissions.find((item) => item.id === action.submissionId); if (!submission || submission.status !== 'Submitted for Verification' || action.permission !== 'LAB_VERIFY' || !action.reason?.trim()) return state; return { ...state, submissions: state.submissions.map((item) => item.id === submission.id ? { ...item, status: 'Returned for Correction', correctionReason: action.reason.trim(), returnedBy: action.verifier || 'Authorized Demo Verifier', returnedAt: now } : item) }; }
-  if (action.type === 'verify') { const submission = state.submissions.find((item) => item.id === action.submissionId); if (!submission || submission.status !== 'Submitted for Verification' || action.permission !== 'LAB_VERIFY') return state; const verified = { ...submission, status: 'Verified', verifier: action.verifier || 'Authorized Demo Verifier', verifiedAt: now }; return { ...state, submissions: state.submissions.map((item) => item.id === submission.id ? verified : item), notifications: [{ id: `NTF-${Date.now()}`, type: 'Result Verified', title: 'Result verified', message: `${submission.templateName} is verified and awaiting authorized release.`, read: false, createdAt: now, orderId: submission.orderId }, ...state.notifications] }; }
-  if (action.type === 'release') { const submission = state.submissions.find((item) => item.id === action.submissionId); if (!submission || submission.status !== 'Verified' || action.permission !== 'LAB_RELEASE') return state; const report = { ...submission, reportId: `RPT-${Date.now()}`, status: 'Released', version: 1, releasedAt: now, releasedBy: action.releaser || 'Authorized Demo Releaser' }; return { ...state, submissions: state.submissions.map((item) => item.id === submission.id ? report : item), reports: [...state.reports, report], notifications: [{ id: `NTF-${Date.now()}`, type: 'Report Released', title: 'Laboratory Report Ready', message: `${submission.templateName} report for ${submission.patientName} is now available.`, read: false, createdAt: now, orderId: submission.orderId, reportId: report.reportId }] } };
-  if (action.type === 'read') return { ...state, notifications: state.notifications.map((item) => item.id === action.id ? { ...item, read: true } : item) };
-  if (action.type === 'readAll') return { ...state, notifications: state.notifications.map((item) => ({ ...item, read: true })) };
-  return state;
-}
+const initialState = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || (isDemoDataReset() ? emptyDemoState({}) : emptyDemoState({}));
+  } catch {
+    return emptyDemoState({});
+  }
+})();
 
 const LaboratoryDemoContext = createContext(null);
-const unavailableSnapshot = Object.freeze({ status: 'LEGACY_FALLBACK', records: {} });
-const unavailableClinical = { status: 'LEGACY_FALLBACK', read: () => unavailableSnapshot, subscribe: () => () => {} };
-export function LaboratoryDemoProvider({ children }) { const [state, dispatch] = useReducer(reducer, initialState); const [sessionRevision, setSessionRevision] = useState(0); const session = getClinicalDemoSession(); const capabilities = getClinicalDemoCapabilities(); const canLaboratory = session?.role === 'LABORATORY_STAFF'; useEffect(() => { const onSessionChange = () => setSessionRevision((value) => value + 1); globalThis.addEventListener?.('hms-clinical-demo-session-change', onSessionChange); globalThis.addEventListener?.('storage', onSessionChange); return () => { globalThis.removeEventListener?.('hms-clinical-demo-session-change', onSessionChange); globalThis.removeEventListener?.('storage', onSessionChange); }; }, []); const clinical = useMemo(() => session?.role === 'LABORATORY_STAFF' ? createClinicalProviderBridge({ role: session.role, actorId: session.actorId, organizationId: session.organizationId, branchId: session.branchId }) : unavailableClinical, [session, sessionRevision]); const clinicalSnapshot = useSyncExternalStore(clinical.subscribe, clinical.read, clinical.read); const canonicalViews = useMemo(() => canLaboratory ? getCanonicalLaboratoryViews(clinicalSnapshot.records, { organizationId: session.organizationId, branchId: session.branchId }) : [], [canLaboratory, clinicalSnapshot, session]); const canonical = () => { const current = getClinicalDemoSession(); if (!current || current.role !== 'LABORATORY_STAFF') throw new Error('A valid Laboratory demo session is required'); return initializeClinicalDemoIntegration({ role: current.role, actorId: current.actorId, organizationId: current.organizationId, branchId: current.branchId, permissions: current.permissions }); }; const collectCanonicalSample = (sampleId) => { const result = canonical().adapter.collectSample(sampleId); dispatch({ type: 'collect', sampleId }); return result; }; const submitCanonicalResult = (payload) => { const result = canonical().adapter.submitResult(payload); dispatch({ type: 'submit', payload }); return result; }; const verifyCanonicalResult = (resultId) => { const result = canonical().adapter.verifyResult(resultId); dispatch({ type: 'verify', submissionId: resultId, permission: 'LAB_VERIFY', verifier: result.verifiedBy }); return result; }; const releaseCanonicalResult = (resultId) => { const result = canonical().adapter.releaseReport(resultId); dispatch({ type: 'release', submissionId: resultId, permission: 'LAB_RELEASE', releaser: result.releasedBy }); return result; }; useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(state)), [state]); useEffect(() => listenForDemoDataReset(() => dispatch({ type: 'reset' })), []); const value = useMemo(() => ({ state, canonicalViews, dispatch, collectCanonicalSample, submitCanonicalResult, verifyCanonicalResult, releaseCanonicalResult, clinicalActor: session, clinicalSessionStatus: session ? 'ACTIVE' : 'INVALID', canProcess: canLaboratory && capabilities.canProcess, canVerify: canLaboratory && capabilities.canVerify, canRelease: canLaboratory && capabilities.canRelease, clinical: { ...clinical, snapshot: clinicalSnapshot } }), [state, canonicalViews, session, capabilities, clinical, clinicalSnapshot, sessionRevision, canLaboratory]); return <LaboratoryDemoContext.Provider value={value}>{children}</LaboratoryDemoContext.Provider>; }
-export function useLaboratoryDemo() { const context = useContext(LaboratoryDemoContext); const dispatch = (action) => { if (action?.type === 'collect') return context.collectCanonicalSample(action.sampleId); if (action?.type === 'submit') return context.submitCanonicalResult(action.payload); return context.dispatch(action); }; return { ...context, dispatch }; }
+
+export function LaboratoryDemoProvider({ children }) {
+  const [state, setState] = useState({
+    samples: [],
+    submissions: [],
+    reports: [],
+    notifications: [],
+    drafts: [],
+    orders: [],
+    ...initialState,
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const loadOrders = async () => {
+    setLoading(true);
+    try {
+      const response = await laboratoryApi.listOrders({ size: 100 });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok && body.data) {
+        setState((prev) => ({ ...prev, orders: body.data.content || [] }));
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadOrders();
+    const unsub = listenForDemoDataReset(() => {
+      setState(emptyDemoState({}));
+    });
+    return () => unsub && unsub();
+  }, []);
+
+  const dispatch = async (action) => {
+    setError(null);
+    try {
+      switch (action.type) {
+        case 'collect': {
+          const response = await laboratoryApi.collectSample(action.sampleId, {});
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || 'Sample collection failed');
+          setState((prev) => ({
+            ...prev,
+            samples: prev.samples.map((s) => (s.id === action.sampleId ? { ...s, status: 'Collected' } : s)),
+            notifications: [
+              { id: `NTF-${Date.now()}`, type: 'Sample Collected', title: 'Sample collected', message: `Sample ${action.sampleId} has been collected.`, read: false, createdAt: new Date().toISOString() },
+              ...prev.notifications,
+            ],
+          }));
+          return { ok: true, result: body.data };
+        }
+        case 'submit': {
+          const response = await laboratoryApi.enterResult(action.payload.orderItemId || action.payload.orderId, {
+            resultValue: action.payload.resultValue || '',
+            status: 'Submitted',
+          });
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || 'Result submission failed');
+          setState((prev) => ({
+            ...prev,
+            submissions: [
+              { ...action.payload, id: `SUB-${Date.now()}`, status: 'Submitted for Verification', submittedAt: new Date().toISOString() },
+              ...prev.submissions,
+            ],
+            notifications: [
+              { id: `NTF-${Date.now()}`, type: 'Result Submitted', title: 'Result submitted', message: `${action.payload.templateName || action.payload.testName} is awaiting verification.`, read: false, createdAt: new Date().toISOString() },
+              ...prev.notifications,
+            ],
+          }));
+          return { ok: true, result: body.data };
+        }
+        case 'returnForCorrection': {
+          const response = await laboratoryApi.verifyResult(action.submissionId);
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || 'Return for correction failed');
+          setState((prev) => ({
+            ...prev,
+            submissions: prev.submissions.map((s) =>
+              s.id === action.submissionId ? { ...s, status: 'Returned for Correction', correctionReason: action.reason, returnedBy: action.verifier, returnedAt: new Date().toISOString() } : s
+            ),
+          }));
+          return { ok: true, result: body.data };
+        }
+        case 'verify': {
+          const response = await laboratoryApi.verifyResult(action.submissionId);
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || 'Verification failed');
+          setState((prev) => ({
+            ...prev,
+            submissions: prev.submissions.map((s) =>
+              s.id === action.submissionId ? { ...s, status: 'Verified', verifier: action.verifier, verifiedAt: new Date().toISOString() } : s
+            ),
+            notifications: [
+              { id: `NTF-${Date.now()}`, type: 'Result Verified', title: 'Result verified', message: `${action.payload?.templateName || 'Result'} is verified and awaiting authorized release.`, read: false, createdAt: new Date().toISOString() },
+              ...prev.notifications,
+            ],
+          }));
+          return { ok: true, result: body.data };
+        }
+        case 'release': {
+          const response = await laboratoryApi.finalizeResult(action.submissionId);
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || 'Release failed');
+          setState((prev) => ({
+            ...prev,
+            submissions: prev.submissions.map((s) =>
+              s.id === action.submissionId ? { ...s, status: 'Released', releasedBy: action.releaser, releasedAt: new Date().toISOString() } : s
+            ),
+            reports: [
+              { ...action.payload, reportId: `RPT-${Date.now()}`, status: 'Released', version: 1, releasedAt: new Date().toISOString(), releasedBy: action.releaser },
+              ...prev.reports,
+            ],
+            notifications: [
+              { id: `NTF-${Date.now()}`, type: 'Report Released', title: 'Laboratory Report Ready', message: `${action.payload?.templateName || 'Result'} report is now available.`, read: false, createdAt: new Date().toISOString() },
+              ...prev.notifications,
+            ],
+          }));
+          return { ok: true, result: body.data };
+        }
+        case 'read': {
+          setState((prev) => ({
+            ...prev,
+            notifications: prev.notifications.map((n) => (n.id === action.id ? { ...n, read: true } : n)),
+          }));
+          return { ok: true };
+        }
+        case 'readAll': {
+          setState((prev) => ({
+            ...prev,
+            notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+          }));
+          return { ok: true };
+        }
+        case 'reset': {
+          setState(emptyDemoState({}));
+          return { ok: true };
+        }
+        default:
+          throw new Error('Unknown laboratory action');
+      }
+    } catch (err) {
+      setError(err.message);
+      return { ok: false, error: err.message };
+    }
+  };
+
+  const reset = () => {
+    setState(emptyDemoState({}));
+  };
+
+  const value = {
+    ...state,
+    dispatch,
+    loading,
+    error,
+    reset,
+    collectCanonicalSample: async (sampleId) => {
+      const result = await dispatch({ type: 'collect', sampleId });
+      return result;
+    },
+    submitCanonicalResult: async (payload) => {
+      const result = await dispatch({ type: 'submit', payload });
+      return result;
+    },
+  };
+
+  return <LaboratoryDemoContext.Provider value={value}>{children}</LaboratoryDemoContext.Provider>;
+}
+
+export function useLaboratoryDemo() {
+  const context = useContext(LaboratoryDemoContext);
+  if (!context) throw new Error('useLaboratoryDemo must be used inside LaboratoryDemoProvider');
+  return context;
+}

@@ -30,8 +30,6 @@ import {
   DialogContent,
 } from '@mui/material';
 
-import { demoUuid } from 'src/utils/demo-uuid';
-
 import { DashboardContent } from 'src/layouts/dashboard';
 
 import { OwnerTable } from '../OwnerTable';
@@ -40,7 +38,7 @@ import { useOwnerRuntime } from '../OwnerRuntimeContext';
 import { PricingDetailsDrawer } from './PricingDetailsDrawer';
 import { useOwnerWorkspace } from '../../hooks/useOwnerWorkspace';
 import { PricingHistoryDrawer } from '../history/PricingHistoryDrawer';
-import { ownerDemoContext, ownerErrorMessage } from '../../services/ownerPortalClient';
+import { ownerErrorMessage } from '../../services/ownerPortalClient';
 import { today, currency, pricingSchema, pricingModules } from '../../schemas/ownerPricingSchema';
 import {
   previewDoctorFee,
@@ -52,9 +50,10 @@ import {
   versionStatus,
   currentVersion,
   pricingDefaults,
-  previewDemoPrice,
-  publishDemoPrice,
-  cancelDemoVersion,
+  previewPrice,
+  publishPrice,
+  cancelVersion,
+  fetchWorkspaceFromApi,
 } from '../../services/ownerWorkspaceService';
 
 export function PricingWorkspace({ module }) {
@@ -62,7 +61,17 @@ export function PricingWorkspace({ module }) {
   const isDoctor = module === 'doctor';
   const { api, identity } = useOwnerRuntime();
   const client = useQueryClient();
-  const demoQuery = useOwnerWorkspace(ownerDemoContext, !isDoctor);
+  const demoQuery = useQuery({
+    queryKey: ['owner-pricing-workspace', identity?.organizationId, identity?.role, module],
+    queryFn: async () => {
+      if (!identity) throw new Error('Hospital Owner identity required');
+      if (!api) throw new Error('API client required for pricing data');
+      return fetchWorkspaceFromApi(api, identity);
+    },
+    enabled: !isDoctor && Boolean(identity?.organizationId) && Boolean(api),
+    retry: false,
+    staleTime: 0,
+  });
   const doctorQuery = useQuery({
     queryKey: ['owner-doctor-pricing', identity?.organizationId, identity?.role],
     queryFn: () => loadDoctorPricing(api, identity),
@@ -115,11 +124,9 @@ export function PricingWorkspace({ module }) {
     try {
       if (isDoctor) {
         setPreview(await previewDoctorFee(api, identity, editing, values));
-      } else
-        setPreview({
-          ...previewDemoPrice(ownerDemoContext, module, editing.id, values),
-          operationId: `demo-price-${demoUuid()}`,
-        });
+      } else {
+        setPreview(await previewPrice(api, identity, module, editing.id, values));
+      }
       setError('');
     } catch (failure) {
       setError(ownerErrorMessage(failure));
@@ -133,7 +140,7 @@ export function PricingWorkspace({ module }) {
     setBusy(true);
     try {
       if (isDoctor) await publishDoctorFee(api, identity, preview);
-      else publishDemoPrice(ownerDemoContext, preview, preview.operationId);
+      else await publishPrice(api, identity, preview);
       setPreview(null);
       setEditing(null);
       await query.refetch();
@@ -143,8 +150,8 @@ export function PricingWorkspace({ module }) {
         });
       toast.success(
         isDoctor
-          ? 'Doctor fee version published by the backend.'
-          : 'Demo price version saved locally. Live pricing is unchanged.'
+          ?         'Doctor fee version published by the backend.'
+          : 'Price version published by the backend.'
       );
     } catch (failure) {
       setError(ownerErrorMessage(failure));
@@ -155,10 +162,10 @@ export function PricingWorkspace({ module }) {
   };
   const cancel = async () => {
     try {
-      cancelDemoVersion(ownerDemoContext, cancelId);
+      await cancelVersion(api, identity, cancelId);
       setCancelId(null);
       await query.refetch();
-      toast.success('Demo scheduled change cancelled. History preserved.');
+      setError('');
     } catch (failure) {
       setError(ownerErrorMessage(failure));
     }
@@ -275,7 +282,7 @@ export function PricingWorkspace({ module }) {
       <Alert severity="info" sx={{ mb: 3 }}>
         {isDoctor
           ? 'Authorized Doctor Directory. Fee setup does not activate accounts or complete staff onboarding.'
-          : 'Demo Mode - Illustrative prices and local versions only. Live publishing requires authenticated Owner access and verified backend field mappings.'}
+          : 'Pricing requires authenticated Owner access and verified backend field mappings.'}
       </Alert>
       {query.isPending ? (
         <Skeleton variant="rounded" height={300} />
@@ -435,7 +442,7 @@ export function PricingWorkspace({ module }) {
               <Alert severity="info">
                 {isDoctor
                   ? 'Backend validated, effective-dated Doctor fees. Follow-up validity is not editable in the current API.'
-                  : 'Demo price version only. Bed charges are stored as independent components, never folded into the daily rate.'}
+                  : 'Price version only. Bed charges are stored as independent components, never folded into the daily rate.'}
               </Alert>
               <Box className="owner-pricing-form-grid">{config.fields.map(fieldControl)}</Box>
               {error && <Alert severity="error">{error}</Alert>}
@@ -463,7 +470,7 @@ export function PricingWorkspace({ module }) {
               <Alert severity="warning">
                 {isDoctor
                   ? 'Backend approved preview. Review before publishing.'
-                  : 'Local demo only. Review this change before saving.'}
+                  : 'Review this change before saving.'}
               </Alert>
               <Typography>
                 {preview.item.name} - {preview.item.branchName}
@@ -494,8 +501,8 @@ export function PricingWorkspace({ module }) {
               : isDoctor
                 ? 'Publish Fee Version'
                 : preview?.values.effectiveFrom > today()
-                  ? 'Schedule Demo Version'
-                  : 'Publish Demo Version'}
+                  ? 'Schedule Version'
+                  : 'Publish Version'}
           </Button>
         </DialogActions>
       </Dialog>

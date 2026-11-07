@@ -95,7 +95,7 @@ public class BranchService {
         BranchMapper.apply(entity, new BranchRequest(request.organizationId(), request.name(),
                 displayCodes.next("branch_code_seq", "BRN-"), request.registrationNumber(), request.phone(), request.email(),
                 request.addressLine1(), request.addressLine2(), request.city(), request.state(), request.country(),
-                request.postalCode(), request.timezone(), request.status()), organization);
+                request.postalCode(), request.timezone(), request.status(), request.mainBranch()), organization);
         Branch saved = repository.save(entity);
 
         // Create default branch settings (Section 7: System creates Branch Settings with default configuration)
@@ -121,7 +121,8 @@ public class BranchService {
         Organization organization = requireOrganization(request.organizationId());
         BranchMapper.apply(entity, new BranchRequest(request.organizationId(), request.name(), entity.getCode(),
                 request.registrationNumber(), request.phone(), request.email(), request.addressLine1(), request.addressLine2(),
-                request.city(), request.state(), request.country(), request.postalCode(), request.timezone(), request.status()), organization);
+                request.city(), request.state(), request.country(), request.postalCode(), request.timezone(), request.status(),
+                entity.isMainBranch()), organization);
         return BranchMapper.toResponse(repository.save(entity));
     }
 

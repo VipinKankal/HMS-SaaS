@@ -35,6 +35,7 @@ import com.hms.modules.organization.service.OrganizationService;
 @ExtendWith(MockitoExtension.class)
 class OrganizationServiceTest {
     @Mock private com.hms.security.TenantAdministrationAccessService access;
+    @Mock private com.hms.common.code.DisplayCodeService displayCodes;
 
     @Mock
     private OrganizationRepository repository;
@@ -65,7 +66,7 @@ class OrganizationServiceTest {
         UUID companyId = UUID.randomUUID();
         UUID id = UUID.randomUUID();
         when(companyRepository.findById(companyId)).thenReturn(Optional.of(company(companyId)));
-        when(repository.existsByCompanyIdAndCode(companyId, "HOSP")).thenReturn(false);
+        when(displayCodes.next("hospital_code_seq", "HSP-")).thenReturn("HSP-000001");
         when(repository.save(any(Organization.class))).thenAnswer(invocation -> {
             Organization entity = invocation.getArgument(0);
             setField(entity, "id", id);
@@ -76,20 +77,22 @@ class OrganizationServiceTest {
 
         assertThat(response.id()).isEqualTo(id);
         assertThat(response.companyId()).isEqualTo(companyId);
-        assertThat(response.code()).isEqualTo("HOSP");
+        assertThat(response.code()).isEqualTo("HSP-000001");
         assertThat(response.name()).isEqualTo("Acme Hospital");
+        verify(access).permission("ORGANIZATION_CREATE");
+        verify(access).requireOrganizationCreation(companyId);
     }
 
     @Test
-    void createThrowsConflictForDuplicateCompanyCode() throws Exception {
+    void repeatedClientCodeGetsDistinctServerGeneratedCodes() throws Exception {
         UUID companyId = UUID.randomUUID();
         when(companyRepository.findById(companyId)).thenReturn(Optional.of(company(companyId)));
-        when(repository.existsByCompanyIdAndCode(companyId, "HOSP")).thenReturn(true);
+        when(displayCodes.next("hospital_code_seq", "HSP-")).thenReturn("HSP-000001", "HSP-000002");
+        when(repository.save(any(Organization.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThatThrownBy(() -> service.create(request(companyId)))
-                .isInstanceOf(ConflictException.class)
-                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
-                        .isEqualTo("ORGANIZATION_CODE_ALREADY_EXISTS"));
+        assertThat(service.create(request(companyId)).code()).isEqualTo("HSP-000001");
+        assertThat(service.create(request(companyId)).code()).isEqualTo("HSP-000002");
+        verify(displayCodes, org.mockito.Mockito.times(2)).next("hospital_code_seq", "HSP-");
     }
 
     @Test

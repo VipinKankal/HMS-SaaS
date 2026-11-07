@@ -758,7 +758,7 @@ export default function Consultations() {
     setErrors(next);
     return !Object.keys(next).length;
   };
-  const finalize = () => {
+  const finalize = async () => {
     if (!validate()) {
       setStep(4);
       return;
@@ -770,14 +770,14 @@ export default function Consultations() {
       doctor: { name: 'Dr. Meera Kapoor', department: 'Orthopedics' },
       draft: JSON.parse(JSON.stringify(draft)),
     };
-    saveConsultation(next);
+    await saveConsultation(next);
     setSnapshot(next);
   };
-  const saveDraft = () =>
-    saveConsultation({
+  const saveDraft = async () =>
+    await saveConsultation({
       patientId: patient.id,
       draft: JSON.parse(JSON.stringify(draft)),
-      status: 'Draft Â· Local Only',
+      status: 'Draft · Local Only',
     });
   const stepBody =
     step === 0 ? (

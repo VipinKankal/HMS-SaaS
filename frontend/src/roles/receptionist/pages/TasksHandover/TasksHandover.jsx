@@ -2,7 +2,6 @@ import './TasksHandover.css';
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
 import { Alert, Button, TextField } from '@mui/material';
 
 import { useDemo } from '../../context/DemoContext';
@@ -72,7 +71,7 @@ export default function TasksHandover() {
                 <div className="rx-actions">
                   <Button
                     disabled={f.reminder !== 'Not sent'}
-                    onClick={() => act('reminder', { id: f.id })}
+                    onClick={async () => { await act('reminder', { id: f.id }); }}
                   >
                     Record reminder
                   </Button>
@@ -95,12 +94,12 @@ export default function TasksHandover() {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
               />
-              <Button
-                variant="contained"
-                onClick={() => {
-                  if (act('task', { text }).ok) setText('');
-                }}
-              >
+                <Button
+                  variant="contained"
+                  onClick={async () => {
+                    if (await act('task', { text })) setText('');
+                  }}
+                >
                 Add task
               </Button>
             </div>
@@ -111,7 +110,7 @@ export default function TasksHandover() {
                   <small className="rx-subline">{t.id}</small>
                 </span>
                 {t.status === 'Pending' ? (
-                  <Button onClick={() => act('task', { id: t.id })}>Complete</Button>
+                  <Button onClick={async () => { await act('task', { id: t.id }); }}>Complete</Button>
                 ) : (
                   <Status value="Completed" />
                 )}
@@ -166,8 +165,8 @@ export default function TasksHandover() {
           <Button
             sx={{ mt: 2 }}
             variant="contained"
-            onClick={() => {
-              if (act('shift', { text: handover, author: s.profile.name }).ok) setHandover('');
+            onClick={async () => {
+              if (await act('shift', { text: handover, author: s.profile.name })) setHandover('');
             }}
           >
             Save shift handover

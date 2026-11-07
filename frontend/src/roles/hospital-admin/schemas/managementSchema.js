@@ -134,9 +134,9 @@ export function managementSchema(mode) {
                     'Choose a PDF, PNG or JPEG, up to 5 MB.'
                   )
               : f.type === 'email'
-                ? z.email().max(255)
-                : ['staff', 'shift', 'department'].includes(f.type)
-                  ? z.uuid()
+                ? z.string().email().max(255)
+                : f.type === 'staff'
+                  ? z.string().uuid()
                   : f.type === 'date'
                     ? z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
                     : f.type === 'password'

@@ -55,7 +55,9 @@ class SubscriptionServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SubscriptionService(repository, planRepository, organizationRepository,
+        service = new SubscriptionService(repository, planRepository,
+                mock(com.hms.roles.superadmin.addons.repository.AddOnRepository.class),
+                mock(com.hms.roles.superadmin.addons.repository.AddOnAssignmentRepository.class), organizationRepository,
                 new SubscriptionStateTransitionPolicy(), access, audit, displayCodes);
     }
 
@@ -188,11 +190,32 @@ class SubscriptionServiceTest {
         UUID id = UUID.randomUUID();
         Subscription subscription = new Subscription();
         subscription.setId(id);
-        subscription.setStatus("EXPIRED");
+        subscription.setStatus("CANCELLED");
         when(repository.findForUpdate(id)).thenReturn(Optional.of(subscription));
 
         assertThatThrownBy(() -> service.transitionStatus(id, "ACTIVE"))
                 .isInstanceOf(InvalidStateTransitionException.class);
+    }
+
+    @Test
+    void expiredReactivationStartsANewBillingPeriod() {
+        UUID id = UUID.randomUUID();
+        UUID planId = UUID.randomUUID();
+        Subscription subscription = new Subscription();
+        subscription.setId(id);
+        subscription.setPlanId(planId);
+        subscription.setStatus("EXPIRED");
+        Plan plan = mock(Plan.class);
+        when(plan.getBillingCycle()).thenReturn("MONTHLY");
+        when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(subscription));
+        when(repository.save(subscription)).thenReturn(subscription);
+
+        SubscriptionResponse response = service.transitionStatus(id, "ACTIVE");
+
+        assertThat(response.status()).isEqualTo("ACTIVE");
+        assertThat(response.currentPeriodStart()).isNotNull();
+        assertThat(response.currentPeriodEnd()).isAfter(response.currentPeriodStart());
     }
 
     @Test

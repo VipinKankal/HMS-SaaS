@@ -60,6 +60,9 @@ public class Branch extends ApplicationAssignedUuidAuditEntity {
     @Column(nullable = false, length = 30)
     private String status;
 
+    @Column(name = "is_main_branch", nullable = false)
+    private boolean mainBranch;
+
     public Organization getOrganization() { return organization; }
     public void setOrganization(Organization organization) { this.organization = organization; }
 
@@ -101,4 +104,7 @@ public class Branch extends ApplicationAssignedUuidAuditEntity {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public boolean isMainBranch() { return mainBranch; }
+    public void setMainBranch(boolean mainBranch) { this.mainBranch = mainBranch; }
 }

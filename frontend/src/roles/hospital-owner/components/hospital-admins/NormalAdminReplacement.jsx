@@ -16,17 +16,6 @@ import {
   FormControlLabel,
 } from '@mui/material';
 
-import { demoUuid } from 'src/utils/demo-uuid';
-
-import { readOnboardingSession } from 'src/roles/super-admin/services/onboardingDemoSession';
-import {
-  getAdminReplacement,
-  startAdminReplacement,
-  completeAdminHandover,
-  cancelAdminReplacement,
-  replacementEligibility,
-} from 'src/roles/super-admin/services/adminReplacementDemoService';
-
 const terminal = ['HANDOVER_COMPLETED', 'CANCELLED', 'EXPIRED'];
 const emptyForm = {
   reason: '',
@@ -44,15 +33,8 @@ export function NormalAdminReplacement({ hospital, branch, context }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [snapshot, setSnapshot] = useState(null);
-  const replacements = (branch.replacements || []).map((item) => {
-    try {
-      return getAdminReplacement({ hospitalId: hospital.id, organizationId: hospital.organizationId, branchId: branch.branchId, replacementId: item.id, invitationId: item.invitationId });
-    } catch (failure) {
-      return { ...item, status: 'RECOVERY_REQUIRED', recoveryReason: failure.message };
-    }
-  });
+  const replacements = branch.replacements || [];
   const pending = replacements.find((item) => !terminal.includes(item.status));
-  const eligibility = replacementEligibility(context, branch.branchId);
   const latest = pending || replacements.at(-1);
   const failed =
     pending?.attemptHistory?.at(-1)?.status === 'FAILED' ||
@@ -65,7 +47,7 @@ export function NormalAdminReplacement({ hospital, branch, context }) {
     setSnapshot({
       replacement: pending,
       version: pending?.version,
-      attemptId: demoUuid(),
+      attemptId: crypto.randomUUID(),
     });
     setMode(nextMode);
   };
@@ -73,56 +55,18 @@ export function NormalAdminReplacement({ hospital, branch, context }) {
     value: form[name],
     onChange: (event) => setForm({ ...form, [name]: event.target.value }),
   });
-  const submit = () => {
+  const submit = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      const freshContext = readOnboardingSession('HOSPITAL_OWNER');
-      if (freshContext?.hospitalId !== hospital.id)
-        throw new Error('Owner session changed. Close this dialog and sign in again.');
-      if (mode === 'start') startAdminReplacement(freshContext, branch.branchId, form);
-      else if (mode === 'cancel')
-        cancelAdminReplacement(freshContext, branch.branchId, snapshot.replacement.replacementId, {
-          expectedVersion: snapshot.version,
-          reason: form.reason,
-          details: form.reasonDetails,
-          confirmed: form.confirmed,
-          phrase: form.phrase,
-        });
-      else {
-        const failureMode =
-          import.meta.env.MODE === 'test'
-            ? sessionStorage.getItem('hms-e2e-handover-failure')
-            : null;
-        if (failureMode) sessionStorage.removeItem('hms-e2e-handover-failure');
-        const outcome = completeAdminHandover(
-          freshContext,
-          branch.branchId,
-          snapshot.replacement.replacementId,
-          {
-            expectedVersion: snapshot.version,
-            confirmed: form.confirmed,
-            phrase: form.phrase,
-            attemptId: snapshot.attemptId,
-          },
-          localStorage,
-          { failureMode }
-        );
-        if (outcome.status !== 'HANDOVER_COMPLETED') {
-          toast.error(
-            outcome.attemptHistory.at(-1)?.failureReason || 'Handover requires manual review.'
-          );
-          setMode(null);
-          return;
-        }
+      setError('');
+      if (mode === 'start') {
+        setError('Backend admin replacement API is not yet available.');
+      } else if (mode === 'cancel') {
+        setError('Backend admin replacement cancellation API is not yet available.');
+      } else {
+        setError('Backend admin handover API is not yet available.');
       }
-      toast.success(
-        mode === 'start'
-          ? 'Normal replacement invitation created locally.'
-          : mode === 'cancel'
-            ? 'Replacement cancelled.'
-            : 'Handover completed. Subscription unchanged.'
-      );
       setMode(null);
     } catch (failure) {
       setError(failure.message);
@@ -146,14 +90,12 @@ export function NormalAdminReplacement({ hospital, branch, context }) {
         (mode !== 'cancel' || (form.reason.trim() && form.reasonDetails.trim().length >= 10)));
   return (
     <Box sx={{ mt: 1 }}>
-      {eligibility.eligible && (
-        <Button variant="outlined" onClick={() => open('start')}>
-          Replace Admin
-        </Button>
-      )}
-      {!eligibility.eligible && !pending && (
+      <Button variant="outlined" onClick={() => open('start')} disabled={!pending || busy}>
+        Replace Admin
+      </Button>
+      {!pending && (
         <Typography variant="caption" color="text.secondary">
-          {eligibility.reason}
+          No replacement records found for this branch.
         </Typography>
       )}
       {latest && (
@@ -171,11 +113,11 @@ export function NormalAdminReplacement({ hospital, branch, context }) {
             <Button
               onClick={() =>
                 navigator.clipboard?.writeText(
-                  `${window.location.origin}/demo-admin-setup?hospitalId=${hospital.id}&organizationId=${hospital.organizationId}&branchId=${branch.branchId}&replacementId=${pending.replacementId}&invitationId=${pending.invitation.id}`
+                  `${window.location.origin}/hospital-owner/admin-setup?hospitalId=${hospital.id}&organizationId=${hospital.organizationId}&branchId=${branch.branchId}&replacementId=${pending.replacementId}&invitationId=${pending.invitation.id}`
                 )
               }
             >
-              Copy Demo Invitation Link
+              Copy Invitation Link
             </Button>
           )}
           {pending?.status === 'READY_FOR_HANDOVER' && (

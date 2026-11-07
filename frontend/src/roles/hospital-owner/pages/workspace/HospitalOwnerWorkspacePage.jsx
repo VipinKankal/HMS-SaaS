@@ -49,12 +49,10 @@ function HospitalOwnerWorkspacePage() {
       <Card className="owner-workspace-card">
         <Typography variant="h6">Live data unavailable</Typography>
         <Typography color="text.secondary">
-          The Hospital Owner backend capability and permission contract have not been connected in
-          this frontend. No records or workflow state are fabricated here.
+          This module is being expanded to connect with owner backend capabilities.
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          The interactive V2.0 demo-mode detail workflow will be expanded here without bypassing
-          owner permissions.
+          No records or workflow state are fabricated here.
         </Typography>
         <Button onClick={() => navigate('/hospital-owner')}>Back to dashboard</Button>
       </Card>

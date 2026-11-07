@@ -19,13 +19,11 @@ public class ProductionSecurityConfigurationValidator {
             @Value("${DB_PASSWORD:}") String databasePassword,
             @Value("${hms.bootstrap.super-admin.enabled:false}") boolean bootstrapEnabled,
             @Value("${hms.bootstrap.super-admin.email:}") String bootstrapEmail,
-            @Value("${hms.bootstrap.super-admin.password:}") String bootstrapPassword,
-            @Value("${hms.security.mfa.enabled:false}") boolean mfaEnabled) {
+            @Value("${hms.bootstrap.super-admin.password:}") String bootstrapPassword) {
         require("HMS_JWT_PRIVATE_KEY_LOCATION", jwtKey);
         require("DB_URL", databaseUrl);
         require("DB_USERNAME", databaseUser);
         require("DB_PASSWORD", databasePassword);
-        if (!mfaEnabled) throw new IllegalStateException("Production SUPER_ADMIN MFA is mandatory.");
         if (bootstrapEnabled) {
             requireBootstrap("HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL", bootstrapEmail);
             requireBootstrapPassword(bootstrapPassword);

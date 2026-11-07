@@ -36,6 +36,7 @@ import com.hms.modules.organization.repository.OrganizationRepository;
 @ExtendWith(MockitoExtension.class)
 class BranchServiceTest {
     @Mock private com.hms.security.TenantAdministrationAccessService access;
+    @Mock private com.hms.common.code.DisplayCodeService displayCodes;
 
     @Mock
     private BranchRepository repository;
@@ -55,7 +56,7 @@ class BranchServiceTest {
     private static BranchRequest request(UUID organizationId) {
         return new BranchRequest(organizationId, "Main Branch", "MAIN", "REG-1", "+911234567890",
                 "branch@acme.test", "1 Main St", null, "Pune", "MH", "India", "411001",
-                "Asia/Kolkata", "ACTIVE");
+                "Asia/Kolkata", "ACTIVE", false);
     }
 
     private static Organization organization(UUID id) throws Exception {
@@ -70,7 +71,7 @@ class BranchServiceTest {
         UUID id = UUID.randomUUID();
         when(organizationRepository.findById(organizationId))
                 .thenReturn(Optional.of(organization(organizationId)));
-        when(repository.existsByOrganizationIdAndCode(organizationId, "MAIN")).thenReturn(false);
+        when(displayCodes.next("branch_code_seq", "BRN-")).thenReturn("BRN-000001");
         when(repository.save(any(Branch.class))).thenAnswer(invocation -> {
             Branch entity = invocation.getArgument(0);
             setField(entity, "id", id);
@@ -81,21 +82,23 @@ class BranchServiceTest {
 
         assertThat(response.id()).isEqualTo(id);
         assertThat(response.organizationId()).isEqualTo(organizationId);
-        assertThat(response.code()).isEqualTo("MAIN");
+        assertThat(response.code()).isEqualTo("BRN-000001");
         assertThat(response.name()).isEqualTo("Main Branch");
+        verify(access).permission("BRANCH_CREATE");
+        verify(access).requireOrganization(organizationId);
     }
 
     @Test
-    void createThrowsConflictForDuplicateOrganizationCode() throws Exception {
+    void repeatedClientCodeGetsDistinctServerGeneratedCodes() throws Exception {
         UUID organizationId = UUID.randomUUID();
         when(organizationRepository.findById(organizationId))
                 .thenReturn(Optional.of(organization(organizationId)));
-        when(repository.existsByOrganizationIdAndCode(organizationId, "MAIN")).thenReturn(true);
+        when(displayCodes.next("branch_code_seq", "BRN-")).thenReturn("BRN-000001", "BRN-000002");
+        when(repository.save(any(Branch.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThatThrownBy(() -> service.create(request(organizationId)))
-                .isInstanceOf(ConflictException.class)
-                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
-                        .isEqualTo("BRANCH_CODE_ALREADY_EXISTS"));
+        assertThat(service.create(request(organizationId)).code()).isEqualTo("BRN-000001");
+        assertThat(service.create(request(organizationId)).code()).isEqualTo("BRN-000002");
+        verify(displayCodes, org.mockito.Mockito.times(2)).next("branch_code_seq", "BRN-");
     }
 
     @Test

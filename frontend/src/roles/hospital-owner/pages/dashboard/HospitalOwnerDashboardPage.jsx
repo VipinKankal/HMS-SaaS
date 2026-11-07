@@ -181,7 +181,7 @@ export function HospitalOwnerDashboardPage() {
         {section(
           'Patient Growth',
           <Stack spacing={1}>
-            <Typography variant="body2" color="text.secondary">Historical patient trends are shown only when available from the connected demo data.</Typography>
+            <Typography variant="body2" color="text.secondary">Historical patient trends are shown only when available from connected backend data.</Typography>
             <Button component={Link} to="/hospital-owner/reports">View Patient Growth</Button>
           </Stack>
         )}

@@ -4,10 +4,9 @@ import { Box, Alert, Drawer, Button, Typography, CircularProgress } from '@mui/m
 
 import { useAdmin } from './AdminContext';
 import { read } from '../services/adminService';
-import { requestError } from '../services/demoResponse';
 
 export function documentBlob(grant) {
-  if (!grant?.contentBase64) throw new Error('This demo document has no local file content.');
+  if (!grant?.contentBase64) throw new Error('This document has no file content.');
   const binary = atob(grant.contentBase64);
   return new Blob([Uint8Array.from(binary, (char) => char.charCodeAt(0))], {
     type: grant.mimeType || 'application/octet-stream',
@@ -32,7 +31,7 @@ export function DemoDocumentDrawer({ document, onClose }) {
         }
       })
       .catch((error) => {
-        if (active) setState({ error: requestError(error) });
+        if (active) setState({ error: error?.response?.data?.message || error?.message || 'Unable to load document.' });
       });
     return () => {
       active = false;
@@ -47,12 +46,12 @@ export function DemoDocumentDrawer({ document, onClose }) {
       slotProps={{ paper: { sx: { width: { xs: '100%', sm: 760 }, p: 3 } } }}
     >
       <Box display="flex" alignItems="center" justifyContent="space-between">
-        <Typography variant="h6">Demo Document Preview</Typography>
+        <Typography variant="h6">Document Preview</Typography>
         <Button onClick={onClose}>Close</Button>
       </Box>
       <Typography sx={{ my: 2 }}>{document?.title}</Typography>
       <Alert severity="info" sx={{ mb: 2 }}>
-        Local demo file only. This is not a verified professional credential.
+        Uploaded document file only. This is not a verified professional credential.
       </Alert>
       {state.loading ? (
         <CircularProgress />
@@ -69,7 +68,7 @@ export function DemoDocumentDrawer({ document, onClose }) {
         ) : (
           <Box
             component="iframe"
-            title="Demo document content"
+            title="Document content"
             src={state.url}
             sx={{ width: '100%', height: '70vh', border: 0 }}
           />

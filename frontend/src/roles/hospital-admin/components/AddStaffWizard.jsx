@@ -7,10 +7,6 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { Box, Card, Step, Alert, Stack, Button, Stepper, StepLabel } from '@mui/material';
 
-import { demoUuid } from 'src/utils/demo-uuid';
-
-import { requestError } from 'src/roles/hospital-admin/services/demoResponse';
-
 import { useAdmin } from './AdminContext';
 import { StaffFields } from './StaffFields';
 import { useAdminQuery } from '../hooks/useAdminQuery';
@@ -30,7 +26,7 @@ export function AddStaffWizard() {
   const client = useQueryClient();
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
-  const requestKey = useRef(demoUuid());
+  const requestKey = useRef(crypto.randomUUID());
   const form = useForm({
     resolver: zodResolver(staffSchema),
     defaultValues: {
@@ -143,31 +139,29 @@ export function AddStaffWizard() {
         new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result));
-          reader.onerror = () => reject(new Error('Unable to read demo file.'));
+          reader.onerror = () => reject(new Error('Unable to read file.'));
           reader.readAsDataURL(file);
         });
-      if (values.photo) payload.demoDetails.photo = await encode(values.photo);
-      if (values.certificate)
-        payload.demoDetails.certificate = {
-          fileName: values.certificate.name,
-          mimeType: values.certificate.type,
-          contentBase64: (await encode(values.certificate)).split(',')[1],
-        };
+      if (values.photo) payload.certificate = {
+        fileName: values.photo.name,
+        mimeType: values.photo.type,
+        contentBase64: (await encode(values.photo)).split(',')[1],
+      };
       const result = await write(api, 'post', '/api/v1/staff/onboarding', payload);
-      if (!result?.staffId) throw new Error('The demo store did not return the new staff record.');
+      if (!result?.staffId) throw new Error('The backend did not return the new staff record.');
       await client.invalidateQueries({ queryKey: ['hospital-admin'] });
       await client.invalidateQueries({ queryKey: ['owner-doctor-pricing'] });
-      toast.success('Demo staff and invitation created.');
+      toast.success('Staff invitation created.');
       navigate(`/hospital-admin/staff/${result.staffId}`);
     } catch (failure) {
-      setError(requestError(failure));
+      setError(failure?.response?.data?.message || failure?.message || 'Unable to complete the request.');
     }
   };
   return (
     <AdminPage
       title="Add Staff"
       permission="USER_CREATE"
-      description="Create linked demo staff and invitation records."
+      description="Create staff and invitation records."
     >
       <QueryState query={optionsQuery}>
         <Card className="admin-section">
@@ -204,8 +198,8 @@ export function AddStaffWizard() {
                 />
                 <Alert severity="info">
                   An invitation does not activate the account, publish prices or bypass professional
-                  verification. Selected files remain in the local demo store. No real email or
-                  account is created.
+                  verification. Selected files are submitted for review. A real email and account
+                  are created upon backend approval.
                 </Alert>
               </>
             )}

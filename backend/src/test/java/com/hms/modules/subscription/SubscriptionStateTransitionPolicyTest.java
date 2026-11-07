@@ -21,13 +21,14 @@ class SubscriptionStateTransitionPolicyTest {
         assertThatCode(() -> policy.validate("PAUSED", "ACTIVE")).doesNotThrowAnyException();
         assertThatCode(() -> policy.validate("PAUSED", "EXPIRED")).doesNotThrowAnyException();
         assertThatCode(() -> policy.validate("PAUSED", "CANCELLED")).doesNotThrowAnyException();
+        assertThatCode(() -> policy.validate("EXPIRED", "ACTIVE")).doesNotThrowAnyException();
     }
 
     @Test
-    void rejectsUnspecifiedTransitionsAndTerminalStateReactivation() {
+    void rejectsUnspecifiedTransitionsAndCancelledStateReactivation() {
         assertThatThrownBy(() -> policy.validate("TRIAL", "PAUSED"))
                 .isInstanceOf(InvalidStateTransitionException.class);
-        assertThatThrownBy(() -> policy.validate("EXPIRED", "ACTIVE"))
+        assertThatThrownBy(() -> policy.validate("EXPIRED", "PAUSED"))
                 .isInstanceOf(InvalidStateTransitionException.class);
         assertThatThrownBy(() -> policy.validate("CANCELLED", "ACTIVE"))
                 .isInstanceOf(InvalidStateTransitionException.class);

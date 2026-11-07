@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { X, Eye, FlaskConical, Image as ImageIcon } from 'lucide-react';
 
 import DigitalA4Viewer from '../../components/DigitalA4Viewer';
-import { doctorInvestigationCatalog, useDoctorPortal } from '../../context/DoctorPortalContext';
+import { useDoctorPortal, doctorInvestigationCatalog } from '../../context/DoctorPortalContext';
 import {
   Panel,
   PageFrame,
@@ -117,7 +117,7 @@ export default function LabRadiology() {
   const [order, setOrder] = useState({ category: 'LABORATORY', testName: '', indication: '', priority: 'Routine', notes: '', orderInstanceId: '' });
   const [orderError, setOrderError] = useState('');
   const openOrder = () => { setOrder({ category: 'LABORATORY', testName: '', indication: '', priority: 'Routine', notes: '', orderInstanceId: crypto.randomUUID() }); setOrderError(''); setOrderOpen(true); };
-  const submitOrder = (event) => { event.preventDefault(); try { createInvestigationOrder(order); setOrderOpen(false); setOrder({ category: 'LABORATORY', testName: '', indication: '', priority: 'Routine', notes: '', orderInstanceId: '' }); setOrderError(''); } catch (error) { setOrderError(error.message); } };
+  const submitOrder = async (event) => { event.preventDefault(); try { await createInvestigationOrder(order); setOrderOpen(false); setOrder({ category: 'LABORATORY', testName: '', indication: '', priority: 'Routine', notes: '', orderInstanceId: '' }); setOrderError(''); } catch (error) { setOrderError(error.message); } };
   const visible = useMemo(
     () =>
       labs.filter(

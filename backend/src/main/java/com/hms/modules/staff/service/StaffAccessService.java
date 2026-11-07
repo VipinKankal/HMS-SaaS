@@ -15,7 +15,6 @@ import com.hms.modules.user.entity.User;
 import com.hms.modules.user.entity.UserCredential;
 import com.hms.modules.user.repository.RefreshTokenRepository;
 import com.hms.modules.user.repository.UserCredentialRepository;
-import com.hms.modules.user.service.MfaService;
 import com.hms.modules.user.service.PasswordResetService;
 import com.hms.modules.user.service.SessionManagementService;
 import com.hms.modules.user.service.UserService;
@@ -45,7 +44,6 @@ public class StaffAccessService {
     private final SessionManagementService sessionManagementService;
     private final PasswordResetService passwordResetService;
     private final StaffInvitationService invitationService;
-    private final MfaService mfaService;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
 
@@ -57,7 +55,6 @@ public class StaffAccessService {
                               SessionManagementService sessionManagementService,
                               PasswordResetService passwordResetService,
                               StaffInvitationService invitationService,
-                              MfaService mfaService,
                               AuthorizationService authorizationService,
                               AuditService auditService) {
         this.scope = scope;
@@ -68,7 +65,6 @@ public class StaffAccessService {
         this.sessionManagementService = sessionManagementService;
         this.passwordResetService = passwordResetService;
         this.invitationService = invitationService;
-        this.mfaService = mfaService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
     }
@@ -200,7 +196,6 @@ public class StaffAccessService {
                 staff.getStatus(),
                 staff.getAccountStatus(),
                 locked,
-                mfaService.requiredFor(staff.getId()),
                 activeSessions,
                 staff.getLastLoginAt(),
                 staff.getUpdatedAt());

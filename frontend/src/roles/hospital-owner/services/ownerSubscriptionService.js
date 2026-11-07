@@ -1,8 +1,4 @@
 ﻿import { requireOwner, requireOwned, unwrapOwnerResponse } from './ownerPortalClient.js';
-import {
-  subscriptionDemoConfig,
-  createOwnerSubscriptionDemoData,
-} from '../demo/ownerSubscriptionDemoData.js';
 
 export function mapOwnerSubscription(dto, organizationId) {
   if (
@@ -31,17 +27,10 @@ export function mapOwnerSubscription(dto, organizationId) {
 }
 export async function getOwnerSubscriptions(
   context,
-  { signal, mode = 'demo', api, expiryWarningDays } = {}
+  { signal, mode = 'api', api, expiryWarningDays } = {}
 ) {
   requireOwner(context);
   if (signal?.aborted) throw new Error('Request cancelled.');
-  if (mode === 'demo')
-    return {
-      records: requireOwned(createOwnerSubscriptionDemoData(context.organizationId), context),
-      mode,
-      expiryWarningDays: subscriptionDemoConfig.expiryWarningDays,
-      asOf: Date.now(),
-    };
   if (mode !== 'api' || !api || !Number.isFinite(expiryWarningDays) || expiryWarningDays < 0)
     throw new Error('Authenticated API client and expiry configuration are required.');
   const response = unwrapOwnerResponse(await api.get('/api/v1/owner/subscriptions', { signal }));

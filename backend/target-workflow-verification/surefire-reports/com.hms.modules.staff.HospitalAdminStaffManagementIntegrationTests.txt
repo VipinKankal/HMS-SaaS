@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.hms.modules.staff.HospitalAdminStaffManagementIntegrationTests
+-------------------------------------------------------------------------------
+Tests run: 13, Failures: 0, Errors: 0, Skipped: 13, Time elapsed: 0 s -- in com.hms.modules.staff.HospitalAdminStaffManagementIntegrationTests

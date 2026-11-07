@@ -44,5 +44,6 @@ public final class BranchMapper {
         entity.setPostalCode(request.postalCode());
         entity.setTimezone(request.timezone());
         entity.setStatus(request.status());
+        entity.setMainBranch(request.mainBranch() == null ? false : request.mainBranch());
     }
 }

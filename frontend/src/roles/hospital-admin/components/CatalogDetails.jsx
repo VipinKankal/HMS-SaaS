@@ -7,13 +7,30 @@ import { catalogs } from '../schemas/catalogSchema';
 import { useAdminQuery } from '../hooks/useAdminQuery';
 import { catalogReadiness } from '../services/readiness';
 import { catalogPath } from '../constants/catalogRoutes';
-import { demoSnapshot } from '../services/adminEnhancements';
+import { catalogList } from '../services/catalogService';
 import { AdminPage, QueryState, DetailsSection } from './AdminPage';
-import { catalogList, catalogRecord } from '../services/catalogService';
+import { catalogRecord } from '../services/catalogService';
 
 export function CatalogDetails({ kind }) {
   const { id } = useParams();
-  const snapshot = useAdminQuery(['catalog-detail-readiness'], (ctx) => demoSnapshot(ctx));
+  const context = { catalogs: { wards: [], rooms: [] } };
+  const relatedQuery = useAdminQuery(
+    ['catalog-related-refs', kind],
+    async (ctx) => {
+      if (kind === 'rooms') {
+        const wards = await catalogList(ctx.api, ctx.session, ctx.branch, 'wards');
+        return { catalogs: { wards, rooms: [] } };
+      }
+      if (kind === 'beds') {
+        const rooms = await catalogList(ctx.api, ctx.session, ctx.branch, 'rooms');
+        return { catalogs: { wards: [], rooms } };
+      }
+      return context;
+    },
+    undefined,
+    Boolean(id && ['rooms', 'beds'].includes(kind))
+  );
+  const refData = relatedQuery.data || context;
   const query = useAdminQuery(
     ['catalog-record', kind, id],
     (ctx) => catalogRecord(ctx.api, ctx.session, ctx.branch, kind, id),
@@ -54,10 +71,10 @@ export function CatalogDetails({ kind }) {
       }
     >
       <QueryState query={query}>
-        {snapshot.data && query.data && (
+        {query.data && (
           <DetailsSection
             title="Catalog Readiness"
-            value={catalogReadiness(snapshot.data, kind, query.data)}
+            value={catalogReadiness(refData, kind, query.data)}
           />
         )}
         <DetailsSection title="Authorized Catalog Information" value={query.data} />

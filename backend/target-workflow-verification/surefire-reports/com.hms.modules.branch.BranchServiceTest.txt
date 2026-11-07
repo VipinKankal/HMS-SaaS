@@ -1,0 +1,22 @@
+-------------------------------------------------------------------------------
+Test set: com.hms.modules.branch.BranchServiceTest
+-------------------------------------------------------------------------------
+Tests run: 7, Failures: 1, Errors: 1, Skipped: 0, Time elapsed: 0.274 s <<< FAILURE! -- in com.hms.modules.branch.BranchServiceTest
+com.hms.modules.branch.BranchServiceTest.createValidatesOrganizationAndPersistsBranch -- Time elapsed: 0.011 s <<< ERROR!
+java.lang.NullPointerException: Cannot invoke "com.hms.common.code.DisplayCodeService.next(String, String)" because "<local3>.displayCodes" is null
+	at com.hms.modules.branch.service.BranchService.create(BranchService.java:96)
+	at com.hms.modules.branch.BranchServiceTest.createValidatesOrganizationAndPersistsBranch(BranchServiceTest.java:80)
+
+com.hms.modules.branch.BranchServiceTest.createThrowsConflictForDuplicateOrganizationCode -- Time elapsed: 0.035 s <<< FAILURE!
+java.lang.AssertionError: 
+
+Expecting actual throwable to be an instance of:
+  com.hms.common.exception.ConflictException
+but was:
+  java.lang.NullPointerException: Cannot invoke "com.hms.common.code.DisplayCodeService.next(String, String)" because "<local3>.displayCodes" is null
+	at com.hms.modules.branch.service.BranchService.create(BranchService.java:96)
+	at com.hms.modules.branch.BranchServiceTest.lambda$createThrowsConflictForDuplicateOrganizationCode$1(BranchServiceTest.java:95)
+	at org.assertj.core.api.ThrowableAssert.catchThrowable(ThrowableAssert.java:66)
+	...(85 remaining lines not displayed - this can be changed with Assertions.setMaxStackTraceElementsDisplayed)
+	at com.hms.modules.branch.BranchServiceTest.createThrowsConflictForDuplicateOrganizationCode(BranchServiceTest.java:96)
+

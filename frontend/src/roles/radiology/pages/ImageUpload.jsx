@@ -21,13 +21,13 @@ export default function ImageUpload() {
   const [submitted, setSubmitted] = useState({});
   const patient = searched ? patientFor(patientId) || canonicalViews.find((view) => view.canonicalPatientId === patientId) && { id: patientId, name: canonicalViews.find((view) => view.canonicalPatientId === patientId).displayPatientName, age: '', sex: '' } : null;
   const canonicalStudies = canonicalViews.map((view) => ({ id: view.canonicalStudyId, patientId: view.canonicalPatientId, examination: view.displayStudyLabel, bodyPart: '', side: '', views: [], doctor: '', priority: 'Routine', status: view.lifecycleStatus, reportStatus: 'Unreleased', attempt: 0, images: [], origin: 'CANONICAL', canonical: view }));
-  const matchingOrders = useMemo(() => [...state.studies.map((study) => ({ ...study, origin: 'LEGACY' })), ...canonicalStudies].filter((study) => study.patientId === patientId), [state.studies, canonicalViews, patientId]);
+  const matchingOrders = useMemo(() => [...state.studies.map((study) => ({ ...study, origin: 'LEGACY' })), ...canonicalStudies].filter((study) => study.patientId === patientId), [state.studies, canonicalStudies, patientId]);
   const eligibleOrders = matchingOrders.filter((study) => eligibleStatuses.includes(study.status) || (study.origin === 'CANONICAL' && study.status === 'Ordered'));
   const selectedOrders = matchingOrders.filter((study) => selectedIds.includes(study.id));
   const searchPatient = () => { setSearched(true); setSelectedIds([]); setFilesByStudy({}); setSubmitted({}); setStep(1); };
   const toggleOrder = (id) => setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   const chooseFiles = (studyId, event) => setFilesByStudy((current) => ({ ...current, [studyId]: Array.from(event.target.files || []).map((file) => ({ name: file.name, size: file.size })) }));
-  const submitOrder = (study) => { const files = filesByStudy[study.id] || []; if (!files.length || submitted[study.id]) return; dispatch({ type: 'upload', studyId: study.origin === 'CANONICAL' ? study.canonical.canonicalStudyId : study.id, files }); setSubmitted((current) => ({ ...current, [study.id]: 'Submitted for QC' })); };
+  const submitOrder = async (study) => { const files = filesByStudy[study.id] || []; if (!files.length || submitted[study.id]) return; await dispatch({ type: 'upload', studyId: study.origin === 'CANONICAL' ? study.canonical.canonicalStudyId : study.id, files }); setSubmitted((current) => ({ ...current, [study.id]: 'Submitted for QC' })); };
   return <div className="radio-page image-upload-page">
     <div className="radio-header"><div><h1>Image Upload</h1><p>Demo workflow · files are validated locally and never sent to PACS.</p></div></div>
     <div className="radio-stepper">{['Patient Search', 'Select X-rays', 'DICOM Upload & Submit'].map((label, index) => <div className={`radio-step ${step === index + 1 ? 'active' : ''} ${step > index + 1 ? 'done' : ''}`} key={label}><span>{step > index + 1 ? '✓' : index + 1}</span>{label}</div>)}</div>

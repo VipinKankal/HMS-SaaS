@@ -12,6 +12,9 @@
 /backend/target-doctor-stabilization/
 
 # Java compiled files
+/.java/
+**/java-upgrade/*/baseline-target/
+**/java-upgrade/*/java25-target/
 *.class
 
 # Maven build output
@@ -28,4 +31,3 @@
 
 # Logs
 *.log
-

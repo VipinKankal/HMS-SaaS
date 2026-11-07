@@ -82,13 +82,13 @@ export const basicStaffSchema = z.object({
     .min(3)
     .max(201)
     .refine((value) => value.split(/\s+/).length >= 2, 'Enter first and last name.'),
-  email: z.email().max(255),
+  email: z.string().email().max(255),
   phone: optionalText(30).refine(
     (value) => !value || /^\+?[\d ()-]{7,30}$/.test(value),
     'Enter a valid phone number.'
   ),
-  branchId: z.uuid(),
-  departmentId: z.union([z.uuid(), z.literal('')]),
+  branchId: z.string().uuid(),
+  departmentId: z.union([z.string().uuid(), z.literal('')]),
   gender: z.enum(['', 'FEMALE', 'MALE', 'OTHER', 'UNDISCLOSED']),
   dateOfBirth: optionalText().refine(
     (value) => !value || (Number.isFinite(Date.parse(value)) && new Date(value) < new Date()),
@@ -116,7 +116,7 @@ export const staffSchema = basicStaffSchema
     laboratorySection: optionalText(100),
     imagingExpertise: optionalText(300),
     consultationModes: optionalText(100),
-    shiftDefinitionId: z.union([z.uuid(), z.literal('')]),
+    shiftDefinitionId: z.union([z.string().uuid(), z.literal('')]),
   })
   .superRefine((value, ctx) => {
     if (['DOCTOR', 'RADIOLOGY_STAFF'].includes(value.roleCode))

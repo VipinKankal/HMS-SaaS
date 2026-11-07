@@ -24,6 +24,14 @@ public class OwnerDashboardController {
 
     private final OwnerDashboardService service;
 
+    @org.springframework.web.bind.annotation.PutMapping("/organization")
+    public ResponseEntity<ApiResponse<OwnerOrganizationResponse>> updateOrganization(
+            @jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody
+            com.hms.roles.hospitalowner.dashboard.dto.OwnerOrganizationUpdateRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.updateOrganization(request), "Organization updated", requestId));
+    }
+
     public OwnerDashboardController(OwnerDashboardService service) {
         this.service = service;
     }

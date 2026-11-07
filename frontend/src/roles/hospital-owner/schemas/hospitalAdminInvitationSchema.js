@@ -19,5 +19,5 @@ export const hospitalAdminInvitationSchema = z.object({
     .trim()
     .toLowerCase()
     .max(255, 'Use at most 255 characters.')
-    .pipe(z.email('Enter a valid admin email.')),
+    .pipe(z.string().email('Enter a valid admin email.')),
 });

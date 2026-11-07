@@ -1,9 +1,8 @@
 import './Patients.css';
 
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-
 import { Alert, Button, TextField } from '@mui/material';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useDemo } from '../../context/DemoContext';
 import { doctorName, ageFromDob } from '../../utils/display';

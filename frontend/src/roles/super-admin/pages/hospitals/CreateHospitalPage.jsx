@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
@@ -10,19 +8,95 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Stepper from '@mui/material/Stepper';
 import MenuItem from '@mui/material/MenuItem';
+import { useNavigate } from 'react-router-dom';
 import StepLabel from '@mui/material/StepLabel';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-
-import { DashboardContent } from 'src/layouts/dashboard';
-import { apiFetch } from 'src/services/apiClient';
-
 import { Iconify } from 'src/components/iconify';
+import Typography from '@mui/material/Typography';
+import { apiFetch } from 'src/services/apiClient';
+import { DashboardContent } from 'src/layouts/dashboard';
 
 const steps = ['Hospital Information', 'Contact Information', 'Owner Details', 'Registration Successful'];
 
 function SectionTitle({ children }) {
   return <Typography variant="h6">{children}</Typography>;
+}
+
+const emailRegex = /^\S+@\S+\.\S+$/;
+const pinCodeRegex = /^\d{6}$/;
+const phoneRegex = /^\d{10,}$/;
+const currentYear = new Date().getFullYear();
+
+const stepFields = {
+  0: ['hospitalName', 'hospitalType', 'establishedYear', 'gstin', 'licenseNumber'],
+  1: ['officialEmail', 'contactNumber', 'website', 'address', 'city', 'state', 'pinCode', 'country'],
+  2: ['ownerName', 'ownerEmail', 'ownerMobile', 'notes'],
+};
+
+function validateField(name, value) {
+  const trimmed = String(value ?? '').trim();
+  switch (name) {
+    case 'hospitalName':
+      return trimmed ? null : 'Hospital Name is required.';
+    case 'hospitalType':
+      return trimmed ? null : 'Hospital Type is required.';
+    case 'establishedYear': {
+      const year = Number(value);
+      if (!trimmed) return 'Established Year is required.';
+      if (!Number.isInteger(year) || year < 1800 || year > currentYear)
+        return `Enter a valid year between 1800 and ${currentYear}.`;
+      return null;
+    }
+    case 'gstin':
+    case 'licenseNumber':
+    case 'website':
+    case 'ownerMobile':
+    case 'notes':
+    case 'country':
+      return null;
+    case 'officialEmail':
+      if (!trimmed) return 'Official Email is required.';
+      if (!emailRegex.test(trimmed)) return 'Enter a valid Official Email.';
+      return null;
+    case 'contactNumber': {
+      const digits = String(value ?? '').replace(/\D/g, '');
+      if (!digits) return 'Contact Number is required.';
+      if (!phoneRegex.test(digits)) return 'Enter a valid Contact Number (at least 10 digits).';
+      return null;
+    }
+    case 'address':
+      return trimmed ? null : 'Full Address is required.';
+    case 'city':
+      return trimmed ? null : 'City is required.';
+    case 'state':
+      return trimmed ? null : 'State is required.';
+    case 'pinCode':
+      if (!trimmed) return 'PIN Code is required.';
+      if (!pinCodeRegex.test(trimmed)) return 'Enter a valid 6-digit PIN Code.';
+      return null;
+    case 'ownerName':
+      return trimmed ? null : 'Owner Full Name is required.';
+    case 'ownerEmail':
+      if (!trimmed) return 'Owner Email is required.';
+      if (!emailRegex.test(trimmed)) return 'Enter a valid Owner Email.';
+      return null;
+    default:
+      return null;
+  }
+}
+
+function validateStep(step, formData) {
+  return stepFields[step]
+    .map((name) => validateField(name, formData[name]))
+    .filter(Boolean);
+}
+
+function validateForm(formData) {
+  const errors = [];
+  for (const step of Object.keys(stepFields)) {
+    errors.push(...validateStep(Number(step), formData));
+  }
+  return errors;
 }
 
 function CreateHospitalPage() {
@@ -39,9 +113,6 @@ function CreateHospitalPage() {
           Back to Hospitals
         </Button>
         <Typography variant="h4">Register New Hospital</Typography>
-        <Typography variant="body2" sx={{ mt: 0.5, color: 'text.secondary' }}>
-          Hospital registration · Form preview
-        </Typography>
       </Box>
 
       <Card
@@ -51,6 +122,13 @@ function CreateHospitalPage() {
           event.preventDefault();
           if (isSubmitting) return;
           const formData = Object.fromEntries(new FormData(event.currentTarget).entries());
+          formData.establishedYear = formData.establishedYear ? Number(formData.establishedYear) : undefined;
+          const validationErrors = validateForm(formData);
+          if (validationErrors.length > 0) {
+            setError(validationErrors.join(' '));
+            setIsSubmitting(false);
+            return;
+          }
           setIsSubmitting(true);
           try {
             const response = await apiFetch('/api/v1/super-admin/hospital-registrations', {
@@ -60,7 +138,6 @@ function CreateHospitalPage() {
             const body = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(body.message || 'Unable to register hospital.');
             const record = body.data;
-            sessionStorage.setItem('hms-hospital-registration-preview', JSON.stringify(formData));
             setError('');
             setRegistration(record);
             setActiveStep(3);
@@ -89,12 +166,6 @@ function CreateHospitalPage() {
           <Box sx={{ display: activeStep === 0 ? 'block' : 'none' }}>
             <SectionTitle>Hospital Information</SectionTitle>
             <Stack spacing={2} sx={{ mt: 1.5 }}>
-              <Box sx={{ p: 2, border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
-                <Typography variant="subtitle2">Hospital Logo (Optional)</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Hospital Logo Upload · UI placeholder only — file upload not connected
-                </Typography>
-              </Box>
               <Grid container spacing={2}>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <TextField fullWidth required label="Hospital Name" name="hospitalName" />
@@ -202,14 +273,32 @@ function CreateHospitalPage() {
             </Box>
           )}
 
-          {error && <Alert severity="error">{error}</Alert>}
+          {error && (
+            <Alert severity="error">
+              {error.split('\n').map((msg, i) => (
+                <div key={i}>{msg}</div>
+              ))}
+            </Alert>
+          )}
           {activeStep !== 3 && <Stack direction="row" justifyContent="flex-end" spacing={1}>
             <Button type="reset" color="inherit">
               Reset
             </Button>
             {activeStep > 0 && <Button onClick={() => setActiveStep(activeStep - 1)}>Back</Button>}
             {activeStep < 2 ? (
-              <Button variant="contained" onClick={() => setActiveStep(activeStep + 1)}>
+              <Button
+                variant="contained"
+                onClick={() => {
+                  const formData = Object.fromEntries(new FormData(event.currentTarget.form).entries());
+                  const stepErrors = validateStep(activeStep, formData);
+                  if (stepErrors.length > 0) {
+                    setError(stepErrors.join('\n'));
+                    return;
+                  }
+                  setError('');
+                  setActiveStep(activeStep + 1);
+                }}
+              >
                 Next
               </Button>
             ) : (
@@ -222,17 +311,16 @@ function CreateHospitalPage() {
           {activeStep === 3 && registration && (
             <Stack direction="row" justifyContent="center" spacing={1}>
               <Button
-                variant="contained"
-                onClick={() => navigate(`/super-admin/branch-setup/register?hospitalId=${encodeURIComponent(registration.id)}`)}
+                variant="outlined"
+                onClick={() => navigate('/super-admin/hospitals')}
               >
-                Continue Setup
+                Close
               </Button>
-              <Button variant="outlined" onClick={() => navigate('/super-admin/hospitals')}>Close</Button>
             </Stack>
           )}
           <Typography variant="caption" color="text.secondary">
-            Hospital registration is saved. Continue Setup to register the hospital branch,
-            select a subscription, and complete the remaining onboarding steps.
+            Hospital registration is saved. Your hospital is registered with status REGISTERED and setup
+            status Pending Setup. Use Branch Setup to register a branch when ready.
           </Typography>
         </Stack>
       </Card>

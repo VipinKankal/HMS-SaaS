@@ -5,6 +5,8 @@ import com.hms.common.code.DisplayCodeService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.idempotency.IdempotencyService;
+import com.hms.modules.notification.event.NotificationEvent;
+import com.hms.modules.notification.event.NotificationEventPublisher;
 import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.roles.superadmin.company.entity.Company;
@@ -12,23 +14,36 @@ import com.hms.roles.superadmin.company.repository.CompanyRepository;
 import com.hms.roles.superadmin.hospitals.dto.HospitalRegistrationRequest;
 import com.hms.roles.superadmin.hospitals.dto.HospitalRegistrationResponse;
 import com.hms.security.AuthorizationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+
 @Service
 public class HospitalRegistrationService {
+    private static final Logger log = LoggerFactory.getLogger(HospitalRegistrationService.class);
+    private static final String EVENT_TEMPLATE = "HOSPITAL_REGISTRATION_SUCCESS";
+    private static final String EVENT_CHANNEL = "EMAIL";
+    private static final String EVENT_TITLE = "Hospital Registration Successful";
+
     private final AuthorizationService authorization;
     private final IdempotencyService idempotency;
     private final OrganizationRepository organizations;
     private final CompanyRepository companies;
     private final DisplayCodeService displayCodes;
     private final AuditService audit;
+    private final NotificationEventPublisher notificationPublisher;
 
     public HospitalRegistrationService(AuthorizationService authorization, IdempotencyService idempotency,
             OrganizationRepository organizations, CompanyRepository companies, DisplayCodeService displayCodes,
-            AuditService audit) {
+            AuditService audit, NotificationEventPublisher notificationPublisher) {
         this.authorization = authorization; this.idempotency = idempotency; this.organizations = organizations;
         this.companies = companies; this.displayCodes = displayCodes; this.audit = audit;
+        this.notificationPublisher = notificationPublisher;
     }
 
     public HospitalRegistrationResponse register(String key, HospitalRegistrationRequest request) {
@@ -66,6 +81,31 @@ public class HospitalRegistrationService {
         if (organizations.existsBySlug(organization.getSlug())) throw new ConflictException("HOSPITAL_SLUG_ALREADY_EXISTS", "A hospital with this name already exists");
         Organization saved = organizations.save(organization);
         if (audit != null) audit.record(AuditService.AuditEntry.of("ORGANIZATION", "HOSPITAL_REGISTERED", "Organization", saved.getId()));
+
+        // Hospital Registration Success confirmation email (registration success, not account activation).
+        // Delivery runs after commit through the durable notification queue; an external email provider
+        // failure never rolls back the committed hospital registration.
+        String ownerEmail = organization.getOwnerEmail();
+        if (ownerEmail != null && !ownerEmail.isBlank()) {
+            try {
+                Instant now = Instant.now();
+                notificationPublisher.publish(new NotificationEvent(
+                        saved.getId(), null, null, null,
+                        EVENT_TEMPLATE, EVENT_CHANNEL, ownerEmail, EVENT_TEMPLATE,
+                        Map.of("hospitalName", saved.getName(), "hospitalCode", saved.getCode(),
+                                "ownerName", organization.getOwnerName(), "setupStatus", "SETUP_PENDING"),
+                        EVENT_TITLE,
+                        "Your hospital \"" + saved.getName() + "\" (Hospital Code: " + saved.getCode()
+                                + ") has been registered successfully.\n\nRegistration status: REGISTERED\nSetup status: SETUP_PENDING.\n\n"
+                                + "Proceed to register your Main Branch and invite a Hospital Admin to complete branch setup.\n\n"
+                                + "This email confirms your hospital registration only; no account activation is required at this stage.\n\n"
+                                + "Thank you,\nHMS SaaS",
+                        now));
+            } catch (Exception exception) {
+                log.warn("Failed to enqueue hospital registration success email for hospital {}; registration is not rolled back", saved.getId(), exception);
+            }
+        }
+
         return new HospitalRegistrationResponse(saved.getId(), saved.getName(), saved.getCode(), "REGISTERED", "SETUP_PENDING", saved.getCreatedAt());
     }
 

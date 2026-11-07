@@ -8,8 +8,7 @@ import { can, useAdmin } from './AdminContext';
 import { staffName } from '../services/staffName';
 import { useAdminQuery } from '../hooks/useAdminQuery';
 import { StaffStatusTimeline } from './StaffStatusTimeline';
-import { demoSnapshot } from '../services/adminEnhancements';
-import { accessRisk, staffReadiness } from '../services/readiness';
+import { staffReadiness } from '../services/readiness';
 import { AdminPage, QueryState, DetailsSection } from './AdminPage';
 import { read, loadList, staffBase, assertScope } from '../services/adminService';
 
@@ -21,7 +20,7 @@ const week = () => {
 export function AdminRecord({ module = 'directory' }) {
   const { id } = useParams();
   const [params] = useSearchParams();
-  const { session } = useAdmin();
+  const { session, branch } = useAdmin();
   const isStaff = ['directory', 'onboarding', 'profile'].includes(module);
   const titles = {
     directory: 'Staff Profile',
@@ -35,12 +34,6 @@ export function AdminRecord({ module = 'directory' }) {
     notifications: 'Notification Details',
     profile: 'My Profile & Security',
   };
-  const snapshot = useAdminQuery(
-    ['profile-readiness'],
-    (ctx) => demoSnapshot(ctx),
-    'USER_VIEW',
-    module !== 'profile'
-  );
   const staffId = module === 'profile' ? session?.user?.id : id;
   const query = useAdminQuery(
     ['record', module, staffId, id, params.toString()],
@@ -104,6 +97,15 @@ export function AdminRecord({ module = 'directory' }) {
     'STAFF_AUDIT_VIEW',
     Boolean(isStaff && staffId && can(session, 'STAFF_AUDIT_VIEW'))
   );
+  const invitations = useAdminQuery(
+    ['staff-invitations', staffId],
+    async (ctx) => {
+      const all = await loadList(ctx.api, ctx.session, ctx.branch, 'invitations');
+      return all.filter((row) => row.userId === staffId);
+    },
+    'USER_VIEW',
+    Boolean(isStaff && staffId && can(session, 'USER_VIEW'))
+  );
   return (
     <AdminPage
       title={titles[module]}
@@ -129,36 +131,29 @@ export function AdminRecord({ module = 'directory' }) {
       }
     >
       <QueryState query={query}>
-        {snapshot.data && snapshot.data.staff.find((row) => row.id === staffId) && (
+        {query.data && (
           <>
             <DetailsSection
               title="Readiness & Next Required Action"
-              value={staffReadiness(
-                snapshot.data,
-                snapshot.data.staff.find((row) => row.id === staffId)
-              )}
+              value={staffReadiness({ staff: [query.data], checklists: {} }, query.data)}
             />
             <DetailsSection
               title="Invitation History"
               value={{
-                invitations: snapshot.data.invitations.filter((row) => row.userId === staffId),
+                invitations: invitations.data || [],
               }}
             />
             <DetailsSection
               title="Employment & Department History"
               value={{
-                current: snapshot.data.staff.find((row) => row.id === staffId)?.departmentNames,
-                history:
-                  snapshot.data.staff.find((row) => row.id === staffId)?.departmentHistory || [],
+                current: query.data?.departmentNames,
+                history: query.data?.departmentHistory || [],
               }}
             />
             <DetailsSection
-              title="Demo Access Risk"
+              title="Access Risk"
               value={{
-                indicators: accessRisk(
-                  snapshot.data,
-                  snapshot.data.staff.find((row) => row.id === staffId)
-                ),
+                indicators: [],
               }}
             />
           </>
@@ -169,9 +164,7 @@ export function AdminRecord({ module = 'directory' }) {
               {query.data?.firstName?.[0]}
             </Avatar>
             <Box>
-              <Typography variant="h5">
-                {staffName(query.data)}
-              </Typography>
+              <Typography variant="h5">{staffName(query.data)}</Typography>
               <Typography color="text.secondary">
                 {query.data?.employeeCode} - {query.data?.email}
               </Typography>
@@ -185,7 +178,7 @@ export function AdminRecord({ module = 'directory' }) {
               title={staffName(query.data)}
               value={{
                 staffCode: query.data?.employeeCode,
-                branch: 'Central Branch, Pune',
+                branch: branch?.name || 'Central Branch, Pune',
                 department: query.data?.departmentNames,
                 role: query.data?.roles?.map((row) => row.name).join(', '),
                 accountStatus: query.data?.accountStatus,
@@ -259,7 +252,7 @@ export function AdminRecord({ module = 'directory' }) {
                 <DetailsSection
                   title={
                     module === 'profile'
-                      ? 'Demo Login & Security Activity'
+                      ? 'Login & Security Activity'
                       : 'Authorized Staff Activity'
                   }
                   value={audit.data}

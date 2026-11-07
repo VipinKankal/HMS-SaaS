@@ -17,8 +17,6 @@ import {
   FormControlLabel,
 } from '@mui/material';
 
-import { requestError } from 'src/roles/hospital-admin/services/demoResponse';
-
 import { can, useAdmin } from './AdminContext';
 import { AdminPage, QueryState } from './AdminPage';
 import { useAdminQuery } from '../hooks/useAdminQuery';
@@ -216,8 +214,8 @@ export function ManagementForm({ mode, self = false }) {
       );
       toast.success(
         mode === 'password'
-          ? 'Password change simulated. No password was stored or changed.'
-          : 'Demo change saved.'
+          ? 'Password change submitted.'
+          : 'Change saved.'
       );
       await client.invalidateQueries({ queryKey: ['hospital-admin'] });
       await client.invalidateQueries({ queryKey: ['owner-doctor-pricing'] });
@@ -237,7 +235,7 @@ export function ManagementForm({ mode, self = false }) {
                     : 'documents')
         );
     } catch (failure) {
-      setError(requestError(failure));
+      setError(failure?.response?.data?.message || failure?.message || 'Unable to complete the request.');
       setConfirm(false);
     }
   };
@@ -246,8 +244,7 @@ export function ManagementForm({ mode, self = false }) {
       <QueryState query={query}>
         <Card className="admin-section">
           <Alert severity="info">
-            Demo changes are saved locally. No real account, credential or backend record is
-            changed.
+            Changes are submitted to the backend. Real account updates require authenticated API access.
           </Alert>
           {error && <Alert severity="error">{error}</Alert>}
           <Box component="form" onSubmit={form.handleSubmit(submit)} noValidate>

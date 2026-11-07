@@ -1,7 +1,6 @@
 import './LiveQueue.css';
 
 import { useState } from 'react';
-
 import { Alert, Button } from '@mui/material';
 
 import { doctorName } from '../../utils/display';
@@ -98,7 +97,7 @@ export default function LiveQueue() {
                 <div className="rx-actions">
                   <Button onClick={() => setSelected(a.id)}>Timeline</Button>
                   {['Checked-in', 'Late'].includes(a.status) && (
-                    <Button onClick={() => act('appointment', { id: a.id, status: 'Missed' })}>
+                    <Button onClick={async () => { await act('appointment', { id: a.id, status: 'Missed' }); }}>
                       Mark missed arrival
                     </Button>
                   )}

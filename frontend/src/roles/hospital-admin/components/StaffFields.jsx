@@ -32,7 +32,7 @@ export function StaffFields({ fields, form, options }) {
                     ).includes(file.type))
                 ) {
                   form.setError(name, {
-                    message: 'Choose a supported file within the demo size limit.',
+                    message: 'Choose a supported file within the size limit.',
                   });
                   return;
                 }
@@ -60,8 +60,8 @@ export function StaffFields({ fields, form, options }) {
                 ? type === 'branch'
                   ? options.branchName
                   : type === 'generated'
-                    ? 'Assigned on demo creation'
-                    : 'Derived from selected demo role'
+                    ? 'Assigned automatically'
+                    : 'Derived from selected role'
                 : (field.value ?? '')
             }
             label={label}

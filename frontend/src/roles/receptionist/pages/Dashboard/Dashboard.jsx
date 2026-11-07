@@ -1,6 +1,7 @@
 import './Dashboard.css';
 
 import { useNavigate } from 'react-router-dom';
+import { Button, LinearProgress } from '@mui/material';
 import {
   Users,
   Clock3,
@@ -11,8 +12,6 @@ import {
   CalendarDays,
   ClipboardList,
 } from 'lucide-react';
-
-import { Button, LinearProgress } from '@mui/material';
 
 import { today } from '../../mock/seed';
 import { useDemo } from '../../context/DemoContext';

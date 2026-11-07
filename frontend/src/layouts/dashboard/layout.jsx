@@ -5,24 +5,23 @@ import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
 import { useTheme } from '@mui/material/styles';
 
-import { _notifications } from 'src/_mock';
+import { _account } from '../nav-config-account';
 
 import { PageSearchProvider } from 'src/components/search/PageSearchContext';
-
-import { NavMobile, NavDesktop } from './nav';
-import { layoutClasses } from '../core/classes';
-import { _account } from '../nav-config-account';
+import { SessionWarning } from 'src/components/SessionWarning';
 import { dashboardLayoutVars } from './css-vars';
 import { navData } from '../nav-config-dashboard';
 import { MainSection } from '../core/main-section';
 import { Searchbar } from '../components/searchbar';
 import { _workspaces } from '../nav-config-workspace';
 import { MenuButton } from '../components/menu-button';
+import { NavMobile, NavDesktop } from './nav';
 import { HeaderSection } from '../core/header-section';
 import { LayoutSection } from '../core/layout-section';
 import { AccountPopover } from '../components/account-popover';
 import { NotificationsPopover } from '../components/notifications-popover';
 import { ThemeToggle } from '../components/theme-toggle';
+import { layoutClasses } from '../core/classes';
 
 function DashboardLayout({
   sx,
@@ -73,7 +72,7 @@ function DashboardLayout({
           {searchControl}
 
           {/** @slot Notifications popover */}
-          {notificationControl ?? <NotificationsPopover data={_notifications} />}
+          {notificationControl ?? <NotificationsPopover />}
 
           <ThemeToggle />
 
@@ -124,6 +123,7 @@ function DashboardLayout({
       ]}
     >
       {renderMain()}
+      <SessionWarning />
     </LayoutSection></PageSearchProvider>
   );
 }

@@ -21,7 +21,8 @@ public record BranchRegistrationRequest(
             @NotNull @Size(max = 100) String state,
             @NotNull @Size(max = 20) String pin,
             @Size(max = 100) String country,
-            boolean visitRequired,
+            Boolean visitRequired,
+            Boolean mainBranch,
             @Size(max = 2000) String waiverReason
     ) { }
 }

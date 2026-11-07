@@ -1,0 +1,17 @@
+-------------------------------------------------------------------------------
+Test set: com.hms.OpenApiDocumentationTest
+-------------------------------------------------------------------------------
+Tests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 27.65 s <<< FAILURE! -- in com.hms.OpenApiDocumentationTest
+com.hms.OpenApiDocumentationTest.documentsEveryRuntimeRouteAndServesUsableSwaggerWithoutDatabaseWrites -- Time elapsed: 12.61 s <<< ERROR!
+java.nio.file.NoSuchFileException: docs\api-inventory.json
+	at java.base/sun.nio.fs.WindowsException.translateToIOException(WindowsException.java:85)
+	at java.base/sun.nio.fs.WindowsException.rethrowAsIOException(WindowsException.java:103)
+	at java.base/sun.nio.fs.WindowsException.rethrowAsIOException(WindowsException.java:108)
+	at java.base/sun.nio.fs.WindowsFileSystemProvider.newByteChannel(WindowsFileSystemProvider.java:234)
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:380)
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:432)
+	at java.base/java.nio.file.Files.readAllBytes(Files.java:3281)
+	at java.base/java.nio.file.Files.readString(Files.java:3359)
+	at java.base/java.nio.file.Files.readString(Files.java:3318)
+	at com.hms.OpenApiDocumentationTest.documentsEveryRuntimeRouteAndServesUsableSwaggerWithoutDatabaseWrites(OpenApiDocumentationTest.java:119)
+

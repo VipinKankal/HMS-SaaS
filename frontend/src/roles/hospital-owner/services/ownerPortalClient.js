@@ -1,6 +1,5 @@
 ﻿import axios from 'axios';
 
-// The frontend currently has no authenticated session. Both pages explicitly use this demo identity.
 export const ownerDemoContext = Object.freeze({
   role: 'HOSPITAL_OWNER',
   organizationId: 'demo-aarogya-001',

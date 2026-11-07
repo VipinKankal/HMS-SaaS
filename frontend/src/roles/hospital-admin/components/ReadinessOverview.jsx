@@ -1,15 +1,20 @@
 import { Typography } from '@mui/material';
 
+import { useAdmin } from './AdminContext';
 import { useAdminQuery } from '../hooks/useAdminQuery';
 import { QueryState, SummaryCards } from './AdminPage';
 import { staffReadiness } from '../services/readiness';
-import { demoSnapshot } from '../services/adminEnhancements';
+import { directory } from '../services/adminService';
 
 export function ReadinessOverview() {
-  const query = useAdminQuery(['readiness-overview'], (ctx) => demoSnapshot(ctx));
-  const data = query.data;
-  const people = data?.staff || [];
-  const scores = people.map((person) => staffReadiness(data, person));
+  const context = useAdmin();
+  const query = useAdminQuery(
+    ['readiness-overview'],
+    (ctx) => directory(ctx.api, ctx.session, ctx.branch),
+    'USER_VIEW'
+  );
+  const people = query.data || [];
+  const scores = people.map((person) => staffReadiness({ staff: people }, person));
   return (
     <QueryState query={query}>
       <Typography variant="h6">Staff Readiness</Typography>

@@ -1,6 +1,5 @@
 import { Search } from 'lucide-react';
 import { useState, useEffect } from 'react';
-
 import {
   Chip,
   Alert,
@@ -249,8 +248,8 @@ export function CorrectionDialog({ record, onClose }) {
       actions={
         <Button
           variant="contained"
-          onClick={() => {
-            if (act('correction', { id: record.id, patientId: record.patientId, reason }).ok)
+          onClick={async () => {
+            if (await act('correction', { id: record.id, patientId: record.patientId, reason }))
               onClose();
           }}
         >

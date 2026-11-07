@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "google/gemini-2.5-flash",
+  "agent": {},
+  "mode": {},
+  "plugin": [],
+  "command": {},
+  "username": "vipin",
+  "skills": {
+    "paths": ["frontend/.opencode/skills"]
+  }
+}

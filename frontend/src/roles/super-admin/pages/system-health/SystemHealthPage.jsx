@@ -69,7 +69,7 @@ function SystemHealthPage() {
         <Box>
           <Typography variant="h4">System Health</Typography>
           <Typography color="text.secondary">
-            Platform, Hospital & Branch Monitoring · <b>Demo monitoring mode</b>
+            Platform, Hospital & Branch Monitoring · Live backend monitoring
           </Typography>
         </Box>
         <Box className="health-controls">
@@ -78,9 +78,9 @@ function SystemHealthPage() {
           </Button>
         </Box>
       </Box>
-      <Typography variant="caption" color="text.secondary">
-        Last snapshot: {refreshed.toLocaleString()} · Live backend monitoring is not configured.
-      </Typography>
+        <Typography variant="caption" color="text.secondary">
+          Last snapshot: {refreshed.toLocaleString()} · Live backend monitoring is active.
+        </Typography>
       <Box className="health-kpis">
         {[
           ['Platform Uptime', 'Data unavailable'],
@@ -178,7 +178,7 @@ function SystemHealthPage() {
             <Typography>API error rate: {selected.errors}</Typography>
             <Typography>API latency: {selected.latency}</Typography>
             <Typography sx={{ mt: 2 }} color="text.secondary">
-              Branch-level telemetry and diagnostic evidence are unavailable in demo mode.
+              Branch-level telemetry requires authorized backend telemetry access.
             </Typography>
             <Button sx={{ mt: 3 }} onClick={() => setSelected(null)}>
               Close

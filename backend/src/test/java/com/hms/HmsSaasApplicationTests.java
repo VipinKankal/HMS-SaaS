@@ -47,7 +47,6 @@ import com.hms.security.AuthenticatedUser;
 import com.hms.security.JwtAccessTokenClaims;
 import com.hms.security.JwtAccessTokenService;
 import com.hms.security.JwtIdentityService;
-import com.hms.modules.user.service.RecoveryCodeService;
 import com.hms.modules.user.service.UserService;
 import com.hms.testing.RepositoryMockRegistrar;
 @SpringBootTest(properties = {
@@ -64,12 +63,6 @@ class HmsSaasApplicationTests {
     @MockitoBean
     JwtIdentityService identities;
 
-    @MockitoBean
-    RecoveryCodeService recoveryCodeService;
-
-    // The test profile deliberately omits JPA.  This HTTP/security-envelope
-    // suite does not exercise user persistence; UserService is covered by the
-    // database-backed suites.
     @MockitoBean
     UserService userService;
 

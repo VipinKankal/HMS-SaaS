@@ -14,6 +14,7 @@ import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.exception.UnauthorizedException;
+import com.hms.security.PasswordBreachService;
 import com.hms.security.PasswordPolicy;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.entity.UserCredential;
@@ -35,15 +36,18 @@ public class UserService {
     private final UserCredentialRepository credentialRepository;
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicy passwordPolicy;
+    private final PasswordBreachService passwordBreachService;
 
     public UserService(UserRepository userRepository,
                        UserCredentialRepository credentialRepository,
                        PasswordEncoder passwordEncoder,
-                       PasswordPolicy passwordPolicy) {
+                       PasswordPolicy passwordPolicy,
+                       PasswordBreachService passwordBreachService) {
         this.userRepository = userRepository;
         this.credentialRepository = credentialRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicy = passwordPolicy;
+        this.passwordBreachService = passwordBreachService;
     }
 
     @Transactional
@@ -158,6 +162,10 @@ public class UserService {
     @Transactional
     public void changePassword(User user, String currentPassword, String newPassword) {
         passwordPolicy.validate(newPassword);
+        if (passwordBreachService.isBreached(newPassword)) {
+            throw new BusinessValidationException("PASSWORD_BREACHED",
+                    "This password has appeared in a known data breach. Please choose a different password.");
+        }
         UserCredential credential = credentialRepository.findByUserIdForUpdate(user.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("USER_CREDENTIAL_NOT_FOUND",
                         "No credentials exist for this user"));

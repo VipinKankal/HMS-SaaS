@@ -118,7 +118,7 @@ export function SubscriptionDetailsDrawer({ record, onClose }) {
             <Button onClick={onClose}>Close</Button>
           </Stack>
           <Chip
-            label="Illustrative Demo Data"
+            label="Read-only"
             color="info"
             size="small"
             sx={{ alignSelf: 'flex-start' }}

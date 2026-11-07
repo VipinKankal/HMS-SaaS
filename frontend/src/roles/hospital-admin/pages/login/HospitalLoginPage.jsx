@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+
+import { apiFetch } from 'src/services/apiClient';
+
+const ROLE_DASHBOARD_MAP = {
+  HOSPITAL_OWNER: '/hospital-owner',
+  HOSPITAL_ADMIN: '/hospital-admin',
+  DOCTOR: '/doctor/dashboard',
+  RECEPTIONIST: '/receptionist/dashboard',
+  LABORATORY_STAFF: '/laboratory/worklist',
+  RADIOLOGY_STAFF: '/radiology/dashboard',
+};
+
+function HospitalLoginPage() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [hospitalName, setHospitalName] = useState('');
+  const [roles, setRoles] = useState([]);
+  const [showRoleSelection, setShowRoleSelection] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch('/api/v1/auth/tenant-context')
+      .then(async (response) => {
+        if (cancelled) return;
+        const body = await response.json().catch(() => ({}));
+        if (response.ok && body.data && body.data.valid && body.data.hospitalName) {
+          setHospitalName(body.data.hospitalName);
+        }
+      })
+      .catch(() => {
+        // Tenant context is optional.
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  async function submit(event) {
+    event.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const response = await apiFetch('/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(response.status === 401 ? 'Invalid email or password.' : body.message || 'Unable to sign in.');
+      const auth = body.data;
+      if (!auth || !Array.isArray(auth.roles)) throw new Error('Invalid sign-in response.');
+      const hospitalRoles = auth.roles.filter((r) =>
+        ['HOSPITAL_OWNER', 'HOSPITAL_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'LABORATORY_STAFF', 'RADIOLOGY_STAFF'].includes(r));
+      if (hospitalRoles.length === 0) throw new Error('This account is not authorized for hospital access.');
+      localStorage.setItem('hms-hospital-auth', JSON.stringify(auth));
+      setRoles(hospitalRoles);
+      if (hospitalRoles.length === 1) {
+        navigate(ROLE_DASHBOARD_MAP[hospitalRoles[0]], { replace: true });
+      } else {
+        setShowRoleSelection(true);
+      }
+    } catch (loginError) {
+      setError(loginError.message || 'Login failed.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function selectRole(role) {
+    const auth = JSON.parse(localStorage.getItem('hms-hospital-auth') || 'null');
+    if (auth && auth.roles.includes(role)) {
+      localStorage.setItem('hms-hospital-auth', JSON.stringify({ ...auth, selectedRole: role }));
+      navigate(ROLE_DASHBOARD_MAP[role], { replace: true });
+    }
+  }
+
+  if (showRoleSelection) {
+    return <Box component="form" onSubmit={submit}><Stack spacing={3}>
+      <Box>
+        <Typography variant="h4">{hospitalName ? hospitalName + ' Hospital' : 'Hospital'} Login</Typography>
+        <Typography color="text.secondary" sx={{ mt: 1 }}>Select your role to continue.</Typography>
+      </Box>
+      {error && <Alert severity="error">{error}</Alert>}
+      <Stack spacing={2}>
+        {roles.map((role) => (
+          <Button key={role} variant="contained" fullWidth onClick={() => selectRole(role)}>
+            {role}
+          </Button>
+        ))}
+      </Stack>
+      <Link component={RouterLink} to="/super-admin/login" underline="hover" align="center">Super Admin login</Link>
+    </Stack></Box>;
+  }
+
+  return <Box component="form" onSubmit={submit}><Stack spacing={3}>
+    <Box>
+      <Typography variant="h4">{hospitalName ? hospitalName + ' Hospital' : 'Hospital'} Login</Typography>
+      <Typography color="text.secondary" sx={{ mt: 1 }}>Sign in with your hospital account.</Typography>
+    </Box>
+    {error && <Alert severity="error">{error}</Alert>}
+    <TextField label="Email address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth />
+    <TextField label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required fullWidth />
+    <Button type="submit" variant="contained" size="large" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</Button>
+    <Link component={RouterLink} to="/super-admin/login" underline="hover" align="center">Super Admin login</Link>
+  </Stack></Box>;
+}
+
+export { HospitalLoginPage };

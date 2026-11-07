@@ -58,7 +58,7 @@ public class HospitalProvisioningService {
         List<BranchResponse> savedBranches = new ArrayList<>();
         for (ProvisioningBranchRequest branch : request.branches()) {
             savedBranches.add(branches.create(new BranchRequest(organization.id(), branch.name(), branch.code(), null, request.phone(), request.email(),
-                    request.addressLine1(), null, request.city(), request.state(), request.country(), null, "UTC", "ACTIVE")));
+                    request.addressLine1(), null, request.city(), request.state(), request.country(), null, "UTC", "ACTIVE", false)));
         }
         List<UUID> subscriptionIds = new ArrayList<>();
         if ("FLOW-01".equals(request.flow())) {

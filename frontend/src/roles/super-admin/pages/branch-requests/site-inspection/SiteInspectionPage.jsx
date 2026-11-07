@@ -1,25 +1,20 @@
 import './SiteInspectionPage.css';
 
-import { useMemo, useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-
-import { DashboardContent } from 'src/layouts/dashboard';
 import { apiFetch } from 'src/services/apiClient';
+import { useMemo, useState, useEffect } from 'react';
+import { DashboardContent } from 'src/layouts/dashboard';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Status } from 'src/roles/super-admin/components/branch-workflow/BranchWorkflowShell';
-import { useBranchDemoState } from 'src/roles/super-admin/demo/branch-workflow/branchDemoStore';
-import { submitInspectionWithFindings } from 'src/roles/super-admin/demo/branch-workflow/branchDemoService';
 
 function SiteInspectionPage() {
   const { visitId } = useParams();
   const navigate = useNavigate();
-  const state = useBranchDemoState();
   const [persistedVisit, setPersistedVisit] = useState(null);
   useEffect(() => {
     if (!/^[0-9a-f-]{36}$/i.test(visitId || '')) return undefined;
@@ -31,13 +26,11 @@ function SiteInspectionPage() {
     return () => { active = false; };
   }, [visitId]);
   const visit = useMemo(
-    () => persistedVisit || state.visits.find((item) => item.id === visitId),
-    [state.visits, visitId, persistedVisit]
+    () => persistedVisit,
+    [persistedVisit]
   );
   const [result, setResult] = useState('ELIGIBLE');
-  const [findings, setFindings] = useState(
-    'Location and documents verified during demo inspection.'
-  );
+  const [findings, setFindings] = useState('');
   const [locationVerified, setLocationVerified] = useState('YES');
   const [capacityVerified, setCapacityVerified] = useState('50');
   const [infrastructureReadiness, setInfrastructureReadiness] = useState('READY');
@@ -50,29 +43,14 @@ function SiteInspectionPage() {
       </DashboardContent>
     );
   const submit = async () => {
-    if (/^[0-9a-f-]{36}$/i.test(visitId || '')) {
-      const response = await apiFetch(`/api/v1/super-admin/onboarding/${visitId}/complete-visit`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notes: findings, verificationReport: findings }),
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || 'Unable to submit inspection.');
-      navigate('/super-admin/plan-recommendations');
-      return;
-    }
-    submitInspectionWithFindings(visit.id, result, {
-      locationVerified, capacityVerified, infrastructureReadiness, documentsVerified,
-      operationalReadiness, findings,
-      checklist: [
-        ['Branch location verified', locationVerified === 'YES' ? 'VERIFIED' : 'NOT_VERIFIED'],
-        ['Beds and capacity checked', 'VERIFIED'],
-        ['Doctors and staff availability checked', operationalReadiness === 'READY' ? 'VERIFIED' : 'NOT_VERIFIED'],
-        ['Clinical facilities checked', infrastructureReadiness === 'READY' ? 'VERIFIED' : 'NOT_VERIFIED'],
-        ['Site visit findings reviewed', documentsVerified === 'VERIFIED' ? 'VERIFIED' : 'NOT_VERIFIED'],
-      ],
-      note: findings,
+    const response = await apiFetch(`/api/v1/super-admin/onboarding/${visitId}/complete-visit`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notes: findings, verificationReport: findings }),
     });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.message || 'Unable to submit inspection.');
     navigate('/super-admin/plan-recommendations');
+    return;
   };
   return (
     <DashboardContent>

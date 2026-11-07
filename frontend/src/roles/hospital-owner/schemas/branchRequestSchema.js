@@ -40,16 +40,6 @@ export const states = [
   'Uttarakhand',
   'West Bengal',
 ];
-export const planCatalog = [
-  { id: 'basic', name: 'Basic', description: 'Entry-level plan preference for a smaller branch.' },
-  { id: 'standard', name: 'Standard', description: 'Plan preference for a growing branch.' },
-  { id: 'premium', name: 'Premium', description: 'Advanced plan preference for a larger branch.' },
-  {
-    id: 'enterprise',
-    name: 'Enterprise',
-    description: 'Plan preference for a complex hospital network.',
-  },
-];
 export const capacityFields = {
   expectedDoctors: 'Expected Doctors',
   expectedStaff: 'Expected Staff',
@@ -105,7 +95,7 @@ export const branchRequestSchema = z.object({
     .trim()
     .max(255)
     .refine(
-      (value) => !value || z.email().safeParse(value).success,
+      (value) => !value || z.string().email().safeParse(value).success,
       'Enter a valid email address.'
     ),
   contactNumber: text(30).refine(
@@ -121,10 +111,7 @@ export const branchRequestSchema = z.object({
   pinCode: z.string().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit Indian PIN code.'),
   ...Object.fromEntries(Object.keys(capacityFields).map((key) => [key, number])),
   ...Object.fromEntries(Object.keys(facilityFields).map((key) => [key, z.boolean()])),
-  preferredPlan: z.enum(
-    planCatalog.map((plan) => plan.id),
-    { error: 'Select a preferred subscription plan.' }
-  ),
+  preferredPlan: z.string().uuid('Select a subscription plan.'),
 });
 export const stepFields = [
   Object.keys(defaultValues).slice(0, 9),

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import com.hms.modules.audit.repository.LoginAuditLogRepository;
 import com.hms.modules.audit.service.LoginAuditService;
 import com.hms.modules.auth.dto.request.ChangePasswordRequest;
 import com.hms.modules.auth.dto.request.ForgotPasswordRequest;
@@ -18,16 +19,14 @@ import com.hms.modules.auth.dto.request.LoginRequest;
 import com.hms.modules.auth.dto.request.LogoutRequest;
 import com.hms.modules.auth.dto.request.RefreshRequest;
 import com.hms.modules.auth.dto.request.ResetPasswordRequest;
-import com.hms.modules.auth.dto.response.AuthBranchSummary;
-import com.hms.modules.auth.dto.response.AuthOrganizationSummary;
 import com.hms.modules.auth.dto.response.AuthResponse;
+import com.hms.modules.auth.dto.response.AuthOrganizationSummary;
+import com.hms.modules.auth.dto.response.AuthBranchSummary;
 import com.hms.modules.auth.dto.response.AuthUserSummary;
-import com.hms.modules.auth.dto.response.MfaRecoveryCodesResponse;
-import com.hms.modules.auth.dto.response.MfaSetupResponse;
 import com.hms.modules.auth.dto.response.SessionResponse;
 import com.hms.modules.auth.exception.InvalidCredentialsException;
-import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.exception.LoginRateLimitedException;
+import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.ratelimit.RateLimitProperties;
 import com.hms.common.ratelimit.RateLimiter;
 import com.hms.security.JwtAccessTokenClaims;
@@ -36,15 +35,16 @@ import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.user.entity.RefreshToken;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.entity.UserCredential;
-import com.hms.modules.user.entity.UserMfa;
 import com.hms.modules.user.repository.UserRepository;
-import com.hms.modules.user.service.MfaService;
+import com.hms.modules.user.repository.UserBranchRepository;
+import com.hms.modules.user.repository.RefreshTokenRepository;
+import com.hms.modules.user.entity.UserBranch;
 import com.hms.modules.user.service.PasswordResetService;
-import com.hms.modules.user.service.RecoveryCodeService;
 import com.hms.modules.user.service.RefreshTokenService;
 import com.hms.modules.user.service.SessionManagementService;
 import com.hms.modules.user.service.UserService;
 import com.hms.modules.subscription.service.SubscriptionActivationRequestService;
+import jakarta.servlet.http.HttpServletRequest;
 /**
  * Authentication workflow: login, refresh rotation, logout and credential change.
  */
@@ -62,11 +62,13 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetService passwordResetService;
     private final SessionManagementService sessionManagementService;
-    private final MfaService mfaService;
-    private final RecoveryCodeService recoveryCodeService;
     private final SubscriptionActivationRequestService subscriptionActivationRequestService;
     private final RateLimiter rateLimiter;
     private final RateLimitProperties rateLimitProperties;
+    private final UserBranchRepository userBranchRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final LoginAuditLogRepository loginAuditLogRepository;
+    private static final int MAX_CONCURRENT_SESSIONS = 5;
 
     @Autowired
     public AuthService(UserRepository userRepository,
@@ -78,11 +80,12 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        PasswordResetService passwordResetService,
                        SessionManagementService sessionManagementService,
-                       MfaService mfaService,
-                       RecoveryCodeService recoveryCodeService,
                        SubscriptionActivationRequestService subscriptionActivationRequestService,
+                       UserBranchRepository userBranchRepository,
                        RateLimiter rateLimiter,
-                       RateLimitProperties rateLimitProperties) {
+                       RateLimitProperties rateLimitProperties,
+                       RefreshTokenRepository refreshTokenRepository,
+                       LoginAuditLogRepository loginAuditLogRepository) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.refreshTokenService = refreshTokenService;
@@ -92,54 +95,24 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.passwordResetService = passwordResetService;
         this.sessionManagementService = sessionManagementService;
-        this.mfaService = mfaService;
-        this.recoveryCodeService = recoveryCodeService;
         this.subscriptionActivationRequestService = subscriptionActivationRequestService;
+        this.userBranchRepository = userBranchRepository;
         this.rateLimiter = rateLimiter;
         this.rateLimitProperties = rateLimitProperties;
-    }
-
-    /** Compatibility constructor for focused auth service tests. */
-    public AuthService(UserRepository userRepository,
-                       UserService userService,
-                       RefreshTokenService refreshTokenService,
-                       LoginAuditService loginAuditService,
-                       AccessContextService accessContextService,
-                       JwtAccessTokenService jwtAccessTokenService,
-                       PasswordEncoder passwordEncoder,
-                       PasswordResetService passwordResetService,
-                       SessionManagementService sessionManagementService,
-                       MfaService mfaService,
-                       RecoveryCodeService recoveryCodeService,
-                       SubscriptionActivationRequestService subscriptionActivationRequestService) {
-        this(userRepository, userService, refreshTokenService, loginAuditService, accessContextService,
-                jwtAccessTokenService, passwordEncoder, passwordResetService, sessionManagementService,
-                mfaService, recoveryCodeService, subscriptionActivationRequestService, null, null);
-    }
-
-    /** Compatibility constructor for focused auth service tests. */
-    public AuthService(UserRepository userRepository,
-                       UserService userService,
-                       RefreshTokenService refreshTokenService,
-                       LoginAuditService loginAuditService,
-                       AccessContextService accessContextService,
-                       JwtAccessTokenService jwtAccessTokenService,
-                       PasswordEncoder passwordEncoder,
-                       PasswordResetService passwordResetService,
-                       SessionManagementService sessionManagementService,
-                       MfaService mfaService,
-                       RecoveryCodeService recoveryCodeService) {
-        this(userRepository, userService, refreshTokenService, loginAuditService, accessContextService,
-                jwtAccessTokenService, passwordEncoder, passwordResetService, sessionManagementService,
-                mfaService, recoveryCodeService, null, null, null);
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.loginAuditLogRepository = loginAuditLogRepository;
     }
 
     @Transactional(noRollbackFor = {InvalidCredentialsException.class, UnauthorizedException.class})
     public AuthResponse login(LoginRequest request) {
-        return login(request, null);
+        return login(request, null, null, null);
     }
     @Transactional(noRollbackFor = {InvalidCredentialsException.class, UnauthorizedException.class})
     public AuthResponse login(LoginRequest request, UUID trustedOrganizationId) {
+        return login(request, trustedOrganizationId, null, null);
+    }
+    @Transactional(noRollbackFor = {InvalidCredentialsException.class, UnauthorizedException.class})
+    public AuthResponse login(LoginRequest request, UUID trustedOrganizationId, String ipAddress, String userAgent) {
         if (trustedOrganizationId != null && request.organizationId() != null && !trustedOrganizationId.equals(request.organizationId())) {
             throw new UnauthorizedException("AUTH_TENANT_MISMATCH", "This login URL belongs to another hospital");
         }
@@ -206,41 +179,21 @@ public class AuthService {
             throw invalidCredentials();
         }
 
-        // Resolve user's roles to check for privileged roles requiring MFA
-        // Check if user has a privileged role that requires MFA
-        boolean isPrivilegedRole = mfaService.isPrivilegedRole(userRoles);
-        boolean mfaEnabled = mfaService.requiredFor(user.getId());
+        // Resolve user's roles
+        boolean isPrivilegedRole = userRoles.contains("SUPER_ADMIN");
 
-        // Enforce MFA for privileged roles
-        if (isPrivilegedRole) {
-            if (!mfaEnabled) {
-                loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false, "MFA_ENROLLMENT_REQUIRED");
-                throw new UnauthorizedException("AUTH_MFA_ENROLLMENT_REQUIRED",
-                        "Multi-factor authentication enrollment is required for privileged roles");
-            }
-        }
-
-        // Require MFA challenge if MFA is enabled (either by privilege or opt-in)
-        if (mfaEnabled || isPrivilegedRole) {
-            String code = request.mfaCode();
-            if (code == null || code.isBlank()) {
-                loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false, "MFA_REQUIRED");
-                throw new UnauthorizedException("AUTH_MFA_REQUIRED", "Multi-factor authentication code is required");
-            }
-            try {
-                mfaService.verifyLogin(user.getId(), code);
-            } catch (UnauthorizedException mfaFailure) {
-                // Failed MFA challenges count toward the same lockout threshold as
-                // failed passwords, preventing unlimited code guessing (BUG-005).
-                userService.registerFailedLogin(credential);
-                throw mfaFailure;
-            }
-        }
         // credentialForUpdate holds the per-user credential lock until this login
         // transaction completes. Refresh the user row after obtaining it so a
         // concurrent login cannot reuse a stale pre-lock lastLoginAt value.
         userService.refreshLoginState(user);
         boolean firstSuccessfulAdminLogin = user.getLastLoginAt() == null && userRoles.contains("HOSPITAL_ADMIN");
+        if (firstSuccessfulAdminLogin && userBranchRepository != null) {
+            for (UserBranch assignment : userBranchRepository.findByUserIdAndStatus(
+                    user.getId(), "PENDING_ADMIN_ACTIVATION")) {
+                assignment.setStatus(STATUS_ACTIVE);
+                userBranchRepository.save(assignment);
+            }
+        }
         userService.registerSuccessfulLogin(user);
         if (userRoles.contains("HOSPITAL_OWNER") && subscriptionActivationRequestService != null) {
             subscriptionActivationRequestService.ensureProvisionedAdminInviteNotifications(
@@ -253,6 +206,21 @@ public class AuthService {
             }
             subscriptionActivationRequestService.requestForHospitalAdminLogin(user.getId(), user.getOrganizationId());
         }
+
+        // SEC-051: Concurrent session control — limit active sessions per user
+        List<RefreshToken> activeTokens = refreshTokenRepository.findByUserIdAndRevokedAtIsNull(user.getId());
+        if (activeTokens.size() >= MAX_CONCURRENT_SESSIONS) {
+            // Revoke oldest sessions to make room
+            activeTokens.stream()
+                    .sorted((a, b) -> {
+                        Instant ta = a.getCreatedAt() != null ? a.getCreatedAt() : Instant.EPOCH;
+                        Instant tb = b.getCreatedAt() != null ? b.getCreatedAt() : Instant.EPOCH;
+                        return ta.compareTo(tb);
+                    })
+                    .limit(activeTokens.size() - MAX_CONCURRENT_SESSIONS + 1)
+                    .forEach(token -> token.setRevokedAt(Instant.now()));
+        }
+
         AuthResponse response = issue(user);
         loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", true, null);
         return response;
@@ -265,29 +233,6 @@ public class AuthService {
                 .orElseThrow(() -> new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token is invalid"));
         if (!STATUS_ACTIVE.equals(user.getStatus())) {
             throw new UnauthorizedException("AUTH_ACCOUNT_LOCKED", "Account is not active");
-        }
-        
-        // Check if user has a privileged role requiring MFA
-        AccessContextService.UserAccessContext accessContext = accessContextService.resolve(user);
-        Set<String> userRoles = accessContext.roles();
-        boolean isPrivilegedRole = mfaService.isPrivilegedRole(userRoles);
-        boolean mfaEnabled = mfaService.requiredFor(user.getId());
-        
-        // Prevent refresh token bypass for privileged users without MFA enrollment
-        if (isPrivilegedRole && !mfaEnabled) {
-            throw new UnauthorizedException("AUTH_MFA_ENROLLMENT_REQUIRED",
-                    "Multi-factor authentication enrollment is required for privileged roles");
-        }
-        
-        // For privileged users with MFA enabled, verify the MFA challenge was completed
-        // (the verifyLogin call during login already ensured this, but we double-check
-        // that the user's MFA is in an enabled state)
-        if (isPrivilegedRole && mfaEnabled) {
-            UserMfa userMfa = mfaService.requireRecord(user.getId());
-            if (!Boolean.TRUE.equals(userMfa.getEnabled())) {
-                throw new UnauthorizedException("AUTH_MFA_ENROLLMENT_REQUIRED",
-                        "Multi-factor authentication must be enabled for privileged roles");
-            }
         }
         
         RefreshTokenService.IssuedRefreshToken rotated = refreshTokenService.rotate(current);
@@ -341,28 +286,6 @@ public class AuthService {
     @Transactional
     public void logoutAll(UUID userId) {
         sessionManagementService.logoutAll(userId);
-    }
-
-    @Transactional
-    public MfaSetupResponse setupMfa(UUID userId) {
-        User user = userService.require(userId);
-        return mfaService.setup(userId, user.getEmail());
-    }
-
-    @Transactional
-    public void enableMfa(UUID userId, String code) {
-        mfaService.enable(userId, code);
-    }
-
-    @Transactional
-    public void disableMfa(UUID userId, String code) {
-        mfaService.disable(userId, code);
-    }
-
-    @Transactional
-    public MfaRecoveryCodesResponse generateRecoveryCodes(UUID userId) {
-        List<String> codes = recoveryCodeService.generateRecoveryCodes(userId);
-        return new MfaRecoveryCodesResponse(codes);
     }
 
     private AuthResponse issue(User user) {

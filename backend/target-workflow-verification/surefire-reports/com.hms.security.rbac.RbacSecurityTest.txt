@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.hms.security.rbac.RbacSecurityTest
+-------------------------------------------------------------------------------
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.023 s -- in com.hms.security.rbac.RbacSecurityTest

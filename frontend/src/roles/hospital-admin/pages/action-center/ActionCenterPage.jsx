@@ -1,9 +1,11 @@
 import './ActionCenterPage.css';
 
 import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
 
 import {
   Button,
+  Alert,
   TableRow,
   TableHead,
   TableBody,
@@ -14,11 +16,10 @@ import { matchesSearch } from 'src/components/search/search';
 import { usePageSearch } from 'src/components/search/PageSearchContext';
 import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 
-import { adminTasks } from '../../services/readiness';
+import { directory } from '../../services/adminService';
 import { useAdmin } from '../../components/AdminContext';
 import { useAdminQuery } from '../../hooks/useAdminQuery';
 import { HmsRowActionsMenu } from '../../components/HmsRowActionsMenu';
-import { demoSnapshot, markActionReviewed } from '../../services/adminEnhancements';
 import { AdminPage, QueryState, SummaryCards, DetailsSection } from '../../components/AdminPage';
 
 export default function ActionCenterPage({ details = false }) {
@@ -26,8 +27,24 @@ export default function ActionCenterPage({ details = false }) {
   const { query: pageQuery } = usePageSearch();
   const { id } = useParams();
   const filters = {};
-  const query = useAdminQuery(['action-center'], (ctx) => adminTasks(demoSnapshot(ctx)));
-  const tasks = query.data || [];
+  const [error, setError] = useState('');
+  const query = useAdminQuery(
+    ['action-center'],
+    (ctx) => directory(ctx.api, ctx.session, ctx.branch),
+    'USER_VIEW'
+  );
+  const tasks = (query.data || []).map((person) => ({
+    id: 'onboard-' + person.id,
+    title: 'Complete onboarding',
+    record: person.firstName + ' ' + person.lastName,
+    module: 'Onboarding',
+    priority: person.accountStatus === 'ACTIVE' ? 'LOW' : 'HIGH',
+    workflow: '/hospital-admin/onboarding/' + person.id,
+    recordId: person.id,
+    explanation: person.accountStatus !== 'ACTIVE' ? 'Account not yet active.' : 'Onboarding complete.',
+    createdAt: person.createdAt,
+    status: 'PENDING',
+  }));
   const searchedTasks = tasks.filter(task => matchesSearch(task, pageQuery));
   const selected = tasks.find((task) => task.id === id);
   const rows = searchedTasks.filter((task) =>
@@ -42,6 +59,7 @@ export default function ActionCenterPage({ details = false }) {
   return (
     <AdminPage title={details ? 'Action Details' : 'Action Center'}>
       <QueryState query={query}>
+        {error && <Alert severity="error">{error}</Alert>}
         <SummaryCards
           entries={[
             ['Total Pending Actions', tasks.length],
@@ -107,8 +125,7 @@ export default function ActionCenterPage({ details = false }) {
                             label: 'Mark Reviewed',
                             allowed: context.session.permissions.includes('USER_UPDATE'),
                             run: async () => {
-                              markActionReviewed(context, task.id);
-                              await query.refetch();
+                              setError('Backend action review API is not yet available.');
                             },
                           },
                           {

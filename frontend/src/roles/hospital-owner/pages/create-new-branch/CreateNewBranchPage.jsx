@@ -26,9 +26,11 @@ import {
 } from '@mui/material';
 
 import { DashboardContent } from 'src/layouts/dashboard';
-import { useBranchDemoState } from 'src/roles/super-admin/demo/branch-workflow/branchDemoStore';
+import { useQuery } from '@tanstack/react-query';
 
 import { useBranchRequest } from '../../hooks/useBranchRequest';
+import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';
+import { ownerBackendApi } from '../../services/ownerBackendApi';
 import {
   BranchRequestStatus,
   BranchRequestConfirmation,
@@ -45,7 +47,9 @@ const steps = [
   'Subscription Plan',
 ];
 export function CreateNewBranchPage() {
-  const request = useBranchRequest();
+  const { api, identity } = useOwnerRuntime();
+  const plansQuery = useQuery({ queryKey: ['owner-branch-plans'], queryFn: () => ownerBackendApi.plans(api) });
+  const request = useBranchRequest({ api, context: identity });
   const {
     form,
     record,
@@ -65,7 +69,6 @@ export function CreateNewBranchPage() {
   const [confirm, setConfirm] = useState(false);
   const [status, setStatus] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
-  const workflow = useBranchDemoState().requests.find((item) => item.id === record?.id);
   if (!record)
     return (
       <DashboardContent>
@@ -75,11 +78,11 @@ export function CreateNewBranchPage() {
         <Alert severity="error">{error}</Alert>
         <Typography sx={{ mt: 2 }}>
           Saved records have not been changed. Restore a valid backup or use another browser profile
-          for a fresh demo.
+          to start again.
         </Typography>
       </DashboardContent>
     );
-  const submitted = record.status === 'Submitted';
+  const submitted = record.status !== 'DRAFT';
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (await review()) setConfirm(true);
@@ -110,8 +113,7 @@ export function CreateNewBranchPage() {
         )}
       </Box>
       <Alert severity="info" sx={{ mb: 3 }}>
-        Demo Mode - Hospital Owner workspace for {context.organizationName}. Drafts and requests are
-        stored only on this device. Production authentication is not connected.
+        Your request is created in the HMS backend and is visible to Super Admin for review.
       </Alert>
       {error && (
         <Alert severity="error" sx={{ mb: 3 }}>
@@ -121,7 +123,7 @@ export function CreateNewBranchPage() {
       <Card className="branch-request-progress">
         <Stack direction="row" justifyContent="space-between" alignItems="center" gap={2}>
           <Typography variant="subtitle2">
-            {submitted ? 'Request submitted locally' : `Step ${step + 1} of 3`}
+            {submitted ? 'Request submitted for review' : `Step ${step + 1} of 3`}
           </Typography>
           <Typography variant="caption" color="text.secondary">
             {record.updatedAt
@@ -148,10 +150,10 @@ export function CreateNewBranchPage() {
       {submitted ? (
         <Card className="branch-request-success">
           <CheckCircle2 size={48} />
-          <Typography variant="h5">Demo request submitted successfully</Typography>
+          <Typography variant="h5">Branch request submitted successfully</Typography>
           <Typography color="text.secondary">
-            Your request is saved locally. No request was sent to SUPER_ADMIN and no subscription
-            has been activated.
+            Your request is awaiting Super Admin review. No subscription is activated until the
+            configured approval workflow is complete.
           </Typography>
           <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
             {record.id}
@@ -168,7 +170,7 @@ export function CreateNewBranchPage() {
           <Box component="form" noValidate onSubmit={handleSubmit} className="branch-request-form">
             {step === 0 && <BranchInformationSections />}
             {step === 1 && <CapacityFacilitySections />}
-            {step === 2 && <SubscriptionPlanSection />}
+            {step === 2 && <SubscriptionPlanSection plans={plansQuery.data || []} />}
             {step === 2 && (
               <Alert severity="warning">
                 Plan choice is a preference for review. Payment verification alone never starts a
@@ -219,7 +221,7 @@ export function CreateNewBranchPage() {
           if (await submit()) setConfirm(false);
         }}
       />
-      <BranchRequestStatus open={status} record={record} workflow={workflow} onClose={() => setStatus(false)} />
+      <BranchRequestStatus open={status} record={record} onClose={() => setStatus(false)} />
       <Dialog
         open={resetOpen}
         onClose={() => setResetOpen(false)}
@@ -230,7 +232,7 @@ export function CreateNewBranchPage() {
         </DialogTitle>
         <DialogContent>
           {submitted
-            ? 'A new empty draft will be created. Previously submitted demo requests will be preserved.'
+            ? 'A new empty draft will be created. Previously submitted server requests will be preserved.'
             : 'The current draft values will be cleared. This action cannot be undone.'}
         </DialogContent>
         <DialogActions>

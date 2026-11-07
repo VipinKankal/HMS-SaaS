@@ -20,6 +20,12 @@ function HospitalsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveHospitalId, setArchiveHospitalId] = useState(null);
+  const [archiveReason, setArchiveReason] = useState('');
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [restoreHospitalId, setRestoreHospitalId] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -67,6 +73,74 @@ function HospitalsPage() {
 
   const handleStatusChange = (e) => {
     setStatusFilter(e.target.value);
+  };
+
+  const openArchiveModal = (id) => {
+    setArchiveHospitalId(id);
+    setArchiveReason('');
+    setArchiveOpen(true);
+  };
+
+  const openRestoreModal = (id) => {
+    setRestoreHospitalId(id);
+    setRestoreOpen(true);
+  };
+
+  const handleArchive = async () => {
+    if (archiveReason.trim() !== 'REMOVE') {
+      setArchiveOpen(false);
+      alert('Confirmation required: type "REMOVE" to proceed.');
+      return;
+    }
+    setArchiveLoading(true);
+    try {
+      const response = await apiFetch(`/api/v1/organizations/${archiveHospitalId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ organizationName: null, archiveReason: archiveReason }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'Archive failed.');
+      setArchiveOpen(false);
+      setArchiveReason('');
+      setArchiveLoading(false);
+      // Refresh hospitals list
+      setRegistered((prev) => prev.filter((h) => h.id !== archiveHospitalId));
+      setTotal((prev) => prev - 1);
+    } catch (error) {
+      setArchiveLoading(false);
+      alert(error.message || 'Archive failed.');
+    }
+  };
+
+  const handleRestore = async () => {
+    setRestoreOpen(false);
+    setArchiveLoading(true);
+    try {
+      const response = await apiFetch(`/api/v1/organizations/${restoreHospitalId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restore: true }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'Restore failed.');
+      setRestoreOpen(false);
+      setArchiveLoading(false);
+      // Refresh hospitals list - restore hospital
+      const restored = {
+        id: restoreHospitalId,
+        name: 'Restored Hospital',
+        type: '—',
+        city: '',
+        status: 'active',
+        isArchived: false,
+      };
+      setRegistered((prev) => [...prev, restored]);
+      setTotal((prev) => prev + 1);
+    } catch (error) {
+      setArchiveLoading(false);
+      alert(error.message || 'Restore failed.');
+    }
   };
 
   return (
@@ -122,7 +196,6 @@ function HospitalsPage() {
                 <TableCell>{'Hospital Name'}</TableCell>
                 <TableCell>{'Hospital Type'}</TableCell>
                 <TableCell>{'City / State'}</TableCell>
-                <TableCell>{'Official Contact'}</TableCell>
                 <TableCell>{'Registration Status'}</TableCell>
                 <TableCell sx={{ width: 140 }}>{'Actions'}</TableCell>
               </TableRow>
@@ -143,11 +216,6 @@ function HospitalsPage() {
                   <TableCell>{hospital.type}</TableCell>
                   <TableCell>{hospital.city}</TableCell>
                   <TableCell>
-                    <Typography variant="body2" color="text.primary">
-                      {hospital.type}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
                     <Chip
                       label={hospital.status}
                       color={hospital.status === 'active' ? 'success' : hospital.status === 'pending' ? 'warning' : 'error'}
@@ -162,11 +230,11 @@ function HospitalsPage() {
                         <Iconify icon="lucide:edit" />
                       </IconButton>
                       {hospital.isArchived ? (
-                        <IconButton size="small" aria-label="Restore" onClick={() => navigate(`/super-admin/hospitals/${hospital.id}/restore`)}>
+                        <IconButton size="small" aria-label="Restore" onClick={() => openRestoreModal(hospital.id)}>
                           <Iconify icon="lucide:undo" />
                         </IconButton>
                       ) : (
-                        <IconButton size="small" aria-label="Archive" onClick={() => navigate(`/super-admin/hospitals/${hospital.id}/archive`)}>
+                        <IconButton size="small" aria-label="Archive" onClick={() => openArchiveModal(hospital.id)}>
                           <Iconify icon="lucide:archive" />
                         </IconButton>
                       )}
@@ -226,7 +294,6 @@ function Input({ placeholder, value, onChange }) {
       placeholder={placeholder}
       value={value}
       onChange={onChange}
-      sx={{ ...sx }}
     />
   );
 }
@@ -238,7 +305,6 @@ function Select({ value, onChange, children }) {
       select
       value={value}
       onChange={onChange}
-      sx={{ ...sx }}
     >
       {children}
     </TextField>
@@ -246,7 +312,6 @@ function Select({ value, onChange, children }) {
 }
 
 function Pagination({ count, page, onChange }) {
-  // Render pagination manually without Material UI
   const pages = Array.from({ length: count }, (_, i) => i + 1);
   return (
     <div sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>

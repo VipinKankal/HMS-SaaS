@@ -134,10 +134,10 @@ function HospitalRecordPage() {
   const invitation = persistedInvitation;
   const eligibility = onboarded ? { eligible: onboarded.ownerInvitation?.status === 'ACCEPTED', branches: [] } : { eligible: false, branches: [] };
   const milestones = [
-    ['Main Branch Registration', !!onboarded?.registeredBranches?.length, onboarded?.registeredBranches?.length ? `${onboarded.registeredBranches.length} branch record(s) registered.` : 'No branch has been registered yet.'],
-    ['Subscription Assignment', onboarded?.registeredBranches?.[0]?.plan !== 'Not Assigned', onboarded?.registeredBranches?.[0]?.plan === 'Not Assigned' ? 'No branch subscription has been assigned.' : `${onboarded.registeredBranches[0].plan} plan assigned; activation is tracked separately.`],
+    ['Main Branch Registration', !!onboarded?.registeredBranches?.length, onboarded?.registeredBranches?.length ? `${onboarded?.registeredBranches.length} branch record(s) registered.` : 'No branch has been registered yet.'],
+    ['Subscription Assignment', onboarded?.registeredBranches?.[0]?.plan !== 'Not Assigned', onboarded?.registeredBranches?.[0]?.plan === 'Not Assigned' ? 'No branch subscription has been assigned.' : `${onboarded?.registeredBranches?.[0]?.plan} plan assigned; activation is tracked separately.`],
     ['Hospital Owner Invitation', invitation?.status === 'ACCEPTED', invitation ? `Invitation status: ${invitation.status}.` : 'Owner invitation has not been sent.'],
-    ['Preferred Hospital Admin Details', !!onboarded?.registeredBranches?.length && onboarded.registeredBranches.every((branch) => branch.adminInvitation?.email || branch.admin?.email), 'Preferred Hospital Admin details are recorded per branch when available.'],
+    ['Preferred Hospital Admin Details', !!onboarded?.registeredBranches?.length && onboarded?.registeredBranches.every((branch) => branch.adminInvitation?.email || branch.admin?.email), 'Preferred Hospital Admin details are recorded per branch when available.'],
     ['Activation Authorization', onboardingRequests.length > 0 && onboardingRequests.every((request) => request.authorization?.status === 'AUTHORIZED'), 'SUPER_ADMIN authorization is required before activation readiness.'],
     ['First Login & Activation', onboarded?.registeredBranches?.[0]?.lifecycle === 'ACTIVE', 'Activation requires an eligible Hospital Admin first login and an active subscription.'],
   ];

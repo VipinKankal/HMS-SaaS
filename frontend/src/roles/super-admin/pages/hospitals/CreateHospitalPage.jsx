@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
@@ -8,7 +8,8 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Stepper from '@mui/material/Stepper';
 import MenuItem from '@mui/material/MenuItem';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import StepLabel from '@mui/material/StepLabel';
 import TextField from '@mui/material/TextField';
 import { Iconify } from 'src/components/iconify';
@@ -101,10 +102,61 @@ function validateForm(formData) {
 
 function CreateHospitalPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { hospitalId } = useParams();
+  const isEditMode = Boolean(hospitalId || location.key === 'edit');
+
   const [activeStep, setActiveStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [registration, setRegistration] = useState(null);
   const [error, setError] = useState('');
+  const [hospitalData, setHospitalData] = useState(null);
+
+  useEffect(() => {
+    if (isEditMode && !hospitalData) {
+      apiFetch(`/api/v1/organizations/${hospitalId}`)
+        .then(async (response) => {
+          const body = await response.json().catch(() => ({}));
+          if (response.ok) setHospitalData(body.data || null);
+        })
+        .catch((err) => {
+          console.error('Failed to load hospital data for edit:', err);
+          setError('Unable to load hospital data.');
+        });
+    }
+  }, [hospitalId, isEditMode]);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (isSubmitting) return;
+    const formData = Object.fromEntries(new FormData(event.currentTarget).entries());
+    formData.establishedYear = formData.establishedYear ? Number(formData.establishedYear) : undefined;
+    const validationErrors = validateForm(formData);
+    if (validationErrors.length > 0) {
+      setError(validationErrors.join(' '));
+      setIsSubmitting(false);
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const method = isEditMode ? 'PUT' : 'POST';
+      const url = isEditMode ? `/api/v1/organizations/${hospitalId}` : '/api/v1/super-admin/hospital-registrations';
+      const response = await apiFetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify(formData),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'Unable to save hospital.');
+      const record = body.data;
+      setError('');
+      setRegistration(record);
+      if (!isEditMode) setActiveStep(3);
+    } catch (failure) {
+      setError(failure.message || 'Unable to save hospital.');
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <DashboardContent maxWidth="md">
@@ -112,40 +164,17 @@ function CreateHospitalPage() {
         <Button color="inherit" onClick={() => navigate('/super-admin/hospitals')} sx={{ mb: 1 }}>
           Back to Hospitals
         </Button>
-        <Typography variant="h4">Register New Hospital</Typography>
+        {isEditMode ? (
+          <Typography variant="h4">Edit Hospital</Typography>
+        ) : (
+          <Typography variant="h4">Register New Hospital</Typography>
+        )}
       </Box>
 
       <Card
         component="form"
         noValidate
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (isSubmitting) return;
-          const formData = Object.fromEntries(new FormData(event.currentTarget).entries());
-          formData.establishedYear = formData.establishedYear ? Number(formData.establishedYear) : undefined;
-          const validationErrors = validateForm(formData);
-          if (validationErrors.length > 0) {
-            setError(validationErrors.join(' '));
-            setIsSubmitting(false);
-            return;
-          }
-          setIsSubmitting(true);
-          try {
-            const response = await apiFetch('/api/v1/super-admin/hospital-registrations', {
-              method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-              body: JSON.stringify(formData),
-            });
-            const body = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(body.message || 'Unable to register hospital.');
-            const record = body.data;
-            setError('');
-            setRegistration(record);
-            setActiveStep(3);
-          } catch (failure) {
-            setError(failure.message || 'Unable to register hospital.');
-            setIsSubmitting(false);
-          }
-        }}
+        onSubmit={handleSubmit}
         onReset={() => {
           setActiveStep(0);
           setIsSubmitting(false);

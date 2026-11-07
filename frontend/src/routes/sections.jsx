@@ -379,6 +379,14 @@ const routesSection = [
     ),
   },
   {
+    path: 'super-admin/hospitals/:hospitalId/edit',
+    element: (
+      <SuperAdminLayout>
+        <CreateHospitalPage />
+      </SuperAdminLayout>
+    ),
+  },
+  {
     path: 'super-admin/hospitals/:hospitalId/branches/:branchId',
     element: (
       <SuperAdminLayout>

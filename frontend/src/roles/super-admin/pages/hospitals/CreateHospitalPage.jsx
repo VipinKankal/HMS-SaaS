@@ -8,7 +8,7 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Stepper from '@mui/material/Stepper';
 import MenuItem from '@mui/material/MenuItem';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import StepLabel from '@mui/material/StepLabel';
 import TextField from '@mui/material/TextField';
@@ -16,8 +16,9 @@ import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
 import { apiFetch } from 'src/services/apiClient';
 import { DashboardContent } from 'src/layouts/dashboard';
+import { useNavigate } from 'react-router-dom';
 
-const steps = ['Hospital Information', 'Contact Information', 'Owner Details', 'Registration Successful'];
+const steps = ['Hospital Information', 'Contact Information', 'Owner Details', 'Review Changes'];
 
 function SectionTitle({ children }) {
   return <Typography variant="h6">{children}</Typography>;
@@ -34,8 +35,9 @@ const stepFields = {
   2: ['ownerName', 'ownerEmail', 'ownerMobile', 'notes'],
 };
 
-function validateField(name, value) {
+function validateField(name, value, originalValue) {
   const trimmed = String(value ?? '').trim();
+  const origTrimmed = String(originalValue ?? '').trim();
   switch (name) {
     case 'hospitalName':
       return trimmed ? null : 'Hospital Name is required.';
@@ -58,6 +60,7 @@ function validateField(name, value) {
     case 'officialEmail':
       if (!trimmed) return 'Official Email is required.';
       if (!emailRegex.test(trimmed)) return 'Enter a valid Official Email.';
+      if (origTrimmed !== trimmed) return 'Official Email has been modified.';
       return null;
     case 'contactNumber': {
       const digits = String(value ?? '').replace(/\D/g, '');
@@ -86,16 +89,16 @@ function validateField(name, value) {
   }
 }
 
-function validateStep(step, formData) {
+function validateStep(step, formData, originalData) {
   return stepFields[step]
-    .map((name) => validateField(name, formData[name]))
+    .map((name) => validateField(name, formData[name], originalData[name]))
     .filter(Boolean);
 }
 
-function validateForm(formData) {
+function validateForm(formData, originalData) {
   const errors = [];
   for (const step of Object.keys(stepFields)) {
-    errors.push(...validateStep(Number(step), formData));
+    errors.push(...validateStep(Number(step), formData, originalData));
   }
   return errors;
 }
@@ -131,6 +134,10 @@ function CreateHospitalPage() {
     notes: '',
   });
 
+  const [previousFormValues, setPreviousFormValues] = useState(null);
+  const [modifiedFields, setModifiedFields] = useState({});
+  const [showUnsavedWarning, setShowUnsavedWarning] = useState(false);
+
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -159,6 +166,25 @@ function CreateHospitalPage() {
               ownerMobile: body.data?.ownerMobile || '',
               notes: body.data?.notes || '',
             });
+            setPreviousFormValues({
+              hospitalName: body.data?.name || '',
+              hospitalType: body.data?.hospitalType || '',
+              establishedYear: body.data?.establishedYear || '',
+              gstin: body.data?.gstin || '',
+              licenseNumber: body.data?.licenseNumber || '',
+              officialEmail: body.data?.officialEmail || '',
+              contactNumber: body.data?.contactNumber || '',
+              website: body.data?.website || '',
+              address: body.data?.address || '',
+              city: body.data?.city || '',
+              state: body.data?.state || '',
+              pinCode: body.data?.pinCode || '',
+              country: body.data?.country || 'India',
+              ownerName: body.data?.ownerName || '',
+              ownerEmail: body.data?.ownerEmail || '',
+              ownerMobile: body.data?.ownerMobile || '',
+              notes: body.data?.notes || '',
+            });
           }
         })
         .catch((err) => {
@@ -168,12 +194,31 @@ function CreateHospitalPage() {
     }
   }, [hospitalId, isEditMode]);
 
+  const computeModifiedFields = () => {
+    const current = formValues;
+    const previous = previousFormValues || {};
+    const modified = {};
+    Object.keys(current).forEach((key) => {
+      if (current[key] !== previous[key]) {
+        modified[key] = {
+          previous: previous[key],
+          current: current[key],
+        };
+      }
+    });
+    setModifiedFields(modified);
+  };
+
+  useEffect(() => {
+    computeModifiedFields();
+  }, [formValues, previousFormValues]);
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (isSubmitting) return;
     const formData = Object.fromEntries(new FormData(event.currentTarget).entries());
     formData.establishedYear = formData.establishedYear ? Number(formData.establishedYear) : undefined;
-    const validationErrors = validateForm(formData);
+    const validationErrors = validateForm(formData, previousFormValues);
     if (validationErrors.length > 0) {
       setError(validationErrors.join(' '));
       setIsSubmitting(false);
@@ -213,6 +258,39 @@ function CreateHospitalPage() {
         )}
       </Box>
 
+      {isEditMode && previousFormValues && (
+        <Box sx={{ mb: 2, p: 1, borderRadius: 1, background: 'var(--mui-surface)', marginBottom: 2 }}>
+          <Typography variant="body2" color="text.secondary">
+            Modified fields: {Object.keys(modifiedFields).length}
+          </Typography>
+          {Object.entries(modifiedFields).length > 0 && (
+            <Box sx={{ mt: 1 }}>
+              {Object.entries(modifiedFields).map(([key, { previous, current }]) => (
+                <div key={key} sx={{ mb: 0.5, p: 0.5, borderRadius: 1, background: 'var(--mui-outline)' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ mr: 1 }}>
+                    {key.replace(/([A-Z])/g, ' $1').trim()}: 
+                  </Typography>
+                  <Typography variant="body2" sx={{ flex: 1 }}>
+                    <Typography color="text.secondary">Previous:</Typography> {previous}
+                    <Typography sx={{ marginLeft: 1, color: 'primary' }}>Updated:</Typography> {current}
+                  </Typography>
+                </div>
+              ))}
+            </Box>
+          )}
+          {Object.entries(modifiedFields).length > 0 && (
+            <Typography variant="body2" color="text.error" sx={{ mt: 1 }}>
+              Changes will be saved to the hospital record.
+            </Typography>
+          )}
+          {modifiedFields.ownerEmail && (
+            <Typography variant="body2" color="text.warning" sx={{ mt: 1 }}>
+              ⚠ Owner Email change may affect hospital administrator identity. Verify with the hospital owner.
+            </Typography>
+          )}
+        </Box>
+      )}
+
       <Card
         component="form"
         ref={formRef}
@@ -223,6 +301,7 @@ function CreateHospitalPage() {
           setIsSubmitting(false);
           setRegistration(null);
           setError('');
+          setShowUnsavedWarning(false);
         }}
         sx={{ p: 3 }}
       >
@@ -332,29 +411,44 @@ function CreateHospitalPage() {
             </Grid>
           </Box>
 
-          {activeStep === 3 && registration && (
-            <Box sx={{ textAlign: 'center' }}>
-              <Iconify icon="solar:check-circle-bold" width={72} sx={{ color: 'success.main' }} />
-              <Typography variant="h4" sx={{ mt: 2 }}>Hospital Registration Successful!</Typography>
-              <Stack spacing={1} sx={{ mt: 3, textAlign: 'left' }}>
-                <Typography><strong>Hospital:</strong> {registration.hospitalName}</Typography>
-                <Typography><strong>Hospital ID:</strong> {registration.id}</Typography>
-                <Typography><strong>Registration status:</strong> Successful</Typography>
-                <Typography><strong>Setup status:</strong> Pending Setup</Typography>
-              </Stack>
+          {activeStep === 3 && (
+            <Box sx={{ p: 2, borderRadius: 1, background: 'var(--mui-surface)', marginTop: 2 }}>
+              {Object.keys(modifiedFields).length > 0 ? (
+                <Typography variant="h6">Review Changes</Typography>
+              ) : (
+                <Typography variant="h6">Review Changes (no modifications)</Typography>
+              )}
+              <Typography variant="body2" color="text.secondary">
+                The following fields have been modified:
+              </Typography>
+              {Object.keys(modifiedFields).length > 0 ? (
+                <Box sx={{ mt: 1 }}>
+                  {Object.entries(modifiedFields).map(([key, { previous, current }]) => (
+                    <div key={key} sx={{ mb: 0.5, p: 0.5, borderRadius: 1, background: 'var(--mui-outline)' }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ mr: 1 }}>
+                        {key.replace(/([A-Z])/g, ' $1').trim()}: 
+                      </Typography>
+                      <Typography variant="body2" sx={{ flex: 1 }}>
+                        <Typography color="text.secondary">Previous:</Typography> {previous}
+                        <Typography sx={{ marginLeft: 1, color: 'primary' }}>Updated:</Typography> {current}
+                      </Typography>
+                    </div>
+                  ))}
+                </Box>
+              ) : (
+                <Typography variant="body2" color="text.secondary">No fields modified.</Typography>
+              )}
+              {modifiedFields.ownerEmail && (
+                <Typography variant="body2" color="text.warning" sx={{ mt: 1 }}>
+                  ⚠ Owner Email change may affect hospital administrator identity. Verify with the hospital owner.
+                </Typography>
+              )}
             </Box>
           )}
 
-          {error && (
-            <Alert severity="error">
-              {error.split('\n').map((msg, i) => (
-                <div key={i}>{msg}</div>
-              ))}
-            </Alert>
-          )}
           {activeStep !== 3 && <Stack direction="row" justifyContent="flex-end" spacing={1}>
-            <Button type="reset" color="inherit">
-              Reset
+            <Button type="reset" color="inherit" onClick={() => setShowUnsavedWarning(true)}>
+              Cancel
             </Button>
             {activeStep > 0 && <Button onClick={() => setActiveStep(activeStep - 1)}>Back</Button>}
             {activeStep < 2 ? (
@@ -364,7 +458,7 @@ function CreateHospitalPage() {
                   const formData = formRef.current
                     ? Object.fromEntries(new FormData(formRef.current).entries())
                     : {};
-                  const stepErrors = validateStep(activeStep, formData);
+                  const stepErrors = validateStep(activeStep, formData, previousFormValues);
                   if (stepErrors.length > 0) {
                     setError(stepErrors.join('\n'));
                     return;
@@ -376,12 +470,26 @@ function CreateHospitalPage() {
                 Next
               </Button>
             ) : (
-              <Button type="submit" variant="contained" disabled={isSubmitting}>
-                {isSubmitting ? 'Submitting…' : 'Submit'}
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={Object.keys(modifiedFields).length === 0 || isSubmitting}
+                sx={{ mr: 1 }}
+              >
+                {isSubmitting ? 'Submitting…' : 'Save Changes'}
               </Button>
             )}
-          </Stack>
-          }
+            {isEditMode && (
+              <Button
+                variant="outlined"
+                onClick={() => navigate(`/super-admin/hospitals/${hospitalId}/archive`)}
+                sx={{ mr: 1 }}
+                disabled={isSubmitting}
+              >
+                Remove
+              </Button>
+            )}
+          </Stack>}
           {activeStep === 3 && registration && (
             <Stack direction="row" justifyContent="center" spacing={1}>
               <Button
@@ -391,6 +499,25 @@ function CreateHospitalPage() {
                 Close
               </Button>
             </Stack>
+          )}
+          {showUnsavedWarning && (
+            <Dialog open={true} onClose={() => setShowUnsavedWarning(false)} fullWidth maxWidth="md">
+              <DialogTitle>Unsaved Changes</DialogTitle>
+              <DialogContent>
+                <Typography variant="body1">
+                  You have unsaved changes. Are you sure you want to discard them?
+                </Typography>
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setShowUnsavedWarning(false)}>Keep Changes</Button>
+                <Button variant="contained" onClick={() => {
+                  setShowUnsavedWarning(false);
+                  navigate('/super-admin/hospitals');
+                }}>
+                  Discard Changes
+                </Button>
+              </DialogActions>
+            </Dialog>
           )}
           <Typography variant="caption" color="text.secondary">
             Hospital registration is saved. Your hospital is registered with status REGISTERED and setup

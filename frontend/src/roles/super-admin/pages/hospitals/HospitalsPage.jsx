@@ -24,8 +24,12 @@ function HospitalsPage() {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.message || 'Unable to load hospitals.');
         if (active) setRegistered((body.data?.content || []).map((item) => ({
-          id: item.id, name: item.name, company: item.city, role: item.hospitalType || '—',
-          isVerified: false, status: item.status?.toLowerCase() || 'pending',
+          id: item.id,
+          name: item.name,
+          company: item.city,
+          role: item.hospitalType || item.type || '—',
+          isVerified: false,
+          status: item.status?.toLowerCase() || 'pending',
         })));
       })
       .catch(() => { if (active) setRegistered([]); });
@@ -43,7 +47,7 @@ function HospitalsPage() {
       data={data}
       onCreate={() => navigate('/super-admin/hospitals/create')}
       onView={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}`)}
-      onEdit={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}`)}
+      onEdit={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}/edit`)}
       onRemove={async (hospital) => {
         if (!window.confirm(`Delete hospital "${hospital.name}"? This cannot be undone.`)) return;
         try {

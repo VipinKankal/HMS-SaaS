@@ -59,7 +59,7 @@ import { MyProfileSecurityPage } from 'src/roles/super-admin/pages/profile-secur
 import { BranchDetailsPage } from 'src/roles/super-admin/pages/hospitals/branch-details/BranchDetailsPage';
 import { NotificationsCenterPage } from 'src/roles/super-admin/pages/notifications/NotificationsCenterPage';
 import { OwnerBranchDetailsPage } from 'src/roles/hospital-owner/pages/branch-details/OwnerBranchDetailsPage';
-import { HospitalRecordPage } from 'src/roles/super-admin/pages/hospitals/hospital-record/HospitalRecordPage';
+import { HospitalDetailsPage } from 'src/roles/super-admin/pages/hospitals/hospital-record/HospitalDetailsPage';
 import { UpgradePlanPage } from 'src/roles/super-admin/pages/subscription-plans/upgrade-plan/UpgradePlanPage';
 import { HospitalOwnerDashboardPage } from 'src/roles/hospital-owner/pages/dashboard/HospitalOwnerDashboardPage';
 import { HospitalOwnerWorkspacePage } from 'src/roles/hospital-owner/pages/workspace/HospitalOwnerWorkspacePage';
@@ -398,7 +398,7 @@ const routesSection = [
     path: 'super-admin/hospitals/:hospitalId',
     element: (
       <SuperAdminLayout>
-        <HospitalRecordPage />
+        <HospitalDetailsPage />
       </SuperAdminLayout>
     ),
   },

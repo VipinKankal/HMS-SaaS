@@ -1,2 +1,0 @@
-ALTER TABLE plans
-    ADD COLUMN row_version BIGINT NOT NULL DEFAULT 0;

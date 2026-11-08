@@ -1,2 +1,0 @@
-ALTER TABLE plans ADD COLUMN yearly_price NUMERIC(19,4);
-ALTER TABLE plans ADD COLUMN modules JSONB NOT NULL DEFAULT '[]'::jsonb;

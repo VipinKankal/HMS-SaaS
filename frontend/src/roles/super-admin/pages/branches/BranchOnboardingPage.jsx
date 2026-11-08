@@ -185,10 +185,13 @@ function BranchOnboardingPage() {
   };
   const validateBranches = () => {
     const branchEntries = [mainHospital, ...extraBranches];
-    const hasInvalidBranch = branchEntries.some((item) =>
-      !item.name || !item.code || !item.contact || !item.email || !/^\S+@\S+\.\S+$/.test(item.email) || !item.address || !item.city || !item.state || !item.pin ||
-      (!item.visitRequired && (!item.waiverReason?.trim() || !item.waiverAuthorized))
-    );
+    const hasInvalidBranch = branchEntries.some((item, index) => {
+      const isMain = index === 0;
+      const visitRequired = isMain ? mainVisitRequired : item.visitRequired;
+      const requiredFields = !item.name || !item.code || !item.contact || !item.email || !/^\S+@\S+\.\S+$/.test(item.email) || !item.address || !item.city || !item.state || !item.pin;
+      const waiverRequired = !visitRequired && (!item.waiverReason?.trim() || !item.waiverAuthorized);
+      return requiredFields || waiverRequired;
+    });
     const codes = branchEntries.map((item) => item.code.trim().toLowerCase()).filter(Boolean);
     if (hasInvalidBranch) {
       setSubmissionError('Complete every branch field and confirm each Site Visit Not Required waiver.');

@@ -1,106 +1,55 @@
-import { useState, useEffect } from 'react';
-import Box from '@mui/material/Box';
-import Card from '@mui/material/Card';
-import Grid from '@mui/material/Grid';
-import Step from '@mui/material/Step';
-import Alert from '@mui/material/Alert';
-import Stack from '@mui/material/Stack';
-import Button from '@mui/material/Button';
-import Stepper from '@mui/material/Stepper';
-import MenuItem from '@mui/material/MenuItem';
-import { useLocation } from 'react-router-dom';
-import { useParams } from 'react-router-dom';
-import StepLabel from '@mui/material/StepLabel';
-import TextField from '@mui/material/TextField';
-import { Iconify } from 'src/components/iconify';
-import Typography from '@mui/material/Typography';
+import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from 'src/services/apiClient';
 import { DashboardContent } from 'src/layouts/dashboard';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  Box,
+  Button,
+  Card,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Grid,
+  MenuItem,
+  Stack,
+  Step,
+  StepLabel,
+  Stepper,
+  TextField,
+  Typography,
+} from '@mui/material';
 
-const steps = ['Hospital Information', 'Contact Information', 'Owner Details', 'Review Changes'];
+const steps = ['Hospital Information', 'Contact Information', 'Owner Details', 'Review & Register'];
+
+const hospitalTypes = [
+  { value: 'GENERAL', label: 'General' },
+  { value: 'MULTI_SPECIALITY', label: 'Multi-speciality' },
+  { value: 'SPECIALITY', label: 'Speciality' },
+];
+
+const initialFormValues = {
+  hospitalName: '',
+  hospitalType: '',
+  establishedYear: '',
+  gstin: '',
+  licenseNumber: '',
+  officialEmail: '',
+  contactNumber: '',
+  website: '',
+  address: '',
+  city: '',
+  state: '',
+  pinCode: '',
+  country: 'India',
+  ownerName: '',
+  ownerEmail: '',
+  ownerMobile: '',
+  notes: '',
+};
 
 function SectionTitle({ children }) {
   return <Typography variant="h6">{children}</Typography>;
-}
-
-const emailRegex = /^\S+@\S+\.\S+$/;
-const pinCodeRegex = /^\d{6}$/;
-const phoneRegex = /^\d{10,}$/;
-const currentYear = new Date().getFullYear();
-
-const stepFields = {
-  0: ['hospitalName', 'hospitalType', 'establishedYear', 'gstin', 'licenseNumber'],
-  1: ['officialEmail', 'contactNumber', 'website', 'address', 'city', 'state', 'pinCode', 'country'],
-  2: ['ownerName', 'ownerEmail', 'ownerMobile', 'notes'],
-};
-
-function validateField(name, value, originalValue) {
-  const trimmed = String(value ?? '').trim();
-  const origTrimmed = String(originalValue ?? '').trim();
-  switch (name) {
-    case 'hospitalName':
-      return trimmed ? null : 'Hospital Name is required.';
-    case 'hospitalType':
-      return trimmed ? null : 'Hospital Type is required.';
-    case 'establishedYear': {
-      const year = Number(value);
-      if (!trimmed) return 'Established Year is required.';
-      if (!Number.isInteger(year) || year < 1800 || year > currentYear)
-        return `Enter a valid year between 1800 and ${currentYear}.`;
-      return null;
-    }
-    case 'gstin':
-    case 'licenseNumber':
-    case 'website':
-    case 'ownerMobile':
-    case 'notes':
-    case 'country':
-      return null;
-    case 'officialEmail':
-      if (!trimmed) return 'Official Email is required.';
-      if (!emailRegex.test(trimmed)) return 'Enter a valid Official Email.';
-      if (origTrimmed !== trimmed) return 'Official Email has been modified.';
-      return null;
-    case 'contactNumber': {
-      const digits = String(value ?? '').replace(/\D/g, '');
-      if (!digits) return 'Contact Number is required.';
-      if (!phoneRegex.test(digits)) return 'Enter a valid Contact Number (at least 10 digits).';
-      return null;
-    }
-    case 'address':
-      return trimmed ? null : 'Full Address is required.';
-    case 'city':
-      return trimmed ? null : 'City is required.';
-    case 'state':
-      return trimmed ? null : 'State is required.';
-    case 'pinCode':
-      if (!trimmed) return 'PIN Code is required.';
-      if (!pinCodeRegex.test(trimmed)) return 'Enter a valid 6-digit PIN Code.';
-      return null;
-    case 'ownerName':
-      return trimmed ? null : 'Owner Full Name is required.';
-    case 'ownerEmail':
-      if (!trimmed) return 'Owner Email is required.';
-      if (!emailRegex.test(trimmed)) return 'Enter a valid Owner Email.';
-      return null;
-    default:
-      return null;
-  }
-}
-
-function validateStep(step, formData, originalData) {
-  return stepFields[step]
-    .map((name) => validateField(name, formData[name], originalData[name]))
-    .filter(Boolean);
-}
-
-function validateForm(formData, originalData) {
-  const errors = [];
-  for (const step of Object.keys(stepFields)) {
-    errors.push(...validateStep(Number(step), formData, originalData));
-  }
-  return errors;
 }
 
 function CreateHospitalPage() {
@@ -113,213 +62,157 @@ function CreateHospitalPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [registration, setRegistration] = useState(null);
   const [error, setError] = useState('');
-  const [hospitalData, setHospitalData] = useState(null);
-  const [formValues, setFormValues] = useState({
-    hospitalName: '',
-    hospitalType: '',
-    establishedYear: '',
-    gstin: '',
-    licenseNumber: '',
-    officialEmail: '',
-    contactNumber: '',
-    website: '',
-    address: '',
-    city: '',
-    state: '',
-    pinCode: '',
-    country: '',
-    ownerName: '',
-    ownerEmail: '',
-    ownerMobile: '',
-    notes: '',
-  });
-
-  const [previousFormValues, setPreviousFormValues] = useState(null);
-  const [modifiedFields, setModifiedFields] = useState({});
   const [showUnsavedWarning, setShowUnsavedWarning] = useState(false);
-
-  const formRef = useRef<HTMLFormElement>(null);
+  const [formValues, setFormValues] = useState({ ...initialFormValues });
 
   useEffect(() => {
-    if (isEditMode && !hospitalData) {
+    if (isEditMode && hospitalId) {
       apiFetch(`/api/v1/organizations/${hospitalId}`)
         .then(async (response) => {
           const body = await response.json().catch(() => ({}));
           if (response.ok) {
-            setHospitalData(body.data || null);
+            const data = body.data || {};
             setFormValues({
-              hospitalName: body.data?.name || '',
-              hospitalType: body.data?.hospitalType || '',
-              establishedYear: body.data?.establishedYear || '',
-              gstin: body.data?.gstin || '',
-              licenseNumber: body.data?.licenseNumber || '',
-              officialEmail: body.data?.officialEmail || '',
-              contactNumber: body.data?.contactNumber || '',
-              website: body.data?.website || '',
-              address: body.data?.address || '',
-              city: body.data?.city || '',
-              state: body.data?.state || '',
-              pinCode: body.data?.pinCode || '',
-              country: body.data?.country || 'India',
-              ownerName: body.data?.ownerName || '',
-              ownerEmail: body.data?.ownerEmail || '',
-              ownerMobile: body.data?.ownerMobile || '',
-              notes: body.data?.notes || '',
-            });
-            setPreviousFormValues({
-              hospitalName: body.data?.name || '',
-              hospitalType: body.data?.hospitalType || '',
-              establishedYear: body.data?.establishedYear || '',
-              gstin: body.data?.gstin || '',
-              licenseNumber: body.data?.licenseNumber || '',
-              officialEmail: body.data?.officialEmail || '',
-              contactNumber: body.data?.contactNumber || '',
-              website: body.data?.website || '',
-              address: body.data?.address || '',
-              city: body.data?.city || '',
-              state: body.data?.state || '',
-              pinCode: body.data?.pinCode || '',
-              country: body.data?.country || 'India',
-              ownerName: body.data?.ownerName || '',
-              ownerEmail: body.data?.ownerEmail || '',
-              ownerMobile: body.data?.ownerMobile || '',
-              notes: body.data?.notes || '',
+              hospitalName: data.name || '',
+              hospitalType: data.hospitalType || '',
+              establishedYear: data.establishedYear || '',
+              gstin: data.gstin || '',
+              licenseNumber: data.licenseNumber || '',
+              officialEmail: data.officialEmail || '',
+              contactNumber: data.contactNumber || '',
+              website: data.website || '',
+              address: data.address || '',
+              city: data.city || '',
+              state: data.state || '',
+              pinCode: data.pinCode || '',
+              country: data.country || 'India',
+              ownerName: data.ownerName || '',
+              ownerEmail: data.ownerEmail || '',
+              ownerMobile: data.ownerMobile || '',
+              notes: data.notes || '',
             });
           }
         })
-        .catch((err) => {
-          console.error('Failed to load hospital data for edit:', err);
+        .catch(() => {
           setError('Unable to load hospital data.');
         });
     }
   }, [hospitalId, isEditMode]);
 
-  const computeModifiedFields = () => {
-    const current = formValues;
-    const previous = previousFormValues || {};
-    const modified = {};
-    Object.keys(current).forEach((key) => {
-      if (current[key] !== previous[key]) {
-        modified[key] = {
-          previous: previous[key],
-          current: current[key],
-        };
-      }
-    });
-    setModifiedFields(modified);
-  };
+  const handleFieldChange = useCallback((name, value) => {
+    setFormValues((prev) => ({ ...prev, [name]: value }));
+    setError('');
+  }, []);
 
-  useEffect(() => {
-    computeModifiedFields();
-  }, [formValues, previousFormValues]);
+  const handleNext = useCallback(() => {
+    setError('');
+    setActiveStep((prev) => prev + 1);
+  }, []);
+
+  const handleBack = useCallback(() => {
+    setError('');
+    setActiveStep((prev) => prev - 1);
+  }, []);
+
+  const buildPayload = useCallback(() => ({
+    hospitalName: formValues.hospitalName,
+    hospitalType: formValues.hospitalType,
+    establishedYear: formValues.establishedYear ? Number(formValues.establishedYear) : undefined,
+    gstin: formValues.gstin || undefined,
+    licenseNumber: formValues.licenseNumber || undefined,
+    officialEmail: formValues.officialEmail,
+    contactNumber: formValues.contactNumber,
+    website: formValues.website || undefined,
+    address: formValues.address,
+    city: formValues.city,
+    state: formValues.state,
+    pinCode: formValues.pinCode,
+    country: formValues.country || 'India',
+    ownerName: formValues.ownerName,
+    ownerEmail: formValues.ownerEmail,
+    ownerMobile: formValues.ownerMobile || undefined,
+    notes: formValues.notes || undefined,
+  }), [formValues]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (isSubmitting) return;
-    const formData = Object.fromEntries(new FormData(event.currentTarget).entries());
-    formData.establishedYear = formData.establishedYear ? Number(formData.establishedYear) : undefined;
-    const validationErrors = validateForm(formData, previousFormValues);
-    if (validationErrors.length > 0) {
-      setError(validationErrors.join(' '));
-      setIsSubmitting(false);
-      return;
-    }
+
+    setError('');
+
+    const payload = buildPayload();
+
     setIsSubmitting(true);
+
     try {
       const method = isEditMode ? 'PUT' : 'POST';
-      const url = isEditMode ? `/api/v1/organizations/${hospitalId}` : '/api/v1/super-admin/hospital-registrations';
+      const url = isEditMode
+        ? `/api/v1/organizations/${hospitalId}`
+        : '/api/v1/super-admin/hospital-registrations';
+
       const response = await apiFetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify(formData),
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
+        },
+        body: JSON.stringify(payload),
       });
+
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || 'Unable to save hospital.');
-      const record = body.data;
+
+      if (!response.ok) {
+        throw new Error(body.message || 'Unable to register hospital.');
+      }
+
       setError('');
-      setRegistration(record);
-      if (!isEditMode) setActiveStep(3);
+      setRegistration(body.data || null);
+      setActiveStep(3);
     } catch (failure) {
-      setError(failure.message || 'Unable to save hospital.');
+      setError(failure.message || 'Unable to register hospital.');
       setIsSubmitting(false);
     }
   };
 
-  return (
-    <DashboardContent maxWidth="md">
-      <Box sx={{ mb: 5 }}>
-        <Button color="inherit" onClick={() => navigate('/super-admin/hospitals')} sx={{ mb: 1 }}>
-          Back to Hospitals
-        </Button>
-        {isEditMode ? (
-          <Typography variant="h4">Edit Hospital</Typography>
-        ) : (
-          <Typography variant="h4">Register New Hospital</Typography>
-        )}
-      </Box>
+  const handleCancel = () => {
+    const hasValues = Object.values(formValues).some((v) => v !== '' && v !== 'India');
+    if (hasValues) {
+      setShowUnsavedWarning(true);
+    } else {
+      navigate('/super-admin/hospitals');
+    }
+  };
 
-      {isEditMode && previousFormValues && (
-        <Box sx={{ mb: 2, p: 1, borderRadius: 1, background: 'var(--mui-surface)', marginBottom: 2 }}>
-          <Typography variant="body2" color="text.secondary">
-            Modified fields: {Object.keys(modifiedFields).length}
-          </Typography>
-          {Object.entries(modifiedFields).length > 0 && (
-            <Box sx={{ mt: 1 }}>
-              {Object.entries(modifiedFields).map(([key, { previous, current }]) => (
-                <div key={key} sx={{ mb: 0.5, p: 0.5, borderRadius: 1, background: 'var(--mui-outline)' }}>
-                  <Typography variant="caption" color="text.secondary" sx={{ mr: 1 }}>
-                    {key.replace(/([A-Z])/g, ' $1').trim()}: 
-                  </Typography>
-                  <Typography variant="body2" sx={{ flex: 1 }}>
-                    <Typography color="text.secondary">Previous:</Typography> {previous}
-                    <Typography sx={{ marginLeft: 1, color: 'primary' }}>Updated:</Typography> {current}
-                  </Typography>
-                </div>
-              ))}
-            </Box>
-          )}
-          {Object.entries(modifiedFields).length > 0 && (
-            <Typography variant="body2" color="text.error" sx={{ mt: 1 }}>
-              Changes will be saved to the hospital record.
-            </Typography>
-          )}
-          {modifiedFields.ownerEmail && (
-            <Typography variant="body2" color="text.warning" sx={{ mt: 1 }}>
-              ⚠ Owner Email change may affect hospital administrator identity. Verify with the hospital owner.
-            </Typography>
-          )}
-        </Box>
-      )}
+  const handleDiscard = () => {
+    setShowUnsavedWarning(false);
+    navigate('/super-admin/hospitals');
+  };
 
-      <Card
-        component="form"
-        ref={formRef}
-        noValidate
-        onSubmit={handleSubmit}
-        onReset={() => {
-          setActiveStep(0);
-          setIsSubmitting(false);
-          setRegistration(null);
-          setError('');
-          setShowUnsavedWarning(false);
-        }}
-        sx={{ p: 3 }}
-      >
-        <Stack spacing={4}>
-          <Stepper activeStep={activeStep} alternativeLabel>
-            {steps.map((label) => (
-              <Step key={label}>
-                <StepLabel>{label}</StepLabel>
-              </Step>
-            ))}
-          </Stepper>
+  const handleReset = () => {
+    setFormValues({ ...initialFormValues });
+    setActiveStep(0);
+    setError('');
+    setRegistration(null);
+    setIsSubmitting(false);
+  };
 
-          <Box sx={{ display: activeStep === 0 ? 'block' : 'none' }}>
+  const renderStepContent = () => {
+    switch (activeStep) {
+      case 0:
+        return (
+          <Box>
             <SectionTitle>Hospital Information</SectionTitle>
             <Stack spacing={2} sx={{ mt: 1.5 }}>
               <Grid container spacing={2}>
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField fullWidth required label="Hospital Name" name="hospitalName" />
+                  <TextField
+                    fullWidth
+                    required
+                    label="Hospital Name"
+                    name="hospitalName"
+                    value={formValues.hospitalName}
+                    onChange={(e) => handleFieldChange('hospitalName', e.target.value)}
+                  />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <TextField
@@ -328,14 +221,17 @@ function CreateHospitalPage() {
                     required
                     label="Hospital Type"
                     name="hospitalType"
-                    defaultValue=""
+                    value={formValues.hospitalType}
+                    onChange={(e) => handleFieldChange('hospitalType', e.target.value)}
                   >
                     <MenuItem value="" disabled>
                       Select type
                     </MenuItem>
-                    <MenuItem value="GENERAL">General</MenuItem>
-                    <MenuItem value="MULTI_SPECIALITY">Multi-speciality</MenuItem>
-                    <MenuItem value="SPECIALITY">Speciality</MenuItem>
+                    {hospitalTypes.map((type) => (
+                      <MenuItem key={type.value} value={type.value}>
+                        {type.label}
+                      </MenuItem>
+                    ))}
                   </TextField>
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
@@ -344,20 +240,36 @@ function CreateHospitalPage() {
                     type="number"
                     label="Established Year"
                     name="establishedYear"
+                    value={formValues.establishedYear}
+                    onChange={(e) => handleFieldChange('establishedYear', e.target.value)}
                     inputProps={{ min: 1800, max: new Date().getFullYear() }}
                   />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField fullWidth label="GSTIN (Optional)" name="gstin" />
+                  <TextField
+                    fullWidth
+                    label="GSTIN (Optional)"
+                    name="gstin"
+                    value={formValues.gstin}
+                    onChange={(e) => handleFieldChange('gstin', e.target.value)}
+                  />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField fullWidth label="Registration / License Number" name="licenseNumber" />
+                  <TextField
+                    fullWidth
+                    label="Registration / License Number"
+                    name="licenseNumber"
+                    value={formValues.licenseNumber}
+                    onChange={(e) => handleFieldChange('licenseNumber', e.target.value)}
+                  />
                 </Grid>
               </Grid>
             </Stack>
           </Box>
-
-          <Box sx={{ display: activeStep === 1 ? 'block' : 'none' }}>
+        );
+      case 1:
+        return (
+          <Box>
             <SectionTitle>Contact Information</SectionTitle>
             <Grid container spacing={2} sx={{ mt: 1.5 }}>
               <Grid size={{ xs: 12, md: 6 }}>
@@ -367,141 +279,365 @@ function CreateHospitalPage() {
                   type="email"
                   label="Official Email"
                   name="officialEmail"
+                  value={formValues.officialEmail}
+                  onChange={(e) => handleFieldChange('officialEmail', e.target.value)}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
-                <TextField fullWidth required label="Contact Number" name="contactNumber" />
+                <TextField
+                  fullWidth
+                  required
+                  label="Contact Number"
+                  name="contactNumber"
+                  value={formValues.contactNumber}
+                  onChange={(e) => handleFieldChange('contactNumber', e.target.value)}
+                />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
-                <TextField fullWidth label="Website (Optional)" name="website" />
+                <TextField
+                  fullWidth
+                  label="Website (Optional)"
+                  name="website"
+                  value={formValues.website}
+                  onChange={(e) => handleFieldChange('website', e.target.value)}
+                />
               </Grid>
               <Grid size={{ xs: 12 }}>
-                <TextField fullWidth required label="Full Address" name="address" />
+                <TextField
+                  fullWidth
+                  required
+                  label="Full Address"
+                  name="address"
+                  value={formValues.address}
+                  onChange={(e) => handleFieldChange('address', e.target.value)}
+                />
               </Grid>
               <Grid size={{ xs: 12, md: 4 }}>
-                <TextField fullWidth required label="City" name="city" />
+                <TextField
+                  fullWidth
+                  required
+                  label="City"
+                  name="city"
+                  value={formValues.city}
+                  onChange={(e) => handleFieldChange('city', e.target.value)}
+                />
               </Grid>
               <Grid size={{ xs: 12, md: 4 }}>
-                <TextField fullWidth required label="State" name="state" />
+                <TextField
+                  fullWidth
+                  required
+                  label="State"
+                  name="state"
+                  value={formValues.state}
+                  onChange={(e) => handleFieldChange('state', e.target.value)}
+                />
               </Grid>
               <Grid size={{ xs: 12, md: 4 }}>
-                <TextField fullWidth required label="PIN Code" name="pinCode" />
+                <TextField
+                  fullWidth
+                  required
+                  label="PIN Code"
+                  name="pinCode"
+                  value={formValues.pinCode}
+                  onChange={(e) => handleFieldChange('pinCode', e.target.value)}
+                />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
-                <TextField fullWidth label="Country" name="country" defaultValue="India" />
+                <TextField
+                  fullWidth
+                  label="Country"
+                  name="country"
+                  value={formValues.country}
+                  onChange={(e) => handleFieldChange('country', e.target.value)}
+                />
               </Grid>
             </Grid>
           </Box>
-
-          <Box sx={{ display: activeStep === 2 ? 'block' : 'none' }}>
+        );
+      case 2:
+        return (
+          <Box>
             <SectionTitle>Hospital Owner Details</SectionTitle>
             <Grid container spacing={2} sx={{ mt: 1.5 }}>
               <Grid size={{ xs: 12, md: 6 }}>
-                <TextField fullWidth required label="Owner Full Name" name="ownerName" />
+                <TextField
+                  fullWidth
+                  required
+                  label="Owner Full Name"
+                  name="ownerName"
+                  value={formValues.ownerName}
+                  onChange={(e) => handleFieldChange('ownerName', e.target.value)}
+                />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
-                <TextField fullWidth required type="email" label="Owner Email" name="ownerEmail" />
+                <TextField
+                  fullWidth
+                  required
+                  type="email"
+                  label="Owner Email"
+                  name="ownerEmail"
+                  value={formValues.ownerEmail}
+                  onChange={(e) => handleFieldChange('ownerEmail', e.target.value)}
+                />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
-                <TextField fullWidth label="Owner Mobile Number" name="ownerMobile" />
+                <TextField
+                  fullWidth
+                  label="Owner Mobile Number"
+                  name="ownerMobile"
+                  value={formValues.ownerMobile}
+                  onChange={(e) => handleFieldChange('ownerMobile', e.target.value)}
+                />
               </Grid>
               <Grid size={{ xs: 12 }}>
-                <TextField fullWidth multiline minRows={4} label="Additional Notes" name="notes" />
+                <TextField
+                  fullWidth
+                  multiline
+                  minRows={4}
+                  label="Additional Notes"
+                  name="notes"
+                  value={formValues.notes}
+                  onChange={(e) => handleFieldChange('notes', e.target.value)}
+                />
               </Grid>
             </Grid>
           </Box>
+        );
+      case 3:
+        return (
+          <Box sx={{ p: 2, borderRadius: 1, background: 'var(--mui-surface)', marginTop: 2 }}>
+            <Typography variant="h6">Review & Register</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              Please review the entered information before registering the hospital.
+            </Typography>
 
-          {activeStep === 3 && (
-            <Box sx={{ p: 2, borderRadius: 1, background: 'var(--mui-surface)', marginTop: 2 }}>
-              {Object.keys(modifiedFields).length > 0 ? (
-                <Typography variant="h6">Review Changes</Typography>
-              ) : (
-                <Typography variant="h6">Review Changes (no modifications)</Typography>
-              )}
-              <Typography variant="body2" color="text.secondary">
-                The following fields have been modified:
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="subtitle1" color="text.secondary" sx={{ mb: 1 }}>
+                Hospital Information
               </Typography>
-              {Object.keys(modifiedFields).length > 0 ? (
-                <Box sx={{ mt: 1 }}>
-                  {Object.entries(modifiedFields).map(([key, { previous, current }]) => (
-                    <div key={key} sx={{ mb: 0.5, p: 0.5, borderRadius: 1, background: 'var(--mui-outline)' }}>
-                      <Typography variant="caption" color="text.secondary" sx={{ mr: 1 }}>
-                        {key.replace(/([A-Z])/g, ' $1').trim()}: 
-                      </Typography>
-                      <Typography variant="body2" sx={{ flex: 1 }}>
-                        <Typography color="text.secondary">Previous:</Typography> {previous}
-                        <Typography sx={{ marginLeft: 1, color: 'primary' }}>Updated:</Typography> {current}
-                      </Typography>
-                    </div>
-                  ))}
-                </Box>
-              ) : (
-                <Typography variant="body2" color="text.secondary">No fields modified.</Typography>
-              )}
-              {modifiedFields.ownerEmail && (
-                <Typography variant="body2" color="text.warning" sx={{ mt: 1 }}>
-                  ⚠ Owner Email change may affect hospital administrator identity. Verify with the hospital owner.
-                </Typography>
-              )}
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Hospital Name:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.hospitalName}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Hospital Type:</Typography>
+                  <Typography variant="body2" color="primary">
+                    {
+                      hospitalTypes.find(
+                        (t) => t.value === formValues.hospitalType
+                      )?.label || formValues.hospitalType
+                    }
+                  </Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Established Year:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.establishedYear}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">GSTIN:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.gstin || '—'}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Registration / License Number:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.licenseNumber || '—'}</Typography>
+                </Grid>
+              </Grid>
+            </Box>
+
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="subtitle1" color="text.secondary" sx={{ mb: 1 }}>
+                Contact Information
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Official Email:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.officialEmail}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Contact Number:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.contactNumber}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Website:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.website || '—'}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12 }}>
+                  <Typography variant="body2">Full Address:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.address}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <Typography variant="body2">City:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.city}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <Typography variant="body2">State:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.state}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <Typography variant="body2">PIN Code:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.pinCode}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Country:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.country}</Typography>
+                </Grid>
+              </Grid>
+            </Box>
+
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="subtitle1" color="text.secondary" sx={{ mb: 1 }}>
+                Hospital Owner Details
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Owner Full Name:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.ownerName}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Owner Email:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.ownerEmail}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Owner Mobile Number:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.ownerMobile || '—'}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12 }}>
+                  <Typography variant="body2">Additional Notes:</Typography>
+                  <Typography variant="body2" color="primary">{formValues.notes || '—'}</Typography>
+                </Grid>
+              </Grid>
+            </Box>
+
+            {error && (
+              <Box
+                sx={{ mt: 2, p: 1, borderRadius: 1, background: 'var(--mui-error-light)', color: 'var(--mui-error-dark)' }}
+              >
+                <Typography variant="body2">{error}</Typography>
+              </Box>
+            )}
+          </Box>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const renderNavigation = () => {
+    if (registration) {
+      return (
+        <Stack direction="row" justifyContent="center" spacing={1} sx={{ mt: 2 }}>
+          <Button variant="outlined" onClick={() => navigate(`/super-admin/hospitals/${registration.id}`)}>
+            View Hospital
+          </Button>
+          <Button variant="outlined" onClick={() => navigate('/super-admin/hospitals')}>
+            Back to Hospitals
+          </Button>
+        </Stack>
+      );
+    }
+
+    return (
+      <Stack direction="row" justifyContent="flex-end" spacing={1}>
+        <Button type="reset" color="inherit" onClick={handleCancel}>
+          Cancel
+        </Button>
+        {activeStep > 0 && (
+          <Button onClick={handleBack}>Back</Button>
+        )}
+        {activeStep < 3 ? (
+          <Button variant="contained" onClick={handleNext}>
+            Next
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={isSubmitting}
+            sx={{ mr: 1 }}
+          >
+            {isSubmitting ? 'Registering…' : 'Register Hospital'}
+          </Button>
+        )}
+      </Stack>
+    );
+  };
+
+  return (
+    <DashboardContent maxWidth="md">
+      <Box sx={{ mb: 5 }}>
+        <Button color="inherit" onClick={() => navigate('/super-admin/hospitals')} sx={{ mb: 1 }}>
+          Back to Hospitals
+        </Button>
+        <Typography variant="h4">
+          {isEditMode ? 'Edit Hospital' : 'Register New Hospital'}
+        </Typography>
+      </Box>
+
+      {error && !registration && (
+        <Box sx={{ mt: 1, mb: 2, p: 1, borderRadius: 1, background: 'var(--mui-error-light)', color: 'var(--mui-error-dark)' }}>
+          <Typography variant="body2">{error}</Typography>
+        </Box>
+      )}
+
+      <Card component="form" noValidate onSubmit={handleSubmit} onReset={handleReset} sx={{ p: 3 }}>
+        <Stack spacing={4}>
+          <Stepper activeStep={activeStep} alternativeLabel>
+            {steps.map((label) => (
+              <Step key={label}>
+                <StepLabel>{label}</StepLabel>
+              </Step>
+            ))}
+          </Stepper>
+
+          {renderStepContent()}
+
+          {registration && (
+            <Box sx={{ p: 2, borderRadius: 1, background: 'var(--mui-success-light)', marginTop: 2 }}>
+              <Typography variant="h6" color="success">Hospital Registered Successfully</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                Your hospital has been registered with the backend.
+              </Typography>
+              <Grid container spacing={2} sx={{ mt: 2 }}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Hospital Name:</Typography>
+                  <Typography variant="body2" color="primary">{registration.hospitalName}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Hospital Code:</Typography>
+                  <Typography variant="body2" color="primary">{registration.hospitalCode}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Registration Status:</Typography>
+                  <Typography variant="body2" color="primary">{registration.registrationStatus}</Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2">Setup Status:</Typography>
+                  <Typography variant="body2" color="primary">{registration.setupStatus}</Typography>
+                </Grid>
+                {registration.createdAt && (
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Typography variant="body2">Registration Date:</Typography>
+                    <Typography variant="body2" color="primary">{new Date(registration.createdAt).toLocaleDateString()}</Typography>
+                  </Grid>
+                )}
+              </Grid>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                Hospital registration is saved. Your hospital is registered with setup status Pending Setup.
+                Use Branch Setup to register a branch when ready.
+              </Typography>
             </Box>
           )}
 
-          {activeStep !== 3 && <Stack direction="row" justifyContent="flex-end" spacing={1}>
-            <Button type="reset" color="inherit" onClick={() => setShowUnsavedWarning(true)}>
-              Cancel
-            </Button>
-            {activeStep > 0 && <Button onClick={() => setActiveStep(activeStep - 1)}>Back</Button>}
-            {activeStep < 2 ? (
-              <Button
-                variant="contained"
-                onClick={() => {
-                  const formData = formRef.current
-                    ? Object.fromEntries(new FormData(formRef.current).entries())
-                    : {};
-                  const stepErrors = validateStep(activeStep, formData, previousFormValues);
-                  if (stepErrors.length > 0) {
-                    setError(stepErrors.join('\n'));
-                    return;
-                  }
-                  setError('');
-                  setActiveStep(activeStep + 1);
-                }}
-              >
-                Next
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                variant="contained"
-                disabled={Object.keys(modifiedFields).length === 0 || isSubmitting}
-                sx={{ mr: 1 }}
-              >
-                {isSubmitting ? 'Submitting…' : 'Save Changes'}
-              </Button>
-            )}
-            {isEditMode && (
-              <Button
-                variant="outlined"
-                onClick={() => navigate(`/super-admin/hospitals/${hospitalId}/archive`)}
-                sx={{ mr: 1 }}
-                disabled={isSubmitting}
-              >
-                Remove
-              </Button>
-            )}
-          </Stack>}
-          {activeStep === 3 && registration && (
-            <Stack direction="row" justifyContent="center" spacing={1}>
-              <Button
-                variant="outlined"
-                onClick={() => navigate('/super-admin/hospitals')}
-              >
-                Close
-              </Button>
-            </Stack>
-          )}
+          {!registration && renderNavigation()}
+
           {showUnsavedWarning && (
-            <Dialog open={true} onClose={() => setShowUnsavedWarning(false)} fullWidth maxWidth="md">
+            <Dialog
+              open
+              onClose={() => setShowUnsavedWarning(false)}
+              fullWidth
+              maxWidth="md"
+            >
               <DialogTitle>Unsaved Changes</DialogTitle>
               <DialogContent>
                 <Typography variant="body1">
@@ -510,19 +646,12 @@ function CreateHospitalPage() {
               </DialogContent>
               <DialogActions>
                 <Button onClick={() => setShowUnsavedWarning(false)}>Keep Changes</Button>
-                <Button variant="contained" onClick={() => {
-                  setShowUnsavedWarning(false);
-                  navigate('/super-admin/hospitals');
-                }}>
+                <Button variant="contained" onClick={handleDiscard}>
                   Discard Changes
                 </Button>
               </DialogActions>
             </Dialog>
           )}
-          <Typography variant="caption" color="text.secondary">
-            Hospital registration is saved. Your hospital is registered with status REGISTERED and setup
-            status Pending Setup. Use Branch Setup to register a branch when ready.
-          </Typography>
         </Stack>
       </Card>
     </DashboardContent>

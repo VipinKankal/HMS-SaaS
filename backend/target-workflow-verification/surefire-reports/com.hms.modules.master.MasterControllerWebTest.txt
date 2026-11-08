@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.hms.modules.master.MasterControllerWebTest
--------------------------------------------------------------------------------
-Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.738 s -- in com.hms.modules.master.MasterControllerWebTest

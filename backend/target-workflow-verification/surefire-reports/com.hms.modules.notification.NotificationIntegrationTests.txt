@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.hms.modules.notification.NotificationIntegrationTests
--------------------------------------------------------------------------------
-Tests run: 14, Failures: 0, Errors: 0, Skipped: 14, Time elapsed: 0.001 s -- in com.hms.modules.notification.NotificationIntegrationTests

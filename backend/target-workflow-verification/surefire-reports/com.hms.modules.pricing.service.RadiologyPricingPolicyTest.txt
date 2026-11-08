@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.hms.modules.pricing.service.RadiologyPricingPolicyTest
--------------------------------------------------------------------------------
-Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.247 s -- in com.hms.modules.pricing.service.RadiologyPricingPolicyTest

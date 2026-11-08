@@ -1,9 +1,0 @@
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS hospital_type VARCHAR(30);
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS established_year INTEGER;
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS gstin VARCHAR(30);
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS website VARCHAR(255);
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS owner_name VARCHAR(200);
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS owner_email VARCHAR(255);
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS owner_mobile VARCHAR(30);
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS registration_notes VARCHAR(4000);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_organizations_company_email ON organizations(company_id, lower(email));

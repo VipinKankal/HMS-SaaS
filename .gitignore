@@ -35,6 +35,24 @@
 # Logs
 *.log
 
+# Local audit, verification, and test artifacts
+/.m2-codex-test/
+/offsite/
+/reports/
+/backups/
+**/playwright-report/
+**/test-output*.txt
+**/vitest-*.txt
+/maven_install*.txt
+/test_*.txt
+/run_*.bat
+/verify_db.java
+/VerifyDB.java
+/SimpleTest.java
+/list_dbs.java
+/fix_now.py
+/script.ps1
+
 # Local environment files and secrets
 .env
 .env.*

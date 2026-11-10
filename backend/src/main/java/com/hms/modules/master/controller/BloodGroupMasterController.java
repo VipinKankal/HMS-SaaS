@@ -21,7 +21,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.master.dto.request.BloodGroupMasterRequest;
 import com.hms.modules.master.dto.response.BloodGroupMasterResponse;
 import com.hms.modules.master.service.BloodGroupMasterService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Master Data")
 @RestController
 @RequestMapping("/api/v1/blood-group-masters")
 public class BloodGroupMasterController {
@@ -31,8 +30,6 @@ public class BloodGroupMasterController {
     public BloodGroupMasterController(BloodGroupMasterService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Blood Group Master", description = "list Blood Group Master. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<BloodGroupMasterResponse>>> list(
             @RequestParam(required = false) String status,
@@ -42,8 +39,6 @@ public class BloodGroupMasterController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Blood group masters retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Blood Group Master", description = "get Blood Group Master. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<BloodGroupMasterResponse>> get(
             @PathVariable UUID id,
@@ -51,8 +46,6 @@ public class BloodGroupMasterController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Blood group master retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Blood Group Master", description = "create Blood Group Master. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<BloodGroupMasterResponse>> create(
             @Valid @RequestBody BloodGroupMasterRequest request,
@@ -60,8 +53,6 @@ public class BloodGroupMasterController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Blood group master created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Blood Group Master", description = "update Blood Group Master. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<BloodGroupMasterResponse>> update(
             @PathVariable UUID id,

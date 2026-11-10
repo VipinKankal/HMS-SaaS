@@ -1,9 +1,7 @@
 package com.hms.modules.patientbilling.service;
 
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +29,7 @@ import com.hms.modules.patientbilling.repository.PatientBillRepository;
 import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
 import com.hms.modules.patientbilling.repository.PatientRefundRepository;
 import com.hms.modules.patientbilling.repository.RefundMethodRepository;
+
 @Service
 public class PatientRefundService {
     private final com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
@@ -58,12 +57,12 @@ public class PatientRefundService {
     private final AuditService auditService;
 
     public PatientRefundService(PatientRefundRepository repository,
-                                PatientPaymentRepository paymentRepository,
-                                PatientBillRepository billRepository,
-                                RefundMethodRepository refundMethodRepository,
-                                PatientRefundStatusTransitionPolicy transitionPolicy,
-                                AuthorizationService authorizationService,
-                                AuditService auditService,com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy) {
+            PatientPaymentRepository paymentRepository,
+            PatientBillRepository billRepository,
+            RefundMethodRepository refundMethodRepository,
+            PatientRefundStatusTransitionPolicy transitionPolicy,
+            AuthorizationService authorizationService,
+            AuditService auditService, com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy) {
         this.repository = repository;
         this.paymentRepository = paymentRepository;
         this.billRepository = billRepository;
@@ -80,8 +79,8 @@ public class PatientRefundService {
         PatientPayment payment = requirePaymentForUpdate(request.patientPaymentId());
         requireOrgMatch(payment);
         requireSuccessfulPayment(payment);
-        RefundMethod method = refundMethodRepository.findById(request.refundMethodId()).orElseThrow(() ->
-                new ResourceNotFoundException(METHOD_NOT_FOUND_CODE, "Refund method not found"));
+        RefundMethod method = refundMethodRepository.findById(request.refundMethodId())
+                .orElseThrow(() -> new ResourceNotFoundException(METHOD_NOT_FOUND_CODE, "Refund method not found"));
         authorizationService.requireOrganizationMatch(method.getOrganizationId());
 
         BigDecimal committed = repository.findByPatientPaymentId(payment.getId()).stream()
@@ -107,7 +106,7 @@ public class PatientRefundService {
         refund.setUpdatedAt(now);
         PatientRefund saved = repository.save(refund);
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "PATIENT_REFUND_REQUEST", AUDIT_ENTITY_TYPE, saved.getId())
+                AUDIT_MODULE, "PATIENT_REFUND_REQUEST", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(payment.getPatientId()));
         return PatientRefundMapper.toResponse(saved);
     }
@@ -116,7 +115,7 @@ public class PatientRefundService {
     public PageResponse<PatientRefundResponse> list(UUID patientId, String status, int page, int size) {
         authorizationService.requirePermission("PATIENT_REFUND_VIEW");
         UUID branchId = authorizationService.requireBranchId();
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(PatientRefund::getCreatedAt)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<PatientRefund> results = repository.search(patientId, status, branchId, pageRequest);
         return PageResponse.from(results, PatientRefundMapper::toResponse);
     }
@@ -142,7 +141,7 @@ public class PatientRefundService {
         refund.setUpdatedAt(Instant.now());
         PatientRefund saved = repository.save(refund);
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "PATIENT_REFUND_APPROVE", AUDIT_ENTITY_TYPE, saved.getId())
+                AUDIT_MODULE, "PATIENT_REFUND_APPROVE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(payment.getPatientId()));
         return PatientRefundMapper.toResponse(saved);
     }
@@ -160,13 +159,14 @@ public class PatientRefundService {
         refund.setUpdatedAt(Instant.now());
         PatientRefund saved = repository.save(refund);
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "PATIENT_REFUND_PROCESS", AUDIT_ENTITY_TYPE, saved.getId())
+                AUDIT_MODULE, "PATIENT_REFUND_PROCESS", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(payment.getPatientId()));
-        if(ipdPolicy.isIpdBill(payment.getPatientBillId())) {
-            PatientBill bill=billRepository.findForUpdate(payment.getPatientBillId()).orElseThrow(() ->
-                new ResourceNotFoundException(BILL_NOT_FOUND_CODE,"Patient bill not found"));
+        if (ipdPolicy.isIpdBill(payment.getPatientBillId())) {
+            PatientBill bill = billRepository.findForUpdate(payment.getPatientBillId())
+                    .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
             bill.setOutstandingAmount(bill.getOutstandingAmount().add(saved.getAmount()));
-            bill.setUpdatedAt(Instant.now());billRepository.save(bill);
+            bill.setUpdatedAt(Instant.now());
+            billRepository.save(bill);
         }
         return PatientRefundMapper.toResponse(saved);
     }
@@ -177,31 +177,33 @@ public class PatientRefundService {
                 .filter(r -> !r.getId().equals(refund.getId()) && COMMITTED_STATUSES.contains(r.getStatus()))
                 .map(value -> value.getAmount()).reduce(BigDecimal.ZERO, (left, right) -> left.add(right));
         if (refund.getAmount() == null || refund.getAmount().signum() <= 0 || refund.getAmount().scale() > 4
-                || payment.getAmount() == null || refund.getAmount().add(committed).compareTo(payment.getAmount()) > 0) {
-            throw new ConflictException("PATIENT_REFUND_EXCEEDS_LIMIT", "Refund amount exceeds the refundable amount for this payment");
+                || payment.getAmount() == null
+                || refund.getAmount().add(committed).compareTo(payment.getAmount()) > 0) {
+            throw new ConflictException("PATIENT_REFUND_EXCEEDS_LIMIT",
+                    "Refund amount exceeds the refundable amount for this payment");
         }
     }
 
     private void requireSuccessfulPayment(PatientPayment payment) {
-        if (( !"SUCCESS".equals(payment.getStatus()) && !"COMPLETED".equals(payment.getStatus()))
+        if ((!"SUCCESS".equals(payment.getStatus()) && !"COMPLETED".equals(payment.getStatus()))
                 || payment.getAmount() == null || payment.getAmount().signum() <= 0) {
             throw new ConflictException("PATIENT_REFUND_PAYMENT_UNPAID", "Only successful payments can be refunded");
         }
     }
 
     private PatientRefund requireForUpdate(UUID id) {
-        return repository.findForUpdate(id).orElseThrow(() ->
-                new ResourceNotFoundException(REFUND_NOT_FOUND_CODE, "Patient refund not found"));
+        return repository.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(REFUND_NOT_FOUND_CODE, "Patient refund not found"));
     }
 
     private PatientPayment requirePaymentForUpdate(UUID id) {
-        return paymentRepository.findForUpdate(id).orElseThrow(() ->
-                new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found"));
+        return paymentRepository.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found"));
     }
 
     private void requireOrgMatch(PatientPayment payment) {
-        PatientBill bill = billRepository.findById(payment.getPatientBillId()).orElseThrow(() ->
-                new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
+        PatientBill bill = billRepository.findById(payment.getPatientBillId())
+                .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
         authorizationService.requireOrganizationMatch(bill.getOrganizationId());
         if (!authorizationService.requireBranchId().equals(bill.getBranchId())) {
             throw new ResourceNotFoundException(REFUND_NOT_FOUND_CODE, "Patient refund not found");
@@ -209,12 +211,12 @@ public class PatientRefundService {
     }
 
     private PatientPayment requirePayment(UUID id) {
-        return paymentRepository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found"));
+        return paymentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found"));
     }
 
     private PatientRefund require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(REFUND_NOT_FOUND_CODE, "Patient refund not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(REFUND_NOT_FOUND_CODE, "Patient refund not found"));
     }
 }

@@ -73,9 +73,7 @@ public class SubscriptionFeatureService {
             return false;
         }
         var plan = planRepository.findById(subscription.get().getPlanId()).orElse(null);
-        if (plan == null || !"ACTIVE".equals(plan.getStatus()) || plan.getCompany() == null
-                || branch.getOrganization().getCompany() == null
-                || !plan.getCompany().getId().equals(branch.getOrganization().getCompany().getId())) return false;
+        if (plan == null || !"ACTIVE".equals(plan.getStatus())) return false;
         Optional<Feature> feature = featureRepository.findByCode(featureCode);
         if (feature.isEmpty() || !STATUS_ACTIVE.equals(feature.get().getStatus())) {
             return false;

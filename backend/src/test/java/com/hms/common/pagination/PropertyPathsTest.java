@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class PropertyPathsTest {
 
     @Test
+    @SuppressWarnings("null")
     void resolvesNullablePropertyWithoutRequiringAnEntityValue() {
         var middleName = PropertyPaths.path(User::getMiddleName);
 
@@ -23,6 +24,7 @@ class PropertyPathsTest {
     }
 
     @Test
+    @SuppressWarnings("null")
     void resolvesInheritedGetterAndPreservesSortPriorityAndDirection() {
         var createdAt = PropertyPaths.path(Branch::getCreatedAt);
         Branch branch = new Branch();
@@ -33,6 +35,11 @@ class PropertyPathsTest {
 
         Sort sort = Sort.by(Sort.Direction.DESC, createdAt)
                 .and(Sort.by(Sort.Direction.ASC, PropertyPaths.path(Branch::getName)));
-        assertEquals(List.of(Sort.Order.desc("createdAt"), Sort.Order.asc("name")), sort.toList());
+        assertEquals(List.of("createdAt", "name"), sort.stream()
+                .map(Sort.Order::getProperty)
+                .toList());
+        assertEquals(List.of(Sort.Direction.DESC, Sort.Direction.ASC), sort.stream()
+                .map(Sort.Order::getDirection)
+                .toList());
     }
 }

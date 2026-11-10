@@ -60,17 +60,11 @@ function CreateSubscriptionPlanPage() {
     setError('');
     setIsSubmitting(true);
     try {
-      const companyResponse = await apiFetch('/api/v1/companies/current');
-      const companyBody = await companyResponse.json();
-      if (!companyResponse.ok || !companyBody.data?.id) {
-        throw new Error('Current company could not be resolved.');
-      }
       const durationMonths = billingCycle === 'CUSTOM' ? 1 : billingCycle === 'YEARLY' ? 12 : 1;
       const response = await apiFetch('/api/v1/plans', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          companyId: companyBody.data.id,
           name: document.querySelector('input[name="planName"]')?.value || '',
           code: document.querySelector('input[name="planCode"]')?.value || '',
           description: document.querySelector('textarea[name="description"]')?.value || null,

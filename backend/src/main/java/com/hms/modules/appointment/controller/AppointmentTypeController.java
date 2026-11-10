@@ -14,7 +14,6 @@ import com.hms.modules.appointment.service.AppointmentTypeService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Appointments")
 @RestController
 @RequestMapping("/api/v1/appointment-types")
 public class AppointmentTypeController {
@@ -24,8 +23,6 @@ public class AppointmentTypeController {
     public AppointmentTypeController(AppointmentTypeService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Appointment Type", description = "list Appointment Type. Service authorization checks include APPOINTMENT_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<AppointmentTypeResponse>>> list(
             @RequestParam(required = false) String status,
@@ -35,8 +32,6 @@ public class AppointmentTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Appointment types retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Appointment Type", description = "get Appointment Type. Service authorization checks include APPOINTMENT_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<AppointmentTypeResponse>> get(
             @PathVariable UUID id,
@@ -44,8 +39,6 @@ public class AppointmentTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Appointment type retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Appointment Type", description = "create Appointment Type. Service authorization checks include APPOINTMENT_TYPE_MANAGE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<AppointmentTypeResponse>> create(
             @Valid @RequestBody AppointmentTypeRequest request,
@@ -53,8 +46,6 @@ public class AppointmentTypeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Appointment type created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Appointment Type", description = "update Appointment Type. Service authorization checks include APPOINTMENT_TYPE_MANAGE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<AppointmentTypeResponse>> update(
             @PathVariable UUID id,

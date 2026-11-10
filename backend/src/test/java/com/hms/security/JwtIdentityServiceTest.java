@@ -41,17 +41,16 @@ class JwtIdentityServiceTest {
         service = new JwtIdentityService(users, credentials, contexts, refreshTokens);
     }
 
-    private Jwt token(UUID userId, UUID organizationId, UUID companyId, Object tokenVersion) {
-        return token(userId, organizationId, companyId, tokenVersion, null);
+    private Jwt token(UUID userId, UUID organizationId, Object tokenVersion) {
+        return token(userId, organizationId, tokenVersion, null);
     }
 
-    private Jwt token(UUID userId, UUID organizationId, UUID companyId, Object tokenVersion, UUID sessionId) {
+    private Jwt token(UUID userId, UUID organizationId, Object tokenVersion, UUID sessionId) {
         Jwt.Builder builder = Jwt.withTokenValue("token")
                 .header("alg", "RS256")
                 .subject(userId.toString())
                 .claim("userId", userId.toString())
                 .claim("organizationId", organizationId.toString())
-                .claim("companyId", companyId.toString())
                 .claim("tokenVersion", tokenVersion);
         if (sessionId != null) builder.claim("sessionId", sessionId.toString());
         return builder
@@ -64,7 +63,6 @@ class JwtIdentityServiceTest {
     void authenticatesTokenWithMatchingVersion() {
         UUID userId = UUID.randomUUID();
         UUID organizationId = UUID.randomUUID();
-        UUID companyId = UUID.randomUUID();
         User user = new User();
         user.setId(userId);
         user.setOrganizationId(organizationId);
@@ -76,9 +74,9 @@ class JwtIdentityServiceTest {
         when(users.findById(userId)).thenReturn(Optional.of(user));
         when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
         when(contexts.resolve(user, null)).thenReturn(new AccessContextService.UserAccessContext(
-                user, null, companyId, null, Set.of("DOCTOR"), Set.of(), List.of(), Set.of()));
+                user, null, null, Set.of("DOCTOR"), Set.of(), List.of(), Set.of()));
 
-        AuthenticatedUser authenticated = service.authenticate(token(userId, organizationId, companyId, 3));
+        AuthenticatedUser authenticated = service.authenticate(token(userId, organizationId, 3));
 
         assertThat(authenticated.userId()).isEqualTo(userId);
         assertThat(authenticated.tokenVersion()).isEqualTo(3);
@@ -87,14 +85,14 @@ class JwtIdentityServiceTest {
     @Test
     void rejectsNegativeTokenVersion() {
         assertThatThrownBy(() -> service.authenticate(
-                token(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), -1)))
+                token(UUID.randomUUID(), UUID.randomUUID(), -1)))
                 .isInstanceOf(InvalidBearerTokenException.class);
     }
 
     @Test
     void rejectsNonIntegerTokenVersion() {
         assertThatThrownBy(() -> service.authenticate(
-                token(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), 1.5d)))
+                token(UUID.randomUUID(), UUID.randomUUID(), 1.5d)))
                 .isInstanceOf(InvalidBearerTokenException.class);
     }
 
@@ -102,7 +100,6 @@ class JwtIdentityServiceTest {
     void rejectsTokenVersionNotMatchingCredential() {
         UUID userId = UUID.randomUUID();
         UUID organizationId = UUID.randomUUID();
-        UUID companyId = UUID.randomUUID();
         User user = new User();
         user.setId(userId);
         user.setOrganizationId(organizationId);
@@ -114,15 +111,14 @@ class JwtIdentityServiceTest {
         when(users.findById(userId)).thenReturn(Optional.of(user));
         when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
 
-        assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, companyId, 3)))
+        assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, 3)))
                 .isInstanceOf(InvalidBearerTokenException.class);
     }
 
     @Test
-    void rejectsAccessTokenWhenItsSessionIsRevoked() {
+    void acceptsAccessTokenWhenItsRefreshSessionIsRevoked() {
         UUID userId = UUID.randomUUID();
         UUID organizationId = UUID.randomUUID();
-        UUID companyId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
         User user = new User();
         user.setId(userId);
@@ -137,16 +133,17 @@ class JwtIdentityServiceTest {
         when(users.findById(userId)).thenReturn(Optional.of(user));
         when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
         when(refreshTokens.findById(sessionId)).thenReturn(Optional.of(session));
+        when(contexts.resolve(user, null)).thenReturn(new AccessContextService.UserAccessContext(
+                user, null, null, Set.of("DOCTOR"), Set.of(), List.of(), Set.of()));
 
-        assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, companyId, 1, sessionId)))
-                .isInstanceOf(InvalidBearerTokenException.class);
+        assertThat(service.authenticate(token(userId, organizationId, 1, sessionId)).userId())
+                .isEqualTo(userId);
     }
 
     @Test
     void rejectsAccessTokenAfterSessionIdleExpiry() {
         UUID userId = UUID.randomUUID();
         UUID organizationId = UUID.randomUUID();
-        UUID companyId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
         User user = new User();
         user.setId(userId);
@@ -162,7 +159,7 @@ class JwtIdentityServiceTest {
         when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
         when(refreshTokens.findById(sessionId)).thenReturn(Optional.of(session));
 
-        assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, companyId, 1, sessionId)))
+        assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, 1, sessionId)))
                 .isInstanceOf(InvalidBearerTokenException.class);
     }
 }

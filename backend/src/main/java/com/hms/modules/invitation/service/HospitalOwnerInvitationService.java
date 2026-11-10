@@ -28,7 +28,6 @@ import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.pagination.PageRequests;
-import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
 import com.hms.security.PlatformAccessService;
@@ -55,13 +54,20 @@ import com.hms.modules.user.repository.UserBranchRepository;
 import com.hms.modules.user.service.UserService;
 
 /**
- * Issues, validates, accepts and tracks one-time hospital invitations (FLOW-01 owner onboarding
- * and FLOW-02 administrator onboarding). The raw bearer token is never persisted — only its
- * SHA-256 digest — and is delivered to the recipient through the notification pipeline.
+ * Issues, validates, accepts and tracks one-time hospital invitations (FLOW-01
+ * owner onboarding
+ * and FLOW-02 administrator onboarding). The raw bearer token is never
+ * persisted — only its
+ * SHA-256 digest — and is delivered to the recipient through the notification
+ * pipeline.
  *
- * <p>Platform administrators ({@code SUPER_ADMIN}/{@code COMPANY_ADMIN}) may issue owner or
- * administrator invitations for any hospital in their scope. A hospital owner may issue
- * administrator invitations for their own organization, each pinned to a specific branch.</p>
+ * <p>
+ * Platform administrators ({@code SUPER_ADMIN}) may issue owner or
+ * administrator invitations for any hospital in their scope. A hospital owner
+ * may issue
+ * administrator invitations for their own organization, each pinned to a
+ * specific branch.
+ * </p>
  */
 @Service
 public class HospitalOwnerInvitationService {
@@ -100,23 +106,22 @@ public class HospitalOwnerInvitationService {
 
     @Autowired
     public HospitalOwnerInvitationService(HospitalOwnerInvitationRepository repository,
-                                          OrganizationRepository organizationRepository,
-                                          BranchRepository branchRepository,
-                                          UserRepository userRepository,
-                                          UserBranchRepository userBranchRepository,
-                                          PlatformAccessService access,
-                                          AuthorizationService authorization,
-                                          NotificationEventPublisher notificationPublisher,
-                                          AuditService auditService,
-                                          UserService userService,
-                                          TenantRoleProvisioner roleProvisioner,
-                                          @Value("${hms.invitation.token-ttl-hours:72}") long tokenTtlHours,
-                                          @Value("${hms.invitation.accept-url-template:"
-                                                  + "https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__}")
-                                          String inviteUrlTemplate,
-                                          @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate,
-                                          TenantHostResolver tenantHostResolver,
-                                          BranchOnboardingRepository onboardingRepository) {
+            OrganizationRepository organizationRepository,
+            BranchRepository branchRepository,
+            UserRepository userRepository,
+            UserBranchRepository userBranchRepository,
+            PlatformAccessService access,
+            AuthorizationService authorization,
+            NotificationEventPublisher notificationPublisher,
+            AuditService auditService,
+            UserService userService,
+            TenantRoleProvisioner roleProvisioner,
+            @Value("${hms.invitation.token-ttl-hours:72}") long tokenTtlHours,
+            @Value("${hms.invitation.accept-url-template:"
+                    + "https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__}") String inviteUrlTemplate,
+            @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate,
+            TenantHostResolver tenantHostResolver,
+            BranchOnboardingRepository onboardingRepository) {
         if (tokenTtlHours < 1 || tokenTtlHours > 720) {
             throw new IllegalArgumentException("Invitation token TTL must be 1 to 720 hours");
         }
@@ -142,39 +147,44 @@ public class HospitalOwnerInvitationService {
         this.onboardingRepository = onboardingRepository;
     }
 
-    /** Compatibility constructor for focused service tests and non-Spring callers. */
+    /**
+     * Compatibility constructor for focused service tests and non-Spring callers.
+     */
     public HospitalOwnerInvitationService(HospitalOwnerInvitationRepository repository,
-                                          OrganizationRepository organizationRepository,
-                                          BranchRepository branchRepository,
-                                          UserRepository userRepository,
-                                          PlatformAccessService access,
-                                          AuthorizationService authorization,
-                                          NotificationEventPublisher notificationPublisher,
-                                          AuditService auditService,
-                                          UserService userService,
-                                          TenantRoleProvisioner roleProvisioner,
-                                          long tokenTtlHours,
-                                          String inviteUrlTemplate) {
+            OrganizationRepository organizationRepository,
+            BranchRepository branchRepository,
+            UserRepository userRepository,
+            PlatformAccessService access,
+            AuthorizationService authorization,
+            NotificationEventPublisher notificationPublisher,
+            AuditService auditService,
+            UserService userService,
+            TenantRoleProvisioner roleProvisioner,
+            long tokenTtlHours,
+            String inviteUrlTemplate) {
         this(repository, organizationRepository, branchRepository, userRepository, null, access, authorization,
                 notificationPublisher, auditService, userService, roleProvisioner, tokenTtlHours,
                 inviteUrlTemplate, "http://{slug}.vishukankal.com/login", null, null);
     }
 
-    /** Compatibility constructor for tests that exercise tenant-bound invitation validation. */
+    /**
+     * Compatibility constructor for tests that exercise tenant-bound invitation
+     * validation.
+     */
     public HospitalOwnerInvitationService(HospitalOwnerInvitationRepository repository,
-                                          OrganizationRepository organizationRepository,
-                                          BranchRepository branchRepository,
-                                          UserRepository userRepository,
-                                          PlatformAccessService access,
-                                          AuthorizationService authorization,
-                                          NotificationEventPublisher notificationPublisher,
-                                          AuditService auditService,
-                                          UserService userService,
-                                          TenantRoleProvisioner roleProvisioner,
-                                          long tokenTtlHours,
-                                          String inviteUrlTemplate,
-                                          String hospitalLoginUrlTemplate,
-                                          TenantHostResolver tenantHostResolver) {
+            OrganizationRepository organizationRepository,
+            BranchRepository branchRepository,
+            UserRepository userRepository,
+            PlatformAccessService access,
+            AuthorizationService authorization,
+            NotificationEventPublisher notificationPublisher,
+            AuditService auditService,
+            UserService userService,
+            TenantRoleProvisioner roleProvisioner,
+            long tokenTtlHours,
+            String inviteUrlTemplate,
+            String hospitalLoginUrlTemplate,
+            TenantHostResolver tenantHostResolver) {
         this(repository, organizationRepository, branchRepository, userRepository, null, access, authorization,
                 notificationPublisher, auditService, userService, roleProvisioner, tokenTtlHours,
                 inviteUrlTemplate, hospitalLoginUrlTemplate, tenantHostResolver, null);
@@ -223,17 +233,19 @@ public class HospitalOwnerInvitationService {
         if (!ownerIssued && ROLE_HOSPITAL_OWNER.equals(roleCode)) {
             boolean firstAuthorizedBranch = onboardingRepository != null
                     && onboardingRepository.findByOrganizationIdOrderByCreatedAtDesc(organization.getId()).stream()
-                    .anyMatch(onboarding -> (BranchOnboarding.STATUS_APPROVED.equals(onboarding.getStatus())
-                            || BranchOnboarding.STATUS_ACTIVATED.equals(onboarding.getStatus())
-                            || BranchOnboarding.STATUS_INVITED.equals(onboarding.getStatus())
-                            || BranchOnboarding.STATUS_ACCEPTED.equals(onboarding.getStatus()))
-                            && onboarding.getReviewedAt() != null);
-            // FLOW-1 (SUPER_ADMIN_ONBOARDING): the owner is invited immediately after branch
-            // registration, before branch authorization completes. FLOW-2 (HOSPITAL_OWNER issued)
+                            .anyMatch(onboarding -> (BranchOnboarding.STATUS_APPROVED.equals(onboarding.getStatus())
+                                    || BranchOnboarding.STATUS_ACTIVATED.equals(onboarding.getStatus())
+                                    || BranchOnboarding.STATUS_INVITED.equals(onboarding.getStatus())
+                                    || BranchOnboarding.STATUS_ACCEPTED.equals(onboarding.getStatus()))
+                                    && onboarding.getReviewedAt() != null);
+            // FLOW-1 (SUPER_ADMIN_ONBOARDING): the owner is invited immediately after
+            // branch
+            // registration, before branch authorization completes. FLOW-2 (HOSPITAL_OWNER
+            // issued)
             // never reaches here because owners may only invite administrators.
             boolean flow1Onboarding = onboardingRepository != null
                     && onboardingRepository.findByOrganizationIdOrderByCreatedAtDesc(organization.getId()).stream()
-                    .anyMatch(onboarding -> "SUPER_ADMIN_ONBOARDING".equals(onboarding.getRequestSource()));
+                            .anyMatch(onboarding -> "SUPER_ADMIN_ONBOARDING".equals(onboarding.getRequestSource()));
             if (!firstAuthorizedBranch && !flow1Onboarding) {
                 throw new BusinessValidationException("OWNER_INVITATION_LOCKED",
                         "An owner invitation is available only after the first branch is authorized");
@@ -241,7 +253,7 @@ public class HospitalOwnerInvitationService {
         }
         if (ROLE_HOSPITAL_ADMIN.equals(roleCode) && branchId != null
                 && repository.existsByBranchIdAndRoleCodeAndStatusIn(branchId, ROLE_HOSPITAL_ADMIN,
-                List.of(HospitalOwnerInvitation.STATUS_PENDING, HospitalOwnerInvitation.STATUS_ACCEPTED))) {
+                        List.of(HospitalOwnerInvitation.STATUS_PENDING, HospitalOwnerInvitation.STATUS_ACCEPTED))) {
             throw new com.hms.common.exception.ConflictException("BRANCH_ADMIN_ALREADY_ASSIGNED",
                     "This branch already has a pending or active Hospital Admin invitation");
         }
@@ -282,26 +294,30 @@ public class HospitalOwnerInvitationService {
                         "expiresInDays", expiresInDays),
                 null, null, now));
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, templateCode + "_SENT", AUDIT_ENTITY_TYPE, saved.getId())
+                AUDIT_MODULE, templateCode + "_SENT", AUDIT_ENTITY_TYPE, saved.getId())
                 .withOrganization(organization.getId()));
         return HospitalOwnerInvitationMapper.toResponse(saved, inviteUrl);
     }
 
     /**
-     * Persists the owner-invitation intent during payment-gated provisioning without publishing an
-     * email. A later verified-payment workflow may revoke and issue the deliverable invitation.
-     * Keeping this separate prevents the provisioning transaction from performing an external
+     * Persists the owner-invitation intent during payment-gated provisioning
+     * without publishing an
+     * email. A later verified-payment workflow may revoke and issue the deliverable
+     * invitation.
+     * Keeping this separate prevents the provisioning transaction from performing
+     * an external
      * side effect before payment is verified.
      */
     @Transactional
     public HospitalOwnerInvitationResponse createPaymentGatedIntent(HospitalOwnerInvitationRequest request) {
         access.requireAdministrator();
         access.requireOrganization(request.organizationId());
-        Organization organization = organizationRepository.findById(request.organizationId()).orElseThrow(() ->
-                new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
+        Organization organization = organizationRepository.findById(request.organizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
         String email = UserService.normalizeEmail(request.email());
         if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(email, organization.getId())) {
-            throw new com.hms.common.exception.ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists in this hospital");
+            throw new com.hms.common.exception.ConflictException("USER_EMAIL_EXISTS",
+                    "A user with this email already exists in this hospital");
         }
         String raw = generateRawToken();
         Instant now = Instant.now();
@@ -318,7 +334,7 @@ public class HospitalOwnerInvitationService {
         invitation.setUpdatedAt(now);
         HospitalOwnerInvitation saved = repository.save(invitation);
         auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "HOSPITAL_OWNER_INVITATION_INTENDED",
-                        AUDIT_ENTITY_TYPE, saved.getId()).withOrganization(organization.getId()));
+                AUDIT_ENTITY_TYPE, saved.getId()).withOrganization(organization.getId()));
         return HospitalOwnerInvitationMapper.toResponse(saved, null);
     }
 
@@ -326,7 +342,7 @@ public class HospitalOwnerInvitationService {
     public PageResponse<HospitalOwnerInvitationResponse> list(UUID organizationId, String status, int page, int size) {
         requireInvitationAccess(organizationId);
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC,
-                PropertyPaths.path(HospitalOwnerInvitation::getCreatedAt)));
+                "createdAt"));
         Page<HospitalOwnerInvitation> results = status == null || status.isBlank()
                 ? repository.findByOrganizationId(organizationId, pageable)
                 : repository.findByOrganizationIdAndStatus(organizationId, status, pageable);
@@ -335,8 +351,8 @@ public class HospitalOwnerInvitationService {
 
     @Transactional
     public HospitalOwnerInvitationResponse revoke(UUID id) {
-        HospitalOwnerInvitation invitation = repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Invitation not found"));
+        HospitalOwnerInvitation invitation = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Invitation not found"));
         requireInvitationAccess(invitation.getOrganizationId());
         if (!HospitalOwnerInvitation.STATUS_PENDING.equals(invitation.getStatus())) {
             throw new BusinessValidationException("INVITATION_NOT_REVOCABLE",
@@ -348,20 +364,23 @@ public class HospitalOwnerInvitationService {
         invitation.setUpdatedAt(now);
         HospitalOwnerInvitation saved = repository.save(invitation);
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "INVITATION_REVOKED", AUDIT_ENTITY_TYPE, saved.getId())
+                AUDIT_MODULE, "INVITATION_REVOKED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withOrganization(saved.getOrganizationId()));
         return HospitalOwnerInvitationMapper.toResponse(saved, null);
     }
 
     /**
-     * Reissues a pending owner/admin invitation with a rotated token. The previous row is revoked
-     * first, preserving a complete audit trail and ensuring only one pending invitation exists for
-     * the recipient and organization. SMTP remains an after-commit outbox side effect.
+     * Reissues a pending owner/admin invitation with a rotated token. The previous
+     * row is revoked
+     * first, preserving a complete audit trail and ensuring only one pending
+     * invitation exists for
+     * the recipient and organization. SMTP remains an after-commit outbox side
+     * effect.
      */
     @Transactional
     public HospitalOwnerInvitationResponse resend(UUID id) {
-        HospitalOwnerInvitation invitation = repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Invitation not found"));
+        HospitalOwnerInvitation invitation = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Invitation not found"));
         requireInvitationAccess(invitation.getOrganizationId());
         if (!HospitalOwnerInvitation.STATUS_PENDING.equals(invitation.getStatus())) {
             throw new BusinessValidationException("INVITATION_NOT_RESENDABLE",
@@ -371,7 +390,8 @@ public class HospitalOwnerInvitationService {
             throw new BusinessValidationException("INVITATION_RESEND_RATE_LIMITED",
                     "Please wait before resending this invitation");
         }
-        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(invitation.getEmail(), invitation.getOrganizationId())) {
+        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(invitation.getEmail(),
+                invitation.getOrganizationId())) {
             throw new BusinessValidationException("INVITATION_ACCOUNT_EXISTS",
                     "The recipient already has an account in this hospital");
         }
@@ -380,19 +400,23 @@ public class HospitalOwnerInvitationService {
         invitation.setUpdatedAt(Instant.now());
         repository.save(invitation);
         HospitalOwnerInvitationResponse resent = create(new HospitalOwnerInvitationRequest(
-                invitation.getOrganizationId(), invitation.getEmail(), invitation.getRoleCode(), invitation.getBranchId()));
+                invitation.getOrganizationId(), invitation.getEmail(), invitation.getRoleCode(),
+                invitation.getBranchId()));
         HospitalOwnerInvitation newInvitation = repository.findById(resent.id()).orElseThrow();
         newInvitation.setResendCount((invitation.getResendCount() == null ? 0 : invitation.getResendCount()) + 1);
         repository.save(newInvitation);
         resent = HospitalOwnerInvitationMapper.toResponse(newInvitation, resent.inviteUrl());
-        auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "INVITATION_REISSUED", AUDIT_ENTITY_TYPE, resent.id())
-                .withOrganization(invitation.getOrganizationId()));
+        auditService
+                .record(AuditService.AuditEntry.of(AUDIT_MODULE, "INVITATION_REISSUED", AUDIT_ENTITY_TYPE, resent.id())
+                        .withOrganization(invitation.getOrganizationId()));
         return resent;
     }
 
     /**
-     * Publicly validates an invitation token so the acceptance screen can render the hospital and
-     * intended account. Expired tokens are transitioned to {@code EXPIRED}; the response reports
+     * Publicly validates an invitation token so the acceptance screen can render
+     * the hospital and
+     * intended account. Expired tokens are transitioned to {@code EXPIRED}; the
+     * response reports
      * {@code valid=false} rather than failing, so the UI can explain the outcome.
      */
     @Transactional
@@ -418,7 +442,7 @@ public class HospitalOwnerInvitationService {
                 && invitation.getExpiresAt().isAfter(now);
         Organization organization = organizationRepository.findById(invitation.getOrganizationId()).orElse(null);
         String branchName = invitation.getBranchId() == null ? null
-: branchRepository.findById(invitation.getBranchId()).map(branch -> branch.getName()).orElse(null);
+                : branchRepository.findById(invitation.getBranchId()).map(branch -> branch.getName()).orElse(null);
         return new InvitationValidateResponse(
                 invitation.getOrganizationId(),
                 organization == null ? null : organization.getName(),
@@ -433,9 +457,12 @@ public class HospitalOwnerInvitationService {
     }
 
     /**
-     * Publicly accepts an invitation: creates the account, provisions its role and branch scope,
-     * and transitions the invitation to {@code ACCEPTED} atomically. Single-use is enforced by a
-     * pessimistic row lock plus the status guard, so concurrent acceptances cannot both succeed.
+     * Publicly accepts an invitation: creates the account, provisions its role and
+     * branch scope,
+     * and transitions the invitation to {@code ACCEPTED} atomically. Single-use is
+     * enforced by a
+     * pessimistic row lock plus the status guard, so concurrent acceptances cannot
+     * both succeed.
      */
     @Transactional
     public InvitationAcceptResponse accept(InvitationAcceptRequest request) {
@@ -477,7 +504,7 @@ public class HospitalOwnerInvitationService {
         if (ROLE_HOSPITAL_OWNER.equals(roleCode)) {
             branchIds = branchRepository
                     .findByOrganizationIdAndStatusOrderByNameAsc(organization.getId(), STATUS_ACTIVE)
-.stream().map(branch -> branch.getId()).toList();
+                    .stream().map(branch -> branch.getId()).toList();
         } else {
             if (!userRepository.existsByOrganizationIdAndRoleCode(
                     organization.getId(), ROLE_HOSPITAL_OWNER)) {
@@ -528,7 +555,7 @@ public class HospitalOwnerInvitationService {
         repository.save(invitation);
 
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "INVITATION_ACCEPTED", AUDIT_ENTITY_TYPE, invitation.getId())
+                AUDIT_MODULE, "INVITATION_ACCEPTED", AUDIT_ENTITY_TYPE, invitation.getId())
                 .withOrganization(organization.getId()));
 
         if (ROLE_HOSPITAL_ADMIN.equals(roleCode) && invitationBranchId != null && onboardingRepository != null) {
@@ -539,7 +566,8 @@ public class HospitalOwnerInvitationService {
                             "BRANCH_ADMIN_ACCOUNT_SETUP", "IN_APP", null, null, Map.of(),
                             "Hospital Admin account set up",
                             "The invited Hospital Admin completed account setup for "
-                                    + onboarding.getBranchNameSnapshot() + ".", now));
+                                    + onboarding.getBranchNameSnapshot() + ".",
+                            now));
                 }
             });
         }
@@ -559,23 +587,23 @@ public class HospitalOwnerInvitationService {
 
     private boolean isOwnerIssued() {
         return authorization.hasRole(ROLE_HOSPITAL_OWNER)
-                && !authorization.hasRole("SUPER_ADMIN")
-                && !authorization.hasRole("COMPANY_ADMIN");
+                && !authorization.hasRole("SUPER_ADMIN");
     }
 
     private Branch requireInvitationBranch(UUID organizationId, UUID branchId, boolean ownerIssued, String roleCode) {
         Branch branch = branchRepository.findByIdAndOrganizationId(branchId, organizationId)
                 .orElseThrow(() -> new ResourceNotFoundException("BRANCH_NOT_FOUND",
                         "Branch not found for this hospital"));
-        if (STATUS_ACTIVE.equals(branch.getStatus())) return branch;
+        if (STATUS_ACTIVE.equals(branch.getStatus()))
+            return branch;
 
         boolean approvedOnboarding = ownerIssued && ROLE_HOSPITAL_ADMIN.equals(roleCode)
                 && "INACTIVE".equals(branch.getStatus())
                 && onboardingRepository != null
                 && onboardingRepository.findFirstByBranchIdAndStatusNotOrderByCreatedAtDesc(
                         branchId, BranchOnboarding.STATUS_CANCELLED)
-                .filter(BranchOnboarding::isInvitationUnlocked)
-                .isPresent();
+                        .filter(onboarding -> onboarding.isInvitationUnlocked())
+                        .isPresent();
         if (!approvedOnboarding) {
             throw new BusinessValidationException("BRANCH_INACTIVE", "The selected branch is not active");
         }
@@ -586,15 +614,16 @@ public class HospitalOwnerInvitationService {
         Branch branch = branchRepository.findByIdAndOrganizationId(branchId, organizationId)
                 .orElseThrow(() -> new ResourceNotFoundException("BRANCH_NOT_FOUND",
                         "Branch not found for this hospital"));
-        if (STATUS_ACTIVE.equals(branch.getStatus())) return branch;
+        if (STATUS_ACTIVE.equals(branch.getStatus()))
+            return branch;
 
         boolean approvedOnboardingInvitation = "INACTIVE".equals(branch.getStatus())
                 && onboardingRepository != null
                 && onboardingRepository.findFirstByBranchIdAndStatusNotOrderByCreatedAtDesc(
                         branchId, BranchOnboarding.STATUS_CANCELLED)
-                .filter(BranchOnboarding::isInvitationUnlocked)
-                .filter(onboarding -> invitationId.equals(onboarding.getInvitationId()))
-                .isPresent();
+                        .filter(onboarding -> onboarding.isInvitationUnlocked())
+                        .filter(onboarding -> invitationId.equals(onboarding.getInvitationId()))
+                        .isPresent();
         if (!approvedOnboardingInvitation) {
             throw new BusinessValidationException("BRANCH_INACTIVE", "The selected branch is not active");
         }
@@ -607,12 +636,15 @@ public class HospitalOwnerInvitationService {
 
     private String loginUrlFor(Organization organization) {
         return organization == null || organization.getSlug() == null || organization.getSlug().isBlank()
-                ? null : hospitalLoginUrlTemplate.replace("{slug}", organization.getSlug());
+                ? null
+                : hospitalLoginUrlTemplate.replace("{slug}", organization.getSlug());
     }
 
     /**
-     * A bearer link is valid only from its organization host. Non-tenant hosts remain supported
-     * for platform/API workflows; a tenant hostname must resolve to the invitation's organization.
+     * A bearer link is valid only from its organization host. Non-tenant hosts
+     * remain supported
+     * for platform/API workflows; a tenant hostname must resolve to the
+     * invitation's organization.
      */
     private void requireInvitationTenant(String requestHost, UUID invitationOrganizationId) {
         if (tenantHostResolver == null || !tenantHostResolver.isTenantHost(requestHost)) {

@@ -2,7 +2,6 @@ package com.hms.modules.master.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +16,7 @@ import com.hms.modules.master.dto.response.GenderMasterResponse;
 import com.hms.modules.master.entity.GenderMaster;
 import com.hms.modules.master.mapper.GenderMasterMapper;
 import com.hms.modules.master.repository.GenderMasterRepository;
+
 @Service
 public class GenderMasterService {
 
@@ -38,7 +38,7 @@ public class GenderMasterService {
         PageRequest pageRequest = PageRequest.of(
                 Math.max(page, 0),
                 normalizedSize(size),
-                Sort.by(Sort.Direction.ASC, PropertyPaths.path(GenderMaster::getName)));
+                Sort.by(Sort.Direction.ASC, "name"));
         Page<GenderMaster> results = status == null || status.isBlank()
                 ? repository.findAll(pageRequest)
                 : repository.findByStatus(status, pageRequest);
@@ -72,8 +72,8 @@ public class GenderMasterService {
     }
 
     private GenderMaster require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Gender master not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Gender master not found"));
     }
 
     private static int normalizedSize(int size) {

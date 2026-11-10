@@ -13,7 +13,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.doctor.dto.request.DoctorLeaveRequest;
 import com.hms.modules.doctor.dto.response.DoctorLeaveResponse;
 import com.hms.modules.doctor.service.DoctorLeaveService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Doctors")
 @RestController
 @RequestMapping("/api/v1/doctors/{doctorId}/leaves")
 public class DoctorLeaveController {
@@ -23,8 +22,6 @@ public class DoctorLeaveController {
     public DoctorLeaveController(DoctorLeaveService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Doctor Leave", description = "list Doctor Leave. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<DoctorLeaveResponse>>> list(
             @PathVariable UUID doctorId,
@@ -34,8 +31,6 @@ public class DoctorLeaveController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listByDoctor(doctorId, page, size), "Leaves retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Doctor Leave", description = "create Doctor Leave. Service authorization checks include DOCTOR_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<DoctorLeaveResponse>> create(
             @PathVariable UUID doctorId,
@@ -44,8 +39,6 @@ public class DoctorLeaveController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(doctorId, request), "Leave created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "delete Doctor Leave", description = "delete Doctor Leave. Service authorization checks include DOCTOR_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Completed without a response body")
     @DeleteMapping("/{leaveId}")
     public ResponseEntity<Void> delete(
             @PathVariable UUID doctorId,

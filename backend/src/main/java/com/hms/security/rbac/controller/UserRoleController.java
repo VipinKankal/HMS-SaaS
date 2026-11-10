@@ -19,7 +19,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.security.rbac.dto.request.UserRoleAssignmentRequest;
 import com.hms.security.rbac.dto.response.UserRoleResponse;
 import com.hms.security.rbac.service.UserRoleService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Roles & Permissions")
 @RestController
 @RequestMapping("/api/v1/users/{userId}/roles")
 public class UserRoleController {
@@ -29,8 +28,6 @@ public class UserRoleController {
     public UserRoleController(UserRoleService userRoleService) {
         this.userRoleService = userRoleService;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "assign User Role", description = "assign User Role. Service authorization checks include ROLE_ASSIGN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<UserRoleResponse>> assign(
             @PathVariable UUID userId,
@@ -39,8 +36,6 @@ public class UserRoleController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 userRoleService.assign(userId, request), "Role assigned", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "remove User Role", description = "remove User Role. Service authorization checks include ROLE_REMOVE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{roleId}")
     public ResponseEntity<ApiResponse<Void>> remove(
             @PathVariable UUID userId,

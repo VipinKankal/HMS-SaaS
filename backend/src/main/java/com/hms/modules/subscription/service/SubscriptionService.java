@@ -61,30 +61,18 @@ public class SubscriptionService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<SubscriptionResponse> list(UUID companyId, UUID organizationId, String status, int page, int size) {
-        // Platform administrators may read any scope. Hospital-scoped identities (owner or
-        // administrator) may read only their own organization's subscriptions.
+    public PageResponse<SubscriptionResponse> list(String status, int page, int size) {
         UUID callerOrganization = access.currentOrganizationOrNull();
+        UUID organizationId = null;
         if (callerOrganization == null) {
             access.requireAdministrator();
-            if (organizationId != null) access.requireOrganization(organizationId);
-            if (companyId != null) access.requireCompany(companyId);
-            else if (organizationId == null) companyId=access.currentCompanyOrAll();
         } else {
             organizationId = callerOrganization;
-            companyId = null;
         }
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         boolean hasStatus = status != null && !status.isBlank();
         Page<Subscription> results;
-        if (companyId != null) {
-            List<UUID> organizationIds = organizationRepository.findByCompanyIdOrderByNameAsc(companyId).stream()
-                    .map(value -> value.getId())
-                    .toList();
-            results = hasStatus
-                    ? repository.findByOrganizationIdInAndStatus(organizationIds, status, pageable)
-                    : repository.findByOrganizationIdIn(organizationIds, pageable);
-        } else if (organizationId != null) {
+        if (organizationId != null) {
             results = hasStatus
                     ? repository.findByOrganizationIdAndStatus(organizationId, status, pageable)
                     : repository.findByOrganizationId(organizationId, pageable);
@@ -260,12 +248,8 @@ public class SubscriptionService {
         if (!"ACTIVE".equals(addOn.getStatus())) {
             throw new com.hms.common.exception.BusinessValidationException("ADD_ON_INACTIVE", "The selected add-on is not active");
         }
-        var organization = organizationRepository.findById(subscription.getOrganizationId()).orElseThrow(() ->
+        organizationRepository.findById(subscription.getOrganizationId()).orElseThrow(() ->
                 new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
-        if (!organization.getCompany().getId().equals(addOn.getCompany().getId())) {
-            throw new com.hms.common.exception.BusinessValidationException(
-                    "ADD_ON_COMPANY_MISMATCH", "The selected add-on belongs to another company");
-        }
         Plan plan = planRepository.findById(subscription.getPlanId()).orElseThrow(() ->
                 new ResourceNotFoundException(PLAN_NOT_FOUND_CODE, "Plan not found"));
         if (addOn.getEligiblePlanCodes() != null && !addOn.getEligiblePlanCodes().isEmpty()

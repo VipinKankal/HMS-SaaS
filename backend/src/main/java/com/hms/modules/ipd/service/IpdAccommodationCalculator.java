@@ -24,7 +24,8 @@ public final class IpdAccommodationCalculator {
         if(admissionAt==null || dischargeAt==null || !dischargeAt.isAfter(admissionAt)) throw invalid("Admission and final discharge times must form a positive interval");
         if(Duration.between(admissionAt,dischargeAt).toDays()>36525) throw invalid("Admission duration exceeds supported range");
         if(input==null || input.isEmpty()) throw invalid("No occupancy timeline is available");
-        var segments=input.stream().sorted(Comparator.comparing(Segment::start,Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
+        Comparator<Instant> startOrder=Comparator.nullsFirst(Comparator.<Instant>naturalOrder());
+        var segments=input.stream().sorted((left,right)->startOrder.compare(left.start(),right.start())).toList();
         Instant cursor=admissionAt; String currency=null;
         for(var s:segments) {
             if(s.start()==null || s.end()==null || !s.end().isAfter(s.start()) || !s.start().equals(cursor))

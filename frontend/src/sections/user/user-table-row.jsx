@@ -92,12 +92,12 @@ function UserTableRow({ row, selected, onSelectRow, showAvatar = true, showVerif
             },
           }}
         >
-          {onView && <MenuItem onClick={() => { handleClosePopover(); onView(); }}>
+          {onView && <MenuItem onClick={() => { handleClosePopover(); onView(row); }}>
             <Iconify icon="solar:eye-bold" />
             View
           </MenuItem>}
 
-          {onEdit && <MenuItem onClick={() => { handleClosePopover(); onEdit(); }}>
+          {onEdit && <MenuItem onClick={() => { handleClosePopover(); onEdit(row); }}>
             <Iconify icon="solar:pen-bold" />
             Edit
           </MenuItem>}
@@ -115,7 +115,7 @@ function UserTableRow({ row, selected, onSelectRow, showAvatar = true, showVerif
           )}
 
           {onRemove && (
-            <MenuItem onClick={() => { handleClosePopover(); onRemove(); }} sx={{ color: 'error.main' }}>
+            <MenuItem onClick={() => { handleClosePopover(); onRemove(row); }} sx={{ color: 'error.main' }}>
               <Iconify icon="solar:trash-bin-trash-bold" />
               Remove
             </MenuItem>

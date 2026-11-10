@@ -12,8 +12,6 @@ import java.util.UUID;
 import com.hms.modules.branch.entity.Branch;
 public interface BranchRepository extends JpaRepository<Branch, UUID> {
 
-    org.springframework.data.domain.Page<Branch> findByOrganizationCompanyId(UUID companyId, org.springframework.data.domain.Pageable pageable);
-
     List<Branch> findByOrganizationIdOrderByNameAsc(UUID organizationId);
 
     List<Branch> findByOrganizationIdAndStatusOrderByNameAsc(UUID organizationId, String status);

@@ -1,7 +1,6 @@
 package com.hms.modules.auth.service;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,7 +10,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import com.hms.modules.audit.repository.LoginAuditLogRepository;
 import com.hms.modules.audit.service.LoginAuditService;
 import com.hms.modules.auth.dto.request.ChangePasswordRequest;
 import com.hms.modules.auth.dto.request.ForgotPasswordRequest;
@@ -44,9 +42,10 @@ import com.hms.modules.user.service.RefreshTokenService;
 import com.hms.modules.user.service.SessionManagementService;
 import com.hms.modules.user.service.UserService;
 import com.hms.modules.subscription.service.SubscriptionActivationRequestService;
-import jakarta.servlet.http.HttpServletRequest;
+
 /**
- * Authentication workflow: login, refresh rotation, logout and credential change.
+ * Authentication workflow: login, refresh rotation, logout and credential
+ * change.
  */
 @Service
 public class AuthService {
@@ -67,25 +66,22 @@ public class AuthService {
     private final RateLimitProperties rateLimitProperties;
     private final UserBranchRepository userBranchRepository;
     private final RefreshTokenRepository refreshTokenRepository;
-    private final LoginAuditLogRepository loginAuditLogRepository;
     private static final int MAX_CONCURRENT_SESSIONS = 5;
 
-    @Autowired
     public AuthService(UserRepository userRepository,
-                       UserService userService,
-                       RefreshTokenService refreshTokenService,
-                       LoginAuditService loginAuditService,
-                       AccessContextService accessContextService,
-                       JwtAccessTokenService jwtAccessTokenService,
-                       PasswordEncoder passwordEncoder,
-                       PasswordResetService passwordResetService,
-                       SessionManagementService sessionManagementService,
-                       SubscriptionActivationRequestService subscriptionActivationRequestService,
-                       UserBranchRepository userBranchRepository,
-                       RateLimiter rateLimiter,
-                       RateLimitProperties rateLimitProperties,
-                       RefreshTokenRepository refreshTokenRepository,
-                       LoginAuditLogRepository loginAuditLogRepository) {
+            UserService userService,
+            RefreshTokenService refreshTokenService,
+            LoginAuditService loginAuditService,
+            AccessContextService accessContextService,
+            JwtAccessTokenService jwtAccessTokenService,
+            PasswordEncoder passwordEncoder,
+            PasswordResetService passwordResetService,
+            SessionManagementService sessionManagementService,
+            SubscriptionActivationRequestService subscriptionActivationRequestService,
+            UserBranchRepository userBranchRepository,
+            RateLimiter rateLimiter,
+            RateLimitProperties rateLimitProperties,
+            RefreshTokenRepository refreshTokenRepository) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.refreshTokenService = refreshTokenService;
@@ -100,20 +96,22 @@ public class AuthService {
         this.rateLimiter = rateLimiter;
         this.rateLimitProperties = rateLimitProperties;
         this.refreshTokenRepository = refreshTokenRepository;
-        this.loginAuditLogRepository = loginAuditLogRepository;
     }
 
-    @Transactional(noRollbackFor = {InvalidCredentialsException.class, UnauthorizedException.class})
+    @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
     public AuthResponse login(LoginRequest request) {
         return login(request, null, null, null);
     }
-    @Transactional(noRollbackFor = {InvalidCredentialsException.class, UnauthorizedException.class})
+
+    @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
     public AuthResponse login(LoginRequest request, UUID trustedOrganizationId) {
         return login(request, trustedOrganizationId, null, null);
     }
-    @Transactional(noRollbackFor = {InvalidCredentialsException.class, UnauthorizedException.class})
+
+    @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
     public AuthResponse login(LoginRequest request, UUID trustedOrganizationId, String ipAddress, String userAgent) {
-        if (trustedOrganizationId != null && request.organizationId() != null && !trustedOrganizationId.equals(request.organizationId())) {
+        if (trustedOrganizationId != null && request.organizationId() != null
+                && !trustedOrganizationId.equals(request.organizationId())) {
             throw new UnauthorizedException("AUTH_TENANT_MISMATCH", "This login URL belongs to another hospital");
         }
         String email = UserService.normalizeEmail(request.email());
@@ -160,7 +158,8 @@ public class AuthService {
         UserCredential credential = userService.credentialForUpdate(user.getId());
         if (credential.getLockedUntil() != null && credential.getLockedUntil().isAfter(Instant.now())) {
             if (isSuperAdmin) {
-                long retryAfter = Math.max(1, java.time.Duration.between(Instant.now(), credential.getLockedUntil()).toSeconds());
+                long retryAfter = Math.max(1,
+                        java.time.Duration.between(Instant.now(), credential.getLockedUntil()).toSeconds());
                 loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false,
                         "SUPER_ADMIN_RESTRICTION_REJECTED");
                 throw new LoginRateLimitedException(retryAfter);
@@ -178,9 +177,6 @@ public class AuthService {
             }
             throw invalidCredentials();
         }
-
-        // Resolve user's roles
-        boolean isPrivilegedRole = userRoles.contains("SUPER_ADMIN");
 
         // credentialForUpdate holds the per-user credential lock until this login
         // transaction completes. Refresh the user row after obtaining it so a
@@ -234,7 +230,7 @@ public class AuthService {
         if (!STATUS_ACTIVE.equals(user.getStatus())) {
             throw new UnauthorizedException("AUTH_ACCOUNT_LOCKED", "Account is not active");
         }
-        
+
         RefreshTokenService.IssuedRefreshToken rotated = refreshTokenService.rotate(current);
         loginAuditService.record(user.getId(), user.getOrganizationId(), user.getEmail(), "REFRESH", true, null);
         return build(user, rotated.rawToken(), rotated.sessionId());
@@ -243,7 +239,8 @@ public class AuthService {
     @Transactional
     public void logout(UUID userId, LogoutRequest request) {
         RefreshToken token = refreshTokenService.requireActive(request.refreshToken());
-        if (!userId.equals(token.getUserId())) throw invalidCredentials();
+        if (!userId.equals(token.getUserId()))
+            throw invalidCredentials();
         refreshTokenService.revokeAll(userId);
         userService.revokeAccessTokens(userId);
         loginAuditService.record(userId, null, null, "LOGOUT", true, null);
@@ -307,20 +304,19 @@ public class AuthService {
         JwtAccessTokenClaims claims = new JwtAccessTokenClaims(
                 user.getId().toString(),
                 user.getId().toString(),
-                context.companyId() == null ? null : context.companyId().toString(),
                 context.organization() == null ? null : context.organization().getId().toString(),
                 context.branchId() == null ? null : context.branchId().toString(),
-                new ArrayList<>(context.roles()),
-                new ArrayList<>(context.permissions()),
+                List.copyOf(context.roles()),
+                List.copyOf(context.permissions()),
                 userService.credentialFor(user.getId()).getTokenVersion(),
                 sessionId == null ? null : sessionId.toString());
         return jwtAccessTokenService.createAccessToken(claims);
     }
 
     private AuthResponse toResponse(User user,
-                                    AccessContextService.UserAccessContext context,
-                                    String accessToken,
-                                    String refreshToken) {
+            AccessContextService.UserAccessContext context,
+            String accessToken,
+            String refreshToken) {
         Organization organization = context.organization();
         AuthOrganizationSummary organizationSummary = organization == null ? null
                 : new AuthOrganizationSummary(organization.getId(), organization.getName(), organization.getCode());

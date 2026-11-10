@@ -6,7 +6,6 @@ import java.util.List;
 public record JwtAccessTokenClaims(
         String subject,
         String userId,
-        String companyId,
         String organizationId,
         String branchId,
         List<String> roles,
@@ -25,12 +24,12 @@ public record JwtAccessTokenClaims(
         permissions = permissions == null ? List.of() : List.copyOf(permissions);
     }
 
-    public JwtAccessTokenClaims(String subject, String userId, String companyId, String organizationId,
+    public JwtAccessTokenClaims(String subject, String userId, String organizationId,
                                 String branchId, List<String> roles, List<String> permissions, long tokenVersion) {
-        this(subject, userId, companyId, organizationId, branchId, roles, permissions, tokenVersion, null);
+        this(subject, userId, organizationId, branchId, roles, permissions, tokenVersion, null);
     }
 
-    /** Backward-compatible constructor without company or permission claims. */
+    /** Backward-compatible constructor without permission claims. */
     public JwtAccessTokenClaims(
             String subject,
             String userId,
@@ -39,6 +38,6 @@ public record JwtAccessTokenClaims(
             List<String> roles,
             long tokenVersion
     ) {
-        this(subject, userId, null, organizationId, branchId, roles, List.of(), tokenVersion, null);
+        this(subject, userId, organizationId, branchId, roles, List.of(), tokenVersion, null);
     }
 }

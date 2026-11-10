@@ -22,7 +22,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.patientbilling.dto.request.PaymentMethodRequest;
 import com.hms.modules.patientbilling.dto.response.PaymentMethodResponse;
 import com.hms.modules.patientbilling.service.PaymentMethodService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/payment-methods")
 public class PaymentMethodController {
@@ -32,8 +31,6 @@ public class PaymentMethodController {
     public PaymentMethodController(PaymentMethodService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Payment Method", description = "list Payment Method. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<PaymentMethodResponse>>> list(
             @RequestParam(required = false) String status,
@@ -43,8 +40,6 @@ public class PaymentMethodController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Payment methods retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Payment Method", description = "get Payment Method. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<PaymentMethodResponse>> get(
             @PathVariable UUID id,
@@ -52,8 +47,6 @@ public class PaymentMethodController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Payment method retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Payment Method", description = "create Payment Method. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<PaymentMethodResponse>> create(
             @Valid @RequestBody PaymentMethodRequest request,
@@ -61,8 +54,6 @@ public class PaymentMethodController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Payment method created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Payment Method", description = "update Payment Method. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<PaymentMethodResponse>> update(
             @PathVariable UUID id,
@@ -71,8 +62,6 @@ public class PaymentMethodController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Payment method updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "delete Payment Method", description = "delete Payment Method. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<PaymentMethodResponse>> delete(
             @PathVariable UUID id,

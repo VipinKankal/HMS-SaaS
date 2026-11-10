@@ -46,7 +46,6 @@ public class JwtIdentityService {
             UUID userId = requiredUuid(jwt.getClaimAsString("userId"));
             if (!userId.toString().equals(jwt.getSubject())) throw invalid();
             UUID organizationId = optionalUuid(jwt.getClaimAsString("organizationId"));
-            UUID companyId = requiredUuid(jwt.getClaimAsString("companyId"));
             UUID branchId = optionalUuid(jwt.getClaimAsString("branchId"));
             Object rawVersion = jwt.getClaim("tokenVersion");
             if (!(rawVersion instanceof Number version) || version.longValue() < 0
@@ -59,17 +58,17 @@ public class JwtIdentityService {
                 UUID sessionUuid = requiredUuid(sessionId);
                 RefreshToken session = refreshTokens.findById(sessionUuid).orElseThrow(JwtIdentityService::invalid);
                 Instant now = Instant.now();
-                if (!userId.equals(session.getUserId()) || session.getRevokedAt() != null
+                if (!userId.equals(session.getUserId())
                         || (session.getAbsoluteExpiresAt() != null && !session.getAbsoluteExpiresAt().isAfter(now))
                         || (session.getIdleExpiresAt() != null && !session.getIdleExpiresAt().isAfter(now))) {
                     throw invalid();
                 }
             }
-            if (!"ACTIVE".equals(user.getStatus()) || !Objects.equals(organizationId, user.getOrganizationId())
+            if (!Objects.equals(organizationId, user.getOrganizationId())
                     || credential.getTokenVersion() != version.longValue()) throw invalid();
             AccessContextService.UserAccessContext context = contexts.resolve(user, branchId);
-            if (!companyId.equals(context.companyId()) || !Objects.equals(branchId, context.branchId())) throw invalid();
-            return new AuthenticatedUser(userId, companyId, organizationId, branchId,
+            if (!Objects.equals(branchId, context.branchId())) throw invalid();
+            return new AuthenticatedUser(userId, organizationId, branchId,
                     context.roles(), context.permissions(), version.longValue());
         } catch (IllegalArgumentException | UnauthorizedException exception) {
             throw invalid();

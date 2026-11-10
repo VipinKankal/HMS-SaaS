@@ -1,9 +1,7 @@
 package com.hms.modules.audit.service;
 
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 
-import com.hms.modules.audit.entity.AuditLog;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +40,8 @@ public class AuditQueryService {
         }
         return PageResponse.from(repository.findByOrganizationIdAndBranchId(
                 organizationId, branchId,
-                PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(AuditLog::getCreatedAt)).and(Sort.by(Sort.Direction.DESC, PropertyPaths.path(AuditLog::getId))))), AuditLogResponse::from);
+                PageRequests.of(page, size, Sort.by(
+                    Sort.Order.desc("createdAt"),
+                    Sort.Order.desc("id")))), AuditLogResponse::from);
     }
 }

@@ -1,7 +1,6 @@
 package com.hms.modules.pricing;
 
 import com.hms.modules.audit.service.AuditService;
-import com.hms.modules.pricing.dto.request.ServicePriceVersionCreateRequest;
 import com.hms.modules.pricing.dto.response.PricingCatalogResponse;
 import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
 import com.hms.modules.pricing.service.OwnerPricingImpactService;
@@ -63,9 +62,8 @@ class OwnerRadiologyPricingReadinessTest {
 
         PricingCatalogResponse response = service.getCatalog("RADIOLOGY_PROCEDURE", null, null);
 
-        assertThat(response.items()).singleElement()
-                .extracting(PricingCatalogResponse.CatalogItem::pricingStatus)
-                .isEqualTo("PRICING_REQUIRED");
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.items().get(0).pricingStatus()).isEqualTo("PRICING_REQUIRED");
         assertThat(response.items().get(0).upcomingPrice()).isNull();
     }
 }

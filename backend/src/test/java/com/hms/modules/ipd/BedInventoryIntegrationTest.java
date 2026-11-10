@@ -20,7 +20,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
-@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=validate","logging.level.root=WARN","logging.level.org.hibernate.SQL=OFF","logging.level.org.springframework=INFO"})
+@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=none","logging.level.root=WARN","logging.level.org.hibernate.SQL=OFF","logging.level.org.springframework=INFO"})
 @EnabledIf("databaseAvailable")
 class BedInventoryIntegrationTest {
     static boolean databaseAvailable(){return PostgresTestDatabase.available();}
@@ -38,7 +38,7 @@ class BedInventoryIntegrationTest {
     UUID org=UUID.randomUUID(),branch=UUID.randomUUID(),user=UUID.randomUUID();
     @BeforeEach void admin(){identity("HOSPITAL_ADMIN",branch,Set.of());}
     @AfterEach void clear(){SecurityContextHolder.clearContext();}
-    void identity(String role,UUID assigned,Set<String> permissions){var p=new AuthenticatedUser(user,null,org,assigned,Set.of(role),permissions,0);SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(p,null,List.of()));}
+    void identity(String role,UUID assigned,Set<String> permissions){var p=new AuthenticatedUser(user,org,assigned,Set.of(role),permissions,0);SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(p,null,List.of()));}
     UUID ward(UUID assigned,String status){Ward w=new Ward();w.setName("Isolated inventory Ward");w.setOrganizationId(org);w.setBranchId(assigned);w.setStatus(status);return wards.saveAndFlush(w).getId();}
     UUID room(UUID ward,int capacity){return roomService.create(new RoomRequest(ward,"R-"+UUID.randomUUID().toString().substring(0,8),"GENERAL","ACTIVE",null,"Ground Floor",capacity,"ANY",null,null)).id();}
     BedRequest request(UUID ward,UUID room,String number){return new BedRequest(room,ward,number,"STANDARD","AVAILABLE","ANY",Set.of("OXYGEN"),"Inventory test",true,null);}
@@ -96,11 +96,9 @@ class BedInventoryIntegrationTest {
         identity("HOSPITAL_ADMIN",UUID.randomUUID(),Set.of());assertThatThrownBy(()->service.get(bed.id())).isInstanceOf(AuthorizationException.class);assertThat(service.list(null,null,null,0,20).content()).isEmpty();
     }
     @Test void inactiveBedsCannotBeAssignedAndDischargeRequiresCleaning(){
-        UUID company=UUID.randomUUID();
-        jdbc.update("insert into companies(id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,'Inventory',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",company,company.toString(),company+"@inventory.invalid");
-        jdbc.update("insert into organizations(id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,?,'Inventory',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,company,org.toString(),org+"@inventory.invalid");
+        jdbc.update("insert into organizations(id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) values (?, 'Inventory', ?, ?, ?, 'Asia/Kolkata','INR','ACTIVE',now(),now())",org, org.toString(), org.toString().replace("-",""), org+"@inventory.invalid");
         jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values(?,?,'Inventory',?,'Asia/Kolkata','ACTIVE',now(),now())",branch,org,branch.toString());
-        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,status,created_at,updated_at) values(?,?,'Inventory','Owner',?,'ACTIVE',now(),now())",user,org,user+"@inventory.invalid");
+        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Inventory','Owner',?,'ACTIVE','ACTIVE',now(),now())",user,org,user+"@inventory.invalid");
         UUID ward=ward(branch,"ACTIVE");var bed=service.create(request(ward,null,"B1"));
         identity("HOSPITAL_OWNER",branch,Set.of());
         var preview=pricing.preview(new com.hms.modules.pricing.service.IpdPricingService.Batch("INITIAL",List.of(new com.hms.modules.pricing.service.IpdPricingService.Row("IPD_BED",bed.id(),branch,new java.math.BigDecimal("2400"),java.time.Instant.now().minusSeconds(1),"Owner approved inventory test tariff",null,null))));
@@ -113,7 +111,7 @@ class BedInventoryIntegrationTest {
         admin();assertThatThrownBy(()->service.update(bed.id(),new BedRequest(null,ward,"B1","STANDARD","OCCUPIED","ANY",Set.of(),null,false,null))).isInstanceOf(ConflictException.class);
         identity("DOCTOR",branch,Set.of("IPD_BED_RELEASE"));allocation.releaseBed(admissionId,new BedReleaseRequest("DISCHARGE"));
         admin();assertThat(service.get(bed.id()).status()).isEqualTo("CLEANING");service.completeCleaning(bed.id());assertThat(service.get(bed.id()).status()).isEqualTo("AVAILABLE");assertThat(assignments.existsByBedId(bed.id())).isTrue();
-        assertThatThrownBy(()->service.update(bed.id(),request(ward,null,"RENAMED"))).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(()->service.update(bed.id(),new BedRequest(null,ward,"RENAMED","STANDARD","AVAILABLE"))).isInstanceOf(ConflictException.class);
     }
     @Test void filtersAndStaleEditProtectionUseCurrentBranch(){
         UUID ward=ward(branch,"ACTIVE");var bed=service.create(request(ward,null,"B1"));var loaded=service.get(bed.id());

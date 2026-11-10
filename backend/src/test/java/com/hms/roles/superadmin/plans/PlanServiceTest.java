@@ -23,8 +23,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.roles.superadmin.company.entity.Company;
-import com.hms.roles.superadmin.company.repository.CompanyRepository;
 import com.hms.roles.superadmin.plans.dto.PlanRequest;
 import com.hms.roles.superadmin.plans.dto.PlanResponse;
 import com.hms.roles.superadmin.plans.entity.Plan;
@@ -36,9 +34,6 @@ class PlanServiceTest {
 
     @Mock
     private PlanRepository repository;
-
-    @Mock
-    private CompanyRepository companyRepository;
 
     @Mock
     private com.hms.roles.superadmin.features.repository.FeatureRepository featureRepository;
@@ -53,10 +48,8 @@ class PlanServiceTest {
     private PlanService service;
 
     @Test
-    void createPersistsPlanAndSnapshotsCompany() throws Exception {
-        UUID companyId = UUID.randomUUID();
+    void createPersistsPlanAndSnapshots() throws Exception {
         UUID id = UUID.randomUUID();
-        when(companyRepository.findById(companyId)).thenReturn(Optional.of(company(companyId)));
         when(jdbcTemplate.queryForObject("select nextval('plan_code_seq')", Long.class)).thenReturn(1L);
         when(repository.save(any(Plan.class))).thenAnswer(invocation -> {
             Plan entity = invocation.getArgument(0);
@@ -65,11 +58,10 @@ class PlanServiceTest {
         });
 
         PlanResponse response = service.create(new PlanRequest(
-                companyId, "Basic", "BASIC", "Standard plan", "MONTHLY",
+                "Basic", "BASIC", "Standard plan", "MONTHLY",
                 new BigDecimal("49.0000"), "USD", 14, 1000, 25, "ACTIVE"));
 
         assertThat(response.id()).isEqualTo(id);
-        assertThat(response.companyId()).isEqualTo(companyId);
         assertThat(response.name()).isEqualTo("Basic");
         assertThat(response.code()).isEqualTo("HMS-0001");
         assertThat(response.billingCycle()).isEqualTo("MONTHLY");
@@ -84,13 +76,11 @@ class PlanServiceTest {
 
     @Test
     void createGeneratesServerOwnedCode() throws Exception {
-        UUID companyId = UUID.randomUUID();
-        when(companyRepository.findById(companyId)).thenReturn(Optional.of(company(companyId)));
         when(jdbcTemplate.queryForObject("select nextval('plan_code_seq')", Long.class)).thenReturn(2L);
         when(repository.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         PlanResponse response = service.create(new PlanRequest(
-                companyId, "Basic", "BASIC", null, "MONTHLY",
+                "Basic", "BASIC", null, "MONTHLY",
                 new BigDecimal("49.0000"), "USD", 14, null, null, "ACTIVE"));
 
         assertThat(response.code()).isEqualTo("HMS-0002");
@@ -108,20 +98,13 @@ class PlanServiceTest {
     }
 
     @Test
-    void listUsesCompanyAndStatusFilterWhenProvided() {
-        UUID companyId = UUID.randomUUID();
-        when(repository.findByCompanyIdAndStatus(eq(companyId), eq("ACTIVE"), any(Pageable.class)))
+    void listUsesStatusFilterWhenProvided() {
+        when(repository.findByStatus(eq("ACTIVE"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
-        service.list(companyId, "ACTIVE", 0, 20);
+        service.list("ACTIVE", 0, 20);
 
-        verify(repository).findByCompanyIdAndStatus(eq(companyId), eq("ACTIVE"), any(Pageable.class));
-    }
-
-    private static Company company(UUID id) throws Exception {
-        Company company = new Company();
-        setField(company, "id", id);
-        return company;
+        verify(repository).findByStatus(eq("ACTIVE"), any(Pageable.class));
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {

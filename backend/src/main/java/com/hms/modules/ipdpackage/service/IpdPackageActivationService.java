@@ -28,6 +28,24 @@ public class IpdPackageActivationService {
     }
     private BusinessValidationException invalid(String message) {return new BusinessValidationException("IPD_PACKAGE_REVIEW_REQUIRED",message);}
     private void reason(String reason) {if(reason==null || reason.isBlank() || reason.length()>500) throw invalid("An authorization reference / reason is required (maximum 500 characters)");}
+    private List<String> stringList(Object value) {
+        if(!(value instanceof Iterable<?> items)) throw invalid("Package preview contains invalid posting blockers");
+        List<String> result=new ArrayList<>();
+        for(Object item:items) {
+            if(!(item instanceof String text)) throw invalid("Package preview contains invalid posting blockers");
+            result.add(text);
+        }
+        return result;
+    }
+    private Map<String,Object> objectMap(Object value) {
+        if(!(value instanceof Map<?,?> source)) throw invalid("Package preview contains invalid data");
+        Map<String,Object> result=new LinkedHashMap<>();
+        for(var entry:source.entrySet()) {
+            if(!(entry.getKey() instanceof String key)) throw invalid("Package preview contains invalid data");
+            result.put(key,entry.getValue());
+        }
+        return result;
+    }
     private Map<String,Object> catalog(UUID id,UUID branch) {
         var rows=jdbc.queryForList("""
             select p.*,v.id as definition_version_id,v.name,v.room_category,v.included_days
@@ -106,8 +124,9 @@ public class IpdPackageActivationService {
             throw invalid("Existing package activation requires controlled cancellation or conversion; overlapping activation is forbidden");
         Instant at=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         var preview=previewAt(admission,request.packageId(),at);
-        if(!((List<?>)preview.get("postingBlockers")).isEmpty()) throw invalid(String.join("; ",((List<String>)preview.get("postingBlockers"))));
-        var p=(Map<String,Object>)preview.get("package");var c=(Map<String,Object>)preview.get("coverage");var price=(IpdPricingService.Effective)preview.get("price");
+        List<String> blockers=stringList(preview.get("postingBlockers"));
+        if(!blockers.isEmpty()) throw invalid(String.join("; ",blockers));
+        var p=objectMap(preview.get("package"));var c=objectMap(preview.get("coverage"));var price=(IpdPricingService.Effective)preview.get("price");
         var admissionCurrencies=jdbc.queryForList("select currency_code from ipd_admission_pricing where admission_id=?",String.class,admission);
         if(!admissionCurrencies.isEmpty() && !price.currency().equals(admissionCurrencies.getFirst().trim())) throw invalid("Package currency differs from the admission's locked currency; an explicit conversion policy is required");
         if(!Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from ipd_package_clinical_confirmations where id=? and admission_id=? and package_id=? and definition_version_id=?",Integer.class,request.clinicalConfirmationId(),admission,request.packageId(),p.get("definition_version_id")))) throw invalid("Doctor clinical eligibility confirmation is required for this exact package definition");
@@ -184,7 +203,7 @@ public class IpdPackageActivationService {
         }
         var preview=adjustmentPreview(admission,request);var adjustment=(java.math.BigDecimal)preview.get("adjustment");
         if(confirmedAdjustment==null || adjustment.compareTo(confirmedAdjustment)!=0) throw invalid("Cancellation preview changed; review the current reconciliation before approval");
-        var invoice=(Map<String,Object>)preview.get("invoice");
+        var invoice=objectMap(preview.get("invoice"));
         if(adjustment.signum()!=0) finance.entry(admission,new com.hms.modules.ipd.service.IpdFinancialService.Entry(adjustment.signum()<0?"CREDIT_NOTE":"DEBIT_NOTE",adjustment.abs(),(UUID)invoice.get("id"),reason,"PACKAGE-CANCELLATION:"+request,request,null));
         UUID id=UUID.randomUUID();
         jdbc.update("insert into ipd_package_adjustment_decisions(id,request_id,decision,reason,actor_id) values(?,?,'APPROVED',?,?)",id,request,reason,auth.currentUserId());

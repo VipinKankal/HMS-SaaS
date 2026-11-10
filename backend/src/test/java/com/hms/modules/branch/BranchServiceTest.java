@@ -29,7 +29,6 @@ import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.modules.branch.repository.BranchSettingRepository;
 import com.hms.modules.branch.service.BranchService;
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.repository.OrganizationRepository;

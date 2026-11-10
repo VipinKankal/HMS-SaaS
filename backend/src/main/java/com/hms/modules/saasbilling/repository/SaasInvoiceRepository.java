@@ -16,12 +16,10 @@ public interface SaasInvoiceRepository extends JpaRepository<SaasInvoice, UUID> 
 
     @Query("""
             select i from SaasInvoice i
-            where (:companyId is null or i.companyId = :companyId)
-              and (:organizationId is null or i.organizationId = :organizationId)
+            where (:organizationId is null or i.organizationId = :organizationId)
               and (:status is null or i.status = :status)
             """)
-    Page<SaasInvoice> search(@Param("companyId") UUID companyId,
-                             @Param("organizationId") UUID organizationId,
+    Page<SaasInvoice> search(@Param("organizationId") UUID organizationId,
                              @Param("status") String status,
                              Pageable pageable);
 

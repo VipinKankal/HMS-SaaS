@@ -1,9 +1,7 @@
 package com.hms.modules.patientbilling.service;
 
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +32,7 @@ import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
 import com.hms.modules.patientbilling.repository.PatientPaymentTransactionRepository;
 import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
 import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
+
 @Service
 public class PatientPaymentService {
     private final com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
@@ -63,13 +62,13 @@ public class PatientPaymentService {
     private final AuditService auditService;
 
     public PatientPaymentService(PatientPaymentRepository repository,
-                                 PatientBillRepository billRepository,
-                                 PatientReceiptRepository receiptRepository,
-                                 PatientPaymentTransactionRepository transactionRepository,
-                                 PaymentMethodRepository paymentMethodRepository,
-                                 NumberingService numberingService,
-                                 AuthorizationService authorizationService,
-                                 AuditService auditService,com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy) {
+            PatientBillRepository billRepository,
+            PatientReceiptRepository receiptRepository,
+            PatientPaymentTransactionRepository transactionRepository,
+            PaymentMethodRepository paymentMethodRepository,
+            NumberingService numberingService,
+            AuthorizationService authorizationService,
+            AuditService auditService, com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy) {
         this.repository = repository;
         this.billRepository = billRepository;
         this.receiptRepository = receiptRepository;
@@ -84,10 +83,10 @@ public class PatientPaymentService {
     @Transactional
     public PatientPaymentResponse create(UUID billId, PatientPaymentRequest request) {
         authorizationService.requirePermission(PERMISSION_CREATE);
-        PatientBill bill = billRepository.findForUpdate(billId).orElseThrow(() ->
-                new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
+        PatientBill bill = billRepository.findForUpdate(billId)
+                .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
         requireBillAccess(bill);
-        ipdPolicy.requirePaymentCurrency(bill.getId(),request.currencyCode());
+        ipdPolicy.requirePaymentCurrency(bill.getId(), request.currencyCode());
         if (!STATUS_ISSUED.equals(bill.getStatus())) {
             throw new ConflictException("PATIENT_PAYMENT_BILL_NOT_ISSUED",
                     "Payment is only allowed on issued bills");
@@ -98,8 +97,8 @@ public class PatientPaymentService {
             throw new ConflictException("PATIENT_PAYMENT_EXCEEDS_OUTSTANDING",
                     "Payment amount cannot exceed the outstanding amount");
         }
-        PaymentMethod method = paymentMethodRepository.findById(request.paymentMethodId()).orElseThrow(() ->
-                new ResourceNotFoundException(METHOD_NOT_FOUND_CODE, "Payment method not found"));
+        PaymentMethod method = paymentMethodRepository.findById(request.paymentMethodId())
+                .orElseThrow(() -> new ResourceNotFoundException(METHOD_NOT_FOUND_CODE, "Payment method not found"));
         authorizationService.requireOrganizationMatch(method.getOrganizationId());
 
         PatientPayment payment = new PatientPayment();
@@ -120,7 +119,7 @@ public class PatientPaymentService {
         applyPaymentToBill(bill, saved.getAmount());
         issueReceipt(saved, bill);
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "PATIENT_PAYMENT_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
+                AUDIT_MODULE, "PATIENT_PAYMENT_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
         return PatientPaymentMapper.toResponse(saved);
     }
@@ -129,7 +128,7 @@ public class PatientPaymentService {
     public PageResponse<PatientPaymentResponse> list(UUID patientId, String status, int page, int size) {
         authorizationService.requirePermission(PERMISSION_VIEW);
         UUID branchId = authorizationService.requireBranchId();
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(PatientPayment::getPaidAt)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "paidAt"));
         Page<PatientPayment> results = repository.search(patientId, status, branchId, pageRequest);
         return PageResponse.from(results, PatientPaymentMapper::toResponse);
     }
@@ -153,26 +152,30 @@ public class PatientPaymentService {
     @Transactional
     public PatientPaymentResponse completeFromGateway(PatientPaymentWebhookRequest request) {
         if (request.status() == null || !java.util.Set.of("SUCCESS", "FAILED", "PENDING").contains(request.status())) {
-            throw new com.hms.common.exception.BusinessValidationException("INVALID_GATEWAY_STATUS", "Unsupported payment callback status");
+            throw new com.hms.common.exception.BusinessValidationException("INVALID_GATEWAY_STATUS",
+                    "Unsupported payment callback status");
         }
-        PatientPaymentTransaction transaction = transactionRepository.findByReferenceForUpdate(request.transactionReference())
-                .orElseThrow(() -> new ResourceNotFoundException("PAYMENT_TRANSACTION_NOT_FOUND", "Payment transaction not found"));
+        PatientPaymentTransaction transaction = transactionRepository
+                .findByReferenceForUpdate(request.transactionReference())
+                .orElseThrow(() -> new ResourceNotFoundException("PAYMENT_TRANSACTION_NOT_FOUND",
+                        "Payment transaction not found"));
         if (!request.paymentId().equals(transaction.getPatientPaymentId())) {
-            throw new ConflictException("PAYMENT_TRANSACTION_MISMATCH", "Payment transaction does not match the payment");
+            throw new ConflictException("PAYMENT_TRANSACTION_MISMATCH",
+                    "Payment transaction does not match the payment");
         }
-        PatientPayment payment = repository.findForUpdate(request.paymentId()).orElseThrow(() ->
-                new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found"));
+        PatientPayment payment = repository.findForUpdate(request.paymentId())
+                .orElseThrow(() -> new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found"));
 
         if ("SUCCESS".equals(request.status())
                 && (STATUS_SUCCESS.equals(payment.getStatus()) || STATUS_COMPLETED.equals(payment.getStatus()))) {
             return PatientPaymentMapper.toResponse(payment);
         }
 
-        PatientBill bill = billRepository.findForUpdate(payment.getPatientBillId()).orElseThrow(() ->
-                new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
+        PatientBill bill = billRepository.findForUpdate(payment.getPatientBillId())
+                .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
 
         if ("SUCCESS".equals(request.status())) {
-            ipdPolicy.requirePaymentCurrency(bill.getId(),payment.getCurrencyCode());
+            ipdPolicy.requirePaymentCurrency(bill.getId(), payment.getCurrencyCode());
             if (!"PENDING".equals(payment.getStatus())) {
                 throw new ConflictException("INVALID_PAYMENT_STATE", "Payment callback cannot change this state");
             }
@@ -181,9 +184,11 @@ public class PatientPaymentService {
             }
             if (payment.getAmount() == null || payment.getAmount().signum() <= 0 || transaction.getAmount() == null
                     || transaction.getAmount().compareTo(payment.getAmount()) != 0) {
-                throw new ConflictException("PAYMENT_AMOUNT_MISMATCH", "Payment attempt amount does not match the payment");
+                throw new ConflictException("PAYMENT_AMOUNT_MISMATCH",
+                        "Payment attempt amount does not match the payment");
             }
-            BigDecimal outstanding = bill.getOutstandingAmount() == null ? BigDecimal.ZERO : bill.getOutstandingAmount();
+            BigDecimal outstanding = bill.getOutstandingAmount() == null ? BigDecimal.ZERO
+                    : bill.getOutstandingAmount();
             if (payment.getAmount().compareTo(outstanding) > 0) {
                 throw new ConflictException("PATIENT_PAYMENT_EXCEEDS_OUTSTANDING",
                         "Payment amount cannot exceed the outstanding amount");
@@ -195,7 +200,8 @@ public class PatientPaymentService {
             applyPaymentToBill(bill, saved.getAmount());
             issueReceipt(saved, bill);
             auditService.record(new AuditService.AuditEntry(AUDIT_MODULE, "PATIENT_PAYMENT_WEBHOOK", AUDIT_ENTITY_TYPE,
-                    saved.getId(), saved.getPatientId(), bill.getOrganizationId(), bill.getBranchId(), null, null, null));
+                    saved.getId(), saved.getPatientId(), bill.getOrganizationId(), bill.getBranchId(), null, null,
+                    null));
             return PatientPaymentMapper.toResponse(saved);
         }
 
@@ -205,17 +211,21 @@ public class PatientPaymentService {
             }
             if (payment.getAmount() == null || payment.getAmount().signum() <= 0 || transaction.getAmount() == null
                     || transaction.getAmount().compareTo(payment.getAmount()) != 0) {
-                throw new ConflictException("PAYMENT_AMOUNT_MISMATCH", "Payment attempt amount does not match the payment");
+                throw new ConflictException("PAYMENT_AMOUNT_MISMATCH",
+                        "Payment attempt amount does not match the payment");
             }
             transaction.setGatewayResponseCode(request.gatewayResponseCode());
             transaction.setGatewayRequestId(request.gatewayRequestId());
             transaction.setStatus(request.status());
             transaction.setUpdatedAt(Instant.now());
-            if (!"PENDING".equals(request.status())) transaction.setCompletedAt(Instant.now());
+            if (!"PENDING".equals(request.status()))
+                transaction.setCompletedAt(Instant.now());
             transactionRepository.save(transaction);
 
-            // BWF-143: Create new transaction on retry, do not overwrite the failed transaction
-            String newTransactionRef = numberingService.next("PATIENT_PAYMENT_TRANSACTION", bill.getOrganizationId(), bill.getBranchId(), "TXN-");
+            // BWF-143: Create new transaction on retry, do not overwrite the failed
+            // transaction
+            String newTransactionRef = numberingService.next("PATIENT_PAYMENT_TRANSACTION", bill.getOrganizationId(),
+                    bill.getBranchId(), "TXN-");
             PatientPaymentTransaction newTransaction = new PatientPaymentTransaction();
             newTransaction.setPatientPaymentId(payment.getId());
             newTransaction.setAmount(transaction.getAmount());
@@ -231,18 +241,21 @@ public class PatientPaymentService {
         }
 
         if ("PENDING".equals(request.status())) {
-            if (!"PENDING".equals(payment.getStatus()) || ("FAILED".equals(transaction.getStatus()) && !"FAILED".equals(request.status()))) {
+            if (!"PENDING".equals(payment.getStatus())
+                    || ("FAILED".equals(transaction.getStatus()) && !"FAILED".equals(request.status()))) {
                 throw new ConflictException("INVALID_PAYMENT_STATE", "Payment callback cannot change this state");
             }
             if (payment.getAmount() == null || payment.getAmount().signum() <= 0 || transaction.getAmount() == null
                     || transaction.getAmount().compareTo(payment.getAmount()) != 0) {
-                throw new ConflictException("PAYMENT_AMOUNT_MISMATCH", "Payment attempt amount does not match the payment");
+                throw new ConflictException("PAYMENT_AMOUNT_MISMATCH",
+                        "Payment attempt amount does not match the payment");
             }
             transaction.setGatewayResponseCode(request.gatewayResponseCode());
             transaction.setGatewayRequestId(request.gatewayRequestId());
             transaction.setStatus(request.status());
             transaction.setUpdatedAt(Instant.now());
-            if (!"PENDING".equals(request.status())) transaction.setCompletedAt(Instant.now());
+            if (!"PENDING".equals(request.status()))
+                transaction.setCompletedAt(Instant.now());
             transactionRepository.save(transaction);
             return PatientPaymentMapper.toResponse(payment);
         }
@@ -254,7 +267,8 @@ public class PatientPaymentService {
         BigDecimal paid = (bill.getPaidAmount() == null ? BigDecimal.ZERO : bill.getPaidAmount()).add(amount);
         BigDecimal grandTotal = bill.getGrandTotal() == null ? BigDecimal.ZERO : bill.getGrandTotal();
         BigDecimal outstanding = grandTotal.subtract(paid);
-        if(ipdPolicy.isIpdBill(bill.getId())) outstanding=bill.getOutstandingAmount().subtract(amount);
+        if (ipdPolicy.isIpdBill(bill.getId()))
+            outstanding = bill.getOutstandingAmount().subtract(amount);
         if (outstanding.signum() < 0) {
             outstanding = BigDecimal.ZERO;
         }
@@ -289,12 +303,12 @@ public class PatientPaymentService {
     }
 
     private PatientBill requireBill(UUID id) {
-        return billRepository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
+        return billRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
     }
 
     private PatientPayment require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found"));
     }
 }

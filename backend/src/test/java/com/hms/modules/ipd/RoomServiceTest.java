@@ -52,7 +52,7 @@ class RoomServiceTest {
         activeWard(); when(auth.requireOrganizationId()).thenReturn(org);
         when(repository.save(any())).thenAnswer(i -> { Room r=i.getArgument(0); r.setId(UUID.randomUUID()); return r; });
         var result=service.createBulk(new BulkRoomRequest(wardId,"R-",101,3,"GENERAL",4,"ANY","ACTIVE",null,null,null));
-        assertThat(result).extracting(com.hms.modules.ipd.dto.response.RoomResponse::roomNumber).containsExactly("R-101","R-102","R-103");
+        assertThat(result).extracting((com.hms.modules.ipd.dto.response.RoomResponse response) -> response.roomNumber()).containsExactly("R-101","R-102","R-103");
         verify(repository,times(3)).save(any()); verify(beds,never()).save(any());
         verify(audit).record(argThat(entry -> entry.action().equals("ROOMS_BULK_CREATED")));
     }

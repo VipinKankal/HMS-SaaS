@@ -3,7 +3,6 @@ package com.hms.modules.doctor.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +37,7 @@ public class DoctorProfileService {
     @Transactional(readOnly = true)
     public PageResponse<DoctorProfileResponse> list(String status, String specialization, int page, int size) {
         access.permission("DOCTOR_VIEW");
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(DoctorProfile::getCreatedAt)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt"));
         Page<DoctorProfile> results = repository.search(access.organization(), status, specialization, pageable);
         return PageResponse.from(results, DoctorProfileMapper::toResponse);
     }

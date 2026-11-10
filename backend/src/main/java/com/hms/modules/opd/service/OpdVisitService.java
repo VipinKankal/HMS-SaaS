@@ -1,10 +1,7 @@
 package com.hms.modules.opd.service;
 
-
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +17,7 @@ import com.hms.modules.opd.entity.OpdVisit;
 import com.hms.modules.opd.mapper.OpdVisitMapper;
 import com.hms.modules.opd.policy.OpdVisitStatusTransitionPolicy;
 import com.hms.modules.opd.repository.OpdVisitRepository;
+
 @Service
 public class OpdVisitService {
 
@@ -35,28 +33,32 @@ public class OpdVisitService {
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public OpdVisitService(OpdVisitRepository repository, NumberingService numberingService,
-                           OpdVisitStatusTransitionPolicy statusTransitionPolicy,
-                           com.hms.security.AuthorizationService authorization,
-                           com.hms.modules.audit.service.AuditService audit, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+            OpdVisitStatusTransitionPolicy statusTransitionPolicy,
+            com.hms.security.AuthorizationService authorization,
+            com.hms.modules.audit.service.AuditService audit, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.repository = repository;
         this.numberingService = numberingService;
         this.statusTransitionPolicy = statusTransitionPolicy;
-        this.authorization = authorization; this.audit = audit; this.jdbc = jdbc;
+        this.authorization = authorization;
+        this.audit = audit;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<OpdVisitResponse> list(UUID patientId, UUID doctorId, String status, Instant visitDate,
-                                               Instant from, Instant to, int page, int size) {
+            Instant from, Instant to, int page, int size) {
         PageRequest pageRequest = PageRequest.of(
                 Math.max(page, 0),
                 normalizedSize(size),
-                Sort.by(Sort.Direction.DESC, PropertyPaths.path(OpdVisit::getCreatedAt)));
+                Sort.by(Sort.Direction.DESC, "createdAt"));
 
         authorization.requirePermission("OPD_VIEW");
-        Page<OpdVisit> results = repository.search(authorization.requireOrganizationId(), authorization.requireBranchId(),
+        Page<OpdVisit> results = repository.search(authorization.requireOrganizationId(),
+                authorization.requireBranchId(),
                 patientId, doctorId, status, from == null ? visitDate : from, to, pageRequest);
         return PageResponse.from(results, OpdVisitMapper::toResponse);
     }
+
     @Transactional(readOnly = true)
     public OpdVisitResponse get(UUID id) {
         authorization.requirePermission("OPD_VIEW");
@@ -69,24 +71,35 @@ public class OpdVisitService {
         return createCheckedInAppointmentVisit(request);
     }
 
-    /** Creates the canonical queue/token visit for an already-authorized appointment check-in. */
+    /**
+     * Creates the canonical queue/token visit for an already-authorized appointment
+     * check-in.
+     */
     @Transactional
     public OpdVisitResponse createCheckedInAppointmentVisit(OpdVisitRequest request) {
         UUID org = authorization.requireOrganizationId(), branch = authorization.requireBranchId();
         validatePatient(request.patientId(), org);
         validateReferences(request, org);
-        if (request.status() != null && !request.status().isBlank() && !java.util.Set.of("REGISTERED", "WAITING").contains(request.status()))
-            throw new com.hms.common.exception.BusinessValidationException("OPD_STATUS_INVALID", "Use lifecycle endpoints to change visit status");
+        if (request.status() != null && !request.status().isBlank()
+                && !java.util.Set.of("REGISTERED", "WAITING").contains(request.status()))
+            throw new com.hms.common.exception.BusinessValidationException("OPD_STATUS_INVALID",
+                    "Use lifecycle endpoints to change visit status");
         if (request.appointmentId() != null) {
-            jdbc.execute("select pg_advisory_xact_lock(hashtextextended('opd-appointment:" + request.appointmentId() + "',0))");
-            Integer matches = jdbc.queryForObject("select count(*) from appointments where id=? and organization_id=? and branch_id=? and patient_id=? and status in ('BOOKED','SCHEDULED','CONFIRMED','CHECKED_IN')", Integer.class, request.appointmentId(), org, branch, request.patientId());
-            if (!Integer.valueOf(1).equals(matches)) throw new ResourceNotFoundException("APPOINTMENT_NOT_FOUND", "Appointment not found or unavailable");
+            jdbc.execute("select pg_advisory_xact_lock(hashtextextended('opd-appointment:" + request.appointmentId()
+                    + "',0))");
+            Integer matches = jdbc.queryForObject(
+                    "select count(*) from appointments where id=? and organization_id=? and branch_id=? and patient_id=? and status in ('BOOKED','SCHEDULED','CONFIRMED','CHECKED_IN')",
+                    Integer.class, request.appointmentId(), org, branch, request.patientId());
+            if (!Integer.valueOf(1).equals(matches))
+                throw new ResourceNotFoundException("APPOINTMENT_NOT_FOUND", "Appointment not found or unavailable");
             var existing = repository.findByAppointmentId(request.appointmentId());
-            if (existing.isPresent()) return OpdVisitMapper.toResponse(existing.get());
+            if (existing.isPresent())
+                return OpdVisitMapper.toResponse(existing.get());
         }
         OpdVisit entity = new OpdVisit();
         OpdVisitMapper.apply(entity, request);
-        entity.setOrganizationId(org); entity.setBranchId(branch);
+        entity.setOrganizationId(org);
+        entity.setBranchId(branch);
         Instant now = Instant.now();
         if (entity.getVisitNumber() == null || entity.getVisitNumber().isBlank()) {
             String visitNumber = numberingService.next("OPD_VISIT", entity.getOrganizationId(),
@@ -101,9 +114,12 @@ public class OpdVisitService {
         }
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
-        if (request.appointmentId() != null) jdbc.update("update appointments set status='CHECKED_IN', updated_at=now() where id=?", request.appointmentId());
+        if (request.appointmentId() != null)
+            jdbc.update("update appointments set status='CHECKED_IN', updated_at=now() where id=?",
+                    request.appointmentId());
         OpdVisit saved = repository.save(entity);
-        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("OPD", "OPD_CREATED", "OpdVisit", saved.getId()).withPatient(saved.getPatientId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
+                .of("OPD", "OPD_CREATED", "OpdVisit", saved.getId()).withPatient(saved.getPatientId()));
         return OpdVisitMapper.toResponse(saved);
     }
 
@@ -111,13 +127,19 @@ public class OpdVisitService {
     public OpdVisitResponse update(UUID id, OpdVisitRequest request) {
         authorization.requirePermission("OPD_UPDATE");
         OpdVisit entity = requireLocked(id);
-        if (!java.util.Set.of("REGISTERED", "WAITING").contains(entity.getStatus())) throw new com.hms.common.exception.InvalidStateTransitionException("Started visits cannot be reassigned");
-        if (!entity.getPatientId().equals(request.patientId()) || !java.util.Objects.equals(entity.getAppointmentId(),request.appointmentId()))
-            throw new com.hms.common.exception.BusinessValidationException("OPD_IDENTITY_IMMUTABLE", "Visit patient and appointment cannot be changed");
+        if (!java.util.Set.of("REGISTERED", "WAITING").contains(entity.getStatus()))
+            throw new com.hms.common.exception.InvalidStateTransitionException("Started visits cannot be reassigned");
+        if (!entity.getPatientId().equals(request.patientId())
+                || !java.util.Objects.equals(entity.getAppointmentId(), request.appointmentId()))
+            throw new com.hms.common.exception.BusinessValidationException("OPD_IDENTITY_IMMUTABLE",
+                    "Visit patient and appointment cannot be changed");
         validateReferences(request, entity.getOrganizationId());
-        entity.setDoctorId(request.doctorId()); entity.setDepartmentId(request.departmentId()); entity.setVisitTypeId(request.visitTypeId());
+        entity.setDoctorId(request.doctorId());
+        entity.setDepartmentId(request.departmentId());
+        entity.setVisitTypeId(request.visitTypeId());
         entity.setUpdatedAt(Instant.now());
-        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("OPD", "OPD_UPDATED", "OpdVisit", id).withPatient(entity.getPatientId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("OPD", "OPD_UPDATED", "OpdVisit", id)
+                .withPatient(entity.getPatientId()));
         return OpdVisitMapper.toResponse(repository.save(entity));
     }
 
@@ -136,40 +158,55 @@ public class OpdVisitService {
         }
         entity.setStatus(newStatus);
         entity.setUpdatedAt(now);
-        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("OPD", "OPD_STATUS_CHANGED", "OpdVisit", id).withPatient(entity.getPatientId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
+                .of("OPD", "OPD_STATUS_CHANGED", "OpdVisit", id).withPatient(entity.getPatientId()));
         return OpdVisitMapper.toResponse(repository.save(entity));
     }
 
     private OpdVisit require(UUID id) {
-        OpdVisit entity = repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "OPD visit not found"));
-        requireScope(entity); return entity;
+        OpdVisit entity = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "OPD visit not found"));
+        requireScope(entity);
+        return entity;
     }
 
     private OpdVisit requireLocked(UUID id) {
-        OpdVisit entity = repository.findForUpdate(id).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE,"OPD visit not found"));
-        requireScope(entity); return entity;
+        OpdVisit entity = repository.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "OPD visit not found"));
+        requireScope(entity);
+        return entity;
     }
+
     private void requireScope(OpdVisit entity) {
-        if (!authorization.requireOrganizationId().equals(entity.getOrganizationId()) || !authorization.requireBranchId().equals(entity.getBranchId()))
-            throw new ResourceNotFoundException(NOT_FOUND_CODE,"OPD visit not found");
+        if (!authorization.requireOrganizationId().equals(entity.getOrganizationId())
+                || !authorization.requireBranchId().equals(entity.getBranchId()))
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "OPD visit not found");
     }
+
     private void validatePatient(UUID id, UUID org) {
-        if (!Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from patients where id=? and organization_id=? and status='ACTIVE'", Integer.class, id, org)))
+        if (!Integer.valueOf(1)
+                .equals(jdbc.queryForObject(
+                        "select count(*) from patients where id=? and organization_id=? and status='ACTIVE'",
+                        Integer.class, id, org)))
             throw new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found");
     }
 
     private void validateReferences(OpdVisitRequest request, UUID organization) {
-        if (request.doctorId() != null) requireReference("users", request.doctorId(), organization, "DOCTOR_NOT_FOUND");
-        if (request.departmentId() != null) requireReference("departments", request.departmentId(), organization, "DEPARTMENT_NOT_FOUND");
-        if (request.visitTypeId() != null) requireReference("visit_types", request.visitTypeId(), organization, "VISIT_TYPE_NOT_FOUND");
+        if (request.doctorId() != null)
+            requireReference("users", request.doctorId(), organization, "DOCTOR_NOT_FOUND");
+        if (request.departmentId() != null)
+            requireReference("departments", request.departmentId(), organization, "DEPARTMENT_NOT_FOUND");
+        if (request.visitTypeId() != null)
+            requireReference("visit_types", request.visitTypeId(), organization, "VISIT_TYPE_NOT_FOUND");
     }
 
     private void requireReference(String table, UUID id, UUID organization, String code) {
-        // Table names are internal constants; all request values remain bound parameters.
+        // Table names are internal constants; all request values remain bound
+        // parameters.
         Integer matches = jdbc.queryForObject("select count(*) from " + table
                 + " where id=? and organization_id=? and status='ACTIVE'", Integer.class, id, organization);
-        if (!Integer.valueOf(1).equals(matches)) throw new ResourceNotFoundException(code, "Active reference not found");
+        if (!Integer.valueOf(1).equals(matches))
+            throw new ResourceNotFoundException(code, "Active reference not found");
     }
 
     private static int normalizedSize(int size) {

@@ -2,7 +2,6 @@ package com.hms.modules.doctor.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +37,8 @@ public class DoctorBlockedSlotService {
     @Transactional(readOnly = true)
     public PageResponse<DoctorBlockedSlotResponse> listByDoctor(UUID doctorId, int page, int size) {
         requireDoctor(doctorId);
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(DoctorBlockedSlot::getStartAt)));
+        Pageable pageable = PageRequests.of(page, size,
+            Sort.by(Sort.Direction.ASC, "startAt"));
         Page<DoctorBlockedSlot> results = repository.findByDoctorIdAndBranchId(doctorId, access.branch(), pageable);
         return PageResponse.from(results, DoctorBlockedSlotMapper::toResponse);
     }

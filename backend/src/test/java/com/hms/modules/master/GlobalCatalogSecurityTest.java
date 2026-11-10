@@ -32,7 +32,7 @@ class GlobalCatalogSecurityTest {
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
     @Test void hospitalAdministratorCannotChangeGlobalClinicalCatalogs() {
-        var user = new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+        var user = new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 Set.of("HOSPITAL_ADMIN"), Set.of(), 0L);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
         assertThatThrownBy(() -> genderService.create(new GenderMasterRequest("X", "X", "ACTIVE"))).isInstanceOf(AuthorizationException.class);
@@ -48,3 +48,4 @@ class GlobalCatalogSecurityTest {
         verifyNoInteractions(genders, bloodGroups, diagnoses);
     }
 }
+

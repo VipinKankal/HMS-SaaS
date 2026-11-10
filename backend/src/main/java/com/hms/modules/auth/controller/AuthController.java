@@ -1,6 +1,7 @@
 package com.hms.modules.auth.controller;
 
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,9 +40,10 @@ import com.hms.modules.auth.service.AuthService;
 import com.hms.modules.auth.service.TenantHostResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import com.hms.common.response.ApiResponse;
+import com.hms.common.response.ApiErrorResponseWriter;
 import com.hms.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Authentication")
+import jakarta.servlet.http.HttpServletResponse;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
@@ -52,17 +54,18 @@ public class AuthController {
     private final LoginAuditLogRepository loginAuditLogs;
     private final UserRepository users;
     private final IpLocationService ipLocationService;
+    private final ApiErrorResponseWriter errorWriter;
 
     public AuthController(AuthService authService, AuthorizationService authorizationService, TenantHostResolver tenantHostResolver,
-                          LoginAuditLogRepository loginAuditLogs, UserRepository users, IpLocationService ipLocationService) {
+                          LoginAuditLogRepository loginAuditLogs, UserRepository users, IpLocationService ipLocationService,
+                          ApiErrorResponseWriter errorWriter) {
         this.authService = authService; this.tenantHostResolver = tenantHostResolver;
         this.authorizationService = authorizationService;
         this.loginAuditLogs = loginAuditLogs;
         this.users = users;
         this.ipLocationService = ipLocationService;
+        this.errorWriter = errorWriter;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "login Auth", description = "login Auth.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(
             @Valid @RequestBody LoginRequest request,
@@ -72,8 +75,6 @@ public class AuthController {
                 authService.login(request, tenantHostResolver.requireKnownOrganizationForLogin(httpRequest.getServerName()),
                         clientIp(httpRequest), httpRequest.getHeader("User-Agent")), "Login successful", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "tenant Context Auth", description = "tenant Context Auth. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/tenant-context")
         public ResponseEntity<ApiResponse<TenantHostResolver.TenantHostContext>> tenantContext(
             HttpServletRequest httpRequest,
@@ -81,8 +82,6 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(tenantHostResolver.loginContext(httpRequest.getServerName()),
                 "Tenant login context retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "refresh Auth", description = "refresh Auth.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthResponse>> refresh(
             @Valid @RequestBody RefreshRequest request,
@@ -90,8 +89,6 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(
                 authService.refresh(request), "Token refreshed", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "logout Auth", description = "logout Auth. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(
             @Valid @RequestBody LogoutRequest request,
@@ -99,8 +96,6 @@ public class AuthController {
         authService.logout(authorizationService.currentUserId(), request);
         return ResponseEntity.ok(ApiResponse.success(null, "Logout successful", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "change Password Auth", description = "change Password Auth. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
@@ -108,8 +103,6 @@ public class AuthController {
         authService.changePassword(authorizationService.currentUserId(), request);
         return ResponseEntity.ok(ApiResponse.success(null, "Password changed", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "forgot Password Auth", description = "forgot Password Auth.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request,
@@ -118,8 +111,6 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(null,
                 "If an account exists for this email, a password reset link has been sent", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "reset Password Auth", description = "reset Password Auth.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/reset-password")
     public ResponseEntity<ApiResponse<Void>> resetPassword(
             @Valid @RequestBody ResetPasswordRequest request,
@@ -127,8 +118,6 @@ public class AuthController {
         authService.resetPassword(request);
         return ResponseEntity.ok(ApiResponse.success(null, "Password reset successful", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "sessions Auth", description = "sessions Auth. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/sessions")
     public ResponseEntity<ApiResponse<List<SessionResponse>>> sessions(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -168,7 +157,7 @@ public class AuthController {
         final Instant filterFrom = fromInstant;
         final Instant filterTo = toInstant;
         UUID userId = authorizationService.currentUserId();
-        Instant clearedBefore = users.findById(userId).map(User::getLoginHistoryClearedBefore).orElse(null);
+        Instant clearedBefore = users.findById(userId).map(user -> user.getLoginHistoryClearedBefore()).orElse(null);
         Specification<com.hms.modules.audit.entity.LoginAuditLog> filter = (root, query, cb) -> {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
             predicates.add(cb.equal(root.get("userId"), userId));
@@ -181,14 +170,14 @@ public class AuthController {
         };
         var allHistory = loginAuditLogs.findAll(filter, Sort.by(Sort.Direction.DESC, "createdAt")).stream().map(log -> new LoginHistoryResponse(log.getId(), log.getEventType(),
                 Boolean.TRUE.equals(log.getSuccess()) ? "SUCCESS" : "FAILURE", log.getFailureReason(),
-                log.getIpAddress(), safeIpLocation(log.getIpAddress()), safeUserAgent(log.getUserAgent()), log.getRequestId(), log.getCreatedAt())).toList();
+                maskIp(log.getIpAddress()), safeIpLocation(log.getIpAddress()), safeUserAgent(log.getUserAgent()), log.getRequestId(), log.getCreatedAt())).toList();
         if (grouped) {
             var groups = allHistory.stream().collect(java.util.stream.Collectors.groupingBy(
                     item -> item.eventType() + "|" + item.outcome(), java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()));
             var summaries = groups.values().stream().sorted((a,b) -> b.get(0).createdAt().compareTo(a.get(0).createdAt())).map(items -> {
                 LoginHistoryResponse first = items.get(0);
                 return new LoginHistoryGroupResponse("Current SUPER_ADMIN", first.eventType(), items.size(),
-                        items.stream().map(LoginHistoryResponse::createdAt).max(Instant::compareTo).orElse(first.createdAt()),
+                    first.createdAt(),
                         first.outcome(), first.eventType(), items);
             }).toList();
             int start = Math.min(page * size, summaries.size());
@@ -229,8 +218,6 @@ public class AuthController {
             return "Location unavailable";
         }
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "revoke Session Auth", description = "revoke Session Auth. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/sessions/{sessionId}")
     public ResponseEntity<ApiResponse<Void>> revokeSession(
             @PathVariable UUID sessionId,
@@ -238,13 +225,25 @@ public class AuthController {
         authService.revokeSession(authorizationService.currentUserId(), sessionId);
         return ResponseEntity.ok(ApiResponse.success(null, "Session revoked", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "logout All Auth", description = "logout All Auth. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/logout-all")
     public ResponseEntity<ApiResponse<Void>> logoutAll(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         authService.logoutAll(authorizationService.currentUserId());
         return ResponseEntity.ok(ApiResponse.success(null, "All sessions revoked", requestId));
+    }
+
+    @PostMapping("/mfa/setup")
+    public void mfaSetup(HttpServletRequest httpRequest, HttpServletResponse response,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) throws Exception {
+        errorWriter.write(httpRequest, response, HttpStatus.BAD_REQUEST, "MFA_DISABLED",
+                "Multi-factor authentication is not enabled", List.of());
+    }
+
+    @PostMapping("/mfa/enable")
+    public void mfaEnable(HttpServletRequest httpRequest, HttpServletResponse response,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) throws Exception {
+        errorWriter.write(httpRequest, response, HttpStatus.BAD_REQUEST, "MFA_DISABLED",
+                "Multi-factor authentication is not enabled", List.of());
     }
 
     private static String clientIp(HttpServletRequest request) {

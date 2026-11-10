@@ -2,7 +2,6 @@ package com.hms.modules.patient.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +21,7 @@ import com.hms.modules.patient.entity.PatientIdentifier;
 import com.hms.modules.patient.mapper.PatientIdentifierMapper;
 import com.hms.modules.patient.repository.PatientIdentifierRepository;
 import com.hms.modules.patient.repository.PatientRepository;
+
 @Service
 public class PatientIdentifierService {
 
@@ -36,9 +36,9 @@ public class PatientIdentifierService {
     private final AuditService auditService;
 
     public PatientIdentifierService(PatientIdentifierRepository repository,
-                                    PatientRepository patientRepository,
-                                    AuthorizationService authorizationService,
-                                    AuditService auditService) {
+            PatientRepository patientRepository,
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.patientRepository = patientRepository;
         this.authorizationService = authorizationService;
@@ -48,7 +48,7 @@ public class PatientIdentifierService {
     @Transactional(readOnly = true)
     public PageResponse<PatientIdentifierResponse> list(UUID patientId, int page, int size) {
         requirePatient(patientId);
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(PatientIdentifier::getIdentifierType)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "identifierType"));
         Page<PatientIdentifier> results = repository.findByPatientId(patientId, pageable);
         return PageResponse.from(results, PatientIdentifierMapper::toResponse);
     }
@@ -80,8 +80,8 @@ public class PatientIdentifierService {
     }
 
     private Patient requirePatient(UUID patientId) {
-        Patient patient = patientRepository.findById(patientId).orElseThrow(() ->
-                new ResourceNotFoundException(PATIENT_NOT_FOUND_CODE, "Patient not found"));
+        Patient patient = patientRepository.findById(patientId)
+                .orElseThrow(() -> new ResourceNotFoundException(PATIENT_NOT_FOUND_CODE, "Patient not found"));
         authorizationService.requireOrganizationMatch(patient.getOrganizationId());
         return patient;
     }

@@ -2,6 +2,9 @@
 # Local Maven verification cache
 /.m2-codex-verify/
 /.m2-codex/
+/.m2-isolated/
+/backend/.m2-codex/
+/backend/.m2-isolated/
 
 # Local verification output and Maven cache
 /.verification-current/
@@ -31,3 +34,9 @@
 
 # Logs
 *.log
+
+# Local environment files and secrets
+.env
+.env.*
+!.env.example
+!.env.dev.example

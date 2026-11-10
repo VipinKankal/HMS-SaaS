@@ -1,9 +1,3 @@
-springdoc:
-  api-docs:
-    enabled: ${HMS_OPENAPI_ENABLED:false}
-  swagger-ui:
-    enabled: ${HMS_OPENAPI_ENABLED:false}
-
 spring:
   datasource:
     url: ${DB_URL}

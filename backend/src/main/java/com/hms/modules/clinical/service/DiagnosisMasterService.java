@@ -3,7 +3,6 @@ package com.hms.modules.clinical.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,7 +38,7 @@ public class DiagnosisMasterService {
         PageRequest pageRequest = PageRequest.of(
                 Math.max(page, 0),
                 normalizedSize(size),
-                Sort.by(Sort.Direction.ASC, PropertyPaths.path(DiagnosisMaster::getName)));
+                Sort.by("name").ascending());
         Page<DiagnosisMaster> results = status == null || status.isBlank()
                 ? repository.findAll(pageRequest)
                 : repository.findByStatus(status, pageRequest);

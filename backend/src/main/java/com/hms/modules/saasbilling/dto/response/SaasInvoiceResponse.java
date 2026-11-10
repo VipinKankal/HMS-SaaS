@@ -8,7 +8,6 @@ import java.util.UUID;
 import com.hms.modules.saasbilling.SaasDiscountResponse;
 public record SaasInvoiceResponse(
         UUID id,
-        UUID companyId,
         UUID organizationId,
         UUID branchId,
         UUID subscriptionId,

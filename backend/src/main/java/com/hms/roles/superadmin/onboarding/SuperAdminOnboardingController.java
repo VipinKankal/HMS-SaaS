@@ -18,7 +18,7 @@ import com.hms.modules.onboarding.dto.response.BranchOnboardingResponse;
 import com.hms.modules.onboarding.service.BranchOnboardingService;
 
 @RestController
-@RequestMapping("/api/v1/super-admin/onboarding")
+@RequestMapping("/api/v1/super-admin/onboarding/{id}")
 public class SuperAdminOnboardingController {
     private final BranchOnboardingService service;
 
@@ -26,14 +26,15 @@ public class SuperAdminOnboardingController {
         this.service = service;
     }
 
-    @GetMapping("/{id}")
+    @GetMapping
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> get(
             @PathVariable UUID id,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(service.getForManagement(id), "Branch onboarding retrieved", requestId));
+        return ResponseEntity
+                .ok(ApiResponse.success(service.getForManagement(id), "Branch onboarding retrieved", requestId));
     }
 
-    @PostMapping("/{id}/schedule-visit")
+    @PostMapping("/schedule-visit")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> scheduleVisit(
             @PathVariable UUID id, @Valid @RequestBody BranchVisitScheduleRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -42,7 +43,7 @@ public class SuperAdminOnboardingController {
                 "Branch setup visit scheduled", requestId));
     }
 
-    @PostMapping("/{id}/waiver")
+    @PostMapping("/waiver")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> authorizeWaiver(
             @PathVariable UUID id, @Valid @RequestBody BranchVisitWaiverRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -50,7 +51,7 @@ public class SuperAdminOnboardingController {
                 "Authorized visit waiver saved", requestId));
     }
 
-    @PostMapping("/{id}/complete-visit")
+    @PostMapping("/complete-visit")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> completeVisit(
             @PathVariable UUID id, @Valid @RequestBody BranchVisitCompletionRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
@@ -58,24 +59,26 @@ public class SuperAdminOnboardingController {
                 "Branch setup visit completed", requestId));
     }
 
-    @PostMapping("/{id}/plan-recommendation")
+    @PostMapping("/plan-recommendation")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> recommendPlan(
             @PathVariable UUID id, @Valid @RequestBody BranchPlanRecommendationRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(service.recommendPlan(id, request), "Plan recommendation saved", requestId));
+        return ResponseEntity
+                .ok(ApiResponse.success(service.recommendPlan(id, request), "Plan recommendation saved", requestId));
     }
 
-    @PostMapping("/{id}/authorize")
+    @PostMapping("/authorize")
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> authorize(
             @PathVariable UUID id,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.activate(id), "Branch authorized", requestId));
     }
 
-    @PostMapping("/{id}/invitation")
+    @PostMapping("/invitation")
     public ResponseEntity<ApiResponse<BranchOnboardingInvitationStatusResponse>> invitation(
             @PathVariable UUID id, @Valid @RequestBody BranchOnboardingInvitationRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(service.sendInvitationAsSuperAdmin(id, request.email()), "Invitation sent", requestId));
+        return ResponseEntity.ok(ApiResponse.success(service.sendInvitationAsSuperAdmin(id, request.email()),
+                "Invitation sent", requestId));
     }
 }

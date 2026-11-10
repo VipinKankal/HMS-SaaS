@@ -32,7 +32,7 @@ public class ReceptionistPatientDirectoryService {
     public PageResponse<ReceptionistPatientDirectoryRow> list(String query, String status, int page, int size) {
         authorization.requirePermission("RECEP_PATIENT_VIEW");
         PageResponse<PatientResponse> patients = patientService.list(query, null, status, null, null, page, size);
-        List<UUID> ids = patients.content().stream().map(PatientResponse::id).toList();
+        List<UUID> ids = patients.content().stream().map(patient -> patient.id()).toList();
         Map<UUID, String> mobileByPatient = new LinkedHashMap<>();
         if (!ids.isEmpty()) {
             contacts.findMobileContactsForPatients(ids).forEach(contact ->

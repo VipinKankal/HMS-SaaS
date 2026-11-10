@@ -14,7 +14,6 @@ import com.hms.modules.doctor.dto.request.DoctorFeeRequest;
 import com.hms.modules.doctor.dto.request.DoctorFeeStatusUpdateRequest;
 import com.hms.modules.doctor.dto.response.DoctorFeeResponse;
 import com.hms.modules.doctor.service.DoctorFeeService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Doctors")
 @RestController
 @RequestMapping("/api/v1/doctors/{doctorId}/fees")
 public class DoctorFeeController {
@@ -24,8 +23,6 @@ public class DoctorFeeController {
     public DoctorFeeController(DoctorFeeService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Doctor Fee", description = "list Doctor Fee. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<DoctorFeeResponse>>> list(
             @PathVariable UUID doctorId,
@@ -35,8 +32,6 @@ public class DoctorFeeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listByDoctor(doctorId, page, size), "Fees retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Doctor Fee", description = "create Doctor Fee. Service authorization checks include DOCTOR_UPDATE, HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<DoctorFeeResponse>> create(
             @PathVariable UUID doctorId,
@@ -45,8 +40,6 @@ public class DoctorFeeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(doctorId, request), "Fee created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Doctor Fee", description = "update Doctor Fee. Service authorization checks include DOCTOR_UPDATE, HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{feeId}")
     public ResponseEntity<ApiResponse<DoctorFeeResponse>> update(
             @PathVariable UUID doctorId,
@@ -56,8 +49,6 @@ public class DoctorFeeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(doctorId, feeId, request), "Fee updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Status Doctor Fee", description = "update Status Doctor Fee. Service authorization checks include DOCTOR_UPDATE, HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{feeId}/status")
     public ResponseEntity<ApiResponse<DoctorFeeResponse>> updateStatus(
             @PathVariable UUID doctorId,

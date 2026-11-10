@@ -2,7 +2,6 @@ package com.hms.roles.superadmin.features.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,7 +34,7 @@ public class FeatureService {
     @Transactional(readOnly = true)
     public PageResponse<FeatureResponse> list(String status, String category, int page, int size) {
         access.requireAdministrator();
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(Feature::getName)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         boolean hasStatus = status != null && !status.isBlank();
         boolean hasCategory = category != null && !category.isBlank();
         Page<Feature> results;

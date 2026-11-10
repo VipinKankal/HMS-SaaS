@@ -20,8 +20,6 @@ public interface RoleRepository extends JpaRepository<Role, UUID> {
 
     Optional<Role> findFirstByOrganizationIdIsNullAndCode(String code);
 
-    Optional<Role> findByCompanyIdAndOrganizationIdIsNullAndCode(UUID companyId, String code);
-
     List<Role> findByOrganizationIdOrderByNameAsc(UUID organizationId);
 
     List<Role> findByOrganizationIdIsNullOrderByNameAsc();

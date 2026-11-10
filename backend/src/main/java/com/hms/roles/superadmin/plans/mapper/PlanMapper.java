@@ -15,7 +15,6 @@ public final class PlanMapper {
         var monthlyEquivalent = pricing.finalPayable().subtract(pricing.setupFee()).divide(java.math.BigDecimal.valueOf(duration), 2, java.math.RoundingMode.HALF_UP);
         return new PlanResponse(
                 entity.getId(),
-                entity.getCompany() == null ? null : entity.getCompany().getId(),
                 entity.getName(),
                 entity.getCode(),
                 entity.getDescription(),

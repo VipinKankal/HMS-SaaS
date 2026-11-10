@@ -2,7 +2,6 @@ package com.hms.modules.radiology.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,7 +44,7 @@ public class RadiologyModalityService {
 
     @Transactional(readOnly = true)
     public PageResponse<RadiologyModalityResponse> list(String status, int page, int size) {
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(RadiologyModality::getName)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<RadiologyModality> results = status == null || status.isBlank()
                 ? repository.findAll(pageRequest)
                 : repository.findByStatus(status, pageRequest);

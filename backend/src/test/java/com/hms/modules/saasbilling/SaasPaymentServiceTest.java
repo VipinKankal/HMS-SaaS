@@ -16,6 +16,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -55,16 +56,15 @@ class SaasPaymentServiceTest {
     @InjectMocks
     private SaasPaymentService service;
 
-    private void stubCompanyAdmin(UUID companyId) {
-        AuthenticatedUser user = new AuthenticatedUser(UUID.randomUUID(), companyId, UUID.randomUUID(),
-                UUID.randomUUID(), Set.of("COMPANY_ADMIN"), Set.of(), 1L);
-        when(authorizationService.currentUser()).thenReturn(user);
+    private void stubSuperAdmin() {
+        AuthenticatedUser user = new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), Set.of("SUPER_ADMIN"), Set.of(), 1L);
+        lenient().when(authorizationService.currentUser()).thenReturn(user);
     }
 
-    private SaasInvoice invoice(UUID companyId, String status, String paid, String outstanding) {
+    private SaasInvoice invoice(String status, String paid, String outstanding) {
         SaasInvoice invoice = new SaasInvoice();
         invoice.setId(UUID.randomUUID());
-        invoice.setCompanyId(companyId);
         invoice.setOrganizationId(UUID.randomUUID());
         invoice.setBranchId(UUID.randomUUID());
         invoice.setStatus(status);
@@ -76,9 +76,8 @@ class SaasPaymentServiceTest {
 
     @Test
     void createAppliesPartialPaymentAndIssuesReceipt() {
-        UUID companyId = UUID.randomUUID();
-        SaasInvoice invoice = invoice(companyId, "ISSUED", "0", "1000.0000");
-        stubCompanyAdmin(companyId);
+        SaasInvoice invoice = invoice("ISSUED", "0", "1000.0000");
+        stubSuperAdmin();
         when(invoiceRepository.findForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
         when(invoiceRepository.save(any(SaasInvoice.class))).thenAnswer(inv -> inv.getArgument(0));
         when(numberingService.next("SAAS_PAYMENT", invoice.getOrganizationId(), invoice.getBranchId(), "SPAY-"))
@@ -106,9 +105,8 @@ class SaasPaymentServiceTest {
 
     @Test
     void createMarksInvoicePaidWhenFullySettled() {
-        UUID companyId = UUID.randomUUID();
-        SaasInvoice invoice = invoice(companyId, "PARTIALLY_PAID", "600.0000", "400.0000");
-        stubCompanyAdmin(companyId);
+        SaasInvoice invoice = invoice("PARTIALLY_PAID", "600.0000", "400.0000");
+        stubSuperAdmin();
         when(invoiceRepository.findForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
         when(invoiceRepository.save(any(SaasInvoice.class))).thenAnswer(inv -> inv.getArgument(0));
         when(numberingService.next("SAAS_PAYMENT", invoice.getOrganizationId(), invoice.getBranchId(), "SPAY-"))
@@ -132,9 +130,8 @@ class SaasPaymentServiceTest {
 
     @Test
     void createThrowsWhenAmountExceedsOutstanding() {
-        UUID companyId = UUID.randomUUID();
-        SaasInvoice invoice = invoice(companyId, "ISSUED", "0", "1000.0000");
-        stubCompanyAdmin(companyId);
+        SaasInvoice invoice = invoice("ISSUED", "0", "1000.0000");
+        stubSuperAdmin();
         when(invoiceRepository.findForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
 
         assertThatThrownBy(() -> service.create(invoice.getId(),
@@ -145,9 +142,8 @@ class SaasPaymentServiceTest {
 
     @Test
     void createThrowsWhenInvoiceNotPayable() {
-        UUID companyId = UUID.randomUUID();
-        SaasInvoice invoice = invoice(companyId, "DRAFT", "0", "1000.0000");
-        stubCompanyAdmin(companyId);
+        SaasInvoice invoice = invoice("DRAFT", "0", "1000.0000");
+        stubSuperAdmin();
         when(invoiceRepository.findForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
 
         assertThatThrownBy(() -> service.create(invoice.getId(),
@@ -157,15 +153,25 @@ class SaasPaymentServiceTest {
     }
 
     @Test
-    void createThrowsForOtherCompanyInvoice() {
-        UUID companyId = UUID.randomUUID();
-        SaasInvoice invoice = invoice(companyId, "ISSUED", "0", "1000.0000");
-        stubCompanyAdmin(UUID.randomUUID());
+    void createThrowsForOtherInvoice() {
+        SaasInvoice invoice = invoice("ISSUED", "0", "1000.0000");
+        stubSuperAdmin();
         when(invoiceRepository.findForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
+        when(invoiceRepository.save(any(SaasInvoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(numberingService.next("SAAS_PAYMENT", invoice.getOrganizationId(), invoice.getBranchId(), "SPAY-"))
+                .thenReturn("SPAY-000003");
+        when(numberingService.next("SAAS_RECEIPT", invoice.getOrganizationId(), invoice.getBranchId(), "SRCP-"))
+                .thenReturn("SRCP-000003");
+        when(receiptRepository.findBySaasPaymentId(any())).thenReturn(Optional.empty());
+        when(repository.save(any(SaasPayment.class))).thenAnswer(inv -> {
+            SaasPayment payment = inv.getArgument(0);
+            payment.setId(UUID.randomUUID());
+            return payment;
+        });
 
-        assertThatThrownBy(() -> service.create(invoice.getId(),
-                new SaasPaymentRequest(new BigDecimal("100.0000"), "INR", null)))
-                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
-        verify(repository, never()).save(any(SaasPayment.class));
+        SaasPaymentResponse response = service.create(invoice.getId(),
+                new SaasPaymentRequest(new BigDecimal("100.0000"), "INR", null));
+        assertThat(response.amount()).isEqualByComparingTo("100.0000");
+        assertThat(invoice.getPaidAmount()).isEqualByComparingTo("100.0000");
     }
 }

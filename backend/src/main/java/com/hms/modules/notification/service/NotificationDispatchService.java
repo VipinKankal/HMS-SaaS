@@ -15,7 +15,7 @@ import com.hms.modules.notification.entity.Notification;
 import com.hms.modules.notification.repository.NotificationRepository;
 /**
  * Durable queue drain. Each notification is dispatched with its tenant context bound so that any
- * background work preserves company/organization/branch/user scope (spec 56).
+ * background work preserves organization/branch/user scope (spec 56).
  */
 @Service
 public class NotificationDispatchService {
@@ -55,7 +55,7 @@ public class NotificationDispatchService {
     private <T> T withTenant(Notification notification, java.util.function.Supplier<T> action) {
         boolean previouslyBound = TenantContextHolder.current().isPresent();
         if (!previouslyBound) {
-            TenantContextHolder.set(new TenantContext(null, notification.getOrganizationId(),
+            TenantContextHolder.set(new TenantContext(notification.getOrganizationId(),
                     notification.getBranchId(), notification.getUserId()));
         }
         try {

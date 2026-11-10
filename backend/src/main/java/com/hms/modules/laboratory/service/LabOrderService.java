@@ -2,7 +2,6 @@ package com.hms.modules.laboratory.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +30,8 @@ import com.hms.modules.laboratory.repository.LabOrderItemRepository;
 import com.hms.modules.laboratory.repository.LabOrderRepository;
 import com.hms.modules.laboratory.repository.LabTestMasterRepository;
 import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.pricing.service.LaboratoryPricing;
+
 @Service
 public class LabOrderService {
 
@@ -53,17 +54,16 @@ public class LabOrderService {
     private final LabOrderStatusTransitionPolicy transitionPolicy;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.hms.modules.pricing.service.LaboratoryPricing laboratoryPricing;
+    private final LaboratoryPricing laboratoryPricing;
 
     public LabOrderService(LabOrderRepository repository,
-                           LabOrderItemRepository itemRepository,
-                           LabTestMasterRepository testMasterRepository,
-                           NumberingService numberingService,
-                           LabOrderStatusTransitionPolicy transitionPolicy,
-                           AuthorizationService authorizationService,
-                           AuditService auditService) {
+            LabOrderItemRepository itemRepository,
+            LabTestMasterRepository testMasterRepository,
+            NumberingService numberingService,
+            LabOrderStatusTransitionPolicy transitionPolicy,
+            AuthorizationService authorizationService,
+            AuditService auditService,
+            LaboratoryPricing laboratoryPricing) {
         this.repository = repository;
         this.itemRepository = itemRepository;
         this.testMasterRepository = testMasterRepository;
@@ -71,12 +71,13 @@ public class LabOrderService {
         this.transitionPolicy = transitionPolicy;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.laboratoryPricing = laboratoryPricing;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<LabOrderResponse> list(UUID patientId, String status, int page, int size) {
         UUID branchId = authorizationService.requireBranchId();
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(LabOrder::getOrderedAt)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "orderedAt"));
         Page<LabOrder> results = repository.search(patientId, status, branchId, pageRequest);
         return PageResponse.from(results, this::toResponse);
     }
@@ -146,7 +147,7 @@ public class LabOrderService {
     }
 
     private LabOrderItem buildItem(LabOrder order, LabOrderItemRequest itemRequest,
-                                   String orderPriority, Instant now) {
+            String orderPriority, Instant now) {
         LabTestMaster test = testMasterRepository.findById(itemRequest.labTestMasterId())
                 .orElseThrow(() -> new ResourceNotFoundException(TEST_MASTER_NOT_FOUND_CODE,
                         "Lab test master not found"));
@@ -159,10 +160,12 @@ public class LabOrderService {
         item.setLabTestMasterId(test.getId());
         item.setTestCodeSnapshot(test.getCode());
         item.setTestNameSnapshot(test.getName());
-        if (!"ACTIVE".equals(test.getStatus())) throw new BusinessValidationException(
-                "LAB_TEST_INACTIVE", "Inactive laboratory tests cannot be ordered");
+        if (!"ACTIVE".equals(test.getStatus()))
+            throw new BusinessValidationException(
+                    "LAB_TEST_INACTIVE", "Inactive laboratory tests cannot be ordered");
         var effective = laboratoryPricing.resolve(order.getOrganizationId(), test.getId(), order.getBranchId(), now);
-        // Ordering remains a clinical action. Missing pricing is explicit and billing must reject it.
+        // Ordering remains a clinical action. Missing pricing is explicit and billing
+        // must reject it.
         item.setPriceSnapshot(effective == null ? null : effective.rate());
         item.setPricingVersionId(effective == null ? null : effective.versionId());
         item.setPriority(itemRequest.priority() != null ? itemRequest.priority() : orderPriority);
@@ -188,7 +191,7 @@ public class LabOrderService {
     }
 
     private LabOrder require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Lab order not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Lab order not found"));
     }
 }

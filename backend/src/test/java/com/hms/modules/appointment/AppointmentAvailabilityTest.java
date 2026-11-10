@@ -1,9 +1,12 @@
 package com.hms.modules.appointment;
 
-import com.hms.modules.appointment.repository.AppointmentRepository;
 import com.hms.modules.appointment.service.AppointmentService;
 import com.hms.security.AuthorizationService;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
@@ -13,14 +16,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+@ExtendWith(MockitoExtension.class)
 class AppointmentAvailabilityTest {
-    private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final AuthorizationService authorization = mock(AuthorizationService.class);
-    private final AppointmentService service = new AppointmentService(
-            mock(AppointmentRepository.class), authorization, mock(com.hms.modules.opd.service.NumberingService.class),
-            mock(com.hms.modules.doctor.service.DoctorAvailabilityService.class), jdbc,
-            mock(com.hms.modules.audit.service.AuditService.class), mock(com.hms.modules.doctor.repository.DoctorFeeRepository.class),
-            mock(com.hms.modules.opd.service.OpdVisitService.class));
+    @Mock
+    private JdbcTemplate jdbc;
+
+    @Mock
+    private AuthorizationService authorization;
+
+    @InjectMocks
+    private AppointmentService service;
 
     @Test
     void doesNotOfferSlotsOnAnActiveBranchHoliday() {

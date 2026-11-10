@@ -12,22 +12,54 @@ import static org.mockito.Mockito.*;
 import com.hms.modules.appointment.entity.Appointment;
 import com.hms.modules.appointment.repository.AppointmentRepository;
 import com.hms.modules.appointment.service.AppointmentService;
+import com.hms.modules.appointment.service.FollowUpEligibilityService;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
+import com.hms.modules.pricing.service.DoctorConsultationPricing;
+import java.math.BigDecimal;
 class AppointmentSecurityTest {
     final AppointmentRepository repository = mock(AppointmentRepository.class);
     final AuthorizationService auth = mock(AuthorizationService.class);
     final com.hms.modules.opd.service.OpdVisitService opdVisits = mock(com.hms.modules.opd.service.OpdVisitService.class);
     final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    final AppointmentService service = new AppointmentService(repository, auth, mock(com.hms.modules.opd.service.NumberingService.class),
-            mock(com.hms.modules.doctor.service.DoctorAvailabilityService.class), jdbc,
-            mock(com.hms.modules.audit.service.AuditService.class), mock(com.hms.modules.doctor.repository.DoctorFeeRepository.class), opdVisits);
+    final DoctorConsultationPricing consultationPricing = mock(DoctorConsultationPricing.class);
+    final FollowUpEligibilityService followUpEligibility = mock(FollowUpEligibilityService.class);
+    AppointmentService service;
     final UUID organization = UUID.randomUUID(), branch = UUID.randomUUID(), id = UUID.randomUUID();
     @BeforeEach void displayLookup() {
+        try {
+            var constructor = Arrays.stream(AppointmentService.class.getDeclaredConstructors())
+                    .max(Comparator.comparingInt((java.lang.reflect.Constructor<?> c) -> c.getParameterCount()))
+                    .orElseThrow();
+            Object[] dependencies = Arrays.stream(constructor.getParameterTypes()).map(type -> {
+                if (type == AppointmentRepository.class) return repository;
+                if (type == AuthorizationService.class) return auth;
+                if (type == com.hms.modules.opd.service.OpdVisitService.class) return opdVisits;
+                if (type == JdbcTemplate.class) return jdbc;
+                if (type == DoctorConsultationPricing.class) return consultationPricing;
+                if (type == FollowUpEligibilityService.class) return followUpEligibility;
+                return mock(type);
+            }).toArray();
+            constructor.setAccessible(true);
+            service = (AppointmentService) constructor.newInstance(dependencies);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Unable to construct AppointmentService for test", e);
+        }
         when(jdbc.query(anyString(), any(PreparedStatementSetter.class),
                 org.mockito.ArgumentMatchers.<ResultSetExtractor<Map<UUID, Map<String, Object>>>>any()))
                 .thenReturn(Map.of());
+        when(consultationPricing.resolve(any(), any(), any(), any()))
+                .thenReturn(new DoctorConsultationPricing.Effective(
+                        UUID.randomUUID(), BigDecimal.ONE, BigDecimal.ONE, branch, java.time.Instant.now(), 1));
+        when(followUpEligibility.evaluate(any(), any(), any()))
+                .thenReturn(new FollowUpEligibilityService.Eligibility(true, null, null, null, null, null));
+        Map<String, Object> feeRow = new java.util.HashMap<>();
+        feeRow.put("consultation_fee_snapshot", BigDecimal.ONE);
+        feeRow.put("consultation_fee_type", "FRESH");
+        feeRow.put("follow_up_original_consultation_id", null);
+        when(jdbc.queryForList(anyString(), any(Object[].class)))
+                .thenReturn(java.util.List.of(feeRow));
     }
     Appointment appointment(String status) {
         Appointment a = new Appointment(); a.setId(id); a.setOrganizationId(organization); a.setBranchId(branch); a.setStatus(status);

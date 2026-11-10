@@ -188,8 +188,8 @@ public class BedService {
         audit.record(AuditService.AuditEntry.of("IPD",action,"Bed",bed.getId())); return response(bed);
     }
     private BedResponse response(Bed bed) {
-        String ward=bed.getWardId()==null ? null : wards.findById(bed.getWardId()).map(Ward::getName).orElse(null);
-        String room=bed.getRoomId()==null ? null : rooms.findById(bed.getRoomId()).map(Room::getRoomNumber).orElse(null);
+        String ward=bed.getWardId()==null ? null : wards.findById(bed.getWardId()).map(entity -> entity.getName()).orElse(null);
+        String room=bed.getRoomId()==null ? null : rooms.findById(bed.getRoomId()).map(entity -> entity.getRoomNumber()).orElse(null);
         return BedMapper.toResponse(bed).withPlacement(ward,room);
     }
     private static String eligibility(String value) { return value==null || value.isBlank() ? "ANY" : value; }

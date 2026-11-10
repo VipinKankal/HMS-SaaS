@@ -11,23 +11,11 @@ import java.util.UUID;
 import com.hms.modules.organization.entity.Organization;
 public interface OrganizationRepository extends JpaRepository<Organization, UUID> {
 
-    List<Organization> findByCompanyIdOrderByNameAsc(UUID companyId);
-
-    Page<Organization> findByCompanyId(UUID companyId, Pageable pageable);
-
     List<Organization> findByStatusOrderByNameAsc(String status);
 
     Page<Organization> findByStatus(String status, Pageable pageable);
 
-    Page<Organization> findByCompanyIdAndStatus(UUID companyId, String status, Pageable pageable);
-
-    Optional<Organization> findByIdAndCompanyId(UUID id, UUID companyId);
-
-    Optional<Organization> findByCompanyIdAndCode(UUID companyId, String code);
-
-    boolean existsByCompanyIdAndCode(UUID companyId, String code);
-    boolean existsByCompanyIdAndEmailIgnoreCase(UUID companyId, String email);
-
     boolean existsBySlug(String slug);
     Optional<Organization> findBySlugAndStatus(String slug, String status);
+    boolean existsByEmailIgnoreCase(String email);
 }

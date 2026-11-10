@@ -10,7 +10,6 @@ import com.hms.security.tenant.TenantContext;
  */
 public record AuthenticatedUser(
         UUID userId,
-        UUID companyId,
         UUID organizationId,
         UUID branchId,
         Set<String> roles,
@@ -35,7 +34,7 @@ public record AuthenticatedUser(
     }
 
     public TenantContext tenant() {
-        return new TenantContext(companyId, organizationId, branchId, userId);
+        return new TenantContext(organizationId, branchId, userId);
     }
 
     public Optional<UUID> organization() {

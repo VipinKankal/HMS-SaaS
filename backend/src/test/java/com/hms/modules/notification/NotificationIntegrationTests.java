@@ -1,5 +1,7 @@
 package com.hms.modules.notification;
 
+
+import com.hms.modules.notification.service.NotificationDeliveryService;
 import com.hms.modules.notification.service.NotificationDeliveryService.DeliveryOutcome;
 
 import com.hms.testing.PostgresTestDatabase;
@@ -35,17 +37,14 @@ import com.hms.security.HmsAuthenticationToken;
 import com.hms.modules.notification.event.NotificationEvent;
 import com.hms.modules.notification.event.NotificationEventPublisher;
 import com.hms.modules.notification.repository.NotificationRepository;
-import com.hms.modules.notification.service.NotificationDeliveryService;
 import com.hms.modules.notification.service.NotificationService;
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class NotificationIntegrationTests {
 
     static boolean databaseAvailable() { return PostgresTestDatabase.available(); }
 
-    @DynamicPropertySource static void database(DynamicPropertyRegistry properties) {
-        PostgresTestDatabase.configure(properties);
-    }
+    @DynamicPropertySource static void database(DynamicPropertyRegistry properties) { PostgresTestDatabase.configure(properties); }
 
     @Autowired NotificationService service;
     @Autowired NotificationDeliveryService deliveryService;
@@ -107,9 +106,7 @@ class NotificationIntegrationTests {
                 .isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT sent_at FROM notifications WHERE id = ?", Instant.class, id))
                 .isNotNull();
-        assertThat(jdbc.queryForObject(
-                "SELECT count(*) FROM notification_logs WHERE notification_id = ? AND status = 'SUCCESS'",
-                Integer.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_logs WHERE notification_id = ? AND status = 'SUCCESS'", Integer.class, id)).isEqualTo(1);
     }
 
     @Test
@@ -135,9 +132,7 @@ class NotificationIntegrationTests {
                 .isEqualTo("FAILED");
         assertThat(jdbc.queryForObject("SELECT attempt_count FROM notifications WHERE id = ?", Integer.class, id))
                 .isEqualTo(3);
-        assertThat(jdbc.queryForObject(
-                "SELECT count(*) FROM notification_logs WHERE notification_id = ? AND status = 'FAILED'",
-                Integer.class, id)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_logs WHERE notification_id = ? AND status = 'FAILED'", Integer.class, id)).isEqualTo(3);
     }
 
     @Test
@@ -367,11 +362,8 @@ class NotificationIntegrationTests {
     }
 
     private void createOrganization(UUID organizationId) {
-        UUID companyId = UUID.randomUUID();
-        jdbc.update("insert into companies(id,name,code,email,timezone,currency_code,status,created_at,updated_at) values (?, 'Notification test', ?, ?, 'UTC','INR','ACTIVE',now(),now())",
-                companyId, companyId.toString(), companyId + "@example.test");
-        jdbc.update("insert into organizations(id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) values (?, ?, 'Notification test hospital', ?, ?, 'UTC','INR','ACTIVE',now(),now())",
-                organizationId, companyId, organizationId.toString(), organizationId + "@example.test");
+jdbc.update("insert into organizations(id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) values (?, 'Organization', ?, ?, ?, 'UTC','INR','ACTIVE',now(),now())",
+                organizationId, organizationId.toString(), organizationId.toString().replace("-",""), organizationId.toString()+"@example.test");
     }
 
     private static NotificationEvent event(UUID organizationId, String eventType, String channel, String recipient) {
@@ -390,13 +382,13 @@ class NotificationIntegrationTests {
 
     private static void authenticate(UUID organizationId, UUID userId, UUID branchId) {
         SecurityContextHolder.getContext().setAuthentication(new HmsAuthenticationToken(
-                new AuthenticatedUser(userId, UUID.randomUUID(), organizationId,
+                new AuthenticatedUser(userId, organizationId,
                         branchId, Set.of("ADMIN"), Set.of(), 0), List.of(), null));
     }
 
     private static void authenticatePlatform(UUID userId) {
         SecurityContextHolder.getContext().setAuthentication(new HmsAuthenticationToken(
-                new AuthenticatedUser(userId, null, null, null, Set.of("SUPER_ADMIN"), Set.of(), 0),
+                new AuthenticatedUser(userId, null, null, Set.of("SUPER_ADMIN"), Set.of(), 0),
                 List.of(), null));
     }
 }

@@ -64,7 +64,7 @@ public class LaboratoryPricingAnalytics {
         summary.put("cancelled",activity.stream().mapToLong(r->((Number)r.get("cancelled")).longValue()).sum());
         for(String key:List.of("billed","attributed_collections","attributed_refunds"))
             summary.put(key,revenue.stream().map(r->(java.math.BigDecimal)r.get(key)).filter(Objects::nonNull)
-                .reduce(java.math.BigDecimal.ZERO,java.math.BigDecimal::add));
+            .reduce(java.math.BigDecimal.ZERO,(total,amount)->total.add(amount)));
         return Map.of("from",start,"to",end,"summary",summary,"activity",activity,"revenue",revenue,"priceChanges",changes,
             "note","Collections and refunds are attributed by invoice-line share using the existing billing analytics convention. They are not direct test-level payment allocations. Observed changes do not establish pricing causation.");
     }

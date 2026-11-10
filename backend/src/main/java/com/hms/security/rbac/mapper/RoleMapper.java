@@ -10,7 +10,6 @@ public final class RoleMapper {
     public static RoleResponse toResponse(Role entity) {
         return new RoleResponse(
                 entity.getId(),
-                entity.getCompanyId(),
                 entity.getOrganizationId(),
                 entity.getCode(),
                 entity.getName(),
@@ -23,7 +22,6 @@ public final class RoleMapper {
     }
 
     public static void apply(Role entity, RoleRequest request) {
-        entity.setCompanyId(request.companyId());
         entity.setOrganizationId(request.organizationId());
         entity.setCode(request.code());
         entity.setName(request.name());

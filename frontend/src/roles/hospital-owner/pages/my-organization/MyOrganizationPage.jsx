@@ -65,7 +65,6 @@ export function MyOrganizationPage() {
             ['Hospital email', organization.organizationEmail],
             ['Owner name', organization.ownerName],
             ['Owner email', organization.ownerEmail],
-            ['Company', organization.companyName],
             ['Branches', organization.branchCount],
             ['Active branches', organization.activeBranchCount],
             ['Subscription model', organization.subscriptionModel],

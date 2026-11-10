@@ -2,7 +2,6 @@ package com.hms.security.rbac.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,7 +73,7 @@ public class RoleService {
             if (organizationId != null) authorization.requireOrganizationMatch(organizationId);
             organizationId = authorization.requireOrganizationId();
         }
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(Role::getName)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         boolean hasStatus = status != null && !status.isBlank();
         Page<Role> results;
         if (organizationId != null && hasStatus) {

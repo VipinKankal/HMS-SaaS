@@ -35,7 +35,7 @@ public class OwnerSubscriptionService {
 
     @Transactional
     public OwnerSubscriptionRenewResponse renew(UUID subscriptionId) {
-        authorization.requireRole("HOSPITAL_OWNER");
+        authorization.requireRole("SUPER_ADMIN");
         UUID organizationId = authorization.requireOrganizationId();
 
         Subscription subscription = subscriptionRepository.findById(subscriptionId)

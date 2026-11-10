@@ -3,7 +3,6 @@ package com.hms.modules.ipd.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,7 +44,7 @@ public class AdmissionTypeService {
 
     @Transactional(readOnly = true)
     public PageResponse<AdmissionTypeResponse> list(String status, int page, int size) {
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(AdmissionType::getName)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<AdmissionType> results = status == null || status.isBlank()
                 ? repository.findAll(pageable)
                 : repository.findByStatus(status, pageable);

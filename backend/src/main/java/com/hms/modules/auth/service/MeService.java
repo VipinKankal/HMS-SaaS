@@ -101,9 +101,10 @@ public class MeService {
                 .findFirst()
                 .orElseThrow(() -> new AuthorizationException("BRANCH_ACCESS_DENIED",
                         "You do not have access to this branch"));
+        String orgId = user.getOrganizationId() == null ? null : user.getOrganizationId().toString();
         String token = tokens.createAccessToken(new com.hms.security.JwtAccessTokenClaims(
-                userId.toString(), userId.toString(), context.companyId().toString(), user.getOrganizationId().toString(),
-                branchId.toString(), new ArrayList<>(context.roles()), new ArrayList<>(context.permissions()),
+                userId.toString(), userId.toString(), orgId, branchId.toString(),
+                List.copyOf(context.roles()), List.copyOf(context.permissions()),
                 credentials.credentialFor(userId).getTokenVersion()));
         audit.record(userId, user.getOrganizationId(), user.getEmail(), "BRANCH_SELECTED", true, null);
         return new BranchSelectionResponse(selected.id(), selected.name(), selected.code(), token, "Bearer",

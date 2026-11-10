@@ -21,7 +21,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.patientbilling.dto.request.PatientChargeRequest;
 import com.hms.modules.patientbilling.dto.response.PatientChargeResponse;
 import com.hms.modules.patientbilling.service.PatientChargeService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/patient-charges")
 public class PatientChargeController {
@@ -31,8 +30,6 @@ public class PatientChargeController {
     public PatientChargeController(PatientChargeService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Patient Charge", description = "list Patient Charge. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<PatientChargeResponse>>> list(
             @RequestParam(required = false) UUID patientId,
@@ -43,8 +40,6 @@ public class PatientChargeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(patientId, status, page, size), "Patient charges retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Patient Charge", description = "get Patient Charge. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<PatientChargeResponse>> get(
             @PathVariable UUID id,
@@ -52,8 +47,6 @@ public class PatientChargeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Patient charge retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Patient Charge", description = "create Patient Charge. Service authorization checks include PATIENT_CHARGE_CREATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<PatientChargeResponse>> create(
             @Valid @RequestBody PatientChargeRequest request,

@@ -24,7 +24,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.patient.dto.request.PatientRequest;
 import com.hms.modules.patient.dto.response.PatientResponse;
 import com.hms.modules.patient.service.PatientService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Patients")
 @RestController
 @RequestMapping("/api/v1/patients")
 public class PatientController {
@@ -34,8 +33,6 @@ public class PatientController {
     public PatientController(PatientService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Patient", description = "list Patient. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<PatientResponse>>> list(
             @RequestParam(required = false) String q,
@@ -52,8 +49,6 @@ public class PatientController {
                 service.list(effectiveQuery, uhid, status, genderId, dateOfBirth, page, size),
                 "Patients retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Patient", description = "get Patient. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{patientId}")
     public ResponseEntity<ApiResponse<PatientResponse>> get(
             @PathVariable UUID patientId,
@@ -61,8 +56,6 @@ public class PatientController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(patientId), "Patient retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Patient", description = "create Patient. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<PatientResponse>> create(
             @Valid @RequestBody PatientRequest request,
@@ -70,8 +63,6 @@ public class PatientController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Patient created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Patient", description = "update Patient. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{patientId}")
     public ResponseEntity<ApiResponse<PatientResponse>> update(
             @PathVariable UUID patientId,
@@ -80,8 +71,6 @@ public class PatientController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(patientId, request), "Patient updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "archive Patient", description = "archive Patient. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{patientId}/archive")
     public ResponseEntity<ApiResponse<PatientResponse>> archive(
             @PathVariable UUID patientId,

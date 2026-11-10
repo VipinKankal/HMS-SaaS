@@ -311,9 +311,8 @@ function CatalogPage({ addOn = false }) {
                           const response = await apiFetch(`/api/v1/plans/${item.id}`, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                              companyId: item.companyId,
-                              name: item.name,
+                              body: JSON.stringify({
+                                name: item.name,
                               code: item.code,
                               description: item.description || null,
                               billingCycle: item.billingCycle || 'MONTHLY',
@@ -528,14 +527,10 @@ function FormPage({ addOn = false }) {
     if (addOn) {
       setSaving(true);
       try {
-        const companyResponse = await apiFetch('/api/v1/companies/current');
-        const companyBody = await companyResponse.json();
-        if (!companyResponse.ok || !companyBody.data?.id) throw new Error('Current company could not be resolved.');
         const response = await apiFetch(editing ? `/api/v1/add-ons/${planId}` : '/api/v1/add-ons', {
           method: editing ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            companyId: companyBody.data.id,
             name: form.name,
             category: form.addOnCategory,
             entitlement: form.entitlement,
@@ -565,14 +560,10 @@ function FormPage({ addOn = false }) {
     } else {
       setSaving(true);
       try {
-        const companyResponse = await apiFetch('/api/v1/companies/current');
-        const companyBody = await companyResponse.json();
-        if (!companyResponse.ok || !companyBody.data?.id) throw new Error('Current company could not be resolved.');
         const response = await apiFetch(editing ? `/api/v1/plans/${planId}` : '/api/v1/plans', {
           method: editing ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            companyId: companyBody.data.id,
             name: form.name,
             code: form.code,
             description: form.description || null,

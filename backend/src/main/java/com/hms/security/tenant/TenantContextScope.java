@@ -12,9 +12,9 @@ public final class TenantContextScope {
     private TenantContextScope() {
     }
 
-    public static void run(UUID companyId, UUID organizationId, UUID branchId, UUID userId, Runnable action) {
+    public static void run(UUID organizationId, UUID branchId, UUID userId, Runnable action) {
         TenantContext previous = TenantContextHolder.current().orElse(null);
-        TenantContextHolder.set(new TenantContext(companyId, organizationId, branchId, userId));
+        TenantContextHolder.set(new TenantContext(organizationId, branchId, userId));
         try {
             action.run();
         } finally {
@@ -24,9 +24,5 @@ public final class TenantContextScope {
                 TenantContextHolder.set(previous);
             }
         }
-    }
-
-    public static void run(UUID organizationId, UUID branchId, UUID userId, Runnable action) {
-        run(null, organizationId, branchId, userId, action);
     }
 }

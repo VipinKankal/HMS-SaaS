@@ -8,10 +8,8 @@ import com.hms.modules.onboarding.repository.BranchOnboardingRepository;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.roles.superadmin.plans.entity.Plan;
 import com.hms.roles.superadmin.plans.repository.PlanRepository;
-import com.hms.modules.user.entity.UserBranch;
 import com.hms.modules.user.repository.UserBranchRepository;
 import com.hms.security.AuthorizationService;
-import com.hms.security.rbac.entity.UserRole;
 import com.hms.security.rbac.repository.RoleRepository;
 import com.hms.security.rbac.repository.UserRoleRepository;
 import com.hms.modules.notification.event.NotificationEvent;
@@ -253,9 +251,9 @@ public class SubscriptionActivationRequestService {
                                 && "ACTIVE".equals(subscription.getStatus())));
         Instant requestedAt = relevant.stream()
                 .filter(subscription -> "PENDING".equals(subscription.getStatus()))
-                .map(Subscription::getActivationRequestedAt)
+                .map(subscription -> subscription.getActivationRequestedAt())
                 .filter(value -> value != null)
-                .max(Instant::compareTo)
+                .max((first, second) -> first.compareTo(second))
                 .orElse(null);
         String status = activated ? "ACTIVE" : requestedAt != null ? "REQUESTED" : "PENDING";
         return new HospitalAdminSubscriptionAccessResponse(activated, status, requestedAt);
@@ -264,14 +262,14 @@ public class SubscriptionActivationRequestService {
     private Set<UUID> adminBranchIds(UUID userId, UUID organizationId) {
         Set<UUID> branchIds = userBranches.findByUserIdAndStatus(userId, "ACTIVE").stream()
                 .filter(branch -> organizationId.equals(branch.getOrganizationId()))
-                .map(UserBranch::getBranchId)
+                .map(branch -> branch.getBranchId())
                 .collect(Collectors.toSet());
         roles.findFirstByOrganizationIdAndCode(organizationId, "HOSPITAL_ADMIN")
                 .ifPresent(role -> userRoles.findByUserIdAndStatus(userId, "ACTIVE").stream()
                         .filter(userRole -> role.getId().equals(userRole.getRoleId()))
                         .filter(userRole -> userRole.getOrganizationId() == null
                                 || organizationId.equals(userRole.getOrganizationId()))
-                        .map(UserRole::getBranchId)
+                        .map(userRole -> userRole.getBranchId())
                         .filter(branchId -> branchId != null)
                         .forEach(branchIds::add));
         return branchIds;

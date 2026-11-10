@@ -50,7 +50,6 @@ public class TenantContextFilter extends OncePerRequestFilter {
                 }
                 TenantContextHolder.set(user.tenant());
                 put("userId", user.userId());
-                put("companyId", user.companyId());
                 put("organizationId", user.organizationId());
                 put("branchId", user.branchId());
             }

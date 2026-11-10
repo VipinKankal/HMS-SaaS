@@ -149,7 +149,9 @@ public class DoctorConsultationPricing {
             (rs,n)->new FeeRow(rs.getObject("doctor_id",UUID.class),rs.getObject("branch_id",UUID.class),
                 rs.getBigDecimal("new_fee"),rs.getBigDecimal("follow_up_fee"),rs.getTimestamp("effective_from").toInstant(),
                 rs.getString("reason"),rs.getObject("base_version_id",UUID.class)),id);
-        rows.stream().map(FeeRow::doctorId).distinct().sorted().forEach(d->lock(org,d));
+        Set<UUID> doctors=new TreeSet<>();
+        for(FeeRow row:rows) doctors.add(row.doctorId());
+        doctors.forEach(d->lock(org,d));
         Set<String> scopes=new HashSet<>();
         for(FeeRow row:rows) {
             var errors=validate(org,row,(String)op.get("mode"),scopes);

@@ -25,7 +25,6 @@ import com.hms.modules.invitation.dto.response.HospitalOwnerInvitationResponse;
 import com.hms.modules.invitation.dto.response.InvitationAcceptResponse;
 import com.hms.modules.invitation.dto.response.InvitationValidateResponse;
 import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "invitation")
 @RestController
 @RequestMapping("/api/v1/invitations")
 public class HospitalOwnerInvitationController {
@@ -35,8 +34,6 @@ public class HospitalOwnerInvitationController {
     public HospitalOwnerInvitationController(HospitalOwnerInvitationService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Hospital Owner Invitation", description = "list Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<HospitalOwnerInvitationResponse>>> list(
             @RequestParam UUID organizationId,
@@ -47,8 +44,6 @@ public class HospitalOwnerInvitationController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(organizationId, status, page, size), "Invitations retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Hospital Owner Invitation", description = "create Hospital Owner Invitation. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<HospitalOwnerInvitationResponse>> create(
             @Valid @RequestBody HospitalOwnerInvitationRequest request,
@@ -56,8 +51,6 @@ public class HospitalOwnerInvitationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Invitation sent", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "validate Hospital Owner Invitation", description = "validate Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/validate")
     public ResponseEntity<ApiResponse<InvitationValidateResponse>> validate(
             @RequestParam String token,
@@ -66,8 +59,6 @@ public class HospitalOwnerInvitationController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.validate(token, httpRequest.getServerName()), "Invitation validated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "accept Hospital Owner Invitation", description = "accept Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/accept")
     public ResponseEntity<ApiResponse<InvitationAcceptResponse>> accept(
             @Valid @RequestBody InvitationAcceptRequest request,
@@ -76,8 +67,6 @@ public class HospitalOwnerInvitationController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.accept(request, httpRequest.getServerName()), "Invitation accepted", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "revoke Hospital Owner Invitation", description = "revoke Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/revoke")
     public ResponseEntity<ApiResponse<HospitalOwnerInvitationResponse>> revoke(
             @PathVariable UUID id,
@@ -85,8 +74,6 @@ public class HospitalOwnerInvitationController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.revoke(id), "Invitation revoked", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "resend Hospital Owner Invitation", description = "resend Hospital Owner Invitation. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/resend")
     public ResponseEntity<ApiResponse<HospitalOwnerInvitationResponse>> resend(
             @PathVariable UUID id,

@@ -5,7 +5,6 @@ import java.util.UUID;
 
 public record RoleResponse(
         UUID id,
-        UUID companyId,
         UUID organizationId,
         String code,
         String name,

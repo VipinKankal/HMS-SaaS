@@ -23,7 +23,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
@@ -151,7 +150,7 @@ class NotificationServiceTest {
         UUID userId = UUID.randomUUID();
         UUID selectedBranchId = UUID.randomUUID();
         AuthenticatedUser owner = new AuthenticatedUser(
-                userId, UUID.randomUUID(), organizationId, selectedBranchId,
+                userId, organizationId, selectedBranchId,
                 Set.of("HOSPITAL_OWNER"), Set.of(), 0);
         when(authorizationService.currentUserOptional()).thenReturn(Optional.of(owner));
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
@@ -171,7 +170,7 @@ class NotificationServiceTest {
                 .thenReturn(java.time.Instant.now());
         UUID userId = UUID.randomUUID();
         AuthenticatedUser platformAdmin = new AuthenticatedUser(
-                userId, null, null, null, Set.of("SUPER_ADMIN"), Set.of(), 0);
+                userId, null, null, Set.of("SUPER_ADMIN"), Set.of(), 0);
         when(authorizationService.currentUserOptional()).thenReturn(Optional.of(platformAdmin));
         when(authorizationService.currentUserId()).thenReturn(userId);
         Notification item = new Notification();

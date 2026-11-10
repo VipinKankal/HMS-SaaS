@@ -73,7 +73,7 @@ class HmsSaasApplicationTests {
     void stubIdentityForTransportTests() {
         org.mockito.Mockito.when(identities.authenticate(org.mockito.ArgumentMatchers.any(Jwt.class)))
                 .thenAnswer(invocation -> new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(),
-                        UUID.randomUUID(), UUID.randomUUID(), Set.of("DOCTOR"), Set.of(), 1));
+                        UUID.randomUUID(), Set.of("DOCTOR"), Set.of(), 1));
     }
 
     @Autowired
@@ -199,7 +199,7 @@ class HmsSaasApplicationTests {
     void invalidStateTransitionsUseConflictEnvelopeAndRequestId() throws Exception {
         String requestId = UUID.randomUUID().toString();
         String token = jwtAccessTokenService.createAccessToken(new JwtAccessTokenClaims(
-                "test-user", "test-user", "test-organization", "test-branch", List.of("COMPANY_ADMIN"), 1));
+                "test-user", "test-user", "test-organization", "test-branch", List.of("SUPER_ADMIN"), 1));
 
         mockMvc.perform(get("/test/state-transition")
                         .header("Authorization", "Bearer " + token)

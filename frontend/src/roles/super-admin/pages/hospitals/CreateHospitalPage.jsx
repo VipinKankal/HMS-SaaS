@@ -1,23 +1,23 @@
-import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from 'src/services/apiClient';
 import { DashboardContent } from 'src/layouts/dashboard';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useRef, useState, useEffect, useCallback } from 'react';
+import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
-  Button,
   Card,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Grid,
-  MenuItem,
-  Stack,
   Step,
-  StepLabel,
+  Stack,
+  Button,
+  Dialog,
   Stepper,
+  MenuItem,
+  StepLabel,
   TextField,
   Typography,
+  DialogTitle,
+  DialogActions,
+  DialogContent,
 } from '@mui/material';
 
 const steps = ['Hospital Information', 'Contact Information', 'Owner Details', 'Review & Register'];
@@ -62,8 +62,22 @@ function CreateHospitalPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [registration, setRegistration] = useState(null);
   const [error, setError] = useState('');
+  const [errorDetails, setErrorDetails] = useState([]);
   const [showUnsavedWarning, setShowUnsavedWarning] = useState(false);
   const [formValues, setFormValues] = useState({ ...initialFormValues });
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const initialMountRef = useRef(true);
+  const formValuesJson = JSON.stringify(formValues);
+
+  useEffect(() => {
+    if (initialMountRef.current) {
+      initialMountRef.current = false;
+      return;
+    }
+    // Regenerate idempotency key when form values intentionally change
+    // after a failed attempt, to avoid IDEMPOTENCY_KEY_REUSED 409 on retry.
+    setIdempotencyKey(crypto.randomUUID());
+  }, [formValuesJson]);
 
   useEffect(() => {
     if (isEditMode && hospitalId) {
@@ -102,10 +116,12 @@ function CreateHospitalPage() {
   const handleFieldChange = useCallback((name, value) => {
     setFormValues((prev) => ({ ...prev, [name]: value }));
     setError('');
+    setErrorDetails([]);
   }, []);
 
   const handleNext = useCallback(() => {
     setError('');
+    setErrorDetails([]);
     setActiveStep((prev) => prev + 1);
   }, []);
 
@@ -154,7 +170,7 @@ function CreateHospitalPage() {
         method,
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID(),
+          'Idempotency-Key': idempotencyKey,
         },
         body: JSON.stringify(payload),
       });
@@ -162,6 +178,11 @@ function CreateHospitalPage() {
       const body = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        const details = body.error?.details || [];
+        if (details.length > 0) {
+          setErrorDetails(details);
+          throw new Error(details.join(' '));
+        }
         throw new Error(body.message || 'Unable to register hospital.');
       }
 
@@ -169,6 +190,7 @@ function CreateHospitalPage() {
       setRegistration(body.data || null);
       setActiveStep(3);
     } catch (failure) {
+      setErrorDetails([]);
       setError(failure.message || 'Unable to register hospital.');
       setIsSubmitting(false);
     }
@@ -192,8 +214,10 @@ function CreateHospitalPage() {
     setFormValues({ ...initialFormValues });
     setActiveStep(0);
     setError('');
+    setErrorDetails([]);
     setRegistration(null);
     setIsSubmitting(false);
+    setIdempotencyKey(crypto.randomUUID());
   };
 
   const renderStepContent = () => {
@@ -514,6 +538,20 @@ function CreateHospitalPage() {
                 sx={{ mt: 2, p: 1, borderRadius: 1, background: 'var(--mui-error-light)', color: 'var(--mui-error-dark)' }}
               >
                 <Typography variant="body2">{error}</Typography>
+                {errorDetails.length > 0 && (
+                  <Box sx={{ mt: 1 }}>
+                    <Typography variant="caption" sx={{ mb: 0.5 }}>
+                      Please correct the following:
+                    </Typography>
+                    <Box sx={{ ml: 2, mb: 0 }}>
+                      {errorDetails.map((detail, idx) => (
+                        <Typography key={idx} variant="body2" sx={{ mb: 0.25 }}>
+                          • {detail}
+                        </Typography>
+                      ))}
+                    </Box>
+                  </Box>
+                )}
               </Box>
             )}
           </Box>
@@ -577,6 +615,20 @@ function CreateHospitalPage() {
       {error && !registration && (
         <Box sx={{ mt: 1, mb: 2, p: 1, borderRadius: 1, background: 'var(--mui-error-light)', color: 'var(--mui-error-dark)' }}>
           <Typography variant="body2">{error}</Typography>
+          {errorDetails.length > 0 && (
+            <Box sx={{ mt: 1 }}>
+              <Typography variant="caption" sx={{ mb: 0.5 }}>
+                Please correct the following:
+              </Typography>
+              <Box sx={{ ml: 2, mb: 0 }}>
+                {errorDetails.map((detail, idx) => (
+                  <Typography key={idx} variant="body2" sx={{ mb: 0.25 }}>
+                    • {detail}
+                  </Typography>
+                ))}
+              </Box>
+            </Box>
+          )}
         </Box>
       )}
 

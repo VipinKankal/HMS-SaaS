@@ -23,7 +23,6 @@ import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
-import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.master.repository.DepartmentRepository;
@@ -130,9 +129,8 @@ public class StaffDirectoryService {
         String normalizedQuery = query == null || query.isBlank() ? null : query.trim();
         String likePattern = normalizedQuery == null ? "%"
                 : "%" + normalizedQuery.toLowerCase(java.util.Locale.ROOT) + "%";
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC,
-                PropertyPaths.path(User::getFirstName)).and(Sort.by(Sort.Direction.ASC,
-                PropertyPaths.path(User::getLastName))));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "firstName")
+            .and(Sort.by(Sort.Direction.ASC, "lastName")));
         Page<User> users = userRepository.searchBranchScoped(organizationId, scopedBranches,
                 blankToNull(accountStatus), blankToNull(status), blankToNull(roleCode),
                 departmentId, likePattern, pageable);

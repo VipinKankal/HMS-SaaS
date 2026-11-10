@@ -2,7 +2,6 @@ package com.hms.modules.appointment.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -33,6 +32,7 @@ import com.hms.modules.doctor.service.DoctorAvailabilityService;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.doctor.entity.DoctorFee;
 import com.hms.modules.doctor.repository.DoctorFeeRepository;
+
 @Service
 public class AppointmentService {
 
@@ -46,19 +46,19 @@ public class AppointmentService {
     private final com.hms.modules.audit.service.AuditService audit;
     private final DoctorFeeRepository doctorFeeRepository;
     private final com.hms.modules.opd.service.OpdVisitService opdVisitService;
-    @org.springframework.beans.factory.annotation.Autowired
     private com.hms.modules.pricing.service.DoctorConsultationPricing consultationPricing;
-    @org.springframework.beans.factory.annotation.Autowired
     private FollowUpEligibilityService followUpEligibility;
 
     public AppointmentService(AppointmentRepository repository,
-                             AuthorizationService authorizationService,
-                             NumberingService numberingService,
-                             DoctorAvailabilityService availabilityService,
-                             org.springframework.jdbc.core.JdbcTemplate jdbc,
-                             com.hms.modules.audit.service.AuditService audit,
-                             DoctorFeeRepository doctorFeeRepository,
-                             com.hms.modules.opd.service.OpdVisitService opdVisitService) {
+            AuthorizationService authorizationService,
+            NumberingService numberingService,
+            DoctorAvailabilityService availabilityService,
+            org.springframework.jdbc.core.JdbcTemplate jdbc,
+            com.hms.modules.audit.service.AuditService audit,
+            DoctorFeeRepository doctorFeeRepository,
+            com.hms.modules.opd.service.OpdVisitService opdVisitService,
+            com.hms.modules.pricing.service.DoctorConsultationPricing consultationPricing,
+            FollowUpEligibilityService followUpEligibility) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.numberingService = numberingService;
@@ -66,6 +66,8 @@ public class AppointmentService {
         this.audit = audit;
         this.doctorFeeRepository = doctorFeeRepository;
         this.opdVisitService = opdVisitService;
+        this.consultationPricing = consultationPricing;
+        this.followUpEligibility = followUpEligibility;
     }
 
     /**
@@ -74,11 +76,12 @@ public class AppointmentService {
      */
     @Transactional(readOnly = true)
     public ConsultationFeeResponse consultationFee(UUID doctorId, UUID appointmentTypeId) {
-        return consultationFee(doctorId,appointmentTypeId,null,Instant.now());
+        return consultationFee(doctorId, appointmentTypeId, null, Instant.now());
     }
 
     @Transactional(readOnly = true)
-    public ConsultationFeeResponse consultationFee(UUID doctorId, UUID appointmentTypeId, UUID patientId, Instant scheduledAt) {
+    public ConsultationFeeResponse consultationFee(UUID doctorId, UUID appointmentTypeId, UUID patientId,
+            Instant scheduledAt) {
         authorizationService.requirePermission("APPOINTMENT_CREATE");
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
@@ -96,15 +99,16 @@ public class AppointmentService {
         if (consultationPricing != null) {
             var paired = consultationPricing.resolve(organizationId, doctorId, branchId, Instant.now());
             if (paired != null) {
-                var eligibility = followUpEligibility.evaluate(patientId,doctorId,scheduledAt==null?Instant.now():scheduledAt);
+                var eligibility = followUpEligibility.evaluate(patientId, doctorId,
+                        scheduledAt == null ? Instant.now() : scheduledAt);
                 return new ConsultationFeeResponse(doctorId, branchId, appointmentTypeId, paired.versionId(),
-                        eligibility.eligible()?paired.followUpFee():paired.newFee(), "INR",eligibility);
+                        eligibility.eligible() ? paired.followUpFee() : paired.newFee(), "INR", eligibility);
             }
             throw new ResourceNotFoundException("DOCTOR_FEE_NOT_CONFIGURED",
                     "Consultation and follow-up fees are pending owner setup for this doctor");
         }
         DoctorFee fee = doctorFeeRepository.findCurrentForReception(
-                        doctorId, branchId, appointmentTypeId, Instant.now(), PageRequests.of(0, 1))
+                doctorId, branchId, appointmentTypeId, Instant.now(), PageRequests.of(0, 1))
                 .stream().findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("DOCTOR_FEE_NOT_CONFIGURED",
                         "No active consultation fee is configured for this doctor in this branch"));
@@ -118,9 +122,11 @@ public class AppointmentService {
         authorizationService.requirePermission("APPOINTMENT_CREATE");
         UUID org = authorizationService.requireOrganizationId();
         UUID branch = authorizationService.requireBranchId();
-        if (durationMinutes < 5 || durationMinutes > 240 || date == null || date.isBefore(LocalDate.now(branchZone(branch)))) {
+        if (durationMinutes < 5 || durationMinutes > 240 || date == null
+                || date.isBefore(LocalDate.now(branchZone(branch)))) {
             throw new com.hms.common.exception.BusinessValidationException(
-                    "APPOINTMENT_SLOT_QUERY_INVALID", "Choose a valid future date and duration between 5 and 240 minutes");
+                    "APPOINTMENT_SLOT_QUERY_INVALID",
+                    "Choose a valid future date and duration between 5 and 240 minutes");
         }
         Integer doctorCount = jdbc.queryForObject(
                 "select count(*) from doctor_profiles d join users u on u.id=d.user_id where d.id=? and u.organization_id=? and d.status='ACTIVE'",
@@ -135,12 +141,15 @@ public class AppointmentService {
         Integer holidayCount = jdbc.queryForObject(
                 "select count(*) from holidays where organization_id=? and (branch_id is null or branch_id=?) and holiday_date=? and status='ACTIVE'",
                 Integer.class, org, branch, java.sql.Date.valueOf(date));
-        if (holidayCount != null && holidayCount > 0) return java.util.List.of();
+        if (holidayCount != null && holidayCount > 0)
+            return java.util.List.of();
 
         var schedules = jdbc.query(
                 "select start_time,end_time,slot_duration_minutes from doctor_schedules where doctor_id=? and branch_id=? and department_id=? and status='ACTIVE' and day_of_week=? and (effective_from is null or effective_from<=?) and (effective_to is null or effective_to>=?) order by start_time",
-                (rs, row) -> new Object[]{rs.getTime("start_time").toLocalTime(), rs.getTime("end_time").toLocalTime(), rs.getInt("slot_duration_minutes")},
-                doctorId, branch, departmentId, date.getDayOfWeek().getValue(), java.sql.Date.valueOf(date), java.sql.Date.valueOf(date));
+                (rs, row) -> new Object[] { rs.getTime("start_time").toLocalTime(),
+                        rs.getTime("end_time").toLocalTime(), rs.getInt("slot_duration_minutes") },
+                doctorId, branch, departmentId, date.getDayOfWeek().getValue(), java.sql.Date.valueOf(date),
+                java.sql.Date.valueOf(date));
 
         java.util.List<com.hms.modules.appointment.dto.response.AvailableAppointmentSlotResponse> result = new java.util.ArrayList<>();
         Instant now = Instant.now();
@@ -148,20 +157,26 @@ public class AppointmentService {
             java.time.LocalTime startTime = (java.time.LocalTime) schedule[0];
             java.time.LocalTime endTime = (java.time.LocalTime) schedule[1];
             int interval = (Integer) schedule[2];
-            // Ignore malformed legacy schedule rows instead of failing the entire availability request.
-            if (startTime == null || endTime == null || !startTime.isBefore(endTime)) continue;
-            if (interval <= 0) interval = durationMinutes;
-            for (java.time.LocalTime time = startTime; !time.plusMinutes(durationMinutes).isAfter(endTime); time = time.plusMinutes(interval)) {
+            // Ignore malformed legacy schedule rows instead of failing the entire
+            // availability request.
+            if (startTime == null || endTime == null || !startTime.isBefore(endTime))
+                continue;
+            if (interval <= 0)
+                interval = durationMinutes;
+            for (java.time.LocalTime time = startTime; !time.plusMinutes(durationMinutes).isAfter(endTime); time = time
+                    .plusMinutes(interval)) {
                 Instant start = date.atTime(time).atZone(zone).toInstant();
                 Instant end = start.plusSeconds(durationMinutes * 60L);
-                if (!start.isAfter(now)) continue;
+                if (!start.isAfter(now))
+                    continue;
                 Integer unavailable = jdbc.queryForObject(
                         "select (select count(*) from doctor_leaves where doctor_id=? and (branch_id is null or branch_id=?) and status in ('ACTIVE','APPROVED') and start_at<? and end_at>?) + (select count(*) from doctor_blocked_slots where doctor_id=? and (branch_id is null or branch_id=?) and status='ACTIVE' and start_at<? and end_at>?) + (select count(*) from appointments where organization_id=? and branch_id=? and doctor_id=? and status not in ('COMPLETED','CANCELLED','NO_SHOW') and scheduled_start_at<? and scheduled_end_at>?)",
                         Integer.class, doctorId, branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start),
                         doctorId, branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start),
                         org, branch, doctorId, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start));
                 if (unavailable == null || unavailable == 0) {
-                    result.add(new com.hms.modules.appointment.dto.response.AvailableAppointmentSlotResponse(start, end));
+                    result.add(
+                            new com.hms.modules.appointment.dto.response.AvailableAppointmentSlotResponse(start, end));
                 }
             }
         }
@@ -170,9 +185,10 @@ public class AppointmentService {
 
     @Transactional(readOnly = true)
     public PageResponse<AppointmentResponse> list(UUID doctorId, UUID patientId, String status,
-                                                 String date, String from, String to,
-                                                 int page, int size) {
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(Appointment::getScheduledStartAt)));
+            String date, String from, String to,
+            int page, int size) {
+        Pageable pageable = PageRequests.of(page, size,
+                Sort.by(Sort.Direction.DESC, "scheduledStartAt"));
         authorizationService.requirePermission("APPOINTMENT_VIEW");
         UUID org = authorizationService.requireOrganizationId(), branch = authorizationService.requireBranchId();
         ZoneId zone = branchZone(branch);
@@ -186,7 +202,8 @@ public class AppointmentService {
                 doctorId == null ? builder.conjunction() : builder.equal(root.get("doctorId"), doctorId),
                 patientId == null ? builder.conjunction() : builder.equal(root.get("patientId"), patientId),
                 status == null || status.isBlank() ? builder.conjunction() : builder.equal(root.get("status"), status),
-                start == null ? builder.conjunction() : builder.greaterThanOrEqualTo(root.get("scheduledStartAt"), start),
+                start == null ? builder.conjunction()
+                        : builder.greaterThanOrEqualTo(root.get("scheduledStartAt"), start),
                 end == null ? builder.conjunction() : builder.lessThan(root.get("scheduledStartAt"), end));
         Page<Appointment> results = repository.findAll(criteria, pageable);
         Map<UUID, Map<String, Object>> displays = appointmentDisplays(results.getContent());
@@ -210,7 +227,8 @@ public class AppointmentService {
         Instant start = request.scheduledStartAt();
         Instant end = request.scheduledEndAt() != null ? request.scheduledEndAt() : start.plusSeconds(1800);
         validateBooking(request, orgId, branchId, start, end, null);
-        ConsultationFeeResponse fee = consultationFee(request.doctorId(), request.appointmentTypeId(),request.patientId(),start);
+        ConsultationFeeResponse fee = consultationFee(request.doctorId(), request.appointmentTypeId(),
+                request.patientId(), start);
 
         Appointment entity = new Appointment();
         AppointmentMapper.apply(entity, request);
@@ -224,10 +242,16 @@ public class AppointmentService {
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         Appointment saved = repository.saveAndFlush(entity);
-        jdbc.update("update appointments set consultation_fee_version_id=?, consultation_fee_snapshot=?, consultation_currency=?, consultation_fee_type=?, follow_up_original_consultation_id=? where id=?",
-                fee.doctorFeeId(), fee.fee(), fee.currencyCode(),fee.eligibility()==null?"NEW":fee.eligibility().feeType(),
-                fee.eligibility()==null?null:fee.eligibility().eligible()?fee.eligibility().originalConsultationId():null,saved.getId());
-        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_CREATED", "Appointment", saved.getId()).withPatient(saved.getPatientId()));
+        jdbc.update(
+                "update appointments set consultation_fee_version_id=?, consultation_fee_snapshot=?, consultation_currency=?, consultation_fee_type=?, follow_up_original_consultation_id=? where id=?",
+                fee.doctorFeeId(), fee.fee(), fee.currencyCode(),
+                fee.eligibility() == null ? "NEW" : fee.eligibility().feeType(),
+                fee.eligibility() == null ? null
+                        : fee.eligibility().eligible() ? fee.eligibility().originalConsultationId() : null,
+                saved.getId());
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
+                .of("APPOINTMENT", "APPOINTMENT_CREATED", "Appointment", saved.getId())
+                .withPatient(saved.getPatientId()));
         return response(saved);
     }
 
@@ -238,33 +262,42 @@ public class AppointmentService {
         if (!Set.of("BOOKED", "SCHEDULED", "CONFIRMED").contains(entity.getStatus())) {
             throw new InvalidStateTransitionException("Only unstarted appointments can be rescheduled");
         }
-        Instant end = request.scheduledEndAt() == null ? request.scheduledStartAt().plusSeconds(1800) : request.scheduledEndAt();
+        Instant end = request.scheduledEndAt() == null ? request.scheduledStartAt().plusSeconds(1800)
+                : request.scheduledEndAt();
         validateBooking(request, entity.getOrganizationId(), entity.getBranchId(), request.scheduledStartAt(), end, id);
-        if (!java.util.Objects.equals(entity.getDoctorId(),request.doctorId()) || !java.util.Objects.equals(entity.getAppointmentTypeId(),request.appointmentTypeId()))
-            throw new com.hms.common.exception.BusinessValidationException("APPOINTMENT_FEE_IDENTITY_CHANGED","Cancel and rebook to change the doctor or consultation type");
-        validateFollowUpSnapshot(entity,request.scheduledStartAt());
+        if (!java.util.Objects.equals(entity.getDoctorId(), request.doctorId())
+                || !java.util.Objects.equals(entity.getAppointmentTypeId(), request.appointmentTypeId()))
+            throw new com.hms.common.exception.BusinessValidationException("APPOINTMENT_FEE_IDENTITY_CHANGED",
+                    "Cancel and rebook to change the doctor or consultation type");
+        validateFollowUpSnapshot(entity, request.scheduledStartAt());
         AppointmentMapper.apply(entity, request);
         entity.setScheduledEndAt(end);
         entity.setUpdatedAt(Instant.now());
-        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_UPDATED", "Appointment", id).withPatient(entity.getPatientId()));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
+                .of("APPOINTMENT", "APPOINTMENT_UPDATED", "Appointment", id).withPatient(entity.getPatientId()));
         return response(repository.save(entity));
     }
 
     @Transactional
     public AppointmentResponse updateStatus(UUID id, String newStatus) {
-        authorizationService.requirePermission("CANCELLED".equals(newStatus) ? "APPOINTMENT_CANCEL" : "APPOINTMENT_UPDATE");
+        authorizationService
+                .requirePermission("CANCELLED".equals(newStatus) ? "APPOINTMENT_CANCEL" : "APPOINTMENT_UPDATE");
         Appointment entity = requireLocked(id);
         String current = entity.getStatus();
         if (current == null) {
             current = "SCHEDULED";
         }
         if (!isValidTransition(current, newStatus)) {
-            throw new InvalidStateTransitionException("Invalid appointment state transition from " + current + " to " + newStatus);
+            throw new InvalidStateTransitionException(
+                    "Invalid appointment state transition from " + current + " to " + newStatus);
         }
-        if ("CONFIRMED".equals(newStatus)) validateFollowUpSnapshot(entity,entity.getScheduledStartAt());
+        if ("CONFIRMED".equals(newStatus))
+            validateFollowUpSnapshot(entity, entity.getScheduledStartAt());
         entity.setStatus(newStatus);
         entity.setUpdatedAt(Instant.now());
-        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_STATUS_CHANGED", "Appointment", id).withPatient(entity.getPatientId()).withSnapshot(current, newStatus));
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
+                .of("APPOINTMENT", "APPOINTMENT_STATUS_CHANGED", "Appointment", id).withPatient(entity.getPatientId())
+                .withSnapshot(current, newStatus));
         return response(repository.save(entity));
     }
 
@@ -278,16 +311,19 @@ public class AppointmentService {
         authorizationService.requirePermission("APPOINTMENT_CHECK_IN");
         Appointment entity = requireLocked(id);
         if (!"CHECKED_IN".equals(entity.getStatus()) && !isValidTransition(entity.getStatus(), "CHECKED_IN")) {
-            throw new InvalidStateTransitionException("Invalid appointment state transition from " + entity.getStatus() + " to CHECKED_IN");
+            throw new InvalidStateTransitionException(
+                    "Invalid appointment state transition from " + entity.getStatus() + " to CHECKED_IN");
         }
-        UUID doctorUserId = jdbc.queryForObject("select user_id from doctor_profiles where id=?", UUID.class, entity.getDoctorId());
+        UUID doctorUserId = jdbc.queryForObject("select user_id from doctor_profiles where id=?", UUID.class,
+                entity.getDoctorId());
         opdVisitService.createCheckedInAppointmentVisit(new com.hms.modules.opd.dto.request.OpdVisitRequest(
                 entity.getOrganizationId(), entity.getBranchId(), entity.getPatientId(), doctorUserId,
                 entity.getDepartmentId(), entity.getId(), null, "REGISTERED", Instant.now()));
         if (!"CHECKED_IN".equals(entity.getStatus())) {
             entity.setStatus("CHECKED_IN");
             entity.setUpdatedAt(Instant.now());
-            audit.record(com.hms.modules.audit.service.AuditService.AuditEntry.of("APPOINTMENT", "APPOINTMENT_CHECKED_IN", "Appointment", id).withPatient(entity.getPatientId()));
+            audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
+                    .of("APPOINTMENT", "APPOINTMENT_CHECKED_IN", "Appointment", id).withPatient(entity.getPatientId()));
             repository.save(entity);
         }
         return response(entity);
@@ -318,8 +354,7 @@ public class AppointmentService {
                 "IN_CONSULTATION", Set.of("COMPLETED"),
                 "COMPLETED", Set.of(),
                 "CANCELLED", Set.of(),
-                "NO_SHOW", Set.of()
-        );
+                "NO_SHOW", Set.of());
         return allowed.getOrDefault(from, Set.of()).contains(to) || from.equals(to);
     }
 
@@ -328,11 +363,16 @@ public class AppointmentService {
                 appointmentDisplays(List.of(appointment)).getOrDefault(appointment.getId(), Map.of()));
     }
 
-    /** Read-only joins keep receptionist lists human-readable without trusting client-side IDs. */
+    /**
+     * Read-only joins keep receptionist lists human-readable without trusting
+     * client-side IDs.
+     */
     private Map<UUID, Map<String, Object>> appointmentDisplays(List<Appointment> appointments) {
-        if (appointments.isEmpty()) return Map.of();
-        UUID[] ids = appointments.stream().map(Appointment::getId).toArray(UUID[]::new);
-        return jdbc.query("select a.id, p.uhid patient_mrn, concat_ws(' ', p.first_name, p.middle_name, p.last_name) patient_name, "
+        if (appointments.isEmpty())
+            return Map.of();
+        UUID[] ids = appointments.stream().map(appointment -> appointment.getId()).toArray(UUID[]::new);
+        return jdbc.query(
+                "select a.id, p.uhid patient_mrn, concat_ws(' ', p.first_name, p.middle_name, p.last_name) patient_name, "
                         + "concat_ws(' ', u.first_name, u.last_name) doctor_name, d.name department_name, at.name appointment_type_name, "
                         + "a.consultation_fee_snapshot booking_fee, ov.visit_number opd_token, ov.status queue_status "
                         + "from appointments a join patients p on p.id=a.patient_id "
@@ -344,7 +384,9 @@ public class AppointmentService {
                     Map<UUID, Map<String, Object>> result = new HashMap<>();
                     while (resultSet.next()) {
                         Map<String, Object> row = new HashMap<>();
-                        for (String column : List.of("patient_mrn", "patient_name", "doctor_name", "department_name", "appointment_type_name", "booking_fee", "opd_token", "queue_status")) row.put(column, resultSet.getObject(column));
+                        for (String column : List.of("patient_mrn", "patient_name", "doctor_name", "department_name",
+                                "appointment_type_name", "booking_fee", "opd_token", "queue_status"))
+                            row.put(column, resultSet.getObject(column));
                         result.put(resultSet.getObject("id", UUID.class), row);
                     }
                     return result;
@@ -352,14 +394,15 @@ public class AppointmentService {
     }
 
     private Appointment require(UUID id) {
-        Appointment entity = repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Appointment not found"));
+        Appointment entity = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Appointment not found"));
         requireScope(entity);
         return entity;
     }
 
     private Appointment requireLocked(UUID id) {
-        Appointment entity = repository.findForUpdate(id).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Appointment not found"));
+        Appointment entity = repository.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Appointment not found"));
         requireScope(entity);
         return entity;
     }
@@ -376,43 +419,77 @@ public class AppointmentService {
         return ZoneId.of(zone == null || zone.isBlank() ? "UTC" : zone);
     }
 
-    private void validateFollowUpSnapshot(Appointment appointment,Instant at) {
-        if (followUpEligibility==null) return;
-        if (consultationPricing.resolve(appointment.getOrganizationId(),appointment.getDoctorId(),appointment.getBranchId(),Instant.now())==null)
-            throw new com.hms.common.exception.BusinessValidationException("DOCTOR_FEE_NOT_CONFIGURED","Applicable consultation fees are required before confirmation");
-        var state=jdbc.queryForList("select consultation_fee_type,follow_up_original_consultation_id,consultation_fee_snapshot from appointments where id=?",appointment.getId());
-        if(state.isEmpty() || state.getFirst().get("consultation_fee_snapshot")==null)
-            throw new com.hms.common.exception.BusinessValidationException("DOCTOR_FEE_NOT_CONFIGURED","A validated appointment fee is required");
-        if("FOLLOW_UP".equals(state.getFirst().get("consultation_fee_type"))) {
-            var eligibility=followUpEligibility.evaluate(appointment.getPatientId(),appointment.getDoctorId(),at);
-            if(!eligibility.eligible() || !java.util.Objects.equals(eligibility.originalConsultationId(),state.getFirst().get("follow_up_original_consultation_id")))
-                throw new com.hms.common.exception.BusinessValidationException("FOLLOW_UP_ELIGIBILITY_CHANGED","Follow-up eligibility changed; cancel and rebook using the applicable new consultation fee");
+    private void validateFollowUpSnapshot(Appointment appointment, Instant at) {
+        if (followUpEligibility == null)
+            return;
+        if (consultationPricing.resolve(appointment.getOrganizationId(), appointment.getDoctorId(),
+                appointment.getBranchId(), Instant.now()) == null)
+            throw new com.hms.common.exception.BusinessValidationException("DOCTOR_FEE_NOT_CONFIGURED",
+                    "Applicable consultation fees are required before confirmation");
+        var state = jdbc.queryForList(
+                "select consultation_fee_type,follow_up_original_consultation_id,consultation_fee_snapshot from appointments where id=?",
+                appointment.getId());
+        if (state.isEmpty() || state.getFirst().get("consultation_fee_snapshot") == null)
+            throw new com.hms.common.exception.BusinessValidationException("DOCTOR_FEE_NOT_CONFIGURED",
+                    "A validated appointment fee is required");
+        if ("FOLLOW_UP".equals(state.getFirst().get("consultation_fee_type"))) {
+            var eligibility = followUpEligibility.evaluate(appointment.getPatientId(), appointment.getDoctorId(), at);
+            if (!eligibility.eligible() || !java.util.Objects.equals(eligibility.originalConsultationId(),
+                    state.getFirst().get("follow_up_original_consultation_id")))
+                throw new com.hms.common.exception.BusinessValidationException("FOLLOW_UP_ELIGIBILITY_CHANGED",
+                        "Follow-up eligibility changed; cancel and rebook using the applicable new consultation fee");
         }
     }
 
-    private void validateBooking(AppointmentRequest request, UUID org, UUID branch, Instant start, Instant end, UUID exclude) {
-        if (start == null || !end.isAfter(start)) throw new com.hms.common.exception.BusinessValidationException("APPOINTMENT_TIME_INVALID", "End must be after start");
-        // Transaction-scoped PostgreSQL lock serializes first booking and rescheduling for this doctor.
+    private void validateBooking(AppointmentRequest request, UUID org, UUID branch, Instant start, Instant end,
+            UUID exclude) {
+        if (start == null || !end.isAfter(start))
+            throw new com.hms.common.exception.BusinessValidationException("APPOINTMENT_TIME_INVALID",
+                    "End must be after start");
+        // Transaction-scoped PostgreSQL lock serializes first booking and rescheduling
+        // for this doctor.
         jdbc.execute("select pg_advisory_xact_lock(hashtextextended('appointment:" + request.doctorId() + "', 0))");
-        Integer valid = jdbc.queryForObject("select count(*) from doctor_profiles d join users u on u.id=d.user_id where d.id=? and u.organization_id=? and d.status='ACTIVE'", Integer.class, request.doctorId(), org);
-        Integer patient = jdbc.queryForObject("select count(*) from patients where id=? and organization_id=? and status='ACTIVE'", Integer.class, request.patientId(), org);
-        Integer department = jdbc.queryForObject("select count(*) from departments where id=? and organization_id=? and status='ACTIVE'", Integer.class, request.departmentId(), org);
-        Integer type = jdbc.queryForObject("select count(*) from appointment_types where id=? and organization_id=? and (branch_id is null or branch_id=?) and status='ACTIVE'", Integer.class, request.appointmentTypeId(), org, branch);
+        Integer valid = jdbc.queryForObject(
+                "select count(*) from doctor_profiles d join users u on u.id=d.user_id where d.id=? and u.organization_id=? and d.status='ACTIVE'",
+                Integer.class, request.doctorId(), org);
+        Integer patient = jdbc.queryForObject(
+                "select count(*) from patients where id=? and organization_id=? and status='ACTIVE'", Integer.class,
+                request.patientId(), org);
+        Integer department = jdbc.queryForObject(
+                "select count(*) from departments where id=? and organization_id=? and status='ACTIVE'", Integer.class,
+                request.departmentId(), org);
+        Integer type = jdbc.queryForObject(
+                "select count(*) from appointment_types where id=? and organization_id=? and (branch_id is null or branch_id=?) and status='ACTIVE'",
+                Integer.class, request.appointmentTypeId(), org, branch);
         if (!Integer.valueOf(1).equals(valid) || !Integer.valueOf(1).equals(patient)
                 || !Integer.valueOf(1).equals(department) || !Integer.valueOf(1).equals(type)) {
             throw new ResourceNotFoundException("APPOINTMENT_REFERENCE_NOT_FOUND", "Appointment reference not found");
         }
         var localStart = start.atZone(branchZone(branch));
         var localEnd = end.atZone(branchZone(branch));
-        if (!localStart.toLocalDate().equals(localEnd.toLocalDate())) throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Slot must fall within one business day");
-        Integer schedules = jdbc.queryForObject("select count(*) from doctor_schedules where doctor_id=? and branch_id=? and department_id=? and status='ACTIVE' and day_of_week=? and start_time<=? and end_time>=? and (effective_from is null or effective_from<=?) and (effective_to is null or effective_to>=?)", Integer.class,
-                request.doctorId(), branch, request.departmentId(), localStart.getDayOfWeek().getValue(), java.sql.Time.valueOf(localStart.toLocalTime()), java.sql.Time.valueOf(localEnd.toLocalTime()), java.sql.Date.valueOf(localStart.toLocalDate()), java.sql.Date.valueOf(localStart.toLocalDate()));
-        Integer holidays = jdbc.queryForObject("select count(*) from holidays where organization_id=? and (branch_id is null or branch_id=?) and holiday_date=? and status='ACTIVE'", Integer.class, org, branch, java.sql.Date.valueOf(localStart.toLocalDate()));
-        Integer unavailable = jdbc.queryForObject("select (select count(*) from doctor_leaves where doctor_id=? and (branch_id is null or branch_id=?) and status in ('ACTIVE','APPROVED') and start_at<? and end_at>?) + (select count(*) from doctor_blocked_slots where doctor_id=? and (branch_id is null or branch_id=?) and status='ACTIVE' and start_at<? and end_at>?)", Integer.class,
-                request.doctorId(), branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start), request.doctorId(), branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start));
-        if (schedules == null || schedules == 0 || holidays == null || holidays > 0 || unavailable == null || unavailable > 0) throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Doctor slot is not available");
+        if (!localStart.toLocalDate().equals(localEnd.toLocalDate()))
+            throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Slot must fall within one business day");
+        Integer schedules = jdbc.queryForObject(
+                "select count(*) from doctor_schedules where doctor_id=? and branch_id=? and department_id=? and status='ACTIVE' and day_of_week=? and start_time<=? and end_time>=? and (effective_from is null or effective_from<=?) and (effective_to is null or effective_to>=?)",
+                Integer.class,
+                request.doctorId(), branch, request.departmentId(), localStart.getDayOfWeek().getValue(),
+                java.sql.Time.valueOf(localStart.toLocalTime()), java.sql.Time.valueOf(localEnd.toLocalTime()),
+                java.sql.Date.valueOf(localStart.toLocalDate()), java.sql.Date.valueOf(localStart.toLocalDate()));
+        Integer holidays = jdbc.queryForObject(
+                "select count(*) from holidays where organization_id=? and (branch_id is null or branch_id=?) and holiday_date=? and status='ACTIVE'",
+                Integer.class, org, branch, java.sql.Date.valueOf(localStart.toLocalDate()));
+        Integer unavailable = jdbc.queryForObject(
+                "select (select count(*) from doctor_leaves where doctor_id=? and (branch_id is null or branch_id=?) and status in ('ACTIVE','APPROVED') and start_at<? and end_at>?) + (select count(*) from doctor_blocked_slots where doctor_id=? and (branch_id is null or branch_id=?) and status='ACTIVE' and start_at<? and end_at>?)",
+                Integer.class,
+                request.doctorId(), branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start),
+                request.doctorId(), branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start));
+        if (schedules == null || schedules == 0 || holidays == null || holidays > 0 || unavailable == null
+                || unavailable > 0)
+            throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Doctor slot is not available");
         boolean overlap = repository.findOverlappingAppointments(request.doctorId(), start, end).stream()
                 .anyMatch(a -> !a.getId().equals(exclude) && !TERMINAL_STATUSES.contains(a.getStatus()));
-        if (overlap) throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Appointment slot conflicts with existing booking");
+        if (overlap)
+            throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE",
+                    "Appointment slot conflicts with existing booking");
     }
 }

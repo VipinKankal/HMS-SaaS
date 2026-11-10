@@ -30,7 +30,7 @@ public class ProductionSecurityConfigurationValidator {
         }
         if (corsOrigins.isBlank()) throw new IllegalStateException("Production CORS whitelist is required.");
         Arrays.stream(corsOrigins.split(","))
-                .map(String::trim)
+            .map(value -> value.trim())
                 .filter(value -> !value.isEmpty())
                 .forEach(ProductionSecurityConfigurationValidator::validateOrigin);
     }

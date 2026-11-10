@@ -19,6 +19,5 @@ public record OwnerOrganizationResponse(
         long branchCount,
         long activeBranchCount,
         String subscriptionModel,
-        String companyName,
         Instant createdAt
 ) { }

@@ -30,8 +30,16 @@ import com.hms.modules.organization.controller.OrganizationController;
 import com.hms.modules.organization.dto.request.OrganizationRequest;
 import com.hms.modules.organization.dto.request.OrganizationStatusRequest;
 import com.hms.modules.organization.dto.response.OrganizationResponse;
-import com.hms.modules.organization.service.HospitalPermanentDeletionService;
 import com.hms.modules.organization.service.OrganizationService;
+import com.hms.modules.organization.service.HospitalPermanentDeletionService;
+import org.junit.jupiter.api.DisplayName;
+
+/**
+ * Unit tests for {@link OrganizationController} using MockMvc.
+ * <p>
+ * No database access — all dependencies are mocked. Company-scope assertions
+ * have been replaced with organization-scope equivalents.
+ */
 @ExtendWith(MockitoExtension.class)
 class OrganizationControllerWebTest {
 
@@ -51,9 +59,10 @@ class OrganizationControllerWebTest {
     }
 
     @Test
+    @DisplayName("listReturnsStandardEnvelopeAndEchoesRequestId")
     void listReturnsStandardEnvelopeAndEchoesRequestId() throws Exception {
         String requestId = UUID.randomUUID().toString();
-        when(service.list(any(), any(), anyInt(), anyInt()))
+        when(service.list(any(), anyInt(), anyInt()))
                 .thenReturn(PageResponse.of(List.of(), 0, 20, 0, 0));
 
         mockMvc.perform(get("/api/v1/organizations")
@@ -65,34 +74,33 @@ class OrganizationControllerWebTest {
     }
 
     @Test
+    @DisplayName("createReturnsCreatedEnvelope")
     void createReturnsCreatedEnvelope() throws Exception {
         UUID id = UUID.randomUUID();
-        UUID companyId = UUID.randomUUID();
         when(service.create(any(OrganizationRequest.class)))
-                .thenReturn(new OrganizationResponse(id, companyId, "Acme Hospital", null, "HOSP", null,
-                        "h@a.test", null, null, null, null, null, null, null, "UTC", "INR", "ACTIVE", null, null));
+                .thenReturn(new OrganizationResponse(id, "Acme Hospital", null, "HOSP", null,
+                        "h@a.test", null, null, null, null, null, null, null, "UTC", "INR", "INACTIVE", null, null, null));
 
         mockMvc.perform(post("/api/v1/organizations")
                         .contentType("application/json")
-                        .content("{\"companyId\":\"" + companyId + "\",\"name\":\"Acme Hospital\","
+                        .content("{\"name\":\"Acme Hospital\","
                                 + "\"code\":\"HOSP\",\"email\":\"h@a.test\",\"timezone\":\"UTC\","
                                 + "\"currencyCode\":\"INR\",\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.id").value(id.toString()))
-                .andExpect(jsonPath("$.data.companyId").value(companyId.toString()));
+                .andExpect(jsonPath("$.data.id").value(id.toString()));
     }
 
     @Test
+    @DisplayName("createDuplicateCodeReturnsConflict")
     void createDuplicateCodeReturnsConflict() throws Exception {
-        UUID companyId = UUID.randomUUID();
         when(service.create(any(OrganizationRequest.class)))
                 .thenThrow(new ConflictException("ORGANIZATION_CODE_ALREADY_EXISTS",
-                        "Organization code already exists for this company"));
+                        "Organization code already exists"));
 
         mockMvc.perform(post("/api/v1/organizations")
                         .contentType("application/json")
-                        .content("{\"companyId\":\"" + companyId + "\",\"name\":\"Acme Hospital\","
+                        .content("{\"name\":\"Acme Hospital\","
                                 + "\"code\":\"HOSP\",\"email\":\"h@a.test\",\"timezone\":\"UTC\","
                                 + "\"currencyCode\":\"INR\",\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isConflict())
@@ -100,12 +108,28 @@ class OrganizationControllerWebTest {
     }
 
     @Test
+    @DisplayName("createDuplicateCodeReturnsConflictNoCompanyRef")
+    void createDuplicateCodeReturnsConflictNoCompanyRef() throws Exception {
+        when(service.create(any(OrganizationRequest.class)))
+                .thenThrow(new ConflictException("ORGANIZATION_CODE_ALREADY_EXISTS",
+                        "Organization code already exists"));
+
+        mockMvc.perform(post("/api/v1/organizations")
+                        .contentType("application/json")
+                        .content("{\"name\":\"Acme Hospital\","
+                                + "\"code\":\"HOSP\",\"email\":\"h@a.test\",\"timezone\":\"UTC\","
+                                + "\"currencyCode\":\"INR\",\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("ORGANIZATION_CODE_ALREADY_EXISTS"));
+    }
+
+    @Test
+    @DisplayName("changeStatusReturnsUpdatedEnvelope")
     void changeStatusReturnsUpdatedEnvelope() throws Exception {
         UUID id = UUID.randomUUID();
-        UUID companyId = UUID.randomUUID();
         when(service.changeStatus(eq(id), any(OrganizationStatusRequest.class)))
-                .thenReturn(new OrganizationResponse(id, companyId, "Acme Hospital", null, "HOSP", null,
-                        "h@a.test", null, null, null, null, null, null, null, "UTC", "INR", "INACTIVE", null, null));
+                .thenReturn(new OrganizationResponse(id, "Acme Hospital", null, "HOSP", null,
+                        "h@a.test", null, null, null, null, null, null, null, "UTC", "INR", "INACTIVE", null, null, null));
 
         mockMvc.perform(patch("/api/v1/organizations/{id}/status", id)
                         .contentType("application/json")
@@ -117,6 +141,7 @@ class OrganizationControllerWebTest {
     }
 
     @Test
+    @DisplayName("changeStatusWithBlankStatusReturnsValidationError")
     void changeStatusWithBlankStatusReturnsValidationError() throws Exception {
         mockMvc.perform(patch("/api/v1/organizations/{id}/status", UUID.randomUUID())
                         .contentType("application/json")

@@ -7,7 +7,6 @@ import java.util.List;
 
 public record PlanResponse(
         UUID id,
-        UUID companyId,
         String name,
         String code,
         String description,
@@ -35,11 +34,11 @@ public record PlanResponse(
         BigDecimal finalPayable,
         BigDecimal monthlyEquivalent
 ) {
-    public PlanResponse(UUID id, UUID companyId, String name, String code, String description,
+    public PlanResponse(UUID id, String name, String code, String description,
                         String billingCycle, BigDecimal price, String currencyCode, Integer trialDays,
                         Integer monthlyVisitLimit, Integer userLimit, String status, Instant createdAt,
                         Instant updatedAt) {
-        this(id, companyId, name, code, description, billingCycle, 1, price, null, currencyCode, trialDays,
+        this(id, name, code, description, billingCycle, 1, price, null, currencyCode, trialDays,
                 monthlyVisitLimit, userLimit, status, List.of(), createdAt, updatedAt, "STANDARD", null, null, null, 0, null, 1, BigDecimal.ZERO, BigDecimal.ZERO, price, price);
     }
 }

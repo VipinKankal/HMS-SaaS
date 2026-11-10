@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
@@ -18,7 +19,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -26,7 +27,6 @@ import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.modules.subscription.dto.request.SubscriptionRequest;
 import com.hms.modules.subscription.dto.response.SubscriptionResponse;
@@ -219,19 +219,14 @@ class SubscriptionServiceTest {
     }
 
     @Test
-    void listByCompanyIdResolvesOrganizationsAndFilters() {
-        UUID companyId = UUID.randomUUID();
+    void listResolvesOrganizationsAndFilters() {
         UUID orgId = UUID.randomUUID();
-        Organization organization = mock(Organization.class);
-        when(organization.getId()).thenReturn(orgId);
-        when(organizationRepository.findByCompanyIdOrderByNameAsc(companyId)).thenReturn(List.of(organization));
-        when(repository.findByOrganizationIdIn(anyCollection(), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of()));
+        when(access.currentOrganizationOrNull()).thenReturn(orgId);
+        when(repository.findByOrganizationId(eq(orgId), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
-        service.list(companyId, null, null, 0, 20);
-
-        verify(organizationRepository).findByCompanyIdOrderByNameAsc(companyId);
-        verify(repository).findByOrganizationIdIn(anyCollection(), any(Pageable.class));
+        service.list(null, 0, 20);
+        verify(repository).findByOrganizationId(eq(orgId), any(Pageable.class));
     }
 
     @Test

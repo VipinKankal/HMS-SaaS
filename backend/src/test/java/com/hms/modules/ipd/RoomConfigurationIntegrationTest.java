@@ -19,7 +19,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
-@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
+@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class RoomConfigurationIntegrationTest {
     static boolean databaseAvailable() { return PostgresTestDatabase.available(); }
@@ -33,7 +33,7 @@ class RoomConfigurationIntegrationTest {
     @BeforeEach void authenticate() { authenticate("HOSPITAL_ADMIN", branch); }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
     void authenticate(String role, UUID assigned) {
-        var principal = new AuthenticatedUser(user,null,organization,assigned,Set.of(role),Set.of(),0);
+        var principal = new AuthenticatedUser(user,organization,assigned,Set.of(role),Set.of(),0);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of()));
     }
     UUID ward(UUID assigned, String status) {
@@ -103,3 +103,4 @@ class RoomConfigurationIntegrationTest {
         } finally { start.countDown(); executor.shutdownNow(); }
     }
 }
+

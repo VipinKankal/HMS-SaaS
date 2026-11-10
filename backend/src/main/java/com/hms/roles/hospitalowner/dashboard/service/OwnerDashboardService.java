@@ -170,16 +170,13 @@ public class OwnerDashboardService {
                 alerts);
     }
 
-    /** Active plans available to this owner's company for a new branch request. */
+    /** Active plans available to this owner's organization for a new branch request. */
     @Transactional(readOnly = true)
     public List<PlanResponse> getAvailableBranchPlans() {
         requireOwner();
-        Organization organization = organizationRepository.findById(authorization.requireOrganizationId())
+        organizationRepository.findById(authorization.requireOrganizationId())
                 .orElseThrow(() -> new AuthorizationException("ORGANIZATION_NOT_FOUND", "Organization not found"));
-        if (organization.getCompany() == null) {
-            return List.of();
-        }
-        return planRepository.findByCompanyIdAndStatusAndBranchIdIsNull(organization.getCompany().getId(), "ACTIVE",
+        return planRepository.findByStatus("ACTIVE",
                         org.springframework.data.domain.Pageable.unpaged())
                 .getContent().stream().map(PlanMapper::toResponse).toList();
     }
@@ -229,8 +226,6 @@ public class OwnerDashboardService {
         else if (hasBranchLevel) model = "BRANCH";
         else model = "NONE";
 
-        String companyName = org.getCompany() != null ? org.getCompany().getName() : null;
-
         return new OwnerOrganizationResponse(
                 organizationId,
                 org.getName(),
@@ -244,7 +239,6 @@ public class OwnerDashboardService {
                 branches.size(),
                 branches.stream().filter(b -> "ACTIVE".equals(b.getStatus())).count(),
                 model,
-                companyName,
                 org.getCreatedAt());
     }
 
@@ -562,7 +556,7 @@ public class OwnerDashboardService {
     }
 
     private BigDecimal calculateRevenue(UUID organizationId, Instant start, Instant end) {
-        List<SaasInvoice> invoices = invoiceRepository.search(null, organizationId, "PAID",
+        List<SaasInvoice> invoices = invoiceRepository.search(organizationId, "PAID",
                 org.springframework.data.domain.PageRequest.of(0, 1000)).getContent();
         BigDecimal total = BigDecimal.ZERO;
         for (SaasInvoice inv : invoices) {
@@ -576,7 +570,7 @@ public class OwnerDashboardService {
     }
 
     private BigDecimal calculateBranchRevenue(UUID branchId, Instant start, Instant end) {
-        List<SaasInvoice> invoices = invoiceRepository.search(null, null, "PAID",
+        List<SaasInvoice> invoices = invoiceRepository.search(null, "PAID",
                 org.springframework.data.domain.PageRequest.of(0, 1000)).getContent();
         BigDecimal total = BigDecimal.ZERO;
         for (SaasInvoice inv : invoices) {
@@ -629,7 +623,10 @@ public class OwnerDashboardService {
                     .filter(userBranch -> organizationId.equals(userBranch.getOrganizationId()))
                     .forEach(userBranch -> loggedInBranches.add(userBranch.getBranchId()));
         }
-        var validBranchIds = branches.stream().map(Branch::getId).collect(java.util.stream.Collectors.toSet());
+                Set<UUID> validBranchIds = new HashSet<>();
+                for (Branch branch : branches) {
+                        validBranchIds.add(branch.getId());
+                }
         loggedInBranches.retainAll(validBranchIds);
         return loggedInBranches;
     }

@@ -8,11 +8,9 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Pattern;
 
 import java.math.BigDecimal;
-import java.util.UUID;
 import java.util.List;
 
 public record PlanRequest(
-        @NotNull UUID companyId,
         @NotBlank @Size(max = 100) String name,
         @Size(max = 50) String code,
         @Size(max = 4000) String description,
@@ -34,10 +32,10 @@ public record PlanRequest(
         @Min(0) Integer yearlyVisitLimit,
         @NotNull @Min(1) Integer storageLimitGb
 ) {
-    public PlanRequest(UUID companyId, String name, String code, String description, String billingCycle,
+    public PlanRequest(String name, String code, String description, String billingCycle,
                        BigDecimal price, String currencyCode, Integer trialDays, Integer monthlyVisitLimit,
                        Integer userLimit, String status) {
-        this(companyId, name, code, description, billingCycle, null, price, null, currencyCode, trialDays,
+        this(name, code, description, billingCycle, null, price, null, currencyCode, trialDays,
                 monthlyVisitLimit, userLimit, status, List.of(), "STANDARD", null, null, null, 0, null, 1);
     }
 }

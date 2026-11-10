@@ -4,7 +4,6 @@ package com.hms.modules.user.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -109,8 +108,8 @@ public class UserAdminService {
             access.requireOrganization(organizationId);
         }
         Pageable pageable = PageRequests.of(page, size,
-                Sort.by(Sort.Direction.ASC, PropertyPaths.path(User::getFirstName))
-                        .and(Sort.by(Sort.Direction.ASC, PropertyPaths.path(User::getLastName))));
+            Sort.by(Sort.Direction.ASC, "firstName")
+                .and(Sort.by(Sort.Direction.ASC, "lastName")));
         boolean hasStatus = status != null && !status.isBlank();
         String normalizedRoleCode = roleCode == null || roleCode.isBlank() ? null : roleCode.trim();
 
@@ -433,8 +432,7 @@ public class UserAdminService {
     private boolean isHospitalAdministrator() {
         return authorizationService.hasRole("HOSPITAL_ADMIN")
                 && !authorizationService.hasRole("HOSPITAL_OWNER")
-                && !authorizationService.hasRole("SUPER_ADMIN")
-                && !authorizationService.hasRole("COMPANY_ADMIN");
+                && !authorizationService.hasRole("SUPER_ADMIN");
     }
 
     private Set<UUID> callerBranchIds() {

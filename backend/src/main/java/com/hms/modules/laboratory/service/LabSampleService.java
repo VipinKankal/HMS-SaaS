@@ -1,7 +1,6 @@
 package com.hms.modules.laboratory.service;
 
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +23,7 @@ import com.hms.modules.laboratory.entity.LabOrder;
 import com.hms.modules.laboratory.entity.LabSample;
 import com.hms.modules.laboratory.mapper.LabSampleMapper;
 import com.hms.modules.laboratory.repository.LabSampleRepository;
+
 @Service
 public class LabSampleService {
 
@@ -42,9 +42,9 @@ public class LabSampleService {
     private final AuditService auditService;
 
     public LabSampleService(LabSampleRepository repository,
-                            LabOrderService orderService,
-                            AuthorizationService authorizationService,
-                            AuditService auditService) {
+            LabOrderService orderService,
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.orderService = orderService;
         this.authorizationService = authorizationService;
@@ -63,7 +63,7 @@ public class LabSampleService {
     @Transactional(readOnly = true)
     public PageResponse<LabSampleResponse> list(UUID labOrderId, String status, int page, int size) {
         UUID organizationId = authorizationService.requireOrganizationId();
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(LabSample::getCreatedAt)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         return PageResponse.from(
                 repository.search(organizationId, labOrderId, blankToNull(status), pageable),
                 LabSampleMapper::toResponse);
@@ -106,7 +106,8 @@ public class LabSampleService {
         entity.setBarcode(barcode);
         entity.setStatus(COLLECTED_STATUS);
         entity.setCollectedAt(request.collectedAt() != null ? request.collectedAt() : now);
-        entity.setCollectedBy(request.collectedBy() != null ? request.collectedBy() : authorizationService.currentUserId());
+        entity.setCollectedBy(
+                request.collectedBy() != null ? request.collectedBy() : authorizationService.currentUserId());
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         LabSample saved = repository.save(entity);
@@ -158,8 +159,8 @@ public class LabSampleService {
     }
 
     private LabSample require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(SAMPLE_NOT_FOUND_CODE, "Lab sample not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(SAMPLE_NOT_FOUND_CODE, "Lab sample not found"));
     }
 
     private static String blankToNull(String value) {

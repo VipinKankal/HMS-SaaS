@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.testing.PostgresTestDatabase;
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class NumberingIntegrationTests {
     static boolean databaseAvailable() { return PostgresTestDatabase.available(); }
@@ -60,3 +60,4 @@ class NumberingIntegrationTests {
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 }
+

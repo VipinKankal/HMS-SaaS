@@ -17,9 +17,6 @@ public class SaasInvoice {
     @Id
     private UUID id;
 
-    @Column(name = "company_id", nullable = true, columnDefinition = "UUID")
-    private UUID companyId;
-
     @Column(name = "organization_id", nullable = true, columnDefinition = "UUID")
     private UUID organizationId;
 
@@ -82,9 +79,6 @@ public class SaasInvoice {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
-
-    public UUID getCompanyId() { return companyId; }
-    public void setCompanyId(UUID companyId) { this.companyId = companyId; }
 
     public UUID getOrganizationId() { return organizationId; }
     public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }

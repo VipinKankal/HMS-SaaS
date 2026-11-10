@@ -2,7 +2,6 @@ package com.hms.modules.patientbilling.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +20,7 @@ import com.hms.modules.patientbilling.dto.response.PaymentMethodResponse;
 import com.hms.modules.patientbilling.entity.PaymentMethod;
 import com.hms.modules.patientbilling.mapper.PaymentMethodMapper;
 import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
+
 @Service
 public class PaymentMethodService {
 
@@ -36,8 +36,8 @@ public class PaymentMethodService {
     private final AuditService auditService;
 
     public PaymentMethodService(PaymentMethodRepository repository,
-                                AuthorizationService authorizationService,
-                                AuditService auditService) {
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
@@ -45,7 +45,7 @@ public class PaymentMethodService {
 
     @Transactional(readOnly = true)
     public PageResponse<PaymentMethodResponse> list(String status, int page, int size) {
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(PaymentMethod::getName)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<PaymentMethod> results = status == null || status.isBlank()
                 ? repository.findAll(pageRequest)
                 : repository.findByStatus(status, pageRequest);
@@ -80,7 +80,8 @@ public class PaymentMethodService {
     public PaymentMethodResponse update(UUID id, PaymentMethodRequest request) {
         PaymentMethod entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
-        if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(entity.getOrganizationId(), request.code(), id)) {
+        if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(entity.getOrganizationId(), request.code(),
+                id)) {
             throw new ConflictException(DUPLICATE_CODE, "A payment method with this code already exists");
         }
         PaymentMethodMapper.apply(entity, request);
@@ -111,7 +112,7 @@ public class PaymentMethodService {
     }
 
     private PaymentMethod require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Payment method not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Payment method not found"));
     }
 }

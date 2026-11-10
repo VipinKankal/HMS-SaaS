@@ -19,7 +19,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.roles.superadmin.plans.dto.PlanFeatureResponse;
 import com.hms.roles.superadmin.plans.dto.PlanFeatureEntry;
 import com.hms.roles.superadmin.plans.service.PlanFeatureService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "superadmin")
 @RestController
 @RequestMapping("/api/v1/plans/{planId}/features")
 public class PlanFeatureController {
@@ -29,8 +28,6 @@ public class PlanFeatureController {
     public PlanFeatureController(PlanFeatureService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Plan Feature", description = "list Plan Feature. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<List<PlanFeatureResponse>>> list(
             @PathVariable UUID planId,
@@ -38,8 +35,6 @@ public class PlanFeatureController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(planId), "Plan features retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "replace Plan Feature", description = "replace Plan Feature. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping
     public ResponseEntity<ApiResponse<List<PlanFeatureResponse>>> replace(
             @PathVariable UUID planId,

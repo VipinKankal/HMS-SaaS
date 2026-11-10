@@ -92,6 +92,6 @@ public class PlanFeatureService {
         access.requireAdministrator();
         Plan plan = planRepository.findById(planId).orElseThrow(() ->
                 new ResourceNotFoundException(PLAN_NOT_FOUND_CODE, "Plan not found"));
-        access.requireCompany(plan.getCompany() == null ? null : plan.getCompany().getId()); return plan;
+        return plan;
     }
 }

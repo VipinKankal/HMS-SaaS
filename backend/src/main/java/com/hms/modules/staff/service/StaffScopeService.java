@@ -49,8 +49,7 @@ public class StaffScopeService {
     public boolean isHospitalAdministrator() {
         return authorizationService.hasRole("HOSPITAL_ADMIN")
                 && !authorizationService.hasRole("HOSPITAL_OWNER")
-                && !authorizationService.hasRole("SUPER_ADMIN")
-                && !authorizationService.hasRole("COMPANY_ADMIN");
+                && !authorizationService.hasRole("SUPER_ADMIN");
     }
 
     public UUID organizationId() {

@@ -13,7 +13,6 @@ import com.hms.modules.patientbilling.dto.request.PatientPaymentWebhookRequest;
 import com.hms.modules.patientbilling.dto.response.PatientPaymentResponse;
 import com.hms.modules.patientbilling.security.PaymentWebhookSignatureVerifier;
 import com.hms.modules.patientbilling.service.PatientPaymentService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Billing")
 @RestController
 @RequestMapping("/api/v1/webhooks/payments")
 public class PatientPaymentWebhookController {
@@ -30,11 +29,8 @@ public class PatientPaymentWebhookController {
         this.mapper = mapper;
         this.validator = validator;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "process Payment Patient Payment Webhook", description = "process Payment Patient Payment Webhook. Signed callback: HMAC-SHA256 over timestamp + dot + exact JSON bytes; timestamp must be within 300 seconds.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/patient")
     public ResponseEntity<ApiResponse<PatientPaymentResponse>> processPayment(
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json", schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = PatientPaymentWebhookRequest.class)))
             @RequestBody byte[] body,
             @org.springframework.web.bind.annotation.RequestHeader(name = "X-Webhook-Timestamp", required = false) String timestamp,
             @org.springframework.web.bind.annotation.RequestHeader(name = "X-Webhook-Signature", required = false) String signature,

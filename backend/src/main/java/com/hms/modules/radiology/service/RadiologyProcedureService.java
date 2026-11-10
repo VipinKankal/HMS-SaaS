@@ -2,7 +2,6 @@ package com.hms.modules.radiology.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -22,7 +21,6 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
-import com.hms.modules.notification.event.NotificationEvent;
 import com.hms.modules.notification.service.NotificationService;
 import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
 import com.hms.modules.radiology.dto.request.RadiologyProcedureBulkUpdateRequest;
@@ -79,7 +77,7 @@ public class RadiologyProcedureService {
 
     @Transactional(readOnly = true)
     public PageResponse<RadiologyProcedureResponse> list(String status, int page, int size) {
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(RadiologyProcedure::getName)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<RadiologyProcedure> results = status == null || status.isBlank()
                 ? repository.findAll(pageRequest)
                 : repository.findByStatus(status, pageRequest);

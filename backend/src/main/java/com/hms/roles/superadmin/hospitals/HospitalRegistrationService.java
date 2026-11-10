@@ -3,14 +3,11 @@ package com.hms.roles.superadmin.hospitals;
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.code.DisplayCodeService;
 import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.idempotency.IdempotencyService;
 import com.hms.modules.notification.event.NotificationEvent;
 import com.hms.modules.notification.event.NotificationEventPublisher;
 import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.repository.OrganizationRepository;
-import com.hms.roles.superadmin.company.entity.Company;
-import com.hms.roles.superadmin.company.repository.CompanyRepository;
 import com.hms.roles.superadmin.hospitals.dto.HospitalRegistrationRequest;
 import com.hms.roles.superadmin.hospitals.dto.HospitalRegistrationResponse;
 import com.hms.security.AuthorizationService;
@@ -21,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Map;
-import java.util.UUID;
 
 @Service
 public class HospitalRegistrationService {
@@ -33,36 +29,30 @@ public class HospitalRegistrationService {
     private final AuthorizationService authorization;
     private final IdempotencyService idempotency;
     private final OrganizationRepository organizations;
-    private final CompanyRepository companies;
     private final DisplayCodeService displayCodes;
     private final AuditService audit;
     private final NotificationEventPublisher notificationPublisher;
 
     public HospitalRegistrationService(AuthorizationService authorization, IdempotencyService idempotency,
-            OrganizationRepository organizations, CompanyRepository companies, DisplayCodeService displayCodes,
+            OrganizationRepository organizations, DisplayCodeService displayCodes,
             AuditService audit, NotificationEventPublisher notificationPublisher) {
         this.authorization = authorization; this.idempotency = idempotency; this.organizations = organizations;
-        this.companies = companies; this.displayCodes = displayCodes; this.audit = audit;
+        this.displayCodes = displayCodes; this.audit = audit;
         this.notificationPublisher = notificationPublisher;
     }
 
     public HospitalRegistrationResponse register(String key, HospitalRegistrationRequest request) {
         authorization.requireRole("SUPER_ADMIN");
-        var companyId = authorization.currentUser().companyId();
-        if (companyId == null) throw new ConflictException("COMPANY_CONTEXT_REQUIRED", "Company context is required");
-        return idempotency.executePlatform(key, "HOSPITAL_REGISTRATION", companyId, request,
-                HospitalRegistrationResponse.class, () -> registerTransactional(companyId, request));
+        return idempotency.executePlatform(key, "HOSPITAL_REGISTRATION", request,
+                HospitalRegistrationResponse.class, () -> registerTransactional(request));
     }
 
     @Transactional
-    protected HospitalRegistrationResponse registerTransactional(java.util.UUID companyId, HospitalRegistrationRequest request) {
+    protected HospitalRegistrationResponse registerTransactional(HospitalRegistrationRequest request) {
         String email = request.officialEmail().trim().toLowerCase(java.util.Locale.ROOT);
-        if (organizations.existsByCompanyIdAndEmailIgnoreCase(companyId, email))
+        if (organizations.existsByEmailIgnoreCase(email))
             throw new ConflictException("HOSPITAL_EMAIL_ALREADY_EXISTS", "A hospital with this official email already exists");
-        Company company = companies.findById(companyId).orElseThrow(() ->
-                new ResourceNotFoundException("COMPANY_NOT_FOUND", "Company not found"));
         Organization organization = new Organization();
-        organization.setCompany(company);
         organization.setName(request.hospitalName().trim());
         organization.setLegalName(request.hospitalName().trim());
         organization.setCode(displayCodes.next("hospital_code_seq", "HSP-"));
@@ -82,9 +72,6 @@ public class HospitalRegistrationService {
         Organization saved = organizations.save(organization);
         if (audit != null) audit.record(AuditService.AuditEntry.of("ORGANIZATION", "HOSPITAL_REGISTERED", "Organization", saved.getId()));
 
-        // Hospital Registration Success confirmation email (registration success, not account activation).
-        // Delivery runs after commit through the durable notification queue; an external email provider
-        // failure never rolls back the committed hospital registration.
         String ownerEmail = organization.getOwnerEmail();
         if (ownerEmail != null && !ownerEmail.isBlank()) {
             try {

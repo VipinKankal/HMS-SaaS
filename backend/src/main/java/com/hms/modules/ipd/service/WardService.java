@@ -44,7 +44,8 @@ public class WardService {
 
     @Transactional(readOnly = true)
     public PageResponse<WardResponse> list(UUID branchId, String status, int page, int size) {
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(Ward::getName)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC,
+                PropertyPaths.path((Ward ward) -> ward.getName())));
         if (authorizationService.hasRole("HOSPITAL_ADMIN")) {
             UUID assigned = authorizationService.requireBranchId();
             if (branchId != null && !assigned.equals(branchId))

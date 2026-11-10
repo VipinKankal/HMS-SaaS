@@ -41,7 +41,7 @@ class OwnerDashboardControllerWebTest {
         UUID organizationId = UUID.randomUUID();
         when(service.updateOrganization(any(OwnerOrganizationUpdateRequest.class))).thenReturn(new OwnerOrganizationResponse(
                 organizationId, "Aarogya", "AAROGYA", "owner@example.com", "ACTIVE", "INR", "Asia/Kolkata",
-                "Owner", "owner@example.com", 1, 1, "ORGANIZATION", "Aarogya Group", null));
+                "Owner", "owner@example.com", 1L, 1L, "ORGANIZATION", null));
 
         mockMvc.perform(put("/api/v1/owner/organization")
                         .contentType(MediaType.APPLICATION_JSON)

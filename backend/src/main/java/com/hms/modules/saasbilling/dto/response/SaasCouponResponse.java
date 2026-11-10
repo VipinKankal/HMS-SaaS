@@ -6,7 +6,6 @@ import java.util.UUID;
 
 public record SaasCouponResponse(
         UUID id,
-        UUID companyId,
         String code,
         String name,
         String discountType,

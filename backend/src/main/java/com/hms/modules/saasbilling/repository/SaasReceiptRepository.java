@@ -23,7 +23,7 @@ public interface SaasReceiptRepository extends JpaRepository<SaasReceipt, UUID> 
             select r from SaasReceipt r
             join SaasPayment p on p.id = r.saasPaymentId
             join SaasInvoice i on i.id = p.saasInvoiceId
-            where (:companyId is null or i.companyId = :companyId)
+            where (:organizationId is null or i.organizationId = :organizationId)
             """)
-    Page<SaasReceipt> search(@Param("companyId") UUID companyId, Pageable pageable);
+    Page<SaasReceipt> search(@Param("organizationId") UUID organizationId, Pageable pageable);
 }

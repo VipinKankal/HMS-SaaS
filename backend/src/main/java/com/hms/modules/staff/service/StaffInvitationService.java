@@ -26,7 +26,6 @@ import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
-import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.notification.event.NotificationEvent;
@@ -175,7 +174,7 @@ public class StaffInvitationService {
             throw new AuthorizationException("BRANCH_ACCESS_DENIED", "Branch access denied");
         }
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC,
-                PropertyPaths.path(StaffInvitation::getCreatedAt)));
+            "createdAt"));
         List<StaffInvitation> all = repository.findByBranchIdInOrderByCreatedAtDesc(
                 branchId == null ? scopedBranches : Set.of(branchId));
         List<StaffInvitation> filtered = status == null || status.isBlank()

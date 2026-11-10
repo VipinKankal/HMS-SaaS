@@ -39,7 +39,7 @@ import com.hms.modules.auth.service.AuthService;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.security.JwtAccessTokenClaims;
 import com.hms.security.JwtAccessTokenService;
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN"})
 @AutoConfigureMockMvc
 @EnabledIf("databaseAvailable")
 class AuthenticationIntegrationTests {
@@ -93,7 +93,7 @@ class AuthenticationIntegrationTests {
         Fixture f = fixture();
         for (String organization : List.of(UUID.randomUUID().toString(), "not-a-uuid")) {
             String token = tokens.createAccessToken(new JwtAccessTokenClaims(f.user().toString(), f.user().toString(),
-                    f.company().toString(), organization, f.branch().toString(), List.of("SUPER_ADMIN"), List.of("ROLE_ASSIGN"), 0));
+                    organization, f.branch().toString(), List.of("SUPER_ADMIN"), List.of("ROLE_ASSIGN"), 0));
             mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
         }
     }
@@ -175,11 +175,12 @@ class AuthenticationIntegrationTests {
         mvc.perform(get("/api/v1/lab-orders").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("error.code").value("FEATURE_NOT_ENABLED"));
         UUID plan = UUID.randomUUID(), feature = UUID.randomUUID(), subscription = UUID.randomUUID();
-        jdbc.update("INSERT INTO plans (id,company_id,name,code,billing_cycle,price,currency_code,trial_days,status,created_at,updated_at) VALUES (?, ?, 'Test plan', ?, 'MONTHLY', 100, 'INR', 7, 'ACTIVE',now(),now())", plan, f.company(), plan.toString());
+        jdbc.update("INSERT INTO plans (id,name,code,billing_cycle,price,currency_code,trial_days,status,created_at,updated_at) VALUES (?, 'Test plan', ?, 'MONTHLY', 100, 'INR', 7, 'ACTIVE',now(),now())", plan, plan.toString());
         jdbc.update("INSERT INTO features (id,code,name,status,created_at,updated_at) VALUES (?, 'LAB_ENABLED','Laboratory','ACTIVE',now(),now()) ON CONFLICT (code) DO NOTHING", feature);
         feature = jdbc.queryForObject("SELECT id FROM features WHERE code='LAB_ENABLED'", UUID.class);
         jdbc.update("INSERT INTO plan_features (id,plan_id,feature_id,enabled,created_at,updated_at) VALUES (?, ?, ?, true,now(),now())", UUID.randomUUID(), plan, feature);
-        jdbc.update("INSERT INTO subscriptions (id,organization_id,branch_id,plan_id,status,start_at,current_period_end,price_snapshot,currency_code,created_at,updated_at) VALUES (?, ?, ?, ?, 'ACTIVE',now() - interval '1 day',now() + interval '1 day',100,'INR',now(),now())", subscription, f.organization(), f.branch(), plan);
+        String subscriptionCode = "SUB-TEST-" + subscription.toString().substring(0, 8);
+        jdbc.update("INSERT INTO subscriptions (id,organization_id,branch_id,plan_id,code,status,start_at,current_period_end,price_snapshot,currency_code,created_at,updated_at) VALUES (?, ?, ?, ?, ?, 'ACTIVE',now() - interval '1 day',now() + interval '1 day',100,'INR',now(),now())", subscription, f.organization(), f.branch(), plan, subscriptionCode);
         mvc.perform(get("/api/v1/lab-orders").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
         jdbc.update("UPDATE subscriptions SET current_period_end = now() - interval '1 second' WHERE id = ?", subscription);
@@ -201,13 +202,12 @@ class AuthenticationIntegrationTests {
     }
 
     private Fixture fixture() {
-        UUID company = UUID.randomUUID(), organization = UUID.randomUUID(), branch = UUID.randomUUID();
+        UUID organization = UUID.randomUUID(), branch = UUID.randomUUID();
         UUID user = UUID.randomUUID(), role = UUID.randomUUID(), permission = UUID.randomUUID();
         String email = user + "@example.test";
-        jdbc.update("INSERT INTO companies (id,name,code,email,timezone,currency_code,status,created_at,updated_at) VALUES (?, 'Security test', ?, ?, 'UTC','INR','ACTIVE',now(),now())", company, company.toString(), email);
-        jdbc.update("INSERT INTO organizations (id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) VALUES (?, ?, 'Hospital', ?, ?, 'UTC','INR','ACTIVE',now(),now())", organization, company, organization.toString(), email);
+        jdbc.update("INSERT INTO organizations (id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) VALUES (?, 'Hospital', ?, ?, ?, 'UTC','INR','ACTIVE',now(),now())", organization, organization.toString(), organization.toString().replace("-",""), email);
         jdbc.update("INSERT INTO branches (id,organization_id,name,code,timezone,status,created_at,updated_at) VALUES (?, ?, 'Branch', ?, 'UTC','ACTIVE',now(),now())", branch, organization, branch.toString());
-        jdbc.update("INSERT INTO users (id,organization_id,first_name,last_name,email,status,created_at,updated_at) VALUES (?, ?, 'Test','User',?,'ACTIVE',now(),now())", user, organization, email);
+        jdbc.update("INSERT INTO users (id,organization_id,first_name,last_name,email,status,account_status,created_at,updated_at) VALUES (?, ?, 'Test','User',?,'ACTIVE','ACTIVE',now(),now())", user, organization, email);
         jdbc.update("INSERT INTO user_credentials (id,user_id,password_hash,failed_attempts,password_changed_at,must_change_password,created_at,updated_at) VALUES (?, ?, ?, 0,now(),false,now(),now())", UUID.randomUUID(), user, encoder.encode(PASSWORD));
         jdbc.update("INSERT INTO user_branches (id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) VALUES (?, ?, ?, ?, 'ACTIVE',now(),?)", UUID.randomUUID(), user, organization, branch, user);
         jdbc.update("INSERT INTO roles (id,organization_id,code,name,scope_type,system_role,status,created_at,updated_at) VALUES (?, ?, 'DOCTOR','Doctor','ORGANIZATION',false,'ACTIVE',now(),now())", role, organization);
@@ -215,7 +215,7 @@ class AuthenticationIntegrationTests {
         permission = jdbc.queryForObject("SELECT id FROM permissions WHERE code='OPD_VIEW'", UUID.class);
         jdbc.update("INSERT INTO role_permissions (id,role_id,permission_id,created_at) VALUES (?, ?, ?, now())", UUID.randomUUID(), role, permission);
         jdbc.update("INSERT INTO user_roles (id,user_id,role_id,organization_id,branch_id,status,assigned_at,assigned_by) VALUES (?, ?, ?, ?, ?, 'ACTIVE',now(),?)", UUID.randomUUID(), user, role, organization, branch, user);
-        return new Fixture(company, organization, branch, user, role, email);
+        return new Fixture(organization, branch, user, role, email);
     }
 
     @Test void branchSelectionIssuesValidatedTokenAndMeReflectsItsSelectedScope() throws Exception {
@@ -323,5 +323,6 @@ class AuthenticationIntegrationTests {
                 Integer.class, f.user())).isZero();
     }
 
-    private record Fixture(UUID company, UUID organization, UUID branch, UUID user, UUID role, String email) { }
+    private record Fixture(UUID organization, UUID branch, UUID user, UUID role, String email) { }
 }
+

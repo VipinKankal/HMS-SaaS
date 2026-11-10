@@ -30,7 +30,6 @@ function readSession() {
       },
       roles: auth.roles || auth.user?.roles || [],
       branches: auth.user?.branches || auth.branches || [],
-      companyId: auth.user?.companyId || auth.companyId || '',
       organizationId: auth.user?.organizationId || auth.organizationId || '',
     };
   } catch {

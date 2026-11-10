@@ -16,7 +16,6 @@ import java.util.UUID;
 /**
  * Hospital Owner subscription actions. Listing remains on OwnerDashboardController.
  */
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Subscriptions")
 @RestController
 @RequestMapping("/api/v1/owner/subscriptions")
 public class OwnerSubscriptionController {
@@ -26,8 +25,6 @@ public class OwnerSubscriptionController {
     public OwnerSubscriptionController(OwnerSubscriptionService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "renew Owner Subscription", description = "renew Owner Subscription. Service authorization checks include HOSPITAL_OWNER. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{subscriptionId}/renew")
     public ResponseEntity<ApiResponse<OwnerSubscriptionRenewResponse>> renew(
             @PathVariable UUID subscriptionId,

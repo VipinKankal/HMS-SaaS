@@ -22,7 +22,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.laboratory.dto.request.SampleTypeRequest;
 import com.hms.modules.laboratory.dto.response.SampleTypeResponse;
 import com.hms.modules.laboratory.service.SampleTypeService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Laboratory")
 @RestController
 @RequestMapping("/api/v1/sample-types")
 public class SampleTypeController {
@@ -32,8 +31,6 @@ public class SampleTypeController {
     public SampleTypeController(SampleTypeService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Sample Type", description = "list Sample Type. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<SampleTypeResponse>>> list(
             @RequestParam(required = false) String status,
@@ -43,8 +40,6 @@ public class SampleTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Sample types retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Sample Type", description = "get Sample Type. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<SampleTypeResponse>> get(
             @PathVariable UUID id,
@@ -52,8 +47,6 @@ public class SampleTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Sample type retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Sample Type", description = "create Sample Type. Service authorization checks include HOSPITAL_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<SampleTypeResponse>> create(
             @Valid @RequestBody SampleTypeRequest request,
@@ -61,8 +54,6 @@ public class SampleTypeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Sample type created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Sample Type", description = "update Sample Type. Service authorization checks include HOSPITAL_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<SampleTypeResponse>> update(
             @PathVariable UUID id,
@@ -71,8 +62,6 @@ public class SampleTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Sample type updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "delete Sample Type", description = "delete Sample Type. Service authorization checks include HOSPITAL_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<SampleTypeResponse>> delete(
             @PathVariable UUID id,

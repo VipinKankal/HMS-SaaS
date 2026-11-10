@@ -1,6 +1,5 @@
 package com.hms.modules.organization.mapper;
 
-import com.hms.roles.superadmin.company.entity.Company;
 import com.hms.modules.organization.dto.request.OrganizationRequest;
 import com.hms.modules.organization.dto.response.OrganizationResponse;
 import com.hms.modules.organization.entity.Organization;
@@ -11,7 +10,6 @@ public final class OrganizationMapper {
     public static OrganizationResponse toResponse(Organization entity) {
         return new OrganizationResponse(
                 entity.getId(),
-                entity.getCompany() == null ? null : entity.getCompany().getId(),
                 entity.getName(),
                 entity.getLegalName(),
                 entity.getCode(),
@@ -32,8 +30,7 @@ public final class OrganizationMapper {
                 entity.getSlug());
     }
 
-    public static void apply(Organization entity, OrganizationRequest request, Company company) {
-        entity.setCompany(company);
+    public static void apply(Organization entity, OrganizationRequest request) {
         entity.setName(request.name());
         entity.setLegalName(request.legalName());
         entity.setCode(request.code());

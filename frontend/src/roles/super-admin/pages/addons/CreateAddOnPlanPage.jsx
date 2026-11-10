@@ -31,16 +31,10 @@ function CreateAddOnPlanPage() {
     setError('');
     setIsSubmitting(true);
     try {
-      const companyResponse = await apiFetch('/api/v1/companies/current');
-      const companyBody = await companyResponse.json();
-      if (!companyResponse.ok || !companyBody.data?.id) {
-        throw new Error('Current company could not be resolved.');
-      }
       const response = await apiFetch('/api/v1/add-ons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          companyId: companyBody.data.id,
           name: document.querySelector('input[name="addonName"]')?.value || '',
           category: document.querySelector('select[name="category"]')?.value || 'Visits',
           entitlement: document.querySelector('input[name="entitlement"]')?.value || '',

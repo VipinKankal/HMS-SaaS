@@ -29,7 +29,7 @@ public class DoctorFeeImport {
         List<DoctorConsultationPricing.RowResult> errors=new ArrayList<>();
         for(int i=1;i<parsed.size();i++) {
             var cells=parsed.get(i);
-            if(cells.stream().allMatch(String::isBlank)) continue;
+            if(cells.stream().allMatch(cell -> cell == null || cell.isBlank())) continue;
             try {
                 if(cells.size()!=8) throw new IllegalArgumentException("Expected 8 columns");
                 String scope=cells.get(1);

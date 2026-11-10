@@ -32,12 +32,6 @@ public class SecurityFoundationConfig {
                 .requestMatchers(
                         "/actuator/health",
                         "/actuator/health/**",
-                        "/v3/api-docs",
-                        "/v3/api-docs/**",
-                        "/v3/api-docs.yaml",
-                        "/swagger-ui.html",
-                        "/api-docs",
-                        "/swagger-ui/**",
                         "/api/v1/auth/login",
                         "/api/v1/auth/tenant-context",
                         "/api/v1/auth/refresh",

@@ -1,9 +1,7 @@
 package com.hms.modules.organization.service;
 
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +20,7 @@ import com.hms.modules.organization.entity.Holiday;
 import com.hms.modules.organization.mapper.HolidayMapper;
 import com.hms.modules.organization.repository.HolidayRepository;
 import com.hms.modules.organization.repository.OrganizationRepository;
+
 @Service
 public class HolidayService {
 
@@ -33,7 +32,7 @@ public class HolidayService {
     private final com.hms.security.AuthorizationService authorization;
 
     public HolidayService(HolidayRepository repository, OrganizationRepository organizationRepository,
-                          com.hms.security.AuthorizationService authorization) {
+            com.hms.security.AuthorizationService authorization) {
         this.repository = repository;
         this.organizationRepository = organizationRepository;
         this.authorization = authorization;
@@ -43,11 +42,13 @@ public class HolidayService {
     public PageResponse<HolidayResponse> list(UUID organizationId, Integer year, int page, int size) {
         authorization.requirePermission("ORGANIZATION_VIEW");
         UUID scopedOrganization = authorization.requireOrganizationId();
-        if (organizationId != null) authorization.requireOrganizationMatch(organizationId);
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(Holiday::getHolidayDate)));
+        if (organizationId != null)
+            authorization.requireOrganizationMatch(organizationId);
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "holidayDate"));
         LocalDate start = year == null ? null : Year.of(year).atDay(1);
         LocalDate end = year == null ? null : Year.of(year).atMonth(12).atEndOfMonth();
-        Page<Holiday> results = repository.search(scopedOrganization, authorization.requireBranchId(), start, end, pageable);
+        Page<Holiday> results = repository.search(scopedOrganization, authorization.requireBranchId(), start, end,
+                pageable);
         return PageResponse.from(results, HolidayMapper::toResponse);
     }
 
@@ -89,8 +90,8 @@ public class HolidayService {
 
     private Holiday require(UUID id) {
         return repository.findById(id).filter(h -> authorization.requireOrganizationId().equals(h.getOrganizationId())
-                && (h.getBranchId() == null || authorization.requireBranchId().equals(h.getBranchId()))).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Holiday not found"));
+                && (h.getBranchId() == null || authorization.requireBranchId().equals(h.getBranchId())))
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Holiday not found"));
     }
 
     private void requireScope(UUID organizationId, UUID branchId) {

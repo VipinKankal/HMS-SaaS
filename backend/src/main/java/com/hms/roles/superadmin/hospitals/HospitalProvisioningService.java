@@ -45,14 +45,14 @@ public class HospitalProvisioningService {
         this.hospitalLoginUrlTemplate=hospitalLoginUrlTemplate;
     }
     public HospitalProvisioningResponse provision(String key, HospitalProvisioningRequest request) {
-        access.requireSuperAdministrator(); access.requireCompany(request.companyId());
+        access.requireSuperAdministrator();
         validate(request);
-        return idempotency.executePlatform(key, "HOSPITAL_PROVISIONING", request.companyId(), request,
+        return idempotency.executePlatform(key, "HOSPITAL_PROVISIONING", request,
                 HospitalProvisioningResponse.class, () -> provisionTransactional(request));
     }
     @Transactional
     protected HospitalProvisioningResponse provisionTransactional(HospitalProvisioningRequest request) {
-        OrganizationResponse organization = organizations.create(new OrganizationRequest(request.companyId(), request.name(), request.name(),
+        OrganizationResponse organization = organizations.create(new OrganizationRequest(request.name(), request.name(),
                 request.code(), null, request.email(), request.phone(), request.addressLine1(), null, request.city(), request.state(), request.country(),
                 null, "UTC", "USD", "ACTIVE"));
         List<BranchResponse> savedBranches = new ArrayList<>();

@@ -32,8 +32,8 @@ import com.hms.modules.user.repository.UserBranchRepository;
  * new account immediately has a usable access context.</p>
  *
  * <p>Role provisioning deliberately bypasses {@code RoleService}/{@code UserRoleService} so that
- * hospital owners/admins never need {@code ROLE_CREATE}/{@code ROLE_ASSIGN} themselves. Privileged
- * platform roles ({@code SUPER_ADMIN}, {@code COMPANY_ADMIN}) are never provisioned here.</p>
+ * hospital owners/admins never need {@code ROLE_CREATE}/{@code ROLE_ASSIGN} themselves. Platform roles
+ * ({@code SUPER_ADMIN}, {@code HOSPITAL_OWNER}, {@code HOSPITAL_ADMIN}) are never provisioned here.</p>
  */
 @Service
 public class TenantRoleProvisioner {
@@ -47,7 +47,7 @@ public class TenantRoleProvisioner {
 
     /** Roles that may only ever be assigned by a platform super administrator. */
     public static final Set<String> PRIVILEGED_ROLE_CODES = Set.of(
-            "SUPER_ADMIN", "COMPANY_ADMIN", HOSPITAL_OWNER, HOSPITAL_ADMIN);
+            "SUPER_ADMIN", HOSPITAL_OWNER, HOSPITAL_ADMIN);
 
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String SCOPE_ORGANIZATION = "ORGANIZATION";

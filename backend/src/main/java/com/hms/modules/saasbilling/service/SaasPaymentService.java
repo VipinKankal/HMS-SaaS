@@ -2,7 +2,6 @@ package com.hms.modules.saasbilling.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +32,7 @@ import com.hms.modules.saasbilling.repository.SaasPaymentTransactionRepository;
 import com.hms.modules.saasbilling.repository.SaasReceiptRepository;
 import com.hms.modules.saasbilling.policy.SaasInvoiceStatusTransitionPolicy;
 /**
- * SaaS payment capture against an issued invoice. Only SUPER_ADMIN and COMPANY_ADMIN may pay; the
+ * SaaS payment capture against an issued invoice. Only SUPER_ADMIN may pay; the
  * payment amount is validated against the locked invoice outstanding balance.
  */
 @Service
@@ -130,11 +129,11 @@ public class SaasPaymentService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<SaasPaymentResponse> list(UUID companyId, UUID organizationId, String status,
+    public PageResponse<SaasPaymentResponse> list(UUID organizationId, String status,
                                                   int page, int size) {
-        UUID filterCompany = resolveListCompanyFilter(companyId);
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(SaasPayment::getPaidAt)));
-        Page<SaasPayment> results = repository.search(filterCompany, organizationId, status, pageRequest);
+        authorizationService.requireAnyRole("SUPER_ADMIN");
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "paidAt"));
+        Page<SaasPayment> results = repository.search(organizationId, status, pageRequest);
         return PageResponse.from(results, SaasPaymentMapper::toResponse);
     }
 
@@ -209,7 +208,7 @@ public class SaasPaymentService {
         applyPaymentToInvoice(invoice, saved.getAmount(), Instant.now());
         issueReceipt(saved, invoice, Instant.now());
         auditService.record(new AuditService.AuditEntry(AUDIT_MODULE, "SAAS_PAYMENT_WEBHOOK", AUDIT_ENTITY_TYPE,
-                saved.getId(), null, invoice.getCompanyId(), invoice.getBranchId(), null, null, null));
+                saved.getId(), null, invoice.getOrganizationId(), invoice.getBranchId(), null, null, null));
         // Publish verified payment event so listeners (e.g. branch onboarding) can activate entitlements.
         eventPublisher.publishEvent(new com.hms.modules.onboarding.event.PaymentVerifiedEvent(
                 saved.getId(), invoice.getId(), invoice.getOrganizationId(), STATUS_SUCCESS));
@@ -246,25 +245,7 @@ public class SaasPaymentService {
     }
 
     private void requireInvoiceAccess(SaasInvoice invoice) {
-        var user = authorizationService.currentUser();
-        if (!user.hasRole("SUPER_ADMIN")) {
-            if (user.companyId() == null || invoice.getCompanyId() == null
-                    || !invoice.getCompanyId().equals(user.companyId())) {
-                throw new ResourceNotFoundException(INVOICE_NOT_FOUND_CODE, "SaaS invoice not found");
-            }
-        }
-    }
-
-    private UUID resolveListCompanyFilter(UUID requestedCompanyId) {
-        var user = authorizationService.currentUser();
-        if (user.hasRole("SUPER_ADMIN")) {
-            return requestedCompanyId;
-        }
-        if (user.companyId() == null) {
-            throw new com.hms.common.exception.AuthorizationException(
-                    "COMPANY_CONTEXT_REQUIRED", "No company context is available");
-        }
-        return user.companyId();
+        authorizationService.requireAnyRole("SUPER_ADMIN");
     }
 
     private SaasInvoice requireInvoice(UUID id) {

@@ -19,7 +19,7 @@ class TenantContextFilterTest {
     @AfterEach void cleanup() { SecurityContextHolder.clearContext(); TenantContextHolder.clear(); MDC.clear(); }
 
     @Test void bindsTrustedIdentityAndClearsEvenOnFailure() {
-        AuthenticatedUser user = new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+        AuthenticatedUser user = new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), Set.of("DOCTOR"), Set.of("OPD_VIEW"), 1);
         SecurityContextHolder.getContext().setAuthentication(new HmsAuthenticationToken(user, List.of(), null));
         MDC.put("requestId", "preserved-request-id");
@@ -36,7 +36,7 @@ class TenantContextFilterTest {
     }
 
     @Test void anonymousRequestCannotInheritPreviousTenant() throws Exception {
-        TenantContextHolder.set(new TenantContext(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()));
+        TenantContextHolder.set(new TenantContext(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()));
         new TenantContextFilter().doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), (req, res) ->
                 assertThat(TenantContextHolder.current()).isEmpty());
         assertThat(TenantContextHolder.current()).isEmpty();

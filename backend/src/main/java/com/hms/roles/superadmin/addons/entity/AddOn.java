@@ -9,17 +9,10 @@ import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.util.List;
 import com.hms.common.persistence.ApplicationAssignedUuidAuditEntity;
-import com.hms.roles.superadmin.company.entity.Company;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 
 @Entity
-@Table(name = "add_on_plans", uniqueConstraints = @UniqueConstraint(name = "uq_add_on_plans_company_code", columnNames = {"company_id", "code"}))
+@Table(name = "add_on_plans", uniqueConstraints = @UniqueConstraint(name = "uq_add_on_plans_code", columnNames = {"code"}))
 public class AddOn extends ApplicationAssignedUuidAuditEntity {
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "company_id", nullable = false)
-    private Company company;
     @Column(nullable = false, length = 100) private String name;
     @Column(nullable = false, length = 50) private String code;
     @Column(nullable = false, length = 30) private String category;
@@ -38,7 +31,6 @@ public class AddOn extends ApplicationAssignedUuidAuditEntity {
     @Column(nullable = false, length = 30) private String status;
     @JdbcTypeCode(SqlTypes.JSON) @Column(name = "eligible_plan_codes", columnDefinition = "jsonb", nullable = false)
     private List<String> eligiblePlanCodes;
-    public Company getCompany() { return company; } public void setCompany(Company value) { company = value; }
     public String getName() { return name; } public void setName(String value) { name = value; }
     public String getCode() { return code; } public void setCode(String value) { code = value; }
     public String getCategory() { return category; } public void setCategory(String value) { category = value; }

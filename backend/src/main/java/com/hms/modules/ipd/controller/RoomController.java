@@ -23,7 +23,6 @@ import com.hms.modules.ipd.dto.request.RoomRequest;
 import com.hms.modules.ipd.dto.request.BulkRoomRequest;
 import com.hms.modules.ipd.dto.response.RoomResponse;
 import com.hms.modules.ipd.service.RoomService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Inpatient Care")
 @RestController
 @RequestMapping("/api/v1/rooms")
 public class RoomController {
@@ -33,8 +32,6 @@ public class RoomController {
     public RoomController(RoomService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Room", description = "list Room. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RoomResponse>>> list(
             @RequestParam(required = false) UUID wardId,
@@ -47,8 +44,6 @@ public class RoomController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(wardId, status, roomType, search, page, size), "Rooms retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Room", description = "get Room. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<RoomResponse>> get(
             @PathVariable UUID id,
@@ -56,8 +51,6 @@ public class RoomController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Room retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Room", description = "create Room. Service authorization checks include HOSPITAL_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<RoomResponse>> create(
             @Valid @RequestBody RoomRequest request,
@@ -65,8 +58,6 @@ public class RoomController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Room created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Bulk Room", description = "create Bulk Room. Service authorization checks include HOSPITAL_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/bulk")
     public ResponseEntity<ApiResponse<java.util.List<RoomResponse>>> createBulk(
             @Valid @RequestBody BulkRoomRequest request,
@@ -74,8 +65,6 @@ public class RoomController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.createBulk(request), "Rooms created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Room", description = "update Room. Service authorization checks include HOSPITAL_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<RoomResponse>> update(
             @PathVariable UUID id,

@@ -96,6 +96,7 @@ public class IpdFinancialService {
             reference=payment.id().toString();
         }
         if(Set.of("CREDIT_NOTE","DEBIT_NOTE").contains(entry.type())) {
+            if(bill==null) throw invalid("Invoice is required for this entry");
             BigDecimal balance=(BigDecimal)bill.get("outstanding_amount");
             BigDecimal priorCredits=jdbc.queryForObject("select coalesce(sum(case when entry_type='CREDIT_NOTE' then amount when entry_type='DEBIT_NOTE' then -amount else 0 end),0) from ipd_financial_entries where patient_bill_id=?",BigDecimal.class,entry.billId());
             if("CREDIT_NOTE".equals(entry.type()) && entry.amount().compareTo(((BigDecimal)bill.get("grand_total")).subtract(priorCredits))>0) throw invalid("Credit exceeds the adjusted issued amount");

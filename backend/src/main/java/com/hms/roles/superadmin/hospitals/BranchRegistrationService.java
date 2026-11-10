@@ -23,8 +23,6 @@ import com.hms.security.AuthorizationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 @Service
 public class BranchRegistrationService {
@@ -55,8 +53,7 @@ public class BranchRegistrationService {
 
     public BranchRegistrationResponse register(String key, BranchRegistrationRequest request) {
         authorization.requireRole("SUPER_ADMIN");
-        var companyId = authorization.currentUser().companyId();
-        return idempotency.executePlatform(key, "BRANCH_REGISTRATION", companyId, request,
+        return idempotency.executePlatform(key, "BRANCH_REGISTRATION", request,
                 BranchRegistrationResponse.class, () -> registerTransactional(request));
     }
 
@@ -67,7 +64,7 @@ public class BranchRegistrationService {
         Plan plan;
         try { plan = plans.findById(java.util.UUID.fromString(request.planId())).orElse(null); }
         catch (IllegalArgumentException ignored) { plan = null; }
-        if (plan == null) plan = plans.findFirstByCompanyIdAndNameIgnoreCase(organization.getCompany().getId(), request.planId()).orElseThrow(() ->
+        if (plan == null) plan = plans.findFirstByNameIgnoreCase(request.planId()).orElseThrow(() ->
                 new ResourceNotFoundException("PLAN_NOT_FOUND", "Plan not found"));
         if (!"ACTIVE".equals(plan.getStatus())) throw new BusinessValidationException("PLAN_INACTIVE", "The selected plan is not active");
 

@@ -27,7 +27,7 @@ public class RadiologyPricingImport {
         List<RadiologyPricing.Row> rows=new ArrayList<>(); List<RadiologyPricing.Result> errors=new ArrayList<>();
         String adjustment=null;
         for(int i=1;i<parsed.size();i++) {
-            var c=parsed.get(i); if(c.stream().allMatch(String::isBlank)) continue;
+            var c=parsed.get(i); if(c.stream().allMatch(value -> value == null || value.isBlank())) continue;
             try {
                 if(c.size()!=8) throw new IllegalArgumentException("Expected eight columns");
                 if(!Set.of("CENTRAL","BRANCH").contains(c.get(1))) throw new IllegalArgumentException("Scope must be CENTRAL or BRANCH");

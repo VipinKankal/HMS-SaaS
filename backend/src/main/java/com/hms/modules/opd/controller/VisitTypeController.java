@@ -21,7 +21,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.opd.dto.request.VisitTypeRequest;
 import com.hms.modules.opd.dto.response.VisitTypeResponse;
 import com.hms.modules.opd.service.VisitTypeService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Outpatient Care")
 @RestController
 @RequestMapping("/api/v1/visit-types")
 public class VisitTypeController {
@@ -31,8 +30,6 @@ public class VisitTypeController {
     public VisitTypeController(VisitTypeService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Visit Type", description = "list Visit Type. Service authorization checks include OPD_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<VisitTypeResponse>>> list(
             @RequestParam(required = false) String status,
@@ -42,8 +39,6 @@ public class VisitTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, page, size), "Visit types retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Visit Type", description = "get Visit Type. Service authorization checks include OPD_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<VisitTypeResponse>> get(
             @PathVariable UUID id,
@@ -51,8 +46,6 @@ public class VisitTypeController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Visit type retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Visit Type", description = "create Visit Type. Service authorization checks include VISIT_TYPE_MANAGE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<VisitTypeResponse>> create(
             @Valid @RequestBody VisitTypeRequest request,
@@ -60,8 +53,6 @@ public class VisitTypeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Visit type created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Visit Type", description = "update Visit Type. Service authorization checks include VISIT_TYPE_MANAGE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<VisitTypeResponse>> update(
             @PathVariable UUID id,

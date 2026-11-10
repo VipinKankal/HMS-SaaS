@@ -4,11 +4,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import com.hms.common.response.ApiResponse;
 import com.hms.security.AuthorizationService;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Laboratory")
 @RestController
 @RequestMapping("/api/v1/lab-billing-units")
 public class LabBillingUnitController {

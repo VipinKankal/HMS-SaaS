@@ -19,6 +19,7 @@ import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
+import Table from '@mui/material/Table';
 import TableContainer from '@mui/material/TableContainer';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import AccordionDetails from '@mui/material/AccordionDetails';
@@ -229,7 +230,7 @@ function HospitalDetailsPage() {
       </Grid>
       <Card sx={{ mb: 3 }}>
         <TableContainer>
-          <MinimalsTable>
+          <Table>
             <TableHead>
               <TableRow>
                 {[
@@ -273,7 +274,7 @@ function HospitalDetailsPage() {
                 </TableRow>
               ))}
             </TableBody>
-          </MinimalsTable>
+          </Table>
         </TableContainer>
       </Card>
       <Card className="hospital-card" sx={{ mb: 3 }}>

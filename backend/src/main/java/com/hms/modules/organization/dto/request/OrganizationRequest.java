@@ -1,13 +1,10 @@
 package com.hms.modules.organization.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-import java.util.UUID;
 
 public record OrganizationRequest(
-        @NotNull UUID companyId,
         @NotBlank @Size(max = 250) String name,
         @Size(max = 300) String legalName,
         @Size(max = 50) String code,

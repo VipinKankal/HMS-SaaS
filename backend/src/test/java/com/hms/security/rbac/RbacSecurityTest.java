@@ -34,7 +34,7 @@ class RbacSecurityTest {
     final RoleService service = new RoleService(roles, permissions, links, assignments, audit, auth);
     final UUID organization = UUID.randomUUID();
     void authenticate(Set<String> grants) {
-        var user = new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(), organization, UUID.randomUUID(), Set.of("HOSPITAL_ADMIN"), grants, 0L);
+        var user = new AuthenticatedUser(UUID.randomUUID(), organization, UUID.randomUUID(), Set.of("HOSPITAL_ADMIN"), grants, 0L);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
     }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
@@ -47,7 +47,7 @@ class RbacSecurityTest {
     }
     @Test void tenantAdministratorCannotCreateSuperAdminRole() {
         authenticate(Set.of("ROLE_CREATE"));
-        assertThatThrownBy(() -> service.create(new RoleRequest(null, organization, "SUPER_ADMIN", "Escalation", null, "ORGANIZATION", "ACTIVE")))
+        assertThatThrownBy(() -> service.create(new RoleRequest(organization, "SUPER_ADMIN", "Escalation", null, "ORGANIZATION", "ACTIVE")))
                 .isInstanceOf(AuthorizationException.class);
         verifyNoInteractions(roles);
     }

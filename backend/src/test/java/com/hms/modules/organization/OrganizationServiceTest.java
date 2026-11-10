@@ -16,16 +16,12 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.roles.superadmin.company.entity.Company;
-import com.hms.roles.superadmin.company.repository.CompanyRepository;
 import com.hms.modules.organization.dto.request.OrganizationRequest;
 import com.hms.modules.organization.dto.request.OrganizationStatusRequest;
 import com.hms.modules.organization.dto.response.OrganizationResponse;
@@ -41,31 +37,20 @@ class OrganizationServiceTest {
     private OrganizationRepository repository;
 
     @Mock
-    private CompanyRepository companyRepository;
-
-    @Mock
     private AuditService auditService;
 
     @InjectMocks
     private OrganizationService service;
 
-    private static OrganizationRequest request(UUID companyId) {
-        return new OrganizationRequest(companyId, "Acme Hospital", "Acme Hospital Pvt Ltd", "HOSP",
+    private static OrganizationRequest request() {
+        return new OrganizationRequest("Acme Hospital", "Acme Hospital Pvt Ltd", "HOSP",
                 "REG-1", "hospital@acme.test", "+911234567890", "1 Main St", null, "Pune", "MH",
                 "India", "411001", "Asia/Kolkata", "INR", "ACTIVE");
     }
 
-    private static Company company(UUID id) throws Exception {
-        Company company = new Company();
-        setField(company, "id", id);
-        return company;
-    }
-
     @Test
-    void createValidatesCompanyAndPersistsOrganization() throws Exception {
-        UUID companyId = UUID.randomUUID();
+    void createPersistsOrganization() throws Exception {
         UUID id = UUID.randomUUID();
-        when(companyRepository.findById(companyId)).thenReturn(Optional.of(company(companyId)));
         when(displayCodes.next("hospital_code_seq", "HSP-")).thenReturn("HSP-000001");
         when(repository.save(any(Organization.class))).thenAnswer(invocation -> {
             Organization entity = invocation.getArgument(0);
@@ -73,38 +58,22 @@ class OrganizationServiceTest {
             return entity;
         });
 
-        OrganizationResponse response = service.create(request(companyId));
+        OrganizationResponse response = service.create(request());
 
         assertThat(response.id()).isEqualTo(id);
-        assertThat(response.companyId()).isEqualTo(companyId);
         assertThat(response.code()).isEqualTo("HSP-000001");
         assertThat(response.name()).isEqualTo("Acme Hospital");
         verify(access).permission("ORGANIZATION_CREATE");
-        verify(access).requireOrganizationCreation(companyId);
     }
 
     @Test
     void repeatedClientCodeGetsDistinctServerGeneratedCodes() throws Exception {
-        UUID companyId = UUID.randomUUID();
-        when(companyRepository.findById(companyId)).thenReturn(Optional.of(company(companyId)));
         when(displayCodes.next("hospital_code_seq", "HSP-")).thenReturn("HSP-000001", "HSP-000002");
         when(repository.save(any(Organization.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThat(service.create(request(companyId)).code()).isEqualTo("HSP-000001");
-        assertThat(service.create(request(companyId)).code()).isEqualTo("HSP-000002");
+        assertThat(service.create(request()).code()).isEqualTo("HSP-000001");
+        assertThat(service.create(request()).code()).isEqualTo("HSP-000002");
         verify(displayCodes, org.mockito.Mockito.times(2)).next("hospital_code_seq", "HSP-");
-    }
-
-    @Test
-    void createThrowsNotFoundWhenCompanyMissing() {
-        UUID companyId = UUID.randomUUID();
-        when(companyRepository.findById(companyId)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.create(request(companyId)))
-                .isInstanceOf(ResourceNotFoundException.class)
-                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
-                        .isEqualTo("COMPANY_NOT_FOUND"));
-        verify(repository, never()).save(any(Organization.class));
     }
 
     @Test
@@ -119,25 +88,13 @@ class OrganizationServiceTest {
     }
 
     @Test
-    void listUsesCompanyAndStatusFiltersWhenBothProvided() {
-        UUID companyId = UUID.randomUUID();
-        when(repository.findByCompanyIdAndStatus(any(UUID.class), any(String.class), any(Pageable.class)))
+    void listUsesStatusFilterWhenProvided() {
+        when(repository.findByStatus(any(String.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
-        service.list(companyId, "ACTIVE", 0, 20);
+        service.list("ACTIVE", 0, 20);
 
-        verify(repository).findByCompanyIdAndStatus(any(UUID.class), any(String.class), any(Pageable.class));
-    }
-
-    @Test
-    void listUsesCompanyFilterWhenStatusMissing() {
-        UUID companyId = UUID.randomUUID();
-        when(repository.findByCompanyId(any(UUID.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of()));
-
-        service.list(companyId, null, 0, 20);
-
-        verify(repository).findByCompanyId(any(UUID.class), any(Pageable.class));
+        verify(repository).findByStatus(any(String.class), any(Pageable.class));
     }
 
     @Test

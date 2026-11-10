@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * privileged-role escalation, privileged-target and self-management guards, single-use/expiry
  * invitation tokens and secret non-exposure.</p>
  */
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN",
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN",
         "hms.rate-limit.enabled=false"})
 @AutoConfigureMockMvc
 @EnabledIf("databaseAvailable")
@@ -504,48 +504,68 @@ class HospitalAdminStaffManagementIntegrationTests {
 
     // ------------------------------------------------------------------------------------ helpers
 
-    private record Env(UUID company, UUID planId, UUID organization, UUID branchA, UUID branchB,
+    private record Env(UUID planId, UUID organization, UUID branchA, UUID branchB,
                        UUID superAdmin, String platformEmail, String platformToken, String ownerEmail,
                        String ownerToken, UUID ownerUserId) { }
 
     private record Rig(String ownerToken, UUID ownerUserId, String adminToken) { }
 
     private Env onboardHospital(int branchCount) throws Exception {
-        UUID company = UUID.randomUUID();
         UUID superAdmin = UUID.randomUUID();
-        UUID role = UUID.randomUUID();
         UUID planId = UUID.randomUUID();
         String platformEmail = "platform-" + superAdmin + "@example.test";
-        jdbc.update("INSERT INTO companies (id,name,code,email,timezone,currency_code,status,created_at,updated_at)"
-                        + " VALUES (?, 'Platform Holdings', ?, 'ops@platform.test', 'UTC', 'INR', 'ACTIVE', now(), now())",
-                company, code());
-        jdbc.update("INSERT INTO users (id,organization_id,first_name,last_name,email,status,created_at,updated_at)"
-                        + " VALUES (?, NULL, 'Platform', 'Administrator', ?, 'ACTIVE', now(), now())",
+        // Platform operator: organization_id stays NULL (V27) so no dummy hospital tenant is invented.
+        jdbc.update("INSERT INTO users (id,organization_id,first_name,last_name,email,status,account_status,created_at,updated_at)"
+                        + " VALUES (?, NULL, 'Platform', 'Admin', ?, 'ACTIVE', 'ACTIVE', now(), now())",
                 superAdmin, platformEmail);
         jdbc.update("INSERT INTO user_credentials (id,user_id,password_hash,failed_attempts,password_changed_at,"
                         + " must_change_password,created_at,updated_at) VALUES (?, ?, ?, 0, now(), false, now(), now())",
                 UUID.randomUUID(), superAdmin, encoder.encode(PASSWORD));
-        jdbc.update("INSERT INTO roles (id,company_id,organization_id,code,name,scope_type,system_role,status,"
-                        + " created_at,updated_at) VALUES (?, ?, NULL, 'SUPER_ADMIN', 'Super Administrator', 'COMPANY',"
-                        + " true, 'ACTIVE', now(), now())", role, company);
         jdbc.update("INSERT INTO user_roles (id,user_id,role_id,organization_id,branch_id,status,assigned_at,assigned_by)"
                         + " VALUES (?, ?, ?, NULL, NULL, 'ACTIVE', now(), ?)",
-                UUID.randomUUID(), superAdmin, role, superAdmin);
-        jdbc.update("INSERT INTO plans (id,company_id,name,code,billing_cycle,price,currency_code,trial_days,status,"
-                        + " created_at,updated_at) VALUES (?, ?, 'Standard', ?, 'MONTHLY', 100.0000, 'INR', 0, 'ACTIVE',"
-                        + " now(), now())", planId, company, "STD-" + code());
+                UUID.randomUUID(), superAdmin, platformSuperAdminRole(), superAdmin);
 
         String platformToken = login(platformEmail);
-        String hospitalName = "City General Hospital " + company.toString().substring(0, 8);
+        String hospitalName = "City General Hospital " + code();
         UUID organization = UUID.fromString(created(postJson("/api/v1/organizations", platformToken,
-                body("companyId", company, "name", hospitalName, "code", code(),
+                body("name", hospitalName, "code", code(),
                         "email", "hospital@example.test", "timezone", "UTC", "currencyCode", "INR", "status", "ACTIVE")))
                 .path("id").asText());
+
+        jdbc.update("INSERT INTO plans (id,name,code,billing_cycle,price,currency_code,trial_days,status,"
+                        + " created_at,updated_at) VALUES (?, 'Standard', ?, 'MONTHLY', 100.0000, 'INR', 0, 'ACTIVE',"
+                        + " now(), now())", planId, "STD-" + code());
         UUID branchA = createBranch(platformToken, organization, "Main Campus");
         UUID branchB = branchCount > 1 ? createBranch(platformToken, organization, "North Campus") : branchA;
+
+        // FLOW-1: authorized branch onboarding records unlock owner invitations.
+        UUID onboardingA = UUID.randomUUID();
+        jdbc.update("INSERT INTO branch_onboarding (id, organization_id, branch_id, plan_id, status, branch_name_snapshot, currency_code, visit_status, visit_required, plan_recommendation_status, client_interest_status, onboarding_status, request_source, created_at, updated_at) VALUES (?, ?, ?, ?, 'APPROVED', ?, 'INR', 'COMPLETED', false, 'NONE', 'INTERESTED', 'IN_PROGRESS', 'SUPER_ADMIN_ONBOARDING', now(), now())",
+                onboardingA, organization, branchA, planId, "Main Campus");
+        if (branchCount > 1) {
+            UUID onboardingB = UUID.randomUUID();
+            jdbc.update("INSERT INTO branch_onboarding (id, organization_id, branch_id, plan_id, status, branch_name_snapshot, currency_code, visit_status, visit_required, plan_recommendation_status, client_interest_status, onboarding_status, request_source, created_at, updated_at) VALUES (?, ?, ?, ?, 'APPROVED', ?, 'INR', 'COMPLETED', false, 'NONE', 'INTERESTED', 'IN_PROGRESS', 'SUPER_ADMIN_ONBOARDING', now(), now())",
+                    onboardingB, organization, branchB, planId, "North Campus");
+        }
+
         String ownerEmail = "owner-" + UUID.randomUUID() + "@example.test";
-        return new Env(company, planId, organization, branchA, branchB, superAdmin,
+        return new Env(planId, organization, branchA, branchB, superAdmin,
                 platformEmail, platformToken, ownerEmail, null, null);
+    }
+
+    /** Lazily ensures the single platform SUPER_ADMIN role exists (uq_roles_platform_code keeps one row per code). */
+    private UUID platformSuperAdminRole() {
+        List<UUID> existing = jdbc.query(
+                "SELECT id FROM roles WHERE code = 'SUPER_ADMIN' AND organization_id IS NULL",
+                (rs, rowNum) -> UUID.fromString(rs.getString(1)));
+        if (!existing.isEmpty()) {
+            return existing.get(0);
+        }
+        UUID role = UUID.randomUUID();
+        jdbc.update("INSERT INTO roles (id,organization_id,code,name,scope_type,system_role,status,created_at,updated_at)"
+                        + " VALUES (?, NULL, 'SUPER_ADMIN', 'Super Administrator', 'PLATFORM', true, 'ACTIVE', now(), now())",
+                role);
+        return role;
     }
 
     private UUID createBranch(String token, UUID organization, String name) throws Exception {
@@ -563,7 +583,7 @@ class HospitalAdminStaffManagementIntegrationTests {
                 body("organizationId", env.organization(), "email", env.ownerEmail())));
         UUID ownerUserId = acceptOwner(invite, env.ownerEmail());
         String ownerToken = login(env.ownerEmail());
-        return new Env(env.company(), env.planId(), env.organization(), env.branchA(), env.branchB(),
+        return new Env(env.planId(), env.organization(), env.branchA(), env.branchB(),
                 env.superAdmin(), env.platformEmail(), env.platformToken(), env.ownerEmail(),
                 ownerToken, ownerUserId);
     }
@@ -723,4 +743,5 @@ class HospitalAdminStaffManagementIntegrationTests {
         return values;
     }
 }
+
 

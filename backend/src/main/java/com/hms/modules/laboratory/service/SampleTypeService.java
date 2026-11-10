@@ -2,7 +2,6 @@ package com.hms.modules.laboratory.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +20,7 @@ import com.hms.modules.laboratory.dto.response.SampleTypeResponse;
 import com.hms.modules.laboratory.entity.SampleType;
 import com.hms.modules.laboratory.mapper.SampleTypeMapper;
 import com.hms.modules.laboratory.repository.SampleTypeRepository;
+
 @Service
 public class SampleTypeService {
 
@@ -36,8 +36,8 @@ public class SampleTypeService {
     private final AuditService auditService;
 
     public SampleTypeService(SampleTypeRepository repository,
-                             AuthorizationService authorizationService,
-                             AuditService auditService) {
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
@@ -46,7 +46,7 @@ public class SampleTypeService {
     @Transactional(readOnly = true)
     public PageResponse<SampleTypeResponse> list(String status, int page, int size) {
         UUID organizationId = authorizationService.requireOrganizationId();
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(SampleType::getName)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<SampleType> results = status == null || status.isBlank()
                 ? repository.findByOrganizationId(organizationId, pageRequest)
                 : repository.findByOrganizationIdAndStatus(organizationId, status, pageRequest);
@@ -85,7 +85,8 @@ public class SampleTypeService {
         authorizationService.requireRole("HOSPITAL_ADMIN");
         SampleType entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
-        if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(entity.getOrganizationId(), request.code(), id)) {
+        if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(entity.getOrganizationId(), request.code(),
+                id)) {
             throw new ConflictException(DUPLICATE_CODE, "A sample type with this code already exists");
         }
         SampleTypeMapper.apply(entity, request);
@@ -117,7 +118,7 @@ public class SampleTypeService {
     }
 
     private SampleType require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Sample type not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Sample type not found"));
     }
 }

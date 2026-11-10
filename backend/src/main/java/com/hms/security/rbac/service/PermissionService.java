@@ -2,7 +2,6 @@ package com.hms.security.rbac.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +29,7 @@ public class PermissionService {
 
     @Transactional(readOnly = true)
     public PageResponse<PermissionResponse> list(String module, String action, String status, int page, int size) {
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(Permission::getCode)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "code"));
         boolean hasModule = module != null && !module.isBlank();
         boolean hasAction = action != null && !action.isBlank();
         boolean hasStatus = status != null && !status.isBlank();

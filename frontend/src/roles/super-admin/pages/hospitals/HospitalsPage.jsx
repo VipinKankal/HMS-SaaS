@@ -155,7 +155,7 @@ function HospitalsPage() {
       onCreate={() => navigate('/super-admin/hospitals/create')}
       onView={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}`)}
       onEdit={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}/edit`)}
-      onRemove={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}/archive`)}
+      onRemove={(hospital) => openArchiveModal(hospital.id)}
     >
       <div className="hospitals-management">
         <div className="hospitals-header">

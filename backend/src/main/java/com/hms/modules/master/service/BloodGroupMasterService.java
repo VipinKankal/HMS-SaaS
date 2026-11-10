@@ -2,7 +2,6 @@ package com.hms.modules.master.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +16,7 @@ import com.hms.modules.master.dto.response.BloodGroupMasterResponse;
 import com.hms.modules.master.entity.BloodGroupMaster;
 import com.hms.modules.master.mapper.BloodGroupMasterMapper;
 import com.hms.modules.master.repository.BloodGroupMasterRepository;
+
 @Service
 public class BloodGroupMasterService {
 
@@ -27,7 +27,8 @@ public class BloodGroupMasterService {
     private final BloodGroupMasterRepository repository;
     private final com.hms.security.AuthorizationService authorization;
 
-    public BloodGroupMasterService(BloodGroupMasterRepository repository, com.hms.security.AuthorizationService authorization) {
+    public BloodGroupMasterService(BloodGroupMasterRepository repository,
+            com.hms.security.AuthorizationService authorization) {
         this.repository = repository;
         this.authorization = authorization;
     }
@@ -38,7 +39,7 @@ public class BloodGroupMasterService {
         PageRequest pageRequest = PageRequest.of(
                 Math.max(page, 0),
                 normalizedSize(size),
-                Sort.by(Sort.Direction.ASC, PropertyPaths.path(BloodGroupMaster::getName)));
+                Sort.by(Sort.Direction.ASC, "name"));
         Page<BloodGroupMaster> results = status == null || status.isBlank()
                 ? repository.findAll(pageRequest)
                 : repository.findByStatus(status, pageRequest);
@@ -72,8 +73,8 @@ public class BloodGroupMasterService {
     }
 
     private BloodGroupMaster require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Blood group master not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Blood group master not found"));
     }
 
     private static int normalizedSize(int size) {

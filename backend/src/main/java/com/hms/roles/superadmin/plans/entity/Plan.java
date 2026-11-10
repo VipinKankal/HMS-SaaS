@@ -2,10 +2,6 @@ package com.hms.roles.superadmin.plans.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.ForeignKey;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
@@ -16,16 +12,10 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import com.hms.common.persistence.ApplicationAssignedUuidAuditEntity;
-import com.hms.roles.superadmin.company.entity.Company;
 @Entity
 @Table(name = "plans", uniqueConstraints = @UniqueConstraint(
-        name = "uq_plans_company_code", columnNames = {"company_id", "code"}))
+        name = "uq_plans_code", columnNames = {"code"}))
 public class Plan extends ApplicationAssignedUuidAuditEntity {
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "company_id", nullable = false,
-            foreignKey = @ForeignKey(name = "fk_plans_company"))
-    private Company company;
 
     @Column(nullable = false, length = 100)
     private String name;
@@ -88,9 +78,6 @@ public class Plan extends ApplicationAssignedUuidAuditEntity {
     @Version
     @Column(name = "row_version", nullable = false)
     private Long rowVersion;
-
-    public Company getCompany() { return company; }
-    public void setCompany(Company company) { this.company = company; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

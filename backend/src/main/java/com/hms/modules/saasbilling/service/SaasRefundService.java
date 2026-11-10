@@ -2,7 +2,6 @@ package com.hms.modules.saasbilling.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,7 +11,6 @@ import java.time.Instant;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
-import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
@@ -20,16 +18,17 @@ import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.saasbilling.dto.request.SaasRefundRequest;
 import com.hms.modules.saasbilling.dto.response.SaasRefundResponse;
-import com.hms.modules.saasbilling.entity.SaasInvoice;
 import com.hms.modules.saasbilling.entity.SaasPayment;
 import com.hms.modules.saasbilling.entity.SaasRefund;
 import com.hms.modules.saasbilling.mapper.SaasRefundMapper;
 import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
 import com.hms.modules.saasbilling.repository.SaasPaymentRepository;
 import com.hms.modules.saasbilling.repository.SaasRefundRepository;
+
 /**
- * SaaS refund workflow: request against a captured SaaS payment, then approve and process. Access is
- * restricted to SUPER_ADMIN and COMPANY_ADMIN (with company scoping).
+ * SaaS refund workflow: request against a captured SaaS payment, then approve
+ * and process. Access is
+ * restricted to SUPER_ADMIN.
  */
 @Service
 public class SaasRefundService {
@@ -49,10 +48,10 @@ public class SaasRefundService {
     private final AuditService auditService;
 
     public SaasRefundService(SaasRefundRepository repository,
-                             SaasPaymentRepository paymentRepository,
-                             SaasInvoiceRepository invoiceRepository,
-                             AuthorizationService authorizationService,
-                             AuditService auditService) {
+            SaasPaymentRepository paymentRepository,
+            SaasInvoiceRepository invoiceRepository,
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.paymentRepository = paymentRepository;
         this.invoiceRepository = invoiceRepository;
@@ -63,8 +62,8 @@ public class SaasRefundService {
     @Transactional
     public SaasRefundResponse create(SaasRefundRequest request) {
         authorizationService.requireAnyRole("SUPER_ADMIN");
-        SaasPayment payment = paymentRepository.findById(request.saasPaymentId()).orElseThrow(() ->
-                new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "SaaS payment not found"));
+        SaasPayment payment = paymentRepository.findById(request.saasPaymentId())
+                .orElseThrow(() -> new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "SaaS payment not found"));
         requirePaymentAccess(payment);
         BigDecimal amount = request.amount();
         BigDecimal paid = payment.getAmount() == null ? BigDecimal.ZERO : payment.getAmount();
@@ -89,10 +88,10 @@ public class SaasRefundService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<SaasRefundResponse> list(UUID companyId, String status, int page, int size) {
-        UUID filterCompany = resolveListCompanyFilter(companyId);
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(SaasRefund::getCreatedAt)));
-        Page<SaasRefund> results = repository.search(filterCompany, blankToNull(status), pageable);
+    public PageResponse<SaasRefundResponse> list(String status, int page, int size) {
+        authorizationService.requireAnyRole("SUPER_ADMIN");
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<SaasRefund> results = repository.search(null, blankToNull(status), pageable);
         return PageResponse.from(results, SaasRefundMapper::toResponse);
     }
 
@@ -134,8 +133,8 @@ public class SaasRefundService {
     }
 
     private void requireRefundAccess(SaasRefund refund) {
-        SaasPayment payment = paymentRepository.findById(refund.getSaasPaymentId()).orElseThrow(() ->
-                new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "SaaS payment not found"));
+        SaasPayment payment = paymentRepository.findById(refund.getSaasPaymentId())
+                .orElseThrow(() -> new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "SaaS payment not found"));
         requirePaymentAccess(payment);
     }
 
@@ -144,28 +143,14 @@ public class SaasRefundService {
         if (user.hasRole("SUPER_ADMIN")) {
             return;
         }
-        SaasInvoice invoice = invoiceRepository.findById(payment.getSaasInvoiceId()).orElseThrow(() ->
-                new ResourceNotFoundException("SAAS_INVOICE_NOT_FOUND", "SaaS invoice not found"));
-        if (user.companyId() == null || invoice.getCompanyId() == null
-                || !invoice.getCompanyId().equals(user.companyId())) {
-            throw new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "SaaS payment not found");
-        }
-    }
-
-    private UUID resolveListCompanyFilter(UUID requestedCompanyId) {
-        var user = authorizationService.currentUser();
-        if (user.hasRole("SUPER_ADMIN")) {
-            return requestedCompanyId;
-        }
-        if (user.companyId() == null) {
-            throw new AuthorizationException("COMPANY_CONTEXT_REQUIRED", "No company context is available");
-        }
-        return user.companyId();
+        invoiceRepository.findById(payment.getSaasInvoiceId())
+                .orElseThrow(() -> new ResourceNotFoundException("SAAS_INVOICE_NOT_FOUND", "SaaS invoice not found"));
+        throw new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "SaaS payment not found");
     }
 
     private SaasRefund require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(REFUND_NOT_FOUND_CODE, "SaaS refund not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(REFUND_NOT_FOUND_CODE, "SaaS refund not found"));
     }
 
     private static String blankToNull(String value) {

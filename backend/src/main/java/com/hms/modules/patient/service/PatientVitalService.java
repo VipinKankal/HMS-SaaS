@@ -2,7 +2,6 @@ package com.hms.modules.patient.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,8 +21,10 @@ import com.hms.modules.patient.entity.PatientVital;
 import com.hms.modules.patient.mapper.PatientVitalMapper;
 import com.hms.modules.patient.repository.PatientRepository;
 import com.hms.modules.patient.repository.PatientVitalRepository;
+
 /**
- * Records and retrieves patient vitals. Exposed as a public, reusable service so other modules
+ * Records and retrieves patient vitals. Exposed as a public, reusable service
+ * so other modules
  * (OPD, IPD) can persist vitals against the same {@code patient_vitals} store.
  */
 @Service
@@ -39,9 +40,9 @@ public class PatientVitalService {
     private final AuditService auditService;
 
     public PatientVitalService(PatientVitalRepository repository,
-                               PatientRepository patientRepository,
-                               AuthorizationService authorizationService,
-                               AuditService auditService) {
+            PatientRepository patientRepository,
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.patientRepository = patientRepository;
         this.authorizationService = authorizationService;
@@ -67,14 +68,14 @@ public class PatientVitalService {
     @Transactional(readOnly = true)
     public PageResponse<PatientVitalResponse> listByPatient(UUID patientId, int page, int size) {
         requirePatient(patientId);
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(PatientVital::getRecordedAt)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "recordedAt"));
         Page<PatientVital> results = repository.findByPatientId(patientId, pageable);
         return PageResponse.from(results, PatientVitalMapper::toResponse);
     }
 
     private Patient requirePatient(UUID patientId) {
-        Patient patient = patientRepository.findById(patientId).orElseThrow(() ->
-                new ResourceNotFoundException(PATIENT_NOT_FOUND_CODE, "Patient not found"));
+        Patient patient = patientRepository.findById(patientId)
+                .orElseThrow(() -> new ResourceNotFoundException(PATIENT_NOT_FOUND_CODE, "Patient not found"));
         authorizationService.requireOrganizationMatch(patient.getOrganizationId());
         return patient;
     }

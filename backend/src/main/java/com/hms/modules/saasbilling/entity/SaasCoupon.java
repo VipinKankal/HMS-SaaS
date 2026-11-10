@@ -17,9 +17,6 @@ public class SaasCoupon {
     @Id
     private UUID id;
 
-    @Column(name = "company_id", nullable = true, columnDefinition = "UUID")
-    private UUID companyId;
-
     @Column(name = "code", nullable = true, columnDefinition = "VARCHAR(100)")
     private String code;
 
@@ -67,9 +64,6 @@ public class SaasCoupon {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
-
-    public UUID getCompanyId() { return companyId; }
-    public void setCompanyId(UUID companyId) { this.companyId = companyId; }
 
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }

@@ -34,6 +34,9 @@ public final class PostgresTestDatabase implements AutoCloseable {
     public static synchronized void configure(DynamicPropertyRegistry registry) {
         String url = System.getProperty("hms.test.jdbc-url");
         if (url != null) {
+            if (url.contains("hms_saas")) {
+                throw new IllegalArgumentException("Integration tests must never target an hms_saas database");
+            }
             if (!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test")) {
                 throw new IllegalArgumentException("External integration tests require a loopback hms_test database");
             }
@@ -47,7 +50,7 @@ public final class PostgresTestDatabase implements AutoCloseable {
             registry.add("spring.flyway.password", () -> password);
         } else {
             if (container == null) {
-                container = new PostgreSQLContainer(DockerImageName.parse("postgres:14-alpine"));
+                container = new PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"));
                 container = container.withDatabaseName("hms_test");
                 container = container.withUsername("hms_test");
                 container = container.withPassword("hms_test");

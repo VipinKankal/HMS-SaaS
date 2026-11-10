@@ -18,7 +18,6 @@ import com.hms.modules.branch.dto.response.BranchSettingResponse;
 import com.hms.modules.branch.service.BranchSettingService;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Branches")
 @RestController
 @RequestMapping("/api/v1/branches/{branchId}/settings")
 public class BranchSettingController {
@@ -28,8 +27,6 @@ public class BranchSettingController {
     public BranchSettingController(BranchSettingService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Branch Setting", description = "get Branch Setting. Service authorization checks include BRANCH_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<BranchSettingResponse>> get(
             @PathVariable UUID branchId,
@@ -37,8 +34,6 @@ public class BranchSettingController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(branchId), "Branch settings retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Branch Setting", description = "update Branch Setting. Service authorization checks include BRANCH_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping
     public ResponseEntity<ApiResponse<BranchSettingResponse>> update(
             @PathVariable UUID branchId,

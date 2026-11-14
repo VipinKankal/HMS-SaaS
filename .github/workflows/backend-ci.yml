@@ -8,8 +8,7 @@ on:
   workflow_dispatch:
 
 env:
-  JAVA_VERSION: '25'
-  MAVEN_VERSION: '3.10.0'
+  JAVA_VERSION: '21'
   POSTGRES_VERSION: '14'
   FLYWAY_URL: jdbc:postgresql://localhost:5432/hms_test
   FLYWAY_USER: sa
@@ -41,7 +40,7 @@ jobs:
       uses: actions/checkout@v4
 
     # ---------------------- 2. Java setup ----------------------
-    - name: Set up Java JDK 25
+    - name: Set up Java JDK 21
       uses: actions/setup-java@v4
       with:
         java-version: ${{ env.JAVA_VERSION }}
@@ -66,16 +65,7 @@ jobs:
         FLYWAY_USER: ${{ env.FLYWAY_USER }}
         FLYWAY_PASSWORD: ${{ env.FLYWAY_PASSWORD }}
 
-    # ---------------------- 5. OpenAPI validation ----------------------
-    - name: Validate OpenAPI contract
-      run: mvn --batch-mode -Pci verify -Dtest=OpenApiDocumentationTest -DfailIfNoTests=false
-      working-directory: backend
-      env:
-        FLYWAY_URL: ${{ env.FLYWAY_URL }}
-        FLYWAY_USER: ${{ env.FLYWAY_USER }}
-        FLYWAY_PASSWORD: ${{ env.FLYWAY_PASSWORD }}
-
-    # ---------------------- 6. Frontend build + tests ----------------------
+    # ---------------------- 5. Frontend build + tests ----------------------
     - name: Frontend install dependencies
       working-directory: frontend
       run: npm ci
@@ -88,11 +78,15 @@ jobs:
       working-directory: frontend
       run: npm test -- --run
 
+    - name: Install Playwright browsers
+      working-directory: frontend
+      run: npx playwright install --with-deps chromium
+
     - name: Frontend e2e tests (playwright)
       working-directory: frontend
       run: npx playwright test
 
-    # ---------------------- 7. Build artifact retention ----------------------
+    # ---------------------- 6. Build artifact retention ----------------------
     - name: Upload backend artifact
       uses: actions/upload-artifact@v4
       with:

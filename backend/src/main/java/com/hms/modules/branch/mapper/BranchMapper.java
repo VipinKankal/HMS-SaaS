@@ -26,7 +26,9 @@ public final class BranchMapper {
                 entity.getTimezone(),
                 entity.getStatus(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.isMainBranch(),
+                entity.getSetupStatus());
     }
 
     public static void apply(Branch entity, BranchRequest request, Organization organization) {

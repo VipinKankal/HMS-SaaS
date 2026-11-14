@@ -1,8 +1,7 @@
 ﻿import { useQuery } from '@tanstack/react-query';
-import { ownerErrorMessage } from '../services/ownerPortalClient';
 
-import { getOwnerSubscriptions } from '../services/ownerSubscriptionService';
 import { useOwnerRuntime } from '../components/OwnerRuntimeContext';
+import { getOwnerSubscriptions } from '../services/ownerSubscriptionService';
 
 export function useOwnerSubscriptions() {
   const { api, identity } = useOwnerRuntime();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isDemoDataReset, DEMO_RESET_MARKER, resetAllDemoData } from './demoDataReset.js';
+import { isDemoDataReset, resetAllDemoData, DEMO_RESET_MARKER } from './demoDataReset.js';
 
 function storage(entries = {}) {
   const data = new Map(Object.entries(entries));

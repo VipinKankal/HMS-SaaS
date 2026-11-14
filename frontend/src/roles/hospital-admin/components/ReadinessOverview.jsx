@@ -1,10 +1,10 @@
 import { Typography } from '@mui/material';
 
 import { useAdmin } from './AdminContext';
+import { directory } from '../services/adminService';
 import { useAdminQuery } from '../hooks/useAdminQuery';
 import { QueryState, SummaryCards } from './AdminPage';
 import { staffReadiness } from '../services/readiness';
-import { directory } from '../services/adminService';
 
 export function ReadinessOverview() {
   const context = useAdmin();

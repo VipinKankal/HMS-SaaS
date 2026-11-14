@@ -147,13 +147,14 @@ class StaffControllerWebTest {
 
     @Test
     void validateReturnsPublicPreview() throws Exception {
-        when(invitationService.validate("raw-token"))
+        when(invitationService.validate("raw-token", "citycare.localhost"))
                 .thenReturn(new StaffInvitationValidateResponse(
                         UUID.randomUUID(), "City Hospital", UUID.randomUUID(), "Main Branch",
                         "nurse@hospital.local", "RECEPTIONIST", "SENT",
                         Instant.now().plusSeconds(3600), true));
 
-        mockMvc.perform(get("/api/v1/staff/invitations/validate").param("token", "raw-token"))
+        mockMvc.perform(get("/api/v1/staff/invitations/validate").header("Host", "citycare.localhost")
+                        .param("token", "raw-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.valid").value(true))
                 .andExpect(jsonPath("$.data.roleCode").value("RECEPTIONIST"))
@@ -163,11 +164,12 @@ class StaffControllerWebTest {
     @Test
     void acceptReturnsActivatedAccount() throws Exception {
         UUID staffId = UUID.randomUUID();
-        when(invitationService.accept(any(StaffInvitationAcceptRequest.class)))
+        when(invitationService.accept(any(StaffInvitationAcceptRequest.class), org.mockito.ArgumentMatchers.eq("citycare.localhost")))
                 .thenReturn(new StaffInvitationAcceptResponse(staffId, UUID.randomUUID(),
                         UUID.randomUUID(), "nurse@hospital.local", "RECEPTIONIST", "ACTIVE"));
 
         mockMvc.perform(post("/api/v1/staff/invitations/accept")
+                        .header("Host", "citycare.localhost")
                         .contentType("application/json")
                         .content("{\"token\":\"raw-token\",\"password\":\"Str0ngPass!\"}"))
                 .andExpect(status().isOk())
@@ -186,11 +188,12 @@ class StaffControllerWebTest {
 
     @Test
     void acceptExpiredInvitationReturnsBusinessError() throws Exception {
-        when(invitationService.accept(any(StaffInvitationAcceptRequest.class)))
+        when(invitationService.accept(any(StaffInvitationAcceptRequest.class), org.mockito.ArgumentMatchers.eq("localhost")))
                 .thenThrow(new BusinessValidationException("INVITATION_EXPIRED",
                         "This invitation has expired"));
 
         mockMvc.perform(post("/api/v1/staff/invitations/accept")
+                        .header("Host", "localhost")
                         .contentType("application/json")
                         .content("{\"token\":\"raw-token\",\"password\":\"Str0ngPass!\"}"))
                 .andExpect(status().isBadRequest())

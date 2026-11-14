@@ -28,7 +28,12 @@ import com.hms.roles.superadmin.plans.repository.PlanRepository;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
 import com.hms.modules.invitation.repository.HospitalOwnerInvitationRepository;
+import com.hms.modules.hospitalurl.service.HospitalUrlService;
 import com.hms.modules.notification.event.NotificationEvent;import com.hms.common.code.DisplayCodeService;
+import com.hms.modules.timeline.repository.BranchSetupStepRepository;
+import com.hms.modules.timeline.service.TimelineService;
+import com.hms.modules.email.repository.EmailOutboxRepository;
+import com.hms.modules.email.service.OwnerInvitationEmailService;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -87,6 +92,16 @@ class BranchOnboardingServiceTest {
     private NotificationEventPublisher notificationPublisher;
     @Mock
     private DisplayCodeService displayCodes;
+    @Mock
+    private BranchSetupStepRepository branchSetupSteps;
+    @Mock
+    private HospitalUrlService hospitalUrlService;
+    @Mock
+    private TimelineService timelineService;
+    @Mock
+    private EmailOutboxRepository emailOutboxRepository;
+    @Mock
+    private OwnerInvitationEmailService ownerInvitationEmailService;
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID branchId = UUID.randomUUID();
@@ -101,7 +116,8 @@ class BranchOnboardingServiceTest {
                 planRepository, planFeatureRepository, subscriptionRepository, invoiceRepository,
                 paymentRepository, paymentTransactionRepository, authorization, invitationService,
                 invitationRepository, auditService, userRepository, notificationPublisher,
-                displayCodes);
+                displayCodes, branchSetupSteps, hospitalUrlService, timelineService,
+                emailOutboxRepository, ownerInvitationEmailService);
     }
 
     private Organization organization() {
@@ -461,12 +477,6 @@ class BranchOnboardingServiceTest {
         when(repository.findByIdForUpdate(onboardingId)).thenReturn(Optional.of(onboarding));
         when(planRepository.findById(recommendedPlanId)).thenReturn(Optional.of(activePlan()));
         when(planRepository.findById(planId)).thenReturn(Optional.of(activePlan()));
-        when(displayCodes.next("subscription_code_seq", "SUB-")).thenReturn("SUB-0001");
-        when(subscriptionRepository.save(any(Subscription.class))).thenAnswer(inv -> {
-            Subscription s = inv.getArgument(0);
-            s.setId(UUID.randomUUID());
-            return s;
-        });
         stubSaveOnboarding(onboarding);
         doNothing().when(auditService).record(any());
         doNothing().when(notificationPublisher).publish(any(NotificationEvent.class));
@@ -500,6 +510,43 @@ class BranchOnboardingServiceTest {
         verify(repository, never()).save(any());
     }
 
+    @Test
+    void legacyCompletionRejectsMissingReportOrRecommendationWithoutSideEffects() {
+        stubSuperAdminContext();
+        BranchOnboarding onboarding = pendingApprovalOnboarding();
+        onboarding.setVisitStatus("SCHEDULED");
+        when(repository.findByIdForUpdate(onboardingId)).thenReturn(Optional.of(onboarding));
+
+        for (BranchVisitCompletionRequest request : List.of(
+                new BranchVisitCompletionRequest("notes are not a report", null, planId,
+                        null, null, null, null, null, null, null, null),
+                new BranchVisitCompletionRequest(null, "report", null,
+                        null, null, null, null, null, null, null, null))) {
+            assertThatThrownBy(() -> service().completeVisit(onboardingId, request))
+                    .isInstanceOf(BusinessValidationException.class);
+        }
+
+        assertThat(onboarding.getVisitStatus()).isEqualTo("SCHEDULED");
+        assertThat(onboarding.getVisitReportSubmittedAt()).isNull();
+        verify(repository, never()).save(any());
+        verifyNoInteractions(planRepository, subscriptionRepository, branchRepository,
+                auditService, notificationPublisher, paymentRepository, invoiceRepository);
+    }
+
+    @Test
+    void legacyInlineCustomPlanRequiresCanonicalWorkflowWithoutSideEffects() {
+        stubSuperAdminContext();
+        BranchVisitCompletionRequest request = new BranchVisitCompletionRequest(null, "report", null,
+                "Custom", BigDecimal.TEN, null, null, "MONTHLY", "INR", 0, "Description");
+
+        assertThatThrownBy(() -> service().completeVisit(onboardingId, request))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(e -> assertThat(((BusinessValidationException) e).getCode())
+                        .isEqualTo("SITE_VISIT_CUSTOM_PLAN_REQUIRED"));
+
+        verifyNoInteractions(repository, planRepository, subscriptionRepository, branchRepository,
+                auditService, notificationPublisher, paymentRepository, invoiceRepository);
+    }
     // ------------------------------------------------- SUPER_ADMIN final branch authorization
 
     @Test
@@ -521,6 +568,9 @@ class BranchOnboardingServiceTest {
     @Test
     void approveBranchBySuperAdminAfterOwnerConfirmation() {
         stubSuperAdminContext();
+        Branch pendingBranch = new Branch();
+        pendingBranch.setSetupStatus(Branch.SETUP_PENDING);
+        when(branchRepository.findById(branchId)).thenReturn(Optional.of(pendingBranch));
         BranchOnboarding onboarding = pendingApprovalOnboarding();
         onboarding.setOwnerPlanDecision("ACCEPT");
         onboarding.setSubscriptionId(null); // subscription created at approval
@@ -730,5 +780,63 @@ class BranchOnboardingServiceTest {
         verify(paymentRepository, never()).save(any());
         verify(paymentTransactionRepository, never()).save(any());
         verify(invoiceRepository, never()).save(any());
+    }
+
+    @Test
+    void siteVisitReportSubmissionCompletesVisitAndQueuesOwnerNotificationAtomically() {
+        stubSuperAdminContext();
+        BranchOnboarding onboarding = pendingApprovalOnboarding();
+        onboarding.setVisitStatus("SCHEDULED");
+        onboarding.setScheduledVisitDate(LocalDate.now());
+        onboarding.setScheduledVisitTime(java.time.LocalTime.of(10, 30));
+        UUID customPlanId = UUID.randomUUID();
+        onboarding.setSiteVisitCustomPlan(new java.util.LinkedHashMap<>(java.util.Map.of(
+                "id", customPlanId.toString(), "name", "Visit Custom", "price", new BigDecimal("1500.00"),
+                "billingDuration", "Monthly", "includedFeatures", List.of("OPD"), "terms", "Net 30")));
+        when(repository.findByIdForUpdate(onboardingId)).thenReturn(Optional.of(onboarding));
+        when(repository.save(any(BranchOnboarding.class))).thenAnswer(inv -> inv.getArgument(0));
+        doNothing().when(auditService).record(any());
+        doNothing().when(notificationPublisher).publish(any(NotificationEvent.class));
+
+        BranchOnboardingResponse response = service().submitSiteVisitReport(onboardingId,
+                new SiteVisitReportSubmissionRequest("Facility and operational observations", null,
+                        customPlanId));
+
+        assertThat(response.visitStatus()).isEqualTo("COMPLETED");
+        assertThat(response.visitReportSubmittedAt()).isNotNull();
+        assertThat(response.visitReportSubmittedBy()).isEqualTo(userId);
+        assertThat(response.verificationReport()).isEqualTo("Facility and operational observations");
+        assertThat(response.recommendedPlanSnapshot()).containsEntry("name", "Visit Custom");
+        assertThat(response.planRecommendationStatus()).isEqualTo("PENDING_OWNER_CONFIRMATION");
+        verify(notificationPublisher).publish(argThat(event ->
+                "SITE_VISIT_RECOMMENDATION_SUBMITTED".equals(event.eventType())
+                        && event.body().contains("Facility and operational observations")
+                        && event.body().contains("Visit Custom")));
+        verify(subscriptionRepository, never()).save(any());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void siteVisitDecisionRecordsChoiceWithoutApprovingBranchOrChangingSubscription(boolean accepted) {
+        stubOwnerContext();
+        BranchOnboarding onboarding = pendingApprovalOnboarding();
+        onboarding.setVisitReportSubmittedAt(now);
+        onboarding.setVisitStatus("COMPLETED");
+        onboarding.setPlanRecommendationStatus("PENDING_OWNER_CONFIRMATION");
+        onboarding.setRecommendedPlanSnapshot(java.util.Map.of("name", "Visit Custom"));
+        when(repository.findByIdForUpdate(onboardingId)).thenReturn(Optional.of(onboarding));
+        when(repository.save(any(BranchOnboarding.class))).thenAnswer(inv -> inv.getArgument(0));
+        doNothing().when(auditService).record(any());
+
+        String previousStatus = onboarding.getStatus();
+        BranchOnboardingResponse response = service().confirmRecommendedPlan(onboardingId, accepted);
+
+        assertThat(onboarding.getOwnerPlanDecision()).isEqualTo(accepted ? "ACCEPT" : "REJECT");
+        assertThat(response.planRecommendationStatus()).isEqualTo(accepted ? "ACCEPTED" : "DECLINED");
+        assertThat(onboarding.getStatus()).isEqualTo(previousStatus);
+        verify(branchRepository, never()).save(any());
+        verifyNoInteractions(hospitalUrlService);
+        verify(subscriptionRepository, never()).findForUpdate(any());
+        verify(subscriptionRepository, never()).save(any());
     }
 }

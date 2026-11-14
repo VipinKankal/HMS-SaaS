@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-
+import { DashboardContent } from 'src/layouts/dashboard';
 import {
   Box,
   Card,
@@ -14,8 +14,6 @@ import {
   Breadcrumbs,
   LinearProgress,
 } from '@mui/material';
-
-import { DashboardContent } from 'src/layouts/dashboard';
 
 import { ownerBackendApi } from '../../services/ownerBackendApi';
 import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';

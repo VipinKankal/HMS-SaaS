@@ -43,7 +43,7 @@ public class TenantRoleProvisioner {
 
     /** Staff roles a hospital owner/administrator may assign directly. */
     public static final Set<String> STAFF_ROLE_CODES = Set.of(
-            "DOCTOR", "NURSE", "RECEPTIONIST", "LAB_TECHNICIAN", "RADIOLOGIST", "ACCOUNTANT");
+            "DOCTOR", "RECEPTIONIST", "LABORATORY_STAFF", "RADIOLOGY_STAFF");
 
     /** Roles that may only ever be assigned by a platform super administrator. */
     public static final Set<String> PRIVILEGED_ROLE_CODES = Set.of(
@@ -73,10 +73,6 @@ public class TenantRoleProvisioner {
                             "APPOINTMENT_VIEW", "CLINICAL_CONSULTATION_VIEW",
                             "CLINICAL_DIAGNOSIS_VIEW", "CLINICAL_PRESCRIPTION_VIEW",
                             "CLINICAL_NOTE_VIEW"))),
-            Map.entry("NURSE", new RoleDefinition("Nurse", "Nursing care practitioner",
-                    Set.of("OPD_VIEW", "PATIENT_IDENTIFIER_VIEW", "PATIENT_VITAL_VIEW",
-                            "PATIENT_VITAL_CREATE", "PATIENT_VITAL_UPDATE",
-                            "APPOINTMENT_VIEW", "CLINICAL_NOTE_VIEW"))),
             Map.entry("RECEPTIONIST", new RoleDefinition("Receptionist", "Front-desk registration, scheduling, and patient services",
                     Set.of("PATIENT_IDENTIFIER_VIEW", "PATIENT_IDENTIFIER_CREATE",
                             "PATIENT_IDENTIFIER_UPDATE", "APPOINTMENT_VIEW", "APPOINTMENT_CREATE",
@@ -88,13 +84,10 @@ public class TenantRoleProvisioner {
                             "RECEP_REFUND_REQUEST", "RECEP_DOCUMENT_VIEW",
                             "RECEP_QUEUE_VIEW", "RECEP_TASK_VIEW", "RECEP_WORKLIST_VIEW",
                             "RECEP_HANDOVER_VIEW"))),
-            Map.entry("LAB_TECHNICIAN", new RoleDefinition("Lab Technician", "Laboratory operations",
+            Map.entry("LABORATORY_STAFF", new RoleDefinition("Laboratory Staff", "Laboratory operations",
                     Set.of("LAB_ORDER_VIEW", "LAB_ORDER_CREATE", "LAB_RESULT_VIEW"))),
-            Map.entry("RADIOLOGIST", new RoleDefinition("Radiologist", "Radiology operations",
-                    Set.of("RADIOLOGY_ORDER_VIEW", "RADIOLOGY_REPORT_VIEW", "PACS_VIEW"))),
-            Map.entry("ACCOUNTANT", new RoleDefinition("Accountant", "Financial reporting",
-                    Set.of("PATIENT_CHARGE_CREATE", "PATIENT_CHARGE_UPDATE", "REPORT_QUERY",
-                            "REPORT_EXPORT"))));
+            Map.entry("RADIOLOGY_STAFF", new RoleDefinition("Radiology Staff", "Radiology operations",
+                    Set.of("RADIOLOGY_ORDER_VIEW", "RADIOLOGY_REPORT_VIEW", "PACS_VIEW"))));
 
     private final RoleRepository roleRepository;
     private final PermissionRepository permissionRepository;

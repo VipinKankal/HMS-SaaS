@@ -1,13 +1,55 @@
-const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+import { resolveHostname } from './hostnameResolver.js';
 
 const SESSION_KEYS = {
   SUPER_ADMIN: 'hms-super-admin-auth',
+  HOSPITAL: 'hms-hospital-auth',
   HOSPITAL_OWNER: 'hms-hospital-owner-auth',
   HOSPITAL_ADMIN: 'hms-hospital-admin-auth',
+  DOCTOR: 'hms-doctor-auth',
+  LABORATORY: 'hms-laboratory-auth',
+  RADIOLOGY: 'hms-radiology-auth',
+  RECEPTIONIST: 'hms-receptionist-auth',
 };
 
 const IDLE_WARNING_MINUTES = 2;
 const SILENT_REFRESH_MINUTES = 2;
+
+function under(pathname, prefix) {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+function getSessionRoleForPath(hostType, pathname) {
+  if (hostType === 'PLATFORM') return 'SUPER_ADMIN';
+  if (under(pathname, '/hospital-owner') || under(pathname, '/owner/setup-password')) return 'HOSPITAL_OWNER';
+  if (under(pathname, '/hospital-admin') || under(pathname, '/admin/setup-password')) return 'HOSPITAL_ADMIN';
+  if (under(pathname, '/doctor')) return 'DOCTOR';
+  if (under(pathname, '/laboratory')) return 'LABORATORY';
+  if (under(pathname, '/radiology')) return 'RADIOLOGY';
+  if (under(pathname, '/receptionist')) return 'RECEPTIONIST';
+  return 'HOSPITAL';
+}
+
+function loginPathForRole(role, hostType) {
+  if (hostType === 'PLATFORM') return '/super-admin/login';
+  if (hostType !== 'TENANT') return null;
+  if (role === 'HOSPITAL_OWNER') return '/hospital-owner/login';
+  if (role === 'HOSPITAL_ADMIN') return '/hospital-admin/login';
+  return '/hospital/login';
+}
+
+function setHospitalRoleAuth(role, auth) {
+  const sessionRole = {
+    HOSPITAL_OWNER: 'HOSPITAL_OWNER',
+    HOSPITAL_ADMIN: 'HOSPITAL_ADMIN',
+    DOCTOR: 'DOCTOR',
+    RECEPTIONIST: 'RECEPTIONIST',
+    LABORATORY_STAFF: 'LABORATORY',
+    RADIOLOGY_STAFF: 'RADIOLOGY',
+  }[role];
+  if (!sessionRole) return false;
+  getSessionManager(sessionRole).setAuth({ ...auth, selectedRole: role });
+  return true;
+}
 
 function getAuth(storageKey) {
   try {
@@ -83,6 +125,23 @@ class SessionManager {
     this.notifyListeners(null);
   }
 
+  async logout() {
+    const auth = this.getAuth();
+    try {
+      if (auth?.refreshToken) {
+        await this.apiFetch('/api/v1/auth/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: auth.refreshToken }),
+        });
+      }
+    } catch {
+      // Local logout must still complete when the backend is unavailable.
+    } finally {
+      this.clearAuth();
+    }
+  }
+
   onAuthChange(listener) {
     this.listeners.push(listener);
     return () => {
@@ -106,7 +165,7 @@ class SessionManager {
 
     this.refreshPromise = (async () => {
       try {
-        const response = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+        const response = await fetch('/api/v1/auth/refresh', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken: auth.refreshToken }),
@@ -115,17 +174,23 @@ class SessionManager {
           this.clearAuth();
           return null;
         }
-        const body = await response.json();
-        const newAuth = body.data;
-        if (!newAuth || !newAuth.accessToken) {
+        const body = await response.json().catch(() => null);
+        const newAuth = body?.data;
+        const rotatedRefreshToken = newAuth?.refreshToken;
+        if (!newAuth?.accessToken
+          || typeof rotatedRefreshToken !== 'string'
+          || !/^[A-Za-z0-9_-]{43}$/.test(rotatedRefreshToken)
+          || rotatedRefreshToken === auth.refreshToken) {
           this.clearAuth();
           return null;
         }
-        newAuth.refreshToken = auth.refreshToken;
-        newAuth.issuedAt = Date.now();
-        newAuth.lastActivityAt = auth.lastActivityAt || Date.now();
-        this.setAuth(newAuth);
-        return newAuth;
+        const refreshedAuth = {
+          ...newAuth,
+          issuedAt: Date.now(),
+          lastActivityAt: auth.lastActivityAt || Date.now(),
+        };
+        this.setAuth(refreshedAuth);
+        return refreshedAuth;
       } finally {
         this.refreshPromise = null;
       }
@@ -136,10 +201,15 @@ class SessionManager {
   async apiFetch(path, options = {}) {
     const auth = this.getAuth();
     const headers = new Headers(options.headers || {});
-    const requestUrl = new URL(`${API_URL}${path.startsWith('/') ? path : `/${path}`}`, window.location.origin);
-    const isApiRequest = requestUrl.origin === window.location.origin || (API_URL && requestUrl.origin === API_URL);
+    if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(path)) {
+      throw new Error('API requests must use the current HMS origin.');
+    }
+    const requestUrl = new URL(path.startsWith('/') ? path : `/${path}`, window.location.origin);
+    if (requestUrl.origin !== window.location.origin) {
+      throw new Error('API requests must use the current HMS origin.');
+    }
 
-    if (isApiRequest && auth?.accessToken) {
+    if (auth?.accessToken) {
       headers.set('Authorization', `Bearer ${auth.accessToken}`);
     }
 
@@ -154,15 +224,9 @@ class SessionManager {
         response = await fetch(requestUrl, { ...options, headers });
       } else {
         this.clearAuth();
-        if (window.location.pathname.startsWith('/super-admin')) {
-          window.location.assign('/super-admin/login');
-        } else if (window.location.pathname.startsWith('/hospital-admin')) {
-          window.location.assign('/hospital-admin/login');
-        } else if (window.location.pathname.startsWith('/hospital-owner')) {
-          window.location.assign('/hospital-owner/login');
-        } else if (window.location.pathname.startsWith('/hospital')) {
-          window.location.assign('/hospital/login');
-        }
+        const hostType = resolveHostname(window.location.host).type;
+        const loginPath = loginPathForRole(this.role, hostType);
+        if (loginPath) window.location.assign(loginPath);
       }
     }
 
@@ -190,4 +254,7 @@ function getSessionManager(role) {
   return sessionManagers[role];
 }
 
-export { SessionManager, getSessionManager, SESSION_KEYS, getAuth, setAuth, clearAuth };
+export {
+  getAuth, setAuth, clearAuth, SESSION_KEYS, SessionManager, loginPathForRole,
+  getSessionManager, setHospitalRoleAuth, getSessionRoleForPath,
+};

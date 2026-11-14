@@ -1,18 +1,52 @@
-import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiFetch } from 'src/services/apiClient';
 import { Iconify } from 'src/components/iconify';
-import { Button, Table, TableHead, TableRow, TableCell, TableBody, TableFooter, Chip, Box, Typography, IconButton, MenuItem, TableContainer } from '@mui/material';
-
+import { apiFetch } from 'src/services/apiClient';
 import { UserView } from 'src/sections/user/view';
+import { useRef, useState, useEffect } from 'react';
+import { EditHospitalDrawer } from 'src/roles/super-admin/components/EditHospitalDrawer';
+import {
+  Box,
+  Chip,
+  Table,
+  Dialog,
+  Button,
+  TableRow,
+  MenuItem,
+  TextField,
+  TableHead,
+  TableCell,
+  TableBody,
+  Typography,
+  IconButton,
+  TableFooter,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TableContainer,
+} from '@mui/material';
 
 const hospitalHeadLabel = [
   { id: 'name', label: 'Hospital Name' },
-  { id: 'type', label: 'Hospital Type' },
+  { id: 'company', label: 'Owner Name' },
+  { id: 'role', label: 'Hospital Type' },
   { id: 'city', label: 'City' },
-  { id: 'status', label: 'Status' },
-  { id: 'actions', label: 'Actions' },
+  { id: 'actions', label: '' },
 ];
+
+function getHospitalStatus(item) {
+  const statusKey = String(
+    item.setupStatus || item.registrationStatus || item.status || ''
+  ).toUpperCase();
+  if (['PENDING', 'PENDING_SETUP', 'SETUP_PENDING'].includes(statusKey)) return 'Pending Setup';
+  if (['ACTIVE', 'COMPLETE', 'COMPLETED', 'SETUP_COMPLETE'].includes(statusKey))
+    return 'Setup Complete';
+  return (
+    statusKey
+      .replaceAll('_', ' ')
+      .toLowerCase()
+      .replace(/(^|\s)\S/g, (letter) => letter.toUpperCase()) || 'Pending Setup'
+  );
+}
 
 function HospitalsPage() {
   const navigate = useNavigate();
@@ -20,14 +54,14 @@ function HospitalsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize] = useState(20);
   const [total, setTotal] = useState(0);
-  const [archiveOpen, setArchiveOpen] = useState(false);
-  const [archiveHospitalId, setArchiveHospitalId] = useState(null);
-  const [archiveReason, setArchiveReason] = useState('');
-  const [archiveLoading, setArchiveLoading] = useState(false);
-  const [restoreOpen, setRestoreOpen] = useState(false);
-  const [restoreHospitalId, setRestoreHospitalId] = useState(null);
+  const [deleteHospital, setDeleteHospital] = useState(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [editingHospital, setEditingHospital] = useState(null);
+  const editTriggerRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -39,18 +73,29 @@ function HospitalsPage() {
           const items = body.data?.content || [];
           const totalCount = body?.meta?.totalItems || items.length;
           setTotal(totalCount);
-          setRegistered(items.map((item) => ({
-            id: item.id,
-            name: item.name,
-            type: item.hospitalType || item.type || '—',
-            city: item.city,
-            status: item.status?.toLowerCase() || 'pending',
-            isArchived: item.status?.includes('archived') || false,
-          })));
+          setRegistered(
+            items.map((item) => ({
+              id: item.id,
+              name: item.name,
+              company: item.ownerName || '—',
+              role: item.hospitalType || item.type || '—',
+              type: item.hospitalType || item.type || '—',
+              city: item.city,
+              status: getHospitalStatus(item),
+              statusKey: String(
+                item.setupStatus || item.registrationStatus || item.status || 'PENDING'
+              ).toLowerCase(),
+              isArchived: item.status?.includes('archived') || false,
+            }))
+          );
         }
       })
-      .catch(() => { if (active) setRegistered([]); });
-    return () => { active = false; };
+      .catch(() => {
+        if (active) setRegistered([]);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filtered = registered.filter((item) => {
@@ -61,9 +106,12 @@ function HospitalsPage() {
         item.city.toLowerCase().includes(term) ||
         item.status.toLowerCase().includes(term)
       : true;
-    const matchesStatus = statusFilter === 'all'
-      ? true
-      : item.status.toLowerCase() === statusFilter;
+    const matchesStatus =
+      statusFilter === 'all'
+        ? true
+        : statusFilter === 'active'
+          ? ['active', 'setup_complete', 'completed'].includes(item.statusKey)
+          : ['pending', 'pending_setup', 'setup_pending'].includes(item.statusKey);
     return matchesSearch && matchesStatus;
   });
 
@@ -77,200 +125,268 @@ function HospitalsPage() {
     setStatusFilter(e.target.value);
   };
 
-  const openArchiveModal = (id) => {
-    setArchiveHospitalId(id);
-    setArchiveReason('');
-    setArchiveOpen(true);
+  const openEditor = (hospital, event) => {
+    editTriggerRef.current = event?.currentTarget || null;
+    setEditingHospital(hospital);
   };
 
-  const openRestoreModal = (id) => {
-    setRestoreHospitalId(id);
-    setRestoreOpen(true);
+  const handleSaved = (saved) => {
+    setRegistered((previous) =>
+      previous.map((hospital) =>
+        hospital.id === saved.id
+          ? {
+              ...hospital,
+              name: saved.name || hospital.name,
+              company: saved.ownerName || hospital.company,
+              role: saved.hospitalType || hospital.role,
+              type: saved.hospitalType || hospital.type,
+              city: saved.city || hospital.city,
+              status: getHospitalStatus(saved),
+              statusKey: String(
+                saved.setupStatus || saved.registrationStatus || saved.status || hospital.statusKey
+              ).toLowerCase(),
+            }
+          : hospital
+      )
+    );
   };
 
-  const handleArchive = async () => {
-    if (archiveReason.trim() !== 'REMOVE') {
-      setArchiveOpen(false);
-      alert('Confirmation required: type "REMOVE" to proceed.');
+  const openDeleteDialog = (hospital) => {
+    setDeleteHospital(hospital);
+    setDeleteConfirmation('');
+    setDeleteError('');
+  };
+
+  const handleDelete = async () => {
+    if (deleteConfirmation.trim() !== deleteHospital?.name) {
+      setDeleteError('Type the hospital name exactly to confirm permanent deletion.');
       return;
     }
-    setArchiveLoading(true);
+    setDeleteLoading(true);
     try {
-      const response = await apiFetch(`/api/v1/organizations/${archiveHospitalId}`, {
+      const response = await apiFetch(`/api/v1/organizations/${deleteHospital.id}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ organizationName: null, archiveReason: archiveReason }),
+        body: JSON.stringify({ organizationName: deleteHospital.name }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || 'Archive failed.');
-      setArchiveOpen(false);
-      setArchiveReason('');
-      setArchiveLoading(false);
-      // Refresh hospitals list
-      setRegistered((prev) => prev.filter((h) => h.id !== archiveHospitalId));
+      if (!response.ok) throw new Error(body.message || 'Permanent deletion failed.');
+      setRegistered((prev) => prev.filter((hospital) => hospital.id !== deleteHospital.id));
       setTotal((prev) => prev - 1);
+      setDeleteHospital(null);
     } catch (error) {
-      setArchiveLoading(false);
-      alert(error.message || 'Archive failed.');
+      setDeleteError(error.message || 'Permanent deletion failed.');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
-  const handleRestore = async () => {
-    setRestoreOpen(false);
-    setArchiveLoading(true);
-    try {
-      const response = await apiFetch(`/api/v1/organizations/${restoreHospitalId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ restore: true }),
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || 'Restore failed.');
-      setRestoreOpen(false);
-      setArchiveLoading(false);
-      // Refresh hospitals list - restore hospital
-      const restored = {
-        id: restoreHospitalId,
-        name: 'Restored Hospital',
-        type: '—',
-        city: '',
-        status: 'active',
-        isArchived: false,
-      };
-      setRegistered((prev) => [...prev, restored]);
-      setTotal((prev) => prev + 1);
-    } catch (error) {
-      setArchiveLoading(false);
-      alert(error.message || 'Restore failed.');
-    }
-  };
+  const deleteDialog = (
+    <Dialog
+      open={Boolean(deleteHospital)}
+      onClose={() => !deleteLoading && setDeleteHospital(null)}
+    >
+      <DialogTitle>Delete hospital permanently?</DialogTitle>
+      <DialogContent>
+        <Typography sx={{ mb: 2 }}>
+          This cannot be undone. Type <strong>{deleteHospital?.name}</strong> to confirm.
+        </Typography>
+        <TextField
+          autoFocus
+          fullWidth
+          label="Hospital name"
+          value={deleteConfirmation}
+          onChange={(event) => setDeleteConfirmation(event.target.value)}
+          error={Boolean(deleteError)}
+          helperText={deleteError}
+        />
+      </DialogContent>
+      <DialogActions>
+        <Button disabled={deleteLoading} onClick={() => setDeleteHospital(null)}>
+          Cancel
+        </Button>
+        <Button color="error" disabled={deleteLoading} onClick={handleDelete} variant="contained">
+          Delete permanently
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
 
   return (
-    <UserView
-      title="Registered Hospitals"
-      createLabel="New hospital"
-      searchPlaceholder="Search hospital by name, ID, city or email..."
-      headLabel={hospitalHeadLabel}
-      data={paged}
-      onCreate={() => navigate('/super-admin/hospitals/create')}
-      onView={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}`)}
-      onEdit={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}/edit`)}
-      onRemove={(hospital) => openArchiveModal(hospital.id)}
-    >
-      <div className="hospitals-management">
-        <div className="hospitals-header">
-          <h2>Registered Hospitals</h2>
-          <p>Hospital registration and setup management</p>
-          <Button variant="contained" onClick={() => navigate('/super-admin/hospitals/create')}>
-            Register
-          </Button>
-        </div>
+    <>
+      <UserView
+        title="Registered Hospitals"
+        createLabel="New hospital"
+        searchPlaceholder="Search hospital by name, ID, city or email..."
+        headLabel={hospitalHeadLabel}
+        data={paged}
+        onCreate={() => navigate('/super-admin/hospitals/create')}
+        onView={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}`)}
+        onEdit={(hospital) => openEditor(hospital)}
+        onRemove={openDeleteDialog}
+        extraContent={deleteDialog}
+        showVerified={false}
+        showStatus={false}
+        showCity
+      >
+        <div className="hospitals-management">
+          <div className="hospitals-header">
+            <h2>Registered Hospitals</h2>
+            <p>Hospital registration and setup management</p>
+            <Button variant="contained" onClick={() => navigate('/super-admin/hospitals/create')}>
+              Register
+            </Button>
+          </div>
 
-        <div className="hospitals-kpi-grid">
-          <KpiCard total={total} label="Total Hospitals" />
-          <KpiCard total={registered.filter(r => r.status === 'active').length} label="Active Hospitals" />
-          <KpiCard total={registered.filter(r => r.status === 'pending').length} label="Pending Setup" />
-        </div>
+          <div className="hospitals-kpi-grid">
+            <KpiCard total={total} label="Total Hospitals" />
+            <KpiCard
+              total={registered.filter((r) => r.status === 'active').length}
+              label="Active Hospitals"
+            />
+            <KpiCard
+              total={registered.filter((r) => r.status === 'pending').length}
+              label="Pending Setup"
+            />
+          </div>
 
-        <div className="hospitals-search-filter">
-          <Input
-            placeholder="Search hospital by name, ID, city or email..."
-            value={searchTerm}
-            onChange={handleSearchChange}
-            sx={{ flex: 1, mr: 2 }}
-          />
-          <Select
-            value={statusFilter}
-            onChange={handleStatusChange}
-            sx={{ mr: 2, minWidth: 150 }}
-          >
-            <MenuItem value="all">All Hospitals</MenuItem>
-            <MenuItem value="active">Active</MenuItem>
-            <MenuItem value="pending">Pending Setup</MenuItem>
-            <MenuItem value="archived">Archived</MenuItem>
-          </Select>
-        </div>
+          <div className="hospitals-search-filter">
+            <Input
+              placeholder="Search hospital by name, ID, city or email..."
+              value={searchTerm}
+              onChange={handleSearchChange}
+              sx={{ flex: 1, mr: 2 }}
+            />
+            <Select
+              value={statusFilter}
+              onChange={handleStatusChange}
+              sx={{ mr: 2, minWidth: 150 }}
+            >
+              <MenuItem value="all">All Hospitals</MenuItem>
+              <MenuItem value="active">Active</MenuItem>
+              <MenuItem value="pending">Pending Setup</MenuItem>
+              <MenuItem value="archived">Archived</MenuItem>
+            </Select>
+          </div>
 
-        <TableContainer>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>{'Hospital Name'}</TableCell>
-                <TableCell>{'Hospital Type'}</TableCell>
-                <TableCell>{'City / State'}</TableCell>
-                <TableCell>{'Registration Status'}</TableCell>
-                <TableCell sx={{ width: 140 }}>{'Actions'}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {paged.map((hospital) => (
-                <TableRow key={hospital.id}>
-                  <TableCell component="td" sx={{ pt: 0 }}>
-                    <Box display="flex" alignItems="flexStart" gap={1}>
-                      <Typography variant="body1" component="div">
-                        {hospital.name}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {hospital.id}
-                      </Typography>
-                    </Box>
-                  </TableCell>
-                  <TableCell>{hospital.type}</TableCell>
-                  <TableCell>{hospital.city}</TableCell>
-                  <TableCell>
-                    <Chip
-                      label={hospital.status}
-                      color={hospital.status === 'active' ? 'success' : hospital.status === 'pending' ? 'warning' : 'error'}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Box sx={{ display: 'flex', gap: 1 }}>
-                      <IconButton size="small" aria-label="View" onClick={() => navigate(`/super-admin/hospitals/${hospital.id}`)}>
-                        <Iconify icon="lucide:eye" />
-                      </IconButton>
-                      <IconButton size="small" aria-label="Edit" onClick={() => navigate(`/super-admin/hospitals/${hospital.id}/edit`)}>
-                        <Iconify icon="lucide:edit" />
-                      </IconButton>
-                      {hospital.isArchived ? (
-                        <IconButton size="small" aria-label="Restore" onClick={() => openRestoreModal(hospital.id)}>
-                          <Iconify icon="lucide:undo" />
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Hospital Name</TableCell>
+                  <TableCell>Hospital Type</TableCell>
+                  <TableCell>City / State</TableCell>
+                  <TableCell>Registration Status</TableCell>
+                  <TableCell sx={{ width: 140 }}>Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {paged.map((hospital) => (
+                  <TableRow key={hospital.id}>
+                    <TableCell component="td" sx={{ pt: 0 }}>
+                      <Box display="flex" alignItems="flexStart" gap={1}>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography variant="body1" component="div" noWrap>
+                            {hospital.name}
+                          </Typography>
+                          {hospital.id && (
+                            <Typography
+                              component="a"
+                              href={`/super-admin/hospitals/${hospital.id}`}
+                              variant="caption"
+                              color="text.secondary"
+                              noWrap
+                              sx={{ display: 'block', maxWidth: 220, textDecoration: 'none' }}
+                            >
+                              {`${window.location.origin}/super-admin/hospitals/${hospital.id}`}
+                            </Typography>
+                          )}
+                        </Box>
+                      </Box>
+                    </TableCell>
+                    <TableCell>{hospital.type}</TableCell>
+                    <TableCell>{hospital.city}</TableCell>
+                    <TableCell>
+                      <Chip
+                        label={hospital.status}
+                        color={
+                          hospital.status === 'active'
+                            ? 'success'
+                            : hospital.status === 'pending'
+                              ? 'warning'
+                              : 'error'
+                        }
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Box sx={{ display: 'flex', gap: 1 }}>
+                        <IconButton
+                          size="small"
+                          aria-label="View"
+                          onClick={() => navigate(`/super-admin/hospitals/${hospital.id}`)}
+                        >
+                          <Iconify icon="lucide:eye" />
                         </IconButton>
-                      ) : (
-                        <IconButton size="small" aria-label="Archive" onClick={() => openArchiveModal(hospital.id)}>
-                          <Iconify icon="lucide:archive" />
+                        <IconButton
+                          size="small"
+                          aria-label="Edit"
+                          onClick={(event) => openEditor(hospital, event)}
+                        >
+                          <Iconify icon="lucide:edit" />
                         </IconButton>
-                      )}
-                    </Box>
+                        <IconButton
+                          size="small"
+                          aria-label="Delete permanently"
+                          onClick={() => openDeleteDialog(hospital)}
+                        >
+                          <Iconify icon="lucide:trash-bin-trash" />
+                        </IconButton>
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableCell colSpan={6}>
+                    {total === 0 ? (
+                      <Typography variant="body2" color="text.secondary">
+                        No hospitals found.
+                      </Typography>
+                    ) : (
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Typography variant="caption" color="text.secondary">
+                          Showing {filtered.length} of {total} hospitals
+                        </Typography>
+                        <Pagination
+                          count={Math.ceil(total / pageSize)}
+                          page={page}
+                          onChange={setPage}
+                        />
+                      </Box>
+                    )}
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell colSpan={6}>
-                  {total === 0 ? (
-                    <Typography variant="body2" color="text.secondary">
-                      No hospitals found.
-                    </Typography>
-                  ) : (
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Typography variant="caption" color="text.secondary">
-                        Showing {filtered.length} of {total} hospitals
-                      </Typography>
-                      <Pagination
-        count={Math.ceil(total / pageSize)}
-        page={page}
-        onChange={setPage}
+              </TableFooter>
+            </Table>
+          </TableContainer>
+        </div>
+      </UserView>
+      <EditHospitalDrawer
+        open={Boolean(editingHospital)}
+        hospitalId={editingHospital?.id}
+        hospital={editingHospital}
+        triggerRef={editTriggerRef}
+        onClose={() => setEditingHospital(null)}
+        onSaved={handleSaved}
       />
-                    </Box>
-                  )}
-                </TableCell>
-              </TableRow>
-            </TableFooter>
-          </Table>
-        </TableContainer>
-      </div>
-    </UserView>
+    </>
   );
 }
 
@@ -290,24 +406,12 @@ function KpiCard({ total, label }) {
 }
 
 function Input({ placeholder, value, onChange }) {
-  return (
-    <TextField
-      fullWidth
-      placeholder={placeholder}
-      value={value}
-      onChange={onChange}
-    />
-  );
+  return <TextField fullWidth placeholder={placeholder} value={value} onChange={onChange} />;
 }
 
 function Select({ value, onChange, children }) {
   return (
-    <TextField
-      fullWidth
-      select
-      value={value}
-      onChange={onChange}
-    >
+    <TextField fullWidth select value={value} onChange={onChange}>
       {children}
     </TextField>
   );
@@ -316,10 +420,12 @@ function Select({ value, onChange, children }) {
 function Pagination({ count, page, onChange }) {
   const pages = Array.from({ length: count }, (_, i) => i + 1);
   return (
-    <div sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+    <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
       {pages.map((pageNum) => (
-        <span
+        <Button
           key={pageNum}
+          size="small"
+          variant={page === pageNum ? 'contained' : 'outlined'}
           sx={{
             mx: 1,
             p: 1,
@@ -329,11 +435,11 @@ function Pagination({ count, page, onChange }) {
             color: page === pageNum ? 'primary' : 'text.secondary',
             fontWeight: page === pageNum ? 600 : 400,
           }}
-          onClick={onChange}
+          onClick={() => onChange(pageNum)}
         >
           {pageNum}
-        </span>
+        </Button>
       ))}
-    </div>
+    </Box>
   );
 }

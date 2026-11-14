@@ -8,6 +8,10 @@ public final class OrganizationMapper {
     private OrganizationMapper() { }
 
     public static OrganizationResponse toResponse(Organization entity) {
+        return toResponse(entity, null);
+    }
+
+    public static OrganizationResponse toResponse(Organization entity, String hospitalUrl) {
         return new OrganizationResponse(
                 entity.getId(),
                 entity.getName(),
@@ -27,7 +31,16 @@ public final class OrganizationMapper {
                 entity.getStatus(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
-                entity.getSlug());
+                entity.getSlug(),
+                entity.getHospitalType(),
+                entity.getEstablishedYear(),
+                entity.getGstin(),
+                entity.getWebsite(),
+                entity.getOwnerName(),
+                entity.getOwnerEmail(),
+                entity.getOwnerMobile(),
+                entity.getRegistrationNotes(), hospitalUrl,
+                entity.getRegistrationStatus(), entity.getHospitalSetupStatus());
     }
 
     public static void apply(Organization entity, OrganizationRequest request) {
@@ -46,5 +59,12 @@ public final class OrganizationMapper {
         entity.setTimezone(request.timezone());
         entity.setCurrencyCode(request.currencyCode());
         entity.setStatus(request.status());
+        if (request.hospitalType() != null) entity.setHospitalType(request.hospitalType());
+        if (request.establishedYear() != null) entity.setEstablishedYear(request.establishedYear());
+        if (request.gstin() != null) entity.setGstin(request.gstin());
+        if (request.website() != null) entity.setWebsite(request.website());
+        if (request.ownerName() != null) entity.setOwnerName(request.ownerName());
+        if (request.ownerMobile() != null) entity.setOwnerMobile(request.ownerMobile());
+        if (request.registrationNotes() != null) entity.setRegistrationNotes(request.registrationNotes());
     }
 }

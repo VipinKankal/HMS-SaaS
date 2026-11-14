@@ -1,10 +1,11 @@
-import IconButton from '@mui/material/IconButton';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import Tooltip from '@mui/material/Tooltip';
 import { useState } from 'react';
+import Menu from '@mui/material/Menu';
+import Tooltip from '@mui/material/Tooltip';
+import MenuItem from '@mui/material/MenuItem';
 import { Iconify } from 'src/components/iconify';
+import IconButton from '@mui/material/IconButton';
 import { useThemeMode } from 'src/theme/theme-provider';
+
 export function ThemeToggle() {
   const { mode, setMode } = useThemeMode(); const [anchor, setAnchor] = useState(null);
   const icon = mode === 'dark' ? 'solar:moon-bold' : mode === 'light' ? 'solar:sun-2-bold' : 'solar:settings-bold';

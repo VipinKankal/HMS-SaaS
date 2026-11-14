@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
-
+import { DashboardContent } from 'src/layouts/dashboard';
 import { Box, Card, Alert, Stack, Button, MenuItem, TextField, Typography } from '@mui/material';
 
-import { DashboardContent } from 'src/layouts/dashboard';
 import { useAdmin } from '../../components/AdminContext';
 import { write, directory } from '../../services/adminService';
 
@@ -24,7 +23,7 @@ export default function RegisteredBranchStaffPage() {
   useEffect(() => {
     if (!context.session || !context.branch) {
       setDenied('Sign in with an authorized branch account.');
-      return;
+      return () => {};
     }
     let cancelled = false;
     (async () => {

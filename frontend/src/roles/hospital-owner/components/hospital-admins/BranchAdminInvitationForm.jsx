@@ -3,7 +3,6 @@ import toast from 'react-hot-toast';
 import { useForm } from 'react-hook-form';
 import { Send, LockKeyhole } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
-
 import { Box, Alert, Stack, Button, TextField, Typography, InputAdornment } from '@mui/material';
 
 import { ownerErrorMessage } from '../../services/ownerPortalClient';
@@ -29,7 +28,7 @@ export function BranchAdminInvitationForm({ branch, mutation, onCancel, onSucces
         type: 'invite',
         values: { ...values, branchId: branch.branchId },
       });
-      toast.success('Invitation sent. The administrator will receive a secure setup link by email.');
+      toast.success('Invitation request recorded. Verify delivery status before completing setup.');
       onSuccess();
     } catch (error) {
       const message = ownerErrorMessage(error);

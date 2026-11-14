@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-
+import { usePageSearch } from 'src/components/search/PageSearchContext';
+import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 import {
   Box,
   Tab,
@@ -20,10 +21,6 @@ import {
   DialogContent,
   DialogActions,
 } from '@mui/material';
-
-
-import { usePageSearch } from 'src/components/search/PageSearchContext';
-import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 
 import { downloadCsv } from '../services/csv';
 import { can, useAdmin } from './AdminContext';

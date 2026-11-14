@@ -1,7 +1,5 @@
 import './MyProfileSecurityPage.css';
 
-import { useState, useEffect } from 'react';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
@@ -10,6 +8,7 @@ import Drawer from '@mui/material/Drawer';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
 import Dialog from '@mui/material/Dialog';
+import { useState, useEffect } from 'react';
 import Divider from '@mui/material/Divider';
 import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
@@ -17,16 +16,14 @@ import TextField from '@mui/material/TextField';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
+import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
+import { apiFetch } from 'src/services/apiClient';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-
-import { apiFetch } from 'src/services/apiClient';
 import { DashboardContent } from 'src/layouts/dashboard';
-
-import { Iconify } from 'src/components/iconify';
 
 function MyProfileSecurityPage() {
   const [drawer, setDrawer] = useState('');
@@ -90,31 +87,43 @@ function MyProfileSecurityPage() {
     const session = sessions.find((item) => item.id === sessionId);
     if (!session || !window.confirm(`${session.current ? 'Sign out this device' : 'Revoke this session'}?`)) return;
     setSessionBusy(true);
+    setSessionError('');
     try {
       const response = await apiFetch(`/api/v1/auth/sessions/${sessionId}`, { method: 'DELETE' });
-      if (!response.ok) return;
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to revoke session.');
       setSessions((current) => current.filter((item) => item.id !== sessionId));
       if (session.current) {
         localStorage.removeItem('hms-super-admin-auth');
         window.location.assign('/super-admin/login');
       }
+    } catch (error) {
+      setSessionError(error.message || 'Unable to revoke session.');
     } finally { setSessionBusy(false); }
   };
   const logoutAllSessions = async (othersOnly) => {
     if (!window.confirm(othersOnly ? 'Sign out all other devices?' : 'Sign out every active session?')) return;
     setSessionBusy(true);
+    setSessionError('');
     try {
       if (othersOnly) {
         const otherSessions = sessions.filter((session) => !session.current);
-        await Promise.all(otherSessions.map((session) => apiFetch(`/api/v1/auth/sessions/${session.id}`, { method: 'DELETE' })));
+        const responses = await Promise.all(otherSessions.map((session) => apiFetch(`/api/v1/auth/sessions/${session.id}`, { method: 'DELETE' })));
+        const failedResponse = responses.find((response) => !response.ok);
+        if (failedResponse) {
+          const body = await failedResponse.json().catch(() => ({}));
+          throw new Error(body.message || 'Unable to revoke all other sessions.');
+        }
         setSessions((current) => current.filter((session) => session.current));
       } else {
         const response = await apiFetch('/api/v1/auth/logout-all', { method: 'POST' });
-        if (response.ok) {
-          localStorage.removeItem('hms-super-admin-auth');
-          window.location.assign('/super-admin/login');
-        }
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to sign out all sessions.');
+        localStorage.removeItem('hms-super-admin-auth');
+        window.location.assign('/super-admin/login');
       }
+    } catch (error) {
+      setSessionError(error.message || 'Unable to update sessions.');
     } finally { setSessionBusy(false); }
   };
   const openProfile = () => {

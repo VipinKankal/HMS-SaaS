@@ -1,17 +1,15 @@
 import './PendingTasksReviewPage.css';
 
-import { useEffect, useState } from 'react';
-
+import { useState, useEffect } from 'react';
+import { apiFetch } from 'src/services/apiClient';
+import { DashboardContent } from 'src/layouts/dashboard';
 import { Card, Stack, Alert, Button, Dialog, TextField, Typography, DialogTitle, DialogActions, DialogContent } from '@mui/material';
 
-import { DashboardContent } from 'src/layouts/dashboard';
-
-import { AuditDetailsDrawer } from '../../components/pending-tasks/AuditDetailsDrawer';
 import { StateConflictDialog } from '../../components/pending-tasks/StateConflictDialog';
 
 const categories = ['STAFF_INVITATION', 'ACCESS_REQUEST', 'SHIFT_CHANGE'];
 export default function PendingTasksReviewPage() {
-  const [revision, setRevision] = useState(0); const [selected, setSelected] = useState(null); const [action, setAction] = useState(''); const [reason, setReason] = useState(''); const [followUpAt, setFollowUpAt] = useState(''); const [replacementTaskId, setReplacementTaskId] = useState(''); const [error, setError] = useState(''); const [conflict, setConflict] = useState(null); const [audit, setAudit] = useState(false);
+  const [revision, setRevision] = useState(0); const [selected, setSelected] = useState(null); const [action, setAction] = useState(''); const [reason, setReason] = useState(''); const [followUpAt, setFollowUpAt] = useState(''); const [replacementTaskId, setReplacementTaskId] = useState(''); const [error, setError] = useState(''); const [conflict, setConflict] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [session] = useState(() => {
     try {
@@ -20,9 +18,7 @@ export default function PendingTasksReviewPage() {
   });
   useEffect(() => {
     if (!session?.accessToken) return;
-    fetch(`/api/v1/hospital-admin/pending-tasks`, {
-      headers: { Authorization: `Bearer ${session.accessToken}` },
-    })
+    apiFetch('/api/v1/hospital-admin/pending-tasks')
       .then((r) => r.json())
       .then((data) => setTasks(Array.isArray(data) ? data : []))
       .catch(() => setTasks([]));
@@ -31,9 +27,9 @@ export default function PendingTasksReviewPage() {
   const submit = async () => {
     try {
       setError('');
-      const response = await fetch(`/api/v1/hospital-admin/pending-tasks/${selected.id}/review`, {
+      const response = await apiFetch(`/api/v1/hospital-admin/pending-tasks/${selected.id}/review`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.accessToken || ''}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, confirmed: true, reason, followUpAt, replacementTaskId }),
       });
       if (!response.ok) {

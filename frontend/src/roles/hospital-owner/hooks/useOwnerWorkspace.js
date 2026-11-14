@@ -7,7 +7,11 @@ import { fetchWorkspaceFromApi } from '../services/ownerWorkspaceService';
 export function useOwnerWorkspace(enabled = true) {
   const client = useQueryClient();
   const { identity } = useOwnerRuntime();
-  const key = ['owner-workspace', identity?.organizationId, identity?.role];
+  const key = [
+    'owner-workspace',
+    identity?.organizationId,
+    identity?.role,
+  ];
 
   const query = useQuery({
     queryKey: key,
@@ -23,11 +27,13 @@ export function useOwnerWorkspace(enabled = true) {
 
   useEffect(() => {
     const refresh = () => {
-      client.invalidateQueries({ queryKey: key });
+      client.invalidateQueries({
+        queryKey: ['owner-workspace', identity?.organizationId, identity?.role],
+      });
     };
     window.addEventListener('storage', refresh);
     return () => window.removeEventListener('storage', refresh);
-  }, [client, identity]);
+  }, [client, identity?.organizationId, identity?.role]);
 
   return query;
 }

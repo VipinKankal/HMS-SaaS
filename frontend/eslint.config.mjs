@@ -164,7 +164,7 @@ export const customConfig = {
     'import/resolver': {
       ...importPlugin.configs.typescript.settings['import/resolver'],
       typescript: {
-        project: './tsconfig.json',
+        project: './jsconfig.json',
       },
     },
   },
@@ -180,7 +180,15 @@ export const customConfig = {
 
 export default [
   { files: ['**/*.{js,mjs,cjs,ts,jsx,tsx}'] },
-  { ignores: ['*', '!src/', '!eslint.config.*'] },
+  {
+    ignores: [
+      '*',
+      '!src/',
+      '!eslint.config.*',
+      'src/components/chart/types.js',
+      'src/components/scrollbar/types.js',
+    ],
+  },
   {
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },

@@ -1,8 +1,7 @@
 import TextField from '@mui/material/TextField';
+import { Iconify } from 'src/components/iconify';
 import InputAdornment from '@mui/material/InputAdornment';
 import Autocomplete, { autocompleteClasses } from '@mui/material/Autocomplete';
-
-import { Iconify } from 'src/components/iconify';
 
 function PostSearch({ posts, sx }) {
   return (

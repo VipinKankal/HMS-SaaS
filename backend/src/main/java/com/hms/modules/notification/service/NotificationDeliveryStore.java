@@ -46,6 +46,11 @@ public class NotificationDeliveryStore {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean requeueFailedEmail(UUID notificationId) {
+        return repository.requeueFailedEmail(notificationId, Instant.now()) == 1;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markSent(UUID notificationId, String providerName, String messageId) {
         Notification notification = repository.findById(notificationId).orElseThrow();
         Instant now = Instant.now();

@@ -74,6 +74,15 @@ public class RefreshTokenService {
 
     @Transactional
     public RefreshToken requireActive(String rawToken) {
+        return requireActive(rawToken, true);
+    }
+
+    @Transactional
+    public RefreshToken requireActiveForRefresh(String rawToken) {
+        return requireActive(rawToken, false);
+    }
+
+    private RefreshToken requireActive(String rawToken, boolean updateActivity) {
         RefreshToken token = repository.findByTokenHashForUpdate(hash(rawToken))
                 .orElseThrow(() -> new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID",
                         "Refresh token is invalid"));
@@ -92,7 +101,7 @@ public class RefreshTokenService {
             revokeEntity(token);
             throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Session has expired");
         }
-        if (token.getAbsoluteExpiresAt() != null) {
+        if (updateActivity && token.getAbsoluteExpiresAt() != null) {
             token.setLastActivityAt(now);
             token.setIdleExpiresAt(now.plus(SUPER_ADMIN_IDLE_TIMEOUT));
             repository.save(token);

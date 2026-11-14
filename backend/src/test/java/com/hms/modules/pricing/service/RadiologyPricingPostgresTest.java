@@ -198,7 +198,7 @@ class RadiologyPricingPostgresTest {
 
     @Test
     void ownerAndTenantAndBranchIsolation() {
-        for (String role : List.of("HOSPITAL_ADMIN", "RECEPTIONIST", "RADIOLOGIST", "DOCTOR")) {
+        for (String role : List.of("HOSPITAL_ADMIN", "RECEPTIONIST", "RADIOLOGY_STAFF", "DOCTOR")) {
             login(role, org, branch);
             assertThatThrownBy(() -> preview("INITIAL", "EXACT", row(null, "500", Instant.now(), null)))
                     .isInstanceOf(AuthorizationException.class);

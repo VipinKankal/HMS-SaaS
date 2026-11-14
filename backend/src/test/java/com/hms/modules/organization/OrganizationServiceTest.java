@@ -1,8 +1,8 @@
 package com.hms.modules.organization;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -39,8 +39,13 @@ class OrganizationServiceTest {
     @Mock
     private AuditService auditService;
 
-    @InjectMocks
     private OrganizationService service;
+
+    @BeforeEach
+    void createService() {
+        service = new OrganizationService(repository, access, auditService, displayCodes,
+                "http://{slug}.hms.com:3039/login");
+    }
 
     private static OrganizationRequest request() {
         return new OrganizationRequest("Acme Hospital", "Acme Hospital Pvt Ltd", "HOSP",

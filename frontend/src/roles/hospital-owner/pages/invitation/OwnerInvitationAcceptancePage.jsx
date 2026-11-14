@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-
-import { Card, Alert, Stack, Button, TextField, Typography } from '@mui/material';
-
-import { apiFetch, apiUrl } from 'src/services/apiClient';
+import { useState, useEffect } from 'react';
 import { DashboardContent } from 'src/layouts/dashboard';
+import { apiUrl, apiFetch } from 'src/services/apiClient';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Box, Card, Alert, Stack, Button, TextField, Typography } from '@mui/material';
 import { OWNER_AUTH_STORAGE_KEY } from 'src/roles/hospital-owner/services/ownerSession';
 
 export function OwnerInvitationAcceptancePage() {
@@ -108,7 +106,7 @@ export function OwnerInvitationAcceptancePage() {
       <Typography variant="body2">Invitation for {invitation.email} · Role: {invitation.roleCode} · Expires {new Date(invitation.expiresAt).toLocaleString('en-IN')}</Typography>
       <Typography variant="body2">Invitation status: {invitation.status}</Typography>
       {error && <Alert severity="error">{error}</Alert>}
-      <form onSubmit={accept} sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Box component="form" onSubmit={accept} sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <TextField
           fullWidth required label="Email address" type="email" value={form.email}
           onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
@@ -122,7 +120,7 @@ export function OwnerInvitationAcceptancePage() {
         <Button type="submit" variant="contained" size="large" disabled={loading}>
           {loading ? 'Setting up account…' : 'Complete Account Setup'}
         </Button>
-      </form>
+      </Box>
     </Stack></Card></DashboardContent>
   );
 }

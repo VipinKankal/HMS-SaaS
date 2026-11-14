@@ -14,7 +14,7 @@ public class StaffClinicalCredentialPolicy {
     public void requireVerified(UUID userId) {
         refresh(userId);
         Boolean restricted = jdbc.queryForObject("select exists(select 1 from staff_professional_details "
-                        + "where user_id = ? and role_code in ('DOCTOR', 'RADIOLOGIST') and credential_status <> 'VERIFIED')",
+                        + "where user_id = ? and role_code in ('DOCTOR', 'RADIOLOGY_STAFF') and credential_status <> 'VERIFIED')",
                 Boolean.class, userId);
         if (Boolean.TRUE.equals(restricted)) {
             throw new AuthorizationException("PROFESSIONAL_CREDENTIALS_UNVERIFIED", "Verified professional credentials are required for clinical sign-off");
@@ -30,6 +30,6 @@ public class StaffClinicalCredentialPolicy {
                 + "and d.category = 'QUALIFICATION' and d.verification_status = 'VERIFIED' "
                 + "and (d.expires_at is null or d.expires_at > now())) "
                 + "then 'VERIFIED' else 'UNVERIFIED' end "
-                + "where p.user_id = ? and p.role_code in ('DOCTOR', 'RADIOLOGIST')", userId);
+                + "where p.user_id = ? and p.role_code in ('DOCTOR', 'RADIOLOGY_STAFF')", userId);
     }
 }

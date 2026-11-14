@@ -1,7 +1,5 @@
 import './SystemHealthPage.css';
 
-import { useMemo, useState, useEffect } from 'react';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
@@ -12,11 +10,10 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
-import TableContainer from '@mui/material/TableContainer';
-
-import { DashboardContent } from 'src/layouts/dashboard';
 import { apiFetch } from 'src/services/apiClient';
-
+import { useMemo, useState, useEffect } from 'react';
+import { DashboardContent } from 'src/layouts/dashboard';
+import TableContainer from '@mui/material/TableContainer';
 import { usePageSearch } from 'src/components/search/PageSearchContext';
 import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 
@@ -33,18 +30,25 @@ function SystemHealthPage() {
   const [refreshed, setRefreshed] = useState(new Date());
   const [health, setHealth] = useState('UNKNOWN');
   const [hospitals, setHospitals] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError('');
     Promise.all([apiFetch('/actuator/health'), apiFetch('/api/v1/organizations?size=100')])
       .then(async ([healthResponse, hospitalsResponse]) => {
         const healthBody = await healthResponse.json().catch(() => ({}));
         const hospitalsBody = await hospitalsResponse.json().catch(() => ({}));
-        if (active) {
-          setHealth(healthResponse.ok ? healthBody.status || 'UP' : 'DOWN');
-          setHospitals(hospitalsResponse.ok ? hospitalsBody.data?.content || [] : []);
+        if (!active) return;
+        setHealth(healthResponse.ok && healthBody.success !== false ? healthBody.status || 'UP' : 'DOWN');
+        if (!hospitalsResponse.ok || hospitalsBody.success === false) {
+          throw new Error('Unable to load hospital health scope.');
         }
+        setHospitals(hospitalsBody.data?.content || []);
       })
-      .catch(() => { if (active) setHealth('DOWN'); });
+      .catch((error) => { if (active) { setHealth('DOWN'); setLoadError(error.message || 'Unable to load system health.'); } })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [refreshed]);
   const rows = useMemo(
@@ -61,7 +65,7 @@ function SystemHealthPage() {
           storage: 'Data unavailable', quota: 'Data unavailable', errors: 'Data unavailable',
           latency: 'Data unavailable', issues: health === 'UP' ? 0 : '—',
         })),
-    [query]
+    [health, hospitals, query]
   );
   return (
     <DashboardContent>
@@ -78,6 +82,13 @@ function SystemHealthPage() {
           </Button>
         </Box>
       </Box>
+      {loading && <Typography color="text.secondary">Loading system health...</Typography>}
+      {!loading && loadError && (
+        <Box sx={{ mb: 2 }}>
+          <Typography color="error">{loadError}</Typography>
+          <Button sx={{ mt: 1 }} onClick={() => setRefreshed(new Date())}>Retry</Button>
+        </Box>
+      )}
         <Typography variant="caption" color="text.secondary">
           Last snapshot: {refreshed.toLocaleString()} · Live backend monitoring is active.
         </Typography>

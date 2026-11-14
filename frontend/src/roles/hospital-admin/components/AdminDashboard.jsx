@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-
+import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 import {
   Box,
   Card,
@@ -13,8 +13,6 @@ import {
   Typography,
   LinearProgress,
 } from '@mui/material';
-
-import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 
 import { can, useAdmin } from './AdminContext';
 import { read } from '../services/adminService';

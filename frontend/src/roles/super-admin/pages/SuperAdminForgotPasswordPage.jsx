@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
+import { apiFetch } from 'src/services/apiClient';
 import Typography from '@mui/material/Typography';
-
-import { apiUrl } from 'src/services/apiClient';
+import { Link as RouterLink } from 'react-router-dom';
 
 function SuperAdminForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -23,7 +21,7 @@ function SuperAdminForgotPasswordPage() {
     setError('');
     setLoading(true);
     try {
-      const response = await fetch(apiUrl('/api/v1/auth/forgot-password'), {
+      const response = await apiFetch('/api/v1/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim() }),

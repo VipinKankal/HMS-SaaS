@@ -8,13 +8,18 @@ import com.hms.modules.branch.dto.request.BranchRequest;
 import com.hms.modules.branch.dto.response.BranchResponse;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.modules.branch.service.BranchService;
+import com.hms.modules.branch.mapper.BranchMapper;
 import com.hms.modules.invitation.dto.request.HospitalOwnerInvitationRequest;
+import com.hms.modules.invitation.dto.response.HospitalOwnerInvitationResponse;
 import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
 import com.hms.modules.onboarding.entity.BranchOnboarding;
 import com.hms.modules.onboarding.repository.BranchOnboardingRepository;
 import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.modules.subscription.entity.Subscription;
 import com.hms.modules.subscription.repository.SubscriptionRepository;
+import com.hms.modules.hospitalurl.service.HospitalUrlService;
+import com.hms.modules.timeline.entity.BranchSetupStep;
+import com.hms.modules.timeline.repository.BranchSetupStepRepository;
 import com.hms.roles.superadmin.hospitals.dto.BranchRegistrationRequest;
 import com.hms.roles.superadmin.hospitals.dto.BranchRegistrationResponse;
 import com.hms.roles.superadmin.plans.entity.Plan;
@@ -40,15 +45,20 @@ public class BranchRegistrationService {
     private final OrganizationRepository organizations;
     private final DisplayCodeService displayCodes;
     private final HospitalOwnerInvitationService invitations;
+    private final HospitalUrlService hospitalUrls;
+    private final BranchSetupStepRepository branchSetupSteps;
 
     public BranchRegistrationService(AuthorizationService authorization, IdempotencyService idempotency, BranchService branches,
             BranchRepository branchRepository, BranchOnboardingRepository onboardings, SubscriptionRepository subscriptions,
             PlanRepository plans, OrganizationRepository organizations, DisplayCodeService displayCodes,
-            HospitalOwnerInvitationService invitations) {
+            HospitalOwnerInvitationService invitations, HospitalUrlService hospitalUrls,
+            BranchSetupStepRepository branchSetupSteps) {
         this.authorization = authorization; this.idempotency = idempotency; this.branches = branches;
         this.branchRepository = branchRepository; this.onboardings = onboardings; this.subscriptions = subscriptions;
         this.plans = plans; this.organizations = organizations; this.displayCodes = displayCodes;
         this.invitations = invitations;
+        this.hospitalUrls = hospitalUrls;
+        this.branchSetupSteps = branchSetupSteps;
     }
 
     public BranchRegistrationResponse register(String key, BranchRegistrationRequest request) {
@@ -70,8 +80,8 @@ public class BranchRegistrationService {
 
         boolean anyMain = request.branches().stream().anyMatch(b -> Boolean.TRUE.equals(b.mainBranch()));
         long mainCount = request.branches().stream().filter(b -> Boolean.TRUE.equals(b.mainBranch())).count();
-        if (mainCount > 1) {
-            throw new BusinessValidationException("DUPLICATE_MAIN_BRANCH", "Only one Main Branch is allowed per hospital");
+        if (mainCount != 1) {
+            throw new BusinessValidationException("MAIN_BRANCH_REQUIRED", "Exactly one Main Branch is required for initial hospital setup");
         }
         if (anyMain && branchRepository.existsByOrganizationIdAndMainBranch(organization.getId())) {
             throw new BusinessValidationException("DUPLICATE_MAIN_BRANCH", "This hospital already has a Main Branch");
@@ -86,7 +96,11 @@ public class BranchRegistrationService {
                     branch.phone(), branch.email(), branch.address(), null, branch.city(), branch.state(),
                     branch.country() == null || branch.country().isBlank() ? "India" : branch.country(), branch.pin(),
                     "Asia/Kolkata", "INACTIVE", branch.mainBranch()));
-            result.add(saved);
+            var branchEntity = branchRepository.findById(saved.id()).orElseThrow(() ->
+                    new ResourceNotFoundException("BRANCH_NOT_FOUND", "Newly registered branch could not be reloaded"));
+            branchEntity.setSetupStatus(com.hms.modules.branch.entity.Branch.SETUP_PENDING);
+            result.add(BranchMapper.toResponse(branchEntity));
+            recordInitialSetupSteps(saved.id(), now);
 
             BranchOnboarding onboarding = new BranchOnboarding();
             onboarding.setOrganizationId(request.organizationId()); onboarding.setBranchId(saved.id()); onboarding.setPlanId(plan.getId());
@@ -100,7 +114,6 @@ public class BranchRegistrationService {
                 onboarding.setWaiverReason(branch.waiverReason().trim());
                 onboarding.setWaiverAuthorizedBy(authorization.currentUserId()); onboarding.setWaiverAuthorizedAt(now);
             }
-            onboardings.save(onboarding);
 
             Subscription subscription = new Subscription();
             subscription.setCode(displayCodes.next("subscription_code_seq", "SUB-"));
@@ -112,17 +125,43 @@ public class BranchRegistrationService {
             subscription.setPriceSnapshot(plan.getPrice());
             subscription.setCurrencyCode(plan.getCurrencyCode());
             subscription.setCreatedAt(now); subscription.setUpdatedAt(now);
-            subscriptions.save(subscription);
+            Subscription savedSubscription = subscriptions.save(subscription);
+            onboarding.setSubscriptionId(savedSubscription.getId());
+            onboardings.save(onboarding);
         }
 
-        // Flow 1 (SUPER_ADMIN_ONBOARDING): immediately enqueue the Owner Account Setup
-        // Invitation email to the registered Owner email. Flow 2 must not trigger this.
         String ownerEmail = organization.getOwnerEmail();
-        if (ownerEmail != null && !ownerEmail.isBlank()) {
-            invitations.create(new HospitalOwnerInvitationRequest(
-                    organization.getId(), ownerEmail, ROLE_HOSPITAL_OWNER, null));
+        if (ownerEmail == null || ownerEmail.isBlank()) {
+            throw new BusinessValidationException("OWNER_EMAIL_MISSING",
+                    "The hospital must have an owner email before branch setup can be submitted");
         }
+        // Creation and queued invitations do not establish verified setup completion.
+        var reservedHospitalUrl = hospitalUrls.getUrlByOrganization(organization.getId());
+        String mainBranchName = request.branches().stream()
+                .filter(branch -> Boolean.TRUE.equals(branch.mainBranch()))
+                .map(BranchRegistrationRequest.BranchEntry::name)
+                .findFirst().orElse("Main Branch");
+        HospitalOwnerInvitationResponse ownerInvitation = invitations.create(
+                new HospitalOwnerInvitationRequest(organization.getId(), ownerEmail, ROLE_HOSPITAL_OWNER, null),
+                now.plusSeconds(5), java.util.Map.of(
+                        "mainBranchName", mainBranchName,
+                        "hospitalUrl", reservedHospitalUrl.getFullUrl()));
 
-        return new BranchRegistrationResponse(result);
+        return new BranchRegistrationResponse(result, ownerInvitation);
+    }
+
+    private void recordInitialSetupSteps(java.util.UUID branchId, java.time.Instant completedAt) {
+        String[] stepNames = {"Branch Structure", "Register Branch", "Subscription Selection", "Owner Invitation", "Branch Setup Completed"};
+        for (int index = 0; index < stepNames.length; index++) {
+            int stepNumber = index + 1;
+            BranchSetupStep step = branchSetupSteps.findByBranchIdAndStepNumber(branchId, stepNumber)
+                    .orElseGet(BranchSetupStep::new);
+            step.setBranchId(branchId);
+            step.setStepNumber(stepNumber);
+            step.setStepName(stepNames[index]);
+            step.setStatus("PENDING");
+            step.setCompletedAt(null);
+            branchSetupSteps.save(step);
+        }
     }
 }

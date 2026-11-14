@@ -1,12 +1,10 @@
-import { useState, useCallback } from 'react';
-import { varAlpha } from 'minimal-shared/utils';
-
 import Button from '@mui/material/Button';
 import Popover from '@mui/material/Popover';
+import { useState, useCallback } from 'react';
 import MenuList from '@mui/material/MenuList';
-import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
-
+import { varAlpha } from 'minimal-shared/utils';
 import { Iconify } from 'src/components/iconify';
+import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
 
 function PostSort({ options, sortBy, onSort, sx, ...other }) {
   const [openPopover, setOpenPopover] = useState(null);

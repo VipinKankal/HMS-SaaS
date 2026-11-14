@@ -38,6 +38,8 @@ import com.hms.common.web.IpLocationService;
 import com.hms.modules.auth.dto.response.LoginHistoryGroupResponse;
 import com.hms.modules.auth.service.AuthService;
 import com.hms.modules.auth.service.TenantHostResolver;
+import com.hms.modules.auth.service.TenantHostResolver.HostType;
+import com.hms.common.exception.UnauthorizedException;
 import jakarta.servlet.http.HttpServletRequest;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.ApiErrorResponseWriter;
@@ -71,9 +73,19 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        String requestHost = httpRequest.getServerName();
+        if (tenantHostResolver.classify(requestHost).type() == HostType.PLATFORM) {
+            return ResponseEntity.ok(ApiResponse.success(
+                    authService.loginPlatform(request, clientIp(httpRequest), httpRequest.getHeader("User-Agent")),
+                    "Login successful", requestId));
+        }
+        UUID tenantOrganizationId = tenantHostResolver.requireKnownOrganizationForLogin(requestHost);
+        if (tenantOrganizationId == null) {
+            throw new UnauthorizedException("AUTH_TENANT_HOST_INVALID", "This hospital login URL is unavailable");
+        }
         return ResponseEntity.ok(ApiResponse.success(
-                authService.login(request, tenantHostResolver.requireKnownOrganizationForLogin(httpRequest.getServerName()),
-                        clientIp(httpRequest), httpRequest.getHeader("User-Agent")), "Login successful", requestId));
+                authService.login(request, tenantOrganizationId, clientIp(httpRequest), httpRequest.getHeader("User-Agent")),
+                "Login successful", requestId));
     }
     @GetMapping("/tenant-context")
         public ResponseEntity<ApiResponse<TenantHostResolver.TenantHostContext>> tenantContext(
@@ -85,9 +97,10 @@ public class AuthController {
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthResponse>> refresh(
             @Valid @RequestBody RefreshRequest request,
+            HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                authService.refresh(request), "Token refreshed", requestId));
+                authService.refresh(request, httpRequest.getServerName()), "Token refreshed", requestId));
     }
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(

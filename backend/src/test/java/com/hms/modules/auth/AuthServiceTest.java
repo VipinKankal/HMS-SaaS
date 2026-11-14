@@ -26,6 +26,7 @@ import com.hms.modules.auth.dto.request.LoginRequest;
 import com.hms.modules.auth.service.AccessContextService;
 import com.hms.modules.auth.service.AuthService;
 import com.hms.common.exception.LoginRateLimitedException;
+import com.hms.common.exception.UnauthorizedException;
 import com.hms.security.JwtAccessTokenService;
 import com.hms.modules.subscription.service.SubscriptionActivationRequestService;
 import com.hms.modules.user.entity.User;
@@ -69,7 +70,8 @@ class AuthServiceTest {
                 service = new AuthService(userRepository, userService, refreshTokenService, loginAuditService,
                                 accessContextService, jwtAccessTokenService, passwordEncoder, passwordResetService,
                                 sessionManagementService, subscriptionActivationRequestService, null, null, null,
-                                refreshTokenRepository);
+                                refreshTokenRepository, org.mockito.Mockito.mock(
+                                        com.hms.modules.auth.service.TenantHostResolver.class));
         }
 
         @Test
@@ -144,5 +146,107 @@ class AuthServiceTest {
                 verify(passwordEncoder, never()).matches(any(), any());
                 verify(loginAuditService).record(userId, null, "platform@example.test", "LOGIN", false,
                                 "SUPER_ADMIN_RESTRICTION_REJECTED");
+        }
+
+        @Test
+        void platformLoginRejectsClientSuppliedHospitalOrganization() {
+                LoginRequest request = new LoginRequest("owner@example.test", "pw", UUID.randomUUID());
+                assertThatThrownBy(() -> service.loginPlatform(request, "127.0.0.1", "test-agent"))
+                                .isInstanceOf(UnauthorizedException.class);
+                verify(userRepository, never()).findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull(any());
+                verify(userRepository, never()).findTop2ByEmailIgnoreCase(any());
+        }
+
+        @Test
+        void platformLoginDoesNotFallBackToHospitalAccounts() {
+                when(userRepository.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull("owner@example.test"))
+                                .thenReturn(List.of());
+                assertThatThrownBy(() -> service.loginPlatform(
+                        new LoginRequest("owner@example.test", "pw"), "127.0.0.1", "test-agent"))
+                                .isInstanceOf(UnauthorizedException.class);
+                verify(userRepository, never()).findTop2ByEmailIgnoreCase("owner@example.test");
+        }
+
+        @Test
+        void platformLoginAcceptsPlatformScopedSuperAdmin() {
+                UUID userId = UUID.randomUUID();
+                UUID sessionId = UUID.randomUUID();
+                User user = new User();
+                user.setId(userId);
+                user.setOrganizationId(null);
+                user.setEmail("platform@example.test");
+                user.setStatus("ACTIVE");
+                UserCredential credential = new UserCredential();
+                credential.setUserId(userId);
+                credential.setPasswordHash("hash");
+                AccessContextService.UserAccessContext context = new AccessContextService.UserAccessContext(
+                                user, null, null, Set.of("SUPER_ADMIN"), Set.of(), List.of(), Set.of());
+
+                when(userRepository.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull("platform@example.test"))
+                                .thenReturn(List.of(user));
+                when(accessContextService.resolve(user)).thenReturn(context);
+                when(userService.credentialForUpdate(userId)).thenReturn(credential);
+                when(passwordEncoder.matches("pw", "hash")).thenReturn(true);
+                when(refreshTokenRepository.findByUserIdAndRevokedAtIsNull(userId)).thenReturn(List.of());
+                when(refreshTokenService.issueSuperAdmin(userId)).thenReturn(
+                                new RefreshTokenService.IssuedRefreshToken("refresh", Instant.now(), sessionId));
+                when(userService.credentialFor(userId)).thenReturn(credential);
+                when(jwtAccessTokenService.createAccessToken(any())).thenReturn("access");
+                when(jwtAccessTokenService.accessTokenLifetime()).thenReturn(Duration.ofMinutes(15));
+
+                var response = service.loginPlatform(
+                        new LoginRequest("platform@example.test", "pw"), "127.0.0.1", "test-agent");
+
+                assertThat(response.roles()).containsExactly("SUPER_ADMIN");
+                assertThat(response.user().organizationId()).isNull();
+                verify(refreshTokenService).issueSuperAdmin(userId);
+        }
+
+        @Test
+        void tenantLoginUsesTrustedHostnameOrganization() {
+                UUID userId = UUID.randomUUID();
+                UUID organizationId = UUID.randomUUID();
+                UUID sessionId = UUID.randomUUID();
+                User user = new User();
+                user.setId(userId);
+                user.setOrganizationId(organizationId);
+                user.setEmail("owner@example.test");
+                user.setStatus("ACTIVE");
+                UserCredential credential = new UserCredential();
+                credential.setUserId(userId);
+                credential.setPasswordHash("hash");
+                com.hms.modules.organization.entity.Organization organization =
+                                org.mockito.Mockito.mock(com.hms.modules.organization.entity.Organization.class);
+                when(organization.getId()).thenReturn(organizationId);
+                when(organization.getName()).thenReturn("CityCare");
+                when(organization.getCode()).thenReturn("CITYCARE");
+                AccessContextService.UserAccessContext context = new AccessContextService.UserAccessContext(
+                                user, organization, null, Set.of("HOSPITAL_OWNER"), Set.of(), List.of(), Set.of());
+                when(userRepository.findTop2ByEmailIgnoreCaseAndOrganizationId("owner@example.test", organizationId))
+                                .thenReturn(List.of(user));
+                when(accessContextService.resolve(user)).thenReturn(context);
+                when(userService.credentialForUpdate(userId)).thenReturn(credential);
+                when(passwordEncoder.matches("pw", "hash")).thenReturn(true);
+                when(refreshTokenRepository.findByUserIdAndRevokedAtIsNull(userId)).thenReturn(List.of());
+                when(refreshTokenService.issue(userId)).thenReturn(
+                                new RefreshTokenService.IssuedRefreshToken("refresh", Instant.now(), sessionId));
+                when(userService.credentialFor(userId)).thenReturn(credential);
+                when(jwtAccessTokenService.createAccessToken(any())).thenReturn("access");
+                when(jwtAccessTokenService.accessTokenLifetime()).thenReturn(Duration.ofMinutes(15));
+
+                var response = service.login(new LoginRequest("owner@example.test", "pw"),
+                                organizationId, "127.0.0.1", "test-agent");
+
+                assertThat(response.roles()).containsExactly("HOSPITAL_OWNER");
+                verify(userRepository).findTop2ByEmailIgnoreCaseAndOrganizationId("owner@example.test", organizationId);
+        }
+
+        @Test
+        void trustedTenantOrganizationRejectsDifferentClientOrganization() {
+                UUID trustedOrganizationId = UUID.randomUUID();
+                LoginRequest request = new LoginRequest("owner@example.test", "pw", UUID.randomUUID());
+                assertThatThrownBy(() -> service.login(request, trustedOrganizationId, "127.0.0.1", "test-agent"))
+                                .isInstanceOf(UnauthorizedException.class);
+                verify(userRepository, never()).findTop2ByEmailIgnoreCaseAndOrganizationId(any(), any());
         }
 }

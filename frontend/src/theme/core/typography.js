@@ -1,5 +1,4 @@
 import { pxToRem, setFont } from 'minimal-shared/utils';
-
 import { createTheme as getTheme } from '@mui/material/styles';
 
 import { themeConfig } from '../theme-config';

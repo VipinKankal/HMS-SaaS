@@ -83,6 +83,8 @@ class BranchServiceTest {
         assertThat(response.organizationId()).isEqualTo(organizationId);
         assertThat(response.code()).isEqualTo("BRN-000001");
         assertThat(response.name()).isEqualTo("Main Branch");
+        assertThat(response.status()).isEqualTo("ACTIVE");
+        assertThat(response.setupStatus()).isEqualTo(Branch.SETUP_PENDING);
         verify(access).permission("BRANCH_CREATE");
         verify(access).requireOrganization(organizationId);
     }
@@ -147,7 +149,49 @@ class BranchServiceTest {
         BranchResponse response = service.changeStatus(id, new BranchStatusRequest("inactive"));
 
         assertThat(response.status()).isEqualTo("INACTIVE");
+        assertThat(response.setupStatus()).isEqualTo(Branch.SETUP_PENDING);
         verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void operationalStatusChangesPreserveCompletedSetup() throws Exception {
+        UUID id = UUID.randomUUID();
+        Branch entity = new Branch();
+        setField(entity, "id", id);
+        entity.setOrganization(organization(UUID.randomUUID()));
+        entity.setStatus("ACTIVE");
+        entity.setSetupStatus(Branch.SETUP_COMPLETED);
+        when(repository.findById(id)).thenReturn(Optional.of(entity));
+        when(repository.save(any(Branch.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BranchResponse response = service.changeStatus(id, new BranchStatusRequest("INACTIVE"));
+
+        assertThat(response.status()).isEqualTo("INACTIVE");
+        assertThat(response.setupStatus()).isEqualTo(Branch.SETUP_COMPLETED);
+    }
+
+    @Test
+    void activatingBranchDoesNotCompleteSetup() throws Exception {
+        UUID id = UUID.randomUUID();
+        Branch entity = new Branch();
+        setField(entity, "id", id);
+        entity.setOrganization(organization(UUID.randomUUID()));
+        entity.setStatus("INACTIVE");
+        when(repository.findById(id)).thenReturn(Optional.of(entity));
+        when(repository.save(any(Branch.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BranchResponse response = service.changeStatus(id, new BranchStatusRequest("ACTIVE"));
+
+        assertThat(response.status()).isEqualTo("ACTIVE");
+        assertThat(response.setupStatus()).isEqualTo(Branch.SETUP_PENDING);
+    }
+
+    @Test
+    void legacyResponseConstructorDefaultsToPending() {
+        BranchResponse response = new BranchResponse(null, null, "Branch", null, null, null, null,
+                null, null, null, null, null, null, "UTC", "ACTIVE", null, null);
+
+        assertThat(response.setupStatus()).isEqualTo(Branch.SETUP_PENDING);
     }
 
     @Test

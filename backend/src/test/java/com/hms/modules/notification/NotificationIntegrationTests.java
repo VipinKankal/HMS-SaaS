@@ -2,6 +2,7 @@ package com.hms.modules.notification;
 
 
 import com.hms.modules.notification.service.NotificationDeliveryService;
+import com.hms.modules.notification.service.NotificationDeliveryStore;
 import com.hms.modules.notification.service.NotificationDeliveryService.DeliveryOutcome;
 
 import com.hms.testing.PostgresTestDatabase;
@@ -48,13 +49,24 @@ class NotificationIntegrationTests {
 
     @Autowired NotificationService service;
     @Autowired NotificationDeliveryService deliveryService;
+    @Autowired NotificationDeliveryStore deliveryStore;
     @Autowired NotificationEventPublisher publisher;
     @Autowired NotificationRepository repository;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
     @Autowired jakarta.persistence.EntityManager entityManager;
+    @Autowired org.springframework.context.ApplicationContext context;
 
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
+
+    @Test
+    void testContextDisablesExternalProvidersAndBackgroundDelivery() {
+        assertThat(context.getBeansOfType(com.hms.modules.notification.provider.SmtpNotificationProvider.class)).isEmpty();
+        assertThat(context.getBeansOfType(com.hms.modules.notification.provider.HttpNotificationProvider.class)).isEmpty();
+        assertThat(context.getBeansOfType(com.hms.modules.notification.service.NotificationDispatchJob.class)).isEmpty();
+        assertThat(context.getEnvironment().getProperty("hms.notification.immediate-dispatch.enabled", Boolean.class))
+                .isFalse();
+    }
 
     @Test
     void committedBusinessTransactionEnqueuesDurableNotificationAndRollbackDropsIt() {
@@ -68,7 +80,7 @@ class NotificationIntegrationTests {
         assertThat(count(org, committed)).isEqualTo(1);
         assertThat(jdbc.queryForObject(
                 "SELECT status FROM notifications WHERE organization_id = ? AND event_type = ?",
-                String.class, org, committed)).isIn("PENDING", "SENDING", "SENT", "FAILED");
+                String.class, org, committed)).isEqualTo("PENDING");
 
         String rolledBack = "EVT_" + UUID.randomUUID();
         new TransactionTemplate(transactions).executeWithoutResult(status -> {
@@ -133,6 +145,23 @@ class NotificationIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT attempt_count FROM notifications WHERE id = ?", Integer.class, id))
                 .isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_logs WHERE notification_id = ? AND status = 'FAILED'", Integer.class, id)).isEqualTo(3);
+    }
+
+    @Test
+    void failedEmailCanBeRequeuedOnceWithoutCreatingAnotherNotification() {
+        UUID org = UUID.randomUUID();
+        UUID id = service.enqueue(event(org, "EVT_" + UUID.randomUUID(), "EMAIL", "recipient@example.test"));
+        jdbc.update("update notifications set status='FAILED', attempt_count=3, max_attempts=3 where id=?", id);
+
+        assertThat(deliveryStore.requeueFailedEmail(id)).isTrue();
+        assertThat(deliveryStore.requeueFailedEmail(id)).isFalse();
+        assertThat(jdbc.queryForMap("select status, attempt_count, max_attempts from notifications where id=?", id))
+                .containsEntry("status", "PENDING")
+                .containsEntry("attempt_count", 3)
+                .containsEntry("max_attempts", 4);
+        assertThat(repository.findDue(Instant.now().plusSeconds(1), PageRequest.of(0, 100)).stream())
+                .anyMatch(notification -> notification.getId().equals(id));
+        assertThat(jdbc.queryForObject("select count(*) from notifications where id=?", Integer.class, id)).isEqualTo(1);
     }
 
     @Test

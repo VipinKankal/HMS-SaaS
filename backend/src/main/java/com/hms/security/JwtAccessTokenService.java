@@ -57,6 +57,9 @@ public class JwtAccessTokenService {
                 .issuedAt(issuedAt)
                 .expiresAt(issuedAt.plus(accessTokenLifetime))
                 .id(UUID.randomUUID().toString());
+        if (identity.productCode() != null) {
+            claims.claim("productCode", identity.productCode().name());
+        }
         if (identity.sessionId() != null && !identity.sessionId().isBlank()) {
             claims.claim("sessionId", identity.sessionId());
         }

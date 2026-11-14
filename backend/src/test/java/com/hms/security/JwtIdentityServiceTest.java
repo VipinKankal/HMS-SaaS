@@ -46,12 +46,17 @@ class JwtIdentityServiceTest {
     }
 
     private Jwt token(UUID userId, UUID organizationId, Object tokenVersion, UUID sessionId) {
+        return token(userId, organizationId, null, tokenVersion, sessionId);
+    }
+
+    private Jwt token(UUID userId, UUID organizationId, UUID branchId, Object tokenVersion, UUID sessionId) {
         Jwt.Builder builder = Jwt.withTokenValue("token")
                 .header("alg", "RS256")
                 .subject(userId.toString())
                 .claim("userId", userId.toString())
                 .claim("organizationId", organizationId.toString())
                 .claim("tokenVersion", tokenVersion);
+        if (branchId != null) builder.claim("branchId", branchId.toString());
         if (sessionId != null) builder.claim("sessionId", sessionId.toString());
         return builder
                 .issuedAt(Instant.now())
@@ -112,6 +117,27 @@ class JwtIdentityServiceTest {
         when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
 
         assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, 3)))
+                .isInstanceOf(InvalidBearerTokenException.class);
+    }
+
+    @Test
+    void rejectsBranchClaimThatDoesNotMatchServerResolvedScope() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID tokenBranch = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        user.setStatus("ACTIVE");
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setTokenVersion(1);
+        when(users.findById(userId)).thenReturn(Optional.of(user));
+        when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
+        when(contexts.resolve(user, tokenBranch)).thenReturn(new AccessContextService.UserAccessContext(
+                user, null, UUID.randomUUID(), Set.of("DOCTOR"), Set.of(), List.of(), Set.of()));
+
+        assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, tokenBranch, 1, null)))
                 .isInstanceOf(InvalidBearerTokenException.class);
     }
 

@@ -13,6 +13,10 @@ import com.hms.common.persistence.ApplicationAssignedUuidAuditEntity;
         name = "uq_organizations_code", columnNames = {"code"}))
 public class Organization extends ApplicationAssignedUuidAuditEntity {
 
+    public static final String REGISTRATION_COMPLETED = "COMPLETED";
+    public static final String SETUP_PENDING = "PENDING_SETUP";
+    public static final String SETUP_COMPLETED = "COMPLETED";
+
     @Column(nullable = false, length = 250)
     private String name;
 
@@ -86,6 +90,12 @@ public class Organization extends ApplicationAssignedUuidAuditEntity {
     @Column(nullable = false, length = 30)
     private String status;
 
+    @Column(name = "registration_status", nullable = false, length = 20)
+    private String registrationStatus = REGISTRATION_COMPLETED;
+
+    @Column(name = "hospital_setup_status", nullable = false, length = 30)
+    private String hospitalSetupStatus = SETUP_PENDING;
+
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
@@ -149,4 +159,8 @@ public class Organization extends ApplicationAssignedUuidAuditEntity {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getRegistrationStatus() { return registrationStatus; }
+    public void setRegistrationStatus(String registrationStatus) { this.registrationStatus = registrationStatus; }
+    public String getHospitalSetupStatus() { return hospitalSetupStatus; }
+    public void setHospitalSetupStatus(String hospitalSetupStatus) { this.hospitalSetupStatus = hospitalSetupStatus; }
 }

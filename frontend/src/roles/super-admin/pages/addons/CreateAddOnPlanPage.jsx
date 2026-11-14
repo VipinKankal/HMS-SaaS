@@ -22,6 +22,7 @@ const Title = ({ children }) => <Typography variant="h6">{children}</Typography>
 function CreateAddOnPlanPage() {
   const navigate = useNavigate();
   const [pricingType, setPricingType] = useState('RECURRING');
+  const [billingCycle, setBillingCycle] = useState('MONTHLY');
   const [status, setStatus] = useState('ACTIVE');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -35,20 +36,20 @@ function CreateAddOnPlanPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: document.querySelector('input[name="addonName"]')?.value || '',
-          category: document.querySelector('select[name="category"]')?.value || 'Visits',
-          entitlement: document.querySelector('input[name="entitlement"]')?.value || '',
-          planCategory: document.querySelector('select[name="planCategory"]')?.value || 'STANDARD',
-          description: document.querySelector('textarea[name="description"]')?.value || null,
+          name: event.currentTarget.elements.addonName?.value?.trim() || '',
+          category: event.currentTarget.elements.category?.value || 'VISITS',
+          entitlement: event.currentTarget.elements.entitlement?.value?.trim() || '',
+          planCategory: event.currentTarget.elements.planCategory?.value || 'STANDARD',
+          description: event.currentTarget.elements.description?.value?.trim() || null,
           pricingType,
-          customDurationMonths: pricingType === 'CUSTOM' ? Number(document.querySelector('input[name="customDurationMonths"]')?.value || 1) : null,
-          setupFee: document.querySelector('input[name="setupFee"]')?.value ? Number(document.querySelector('input[name="setupFee"]')?.value) : null,
-          discountPercent: document.querySelector('input[name="discountPercent"]')?.value ? Number(document.querySelector('input[name="discountPercent"]')?.value) : null,
-          taxPercent: document.querySelector('input[name="taxPercent"]')?.value ? Number(document.querySelector('input[name="taxPercent"]')?.value) : null,
-          entitlementQuantity: document.querySelector('input[name="entitlementQuantity"]')?.value ? Number(document.querySelector('input[name="entitlementQuantity"]')?.value) : null,
-          entitlementUnit: document.querySelector('select[name="entitlementUnit"]')?.value || null,
-          price: Number(document.querySelector('input[name="price"]')?.value || 0),
-          billing: pricingType,
+          customDurationMonths: billingCycle === 'CUSTOM' ? Number(event.currentTarget.elements.customDurationMonths?.value || 1) : null,
+          setupFee: event.currentTarget.elements.setupFee?.value ? Number(event.currentTarget.elements.setupFee.value) : null,
+          discountPercent: event.currentTarget.elements.discountPercent?.value ? Number(event.currentTarget.elements.discountPercent.value) : null,
+          taxPercent: event.currentTarget.elements.taxPercent?.value ? Number(event.currentTarget.elements.taxPercent.value) : null,
+          entitlementQuantity: event.currentTarget.elements.entitlementQuantity?.value ? Number(event.currentTarget.elements.entitlementQuantity.value) : null,
+          entitlementUnit: event.currentTarget.elements.entitlementUnit?.value || null,
+          price: Number(event.currentTarget.elements.price?.value || 0),
+          billing: pricingType === 'ONE_TIME' ? 'MONTHLY' : billingCycle,
           status,
           eligiblePlanCodes: [],
         }),
@@ -79,7 +80,7 @@ function CreateAddOnPlanPage() {
                 <TextField fullWidth required label="Add-on Name" name="addonName" />
               </Field>
               <Field>
-                <TextField select fullWidth required label="Category" name="category" defaultValue="Visits">
+                <TextField select fullWidth required label="Category" name="category" defaultValue="VISITS">
                   <MenuItem value="" disabled>
                     Select category
                   </MenuItem>
@@ -88,6 +89,9 @@ function CreateAddOnPlanPage() {
                   <MenuItem value="STORAGE">Storage</MenuItem>
                   <MenuItem value="MODULE">Module</MenuItem>
                 </TextField>
+              </Field>
+              <Field>
+                <TextField fullWidth required label="Entitlement" name="entitlement" placeholder="Additional visits" />
               </Field>
               <Field>
                 <TextField
@@ -127,7 +131,7 @@ function CreateAddOnPlanPage() {
               {pricingType === 'RECURRING' && (
                 <>
                   <Field>
-                    <TextField select fullWidth label="Billing Cycle" name="billingCycle" defaultValue="MONTHLY">
+                    <TextField select fullWidth label="Billing Cycle" name="billingCycle" value={billingCycle} onChange={(event) => setBillingCycle(event.target.value)}>
                       <MenuItem value="MONTHLY">Monthly</MenuItem>
                       <MenuItem value="YEARLY">Yearly</MenuItem>
                       <MenuItem value="CUSTOM">Custom</MenuItem>

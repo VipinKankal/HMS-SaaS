@@ -5,14 +5,11 @@ import { Outlet, RouterProvider, createBrowserRouter } from 'react-router-dom';
 import App from './app';
 import { routesSection } from './routes/sections';
 import { ErrorBoundary } from './routes/components';
+import { HostnameAwareApp } from './routes/HostnameAwareApp';
 
 const router = createBrowserRouter([
   {
-    Component: () => (
-      <App>
-        <Outlet />
-      </App>
-    ),
+    Component: () => <HostnameAwareApp><App><Outlet /></App></HostnameAwareApp>,
     errorElement: <ErrorBoundary />,
     children: routesSection,
   },

@@ -2,7 +2,7 @@
 
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-
+import { DashboardContent } from 'src/layouts/dashboard';
 import {
   Box,
   Card,
@@ -16,8 +16,6 @@ import {
   TableHead,
   Typography,
 } from '@mui/material';
-
-import { DashboardContent } from 'src/layouts/dashboard';
 
 import { OwnerTable } from '../../components/OwnerTable';
 import { ownerBackendApi } from '../../services/ownerBackendApi';

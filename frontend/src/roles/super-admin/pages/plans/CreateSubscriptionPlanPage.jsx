@@ -60,29 +60,34 @@ function CreateSubscriptionPlanPage() {
     setError('');
     setIsSubmitting(true);
     try {
-      const durationMonths = billingCycle === 'CUSTOM' ? 1 : billingCycle === 'YEARLY' ? 12 : 1;
+      const form = new FormData(event.currentTarget);
+      const customYears = Number(form.get('customYears') || 0);
+      const customMonths = Number(form.get('customMonths') || 0);
+      const durationMonths = billingCycle === 'CUSTOM'
+        ? Math.max(1, customYears * 12 + customMonths)
+        : billingCycle === 'YEARLY' ? 12 : billingCycle === 'HALF_YEARLY' ? 6 : billingCycle === 'QUARTERLY' ? 3 : 1;
       const response = await apiFetch('/api/v1/plans', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: document.querySelector('input[name="planName"]')?.value || '',
-          code: document.querySelector('input[name="planCode"]')?.value || '',
-          description: document.querySelector('textarea[name="description"]')?.value || null,
+          name: form.get('planName')?.toString().trim() || '',
+          code: form.get('planCode')?.toString().trim() || '',
+          description: form.get('description')?.toString().trim() || null,
           billingCycle,
           durationMonths,
-          price: Number(document.querySelector('input[name="monthlyPrice"]')?.value || 0),
-          yearlyPrice: document.querySelector('input[name="yearlyPrice"]')?.value ? Number(document.querySelector('input[name="yearlyPrice"]')?.value) : null,
-          currencyCode: document.querySelector('select[name="currency"]')?.value || 'INR',
-          trialDays: Number(document.querySelector('input[name="trialDays"]')?.value || 0),
-          monthlyVisitLimit: Number(document.querySelector('input[name="visitsPerMonth"]')?.value || 0),
-          userLimit: Number(document.querySelector('input[name="maxUsers"]')?.value || 0),
+          price: Number(form.get('monthlyPrice') || 0),
+          yearlyPrice: form.get('yearlyPrice') ? Number(form.get('yearlyPrice')) : null,
+          currencyCode: form.get('currency')?.toString() || 'INR',
+          trialDays: Number(form.get('trialDays') || 0),
+          monthlyVisitLimit: Number(form.get('visitsPerMonth') || 0),
+          userLimit: Number(form.get('maxUsers') || 0),
           storageLimitGb: 1,
           category: 'STANDARD',
           setupFee: 0,
           discountPercent: 0,
           taxPercent: 0,
           gracePeriodDays: 0,
-          status: 'ACTIVE',
+          status: form.get('status')?.toString() || 'ACTIVE',
           modules,
         }),
       });

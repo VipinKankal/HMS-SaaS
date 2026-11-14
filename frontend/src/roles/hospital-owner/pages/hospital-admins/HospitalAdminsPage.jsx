@@ -1,9 +1,10 @@
 import './HospitalAdminsPage.css';
 
-import { Link, useState, useEffect } from 'react';
 import { Toaster } from 'react-hot-toast';
+import { Link, useState, useEffect } from 'react';
+import { DashboardContent } from 'src/layouts/dashboard';
+import { usePageSearch } from 'src/components/search/PageSearchContext';
 import { Mail, Building2, RefreshCw, UserRoundX, ShieldCheck } from 'lucide-react';
-
 import {
   Box,
   Card,
@@ -19,16 +20,13 @@ import {
   DialogActions,
 } from '@mui/material';
 
-import { DashboardContent } from 'src/layouts/dashboard';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
-
 import { OwnerKpiCards } from '../../components/OwnerKpiCards';
 import { ownerErrorMessage } from '../../services/ownerPortalClient';
 import { useHospitalOwnerAdmins } from '../../hooks/useHospitalOwnerAdmins';
 import { OwnerModuleQueryProvider } from '../../components/OwnerModuleQueryProvider';
 import { adminMetrics, filterAdmins } from '../../services/hospitalOwnerAdminService';
-import { AuthorizedBranchAdminCard } from '../../components/hospital-admins/AuthorizedBranchAdminCard';
 import { HospitalAdminDetails } from '../../components/hospital-admins/BranchAdminCard';
+import { AuthorizedBranchAdminCard } from '../../components/hospital-admins/AuthorizedBranchAdminCard';
 
 function HospitalAdminsDashboard() {
   const query = useHospitalOwnerAdmins();

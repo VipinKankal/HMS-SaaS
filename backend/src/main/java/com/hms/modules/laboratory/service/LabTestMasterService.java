@@ -59,8 +59,8 @@ public class LabTestMasterService {
 
     @Transactional(readOnly = true)
     public PageResponse<LabTestMasterResponse> list(String status, int page, int size) {
-        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER", "DOCTOR", "RECEPTIONIST", "LAB_STAFF",
-                "LAB_TECHNICIAN");
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER", "DOCTOR", "RECEPTIONIST",
+                "LABORATORY_STAFF");
         UUID organizationId = authorizationService.requireOrganizationId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<LabTestMaster> results = status == null || status.isBlank()
@@ -71,8 +71,8 @@ public class LabTestMasterService {
 
     @Transactional(readOnly = true)
     public LabTestMasterResponse get(UUID id) {
-        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER", "DOCTOR", "RECEPTIONIST", "LAB_STAFF",
-                "LAB_TECHNICIAN");
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER", "DOCTOR", "RECEPTIONIST",
+                "LABORATORY_STAFF");
         return LabTestMasterMapper.toResponse(require(id));
     }
 

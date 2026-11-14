@@ -1,9 +1,7 @@
 import Box from '@mui/material/Box';
 import Badge from '@mui/material/Badge';
-
-import { RouterLink } from 'src/routes/components';
-
 import { Iconify } from 'src/components/iconify';
+import { RouterLink } from 'src/routes/components';
 
 function CartIcon({ totalItems, sx, ...other }) {
   return (

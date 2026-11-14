@@ -1,8 +1,7 @@
 import { useId } from 'react';
 import { Icon } from '@iconify/react';
-import { mergeClasses } from 'minimal-shared/utils';
-
 import { styled } from '@mui/material/styles';
+import { mergeClasses } from 'minimal-shared/utils';
 
 import { iconifyClasses } from './classes';
 import { allIconNames, registerIcons } from './register-icons';
@@ -14,7 +13,7 @@ function Iconify({ className, icon, width = 20, height, sx, ...other }) {
       [
         `Icon "${icon}" is currently loaded online, which may cause flickering effects.`,
         `To ensure a smoother experience, please register your icon collection for offline use.`,
-        `More information is available at: https://docs.minimals.cc/icons/`,
+        `Register the icon collection locally to avoid remote loading.`,
       ].join('\n')
     );
   }

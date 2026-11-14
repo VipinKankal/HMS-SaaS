@@ -1,14 +1,13 @@
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-
 import Avatar from '@mui/material/Avatar';
 import Typography from '@mui/material/Typography';
 import { Box, Alert, Stack, Button } from '@mui/material';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { can, useAdmin } from './AdminContext';
 import { staffName } from '../services/staffName';
 import { useAdminQuery } from '../hooks/useAdminQuery';
-import { StaffStatusTimeline } from './StaffStatusTimeline';
 import { staffReadiness } from '../services/readiness';
+import { StaffStatusTimeline } from './StaffStatusTimeline';
 import { AdminPage, QueryState, DetailsSection } from './AdminPage';
 import { read, loadList, staffBase, assertScope } from '../services/adminService';
 

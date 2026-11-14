@@ -10,6 +10,8 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -124,14 +126,19 @@ public class BranchOnboarding {
     @Column(name = "preferred_visit_date") private java.time.LocalDate preferredVisitDate;
     @Column(name = "setup_notes", length = 2000) private String setupNotes;
     @Column(name = "scheduled_visit_date") private java.time.LocalDate scheduledVisitDate;
+    @Column(name = "scheduled_visit_time") private LocalTime scheduledVisitTime;
     @Column(name = "visit_status", nullable = false, length = 30) private String visitStatus;
     @Column(name = "visit_completed_at", columnDefinition = "TIMESTAMPTZ") private Instant visitCompletedAt;
+    @Column(name = "visit_report_submitted_at", columnDefinition = "TIMESTAMPTZ") private Instant visitReportSubmittedAt;
+    @Column(name = "visit_report_submitted_by", columnDefinition = "UUID") private UUID visitReportSubmittedBy;
     @Column(name = "super_admin_notes", length = 2000) private String superAdminNotes;
     @Column(name = "visit_required", nullable = false) private boolean visitRequired;
     @Column(name = "assigned_verification_person", length = 200) private String assignedVerificationPerson;
     @Column(name = "verified_capacity") private Integer verifiedCapacity;
     @Column(name = "verification_report", columnDefinition = "TEXT") private String verificationReport;
     @Column(name = "recommended_plan_id", columnDefinition = "UUID") private UUID recommendedPlanId;
+    @JdbcTypeCode(SqlTypes.JSON) @Column(name = "site_visit_custom_plan", columnDefinition = "JSONB") private Map<String, Object> siteVisitCustomPlan;
+    @JdbcTypeCode(SqlTypes.JSON) @Column(name = "recommended_plan_snapshot", columnDefinition = "JSONB") private Map<String, Object> recommendedPlanSnapshot;
     @Column(name = "plan_recommendation_status", nullable = false, length = 30) private String planRecommendationStatus = "NONE";
     @Column(name = "plan_recommendation_reason", length = 2000) private String planRecommendationReason;
     @Column(name = "plan_recommendation_inspection_id", columnDefinition = "UUID") private UUID planRecommendationInspectionId;
@@ -264,10 +271,16 @@ public class BranchOnboarding {
     public String getSetupNotes() { return setupNotes; }
     public java.time.LocalDate getScheduledVisitDate() { return scheduledVisitDate; }
     public void setScheduledVisitDate(java.time.LocalDate value) { scheduledVisitDate = value; }
+    public LocalTime getScheduledVisitTime() { return scheduledVisitTime; }
+    public void setScheduledVisitTime(LocalTime value) { scheduledVisitTime = value; }
     public String getVisitStatus() { return visitStatus; }
     public void setVisitStatus(String value) { visitStatus = value; }
     public Instant getVisitCompletedAt() { return visitCompletedAt; }
     public void setVisitCompletedAt(Instant value) { visitCompletedAt = value; }
+    public Instant getVisitReportSubmittedAt() { return visitReportSubmittedAt; }
+    public void setVisitReportSubmittedAt(Instant value) { visitReportSubmittedAt = value; }
+    public UUID getVisitReportSubmittedBy() { return visitReportSubmittedBy; }
+    public void setVisitReportSubmittedBy(UUID value) { visitReportSubmittedBy = value; }
     public String getSuperAdminNotes() { return superAdminNotes; }
     public void setSuperAdminNotes(String value) { superAdminNotes = value; }
     public boolean isVisitRequired() { return visitRequired; }
@@ -280,6 +293,10 @@ public class BranchOnboarding {
     public void setVerificationReport(String value) { verificationReport = value; }
     public UUID getRecommendedPlanId() { return recommendedPlanId; }
     public void setRecommendedPlanId(UUID value) { recommendedPlanId = value; }
+    public Map<String, Object> getSiteVisitCustomPlan() { return siteVisitCustomPlan; }
+    public void setSiteVisitCustomPlan(Map<String, Object> value) { siteVisitCustomPlan = value; }
+    public Map<String, Object> getRecommendedPlanSnapshot() { return recommendedPlanSnapshot; }
+    public void setRecommendedPlanSnapshot(Map<String, Object> value) { recommendedPlanSnapshot = value; }
     public String getPlanRecommendationStatus() { return planRecommendationStatus; }
     public void setPlanRecommendationStatus(String value) { planRecommendationStatus = value; }
     public String getPlanRecommendationReason() { return planRecommendationReason; }

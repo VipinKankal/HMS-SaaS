@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-
 import { Skeleton } from '@mui/material';
+import { Navigate, useLocation } from 'react-router-dom';
 
 import { canonicalCatalogPath } from '../constants/catalogRoutes';
 

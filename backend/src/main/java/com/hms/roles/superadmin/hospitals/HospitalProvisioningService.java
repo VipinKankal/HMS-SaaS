@@ -9,6 +9,7 @@ import com.hms.security.PlatformAccessService;
 import com.hms.modules.invitation.dto.request.HospitalOwnerInvitationRequest;
 import com.hms.modules.invitation.dto.response.HospitalOwnerInvitationResponse;
 import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
+import com.hms.modules.hospitalurl.service.HospitalUrlService;
 import com.hms.modules.organization.dto.request.OrganizationRequest;
 import com.hms.modules.organization.dto.response.OrganizationResponse;
 import com.hms.modules.organization.service.OrganizationService;
@@ -32,15 +33,18 @@ public class HospitalProvisioningService {
     private final OrganizationService organizations; private final BranchService branches;
     private final SubscriptionService subscriptions; private final HospitalOwnerInvitationService invitations;
     private final BranchOnboardingRepository onboardings;
+    private final HospitalUrlService hospitalUrls;
     private final String hospitalLoginUrlTemplate;
     public HospitalProvisioningService(PlatformAccessService access, IdempotencyService idempotency,
             OrganizationService organizations, BranchService branches, SubscriptionService subscriptions,
             HospitalOwnerInvitationService invitations,
             BranchOnboardingRepository onboardings,
+            HospitalUrlService hospitalUrls,
             @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate) {
         this.access=access; this.idempotency=idempotency; this.organizations=organizations; this.branches=branches;
         this.subscriptions=subscriptions; this.invitations=invitations;
         this.onboardings=onboardings;
+        this.hospitalUrls=hospitalUrls;
         if (!hospitalLoginUrlTemplate.contains("{slug}")) throw new IllegalArgumentException("Tenant login URL template must contain {slug}");
         this.hospitalLoginUrlTemplate=hospitalLoginUrlTemplate;
     }
@@ -55,6 +59,8 @@ public class HospitalProvisioningService {
         OrganizationResponse organization = organizations.create(new OrganizationRequest(request.name(), request.name(),
                 request.code(), null, request.email(), request.phone(), request.addressLine1(), null, request.city(), request.state(), request.country(),
                 null, "UTC", "USD", "ACTIVE"));
+        hospitalUrls.reserveUrl(organization.id(), organization.slug(),
+                OrganizationService.loginUrl(hospitalLoginUrlTemplate, organization.slug()));
         List<BranchResponse> savedBranches = new ArrayList<>();
         for (ProvisioningBranchRequest branch : request.branches()) {
             savedBranches.add(branches.create(new BranchRequest(organization.id(), branch.name(), branch.code(), null, request.phone(), request.email(),
@@ -99,7 +105,7 @@ public class HospitalProvisioningService {
                 new HospitalOwnerInvitationRequest(organization.id(), request.ownerEmail(), "HOSPITAL_OWNER", null));
 return new HospitalProvisioningResponse(organization.id(), savedBranches.stream().map(branch -> branch.id()).toList(),
                 subscriptionIds, invitation.id(), request.flow(), "PENDING",
-                hospitalLoginUrlTemplate.replace("{slug}", organizationsSlug(organization.id())), "QUEUED");
+                OrganizationService.loginUrl(hospitalLoginUrlTemplate, organizationsSlug(organization.id())), "QUEUED");
     }
     private String organizationsSlug(UUID organizationId) { return organizations.slugFor(organizationId); }
     private static void validate(HospitalProvisioningRequest request) {

@@ -37,7 +37,7 @@ public class LaboratoryPricingController {
     }
     @GetMapping("/effective/{testId}")
     public Object effective(@PathVariable UUID testId,@RequestParam(required=false) UUID branchId) {
-        auth.requireAnyRole("HOSPITAL_OWNER","HOSPITAL_ADMIN","RECEPTIONIST","DOCTOR","LAB_STAFF","LAB_TECHNICIAN");
+        auth.requireAnyRole("HOSPITAL_OWNER","HOSPITAL_ADMIN","RECEPTIONIST","DOCTOR","LABORATORY_STAFF");
         UUID branch=auth.hasRole("HOSPITAL_OWNER")?branchId:auth.requireBranchId();
         var price=service.resolve(auth.requireOrganizationId(),testId,branch,Instant.now());
         if(price==null) throw new BusinessValidationException("PRICING_NOT_CONFIGURED","No effective laboratory price is configured");

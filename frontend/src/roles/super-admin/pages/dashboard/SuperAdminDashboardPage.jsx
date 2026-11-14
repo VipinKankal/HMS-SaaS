@@ -1,23 +1,20 @@
 import './SuperAdminDashboardPage.css';
 
-import { useMemo, useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
 import Button from '@mui/material/Button';
 import TableRow from '@mui/material/TableRow';
+import { useNavigate } from 'react-router-dom';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
-import TableContainer from '@mui/material/TableContainer';
-
-import { DashboardContent } from 'src/layouts/dashboard';
 import { apiFetch } from 'src/services/apiClient';
-
+import { useMemo, useState, useEffect } from 'react';
+import { DashboardContent } from 'src/layouts/dashboard';
+import TableContainer from '@mui/material/TableContainer';
 import { usePageSearch } from 'src/components/search/PageSearchContext';
 import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 
@@ -29,8 +26,12 @@ function SuperAdminDashboardPage() {
   const [serverSubscriptions, setServerSubscriptions] = useState([]);
   const [branchRequests, setBranchRequests] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   useEffect(() => {
     let activeRequest = true;
+    setLoading(true);
+    setLoadError('');
     Promise.all([
       apiFetch('/api/v1/organizations?size=100'),
       apiFetch('/api/v1/subscriptions?size=100'),
@@ -42,11 +43,24 @@ function SuperAdminDashboardPage() {
       const requestsBody = await requestsResponse.json().catch(() => ({}));
       const notificationsBody = await notificationsResponse.json().catch(() => ({}));
       if (!activeRequest) return;
-      if (organizationsResponse.ok) setHospitals(organizationsBody.data?.content || []);
-      if (subscriptionsResponse.ok) setServerSubscriptions(subscriptionsBody.data?.content || []);
-      if (requestsResponse.ok) setBranchRequests(requestsBody.data || []);
-      if (notificationsResponse.ok) setNotifications(notificationsBody.data?.content || []);
-    }).catch(() => undefined);
+      const responses = [
+        [organizationsResponse, organizationsBody],
+        [subscriptionsResponse, subscriptionsBody],
+        [requestsResponse, requestsBody],
+        [notificationsResponse, notificationsBody],
+      ];
+      if (responses.some(([response, body]) => !response.ok || body.success === false)) {
+        throw new Error('Unable to load the platform overview.');
+      }
+      setHospitals(organizationsBody.data?.content || []);
+      setServerSubscriptions(subscriptionsBody.data?.content || []);
+      setBranchRequests(requestsBody.data || []);
+      setNotifications(notificationsBody.data?.content || []);
+    }).catch((error) => {
+      if (activeRequest) setLoadError(error.message || 'Unable to load the platform overview.');
+    }).finally(() => {
+      if (activeRequest) setLoading(false);
+    });
     return () => { activeRequest = false; };
   }, [updatedAt]);
   const pending = branchRequests.filter((item) =>
@@ -61,7 +75,7 @@ function SuperAdminDashboardPage() {
     hospitals
         .filter((item) => item.name.toLowerCase().includes(hospitalSearch.trim().toLowerCase()))
         .slice(0, 5),
-    [hospitalSearch]
+    [hospitals, hospitalSearch]
   );
   const funnel = [
     ['Requests received', branchRequests.length],
@@ -129,6 +143,14 @@ function SuperAdminDashboardPage() {
           </Button>
         </Box>
       </Box>
+      {loading && <Typography color="text.secondary">Loading platform overview...</Typography>}
+      {!loading && loadError && (
+        <Box sx={{ mb: 2 }}>
+          <Typography color="error">{loadError}</Typography>
+          <Button sx={{ mt: 1 }} onClick={() => setUpdatedAt(new Date())}>Retry</Button>
+        </Box>
+      )}
+      {!loading && !loadError && <>
       <Grid container spacing={2}>
         {kpis.map(([title, value, caption]) => (
           <Grid key={title} size={{ xs: 12, sm: 6, lg: 4 }}>
@@ -311,6 +333,7 @@ function SuperAdminDashboardPage() {
           </Card>
         </Grid>
       </Grid>
+      </>}
     </DashboardContent>
   );
 }

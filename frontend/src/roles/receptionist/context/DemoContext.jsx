@@ -1,6 +1,6 @@
-/* eslint-disable perfectionist/sort-imports, perfectionist/sort-named-imports */
+/* eslint-disable perfectionist/sort-imports */
 import toast from 'react-hot-toast';
-import { useState, useSyncExternalStore, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { DemoContext } from './demoState.js';

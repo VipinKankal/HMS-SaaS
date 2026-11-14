@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
-
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
+import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
+import Button from '@mui/material/Button';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-
 import { apiFetch } from 'src/services/apiClient';
+import { setHospitalRoleAuth } from 'src/services/sessionManager';
+import { getPlatformLoginUrl } from 'src/services/hostnameResolver';
 
 const ROLE_DASHBOARD_MAP = {
   HOSPITAL_OWNER: '/hospital-owner',
@@ -66,6 +66,7 @@ function HospitalLoginPage() {
       localStorage.setItem('hms-hospital-auth', JSON.stringify(auth));
       setRoles(hospitalRoles);
       if (hospitalRoles.length === 1) {
+        activateRoleSession(hospitalRoles[0], auth);
         navigate(ROLE_DASHBOARD_MAP[hospitalRoles[0]], { replace: true });
       } else {
         setShowRoleSelection(true);
@@ -80,9 +81,15 @@ function HospitalLoginPage() {
   function selectRole(role) {
     const auth = JSON.parse(localStorage.getItem('hms-hospital-auth') || 'null');
     if (auth && auth.roles.includes(role)) {
-      localStorage.setItem('hms-hospital-auth', JSON.stringify({ ...auth, selectedRole: role }));
+      activateRoleSession(role, auth);
+      localStorage.removeItem('hms-hospital-auth');
       navigate(ROLE_DASHBOARD_MAP[role], { replace: true });
     }
+  }
+
+  function activateRoleSession(role, auth) {
+    setHospitalRoleAuth(role, auth);
+    localStorage.removeItem('hms-hospital-auth');
   }
 
   if (showRoleSelection) {
@@ -99,7 +106,7 @@ function HospitalLoginPage() {
           </Button>
         ))}
       </Stack>
-      <Link component={RouterLink} to="/super-admin/login" underline="hover" align="center">Super Admin login</Link>
+      <Link component="a" href={getPlatformLoginUrl()} underline="hover" align="center">Super Admin login</Link>
     </Stack></Box>;
   }
 
@@ -112,7 +119,7 @@ function HospitalLoginPage() {
     <TextField label="Email address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth />
     <TextField label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required fullWidth />
     <Button type="submit" variant="contained" size="large" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</Button>
-    <Link component={RouterLink} to="/super-admin/login" underline="hover" align="center">Super Admin login</Link>
+    <Link component="a" href={getPlatformLoginUrl()} underline="hover" align="center">Super Admin login</Link>
   </Stack></Box>;
 }
 

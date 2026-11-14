@@ -1,6 +1,7 @@
 package com.hms.modules.staff.controller;
 
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -117,16 +118,18 @@ public class StaffController {
     @GetMapping("/invitations/validate")
     public ResponseEntity<ApiResponse<StaffInvitationValidateResponse>> validateInvitation(
             @RequestParam String token,
+            HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                invitationService.validate(token), "Invitation validated", requestId));
+                invitationService.validate(token, httpRequest.getServerName()), "Invitation validated", requestId));
     }
     @PostMapping("/invitations/accept")
     public ResponseEntity<ApiResponse<StaffInvitationAcceptResponse>> acceptInvitation(
             @Valid @RequestBody StaffInvitationAcceptRequest request,
+            HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                invitationService.accept(request), "Invitation accepted", requestId));
+                invitationService.accept(request, httpRequest.getServerName()), "Invitation accepted", requestId));
     }
     @GetMapping("/invitations/{id}")
     public ResponseEntity<ApiResponse<StaffInvitationResponse>> getInvitation(

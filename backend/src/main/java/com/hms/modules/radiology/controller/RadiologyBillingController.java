@@ -24,7 +24,7 @@ public class RadiologyBillingController {
         return ApiResponse.success(billing.charge(id),"Imaging charge snapshot",null);
     }
     @GetMapping("/effective/{id}") public Object effective(@PathVariable UUID id) {
-        auth.requireAnyRole("RECEPTIONIST","HOSPITAL_ADMIN","HOSPITAL_OWNER","DOCTOR","RADIOLOGIST");
+        auth.requireAnyRole("RECEPTIONIST","HOSPITAL_ADMIN","HOSPITAL_OWNER","DOCTOR","RADIOLOGY_STAFF");
         return ApiResponse.success(prices.resolve(auth.requireOrganizationId(),id,auth.requireBranchId(),Instant.now()),"Applicable imaging price",null);
     }
 }

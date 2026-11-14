@@ -1,17 +1,28 @@
 import './OwnerBranchDetailsPage.css';
 
+import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { DashboardContent } from 'src/layouts/dashboard';
+import { BranchSetupResume } from 'src/components/branch-setup/BranchSetupResume';
 import { Box, Card, Chip, Alert, Button, Typography, LinearProgress } from '@mui/material';
 
-import { DashboardContent } from 'src/layouts/dashboard';
-
 import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';
-import { unwrapOwnerResponse, ownerErrorMessage } from '../../services/ownerPortalClient';
+import { ownerErrorMessage, unwrapOwnerResponse } from '../../services/ownerPortalClient';
 
 export function OwnerBranchDetailsPage() {
   const { branchId } = useParams();
   const { api, identity } = useOwnerRuntime();
+  const setupRequest = useCallback(async (url, options) => {
+    try {
+      const response = options?.method === 'POST'
+        ? await api.post(url, JSON.parse(options.body), { headers: options.headers }) : await api.get(url);
+      return { ok: true, json: async () => response.data };
+    } catch (failure) {
+      if (!failure.response) throw failure;
+      return { ok: false, json: async () => failure.response.data };
+    }
+  }, [api]);
   const query = useQuery({
     queryKey: ['owner-branch', identity?.organizationId, branchId],
     enabled: Boolean(api && identity?.organizationId && branchId),
@@ -47,6 +58,7 @@ export function OwnerBranchDetailsPage() {
             </Box>)}
           </Box>
         </Card>
+        {api && <BranchSetupResume branchId={branchId} request={setupRequest} />}
       </>}
     </DashboardContent>
   );

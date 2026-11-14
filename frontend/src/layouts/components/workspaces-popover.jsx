@@ -1,14 +1,12 @@
-import { useState, useCallback } from 'react';
-import { varAlpha } from 'minimal-shared/utils';
-
 import Box from '@mui/material/Box';
 import Popover from '@mui/material/Popover';
+import { Label } from 'src/components/label';
+import { useState, useCallback } from 'react';
 import MenuList from '@mui/material/MenuList';
+import { varAlpha } from 'minimal-shared/utils';
+import { Iconify } from 'src/components/iconify';
 import ButtonBase from '@mui/material/ButtonBase';
 import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
-
-import { Label } from 'src/components/label';
-import { Iconify } from 'src/components/iconify';
 
 function WorkspacesPopover({ data = [], sx, ...other }) {
   const [workspace, setWorkspace] = useState(data[0]);

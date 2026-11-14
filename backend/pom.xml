@@ -114,6 +114,12 @@
                 <version>3.5.6</version>
                 <configuration>
                     <excludedGroups>${hms.test.excluded-groups}</excludedGroups>
+                    <systemPropertyVariables>
+                        <hms.mail.enabled>false</hms.mail.enabled>
+                        <hms.notification.gateway.enabled>false</hms.notification.gateway.enabled>
+                        <hms.notification.worker.enabled>false</hms.notification.worker.enabled>
+                        <hms.notification.immediate-dispatch.enabled>false</hms.notification.immediate-dispatch.enabled>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>

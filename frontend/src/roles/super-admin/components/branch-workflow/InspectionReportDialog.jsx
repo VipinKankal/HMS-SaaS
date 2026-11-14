@@ -1,14 +1,12 @@
 import './InspectionReportDialog.css';
 
 import toast from 'react-hot-toast';
-import { X, FileText } from 'lucide-react';
-import { useMemo, useState, useEffect } from 'react';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
+import { X, FileText } from 'lucide-react';
 import Divider from '@mui/material/Divider';
 import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
@@ -17,6 +15,7 @@ import { useTheme } from '@mui/material/styles';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
+import { useMemo, useState, useEffect } from 'react';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -140,6 +139,7 @@ function InspectionReportDialog({ open, request, visit, onClose, onSubmit, onNot
     open,
     request?.id,
     storedReport?.recommendedPlanId,
+    storedReport?.recommendationReason,
     inspection?.checklist,
     inspection?.note,
   ]);

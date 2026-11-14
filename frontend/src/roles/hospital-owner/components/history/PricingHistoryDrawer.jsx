@@ -1,5 +1,4 @@
 import { useState } from 'react';
-
 import { Box, Chip, Paper, Button, Drawer, Typography, CircularProgress } from '@mui/material';
 
 import { currency } from '../../schemas/ownerPricingSchema';

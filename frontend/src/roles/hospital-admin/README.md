@@ -17,15 +17,13 @@ Frontend-only demo. Twelve sidebar modules use the existing Minimals layout. No 
 - Profile changes update the demo header. Password simulation never saves either password.
 - Every actual page has a matching JSX file and separately imported CSS file: 57 page pairs.
 
-## Local state
+## Retired demo state
 
-[Seed fixtures](./demo-data/seedDemo.js), [derived relationships](./demo-data/linkedDemo.js), [storage](./mock-services/mockStorage.js), and [local actions](./mock-services/mockAdminApi.js) share the key `hms-hospital-admin-demo:v1`. Valid saved state is preserved. Malformed state reports an error and is preserved until an explicit reset. Reset affects this key only. PDF/PNG/JPEG uploads are local, up to 5 MB; browser storage quota errors are surfaced without reporting success.
-
-Staff creation adds a pending account and linked invitation. Invites never send mail. Invitation resend has a local cooldown. Enabling access requires an already accepted, suspended/disabled demo account. Onboarding progress derives from linked records and does not activate accounts. Shifts reject overlaps. Catalog editing does not alter occupied beds. No real authorization is claimed by the demo permission model.
+The former local seed, mock-storage, and mock-API artifacts have been removed. This document must not be used as evidence that Hospital Admin workflows are API-integrated; each routed workflow still requires its own authenticated API verification.
 
 ## Verification
 
-- 17 frontend tests pass: `node --test --test-isolation=none src/roles/hospital-admin/mock-services/mockAdminApi.test.js`.
+- The retired mock-admin test command is no longer valid.
 - Targeted ESLint passes for the Hospital Admin role and router/layout integration.
 - Vite production build passes; pre-existing large-chunk and Zod annotation warnings remain.
 - Browser: all 12 modules render; 44 list/form/details routes render without runtime errors or error alerts.
@@ -61,13 +59,7 @@ The two positively identified earlier task-owned backend additions were undone: 
 - [components/ManagementForm.jsx](./components/ManagementForm.jsx)
 - [components/StaffFields.jsx](./components/StaffFields.jsx)
 - [constants/modules.js](./constants/modules.js)
-- [demo-data/demoSummary.js](./demo-data/demoSummary.js)
-- [demo-data/linkedDemo.js](./demo-data/linkedDemo.js)
-- [demo-data/seedDemo.js](./demo-data/seedDemo.js)
 - [hooks/useAdminQuery.js](./hooks/useAdminQuery.js)
-- [mock-services/mockAdminApi.js](./mock-services/mockAdminApi.js)
-- [mock-services/mockAdminApi.test.js](./mock-services/mockAdminApi.test.js)
-- [mock-services/mockStorage.js](./mock-services/mockStorage.js)
 - [pages/access-control/AccessControlPage.css](./pages/access-control/AccessControlPage.css)
 - [pages/access-control/AccessControlPage.jsx](./pages/access-control/AccessControlPage.jsx)
 - [pages/access-control/AccessDetailsPage.css](./pages/access-control/AccessDetailsPage.css)

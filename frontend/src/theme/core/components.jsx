@@ -1,6 +1,5 @@
-import { varAlpha } from 'minimal-shared/utils';
-
 import SvgIcon from '@mui/material/SvgIcon';
+import { varAlpha } from 'minimal-shared/utils';
 
 const MuiBackdrop = {
   styleOverrides: {

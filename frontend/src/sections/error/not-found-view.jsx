@@ -1,11 +1,9 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import { Logo } from 'src/components/logo';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
-
 import { RouterLink } from 'src/routes/components';
-
-import { Logo } from 'src/components/logo';
 
 function NotFoundView() {
   return (

@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
@@ -5,33 +6,69 @@ import Step from '@mui/material/Step';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import Divider from '@mui/material/Divider';
 import Stepper from '@mui/material/Stepper';
 import Checkbox from '@mui/material/Checkbox';
+import MenuItem from '@mui/material/MenuItem';
 import StepLabel from '@mui/material/StepLabel';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { apiFetch } from 'src/services/apiClient';
+import DialogTitle from '@mui/material/DialogTitle';
 import { useMemo, useState, useEffect } from 'react';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
 import { DashboardContent } from 'src/layouts/dashboard';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { BranchSetupResume } from 'src/components/branch-setup/BranchSetupResume';
+
 
 const steps = [
   'Branch Structure',
   'Register Branch',
   'Subscription Selection',
   'Owner Invitation',
-  'Preferred Admin Emails',
+  'Branch Setup Completed',
 ];
+
+const defaultPlanModules = ['OPD', 'IPD', 'Appointments', 'Billing', 'Laboratory', 'Radiology', 'Reports'];
+
+function buildBranchRegistrationRequest(
+  organizationId,
+  planId,
+  mainHospital,
+  extraBranches,
+  mainVisitRequired
+) {
+  const branches = [mainHospital, ...extraBranches].map((item, index) => ({
+    name: item.name,
+    phone: item.contact,
+    email: item.email,
+    address: item.address,
+    city: item.city,
+    state: item.state,
+    pin: item.pin,
+    country: 'India',
+    mainBranch: index === 0,
+    visitRequired: index === 0 ? mainVisitRequired : item.visitRequired !== false,
+    waiverReason: item.waiverReason || null,
+  }));
+
+  return { organizationId, planId, branches };
+}
+
 function PlanCard({ plan, selectedPlan, onSelect }) {
   return (
     <Card
       variant="outlined"
       sx={{
         p: 2,
-        flex: 1,
-        minWidth: 180,
+        flex: '1 1 220px',
+        minWidth: 220,
         borderColor: selectedPlan === plan.id ? 'primary.main' : 'divider',
+        backgroundColor: selectedPlan === plan.id ? 'action.selected' : 'background.paper',
       }}
     >
       <Typography variant="subtitle1">{plan.name}</Typography>
@@ -67,20 +104,199 @@ function PlanCard({ plan, selectedPlan, onSelect }) {
   );
 }
 
-function BranchOnboardingPage() {
+function CustomPlanDialog({ hospitalName, open, onClose, onCreated }) {
+  const defaultPlanName = hospitalName ? `${hospitalName} Custom Plan` : 'Custom Plan';
+  const [billingCycle, setBillingCycle] = useState('MONTHLY');
+  const [modules, setModules] = useState(defaultPlanModules);
+  const [newModule, setNewModule] = useState('');
+  const [planName, setPlanName] = useState(defaultPlanName);
+  const currency = 'INR';
+  const [monthlyPrice, setMonthlyPrice] = useState('');
+  const [visitsPerMonth, setVisitsPerMonth] = useState('');
+  const [maxUsers, setMaxUsers] = useState('');
+  const [trialDays, setTrialDays] = useState('');
+  const [storageLimitGb, setStorageLimitGb] = useState('1');
+  const [setupFee, setSetupFee] = useState('0');
+  const [discountPercent, setDiscountPercent] = useState('0');
+  const [taxPercent, setTaxPercent] = useState('0');
+  const [gracePeriodDays, setGracePeriodDays] = useState('0');
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const addModule = () => {
+    const moduleName = newModule.trim();
+    if (moduleName && !modules.includes(moduleName)) setModules((current) => [...current, moduleName]);
+    setNewModule('');
+  };
+
+  const toggleModule = (moduleName) => {
+    setModules((current) => current.includes(moduleName)
+      ? current.filter((item) => item !== moduleName)
+      : [...current, moduleName]);
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    setError('');
+    setIsSaving(true);
+    try {
+      const form = new FormData(event.currentTarget);
+      const customYears = Number(form.get('customYears') || 0);
+      const customMonths = Number(form.get('customMonths') || 0);
+      const durationMonths = billingCycle === 'CUSTOM'
+        ? Math.max(1, customYears * 12 + customMonths)
+        : billingCycle === 'YEARLY' ? 12 : billingCycle === 'QUARTERLY' ? 3 : 1;
+      const response = await apiFetch('/api/v1/plans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.get('planName')?.toString().trim() || '',
+          code: form.get('planCode')?.toString().trim() || '',
+          description: form.get('description')?.toString().trim() || null,
+          billingCycle,
+          durationMonths,
+          price: Number(form.get('monthlyPrice') || 0),
+          yearlyPrice: form.get('yearlyPrice') ? Number(form.get('yearlyPrice')) : null,
+          currencyCode: 'INR',
+          trialDays: Number(form.get('trialDays') || 0),
+          monthlyVisitLimit: Number(form.get('visitsPerMonth') || 0),
+          userLimit: Number(form.get('maxUsers') || 0),
+          storageLimitGb: Number(form.get('storageLimitGb') || 1),
+          category: 'CUSTOM',
+          setupFee: Number(form.get('setupFee') || 0),
+          discountPercent: Number(form.get('discountPercent') || 0),
+          taxPercent: Number(form.get('taxPercent') || 0),
+          gracePeriodDays: Number(form.get('gracePeriodDays') || 0),
+          status: 'ACTIVE',
+          modules,
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to create custom plan.');
+      onCreated();
+    } catch (saveError) {
+      setError(saveError.message || 'Unable to create custom plan.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={isSaving ? undefined : onClose} fullWidth maxWidth="md">
+      <DialogTitle>
+        <Typography variant="h6">Create Custom Plan</Typography>
+        <Typography variant="body2" color="text.secondary">{hospitalName || 'Hospital'}</Typography>
+      </DialogTitle>
+      <DialogContent dividers>
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        <Box
+          component="form"
+          id="custom-plan-form"
+          onSubmit={save}
+          sx={{
+            '& .MuiTextField-root .MuiOutlinedInput-root': { minHeight: 40 },
+            '& .MuiTextField-root .MuiInputBase-input': { py: 1 },
+          }}
+        >
+          <Grid container spacing={3} alignItems="flex-start">
+            <Grid size={{ xs: 12, md: 12 }}>
+              <Stack spacing={2.5}>
+            <Typography variant="subtitle1">Basic Information</Typography>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, md: 6 }}><TextField fullWidth required label="Plan Name" name="planName" value={planName} onChange={(event) => setPlanName(event.target.value)} /></Grid>
+              <Grid size={{ xs: 12, md: 6 }}><TextField fullWidth label="Plan Code" name="planCode" /></Grid>
+              <Grid size={{ xs: 12 }}><TextField fullWidth multiline minRows={3} label="Plan Description" name="description" /></Grid>
+            </Grid>
+            <Divider />
+            <Typography variant="subtitle1">Subscription Pricing</Typography>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, md: 6 }}><TextField fullWidth required type="number" label="Monthly Price" name="monthlyPrice" value={monthlyPrice} onChange={(event) => setMonthlyPrice(event.target.value)} inputProps={{ min: 0 }} /></Grid>
+              <Grid size={{ xs: 12, md: 6 }}><TextField fullWidth type="number" label="Yearly Price" name="yearlyPrice" inputProps={{ min: 0 }} /></Grid>
+              <Grid size={{ xs: 12, md: 6 }}><TextField fullWidth label="Currency" name="currency" value="INR" InputProps={{ readOnly: true }} /></Grid>
+              <Grid size={{ xs: 12, md: 6 }}><TextField select fullWidth required label="Billing Cycle" name="billingCycle" value={billingCycle} onChange={(event) => setBillingCycle(event.target.value)}><MenuItem value="MONTHLY">Monthly – 1 Month</MenuItem><MenuItem value="QUARTERLY">Quarterly – 3 Months</MenuItem><MenuItem value="YEARLY">Yearly – 12 Months</MenuItem><MenuItem value="CUSTOM">Custom</MenuItem></TextField></Grid>
+              {billingCycle === 'CUSTOM' && <><Grid size={{ xs: 12, md: 6 }}><TextField fullWidth type="number" label="Years" name="customYears" inputProps={{ min: 0 }} /></Grid><Grid size={{ xs: 12, md: 6 }}><TextField fullWidth type="number" label="Months" name="customMonths" inputProps={{ min: 0, max: 11 }} /></Grid></>}
+            </Grid>
+            <Divider />
+            <Typography variant="subtitle1">Plan Limits</Typography>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, md: 4 }}><TextField fullWidth type="number" label="Visits / Month" name="visitsPerMonth" value={visitsPerMonth} onChange={(event) => setVisitsPerMonth(event.target.value)} inputProps={{ min: 0 }} /></Grid>
+              <Grid size={{ xs: 12, md: 4 }}><TextField fullWidth type="number" label="Max Users" name="maxUsers" value={maxUsers} onChange={(event) => setMaxUsers(event.target.value)} inputProps={{ min: 0 }} /></Grid>
+              <Grid size={{ xs: 12, md: 4 }}><TextField fullWidth type="number" label="Trial Days" name="trialDays" value={trialDays} onChange={(event) => setTrialDays(event.target.value)} inputProps={{ min: 0 }} /></Grid>
+              <Grid size={{ xs: 12, md: 4 }}><TextField fullWidth type="number" label="Storage Limit (GB)" name="storageLimitGb" value={storageLimitGb} onChange={(event) => setStorageLimitGb(event.target.value)} inputProps={{ min: 1 }} /></Grid>
+              <Grid size={{ xs: 12, md: 4 }}><TextField fullWidth type="number" label="Setup Fee" name="setupFee" value={setupFee} onChange={(event) => setSetupFee(event.target.value)} inputProps={{ min: 0 }} /></Grid>
+              <Grid size={{ xs: 12, md: 4 }}><TextField fullWidth type="number" label="Discount (%)" name="discountPercent" value={discountPercent} onChange={(event) => setDiscountPercent(event.target.value)} inputProps={{ min: 0, max: 100 }} /></Grid>
+              <Grid size={{ xs: 12, md: 4 }}><TextField fullWidth type="number" label="Tax (%)" name="taxPercent" value={taxPercent} onChange={(event) => setTaxPercent(event.target.value)} inputProps={{ min: 0, max: 100 }} /></Grid>
+              <Grid size={{ xs: 12, md: 4 }}><TextField fullWidth type="number" label="Grace Period (Days)" name="gracePeriodDays" value={gracePeriodDays} onChange={(event) => setGracePeriodDays(event.target.value)} inputProps={{ min: 0 }} /></Grid>
+            </Grid>
+            <Divider />
+            <Typography variant="subtitle1">Included Modules</Typography>
+            <Stack direction="row" flexWrap="wrap">
+              {defaultPlanModules.concat(modules.filter((item) => !defaultPlanModules.includes(item))).map((moduleName) => (
+                <FormControlLabel key={moduleName} control={<Checkbox checked={modules.includes(moduleName)} onChange={() => toggleModule(moduleName)} />} label={moduleName} />
+              ))}
+            </Stack>
+            <Stack direction="row" spacing={1} alignItems="flex-start">
+              <TextField fullWidth label="Add Module" value={newModule} onChange={(event) => setNewModule(event.target.value)} />
+              <Button type="button" variant="outlined" onClick={addModule} sx={{ whiteSpace: 'nowrap', minHeight: 40 }}>Add Module</Button>
+            </Stack>
+              </Stack>
+            </Grid>
+            <Grid size={{ xs: 12, md: 5 }} sx={{ display: 'none' }}>
+              <Card variant="outlined" sx={{ p: 3, backgroundColor: 'background.default' }}>
+                <Typography variant="overline" color="text.secondary">PLAN PREVIEW</Typography>
+                <Typography variant="h5" sx={{ mt: 1 }}>{planName || 'Custom Plan'}</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{hospitalName || 'Hospital'}</Typography>
+                <Typography variant="h4" sx={{ mt: 3 }}>
+                  {currency} {monthlyPrice || '0'}
+                  <Typography component="span" variant="body2" color="text.secondary"> / {billingCycle.toLowerCase()}</Typography>
+                </Typography>
+                <Divider sx={{ my: 2 }} />
+                <Grid container spacing={2}>
+                  <Grid size={{ xs: 6 }}><Typography variant="caption" color="text.secondary">Monthly visits</Typography><Typography variant="subtitle2">{visitsPerMonth || '—'}</Typography></Grid>
+                  <Grid size={{ xs: 6 }}><Typography variant="caption" color="text.secondary">Max users</Typography><Typography variant="subtitle2">{maxUsers || '—'}</Typography></Grid>
+                  <Grid size={{ xs: 6 }}><Typography variant="caption" color="text.secondary">Trial days</Typography><Typography variant="subtitle2">{trialDays || '0'}</Typography></Grid>
+                  <Grid size={{ xs: 6 }}><Typography variant="caption" color="text.secondary">Category</Typography><Typography variant="subtitle2">CUSTOM</Typography></Grid>
+                </Grid>
+                <Divider sx={{ my: 2 }} />
+                <Typography variant="subtitle2">Included modules ({modules.length})</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{modules.join(' · ')}</Typography>
+              </Card>
+            </Grid>
+          </Grid>
+        </Box>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={isSaving}>Cancel</Button>
+        <Button type="submit" form="custom-plan-form" variant="contained" disabled={isSaving}>{isSaving ? 'Creating…' : 'Create Custom Plan'}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function InitialBranchOnboardingPage() {
   const navigate = useNavigate();
   const { branchId } = useParams();
   const [search] = useSearchParams();
   const hospitalId = search.get('hospitalId');
   const [persistedHospital, setPersistedHospital] = useState(null);
+  const [hospitalLoading, setHospitalLoading] = useState(Boolean(hospitalId));
+  const [hospitalLoadError, setHospitalLoadError] = useState('');
   const onboardingHospital = useMemo(() => persistedHospital || null, [persistedHospital]);
   useEffect(() => {
-    if (!hospitalId || !/^[0-9a-f-]{36}$/i.test(hospitalId)) return undefined;
+    if (!hospitalId || !/^[0-9a-f-]{36}$/i.test(hospitalId)) {
+      setHospitalLoading(false);
+      return undefined;
+    }
     let active = true;
     apiFetch(`/api/v1/organizations/${hospitalId}`).then(async (response) => {
       const body = await response.json().catch(() => ({}));
-      if (active && response.ok && body.data) setPersistedHospital({ ...body.data, id: body.data.id, hospitalName: body.data.name, hospitalCode: body.data.code, officialEmail: body.data.email, contactNumber: body.data.phone, address: body.data.addressLine1, pinCode: body.data.postalCode });
-    }).catch(() => undefined);
+      if (!response.ok || !body.data) throw new Error(body.message || 'The selected hospital could not be found.');
+      if (active) setPersistedHospital({ ...body.data, id: body.data.id, hospitalName: body.data.name, hospitalCode: body.data.code, officialEmail: body.data.email, contactNumber: body.data.phone, address: body.data.addressLine1, pinCode: body.data.postalCode, ownerName: body.data.ownerName, ownerEmail: body.data.ownerEmail, ownerMobile: body.data.ownerMobile });
+    }).catch((failure) => {
+      if (active) setHospitalLoadError(failure.message || 'Unable to load the selected hospital.');
+    }).finally(() => {
+      if (active) setHospitalLoading(false);
+    });
     return () => { active = false; };
   }, [hospitalId]);
   const branch = branchId ? onboardingHospital?.registeredBranches?.find((item) => item.branchId === branchId) || null : null;
@@ -90,8 +306,9 @@ function BranchOnboardingPage() {
   const [selectedPlan, setSelectedPlan] = useState('');
   const [planOptions, setPlanOptions] = useState([]);
   const [plansError, setPlansError] = useState('');
-  const [ownerEmail, setOwnerEmail] = useState(onboardingHospital?.officialEmail || '');
-  const [invitationSent, setInvitationSent] = useState(false);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [planLoadAttempt, setPlanLoadAttempt] = useState(0);
+  const [customPlanOpen, setCustomPlanOpen] = useState(false);
   const [extraBranches, setExtraBranches] = useState([]);
   const [mainVisitRequired, setMainVisitRequired] = useState(true);
   const [mainSameAddress, setMainSameAddress] = useState(false);
@@ -120,19 +337,43 @@ function BranchOnboardingPage() {
 
   useEffect(() => {
     let active = true;
-    apiFetch('/api/v1/plans?status=ACTIVE&size=100')
-      .then(async (response) => {
+    const loadPlans = async () => {
+      setPlansLoading(true);
+      setPlansError('');
+      try {
+        const response = await apiFetch('/api/v1/plans?status=ACTIVE&size=100');
         const body = await response.json().catch(() => ({}));
-        if (!response.ok || !body.success) throw new Error(body.message || 'Unable to load active plans.');
+        if (!response.ok || !body.success) {
+          throw new Error(body.message || 'Unable to load active plans.');
+        }
         if (active) setPlanOptions(body.data?.content || []);
-      })
-      .catch((error) => { if (active) setPlansError(error.message || 'Unable to load active plans.'); });
-    return () => { active = false; };
-  }, []);
+      } catch (error) {
+        if (active) setPlansError(error.message || 'Unable to load active plans.');
+      } finally {
+        if (active) setPlansLoading(false);
+      }
+    };
+
+    loadPlans();
+    return () => {
+      active = false;
+    };
+  }, [planLoadAttempt]);
 
   useEffect(() => {
-    if (!ownerEmail && onboardingHospital?.officialEmail) setOwnerEmail(onboardingHospital.officialEmail);
-  }, [onboardingHospital, ownerEmail]);
+    if (!onboardingHospital) return;
+    setMainHospital((current) => ({
+      ...current,
+      name: current.name || onboardingHospital.hospitalName || '',
+      code: current.code || onboardingHospital.hospitalCode || '',
+      contact: current.contact || onboardingHospital.contactNumber || '',
+      email: current.email || onboardingHospital.officialEmail || '',
+      address: current.address || onboardingHospital.address || '',
+      city: current.city || onboardingHospital.city || '',
+      state: current.state || onboardingHospital.state || '',
+      pin: current.pin || onboardingHospital.pinCode || '',
+    }));
+  }, [onboardingHospital]);
 
   const goNext = () => {
     if (activeStep === 1 && !validateBranches()) return;
@@ -140,31 +381,9 @@ function BranchOnboardingPage() {
       setSubmissionError('Select a subscription plan before continuing.');
       return;
     }
-    if (activeStep === 3 && !invitationSent) {
-      setSubmissionError('Send the owner invitation before continuing.');
-      return;
-    }
     setSubmissionError('');
     const nextStep = Math.min(activeStep + 1, steps.length - 1);
     setActiveStep(nextStep);
-  };
-  const sendOwnerInvitation = async () => {
-    if (!onboardingHospital || !/^\S+@\S+\.\S+$/.test(ownerEmail)) {
-      setSubmissionError('Enter a valid owner email before sending the invitation.');
-      return;
-    }
-    setIsSubmitting(true);
-    setSubmissionError('');
-    try {
-      const response = await apiFetch('/api/v1/invitations', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ organizationId: onboardingHospital.id, email: ownerEmail, roleCode: 'HOSPITAL_OWNER' }),
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body.success) throw new Error(body.message || 'Unable to send owner invitation.');
-      setInvitationSent(true);
-    } catch (error) { setSubmissionError(error.message || 'Unable to send owner invitation.'); }
-    finally { setIsSubmitting(false); }
   };
   const selectStructure = (nextStructure) => {
     setStructure(nextStructure);
@@ -188,17 +407,12 @@ function BranchOnboardingPage() {
     const hasInvalidBranch = branchEntries.some((item, index) => {
       const isMain = index === 0;
       const visitRequired = isMain ? mainVisitRequired : item.visitRequired;
-      const requiredFields = !item.name || !item.code || !item.contact || !item.email || !/^\S+@\S+\.\S+$/.test(item.email) || !item.address || !item.city || !item.state || !item.pin;
+      const requiredFields = !item.name || !item.contact || !item.email || !/^\S+@\S+\.\S+$/.test(item.email) || !item.address || !item.city || !item.state || !item.pin;
       const waiverRequired = !visitRequired && (!item.waiverReason?.trim() || !item.waiverAuthorized);
       return requiredFields || waiverRequired;
     });
-    const codes = branchEntries.map((item) => item.code.trim().toLowerCase()).filter(Boolean);
     if (hasInvalidBranch) {
       setSubmissionError('Complete every branch field and confirm each Site Visit Not Required waiver.');
-      return false;
-    }
-    if (codes.length !== new Set(codes).size) {
-      setSubmissionError('Branch codes must be unique within the selected hospital.');
       return false;
     }
     setSubmissionError('');
@@ -213,21 +427,22 @@ function BranchOnboardingPage() {
     if (!validateBranches()) return;
     setIsSubmitting(true);
     try {
-      const branchEntries = [mainHospital, ...extraBranches].map((item) => ({
-        name: item.name, phone: item.contact, email: item.email, address: item.address,
-        city: item.city, state: item.state, pin: item.pin, country: 'India',
-        visitRequired: item.visitRequired !== false, waiverReason: item.waiverReason || null,
-      }));
       const response = await apiFetch('/api/v1/super-admin/branch-registrations', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ organizationId: onboardingHospital.id, planId: selectedPlan, branches: branchEntries }),
+        body: JSON.stringify(buildBranchRegistrationRequest(
+          onboardingHospital.id,
+          selectedPlan,
+          mainHospital,
+          extraBranches,
+          mainVisitRequired
+        )),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || 'Unable to register branches.');
       const selected = body.data?.branches?.find((item) => item.id === branchId) || body.data?.branches?.[0];
       if (!selected?.id && !selected?.branchId) throw new Error('Branch registration returned no persisted branch.');
       setSubmissionError('');
-      navigate(`/super-admin/branch-registration-success/${selected.id || selected.branchId}?hospitalId=${encodeURIComponent(onboardingHospital.id)}`);
+      navigate(`/super-admin/hospitals/${onboardingHospital.id}?branchSetup=${encodeURIComponent(selected.id || selected.branchId)}`);
     } catch (failure) {
       setSubmissionError(failure.message);
     } finally {
@@ -235,8 +450,11 @@ function BranchOnboardingPage() {
     }
   };
 
-  if (hospitalId && !onboardingHospital)
-    return <DashboardContent maxWidth="lg"><Alert severity="error" action={<Button color="inherit" onClick={() => navigate('/super-admin/hospitals')}>Back to Hospitals</Button>}>The selected hospital could not be found. Return to Hospitals and choose Continue Setup again.</Alert></DashboardContent>;
+  if (hospitalLoading)
+    return <DashboardContent maxWidth="lg"><Typography>Loading hospital...</Typography></DashboardContent>;
+
+  if (hospitalId && (hospitalLoadError || !onboardingHospital))
+    return <DashboardContent maxWidth="lg"><Alert severity="error" action={<Button color="inherit" onClick={() => navigate('/super-admin/hospitals')}>Back to Hospitals</Button>}>{hospitalLoadError || 'The selected hospital could not be found. Return to Hospitals and choose Continue Setup again.'}</Alert></DashboardContent>;
 
   return (
     <DashboardContent maxWidth="lg">
@@ -502,84 +720,153 @@ function BranchOnboardingPage() {
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                 Select a plan for {branch?.name || (isSingleBranch ? 'the hospital' : 'the main branch')}.
               </Typography>
-              <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ mt: 2 }}>
-                {planOptions.map((plan) => (
-                  <PlanCard
-                    key={plan.id}
-                    plan={plan}
-                    selectedPlan={selectedPlan}
-                    onSelect={setSelectedPlan}
-                  />
-                ))}
-              </Stack>
-              {plansError && <Alert severity="error" sx={{ mt: 2 }}>{plansError}</Alert>}
-              {!plansError && planOptions.length === 0 && <Alert severity="info" sx={{ mt: 2 }}>No active plans are available for this registration.</Alert>}
-              <Card variant="outlined" sx={{ p: 2, mt: 2, borderStyle: 'dashed' }}>
-                <Typography variant="subtitle2">Custom Customer Plan</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Custom pricing, duration, limits and modules can be configured here.
-                </Typography>
-                <Button type="button" size="small" sx={{ mt: 1 }}>
-                  Create Custom Plan
-                </Button>
-              </Card>
+              {plansLoading && <Alert severity="info" sx={{ mt: 2 }}>Loading active plans...</Alert>}
+              {plansError && (
+                <Alert
+                  severity="error"
+                  action={<Button color="inherit" size="small" onClick={() => setPlanLoadAttempt((attempt) => attempt + 1)}>Retry</Button>}
+                  sx={{ mt: 2 }}
+                >
+                  {plansError}
+                </Alert>
+              )}
+              {!plansLoading && !plansError && planOptions.length === 0 && (
+                <Alert severity="info" sx={{ mt: 2 }}>No active plans are available for this registration.</Alert>
+              )}
+              {!plansLoading && !plansError && planOptions.length > 0 && (
+                <>
+                  <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>
+                    Available Subscriptions
+                  </Typography>
+                  <Stack direction="row" flexWrap="wrap" useFlexGap spacing={2}>
+                  {planOptions.map((plan) => (
+                    <PlanCard
+                      key={plan.id}
+                      plan={plan}
+                      selectedPlan={selectedPlan}
+                      onSelect={setSelectedPlan}
+                    />
+                  ))}
+                    <Card
+                      variant="outlined"
+                      sx={{
+                        p: 2,
+                        flex: '1 1 220px',
+                        minWidth: 220,
+                        minHeight: 238,
+                        borderStyle: 'dashed',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        textAlign: 'center',
+                      }}
+                    >
+                      <Plus size={28} aria-hidden="true" />
+                      <Typography variant="subtitle1" sx={{ mt: 1 }}>
+                        Custom Plan
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                        Configure custom pricing, duration, limits and modules.
+                      </Typography>
+                      <Button type="button" size="small" sx={{ mt: 1 }} onClick={() => setCustomPlanOpen(true)}>
+                        Create Custom Plan
+                      </Button>
+                    </Card>
+                  </Stack>
+                </>
+              )}
+              {!plansLoading && !plansError && planOptions.length === 0 && (
+                <Card
+                  variant="outlined"
+                  sx={{
+                    p: 2,
+                    mt: 2,
+                    borderStyle: 'dashed',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1.5,
+                  }}
+                >
+                  <Plus size={24} aria-hidden="true" />
+                  <Box sx={{ flex: 1 }}>
+                    <Typography variant="subtitle2">Custom Plan</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Configure custom pricing, duration, limits and modules.
+                    </Typography>
+                  </Box>
+                  <Button type="button" size="small" onClick={() => setCustomPlanOpen(true)}>
+                    Create Custom Plan
+                  </Button>
+                </Card>
+              )}
             </Box>
           )}
+
+          <CustomPlanDialog
+            hospitalName={onboardingHospital?.hospitalName || branchHospitalName}
+            open={customPlanOpen}
+            onClose={() => setCustomPlanOpen(false)}
+            onCreated={() => {
+              setCustomPlanOpen(false);
+              setPlanLoadAttempt((attempt) => attempt + 1);
+            }}
+          />
 
           {activeStep === 3 && (
             <Box>
               <Typography variant="h6">Hospital Owner Invitation</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                Confirm the owner email before sending the secure invitation.
+                The registered hospital owner receives a secure invitation after branch registration
+                is saved. This final submission creates the branches, pending subscriptions, and the
+                owner invitation in one backend workflow.
               </Typography>
-              <TextField
-                fullWidth
-                required
-                type="email"
-                label="Owner Email"
-                value={ownerEmail}
-                onChange={(event) => setOwnerEmail(event.target.value)}
-                disabled={isSubmitting || invitationSent}
-                sx={{ mt: 2 }}
-              />
-              <Button variant="contained" disabled={isSubmitting || invitationSent} onClick={sendOwnerInvitation} sx={{ mt: 2 }}>
-                {invitationSent ? 'Invitation sent' : 'Send owner invitation'}
-              </Button>
-              {invitationSent && <Alert severity="success" sx={{ mt: 2 }}>Owner invitation sent successfully.</Alert>}
-            </Box>
-          )}
-
-          {activeStep === 4 && (
-            <Box>
-              <Typography variant="h6">Hospital Admin Setup</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                Hospital Admin access is provisioned after the owner completes activation. This
-                registration does not collect or store an admin email without an authorized
-                backend invitation workflow.
-              </Typography>
+              <Card variant="outlined" sx={{ mt: 2, p: 2 }}>
+                <Typography variant="subtitle1">Hospital Owner Details</Typography>
+                <Grid container spacing={2} sx={{ mt: 0.5 }}>
+                  <Grid size={{ xs: 12, md: 4 }}>
+                    <Typography variant="caption" color="text.secondary">Owner name</Typography>
+                    <Typography>{onboardingHospital?.ownerName || 'Not available'}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 4 }}>
+                    <Typography variant="caption" color="text.secondary">Owner email</Typography>
+                    <Typography>{onboardingHospital?.ownerEmail || 'Not available'}</Typography>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 4 }}>
+                    <Typography variant="caption" color="text.secondary">Owner mobile</Typography>
+                    <Typography>{onboardingHospital?.ownerMobile || 'Not available'}</Typography>
+                  </Grid>
+                </Grid>
+              </Card>
               <Alert severity="info" sx={{ mt: 2 }}>
-                Submit the branch registration to continue. The owner invitation has already
-                been sent in the previous step.
+                To change the owner email, update the hospital registration before submitting this
+                branch workflow.
               </Alert>
             </Box>
           )}
 
           {submissionError && <Alert severity="error">{submissionError}</Alert>}
 
-          <Stack direction="row" justifyContent="flex-end" spacing={1}>
+          {activeStep < 4 && <Stack direction="row" justifyContent="flex-end" spacing={1}>
             {activeStep > 0 && <Button onClick={() => { const previous = activeStep - 1; setActiveStep(previous); }}>Back</Button>}
-            {activeStep < steps.length - 1 ? (
+            {activeStep < 3 ? (
               <Button variant="contained" onClick={goNext}>
                 {activeStep === 1 ? 'Continue to Subscription' : activeStep === 2 ? 'Continue to Owner Invitation' : 'Next'}
               </Button>
             ) : (
               <Button variant="contained" disabled={isSubmitting} onClick={submitRegistration}>{isSubmitting ? 'Submittingâ€¦' : 'Submit'}</Button>
             )}
-          </Stack>
+          </Stack>}
         </Stack>
       </Card>
     </DashboardContent>
   );
 }
 
-export { BranchOnboardingPage };
+function BranchOnboardingPage() {
+  const { branchId } = useParams();
+  return branchId ? <DashboardContent><BranchSetupResume branchId={branchId} /></DashboardContent>
+    : <InitialBranchOnboardingPage />;
+}
+
+export { BranchOnboardingPage, buildBranchRegistrationRequest };

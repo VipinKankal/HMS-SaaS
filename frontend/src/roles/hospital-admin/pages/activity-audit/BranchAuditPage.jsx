@@ -1,12 +1,11 @@
 import './BranchAuditPage.css';
 
 import { useState, useEffect } from 'react';
-
+import { DashboardContent } from 'src/layouts/dashboard';
 import { Card, Alert, Stack, Button, Typography } from '@mui/material';
 
-import { DashboardContent } from 'src/layouts/dashboard';
-import { useAdmin } from '../../components/AdminContext';
 import { loadList } from '../../services/adminService';
+import { useAdmin } from '../../components/AdminContext';
 
 export default function BranchAuditPage() {
   const context = useAdmin();
@@ -17,7 +16,7 @@ export default function BranchAuditPage() {
   useEffect(() => {
     if (!context.session || !context.branch) {
       setError('Sign in with an authorized branch account.');
-      return;
+      return () => {};
     }
     let cancelled = false;
     (async () => {

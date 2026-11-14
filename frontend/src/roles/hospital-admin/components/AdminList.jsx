@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-
+import { matchesSearch } from 'src/components/search/search';
+import { usePageSearch } from 'src/components/search/PageSearchContext';
+import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 import {
   Box,
   Card,
@@ -24,11 +26,6 @@ import {
   DialogActions,
 } from '@mui/material';
 
-
-import { matchesSearch } from 'src/components/search/search';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
-import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
-
 import { ShiftPlanner } from './ShiftPlanner';
 import { downloadCsv } from '../services/csv';
 import { can, useAdmin } from './AdminContext';
@@ -37,8 +34,8 @@ import { useAdminQuery } from '../hooks/useAdminQuery';
 import { HmsRowActionsMenu } from './HmsRowActionsMenu';
 import { StaffQuickViewDrawer } from './StaffQuickViewDrawer';
 import { accessRisk, staffReadiness } from '../services/readiness';
-import { read, write, loadList, staffBase, directory } from '../services/adminService';
 import { AdminPage, QueryState, StatusChip, SummaryCards } from './AdminPage';
+import { read, write, loadList, staffBase, directory } from '../services/adminService';
 
 const requestError = (error) =>
   error?.response?.data?.message || error?.message || 'Unable to complete the request.';
@@ -133,7 +130,7 @@ export function AdminList({ module }) {
       };
     })
     .filter((row) =>
-      Object.entries(advanced).every(
+      Object.entries(filters).every(
         ([key, value]) =>
           !value ||
           String(row[key] ?? '')
@@ -330,15 +327,6 @@ export function AdminList({ module }) {
           allowed: !row.readAt,
           run: () =>
             setConfirmation({ label: 'Mark Read', path: `/api/v1/notifications/${row.id}/read` }),
-        },
-        {
-          label: 'Mark Unread',
-          allowed: !!row.readAt,
-          run: () =>
-            setConfirmation({
-              label: 'Mark Unread',
-              path: '/api/v1/notifications/' + row.id + '/unread',
-            }),
         },
         {
           label: 'Clear Notification',

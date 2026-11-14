@@ -19,7 +19,7 @@ public class LabTestCategoryController {
     @GetMapping
     public Object list() {
         UUID org = auth.requireOrganizationId();
-        auth.requireAnyRole("HOSPITAL_ADMIN","HOSPITAL_OWNER","DOCTOR","RECEPTIONIST","LAB_STAFF","LAB_TECHNICIAN");
+        auth.requireAnyRole("HOSPITAL_ADMIN","HOSPITAL_OWNER","DOCTOR","RECEPTIONIST","LABORATORY_STAFF");
         return ApiResponse.success(jdbc.queryForList(
             "select id, name, status, created_by, created_at from lab_test_categories where organization_id=? order by name", org),
             "Laboratory test categories retrieved", null);

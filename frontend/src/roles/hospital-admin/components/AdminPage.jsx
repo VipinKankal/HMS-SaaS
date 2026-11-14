@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-
+import { DashboardContent } from 'src/layouts/dashboard';
 import {
   Box,
   Card,
@@ -11,8 +11,6 @@ import {
   Typography,
   Breadcrumbs,
 } from '@mui/material';
-
-import { DashboardContent } from 'src/layouts/dashboard';
 
 import { can, useAdmin } from './AdminContext';
 

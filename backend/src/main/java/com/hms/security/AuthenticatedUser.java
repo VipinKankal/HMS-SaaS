@@ -14,8 +14,15 @@ public record AuthenticatedUser(
         UUID branchId,
         Set<String> roles,
         Set<String> permissions,
-        long tokenVersion
+        long tokenVersion,
+        ProductCode productCode
 ) {
+
+    public AuthenticatedUser(UUID userId, UUID organizationId, UUID branchId,
+                             Set<String> roles, Set<String> permissions, long tokenVersion) {
+        this(userId, organizationId, branchId, roles, permissions, tokenVersion,
+                organizationId == null ? null : ProductCode.HMS);
+    }
 
     public AuthenticatedUser {
         if (userId == null) {
@@ -23,6 +30,12 @@ public record AuthenticatedUser(
         }
         roles = roles == null ? Set.of() : Set.copyOf(roles);
         permissions = permissions == null ? Set.of() : Set.copyOf(permissions);
+        if (organizationId == null && productCode != null) {
+            throw new IllegalArgumentException("platform identity cannot carry a product scope");
+        }
+        if (organizationId != null && productCode == null) {
+            throw new IllegalArgumentException("tenant identity requires a product scope");
+        }
     }
 
     public boolean hasRole(String role) {
@@ -34,7 +47,7 @@ public record AuthenticatedUser(
     }
 
     public TenantContext tenant() {
-        return new TenantContext(organizationId, branchId, userId);
+        return new TenantContext(organizationId, branchId, userId, productCode);
     }
 
     public Optional<UUID> organization() {

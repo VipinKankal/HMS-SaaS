@@ -53,7 +53,7 @@ public class RadiologyPricingNotifications {
             join user_branches ub on ub.user_id=ur.user_id and ub.organization_id=ur.organization_id
             join users u on u.id=ur.user_id and u.organization_id=ur.organization_id and u.status='ACTIVE'
             where ur.organization_id=? and ur.status='ACTIVE' and ub.branch_id=? and ub.status='ACTIVE'
-              and (ur.branch_id is null or ur.branch_id=?) and r.code in ('HOSPITAL_ADMIN','RECEPTIONIST','RADIOLOGIST')
+              and (ur.branch_id is null or ur.branch_id=?) and r.code in ('HOSPITAL_ADMIN','RECEPTIONIST','RADIOLOGY_STAFF')
             """,(rs,n)->rs.getObject(1,UUID.class),org,branch,branch);
         for(UUID user:users) notifications.enqueue(new NotificationEvent(org,branch,user,null,"RADIOLOGY_PRICING_CHANGED","IN_APP",null,null,
             Map.of("priceVersionId",event.get("id").toString()),title,"Applicable imaging prices have changed. Billing resolves the effective price automatically.",null));

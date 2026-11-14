@@ -26,6 +26,9 @@ public class NotificationEventListener {
     private final NotificationDispatchService dispatchService;
     private final Executor executor;
 
+    @org.springframework.beans.factory.annotation.Value("${hms.notification.immediate-dispatch.enabled:true}")
+    private boolean immediateDispatchEnabled = true;
+
     public NotificationEventListener(NotificationService notificationService,
                                      NotificationDispatchService dispatchService,
                                      @Qualifier("applicationTaskExecutor") Executor executor) {
@@ -37,6 +40,7 @@ public class NotificationEventListener {
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT, fallbackExecution = true)
     public void onCommitted(NotificationEvent event) {
         UUID notificationId = notificationService.enqueue(event);
+        if (!immediateDispatchEnabled) return;
         Runnable dispatch = () -> {
           try {
             executor.execute(() -> {

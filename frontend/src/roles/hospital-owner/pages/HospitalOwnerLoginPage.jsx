@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
-
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
+import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
+import Button from '@mui/material/Button';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-
 import { apiFetch } from 'src/services/apiClient';
-import { OWNER_AUTH_STORAGE_KEY, ownerIdentity, readOwnerAuth } from '../services/ownerSession';
+import { getPlatformLoginUrl } from 'src/services/hostnameResolver';
+
+import { ownerIdentity, readOwnerAuth, OWNER_AUTH_STORAGE_KEY } from '../services/ownerSession';
 
 function HospitalOwnerLoginPage() {
   const navigate = useNavigate();
@@ -71,7 +71,7 @@ function HospitalOwnerLoginPage() {
     <TextField label="Email address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth />
     <TextField label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required fullWidth />
     <Button type="submit" variant="contained" size="large" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</Button>
-    <Link component={RouterLink} to="/super-admin/login" underline="hover" align="center">Super Admin login</Link>
+    <Link component="a" href={getPlatformLoginUrl()} underline="hover" align="center">Super Admin login</Link>
   </Stack></Box>;
 }
 

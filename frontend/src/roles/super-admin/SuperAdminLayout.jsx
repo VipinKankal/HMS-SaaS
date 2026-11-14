@@ -1,7 +1,6 @@
 import './SuperAdminTables.css';
 
 import { Navigate } from 'react-router-dom';
-
 import { DashboardLayout } from 'src/layouts/dashboard';
 
 import { superAdminNavData } from './nav-config';

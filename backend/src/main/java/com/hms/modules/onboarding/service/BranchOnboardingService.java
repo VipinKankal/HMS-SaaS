@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,6 +22,9 @@ import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.code.DisplayCodeService;
 import com.hms.security.AuthorizationService;
+import com.hms.modules.hospitalurl.service.HospitalUrlService;
+import com.hms.modules.email.repository.EmailOutboxRepository;
+import com.hms.modules.email.service.OwnerInvitationEmailService;
 import com.hms.modules.invitation.dto.request.HospitalOwnerInvitationRequest;
 import com.hms.modules.invitation.dto.response.HospitalOwnerInvitationResponse;
 import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
@@ -28,6 +32,8 @@ import com.hms.modules.onboarding.dto.request.BranchOnboardingCreateRequest;
 import com.hms.modules.onboarding.dto.request.BranchVisitCompletionRequest;
 import com.hms.modules.onboarding.dto.request.BranchPlanRecommendationRequest;
 import com.hms.modules.onboarding.dto.request.BranchOwnerPlanDecisionRequest;
+import com.hms.modules.onboarding.dto.request.SiteVisitCustomPlanRequest;
+import com.hms.modules.onboarding.dto.request.SiteVisitReportSubmissionRequest;
 import com.hms.modules.onboarding.dto.request.BranchClientInterestRequest;
 import com.hms.modules.onboarding.dto.request.BranchPaymentSubmissionRequest;
 import com.hms.modules.onboarding.dto.request.BranchPaymentVerificationRequest;
@@ -46,6 +52,9 @@ import com.hms.modules.saasbilling.entity.SaasPaymentTransaction;
 import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
 import com.hms.modules.saasbilling.repository.SaasPaymentRepository;
 import com.hms.modules.saasbilling.repository.SaasPaymentTransactionRepository;
+import com.hms.modules.timeline.entity.BranchSetupStep;
+import com.hms.modules.timeline.repository.BranchSetupStepRepository;
+import com.hms.modules.timeline.service.TimelineService;
 import com.hms.roles.superadmin.plans.entity.Plan;
 import com.hms.modules.subscription.entity.Subscription;
 import com.hms.roles.superadmin.plans.repository.PlanRepository;
@@ -100,6 +109,11 @@ public class BranchOnboardingService {
     private final UserRepository userRepository;
     private final NotificationEventPublisher notificationPublisher;
     private final DisplayCodeService displayCodes;
+    private final BranchSetupStepRepository branchSetupSteps;
+    private final HospitalUrlService hospitalUrlService;
+    private final TimelineService timelineService;
+    private final EmailOutboxRepository emailOutboxRepository;
+    private final OwnerInvitationEmailService ownerInvitationEmailService;
 
     public BranchOnboardingService(BranchOnboardingRepository repository,
             BranchRepository branchRepository,
@@ -117,7 +131,12 @@ public class BranchOnboardingService {
             AuditService auditService,
             UserRepository userRepository,
             NotificationEventPublisher notificationPublisher,
-            DisplayCodeService displayCodes) {
+            DisplayCodeService displayCodes,
+            BranchSetupStepRepository branchSetupSteps,
+            HospitalUrlService hospitalUrlService,
+            TimelineService timelineService,
+            EmailOutboxRepository emailOutboxRepository,
+            OwnerInvitationEmailService ownerInvitationEmailService) {
         this.repository = repository;
         this.branchRepository = branchRepository;
         this.branchSettingRepository = branchSettingRepository;
@@ -135,6 +154,11 @@ public class BranchOnboardingService {
         this.userRepository = userRepository;
         this.notificationPublisher = notificationPublisher;
         this.displayCodes = displayCodes;
+        this.branchSetupSteps = branchSetupSteps;
+        this.hospitalUrlService = hospitalUrlService;
+        this.timelineService = timelineService;
+        this.emailOutboxRepository = emailOutboxRepository;
+        this.ownerInvitationEmailService = ownerInvitationEmailService;
     }
 
     // ------------------------------------------------------------------ Page 04:
@@ -185,6 +209,7 @@ public class BranchOnboardingService {
         // Keep the branch inactive until its invited Hospital Admin signs in
         // successfully.
         Branch branch = new Branch();
+        branch.setSetupStatus(Branch.SETUP_PENDING);
         branch.setOrganization(organization);
         branch.setName(request.branchName());
         branch.setCode(branchCode);
@@ -200,6 +225,34 @@ public class BranchOnboardingService {
         branch.setTimezone("UTC");
         branch.setStatus(STATUS_INACTIVE);
         Branch savedBranch = branchRepository.save(branch);
+
+        if (branchSetupSteps != null && !branchSetupSteps.existsByBranchId(savedBranch.getId())) {
+            Instant setupNow = Instant.now();
+            BranchSetupStep step1 = new BranchSetupStep();
+            step1.setBranchId(savedBranch.getId()); step1.setStepNumber(1); step1.setStepName("Branch Structure");
+            step1.setStatus("COMPLETED"); step1.setCompletedAt(setupNow);
+            branchSetupSteps.save(step1);
+
+            BranchSetupStep step2 = new BranchSetupStep();
+            step2.setBranchId(savedBranch.getId()); step2.setStepNumber(2); step2.setStepName("Register Branch");
+            step2.setStatus("COMPLETED"); step2.setCompletedAt(setupNow);
+            branchSetupSteps.save(step2);
+
+            BranchSetupStep step3 = new BranchSetupStep();
+            step3.setBranchId(savedBranch.getId()); step3.setStepNumber(3); step3.setStepName("Subscription Selection");
+            step3.setStatus("PENDING");
+            branchSetupSteps.save(step3);
+
+            BranchSetupStep step4 = new BranchSetupStep();
+            step4.setBranchId(savedBranch.getId()); step4.setStepNumber(4); step4.setStepName("Owner Invitation");
+            step4.setStatus("PENDING");
+            branchSetupSteps.save(step4);
+
+            BranchSetupStep step5 = new BranchSetupStep();
+            step5.setBranchId(savedBranch.getId()); step5.setStepNumber(5); step5.setStepName("Branch Setup Completed");
+            step5.setStatus("PENDING");
+            branchSetupSteps.save(step5);
+        }
 
         // Default branch settings.
         BranchSetting settings = new BranchSetting();
@@ -306,7 +359,7 @@ public class BranchOnboardingService {
      * Super Admin registers a branch for an existing registered hospital (FLOW-1).
      * Creates the branch as INACTIVE, a PENDING subscription with NULL start date,
      * and a branch_onboarding record with source SUPER_ADMIN_ONBOARDING.
-     * Automatically enqueues the Hospital Owner Account Setup Invitation email.
+     * The Hospital Owner Account Setup Invitation is sent after approval.
      */
     @Transactional
     public BranchOnboardingResponse registerBranchForSuperAdmin(SuperAdminBranchRegistrationRequest request) {
@@ -336,6 +389,7 @@ public class BranchOnboardingService {
         }
 
         Branch branch = new Branch();
+        branch.setSetupStatus(Branch.SETUP_PENDING);
         branch.setOrganization(organization);
         branch.setName(request.branchName());
         branch.setCode(branchCode);
@@ -352,6 +406,34 @@ public class BranchOnboardingService {
         branch.setStatus(STATUS_INACTIVE);
         branch.setMainBranch(Boolean.TRUE.equals(isMain));
         Branch savedBranch = branchRepository.save(branch);
+
+        if (branchSetupSteps != null && !branchSetupSteps.existsByBranchId(savedBranch.getId())) {
+            Instant setupNow = Instant.now();
+            BranchSetupStep step1 = new BranchSetupStep();
+            step1.setBranchId(savedBranch.getId()); step1.setStepNumber(1); step1.setStepName("Branch Structure");
+            step1.setStatus("COMPLETED"); step1.setCompletedAt(setupNow);
+            branchSetupSteps.save(step1);
+
+            BranchSetupStep step2 = new BranchSetupStep();
+            step2.setBranchId(savedBranch.getId()); step2.setStepNumber(2); step2.setStepName("Register Branch");
+            step2.setStatus("COMPLETED"); step2.setCompletedAt(setupNow);
+            branchSetupSteps.save(step2);
+
+            BranchSetupStep step3 = new BranchSetupStep();
+            step3.setBranchId(savedBranch.getId()); step3.setStepNumber(3); step3.setStepName("Subscription Selection");
+            step3.setStatus("PENDING");
+            branchSetupSteps.save(step3);
+
+            BranchSetupStep step4 = new BranchSetupStep();
+            step4.setBranchId(savedBranch.getId()); step4.setStepNumber(4); step4.setStepName("Owner Invitation");
+            step4.setStatus("PENDING");
+            branchSetupSteps.save(step4);
+
+            BranchSetupStep step5 = new BranchSetupStep();
+            step5.setBranchId(savedBranch.getId()); step5.setStepNumber(5); step5.setStepName("Branch Setup Completed");
+            step5.setStatus("PENDING");
+            branchSetupSteps.save(step5);
+        }
 
         BranchSetting settings = new BranchSetting();
         settings.setBranchId(savedBranch.getId());
@@ -425,34 +507,7 @@ public class BranchOnboardingService {
         publishToPlatformAdmins(saved, "SUPER_ADMIN_BRANCH_REGISTERED", "Branch registered",
                 "Branch " + saved.getBranchNameSnapshot() + " registered for " + organization.getName() + ".");
 
-        enqueueOwnerAccountSetupInvitation(saved, organization);
-
         return toResponse(saved);
-    }
-
-    private void enqueueOwnerAccountSetupInvitation(BranchOnboarding onboarding, Organization organization) {
-        String ownerEmail = organization.getOwnerEmail();
-        if (ownerEmail == null || ownerEmail.isBlank()) {
-            return;
-        }
-        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(ownerEmail, organization.getId())) {
-            return;
-        }
-        if (repository.existsByOrganizationIdAndAdminEmailAndStatusNot(
-                organization.getId(), ownerEmail, BranchOnboarding.STATUS_CANCELLED)) {
-            return;
-        }
-        notificationPublisher.publish(new NotificationEvent(
-                organization.getId(), onboarding.getBranchId(), null, null,
-                "HOSPITAL_OWNER_ACCOUNT_SETUP", "EMAIL", ownerEmail, "HOSPITAL_OWNER_ACCOUNT_SETUP",
-                Map.of("organizationName", organization.getName(), "branchName", onboarding.getBranchNameSnapshot(),
-                        "hospitalName", organization.getName()),
-                "Hospital Owner Account Setup Invitation",
-                "Hello,\n\nYour hospital \"" + organization.getName() + "\" has a registered Main Branch ("
-                        + onboarding.getBranchNameSnapshot() + ").\n\nPlease set up your Hospital Owner account "
-                        + "by creating a password. This invitation is single-use and expires after the configured TTL.\n\n"
-                        + "Use the secure setup link delivered to this email to activate your account.\n\nThank you,\nHMS SaaS",
-                Instant.now()));
     }
 
     // ------------------------------------------------------------------ Page
@@ -493,10 +548,126 @@ public class BranchOnboardingService {
         return planRepository.findByStatus("ACTIVE",
                 org.springframework.data.domain.Pageable.unpaged())
                 .getContent().stream()
+                .filter(plan -> plan.getBranchId() == null)
                 .map(plan -> new PlanRecommendationOption(plan.getId(), plan.getName(), plan.getPrice(),
-                        plan.getCurrencyCode(), planBedCapacity(plan.getId()),
-                        plan.getMonthlyVisitLimit(), plan.getUserLimit(), plan.getBillingCycle()))
+                        plan.getCurrencyCode(), planBedCapacity(plan.getId()), plan.getMonthlyVisitLimit(),
+                        plan.getUserLimit(), plan.getBillingCycle(), plan.getDurationMonths(), plan.getDescription(),
+                        plan.getTrialDays(), plan.getSetupFee(), plan.getDiscountPercent(), plan.getTaxPercent(),
+                        plan.getGracePeriodDays(), plan.getYearlyVisitLimit(), plan.getStorageLimitGb(),
+                        plan.getModules(), planFeatureRepository.findByPlanIdAndEnabledTrue(plan.getId()).stream()
+                                .map(feature -> Map.<String, Object>of("name", feature.getFeature().getName(),
+                                        "code", feature.getFeature().getCode(),
+                                        "limits", feature.getLimitsJson() == null ? "" : feature.getLimitsJson()))
+                                .toList(),
+                        termsForPlan(plan)))
                 .toList();
+    }
+
+    @Transactional
+    public BranchOnboardingResponse scheduleSiteVisit(UUID onboardingId, LocalDate visitDate, LocalTime visitTime) {
+        authorization.requireRole("SUPER_ADMIN");
+        BranchOnboarding onboarding = requirePendingRequestForUpdate(onboardingId);
+        if ("INCOMPLETE".equals(onboarding.getOnboardingStatus()))
+            throw new BusinessValidationException("ONBOARDING_INCOMPLETE", "A visit cannot be scheduled for an incomplete onboarding");
+        if ("COMPLETED".equals(onboarding.getVisitStatus()))
+            throw new BusinessValidationException("VISIT_ALREADY_COMPLETED", "A completed visit cannot be rescheduled");
+        if (visitDate == null || visitDate.isBefore(LocalDate.now()) || visitTime == null)
+            throw new BusinessValidationException("VISIT_SCHEDULE_INVALID", "Choose a valid visit date and time");
+        Instant now = Instant.now();
+        onboarding.setVisitRequired(true);
+        onboarding.setScheduledVisitDate(visitDate);
+        onboarding.setScheduledVisitTime(visitTime);
+        onboarding.setVisitStatus("SCHEDULED");
+        onboarding.setAssignedVerificationPerson(null);
+        onboarding.setUpdatedAt(now);
+        BranchOnboarding saved = repository.save(onboarding);
+        auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "SITE_VISIT_SCHEDULED", "BranchOnboarding", saved.getId())
+                .withOrganization(saved.getOrganizationId()).withSnapshot(null,
+                        Map.of("visitDate", visitDate.toString(), "visitTime", visitTime.toString(),
+                                "conductedBy", authorization.currentUserId().toString())));
+        publishToOwner(saved, "BRANCH_VISIT_SCHEDULED", "Site visit scheduled",
+                "The Site Visit for " + saved.getBranchNameSnapshot() + " is scheduled for " + visitDate + " at " + visitTime + ".");
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public Map<String, Object> saveSiteVisitCustomPlan(UUID onboardingId, SiteVisitCustomPlanRequest request) {
+        authorization.requireRole("SUPER_ADMIN");
+        BranchOnboarding onboarding = requirePendingVisitForUpdate(onboardingId);
+        if (!"SCHEDULED".equals(onboarding.getVisitStatus()))
+            throw new BusinessValidationException("VISIT_NOT_SCHEDULED", "Schedule the site visit before creating its custom plan");
+        Organization organization = organizationRepository.findById(onboarding.getOrganizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
+        Map<String, Object> custom = new java.util.LinkedHashMap<>();
+        custom.put("id", UUID.randomUUID().toString());
+        custom.put("name", request.name().trim());
+        custom.put("description", request.description().trim());
+        custom.put("price", request.price());
+        custom.put("currencyCode", organization.getCurrencyCode());
+        custom.put("billingDuration", request.billingDuration().trim());
+        custom.put("durationMonths", request.durationMonths());
+        custom.put("includedFeatures", request.includedFeatures());
+        custom.put("customFeaturesLimits", request.customFeaturesLimits());
+        custom.put("terms", request.terms().trim());
+        custom.put("createdBy", authorization.currentUserId().toString());
+        onboarding.setSiteVisitCustomPlan(custom);
+        onboarding.setUpdatedAt(Instant.now());
+        repository.save(onboarding);
+        auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "SITE_VISIT_CUSTOM_PLAN_CREATED", "BranchOnboarding", onboarding.getId())
+                .withOrganization(onboarding.getOrganizationId()).withSnapshot(null, Map.of("customPlanId", custom.get("id"))));
+        return custom;
+    }
+
+    @Transactional
+    public BranchOnboardingResponse submitSiteVisitReport(UUID onboardingId, SiteVisitReportSubmissionRequest request) {
+        authorization.requireRole("SUPER_ADMIN");
+        BranchOnboarding onboarding = requirePendingVisitForUpdate(onboardingId);
+        if (!"SCHEDULED".equals(onboarding.getVisitStatus()))
+            throw new BusinessValidationException("VISIT_NOT_SCHEDULED", "A scheduled site visit must be completed first");
+        if (request.report() == null || request.report().isBlank())
+            throw new BusinessValidationException("SITE_VISIT_REPORT_REQUIRED", "Enter the Site Visit Report");
+        boolean custom = request.customPlanId() != null;
+        if (custom == (request.recommendedPlanId() != null))
+            throw new BusinessValidationException("PLAN_RECOMMENDATION_REQUIRED", "Select exactly one subscription recommendation");
+        Map<String, Object> snapshot;
+        Plan plan = null;
+        if (custom) {
+            Map<String, Object> saved = onboarding.getSiteVisitCustomPlan();
+            if (saved == null || !request.customPlanId().toString().equals(saved.get("id")))
+                throw new BusinessValidationException("CUSTOM_PLAN_NOT_FOUND", "Create or select a custom plan for this visit");
+            snapshot = new java.util.LinkedHashMap<>(saved);
+        } else {
+            plan = planRepository.findById(request.recommendedPlanId())
+                    .orElseThrow(() -> new ResourceNotFoundException("PLAN_NOT_FOUND", "Recommended plan not found"));
+            if (!STATUS_ACTIVE.equals(plan.getStatus()) || plan.getBranchId() != null)
+                throw new BusinessValidationException("RECOMMENDED_PLAN_UNAVAILABLE", "Choose an available published subscription plan");
+            snapshot = planSnapshot(plan);
+        }
+        Instant now = Instant.now();
+        onboarding.setVerificationReport(request.report().trim());
+        onboarding.setVisitReportSubmittedAt(now);
+        onboarding.setVisitReportSubmittedBy(authorization.currentUserId());
+        onboarding.setVisitCompletedAt(now);
+        onboarding.setVisitStatus("COMPLETED");
+        onboarding.setRecommendedPlanId(plan == null ? null : plan.getId());
+        onboarding.setRecommendedPlanSnapshot(snapshot);
+        onboarding.setPlanRecommendationBy(authorization.currentUserId());
+        onboarding.setPlanRecommendationAt(now);
+        onboarding.setPlanRecommendationStatus("PENDING_OWNER_CONFIRMATION");
+        onboarding.setUpdatedAt(now);
+        BranchOnboarding saved = repository.save(onboarding);
+        auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "SITE_VISIT_REPORT_SUBMITTED", "BranchOnboarding", saved.getId())
+                .withOrganization(saved.getOrganizationId()).withSnapshot(Map.of("visitStatus", "SCHEDULED"),
+                        Map.of("visitStatus", "COMPLETED", "reportSubmittedBy", authorization.currentUserId().toString(),
+                                "recommendedPlan", String.valueOf(snapshot.get("name")))));
+        Organization hospital = organizationRepository.findById(saved.getOrganizationId()).orElse(null);
+        String body = "Your Site Visit report and recommended subscription are ready.\n\n"
+                + "Hospital: " + (hospital == null ? "" : hospital.getName()) + "\nBranch: " + saved.getBranchNameSnapshot()
+                + "\n\nSite Visit Report:\n" + saved.getVerificationReport()
+                + "\n\nSubscription Recommendation:\n" + snapshotDetails(snapshot);
+        publishToOwner(saved, "SITE_VISIT_RECOMMENDATION_SUBMITTED",
+                "Site Visit Completed – Subscription Recommendation", body);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -575,137 +746,17 @@ public class BranchOnboardingService {
     @Transactional
     public BranchOnboardingResponse completeVisit(UUID onboardingId, BranchVisitCompletionRequest request) {
         authorization.requireRole("SUPER_ADMIN");
-        BranchOnboarding onboarding = requirePendingVisitForUpdate(onboardingId);
-        if ("INCOMPLETE".equals(onboarding.getOnboardingStatus())) {
-            throw new BusinessValidationException("ONBOARDING_INCOMPLETE",
-                    "A visit report cannot be submitted for an incomplete onboarding");
+        // Legacy inline custom plans lack the canonical features, duration and terms.
+        if (request.customPlanName() != null || request.customPlanPrice() != null
+                || request.customPlanMonthlyVisitLimit() != null || request.customPlanUserLimit() != null
+                || request.customPlanBillingCycle() != null || request.customPlanCurrencyCode() != null
+                || request.customPlanTrialDays() != null || request.customPlanDescription() != null) {
+            throw new BusinessValidationException("SITE_VISIT_CUSTOM_PLAN_REQUIRED",
+                    "Create and select a custom plan in the Site Visit report workflow before submitting");
         }
-        if (!"SCHEDULED".equals(onboarding.getVisitStatus())) {
-            throw new BusinessValidationException("VISIT_NOT_SCHEDULED",
-                    "A scheduled visit must be completed before activation");
-        }
-        UUID recommendedPlanId = request.recommendedPlanId();
-        boolean customRequested = request.customPlanName() != null || request.customPlanPrice() != null
-                || request.customPlanMonthlyVisitLimit() != null || request.customPlanUserLimit() != null;
-        if (customRequested) {
-            if (recommendedPlanId != null) {
-                throw new BusinessValidationException("PLAN_RECOMMENDATION_AMBIGUOUS",
-                        "Choose either a catalog plan or a custom plan");
-            }
-            if (request.customPlanName() == null || request.customPlanName().isBlank()
-                    || request.customPlanPrice() == null) {
-                throw new BusinessValidationException("CUSTOM_PLAN_DETAILS_REQUIRED",
-                        "Enter a custom plan name and price");
-            }
-            Plan selectedPlan = planRepository.findById(onboarding.getPlanId())
-                    .orElseThrow(() -> new ResourceNotFoundException("PLAN_NOT_FOUND", "Selected plan not found"));
-            organizationRepository.findById(onboarding.getOrganizationId())
-                    .orElseThrow(
-                            () -> new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
-            if (!STATUS_ACTIVE.equals(selectedPlan.getStatus())) {
-                throw new BusinessValidationException("PLAN_COMPANY_MISMATCH",
-                        "Selected plan does not belong to this hospital's organization");
-            }
-            Plan customPlan = new Plan();
-            customPlan.setBranchId(onboarding.getBranchId());
-            customPlan.setName(request.customPlanName().trim());
-            customPlan.setCode("CUSTOM-" + onboarding.getBranchId().toString().replace("-", "")
-                    .substring(0, 12).toUpperCase(Locale.ROOT));
-            customPlan
-                    .setDescription(request.customPlanDescription() == null || request.customPlanDescription().isBlank()
-                            ? "Custom plan recommended for " + onboarding.getBranchNameSnapshot()
-                            : request.customPlanDescription().trim());
-            customPlan.setBillingCycle(request.customPlanBillingCycle() == null
-                    ? selectedPlan.getBillingCycle()
-                    : request.customPlanBillingCycle());
-            customPlan.setPrice(request.customPlanPrice());
-            customPlan.setCurrencyCode(request.customPlanCurrencyCode() == null
-                    ? selectedPlan.getCurrencyCode()
-                    : request.customPlanCurrencyCode().toUpperCase(Locale.ROOT));
-            customPlan.setTrialDays(request.customPlanTrialDays() == null ? 0 : request.customPlanTrialDays());
-            customPlan.setMonthlyVisitLimit(request.customPlanMonthlyVisitLimit());
-            customPlan.setUserLimit(request.customPlanUserLimit());
-            customPlan.setModules(selectedPlan.getModules() == null ? List.of() : selectedPlan.getModules());
-            customPlan.setGracePeriodDays(selectedPlan.getGracePeriodDays() == null ? 0 : selectedPlan.getGracePeriodDays());
-            customPlan.setStatus(STATUS_ACTIVE);
-            recommendedPlanId = planRepository.save(customPlan).getId();
-        }
-        onboarding.setVisitRequired(true);
-        Plan selectedPlan = planRepository.findById(onboarding.getPlanId()).orElse(null);
-        boolean selectedPlanMismatch = selectedPlan == null || exceedsUsageLimits(onboarding, selectedPlan);
-        if (selectedPlanMismatch
-                && recommendedPlanId == null) {
-            throw new BusinessValidationException("CAPACITY_MISMATCH_RECOMMENDATION_REQUIRED",
-                    "Recommend a plan that covers the monthly visit and system user estimates when a selected plan limit is exceeded");
-        }
-        Plan recommendedPlan = null;
-        if (recommendedPlanId != null) {
-            if (recommendedPlanId.equals(onboarding.getPlanId())) {
-                throw new BusinessValidationException("RECOMMENDED_PLAN_MUST_DIFFER",
-                        "Choose a different plan when submitting a plan recommendation");
-            }
-            organizationRepository.findById(onboarding.getOrganizationId())
-                    .orElseThrow(
-                            () -> new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
-            recommendedPlan = planRepository.findById(recommendedPlanId)
-                    .orElseThrow(() -> new ResourceNotFoundException("PLAN_NOT_FOUND", "Recommended plan not found"));
-            if (!STATUS_ACTIVE.equals(recommendedPlan.getStatus())) {
-                throw new BusinessValidationException("RECOMMENDED_PLAN_UNAVAILABLE",
-                        "Choose an active plan from this hospital's authorized organization");
-            }
-        }
-        Instant now = Instant.now();
-        // Older onboarding rows may have been approved for payment before the
-        // scheduled visit was completed. Reopen review only while no payment
-        // object/proof exists, so the Owner can still confirm a recommendation.
-        if (BranchOnboarding.STATUS_PENDING_PAYMENT.equals(onboarding.getStatus())) {
-            onboarding.setStatus(BranchOnboarding.STATUS_PENDING_APPROVAL);
-        }
-        onboarding.setVisitStatus("COMPLETED");
-        onboarding.setVisitCompletedAt(now);
-        onboarding.setVerifiedCapacity(null);
-        onboarding.setVerificationReport(normalizeNotes(request.verificationReport()));
-        onboarding.setRecommendedPlanId(recommendedPlanId);
-        onboarding.setPlanRecommendationStatus(recommendedPlanId == null ? "NONE" : "PENDING_OWNER_CONFIRMATION");
-        if (recommendedPlanId != null && onboarding.getSubscriptionId() == null) {
-            // Owner confirmation updates the branch's pending subscription, so it must exist
-            // before the recommendation can be accepted. It stays PENDING with no start date
-            // until the Hospital Admin signs in, so no live subscription scope is consumed.
-            Plan subscriptionPlan = planRepository.findById(onboarding.getPlanId())
-                    .orElseThrow(() -> new ResourceNotFoundException("PLAN_NOT_FOUND", "Selected plan not found"));
-            Subscription subscription = new Subscription();
-            subscription.setCode(displayCodes.next("subscription_code_seq", "SUB-"));
-            subscription.setOrganizationId(onboarding.getOrganizationId());
-            subscription.setBranchId(onboarding.getBranchId());
-            subscription.setPlanId(subscriptionPlan.getId());
-            subscription.setStatus("PENDING");
-            subscription.setActivationWorkflow("OWNER_BRANCH_ONBOARDING_ADMIN_LOGIN");
-            subscription.setStartAt(null);
-            subscription.setPriceSnapshot(subscriptionPlan.getPrice());
-            subscription.setCurrencyCode(subscriptionPlan.getCurrencyCode());
-            subscription.setCreatedAt(now);
-            subscription.setUpdatedAt(now);
-            onboarding.setSubscriptionId(subscriptionRepository.save(subscription).getId());
-        }
-        if (request.notes() != null && !request.notes().isBlank())
-            onboarding.setSuperAdminNotes(normalizeNotes(request.notes()));
-        onboarding.setUpdatedAt(now);
-        BranchOnboarding saved = repository.save(onboarding);
-        auditService.record(AuditService.AuditEntry
-                .of(AUDIT_MODULE, "BRANCH_SETUP_VISIT_COMPLETED", "BranchOnboarding", saved.getId())
-                .withOrganization(saved.getOrganizationId())
-                .withSnapshot(Map.of("visitStatus", "SCHEDULED"), Map.of(
-                        "visitStatus", "COMPLETED",
-                        "recommendedPlanId", recommendedPlanId == null ? "" : recommendedPlanId.toString())));
-        publishToOwner(saved, "BRANCH_VISIT_COMPLETED", "Site visit completed",
-                "The site verification for " + saved.getBranchNameSnapshot() + " is complete.");
-        if (recommendedPlan != null) {
-            publishToOwner(saved, "BRANCH_PLAN_RECOMMENDED", "Plan recommendation",
-                    "A plan recommendation is ready for " + saved.getBranchNameSnapshot() + ". Review it in Branches.");
-        }
-        return toResponse(saved);
+        return submitSiteVisitReport(onboardingId,
+                new SiteVisitReportSubmissionRequest(request.verificationReport(), request.recommendedPlanId(), null));
     }
-
     /**
      * Owner confirmation is the only action that changes the selected subscription
      * plan.
@@ -714,6 +765,8 @@ public class BranchOnboardingService {
     public BranchOnboardingResponse confirmRecommendedPlan(UUID onboardingId, boolean accepted) {
         authorization.requireRole("HOSPITAL_OWNER");
         BranchOnboarding onboarding = requireOwnedOnboardingForUpdate(onboardingId);
+        if (onboarding.getVisitReportSubmittedAt() != null)
+            return recordSiteVisitOwnerDecision(onboarding, accepted ? "ACCEPT" : "REJECT", null);
         if (!"PENDING_OWNER_CONFIRMATION".equals(onboarding.getPlanRecommendationStatus())
                 || onboarding.getRecommendedPlanId() == null) {
             throw new BusinessValidationException("NO_PENDING_PLAN_RECOMMENDATION",
@@ -771,9 +824,11 @@ public class BranchOnboardingService {
             throw new BusinessValidationException("NO_PENDING_PLAN_RECOMMENDATION",
                     "There is no plan recommendation awaiting your decision");
         String decision = request.decision().trim().toUpperCase(Locale.ROOT);
-        if (!List.of("ACCEPT", "REQUEST_CHANGE", "DECLINE").contains(decision))
-            throw new BusinessValidationException("INVALID_PLAN_DECISION",
-                    "Decision must be ACCEPT, REQUEST_CHANGE or DECLINE");
+        boolean siteVisitRecommendation = onboarding.getVisitReportSubmittedAt() != null;
+        if (!List.of("ACCEPT", "REJECT", "REQUEST_CHANGE", "DECLINE").contains(decision))
+            throw new BusinessValidationException("INVALID_PLAN_DECISION", "Decision must be ACCEPT or REJECT");
+        if (siteVisitRecommendation && ("ACCEPT".equals(decision) || "REJECT".equals(decision)))
+            return recordSiteVisitOwnerDecision(onboarding, decision, request.reason());
         if (("REQUEST_CHANGE".equals(decision) || "DECLINE".equals(decision))
                 && (request.reason() == null || request.reason().isBlank()))
             throw new BusinessValidationException("DECISION_REASON_REQUIRED", "A reason is required for this decision");
@@ -791,6 +846,37 @@ public class BranchOnboardingService {
                 AuditService.AuditEntry.of(AUDIT_MODULE, "OWNER_PLAN_" + decision, "BranchOnboarding", saved.getId())
                         .withOrganization(saved.getOrganizationId()));
         return toResponse(saved);
+    }
+
+    private BranchOnboardingResponse recordSiteVisitOwnerDecision(BranchOnboarding onboarding, String decision, String reason) {
+        if (!"PENDING_OWNER_CONFIRMATION".equals(onboarding.getPlanRecommendationStatus()))
+            throw new BusinessValidationException("NO_PENDING_PLAN_RECOMMENDATION", "There is no recommendation awaiting your decision");
+        Instant now = Instant.now();
+        onboarding.setOwnerPlanDecision(decision);
+        onboarding.setOwnerPlanDecisionReason(reason == null || reason.isBlank() ? null : reason.trim());
+        onboarding.setOwnerPlanDecisionBy(authorization.currentUserId());
+        onboarding.setOwnerPlanDecisionAt(now);
+        onboarding.setPlanRecommendationStatus("ACCEPT".equals(decision) ? "ACCEPTED" : "DECLINED");
+        onboarding.setUpdatedAt(now);
+        BranchOnboarding saved = repository.save(onboarding);
+        auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE,
+                "SITE_VISIT_RECOMMENDATION_" + decision, "BranchOnboarding", saved.getId())
+                .withOrganization(saved.getOrganizationId()));
+        String decisionWord = "ACCEPT".equals(decision) ? "accepted" : "rejected";
+        publishToPlatformAdmins(saved, "SITE_VISIT_RECOMMENDATION_" + decision,
+                "Owner " + decisionWord + " Site Visit recommendation",
+                "The Hospital Owner " + decisionWord + " the Site Visit subscription recommendation for "
+                        + saved.getBranchNameSnapshot() + ".");
+        return toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public BranchOnboardingResponse getOwnedOnboardingByBranch(UUID branchId) {
+        authorization.requireRole("HOSPITAL_OWNER");
+        BranchOnboarding onboarding = repository.findByBranchId(branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("ONBOARDING_NOT_FOUND", "Branch onboarding not found"));
+        requireOwnedOnboarding(onboarding.getId());
+        return toResponse(onboarding);
     }
 
     @Transactional
@@ -898,10 +984,69 @@ public class BranchOnboardingService {
                         .withOrganization(saved.getOrganizationId())
                         .withSnapshot(null, Map.of("branchId", saved.getBranchId())));
         if (saved.isInvitationUnlocked()) {
+            sendOwnerAccountSetupInvitation(saved);
             publishToOwner(saved, "BRANCH_ADMIN_INVITE_AVAILABLE", "Hospital Admin invitation available",
                     saved.getBranchNameSnapshot() + " is approved. You can now invite its Hospital Admin.");
         }
+
+        // Approval is independent of validated branch setup completion.
+
+        if (hospitalUrlService != null) {
+            Branch approvedBranch = branchRepository.findById(saved.getBranchId())
+                    .orElseThrow(() -> new ResourceNotFoundException("BRANCH_NOT_FOUND", "Branch not found"));
+            if (approvedBranch.isMainBranch() && Branch.SETUP_COMPLETED.equals(approvedBranch.getSetupStatus())) {
+                var hospitalUrl = hospitalUrlService.getUrlByOrganization(onboarding.getOrganizationId());
+                if (com.hms.modules.hospitalurl.entity.HospitalUrl.STATUS_RESERVED.equals(hospitalUrl.getStatus())) {
+                    hospitalUrlService.activateUrl(onboarding.getOrganizationId());
+                }
+            }
+        }
+        if (timelineService != null) {
+            timelineService.recordUnifiedAudit(
+                    java.util.UUID.randomUUID(), onboarding.getOrganizationId(), saved.getBranchId(),
+                    authorization.currentUserId(), "SUPER_ADMIN", "BRANCH_AUTHORIZED",
+                    "BRANCH_APPROVAL", "BranchOnboarding", saved.getId(),
+                    null, "{\"branchId\":\"" + saved.getBranchId() + "\",\"status\":\"APPROVED\"}", "SUCCESS");
+        }
+
         return toResponse(saved);
+    }
+
+    private void sendOwnerAccountSetupInvitation(BranchOnboarding onboarding) {
+        if (!"SUPER_ADMIN_ONBOARDING".equals(onboarding.getRequestSource())) return;
+        Organization organization = organizationRepository.findById(onboarding.getOrganizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
+        String ownerEmail = organization.getOwnerEmail();
+        if (ownerEmail == null || ownerEmail.isBlank()) return;
+        String normalizedOwnerEmail = UserService.normalizeEmail(ownerEmail);
+        if (invitationRepository.existsByOrganizationIdAndEmailAndStatus(
+                organization.getId(), normalizedOwnerEmail, "PENDING")) return;
+        Instant scheduledAt = Instant.now().plusSeconds(5);
+        String hospitalUrl = null;
+        if (hospitalUrlService != null) {
+            try {
+                hospitalUrl = hospitalUrlService.getUrlByOrganization(organization.getId()).getFullUrl();
+            } catch (RuntimeException ignored) {
+                // Legacy onboarding records may predate hospital URL reservation.
+            }
+        }
+        Map<String, Object> invitationTemplateParams = new java.util.HashMap<>();
+        if (onboarding.getBranchNameSnapshot() != null) {
+            invitationTemplateParams.put("mainBranchName", onboarding.getBranchNameSnapshot());
+        }
+        if (hospitalUrl != null) invitationTemplateParams.put("hospitalUrl", hospitalUrl);
+        HospitalOwnerInvitationResponse invitation = invitationService.create(new HospitalOwnerInvitationRequest(
+                organization.getId(), normalizedOwnerEmail, "HOSPITAL_OWNER", null), scheduledAt,
+                invitationTemplateParams);
+        if (invitation.inviteUrl() == null || invitation.inviteUrl().isBlank()) return;
+        if (emailOutboxRepository.findByCorrelationIdAndCorrelationType(invitation.id(), "OWNER_PASSWORD_SETUP")
+                .isEmpty()) {
+            ownerInvitationEmailService.sendOwnerPasswordSetupInvitation(
+                    organization.getId(), onboarding.getBranchId(), invitation.id(), normalizedOwnerEmail,
+                    organization.getName(),
+                    String.valueOf(java.time.Duration.between(Instant.now(), invitation.expiresAt()).toDays()),
+                    scheduledAt);
+        }
     }
 
     /**
@@ -1691,7 +1836,46 @@ public class BranchOnboardingService {
                 recommendedPlan == null ? null : recommendedPlan.getTrialDays(),
                 recommendedPlan == null ? null : planBedCapacity(recommendedPlan.getId()),
                 recommendedPlan == null ? null : recommendedPlan.getStatus(),
-                null, null);
+                null, null,
+                organization == null ? null : organization.getCode(),
+                organization == null ? null : organization.getOwnerName(),
+                organization == null ? null : organization.getOwnerMobile(),
+                onboarding.getScheduledVisitTime(),
+                onboarding.getVisitReportSubmittedAt(),
+                onboarding.getVisitReportSubmittedBy(),
+                onboarding.getSiteVisitCustomPlan(),
+                onboarding.getRecommendedPlanSnapshot());
+    }
+
+    private Map<String, Object> planSnapshot(Plan plan) {
+        Map<String, Object> value = new java.util.LinkedHashMap<>();
+        value.put("id", plan.getId().toString()); value.put("name", plan.getName());
+        value.put("description", plan.getDescription()); value.put("price", plan.getPrice());
+        value.put("currencyCode", plan.getCurrencyCode()); value.put("billingDuration", plan.getBillingCycle());
+        value.put("durationMonths", plan.getDurationMonths()); value.put("trialDays", plan.getTrialDays());
+        value.put("modules", plan.getModules()); value.put("monthlyVisitLimit", plan.getMonthlyVisitLimit());
+        value.put("yearlyVisitLimit", plan.getYearlyVisitLimit()); value.put("userLimit", plan.getUserLimit());
+        value.put("bedCapacity", planBedCapacity(plan.getId())); value.put("storageLimitGb", plan.getStorageLimitGb());
+        value.put("setupFee", plan.getSetupFee()); value.put("discountPercent", plan.getDiscountPercent());
+        value.put("taxPercent", plan.getTaxPercent()); value.put("gracePeriodDays", plan.getGracePeriodDays());
+        value.put("includedFeatures", planFeatureRepository.findByPlanIdAndEnabledTrue(plan.getId()).stream()
+                .map(feature -> Map.<String, Object>of("name", feature.getFeature().getName(),
+                        "code", feature.getFeature().getCode(), "limits", feature.getLimitsJson() == null ? "" : feature.getLimitsJson()))
+                .toList());
+        value.put("terms", termsForPlan(plan));
+        return value;
+    }
+
+    private String termsForPlan(Plan plan) {
+        return "Billing: " + plan.getBillingCycle() + (plan.getDurationMonths() == null ? "" : " (" + plan.getDurationMonths() + " months)")
+                + "; trial days: " + plan.getTrialDays() + "; setup fee: " + plan.getSetupFee()
+                + "; discount: " + plan.getDiscountPercent() + "% ; tax: " + plan.getTaxPercent()
+                + "% ; grace period: " + plan.getGracePeriodDays() + " days.";
+    }
+
+    private String snapshotDetails(Map<String, Object> snapshot) {
+        return snapshot.entrySet().stream().filter(entry -> !"createdBy".equals(entry.getKey()) && !"id".equals(entry.getKey()))
+                .map(entry -> entry.getKey() + ": " + entry.getValue()).collect(java.util.stream.Collectors.joining("\n"));
     }
 
     private boolean isVisitCompletionPending(BranchOnboarding onboarding) {

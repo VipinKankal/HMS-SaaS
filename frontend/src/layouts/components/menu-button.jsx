@@ -1,6 +1,5 @@
-import IconButton from '@mui/material/IconButton';
-
 import { Iconify } from 'src/components/iconify';
+import IconButton from '@mui/material/IconButton';
 
 function MenuButton({ sx, ...other }) {
   return (

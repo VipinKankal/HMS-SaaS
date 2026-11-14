@@ -1,11 +1,10 @@
 import './MyOrganizationPage.css';
 
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Box, Card, Chip, Alert, Button, Typography, LinearProgress, TextField } from '@mui/material';
-
+import { useQuery } from '@tanstack/react-query';
 import { DashboardContent } from 'src/layouts/dashboard';
+import { Box, Card, Chip, Alert, Button, TextField, Typography, LinearProgress } from '@mui/material';
 
 import { ownerBackendApi } from '../../services/ownerBackendApi';
 import { ownerErrorMessage } from '../../services/ownerPortalClient';

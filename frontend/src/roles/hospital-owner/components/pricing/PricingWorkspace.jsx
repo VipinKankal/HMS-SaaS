@@ -5,8 +5,8 @@ import { useRef, useState } from 'react';
 import { toast, Toaster } from 'react-hot-toast';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { DashboardContent } from 'src/layouts/dashboard';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-
 import {
   Box,
   Card,
@@ -30,15 +30,12 @@ import {
   DialogContent,
 } from '@mui/material';
 
-import { DashboardContent } from 'src/layouts/dashboard';
-
 import { OwnerTable } from '../OwnerTable';
 import { PricingRowActions } from './PricingRowActions';
 import { useOwnerRuntime } from '../OwnerRuntimeContext';
 import { PricingDetailsDrawer } from './PricingDetailsDrawer';
-import { useOwnerWorkspace } from '../../hooks/useOwnerWorkspace';
-import { PricingHistoryDrawer } from '../history/PricingHistoryDrawer';
 import { ownerErrorMessage } from '../../services/ownerPortalClient';
+import { PricingHistoryDrawer } from '../history/PricingHistoryDrawer';
 import { today, currency, pricingSchema, pricingModules } from '../../schemas/ownerPricingSchema';
 import {
   previewDoctorFee,
@@ -47,12 +44,12 @@ import {
   loadDoctorHistory,
 } from '../../services/doctorPricingService';
 import {
-  versionStatus,
-  currentVersion,
-  pricingDefaults,
   previewPrice,
   publishPrice,
+  versionStatus,
   cancelVersion,
+  currentVersion,
+  pricingDefaults,
   fetchWorkspaceFromApi,
 } from '../../services/ownerWorkspaceService';
 

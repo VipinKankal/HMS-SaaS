@@ -14,6 +14,10 @@ export const ownerBackendApi = {
   operations: (api, params) => get(api, '/api/v1/owner/monitoring/opd-ipd', params),
   doctors: (api, params) => get(api, '/api/v1/owner/monitoring/doctors', params),
   plans: (api) => get(api, '/api/v1/owner/available-branch-plans'),
+  onboardingByBranch: (api, branchId) => get(api, `/api/v1/owner/onboarding/branch/${encodeURIComponent(branchId)}`),
+  async decideSiteVisitRecommendation(api, onboardingId, decision) {
+    return unwrapOwnerResponse(await api.post(`/api/v1/owner/onboarding/${encodeURIComponent(onboardingId)}/plan-recommendation/decision`, { decision }));
+  },
   catalog: (api, params) => get(api, '/api/v1/owner/pricing/catalog', params),
   versions: (api, params) => get(api, '/api/v1/owner/pricing/versions', params),
   audit: (api, params) => get(api, '/api/v1/audit-logs', params),

@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Alert from '@mui/material/Alert';
@@ -9,9 +7,9 @@ import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import FormControlLabel from '@mui/material/FormControlLabel';
-
 import { DashboardContent } from 'src/layouts/dashboard';
+import { useParams, useNavigate } from 'react-router-dom';
+import FormControlLabel from '@mui/material/FormControlLabel';
 
 import { branches } from './BranchSetupPage';
 

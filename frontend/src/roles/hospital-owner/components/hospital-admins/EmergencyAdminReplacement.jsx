@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-
 import {
   Box,
   Alert,
@@ -16,47 +15,20 @@ import {
   FormControlLabel,
 } from '@mui/material';
 
-import { apiFetch } from 'src/services/apiClient';
-
 const initial = { reason: '', details: '', confirmed: false, phrase: '', name: '', email: '', mobile: '', activateConfirmed: false, activatePhrase: '' };
+const EMERGENCY_REPLACEMENT_BLOCKED_MESSAGE =
+  'Emergency Admin replacement is unavailable until the backend Hospital Owner workflow is enabled.';
 
 export function EmergencyAdminReplacement({ hospital, branch, context }) {
   const [open, setOpen] = useState(false); const [error, setError] = useState(''); const [form, setForm] = useState(initial);
   const recovery = branch.emergencyRecoveries?.at(-1);
+  const eligibility = context?.eligibility ?? {
+    eligible: false,
+    reason: 'Emergency replacement eligibility is unavailable.',
+  };
   const update = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.type === 'checkbox' ? event.target.checked : event.target.value }));
-  const run = async (action) => {
-    try {
-      const fresh = JSON.parse(localStorage.getItem('hms-onboarding-owner-session') || 'null');
-      if (!fresh || fresh.hospitalId !== hospital.id) throw new Error('Your Owner session has expired. Sign in again before continuing.');
-      if (action === 'revoke') {
-        const response = await apiFetch(`/api/v1/super-admin/onboarding/${hospital.id}/emergency-revoke`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ branchId: branch.branchId, reason: form.reason }),
-        });
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.message || 'Unable to revoke emergency admin.');
-      }
-      if (action === 'invite') {
-        const response = await apiFetch(`/api/v1/super-admin/onboarding/${hospital.id}/emergency-invite`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ branchId: branch.branchId, ...form }),
-        });
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.message || 'Unable to invite emergency replacement.');
-      }
-      if (action === 'activate') {
-        const response = await apiFetch(`/api/v1/super-admin/onboarding/${hospital.id}/emergency-activate`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ branchId: branch.branchId, confirmed: form.activateConfirmed, phrase: form.activatePhrase }),
-        });
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.message || 'Unable to activate emergency replacement.');
-      }
-      setError(''); setForm(initial); setOpen(false); onChange?.();
-    } catch (failure) { setError(failure.message); }
+  const run = () => {
+    setError(EMERGENCY_REPLACEMENT_BLOCKED_MESSAGE);
   };
   const inviteLink = recovery?.invitation && `${window.location.origin}/hospital-owner/emergency-invite?hospitalId=${hospital.id}&organizationId=${hospital.organizationId}&branchId=${branch.branchId}&emergencyRecoveryId=${recovery.id}&invitationId=${recovery.invitation.id}`;
   return <Box sx={{ mt: 1.5 }}>
@@ -67,6 +39,7 @@ export function EmergencyAdminReplacement({ hospital, branch, context }) {
       <DialogTitle>{!recovery ? 'Emergency Revoke Hospital Admin' : recovery.status === 'ADMIN_VACANT' ? 'Invite Emergency Replacement Admin' : 'Activate Emergency Replacement Admin'}</DialogTitle>
       <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
         {error && <Alert severity="error">{error}</Alert>}
+        <Alert severity="warning">{EMERGENCY_REPLACEMENT_BLOCKED_MESSAGE}</Alert>
         <TextField disabled label="Hospital" value={hospital.hospitalName} /><TextField disabled label="Branch" value={branch.name} />
         {!recovery && <><Alert severity="warning">This immediately revokes branch access for {branch.admin?.name}. The branch can temporarily have no ACTIVE Admin.</Alert><TextField required label="Emergency Reason" value={form.reason} onChange={update('reason')} /><TextField required multiline minRows={3} label="Detailed Explanation" value={form.details} onChange={update('details')} /><FormControlLabel control={<Checkbox checked={form.confirmed} onChange={update('confirmed')} />} label="I confirm immediate revocation of this branch Admin access." /><TextField required label="Type REVOKE ACCESS" value={form.phrase} onChange={update('phrase')} /></>}
         {recovery?.status === 'ADMIN_VACANT' && <><TextField disabled label="Emergency Recovery ID" value={recovery.id} /><TextField required label="Incoming Admin Full Name" value={form.name} onChange={update('name')} /><TextField required type="email" label="Incoming Admin Email" value={form.email} onChange={update('email')} /><TextField label="Mobile (optional)" value={form.mobile} onChange={update('mobile')} /><FormControlLabel control={<Checkbox checked={form.confirmed} onChange={update('confirmed')} />} label="I confirm this emergency invitation." /></>}

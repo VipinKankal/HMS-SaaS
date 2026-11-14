@@ -1,6 +1,5 @@
 import { merge } from 'es-toolkit';
 import { varAlpha } from 'minimal-shared/utils';
-
 import { useTheme } from '@mui/material/styles';
 
 function useChart(updatedOptions) {

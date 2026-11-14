@@ -1,16 +1,14 @@
-import { useState, useCallback } from 'react';
-import { varAlpha } from 'minimal-shared/utils';
-
 import Box from '@mui/material/Box';
 import Slide from '@mui/material/Slide';
 import Input from '@mui/material/Input';
 import Button from '@mui/material/Button';
+import { useState, useCallback } from 'react';
+import { varAlpha } from 'minimal-shared/utils';
 import { useTheme } from '@mui/material/styles';
+import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
-
-import { Iconify } from 'src/components/iconify';
 import { usePageSearch } from 'src/components/search/PageSearchContext';
 
 function Searchbar({ sx, ...other }) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getCanonicalLaboratoryViews, getCanonicalRadiologyViews } from './canonicalClinicalView.js';
+import { getCanonicalRadiologyViews, getCanonicalLaboratoryViews } from './canonicalClinicalView.js';
 
 const scope = { organizationId: 'ORG-1', branchId: 'BR-1' };
 const snapshot = { patients: [{ patientId: 'PAT-1', name: 'Canonical Patient', ...scope }], laboratoryOrders: [{ orderId: 'LAB-1', patientId: 'PAT-1', encounterId: 'ENC-1', catalogId: 'CBC', ...scope }], laboratorySamples: [{ sampleId: 'SMP-1', laboratoryOrderId: 'LAB-1', patientId: 'PAT-1', encounterId: 'ENC-1', status: 'Pending Collection', ...scope }], radiologyStudies: [{ studyId: 'RAD-1', orderId: 'RAD-ORDER-1', patientId: 'PAT-1', encounterId: 'ENC-1', studyCode: 'CXR', status: 'Ordered', ...scope }] };

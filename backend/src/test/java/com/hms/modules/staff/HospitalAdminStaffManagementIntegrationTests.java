@@ -30,6 +30,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -65,7 +67,7 @@ class HospitalAdminStaffManagementIntegrationTests {
     // ------------------------------------------------------------------ onboarding + invitation
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"DOCTOR", "ACCOUNTANT", "RECEPTIONIST", "LAB_TECHNICIAN", "RADIOLOGIST"})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"DOCTOR", "LABORATORY_STAFF", "RECEPTIONIST", "RADIOLOGY_STAFF"})
     void extendedWizardCreatesActivatesAndIsolatesEachRole(String role) throws Exception {
         Env env = withOwner(onboardHospital(2));
         String admin = provisionAdministrator(env, env.branchA());
@@ -84,7 +86,7 @@ class HospitalAdminStaffManagementIntegrationTests {
         assertThat(jdbc.queryForObject("select count(*) from users where email = ?", Integer.class, email)).isEqualTo(1);
         JsonNode professional = okData(getJson("/api/v1/staff/" + staffId + "/professional-details", admin));
         assertThat(professional.path("details").path("qualification").asText()).isEqualTo("Approved qualification");
-        boolean clinical = role.equals("DOCTOR") || role.equals("RADIOLOGIST");
+        boolean clinical = role.equals("DOCTOR") || role.equals("RADIOLOGY_STAFF");
         assertThat(professional.path("credentialStatus").asText()).isEqualTo(clinical ? "UNVERIFIED" : "NOT_APPLICABLE");
         if (role.equals("DOCTOR")) {
             assertThat(jdbc.queryForObject("select qualification from doctor_profiles where user_id = ?", String.class, staffId)).isEqualTo("Approved qualification");
@@ -139,16 +141,18 @@ class HospitalAdminStaffManagementIntegrationTests {
         String id = jdbc.queryForObject("select id from staff_invitations where user_id = ?", UUID.class, staff).toString();
         jdbc.update("update staff_invitations set expires_at = now() - interval '1 day', last_sent_at = now() - interval '1 hour' where user_id = ?", staff);
         okData(postJson("/api/v1/staff/invitations/" + id + "/resend", admin, body()));
-        postJson("/api/v1/staff/invitations/accept", null, body("token", oldToken, "password", PASSWORD)).andExpect(status().isNotFound());
+        postJsonWithHost("/api/v1/staff/invitations/accept", body("token", oldToken, "password", PASSWORD),
+                tenantHostForOrganization(env.organization())).andExpect(status().isNotFound());
         String newToken = staffInviteToken(email);
         jdbc.update("update user_branches set status = 'INACTIVE' where user_id = ?", staff);
-        postJson("/api/v1/staff/invitations/accept", null, body("token", newToken, "password", PASSWORD)).andExpect(status().isBadRequest());
+        postJsonWithHost("/api/v1/staff/invitations/accept", body("token", newToken, "password", PASSWORD),
+                tenantHostForOrganization(env.organization())).andExpect(status().isBadRequest());
     }
 
     private Map<String, Object> professionalDetails(String role) {
         Map<String, Object> details = body("qualification", "Approved qualification", "designation", "Consultant",
                 "employmentType", "FULL_TIME", "joiningDate", "2026-10-01", "experienceYears", 3);
-        if (role.equals("DOCTOR") || role.equals("RADIOLOGIST")) {
+        if (role.equals("DOCTOR") || role.equals("RADIOLOGY_STAFF")) {
             details.put("registrationNumber", "REG-" + code());
             details.put("medicalCouncil", "State Council"); details.put("registrationJurisdiction", "India");
         }
@@ -236,7 +240,7 @@ class HospitalAdminStaffManagementIntegrationTests {
         String adminToken = provisionAdministrator(env, env.branchA());
         String email = "expired-" + UUID.randomUUID() + "@example.test";
         JsonNode onboard = created(postJson("/api/v1/staff/onboarding", adminToken,
-                body("firstName", "Expired", "lastName", "Staff", "email", email, "roleCode", "NURSE",
+                body("firstName", "Expired", "lastName", "Staff", "email", email, "roleCode", "RECEPTIONIST",
                         "branchId", env.branchA())));
         UUID invitationId = UUID.fromString(onboard.path("invitationId").asText());
         String rawToken = staffInviteToken(email);
@@ -261,7 +265,8 @@ class HospitalAdminStaffManagementIntegrationTests {
         String doctorToken = loginAfterAccept(doctorEmail);
 
         mvc.perform(get("/api/v1/staff/directory")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/staff/directory").header(HttpHeaders.AUTHORIZATION, bearer(doctorToken)))
+        mvc.perform(get("/api/v1/staff/directory").header(HttpHeaders.AUTHORIZATION, bearer(doctorToken))
+                        .header(HttpHeaders.HOST, tenantHostForToken(doctorToken)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("error.code").value("ACCESS_DENIED"));
         postJsonError("/api/v1/staff/onboarding", doctorToken,
@@ -299,7 +304,8 @@ class HospitalAdminStaffManagementIntegrationTests {
         UUID branchBStaff = onboardStaff(branchBAdmin, owned, owned.branchB(), "DOCTOR");
 
         // The branch-A administrator is denied direct read access to the branch-B account.
-        mvc.perform(get("/api/v1/staff/{id}/profile", branchBStaff).header(HttpHeaders.AUTHORIZATION, bearer(adminToken)))
+        mvc.perform(get("/api/v1/staff/{id}/profile", branchBStaff).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .header(HttpHeaders.HOST, tenantHostForToken(adminToken)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("error.code").value("BRANCH_ACCESS_DENIED"));
 
@@ -316,7 +322,8 @@ class HospitalAdminStaffManagementIntegrationTests {
         Env other = onboardHospital(1);
         String otherAdmin = provisionAdministrator(other, other.branchA());
         mvc.perform(get("/api/v1/staff/{id}/profile", branchBStaff)
-                        .header(HttpHeaders.AUTHORIZATION, bearer(otherAdmin)))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otherAdmin))
+                        .header(HttpHeaders.HOST, tenantHostForToken(otherAdmin)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("error.code").value("ORGANIZATION_ACCESS_DENIED"));
         JsonNode isolated = okData(getJson("/api/v1/staff/directory", otherAdmin));
@@ -339,6 +346,7 @@ class HospitalAdminStaffManagementIntegrationTests {
         String otherTenantAdmin = provisionAdministrator(otherTenant, otherTenant.branchA());
         mvc.perform(patch("/api/v1/staff/{id}/access/status", staffId)
                         .header(HttpHeaders.AUTHORIZATION, bearer(otherTenantAdmin))
+                        .header(HttpHeaders.HOST, tenantHostForToken(otherTenantAdmin))
                         .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body("status", "SUSPENDED"))))
                 .andExpect(status().isForbidden());
 
@@ -396,17 +404,21 @@ class HospitalAdminStaffManagementIntegrationTests {
                 body("roleCode", "HOSPITAL_ADMIN"), 403, "ROLE_ASSIGN_FORBIDDEN");
         patchJsonError("/api/v1/staff/" + staffId + "/role", adminToken,
                 body("roleCode", "SUPER_ADMIN"), 403, "ROLE_ASSIGN_FORBIDDEN");
+        for (String legacyRole : List.of("NURSE", "LAB_TECHNICIAN", "RADIOLOGIST", "ACCOUNTANT")) {
+            patchJsonError("/api/v1/staff/" + staffId + "/role", adminToken,
+                    body("roleCode", legacyRole), 400, "STAFF_ROLE_INVALID");
+        }
 
         // A move within the approved staff role set is applied and audited.
-        okData(patchJson("/api/v1/staff/" + staffId + "/role", adminToken, body("roleCode", "NURSE")));
+        okData(patchJson("/api/v1/staff/" + staffId + "/role", adminToken, body("roleCode", "RECEPTIONIST")));
         assertThat(jdbc.queryForList(
                 "SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id "
                         + "WHERE ur.user_id = ? AND ur.status = 'ACTIVE'", String.class, staffId))
-                .containsExactly("NURSE");
+                .containsExactly("RECEPTIONIST");
 
         // The new role takes effect on the next authentication.
         String token = login(staffEmail(staffId));
-        assertThat(strings(okData(getJson("/api/v1/me", token)).path("roles"))).contains("NURSE");
+        assertThat(strings(okData(getJson("/api/v1/me", token)).path("roles"))).contains("RECEPTIONIST");
     }
 
     // ------------------------------------------------------------------ shift scheduling
@@ -414,7 +426,7 @@ class HospitalAdminStaffManagementIntegrationTests {
     @Test void shiftSchedulingIsBranchScopedAndOverlapChecked() throws Exception {
         Env env = onboardHospital(2);
         String adminToken = provisionAdministrator(env, env.branchA());
-        UUID staffId = onboardStaff(adminToken, env, env.branchA(), "NURSE");
+        UUID staffId = onboardStaff(adminToken, env, env.branchA(), "RECEPTIONIST");
 
         JsonNode definition = created(postJson("/api/v1/staff/shifts/definitions?branchId=" + env.branchA(), adminToken,
                 body("code", "MORNING", "name", "Morning", "startTime", "08:00", "endTime", "16:00")));
@@ -441,7 +453,7 @@ class HospitalAdminStaffManagementIntegrationTests {
     @Test void staffDocumentsAndChecklistAreManagedWithinScope() throws Exception {
         Env env = onboardHospital(1);
         String adminToken = provisionAdministrator(env, env.branchA());
-        UUID staffId = onboardStaff(adminToken, env, env.branchA(), "LAB_TECHNICIAN");
+        UUID staffId = onboardStaff(adminToken, env, env.branchA(), "LABORATORY_STAFF");
 
         String content = Base64.getEncoder().encodeToString("%PDF-1.4 certificate".getBytes(StandardCharsets.UTF_8));
         JsonNode upload = created(postJson("/api/v1/staff/documents", adminToken,
@@ -476,7 +488,7 @@ class HospitalAdminStaffManagementIntegrationTests {
     @Test void dashboardAndAuditHistoryRequireDedicatedPermissions() throws Exception {
         Env env = onboardHospital(1);
         String adminToken = provisionAdministrator(env, env.branchA());
-        UUID staffId = onboardStaff(adminToken, env, env.branchA(), "ACCOUNTANT");
+        UUID staffId = onboardStaff(adminToken, env, env.branchA(), "LABORATORY_STAFF");
         assertThat(staffId).isNotNull();
 
         JsonNode dashboard = okData(getJson("/api/v1/staff/dashboard", adminToken));
@@ -494,10 +506,12 @@ class HospitalAdminStaffManagementIntegrationTests {
                 body("firstName", "Plain", "lastName", "Doctor", "email", doctorEmail, "roleCode", "DOCTOR",
                         "branchId", env.branchA())));
         String doctorToken = loginAfterAccept(doctorEmail);
-        mvc.perform(get("/api/v1/staff/dashboard").header(HttpHeaders.AUTHORIZATION, bearer(doctorToken)))
+        mvc.perform(get("/api/v1/staff/dashboard").header(HttpHeaders.AUTHORIZATION, bearer(doctorToken))
+                        .header(HttpHeaders.HOST, tenantHostForToken(doctorToken)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("error.code").value("ACCESS_DENIED"));
-        mvc.perform(get("/api/v1/staff/audit").header(HttpHeaders.AUTHORIZATION, bearer(doctorToken)))
+        mvc.perform(get("/api/v1/staff/audit").header(HttpHeaders.AUTHORIZATION, bearer(doctorToken))
+                        .header(HttpHeaders.HOST, tenantHostForToken(doctorToken)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("error.code").value("ACCESS_DENIED"));
     }
@@ -634,23 +648,40 @@ class HospitalAdminStaffManagementIntegrationTests {
     }
 
     private UUID acceptOwner(JsonNode invitation, String email) throws Exception {
-        JsonNode accepted = okData(mvc.perform(ownerAcceptRequest(tokenFrom(invitation), email)));
+        UUID organizationId = UUID.fromString(invitation.path("organizationId").asText());
+        String slug = jdbc.queryForObject("SELECT slug FROM organizations WHERE id = ?", String.class, organizationId);
+        jdbc.update("INSERT INTO hospital_urls (id, organization_id, url_slug, full_url, status, reserved_at, activated_at, created_at, updated_at) "
+                        + "VALUES (?, ?, ?, ?, 'ACTIVE', now(), now(), now(), now()) ON CONFLICT (organization_id) DO UPDATE SET status = 'ACTIVE', updated_at = now()",
+                UUID.randomUUID(), organizationId, slug, "http://" + slug + ".vishukankal.com");
+        JsonNode accepted = okData(mvc.perform(ownerAcceptRequest(tokenFrom(invitation), email, slug)));
         return UUID.fromString(accepted.path("userId").asText());
     }
 
-    private MockHttpServletRequestBuilder ownerAcceptRequest(String token, String email) throws Exception {
+    private MockHttpServletRequestBuilder ownerAcceptRequest(String token, String email, String tenantSlug) throws Exception {
         return post("/api/v1/invitations/accept").contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.HOST, tenantSlug + ".localhost")
                 .content(mapper.writeValueAsString(body("token", token, "email", email,
                         "firstName", "Invited", "lastName", "Recipient", "password", PASSWORD)));
     }
 
     private String login(String email) throws Exception {
-        return okData(postJson("/api/v1/auth/login", null, body("email", email, "password", PASSWORD)))
-                .path("accessToken").asText();
+        UUID organizationId = jdbc.queryForObject("SELECT organization_id FROM users WHERE upper(email) = upper(?)",
+                (rs, rowNum) -> rs.getObject(1, UUID.class), email);
+        String host = organizationId == null ? "localhost" : jdbc.queryForObject(
+                "SELECT slug || '.localhost' FROM organizations WHERE id = ?", String.class, organizationId);
+        var request = post("/api/v1/auth/login").header(HttpHeaders.HOST, host)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body("email", email, "password", PASSWORD)));
+        return okData(mvc.perform(request)).path("accessToken").asText();
     }
 
     private void loginExpectUnauthorized(String email) throws Exception {
-        postJson("/api/v1/auth/login", null, body("email", email, "password", PASSWORD))
+        UUID organizationId = jdbc.queryForObject("SELECT organization_id FROM users WHERE upper(email) = upper(?)",
+                (rs, rowNum) -> rs.getObject(1, UUID.class), email);
+        String host = organizationId == null ? "localhost" : tenantHostForOrganization(organizationId);
+        mvc.perform(post("/api/v1/auth/login").header(HttpHeaders.HOST, host)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(body("email", email, "password", PASSWORD))))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -658,6 +689,9 @@ class HospitalAdminStaffManagementIntegrationTests {
         var request = post(url).contentType(MediaType.APPLICATION_JSON);
         if (token != null) {
             request.header(HttpHeaders.AUTHORIZATION, bearer(token));
+            request.header(HttpHeaders.HOST, tenantHostForToken(token));
+        } else if (url.equals("/api/v1/staff/invitations/accept") && payload != null) {
+            request.header(HttpHeaders.HOST, tenantHostForStaffInvitation(String.valueOf(payload.get("token"))));
         }
         if (payload != null) {
             request.content(mapper.writeValueAsString(payload));
@@ -665,10 +699,41 @@ class HospitalAdminStaffManagementIntegrationTests {
         return mvc.perform(request);
     }
 
+    private ResultActions postJsonWithHost(String url, Map<String, Object> payload, String host) throws Exception {
+        var request = post(url).contentType(MediaType.APPLICATION_JSON).header(HttpHeaders.HOST, host)
+                .content(mapper.writeValueAsString(payload));
+        return mvc.perform(request);
+    }
+
+    private String tenantHostForOrganization(UUID organizationId) {
+        return jdbc.queryForObject("SELECT slug || '.localhost' FROM organizations WHERE id = ?",
+                String.class, organizationId);
+    }
+
+    private String tenantHostForStaffInvitation(String rawToken) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256")
+                .digest(rawToken.getBytes(StandardCharsets.UTF_8));
+        String tokenHash = HexFormat.of().formatHex(digest);
+        return jdbc.queryForObject("SELECT o.slug || '.localhost' FROM staff_invitations i "
+                        + "JOIN organizations o ON o.id = i.organization_id WHERE i.token_hash = ?",
+                String.class, tokenHash);
+    }
+
+    private String tenantHostForToken(String token) throws Exception {
+        String[] parts = token.split("\\.");
+        if (parts.length < 2) return "localhost";
+        JsonNode claims = mapper.readTree(new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8));
+        String organizationId = claims.path("organizationId").asText("");
+        if (organizationId.isBlank()) return "localhost";
+        return jdbc.queryForObject("SELECT slug || '.localhost' FROM organizations WHERE id = ?",
+                String.class, UUID.fromString(organizationId));
+    }
+
     private ResultActions patchJson(String url, String token, Map<String, Object> payload) throws Exception {
         var request = patch(url).contentType(MediaType.APPLICATION_JSON);
         if (token != null) {
             request.header(HttpHeaders.AUTHORIZATION, bearer(token));
+            request.header(HttpHeaders.HOST, tenantHostForToken(token));
         }
         if (payload != null) {
             request.content(mapper.writeValueAsString(payload));
@@ -694,6 +759,14 @@ class HospitalAdminStaffManagementIntegrationTests {
         var request = get(url).accept(MediaType.APPLICATION_JSON);
         if (token != null) {
             request.header(HttpHeaders.AUTHORIZATION, bearer(token));
+            request.header(HttpHeaders.HOST, tenantHostForToken(token));
+        } else if (url.equals("/api/v1/staff/invitations/validate")) {
+            for (int index = 0; index + 1 < params.length; index += 2) {
+                if ("token".equals(params[index])) {
+                    request.header(HttpHeaders.HOST, tenantHostForStaffInvitation(params[index + 1]));
+                    break;
+                }
+            }
         }
         for (int index = 0; index + 1 < params.length; index += 2) {
             request.param(params[index], params[index + 1]);

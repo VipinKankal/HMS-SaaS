@@ -1,20 +1,18 @@
-import { useState, useCallback } from 'react';
-
 import Box from '@mui/material/Box';
 import Avatar from '@mui/material/Avatar';
 import Popover from '@mui/material/Popover';
+import { Label } from 'src/components/label';
+import { useState, useCallback } from 'react';
 import TableRow from '@mui/material/TableRow';
 import Checkbox from '@mui/material/Checkbox';
 import MenuList from '@mui/material/MenuList';
 import TableCell from '@mui/material/TableCell';
+import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
 
-import { Label } from 'src/components/label';
-import { Iconify } from 'src/components/iconify';
-
-function UserTableRow({ row, selected, onSelectRow, showAvatar = true, showVerified = true, onView, onEdit, onContinueSetup, onRemove }) {
+function UserTableRow({ row, selected, onSelectRow, showAvatar = true, showVerified = true, showStatus = true, showCity = false, onView, onEdit, onContinueSetup, onRemove }) {
   const [openPopover, setOpenPopover] = useState(null);
   const handleOpenPopover = useCallback((event) => {
     setOpenPopover(event.currentTarget);
@@ -46,21 +44,25 @@ function UserTableRow({ row, selected, onSelectRow, showAvatar = true, showVerif
 
         <TableCell>{row.role}</TableCell>
 
+        {showCity && <TableCell>{row.city || '—'}</TableCell>}
+
         {showVerified && <TableCell align="center">
           {row.isVerified ? <Iconify width={22} icon="solar:check-circle-bold" sx={{ color: 'success.main' }} /> : '-'}
         </TableCell>}
 
-        <TableCell>
-          <Label
-            color={
-              ((row.status === 'banned' || row.status === 'expired') && 'error') ||
-              ((row.status === 'pending' || row.status === 'draft') && 'warning') ||
-              'success'
-            }
-          >
-            {row.status}
-          </Label>
-        </TableCell>
+        {showStatus && (
+          <TableCell>
+            <Label
+              color={
+                ((row.status === 'banned' || row.status === 'expired') && 'error') ||
+                ((String(row.status).toLowerCase().includes('pending') || row.status === 'draft') && 'warning') ||
+                'success'
+              }
+            >
+              {row.status}
+            </Label>
+          </TableCell>
+        )}
 
         <TableCell align="right">
           <IconButton onClick={handleOpenPopover}>

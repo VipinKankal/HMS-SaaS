@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.util.UUID;
 import java.util.Locale;
@@ -38,14 +39,20 @@ public class OrganizationService {
     private final com.hms.security.TenantAdministrationAccessService access;
     private final AuditService auditService;
     private final DisplayCodeService displayCodes;
+    private final String hospitalLoginUrlTemplate;
 
     public OrganizationService(OrganizationRepository repository,
             com.hms.security.TenantAdministrationAccessService access,
-            AuditService auditService, DisplayCodeService displayCodes) {
+            AuditService auditService, DisplayCodeService displayCodes,
+            @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate) {
         this.repository = repository;
         this.access = access;
         this.auditService = auditService;
         this.displayCodes = displayCodes;
+        if (!hospitalLoginUrlTemplate.contains("{slug}")) {
+            throw new IllegalArgumentException("Tenant login URL template must contain {slug}");
+        }
+        this.hospitalLoginUrlTemplate = hospitalLoginUrlTemplate;
     }
 
     @Transactional(readOnly = true)
@@ -60,7 +67,7 @@ public class OrganizationService {
             return PageResponse.from(
                     new org.springframework.data.domain.PageImpl<>(
                             pageable.getPageNumber() == 0 ? matches : java.util.List.of(), pageable, matches.size()),
-                    OrganizationMapper::toResponse);
+                    item -> response(item));
         }
         boolean hasStatus = status != null && !status.isBlank();
         Page<Organization> results;
@@ -69,13 +76,13 @@ public class OrganizationService {
         } else {
             results = repository.findAll(pageable);
         }
-        return PageResponse.from(results, OrganizationMapper::toResponse);
+        return PageResponse.from(results, this::response);
     }
 
     @Transactional(readOnly = true)
     public OrganizationResponse get(UUID id) {
         access.permission("ORGANIZATION_VIEW");
-        return OrganizationMapper.toResponse(require(id));
+        return response(require(id));
     }
 
     /**
@@ -95,15 +102,47 @@ public class OrganizationService {
         OrganizationMapper.apply(entity, request);
         entity.setCode(displayCodes.next("hospital_code_seq", "HSP-"));
         entity.setSlug(uniqueSlug(slugify(request.name()), null));
-        return OrganizationMapper.toResponse(repository.save(entity));
+        return response(repository.save(entity));
     }
 
     @Transactional
     public OrganizationResponse update(UUID id, OrganizationRequest request) {
         access.permission("ORGANIZATION_UPDATE");
         Organization entity = require(id);
+        OrganizationSnapshot before = OrganizationSnapshot.of(entity);
+        validateEstablishedYear(entity, request.establishedYear());
         OrganizationMapper.apply(entity, request);
-        return OrganizationMapper.toResponse(repository.save(entity));
+        Organization saved = repository.save(entity);
+        if (auditService != null && !before.equals(OrganizationSnapshot.of(saved))) {
+            auditService.record(AuditService.AuditEntry.of(
+                    AUDIT_MODULE, "ORGANIZATION_UPDATED", AUDIT_ENTITY_TYPE, saved.getId())
+                    .withSnapshot(before, OrganizationSnapshot.of(saved)));
+        }
+        return response(saved);
+    }
+
+    private static void validateEstablishedYear(Organization entity, Integer requestedYear) {
+        if (requestedYear == null || requestedYear.equals(entity.getEstablishedYear())) return;
+        int currentYear = java.time.Year.now().getValue();
+        if (requestedYear < 1996 || requestedYear > currentYear) {
+            throw new BusinessValidationException("ESTABLISHED_YEAR_INVALID",
+                    "Established year must be between 1996 and " + currentYear);
+        }
+    }
+
+    private record OrganizationSnapshot(String name, String legalName, String registrationNumber, String email,
+            String phone, String addressLine1, String addressLine2, String city, String state, String country,
+            String postalCode, String hospitalType, Integer establishedYear, String gstin, String website,
+            String ownerName, String ownerMobile, String registrationNotes, String status) {
+        private static OrganizationSnapshot of(Organization organization) {
+            return new OrganizationSnapshot(organization.getName(), organization.getLegalName(),
+                    organization.getRegistrationNumber(), organization.getEmail(), organization.getPhone(),
+                    organization.getAddressLine1(), organization.getAddressLine2(), organization.getCity(),
+                    organization.getState(), organization.getCountry(), organization.getPostalCode(),
+                    organization.getHospitalType(), organization.getEstablishedYear(), organization.getGstin(),
+                    organization.getWebsite(), organization.getOwnerName(), organization.getOwnerMobile(),
+                    organization.getRegistrationNotes(), organization.getStatus());
+        }
     }
 
     @Transactional
@@ -116,7 +155,7 @@ public class OrganizationService {
             auditService.record(AuditService.AuditEntry.of(
                     AUDIT_MODULE, "ORGANIZATION_STATUS_CHANGE", AUDIT_ENTITY_TYPE, saved.getId()));
         }
-        return OrganizationMapper.toResponse(saved);
+        return response(saved);
     }
 
     /**
@@ -173,5 +212,19 @@ public class OrganizationService {
                 .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-").replaceAll("(^-+|-+$)", "");
         return slug.length() > 63 ? slug.substring(0, 63).replaceAll("-+$", "") : slug;
+    }
+
+    public static String loginUrl(String template, String slug) {
+        if (template == null || !template.contains("{slug}") || slug == null || slug.isBlank()) {
+            throw new IllegalArgumentException("Tenant login URL template and organization slug are required");
+        }
+        return template.replace("{slug}", slug);
+    }
+
+    private OrganizationResponse response(Organization organization) {
+        String hospitalUrl = organization.getSlug() == null || organization.getSlug().isBlank()
+                ? null
+                : loginUrl(hospitalLoginUrlTemplate, organization.getSlug());
+        return OrganizationMapper.toResponse(organization, hospitalUrl);
     }
 }

@@ -1,6 +1,8 @@
+import { LockKeyhole } from 'lucide-react';
 import { apiFetch } from 'src/services/apiClient';
 import { DashboardContent } from 'src/layouts/dashboard';
 import { useRef, useState, useEffect, useCallback } from 'react';
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -10,17 +12,23 @@ import {
   Stack,
   Button,
   Dialog,
+  Popover,
   Stepper,
   MenuItem,
   StepLabel,
   TextField,
   Typography,
+  IconButton,
   DialogTitle,
   DialogActions,
   DialogContent,
+  InputAdornment,
 } from '@mui/material';
 
-const steps = ['Hospital Information', 'Contact Information', 'Owner Details', 'Review & Register'];
+import { HospitalRegistrationSuccessPage } from './HospitalRegistrationSuccessPage';
+
+const steps = ['Hospital Information', 'Contact Information', 'Owner Details', 'Review & Register', 'Hospital Registered'];
+const currentYear = new Date().getFullYear();
 
 const hospitalTypes = [
   { value: 'GENERAL', label: 'General' },
@@ -31,7 +39,7 @@ const hospitalTypes = [
 const initialFormValues = {
   hospitalName: '',
   hospitalType: '',
-  establishedYear: '',
+  establishedYear: String(currentYear),
   gstin: '',
   licenseNumber: '',
   officialEmail: '',
@@ -47,6 +55,118 @@ const initialFormValues = {
   ownerMobile: '',
   notes: '',
 };
+
+export function buildHospitalRegistrationPayload(formValues) {
+  return {
+    hospitalName: formValues.hospitalName,
+    hospitalType: formValues.hospitalType,
+    establishedYear: formValues.establishedYear ? Number(formValues.establishedYear) : undefined,
+    gstin: formValues.gstin || undefined,
+    licenseNumber: formValues.licenseNumber || undefined,
+    officialEmail: formValues.officialEmail,
+    contactNumber: formValues.contactNumber,
+    website: formValues.website || undefined,
+    address: formValues.address,
+    city: formValues.city,
+    state: formValues.state,
+    pinCode: formValues.pinCode,
+    country: formValues.country || 'India',
+    ownerName: formValues.ownerName,
+    ownerEmail: formValues.ownerEmail,
+    ownerMobile: formValues.ownerMobile || undefined,
+    notes: formValues.notes || undefined,
+  };
+}
+
+export function buildOrganizationUpdatePayload(formValues, organizationMetadata) {
+  return {
+    name: formValues.hospitalName,
+    email: formValues.officialEmail,
+    phone: formValues.contactNumber || undefined,
+    addressLine1: formValues.address || undefined,
+    city: formValues.city || undefined,
+    state: formValues.state || undefined,
+    country: formValues.country || 'India',
+    postalCode: formValues.pinCode || undefined,
+    timezone: organizationMetadata.timezone,
+    currencyCode: organizationMetadata.currencyCode,
+    status: organizationMetadata.status,
+  };
+}
+
+export function getHospitalRegistrationErrorMessage(body, fallback = 'Unable to register hospital.') {
+  const code = body?.error?.code;
+  const friendlyMessages = {
+    HOSPITAL_EMAIL_ALREADY_EXISTS: 'Email already registered.',
+    HOSPITAL_SLUG_ALREADY_EXISTS: 'Hospital name already exists.',
+    IDEMPOTENCY_KEY_REUSED: 'Request already used. Review Hospitals.',
+    VALIDATION_ERROR: 'Please fix the highlighted fields.',
+    INVALID_REQUEST: 'Invalid form data.',
+    UNAUTHORIZED: 'Session expired. Sign in again.',
+    FORBIDDEN: 'Permission denied.',
+    RESOURCE_CONFLICT: 'Existing record conflict.',
+  };
+  return friendlyMessages[code] || body?.error?.message || body?.message || fallback;
+}
+
+const fieldStepByName = {
+  hospitalName: 0, hospitalType: 0, establishedYear: 0, gstin: 0, licenseNumber: 0,
+  officialEmail: 1, contactNumber: 1, website: 1, address: 1, city: 1, state: 1,
+  pinCode: 1, country: 1, ownerName: 2, ownerEmail: 2, ownerMobile: 2, notes: 2,
+};
+
+const fieldNameAliases = {
+  name: 'hospitalName', email: 'officialEmail', phone: 'contactNumber',
+  addressLine1: 'address', postalCode: 'pinCode',
+};
+
+export function getHospitalFieldErrors(details = []) {
+  return details.reduce((errors, detail) => {
+    const [rawField, ...messageParts] = String(detail).split(':');
+    const field = fieldNameAliases[rawField.trim()] || rawField.trim();
+    const message = messageParts.join(':').trim();
+    if (fieldStepByName[field] !== undefined && message) errors[field] = message;
+    return errors;
+  }, {});
+}
+
+export function getHospitalErrorStep(details = []) {
+  const fieldErrors = getHospitalFieldErrors(details);
+  return Object.keys(fieldErrors).reduce((step, field) => Math.min(step, fieldStepByName[field]), 3);
+}
+
+const requiredFieldsByStep = {
+  0: ['hospitalName', 'hospitalType'],
+  1: ['officialEmail', 'contactNumber', 'address', 'city', 'state', 'pinCode'],
+  2: ['ownerName', 'ownerEmail'],
+};
+
+const fieldLabels = {
+  hospitalName: 'Hospital name', hospitalType: 'Hospital type', officialEmail: 'Official email',
+  contactNumber: 'Contact number', address: 'Address', city: 'City', state: 'State',
+  pinCode: 'PIN code', ownerName: 'Owner name', ownerEmail: 'Owner email',
+};
+
+export function validateHospitalStep(formValues, step) {
+  const details = (requiredFieldsByStep[step] || [])
+    .filter((field) => !String(formValues[field] || '').trim())
+    .map((field) => `${field}: ${fieldLabels[field]} is required.`);
+
+  if (step === 1 && formValues.officialEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formValues.officialEmail)) {
+    details.push('officialEmail: Enter a valid email address.');
+  }
+  if (step === 0 && formValues.establishedYear) {
+    const latestYear = new Date().getFullYear();
+    const year = String(formValues.establishedYear);
+    if (!/^\d{4}$/.test(year) || Number(year) < 1800 || Number(year) > latestYear) {
+      details.push('establishedYear: Enter a valid 4-digit year.');
+    }
+  }
+  if (step === 2 && formValues.ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formValues.ownerEmail)) {
+    details.push('ownerEmail: Enter a valid email address.');
+  }
+  return details;
+}
 
 function SectionTitle({ children }) {
   return <Typography variant="h6">{children}</Typography>;
@@ -65,9 +185,17 @@ function CreateHospitalPage() {
   const [errorDetails, setErrorDetails] = useState([]);
   const [showUnsavedWarning, setShowUnsavedWarning] = useState(false);
   const [formValues, setFormValues] = useState({ ...initialFormValues });
+  const [organizationMetadata, setOrganizationMetadata] = useState({
+    timezone: 'Asia/Kolkata',
+    currencyCode: 'INR',
+    status: 'ACTIVE',
+  });
+  const [yearPickerAnchor, setYearPickerAnchor] = useState(null);
+  const [yearPickerStart, setYearPickerStart] = useState(currentYear - 10);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const initialMountRef = useRef(true);
   const formValuesJson = JSON.stringify(formValues);
+  const fieldErrors = getHospitalFieldErrors(errorDetails);
 
   useEffect(() => {
     if (initialMountRef.current) {
@@ -86,19 +214,24 @@ function CreateHospitalPage() {
           const body = await response.json().catch(() => ({}));
           if (response.ok) {
             const data = body.data || {};
+            setOrganizationMetadata({
+              timezone: data.timezone || 'Asia/Kolkata',
+              currencyCode: data.currencyCode || 'INR',
+              status: data.status || 'ACTIVE',
+            });
             setFormValues({
               hospitalName: data.name || '',
-              hospitalType: data.hospitalType || '',
+              hospitalType: data.hospitalType || 'GENERAL',
               establishedYear: data.establishedYear || '',
               gstin: data.gstin || '',
-              licenseNumber: data.licenseNumber || '',
-              officialEmail: data.officialEmail || '',
-              contactNumber: data.contactNumber || '',
+              licenseNumber: data.licenseNumber || data.registrationNumber || '',
+              officialEmail: data.email || '',
+              contactNumber: data.phone || '',
               website: data.website || '',
-              address: data.address || '',
+              address: data.addressLine1 || '',
               city: data.city || '',
               state: data.state || '',
-              pinCode: data.pinCode || '',
+              pinCode: data.postalCode || '',
               country: data.country || 'India',
               ownerName: data.ownerName || '',
               ownerEmail: data.ownerEmail || '',
@@ -120,35 +253,28 @@ function CreateHospitalPage() {
   }, []);
 
   const handleNext = useCallback(() => {
+    const details = validateHospitalStep(formValues, activeStep);
+    if (details.length > 0) {
+      setErrorDetails(details);
+      setError('Please complete the required fields.');
+      return;
+    }
     setError('');
     setErrorDetails([]);
     setActiveStep((prev) => prev + 1);
-  }, []);
+  }, [activeStep, formValues]);
 
   const handleBack = useCallback(() => {
     setError('');
     setActiveStep((prev) => prev - 1);
   }, []);
 
-  const buildPayload = useCallback(() => ({
-    hospitalName: formValues.hospitalName,
-    hospitalType: formValues.hospitalType,
-    establishedYear: formValues.establishedYear ? Number(formValues.establishedYear) : undefined,
-    gstin: formValues.gstin || undefined,
-    licenseNumber: formValues.licenseNumber || undefined,
-    officialEmail: formValues.officialEmail,
-    contactNumber: formValues.contactNumber,
-    website: formValues.website || undefined,
-    address: formValues.address,
-    city: formValues.city,
-    state: formValues.state,
-    pinCode: formValues.pinCode,
-    country: formValues.country || 'India',
-    ownerName: formValues.ownerName,
-    ownerEmail: formValues.ownerEmail,
-    ownerMobile: formValues.ownerMobile || undefined,
-    notes: formValues.notes || undefined,
-  }), [formValues]);
+  const buildPayload = useCallback(
+    () => (isEditMode
+      ? buildOrganizationUpdatePayload(formValues, organizationMetadata)
+      : buildHospitalRegistrationPayload(formValues)),
+    [formValues, isEditMode, organizationMetadata]
+  );
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -170,7 +296,7 @@ function CreateHospitalPage() {
         method,
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': idempotencyKey,
+          ...(isEditMode ? {} : { 'Idempotency-Key': idempotencyKey }),
         },
         body: JSON.stringify(payload),
       });
@@ -181,16 +307,17 @@ function CreateHospitalPage() {
         const details = body.error?.details || [];
         if (details.length > 0) {
           setErrorDetails(details);
-          throw new Error(details.join(' '));
+          setActiveStep(getHospitalErrorStep(details));
+          throw new Error(getHospitalRegistrationErrorMessage(body));
         }
-        throw new Error(body.message || 'Unable to register hospital.');
+        throw new Error(getHospitalRegistrationErrorMessage(body));
       }
 
       setError('');
       setRegistration(body.data || null);
-      setActiveStep(3);
+      setIsSubmitting(false);
+      setActiveStep(4);
     } catch (failure) {
-      setErrorDetails([]);
       setError(failure.message || 'Unable to register hospital.');
       setIsSubmitting(false);
     }
@@ -218,10 +345,16 @@ function CreateHospitalPage() {
     setRegistration(null);
     setIsSubmitting(false);
     setIdempotencyKey(crypto.randomUUID());
+    setYearPickerAnchor(null);
   };
+
+  const yearPickerOpen = Boolean(yearPickerAnchor);
+  const yearPickerYears = Array.from({ length: 12 }, (_, index) => yearPickerStart + index);
 
   const renderStepContent = () => {
     switch (activeStep) {
+      case 4:
+        return <HospitalRegistrationSuccessPage hospitalId={registration?.id} embedded />;
       case 0:
         return (
           <Box>
@@ -231,22 +364,28 @@ function CreateHospitalPage() {
                 <Grid size={{ xs: 12, md: 6 }}>
                   <TextField
                     fullWidth
+                    size="small"
                     required
                     label="Hospital Name"
                     name="hospitalName"
                     value={formValues.hospitalName}
                     onChange={(e) => handleFieldChange('hospitalName', e.target.value)}
+                    error={Boolean(fieldErrors.hospitalName)}
+                    helperText={fieldErrors.hospitalName}
                   />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <TextField
                     select
                     fullWidth
+                    size="small"
                     required
                     label="Hospital Type"
                     name="hospitalType"
                     value={formValues.hospitalType}
                     onChange={(e) => handleFieldChange('hospitalType', e.target.value)}
+                    error={Boolean(fieldErrors.hospitalType)}
+                    helperText={fieldErrors.hospitalType}
                   >
                     <MenuItem value="" disabled>
                       Select type
@@ -261,30 +400,97 @@ function CreateHospitalPage() {
                 <Grid size={{ xs: 12, md: 6 }}>
                   <TextField
                     fullWidth
-                    type="number"
+                    size="small"
                     label="Established Year"
                     name="establishedYear"
                     value={formValues.establishedYear}
-                    onChange={(e) => handleFieldChange('establishedYear', e.target.value)}
-                    inputProps={{ min: 1800, max: new Date().getFullYear() }}
+                    onClick={(event) => setYearPickerAnchor(event.currentTarget)}
+                    InputProps={{
+                      readOnly: true,
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            edge="end"
+                            aria-label="Choose established year"
+                            onClick={(event) => setYearPickerAnchor(event.currentTarget.closest('.MuiTextField-root'))}
+                          >
+                            <CalendarMonthIcon fontSize="small" color="action" />
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    }}
+                    InputLabelProps={{ shrink: true }}
+                    error={Boolean(fieldErrors.establishedYear)}
+                    helperText={fieldErrors.establishedYear}
                   />
+                  <Popover
+                    open={yearPickerOpen}
+                    anchorEl={yearPickerAnchor}
+                    onClose={() => setYearPickerAnchor(null)}
+                    anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                  >
+                    <Box sx={{ width: 300, p: 1.5 }}>
+                      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
+                        <IconButton
+                          size="small"
+                          aria-label="Previous years"
+                          disabled={yearPickerStart <= 1800}
+                          onClick={() => setYearPickerStart((year) => Math.max(1800, year - 12))}
+                        >
+                          ‹
+                        </IconButton>
+                        <Typography variant="subtitle2">
+                          {yearPickerStart}-{yearPickerStart + 11}
+                        </Typography>
+                        <IconButton
+                          size="small"
+                          aria-label="Next years"
+                          disabled={yearPickerStart + 11 >= currentYear}
+                          onClick={() => setYearPickerStart((year) => Math.min(currentYear - 11, year + 12))}
+                        >
+                          ›
+                        </IconButton>
+                      </Stack>
+                      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 0.75 }}>
+                        {yearPickerYears.map((year) => (
+                          <Button
+                            key={year}
+                            size="small"
+                            variant={String(year) === String(formValues.establishedYear) ? 'contained' : 'text'}
+                            onClick={() => {
+                              handleFieldChange('establishedYear', String(year));
+                              setYearPickerAnchor(null);
+                            }}
+                          >
+                            {year}
+                          </Button>
+                        ))}
+                      </Box>
+                    </Box>
+                  </Popover>
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <TextField
                     fullWidth
+                    size="small"
                     label="GSTIN (Optional)"
                     name="gstin"
                     value={formValues.gstin}
                     onChange={(e) => handleFieldChange('gstin', e.target.value)}
+                    error={Boolean(fieldErrors.gstin)}
+                    helperText={fieldErrors.gstin}
                   />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <TextField
                     fullWidth
+                    size="small"
                     label="Registration / License Number"
                     name="licenseNumber"
                     value={formValues.licenseNumber}
                     onChange={(e) => handleFieldChange('licenseNumber', e.target.value)}
+                    error={Boolean(fieldErrors.licenseNumber)}
+                    helperText={fieldErrors.licenseNumber}
                   />
                 </Grid>
               </Grid>
@@ -299,80 +505,104 @@ function CreateHospitalPage() {
               <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   required
                   type="email"
                   label="Official Email"
                   name="officialEmail"
                   value={formValues.officialEmail}
                   onChange={(e) => handleFieldChange('officialEmail', e.target.value)}
+                  error={Boolean(fieldErrors.officialEmail)}
+                  helperText={fieldErrors.officialEmail}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   required
                   label="Contact Number"
                   name="contactNumber"
                   value={formValues.contactNumber}
                   onChange={(e) => handleFieldChange('contactNumber', e.target.value)}
+                  error={Boolean(fieldErrors.contactNumber)}
+                  helperText={fieldErrors.contactNumber}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   label="Website (Optional)"
                   name="website"
                   value={formValues.website}
                   onChange={(e) => handleFieldChange('website', e.target.value)}
+                  error={Boolean(fieldErrors.website)}
+                  helperText={fieldErrors.website}
                 />
               </Grid>
               <Grid size={{ xs: 12 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   required
                   label="Full Address"
                   name="address"
                   value={formValues.address}
                   onChange={(e) => handleFieldChange('address', e.target.value)}
+                  error={Boolean(fieldErrors.address)}
+                  helperText={fieldErrors.address}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 4 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   required
                   label="City"
                   name="city"
                   value={formValues.city}
                   onChange={(e) => handleFieldChange('city', e.target.value)}
+                  error={Boolean(fieldErrors.city)}
+                  helperText={fieldErrors.city}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 4 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   required
                   label="State"
                   name="state"
                   value={formValues.state}
                   onChange={(e) => handleFieldChange('state', e.target.value)}
+                  error={Boolean(fieldErrors.state)}
+                  helperText={fieldErrors.state}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 4 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   required
                   label="PIN Code"
                   name="pinCode"
                   value={formValues.pinCode}
                   onChange={(e) => handleFieldChange('pinCode', e.target.value)}
+                  error={Boolean(fieldErrors.pinCode)}
+                  helperText={fieldErrors.pinCode}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   label="Country"
                   name="country"
                   value={formValues.country}
                   onChange={(e) => handleFieldChange('country', e.target.value)}
+                  error={Boolean(fieldErrors.country)}
+                  helperText={fieldErrors.country}
                 />
               </Grid>
             </Grid>
@@ -386,42 +616,54 @@ function CreateHospitalPage() {
               <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   required
                   label="Owner Full Name"
                   name="ownerName"
                   value={formValues.ownerName}
                   onChange={(e) => handleFieldChange('ownerName', e.target.value)}
+                  error={Boolean(fieldErrors.ownerName)}
+                  helperText={fieldErrors.ownerName}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   required
                   type="email"
                   label="Owner Email"
                   name="ownerEmail"
                   value={formValues.ownerEmail}
                   onChange={(e) => handleFieldChange('ownerEmail', e.target.value)}
+                  error={Boolean(fieldErrors.ownerEmail)}
+                  helperText={fieldErrors.ownerEmail}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   label="Owner Mobile Number"
                   name="ownerMobile"
                   value={formValues.ownerMobile}
                   onChange={(e) => handleFieldChange('ownerMobile', e.target.value)}
+                  error={Boolean(fieldErrors.ownerMobile)}
+                  helperText={fieldErrors.ownerMobile}
                 />
               </Grid>
               <Grid size={{ xs: 12 }}>
                 <TextField
                   fullWidth
+                  size="small"
                   multiline
                   minRows={4}
                   label="Additional Notes"
                   name="notes"
                   value={formValues.notes}
                   onChange={(e) => handleFieldChange('notes', e.target.value)}
+                  error={Boolean(fieldErrors.notes)}
+                  helperText={fieldErrors.notes}
                 />
               </Grid>
             </Grid>
@@ -538,7 +780,7 @@ function CreateHospitalPage() {
                 sx={{ mt: 2, p: 1, borderRadius: 1, background: 'var(--mui-error-light)', color: 'var(--mui-error-dark)' }}
               >
                 <Typography variant="body2">{error}</Typography>
-                {errorDetails.length > 0 && (
+                {errorDetails.length > 0 && Object.keys(fieldErrors).length === 0 && (
                   <Box sx={{ mt: 1 }}>
                     <Typography variant="caption" sx={{ mb: 0.5 }}>
                       Please correct the following:
@@ -563,16 +805,7 @@ function CreateHospitalPage() {
 
   const renderNavigation = () => {
     if (registration) {
-      return (
-        <Stack direction="row" justifyContent="center" spacing={1} sx={{ mt: 2 }}>
-          <Button variant="outlined" onClick={() => navigate(`/super-admin/hospitals/${registration.id}`)}>
-            View Hospital
-          </Button>
-          <Button variant="outlined" onClick={() => navigate('/super-admin/hospitals')}>
-            Back to Hospitals
-          </Button>
-        </Stack>
-      );
+      return null;
     }
 
     return (
@@ -588,14 +821,24 @@ function CreateHospitalPage() {
             Next
           </Button>
         ) : (
+          <>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={isSubmitting}
+            sx={{ mr: 1, display: 'none' }}
+          >
+            {isSubmitting ? 'Registering…' : 'Register Hospital'}
+          </Button>
           <Button
             type="submit"
             variant="contained"
             disabled={isSubmitting}
             sx={{ mr: 1 }}
           >
-            {isSubmitting ? 'Registering…' : 'Register Hospital'}
+            {isSubmitting ? 'Submitting...' : 'Confirm and Submit'}
           </Button>
+          </>
         )}
       </Stack>
     );
@@ -615,7 +858,7 @@ function CreateHospitalPage() {
       {error && !registration && (
         <Box sx={{ mt: 1, mb: 2, p: 1, borderRadius: 1, background: 'var(--mui-error-light)', color: 'var(--mui-error-dark)' }}>
           <Typography variant="body2">{error}</Typography>
-          {errorDetails.length > 0 && (
+          {errorDetails.length > 0 && Object.keys(fieldErrors).length === 0 && (
             <Box sx={{ mt: 1 }}>
               <Typography variant="caption" sx={{ mb: 0.5 }}>
                 Please correct the following:
@@ -644,9 +887,9 @@ function CreateHospitalPage() {
 
           {renderStepContent()}
 
-          {registration && (
+          {registration && activeStep !== 4 && (
             <Box sx={{ p: 2, borderRadius: 1, background: 'var(--mui-success-light)', marginTop: 2 }}>
-              <Typography variant="h6" color="success">Hospital Registered Successfully</Typography>
+              <Typography variant="h6" color="success">Hospital Registered</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
                 Your hospital has been registered with the backend.
               </Typography>
@@ -659,18 +902,24 @@ function CreateHospitalPage() {
                   <Typography variant="body2">Hospital Code:</Typography>
                   <Typography variant="body2" color="primary">{registration.hospitalCode}</Typography>
                 </Grid>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <Typography variant="body2">Registration Status:</Typography>
-                  <Typography variant="body2" color="primary">{registration.registrationStatus}</Typography>
-                </Grid>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <Typography variant="body2">Setup Status:</Typography>
-                  <Typography variant="body2" color="primary">{registration.setupStatus}</Typography>
-                </Grid>
                 {registration.createdAt && (
                   <Grid size={{ xs: 12, md: 6 }}>
                     <Typography variant="body2">Registration Date:</Typography>
                     <Typography variant="body2" color="primary">{new Date(registration.createdAt).toLocaleDateString()}</Typography>
+                  </Grid>
+                )}
+                {registration.hospitalUrl && (
+                  <Grid size={{ xs: 12 }}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <LockKeyhole size={16} aria-hidden="true" />
+                      <Typography variant="body2">Private Hospital URL:</Typography>
+                    </Stack>
+                    <Typography variant="body2" color="primary" sx={{ overflowWrap: 'anywhere', mt: 0.5 }}>
+                      {registration.hospitalUrl}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Reserved — Pending Activation. Login access becomes available after branch approval and owner account activation.
+                    </Typography>
                   </Grid>
                 )}
               </Grid>
@@ -681,7 +930,7 @@ function CreateHospitalPage() {
             </Box>
           )}
 
-          {!registration && renderNavigation()}
+          {renderNavigation()}
 
           {showUnsavedWarning && (
             <Dialog

@@ -1,19 +1,16 @@
-import { useState, useCallback } from 'react';
-
+import { _users } from 'src/_mock';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Table from '@mui/material/Table';
 import Button from '@mui/material/Button';
+import { useState, useCallback } from 'react';
 import TableBody from '@mui/material/TableBody';
+import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
+import { Scrollbar } from 'src/components/scrollbar';
+import { DashboardContent } from 'src/layouts/dashboard';
 import TableContainer from '@mui/material/TableContainer';
 import TablePagination from '@mui/material/TablePagination';
-
-import { _users } from 'src/_mock';
-import { DashboardContent } from 'src/layouts/dashboard';
-
-import { Iconify } from 'src/components/iconify';
-import { Scrollbar } from 'src/components/scrollbar';
 import { matchesSearch } from 'src/components/search/search';
 import { usePageSearch } from 'src/components/search/PageSearchContext';
 
@@ -42,12 +39,15 @@ function UserView({
   topContent,
   showAvatar = true,
   showVerified = true,
+  showStatus = true,
+  showCity = false,
   showCreate = true,
   onView,
   onEdit,
   onContinueSetup,
   onRemove,
   canContinueSetup,
+  extraContent,
 }) {
   const table = useTable();
   const { query: filterName } = usePageSearch();
@@ -115,6 +115,8 @@ function UserView({
                       row={row}
                       showAvatar={showAvatar}
                       showVerified={showVerified}
+                      showStatus={showStatus}
+                      showCity={showCity}
                       selected={table.selected.includes(row.id)}
                       onSelectRow={() => table.onSelectRow(row.id)}
                       onView={onView && (() => onView(row))}
@@ -145,6 +147,7 @@ function UserView({
           onRowsPerPageChange={table.onChangeRowsPerPage}
         />
       </Card>
+      {extraContent}
     </DashboardContent>
   );
 }

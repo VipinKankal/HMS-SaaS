@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-
-import { Card, Chip, Alert, Stack, Button, Typography } from '@mui/material';
-
+import { apiFetch } from 'src/services/apiClient';
 import { DashboardContent } from 'src/layouts/dashboard';
+import { Card, Chip, Alert, Stack, Button, Typography } from '@mui/material';
 
 const sections = {
   invitations: { title: 'Staff Invitations', category: 'STAFF_INVITATION' },
@@ -13,7 +12,6 @@ const sections = {
 
 /** Branch-scoped recovery records only. Never render legacy fixed-branch fixtures. */
 export default function BranchOperationsPage({ section }) {
-  const [, refresh] = useState(0);
   const [tasks, setTasks] = useState([]);
   const [session] = useState(() => {
     try {
@@ -23,9 +21,7 @@ export default function BranchOperationsPage({ section }) {
   const config = sections[section];
   useEffect(() => {
     if (!session?.accessToken || !config) return;
-    fetch(`/api/v1/hospital-admin/branch-operations?category=${config.category}`, {
-      headers: { Authorization: `Bearer ${session.accessToken}` },
-    })
+    apiFetch(`/api/v1/hospital-admin/branch-operations?category=${config.category}`)
       .then((r) => r.json())
       .then((data) => setTasks(Array.isArray(data) ? data : []))
       .catch(() => setTasks([]));

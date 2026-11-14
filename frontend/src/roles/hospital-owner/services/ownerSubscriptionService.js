@@ -1,4 +1,4 @@
-﻿import { requireOwner, requireOwned, unwrapOwnerResponse } from './ownerPortalClient.js';
+﻿import { requireOwner, unwrapOwnerResponse } from './ownerPortalClient.js';
 
 export function mapOwnerSubscription(dto, organizationId) {
   if (

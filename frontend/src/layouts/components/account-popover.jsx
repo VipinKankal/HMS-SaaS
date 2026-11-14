@@ -1,18 +1,15 @@
-import { useState, useCallback } from 'react';
-
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Avatar from '@mui/material/Avatar';
 import Popover from '@mui/material/Popover';
 import Divider from '@mui/material/Divider';
+import { useState, useCallback } from 'react';
 import MenuList from '@mui/material/MenuList';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
-import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
-
 import { useRouter, usePathname } from 'src/routes/hooks';
-
-import { apiFetch, clearSuperAdminAuth } from 'src/services/apiClient';
+import { getSessionManager } from 'src/services/sessionManager';
+import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
 
 function AccountPopover({ data = [], sx, ...other }) {
   const router = useRouter();
@@ -36,20 +33,10 @@ function AccountPopover({ data = [], sx, ...other }) {
     },
     [handleClosePopover, router]
   );
-  const handleLogout = useCallback(() => {
-    const currentAuth = JSON.parse(localStorage.getItem('hms-super-admin-auth') || 'null');
-    clearSuperAdminAuth();
+  const handleLogout = useCallback(async () => {
     handleClosePopover();
+    await getSessionManager('SUPER_ADMIN').logout();
     router.replace('/super-admin/login');
-    if (currentAuth?.refreshToken) {
-      void apiFetch('/api/v1/auth/logout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: currentAuth.refreshToken }),
-      }).catch(() => {
-        // Local logout has already completed if the backend is unavailable.
-      });
-    }
   }, [handleClosePopover, router]);
   return (
     <>

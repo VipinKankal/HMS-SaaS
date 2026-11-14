@@ -1,29 +1,33 @@
-import { useEffect, useState } from 'react';
-
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
+import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
+import Button from '@mui/material/Button';
+import { useState, useEffect } from 'react';
 import Typography from '@mui/material/Typography';
 
-import { getSessionManager, SESSION_KEYS } from '../services/sessionManager';
+import { resolveHostname } from '../services/hostnameResolver';
+import { loginPathForRole, getSessionManager } from '../services/sessionManager';
 
 const IDLE_TIMEOUT_MINUTES = {
   SUPER_ADMIN: 15,
   HOSPITAL_OWNER: 45,
   HOSPITAL_ADMIN: 30,
+  HOSPITAL: 30,
 };
 
 const ABSOLUTE_TIMEOUT_MINUTES = {
   SUPER_ADMIN: 8 * 60,
   HOSPITAL_OWNER: 12 * 60,
   HOSPITAL_ADMIN: 8 * 60,
+  HOSPITAL: 8 * 60,
 };
 
 function getRoleFromPath(pathname) {
-  if (pathname.startsWith('/super-admin')) return 'SUPER_ADMIN';
-  if (pathname.startsWith('/hospital-owner')) return 'HOSPITAL_OWNER';
-  if (pathname.startsWith('/hospital-admin') || pathname.startsWith('/hospital')) return 'HOSPITAL_ADMIN';
+  const under = (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+  if (under('/super-admin')) return 'SUPER_ADMIN';
+  if (under('/hospital-owner')) return 'HOSPITAL_OWNER';
+  if (under('/hospital-admin')) return 'HOSPITAL_ADMIN';
+  if (under('/hospital') || under('/login')) return 'HOSPITAL';
   return null;
 }
 
@@ -33,7 +37,7 @@ function SessionWarning() {
 
   useEffect(() => {
     const role = getRoleFromPath(window.location.pathname);
-    if (!role) return;
+    if (!role) return () => {};
 
     const manager = getSessionManager(role);
     const idleTimeout = IDLE_TIMEOUT_MINUTES[role];
@@ -49,7 +53,9 @@ function SessionWarning() {
       const now = Date.now();
       const issuedAt = auth.issuedAt || now;
       const absoluteExpiry = issuedAt + absoluteTimeout * 60 * 1000;
-      const idleExpiry = auth.lastActivityAt || issuedAt + idleTimeout * 60 * 1000;
+      const idleExpiry = auth.lastActivityAt
+        ? auth.lastActivityAt + idleTimeout * 60 * 1000
+        : issuedAt + idleTimeout * 60 * 1000;
 
       if (now >= idleExpiry) {
         setShowWarning(true);
@@ -78,14 +84,14 @@ function SessionWarning() {
     setShowWarning(false);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     const role = getRoleFromPath(window.location.pathname);
     if (!role) return;
     const manager = getSessionManager(role);
-    manager.clearAuth();
-    if (role === 'SUPER_ADMIN') window.location.assign('/super-admin/login');
-    else if (role === 'HOSPITAL_OWNER') window.location.assign('/hospital-owner/login');
-    else window.location.assign('/hospital-admin/login');
+    await manager.logout();
+    const hostType = resolveHostname(window.location.host).type;
+    const loginPath = loginPathForRole(role, hostType);
+    if (loginPath) window.location.assign(loginPath);
   };
 
   if (!showWarning) return null;

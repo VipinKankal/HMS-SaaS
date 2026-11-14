@@ -1,6 +1,6 @@
 import CssBaseline from '@mui/material/CssBaseline';
 import { ThemeProvider as ThemeVarsProvider } from '@mui/material/styles';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState, useEffect, useContext, createContext } from 'react';
 
 import { createTheme } from './create-theme';
 
@@ -22,4 +22,4 @@ function ThemeProvider({ themeOverrides, children, ...other }) {
   );
 }
 function useThemeMode() { return useContext(ThemeModeContext); }
-export { ThemeProvider, useThemeMode };
+export { useThemeMode, ThemeProvider };

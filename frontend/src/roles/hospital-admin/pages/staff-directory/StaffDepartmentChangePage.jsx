@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-
 import { Alert, Button, TextField, Autocomplete } from '@mui/material';
 
+import { directory } from '../../services/adminService';
 import { useAdmin } from '../../components/AdminContext';
 import { useAdminQuery } from '../../hooks/useAdminQuery';
-import { directory } from '../../services/adminService';
 import { AdminPage, QueryState, DetailsSection } from '../../components/AdminPage';
 
 export default function StaffDepartmentChangePage() {

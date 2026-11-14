@@ -47,6 +47,7 @@ public class JwtIdentityService {
             if (!userId.toString().equals(jwt.getSubject())) throw invalid();
             UUID organizationId = optionalUuid(jwt.getClaimAsString("organizationId"));
             UUID branchId = optionalUuid(jwt.getClaimAsString("branchId"));
+            ProductCode productCode = organizationId == null ? null : productClaim(jwt);
             Object rawVersion = jwt.getClaim("tokenVersion");
             if (!(rawVersion instanceof Number version) || version.longValue() < 0
                     || version.doubleValue() != version.longValue()) throw invalid();
@@ -69,7 +70,7 @@ public class JwtIdentityService {
             AccessContextService.UserAccessContext context = contexts.resolve(user, branchId);
             if (!Objects.equals(branchId, context.branchId())) throw invalid();
             return new AuthenticatedUser(userId, organizationId, branchId,
-                    context.roles(), context.permissions(), version.longValue());
+                    context.roles(), context.permissions(), version.longValue(), productCode);
         } catch (IllegalArgumentException | UnauthorizedException exception) {
             throw invalid();
         }
@@ -83,6 +84,13 @@ public class JwtIdentityService {
     }
 
     private static UUID optionalUuid(String value) { return value == null ? null : requiredUuid(value); }
+
+    private static ProductCode productClaim(Jwt jwt) {
+        String raw = jwt.getClaimAsString("productCode");
+        ProductCode product = raw == null || raw.isBlank() ? ProductCode.HMS : ProductCode.valueOf(raw);
+        if (!product.active()) throw invalid();
+        return product;
+    }
     private static InvalidBearerTokenException invalid() {
         return new InvalidBearerTokenException("Access token is invalid or no longer authorized");
     }

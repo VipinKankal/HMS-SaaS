@@ -69,7 +69,7 @@ public class LaboratoryPricingNotifications {
         var users=jdbc.query("""
             select distinct ur.user_id from user_roles ur join roles r on r.id=ur.role_id
             join user_branches ub on ub.user_id=ur.user_id and ub.organization_id=ur.organization_id
-            where ur.organization_id=? and ur.status='ACTIVE' and r.code in ('HOSPITAL_ADMIN','RECEPTIONIST','LAB_STAFF','LAB_TECHNICIAN')
+            where ur.organization_id=? and ur.status='ACTIVE' and r.code in ('HOSPITAL_ADMIN','RECEPTIONIST','LABORATORY_STAFF')
             and ub.branch_id=? and ub.status='ACTIVE' and (ur.branch_id is null or ur.branch_id=?)
             """,(rs,n)->rs.getObject(1,UUID.class),org,branch,branch);
         for(UUID user:users) notifications.enqueue(new NotificationEvent(org,branch,user,null,"LABORATORY_PRICING_CHANGED",

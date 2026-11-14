@@ -1,19 +1,17 @@
-import { useNavigate } from 'react-router-dom';
-
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
+import { useNavigate } from 'react-router-dom';
 
 const tabs = [
   { label: 'Standard Plans', path: '/super-admin/plans/standard' },
   { label: 'Add-on Plans', path: '/super-admin/plans/add-ons' },
-  { label: 'Customer Subscriptions', path: '/super-admin/plans/customer-subscriptions' },
 ];
 
-function SubscriptionTabs({ value = '/super-admin/plans/customer-subscriptions' }) {
+function SubscriptionTabs({ value = '/super-admin/plans/standard' }) {
   const navigate = useNavigate();
   return (
     <Tabs
-      value={value}
+      value={tabs.some((tab) => tab.path === value) ? value : false}
       onChange={(event, path) => navigate(path)}
       variant="scrollable"
       allowScrollButtonsMobile

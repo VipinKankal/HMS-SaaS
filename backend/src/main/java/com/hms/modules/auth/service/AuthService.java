@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.LoginAuditService;
+import com.hms.modules.auth.service.TenantHostResolver;
 import com.hms.modules.auth.dto.request.ChangePasswordRequest;
 import com.hms.modules.auth.dto.request.ForgotPasswordRequest;
 import com.hms.modules.auth.dto.request.LoginRequest;
@@ -66,6 +67,7 @@ public class AuthService {
     private final RateLimitProperties rateLimitProperties;
     private final UserBranchRepository userBranchRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final TenantHostResolver tenantHostResolver;
     private static final int MAX_CONCURRENT_SESSIONS = 5;
 
     public AuthService(UserRepository userRepository,
@@ -81,7 +83,8 @@ public class AuthService {
             UserBranchRepository userBranchRepository,
             RateLimiter rateLimiter,
             RateLimitProperties rateLimitProperties,
-            RefreshTokenRepository refreshTokenRepository) {
+            RefreshTokenRepository refreshTokenRepository,
+            TenantHostResolver tenantHostResolver) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.refreshTokenService = refreshTokenService;
@@ -96,6 +99,7 @@ public class AuthService {
         this.rateLimiter = rateLimiter;
         this.rateLimitProperties = rateLimitProperties;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.tenantHostResolver = tenantHostResolver;
     }
 
     @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
@@ -110,6 +114,21 @@ public class AuthService {
 
     @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
     public AuthResponse login(LoginRequest request, UUID trustedOrganizationId, String ipAddress, String userAgent) {
+        return loginInternal(request, trustedOrganizationId, ipAddress, userAgent, false);
+    }
+
+    /** Authenticates only a platform-scoped Super Admin; never selects a hospital from client input. */
+    @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
+    public AuthResponse loginPlatform(LoginRequest request, String ipAddress, String userAgent) {
+        if (request.organizationId() != null) {
+            throw new UnauthorizedException("AUTH_PLATFORM_LOGIN_SCOPE_INVALID",
+                    "A platform login cannot select a hospital organization");
+        }
+        return loginInternal(request, null, ipAddress, userAgent, true);
+    }
+
+    private AuthResponse loginInternal(LoginRequest request, UUID trustedOrganizationId, String ipAddress,
+            String userAgent, boolean platformOnly) {
         if (trustedOrganizationId != null && request.organizationId() != null
                 && !trustedOrganizationId.equals(request.organizationId())) {
             throw new UnauthorizedException("AUTH_TENANT_MISMATCH", "This login URL belongs to another hospital");
@@ -129,11 +148,12 @@ public class AuthService {
         }
         // Email is organization scoped. Never select an arbitrary account when
         // multiple organizations use the same address.
-        UUID organizationId = trustedOrganizationId == null ? request.organizationId() : trustedOrganizationId;
+        UUID organizationId = platformOnly ? null
+                : trustedOrganizationId == null ? request.organizationId() : trustedOrganizationId;
         List<User> matches = organizationId == null
                 ? userRepository.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull(email)
                 : userRepository.findTop2ByEmailIgnoreCaseAndOrganizationId(email, organizationId);
-        if (matches.isEmpty() && organizationId == null) {
+        if (matches.isEmpty() && organizationId == null && !platformOnly) {
             matches = userRepository.findTop2ByEmailIgnoreCase(email);
         }
         User user = matches.size() == 1 ? matches.get(0) : null;
@@ -144,6 +164,11 @@ public class AuthService {
         AccessContextService.UserAccessContext accessContext = accessContextService.resolve(user);
         Set<String> userRoles = accessContext.roles();
         boolean isSuperAdmin = userRoles.contains("SUPER_ADMIN");
+        if (platformOnly && (!isSuperAdmin || user.getOrganizationId() != null)) {
+            loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false,
+                    "PLATFORM_SCOPE_REQUIRED");
+            throw invalidCredentials();
+        }
         if (!STATUS_ACTIVE.equals(user.getStatus())) {
             loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false,
                     "ACCOUNT_" + user.getStatus());
@@ -224,16 +249,44 @@ public class AuthService {
 
     @Transactional
     public AuthResponse refresh(RefreshRequest request) {
-        RefreshToken current = refreshTokenService.requireActive(request.refreshToken());
+        return refresh(request, null);
+    }
+
+    @Transactional
+    public AuthResponse refresh(RefreshRequest request, String requestHost) {
+        RefreshToken current = refreshTokenService.requireActiveForRefresh(request.refreshToken());
         User user = userRepository.findById(current.getUserId())
                 .orElseThrow(() -> new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token is invalid"));
         if (!STATUS_ACTIVE.equals(user.getStatus())) {
             throw new UnauthorizedException("AUTH_ACCOUNT_LOCKED", "Account is not active");
         }
 
+        requireRefreshHostMatches(user, requestHost);
+
         RefreshTokenService.IssuedRefreshToken rotated = refreshTokenService.rotate(current);
         loginAuditService.record(user.getId(), user.getOrganizationId(), user.getEmail(), "REFRESH", true, null);
         return build(user, rotated.rawToken(), rotated.sessionId());
+    }
+
+    private void requireRefreshHostMatches(User user, String requestHost) {
+        if (tenantHostResolver == null || requestHost == null || requestHost.isBlank()) {
+            throw invalidRefreshHost();
+        }
+        TenantHostResolver.HostResolution host = tenantHostResolver.classify(requestHost);
+        if (host.type() == TenantHostResolver.HostType.TENANT && user.getOrganizationId() != null
+                && user.getOrganizationId().equals(host.organizationId())) {
+            return;
+        }
+        if (host.type() == TenantHostResolver.HostType.PLATFORM && user.getOrganizationId() == null
+                && accessContextService.resolve(user).roles().contains("SUPER_ADMIN")) {
+            return;
+        }
+        throw invalidRefreshHost();
+    }
+
+    private static UnauthorizedException invalidRefreshHost() {
+        return new UnauthorizedException("AUTH_REFRESH_HOST_INVALID",
+                "Refresh token is not valid for this hostname");
     }
 
     @Transactional

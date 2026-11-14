@@ -1,6 +1,5 @@
-import { varAlpha } from 'minimal-shared/utils';
-
 import { styled } from '@mui/material/styles';
+import { varAlpha } from 'minimal-shared/utils';
 
 const LabelRoot = styled('span', {
   shouldForwardProp: (prop) => !['color', 'variant', 'disabled', 'sx'].includes(prop),

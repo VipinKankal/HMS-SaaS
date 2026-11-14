@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createConnectedDemoDataset } from './connectedDemoSeed.js';
-import { endClinicalDemoSession, getClinicalDemoSession, getClinicalDemoCapabilities, startClinicalDemoSession } from './clinicalDemoSession.js';
+import { endClinicalDemoSession, getClinicalDemoSession, startClinicalDemoSession, getClinicalDemoCapabilities } from './clinicalDemoSession.js';
 
 const storage = () => { const data = new Map(); return { getItem: (key) => data.get(key) || null, setItem: (key, value) => data.set(key, value), removeItem: (key) => data.delete(key) }; };
 

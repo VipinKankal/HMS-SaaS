@@ -11,8 +11,15 @@ public record JwtAccessTokenClaims(
         List<String> roles,
         List<String> permissions,
         long tokenVersion,
-        String sessionId
+        String sessionId,
+        ProductCode productCode
 ) {
+    public JwtAccessTokenClaims(String subject, String userId, String organizationId,
+                                String branchId, List<String> roles, List<String> permissions,
+                                long tokenVersion, String sessionId) {
+        this(subject, userId, organizationId, branchId, roles, permissions, tokenVersion, sessionId,
+                organizationId == null ? null : ProductCode.HMS);
+    }
     public JwtAccessTokenClaims {
         if (subject == null || subject.isBlank() || userId == null || userId.isBlank()) {
             throw new IllegalArgumentException("JWT subject and userId are required.");
@@ -26,7 +33,8 @@ public record JwtAccessTokenClaims(
 
     public JwtAccessTokenClaims(String subject, String userId, String organizationId,
                                 String branchId, List<String> roles, List<String> permissions, long tokenVersion) {
-        this(subject, userId, organizationId, branchId, roles, permissions, tokenVersion, null);
+        this(subject, userId, organizationId, branchId, roles, permissions, tokenVersion, null,
+                organizationId == null ? null : ProductCode.HMS);
     }
 
     /** Backward-compatible constructor without permission claims. */

@@ -13,7 +13,7 @@ import {
 
 const _myAccount = {
   displayName: 'Jaydon Frankie',
-  email: 'demo@minimals.cc',
+  email: 'demo@hms-saas.local',
   photoURL: '/assets/images/avatar/avatar-25.webp',
 };
 const _users = [...Array(24)].map((_, index) => ({

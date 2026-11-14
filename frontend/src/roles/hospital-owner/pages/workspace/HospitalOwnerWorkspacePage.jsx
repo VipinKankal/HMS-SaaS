@@ -1,14 +1,12 @@
 import './HospitalOwnerWorkspacePage.css';
 
 import { useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-
 import { DashboardContent } from 'src/layouts/dashboard';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 const pageDetails = {
   organization: ['My Organization', 'Hospital profile, registration and compliance information.'],

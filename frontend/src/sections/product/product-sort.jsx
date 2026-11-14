@@ -1,12 +1,10 @@
-import { useState, useCallback } from 'react';
-
 import Button from '@mui/material/Button';
 import Popover from '@mui/material/Popover';
+import { useState, useCallback } from 'react';
 import MenuList from '@mui/material/MenuList';
+import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
 import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
-
-import { Iconify } from 'src/components/iconify';
 
 function ProductSort({ options, sortBy, onSort, sx, ...other }) {
   const [openPopover, setOpenPopover] = useState(null);

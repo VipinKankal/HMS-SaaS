@@ -57,7 +57,7 @@ public final class PostgresTestDatabase implements AutoCloseable {
                 container = container.withCommand("postgres", "-c",
                         "max_connections=" + TEST_MAX_CONNECTIONS);
                 container.start();
-                Runtime.getRuntime().addShutdownHook(new Thread(PostgresTestDatabase::closeAll));
+                // Ryuk removes the container after JVM exit, after Spring has closed its contexts.
             }
             registry.add("spring.datasource.url", container::getJdbcUrl);
             registry.add("spring.datasource.username", container::getUsername);
@@ -67,11 +67,17 @@ public final class PostgresTestDatabase implements AutoCloseable {
             registry.add("spring.flyway.password", container::getPassword);
         }
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        // Exercise durable notifications without sending real emails or racing background workers.
+        registry.add("hms.mail.enabled", () -> false);
+        registry.add("hms.notification.gateway.enabled", () -> false);
+        registry.add("hms.notification.worker.enabled", () -> false);
+        registry.add("hms.notification.immediate-dispatch.enabled", () -> false);
         // Bound and self-clean each cached context's pool so the suite cannot exhaust connections.
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> TEST_POOL_SIZE);
         registry.add("spring.datasource.hikari.minimum-idle", () -> 1);
         registry.add("spring.datasource.hikari.idle-timeout", () -> 10_000);
         registry.add("spring.datasource.hikari.max-lifetime", () -> 60_000);
+        registry.add("spring.datasource.hikari.keepalive-time", () -> 0);
         registry.add("spring.datasource.hikari.connection-timeout", () -> 30_000);
     }
 

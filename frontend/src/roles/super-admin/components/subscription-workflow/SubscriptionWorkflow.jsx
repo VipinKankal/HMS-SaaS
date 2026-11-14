@@ -1,44 +1,40 @@
 import './SubscriptionWorkflow.css';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
-import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import FormGroup from '@mui/material/FormGroup';
-import FormHelperText from '@mui/material/FormHelperText';
-import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
+import FormGroup from '@mui/material/FormGroup';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
+import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import TableContainer from '@mui/material/TableContainer';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
-import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import DraftsOutlinedIcon from '@mui/icons-material/DraftsOutlined';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import Dialog from '@mui/material/Dialog';
+import CloseIcon from '@mui/icons-material/Close';
+import { apiFetch } from 'src/services/apiClient';
 import DialogTitle from '@mui/material/DialogTitle';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import CloseIcon from '@mui/icons-material/Close';
-
 import { DashboardContent } from 'src/layouts/dashboard';
-import { apiFetch } from 'src/services/apiClient';
-import { SubscriptionTabs } from 'src/roles/super-admin/components/SubscriptionTabs';
-
+import { useParams, useNavigate } from 'react-router-dom';
+import TableContainer from '@mui/material/TableContainer';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import DraftsOutlinedIcon from '@mui/icons-material/DraftsOutlined';
+import { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import { SubscriptionTabs } from 'src/roles/super-admin/components/SubscriptionTabs';
 
 const labelColor = (status) =>
   status === 'ACTIVE'
@@ -63,7 +59,7 @@ const calculatePlanPricing = ({ monthly, setupFee, discountPercent, taxPercent }
 function Shell({ tab, title, children }) {
   return (
     <DashboardContent>
-      <SubscriptionTabs value={tab} />
+      {!tab.includes('/customer-subscriptions') && <SubscriptionTabs value={tab} />}
       <Box className="subscription-workflow-heading">
         <Typography variant="h4">{title}</Typography>
       </Box>
@@ -88,21 +84,21 @@ function Kpis({ values }) {
   );
 }
 
-function PlanActions({ item, onDelete, onStatusChange, onView, onEdit }) {
+function PlanActions({ item, busy = false, onDelete, onStatusChange, onView, onEdit }) {
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
   return (
     <>
-      <IconButton size="small" onClick={(event) => setAnchorEl(event.currentTarget)} aria-label={`Actions for ${item.name}`}>
+      <IconButton size="small" disabled={busy} onClick={(event) => setAnchorEl(event.currentTarget)} aria-label={`Actions for ${item.name}`}>
         <MoreVertIcon fontSize="small" />
       </IconButton>
       <Menu anchorEl={anchorEl} open={open} onClose={() => setAnchorEl(null)}>
-        <MenuItem onClick={() => { setAnchorEl(null); onView(); }}>View Plan</MenuItem>
-        <MenuItem onClick={() => { setAnchorEl(null); onEdit(); }}>Edit Plan</MenuItem>
-        {item.status !== 'ACTIVE' && <MenuItem onClick={() => { setAnchorEl(null); onStatusChange('ACTIVE'); }}>Activate</MenuItem>}
-        {item.status === 'ACTIVE' && <MenuItem onClick={() => { setAnchorEl(null); onStatusChange('INACTIVE'); }}>Deactivate</MenuItem>}
-        {item.status !== 'DRAFT' && <MenuItem onClick={() => { setAnchorEl(null); onStatusChange('DRAFT'); }}>Move to Draft</MenuItem>}
-        <MenuItem onClick={() => { setAnchorEl(null); onDelete(); }} sx={{ color: 'error.main' }}>
+        <MenuItem disabled={busy} onClick={() => { setAnchorEl(null); onView(); }}>View Plan</MenuItem>
+        <MenuItem disabled={busy} onClick={() => { setAnchorEl(null); onEdit(); }}>Edit Plan</MenuItem>
+        {item.status !== 'ACTIVE' && <MenuItem disabled={busy} onClick={() => { setAnchorEl(null); onStatusChange('ACTIVE'); }}>Activate</MenuItem>}
+        {item.status === 'ACTIVE' && <MenuItem disabled={busy} onClick={() => { setAnchorEl(null); onStatusChange('INACTIVE'); }}>Deactivate</MenuItem>}
+        {item.status !== 'DRAFT' && <MenuItem disabled={busy} onClick={() => { setAnchorEl(null); onStatusChange('DRAFT'); }}>Move to Draft</MenuItem>}
+        <MenuItem disabled={busy} onClick={() => { setAnchorEl(null); onDelete(); }} sx={{ color: 'error.main' }}>
           Remove
         </MenuItem>
       </Menu>
@@ -110,17 +106,17 @@ function PlanActions({ item, onDelete, onStatusChange, onView, onEdit }) {
   );
 }
 
-function AddOnActions({ item, onDelete, onStatusChange, onView, onEdit }) {
+function AddOnActions({ item, busy = false, onDelete, onStatusChange, onView, onEdit }) {
   const [anchorEl, setAnchorEl] = useState(null);
   const close = () => setAnchorEl(null);
   return <>
-    <IconButton size="small" onClick={(event) => setAnchorEl(event.currentTarget)} aria-label={`Actions for ${item.name}`}><MoreVertIcon fontSize="small" /></IconButton>
+    <IconButton size="small" disabled={busy} onClick={(event) => setAnchorEl(event.currentTarget)} aria-label={`Actions for ${item.name}`}><MoreVertIcon fontSize="small" /></IconButton>
     <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={close}>
-      <MenuItem onClick={() => { close(); onView(); }}><VisibilityOutlinedIcon fontSize="small" sx={{ mr: 1 }} />View Details</MenuItem>
-      <MenuItem onClick={() => { close(); onEdit(); }}><EditOutlinedIcon fontSize="small" sx={{ mr: 1 }} />Edit Add-on</MenuItem>
-      {item.status === 'ACTIVE' ? <MenuItem onClick={() => { close(); onStatusChange('INACTIVE'); }}><CheckCircleOutlineIcon fontSize="small" sx={{ mr: 1 }} />Deactivate</MenuItem> : <MenuItem onClick={() => { close(); onStatusChange('ACTIVE'); }}><CheckCircleOutlineIcon fontSize="small" sx={{ mr: 1 }} />Activate</MenuItem>}
-      {item.status !== 'DRAFT' && <MenuItem onClick={() => { close(); onStatusChange('DRAFT'); }}><DraftsOutlinedIcon fontSize="small" sx={{ mr: 1 }} />Move to Draft</MenuItem>}
-      <MenuItem sx={{ color: 'error.main' }} onClick={() => { close(); onDelete(); }}><DeleteOutlineIcon fontSize="small" sx={{ mr: 1 }} />Remove Add-on</MenuItem>
+      <MenuItem disabled={busy} onClick={() => { close(); onView(); }}><VisibilityOutlinedIcon fontSize="small" sx={{ mr: 1 }} />View Details</MenuItem>
+      <MenuItem disabled={busy} onClick={() => { close(); onEdit(); }}><EditOutlinedIcon fontSize="small" sx={{ mr: 1 }} />Edit Add-on</MenuItem>
+      {item.status === 'ACTIVE' ? <MenuItem disabled={busy} onClick={() => { close(); onStatusChange('INACTIVE'); }}><CheckCircleOutlineIcon fontSize="small" sx={{ mr: 1 }} />Deactivate</MenuItem> : <MenuItem disabled={busy} onClick={() => { close(); onStatusChange('ACTIVE'); }}><CheckCircleOutlineIcon fontSize="small" sx={{ mr: 1 }} />Activate</MenuItem>}
+      {item.status !== 'DRAFT' && <MenuItem disabled={busy} onClick={() => { close(); onStatusChange('DRAFT'); }}><DraftsOutlinedIcon fontSize="small" sx={{ mr: 1 }} />Move to Draft</MenuItem>}
+      <MenuItem disabled={busy} sx={{ color: 'error.main' }} onClick={() => { close(); onDelete(); }}><DeleteOutlineIcon fontSize="small" sx={{ mr: 1 }} />Remove Add-on</MenuItem>
     </Menu>
   </>;
 }
@@ -164,22 +160,33 @@ function CatalogPage({ addOn = false }) {
   const navigate = useNavigate();
   const [backendPlans, setBackendPlans] = useState(null);
   const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [actionBusyId, setActionBusyId] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [viewPlan, setViewPlan] = useState(null);
   const openDetails = async (item) => {
     setViewPlan({ ...item, loading: true });
-    const response = await apiFetch(`${addOn ? '/api/v1/add-ons' : '/api/v1/plans'}/${item.id}`);
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) { setLoadError(body.message || 'Unable to load details.'); setViewPlan(null); return; }
-    setViewPlan(body.data);
+    try {
+      const response = await apiFetch(`${addOn ? '/api/v1/add-ons' : '/api/v1/plans'}/${item.id}`);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to load details.');
+      setViewPlan(body.data);
+    } catch (error) {
+      setLoadError(error.message);
+      setViewPlan(null);
+    }
   };
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError('');
     apiFetch(`${addOn ? '/api/v1/add-ons' : '/api/v1/plans'}?size=100`).then(async (response) => {
       const body = await response.json();
-      if (!response.ok) throw new Error(body.message || 'Unable to load plans');
-      setBackendPlans(body.data?.content || []);
-    }).catch((error) => setLoadError(error.message));
-    return undefined;
+      if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to load plans');
+      if (active) setBackendPlans(body.data?.content || []);
+    }).catch((error) => { if (active) setLoadError(error.message); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [addOn, refreshKey]);
   const list = backendPlans || [];
   const [query, setQuery] = useState('');
@@ -187,12 +194,25 @@ function CatalogPage({ addOn = false }) {
     `${item.name} ${item.code}`.toLowerCase().includes(query.toLowerCase())
   );
   const path = addOn ? '/super-admin/plans/add-ons/create' : '/super-admin/plans/standard/create';
+  const runMutation = async (id, operation) => {
+    if (actionBusyId) return;
+    setActionBusyId(id);
+    setActionError('');
+    try {
+      await operation();
+      setRefreshKey((value) => value + 1);
+    } catch (error) {
+      setActionError(error.message || 'Unable to update catalog item.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
   return (
     <Shell
       tab={addOn ? '/super-admin/plans/add-ons' : '/super-admin/plans/standard'}
       title={addOn ? 'Add-on Plans' : 'Standard Plans'}
     >
-      {loadError && <Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography>}
+      {actionError && <Typography color="error" sx={{ mb: 2 }}>{actionError}</Typography>}
       <Kpis
         values={
           addOn
@@ -225,7 +245,10 @@ function CatalogPage({ addOn = false }) {
             Create {addOn ? 'Add-on' : 'Plan'}
           </Button>
         </Box>
-        <TableContainer>
+        {loading && <Typography sx={{ p: 3 }}>Loading {addOn ? 'add-ons' : 'plans'}...</Typography>}
+        {!loading && loadError && <Box sx={{ p: 3 }}><Typography color="error">{loadError}</Typography><Button sx={{ mt: 1 }} onClick={() => setRefreshKey((value) => value + 1)}>Retry</Button></Box>}
+        {!loading && !loadError && !rows.length && <Typography sx={{ p: 3 }}>No {addOn ? 'add-ons' : 'plans'} found.</Typography>}
+        {!loading && !loadError && rows.length > 0 && <TableContainer>
           <MinimalsTable showSearch={false} className={addOn ? undefined : 'standard-plans-table'}>
             <TableHead>
               <TableRow>
@@ -288,26 +311,30 @@ function CatalogPage({ addOn = false }) {
                     {addOn ? (
                       <AddOnActions
                         item={item}
+                        busy={actionBusyId === item.id}
                         onView={() => openDetails(item)}
                         onEdit={() => navigate(`/super-admin/plans/add-ons/edit/${item.id}`)}
-                        onStatusChange={async (status) => {
+                        onStatusChange={(status) => runMutation(item.id, async () => {
                           const response = await apiFetch(`/api/v1/add-ons/${item.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...item, status, planCategory: item.planCategory || 'STANDARD', description: item.description || null, pricingType: item.pricingType || 'RECURRING', customDurationMonths: item.customDurationMonths || null, setupFee: item.setupFee ?? null, discountPercent: item.discountPercent ?? null, taxPercent: item.taxPercent ?? null, entitlementQuantity: item.entitlementQuantity ?? null, entitlementUnit: item.entitlementUnit || null }) });
-                          if (!response.ok) { const body = await response.json().catch(() => ({})); setLoadError(body.message || 'Unable to update add-on status.'); return; }
-                          setRefreshKey((value) => value + 1);
-                        }}
+                          const body = await response.json().catch(() => ({}));
+                          if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to update add-on status.');
+                        })}
                         onDelete={async () => {
                           if (!window.confirm(`Remove ${item.name}?`)) return;
-                          const response = await apiFetch(`/api/v1/add-ons/${item.id}`, { method: 'DELETE' });
-                          if (!response.ok) { const body = await response.json().catch(() => ({})); setLoadError(body.message || 'Unable to remove add-on.'); return; }
-                          setRefreshKey((value) => value + 1);
+                          await runMutation(item.id, async () => {
+                            const response = await apiFetch(`/api/v1/add-ons/${item.id}`, { method: 'DELETE' });
+                            const body = await response.json().catch(() => ({}));
+                            if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to remove add-on.');
+                          });
                         }}
                       />
                     ) : (
                       <PlanActions
                         item={item}
+                        busy={actionBusyId === item.id}
                         onView={() => openDetails(item)}
                         onEdit={() => navigate(`/super-admin/plans/standard/edit/${item.id}`)}
-                        onStatusChange={async (status) => {
+                        onStatusChange={(status) => runMutation(item.id, async () => {
                           const response = await apiFetch(`/api/v1/plans/${item.id}`, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json' },
@@ -334,22 +361,16 @@ function CatalogPage({ addOn = false }) {
                               storageLimitGb: item.storageLimitGb || 1,
                             }),
                           });
-                          if (!response.ok) {
-                            const body = await response.json().catch(() => ({}));
-                            setLoadError(body.message || 'Unable to update plan status.');
-                            return;
-                          }
-                          setRefreshKey((value) => value + 1);
-                        }}
+                          const body = await response.json().catch(() => ({}));
+                          if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to update plan status.');
+                        })}
                         onDelete={async () => {
                           if (!window.confirm(`Remove ${item.name}?`)) return;
-                          const response = await apiFetch(`/api/v1/plans/${item.id}`, { method: 'DELETE' });
-                          if (!response.ok) {
+                          await runMutation(item.id, async () => {
+                            const response = await apiFetch(`/api/v1/plans/${item.id}`, { method: 'DELETE' });
                             const body = await response.json().catch(() => ({}));
-                            setLoadError(body.message || 'Unable to remove plan.');
-                            return;
-                          }
-                          setRefreshKey((value) => value + 1);
+                            if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to remove plan.');
+                          });
                         }}
                       />
                     )}
@@ -359,6 +380,7 @@ function CatalogPage({ addOn = false }) {
             </TableBody>
           </MinimalsTable>
         </TableContainer>
+        }
       </Card>
       <Dialog open={Boolean(viewPlan)} onClose={() => setViewPlan(null)} fullWidth maxWidth="md" PaperProps={{ sx: { width: '95vw', maxWidth: 700, m: 1 } }}>
         <DialogTitle sx={{ px: 3, pt: 2.5, pb: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
@@ -447,7 +469,7 @@ function FormPage({ addOn = false }) {
         body: JSON.stringify({ name, description: `${name} module`, category: 'SUBSCRIPTION', status: 'ACTIVE' }),
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.message || 'Unable to create module.');
+      if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to create module.');
       const created = body.data;
       setModuleCatalog((items) => [...items, created]);
       setPlanModules((items) => [...items, created.code]);
@@ -498,29 +520,33 @@ function FormPage({ addOn = false }) {
       }));
     }).catch((loadError) => setError(loadError.message));
     return undefined;
-  }, [editing, planId]);
+  }, [addOn, editing, planId]);
   const change = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
   const save = async (saveAsDraft = false) => {
     const errors = {};
-    const numeric = (key, label, min = 0, max = Number.POSITIVE_INFINITY) => {
+    const numeric = (key, label, min = 0, max = Number.POSITIVE_INFINITY, integer = false) => {
       if (form[key] === '') return;
       const value = Number(form[key]);
-      if (!Number.isFinite(value) || value < min || value > max) errors[key] = `${label} must be between ${min} and ${max === Number.POSITIVE_INFINITY ? 'a valid limit' : max}.`;
+      if (!Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) errors[key] = `${label} must be between ${min} and ${max === Number.POSITIVE_INFINITY ? 'a valid limit' : max}.`;
     };
+    numeric('price', 'Add-on price');
     numeric('monthly', 'Plan price');
     numeric('setupFee', 'Setup fee');
     numeric('discountPercent', 'Discount', 0, 100);
     numeric('taxPercent', 'GST / Tax', 0, 100);
-    numeric('visits', 'Monthly visits');
-    numeric('yearlyVisits', 'Yearly visits');
-    numeric('users', 'Users capacity');
-    numeric('storage', 'Storage limit', 0);
+    numeric('visits', 'Monthly visits', 0, Number.POSITIVE_INFINITY, true);
+    numeric('yearlyVisits', 'Yearly visits', 0, Number.POSITIVE_INFINITY, true);
+    numeric('users', 'Users capacity', 0, Number.POSITIVE_INFINITY, true);
+    numeric('storage', 'Storage limit', 1, Number.POSITIVE_INFINITY, true);
+    numeric('gracePeriodDays', 'Grace period', 0, Number.POSITIVE_INFINITY, true);
+    numeric('entitlementQuantity', 'Entitlement quantity', 0, Number.POSITIVE_INFINITY, true);
+    if ((addOn ? form.billingCycle : form.billing) === 'CUSTOM') numeric('durationMonths', 'Duration', 1, Number.POSITIVE_INFINITY, true);
     setFieldErrors(errors);
     if (Object.keys(errors).length) return;
     const required = addOn
       ? [form.name, form.price, form.entitlement]
       : [form.name, form.description, form.monthly, form.storage];
-    if (required.some((item) => !item) || (!addOn && !form.modules.length)) {
+    if (required.some((item) => item === '' || item === null || item === undefined) || (!addOn && !form.modules.length)) {
       setError('Complete all required fields before saving.');
       return;
     }
@@ -550,7 +576,7 @@ function FormPage({ addOn = false }) {
           }),
         });
         const body = await response.json();
-        if (!response.ok) throw new Error(body.message || 'Unable to create add-on.');
+        if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to create add-on.');
       } catch (saveError) {
         setError(saveError.message);
         setSaving(false);
@@ -587,7 +613,7 @@ function FormPage({ addOn = false }) {
           }),
         });
         const body = await response.json();
-        if (!response.ok) throw new Error(body.message || 'Unable to create plan.');
+        if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to create plan.');
       } catch (saveError) {
         setError(saveError.message);
         setSaving(false);
@@ -607,7 +633,7 @@ function FormPage({ addOn = false }) {
   return (
     <Shell
       tab={addOn ? '/super-admin/plans/add-ons' : '/super-admin/plans/standard'}
-      title={addOn ? 'Create Add-on Plan' : editing ? 'Edit Standard Plan' : 'Create Standard Plan'}
+      title={addOn ? (editing ? 'Edit Add-on Plan' : 'Create Add-on Plan') : editing ? 'Edit Standard Plan' : 'Create Standard Plan'}
       showReset={false}
     >
       <Box className={addOn ? 'plan-builder-layout add-on-plan-builder-layout' : 'plan-builder-layout'}>
@@ -620,7 +646,6 @@ function FormPage({ addOn = false }) {
           value={form.name}
           onChange={change('name')}
         />
-        {false && addOn && <TextField required label="Add-on Code" value={form.code} onChange={change('code')} />}
         {addOn ? (
           <>
             <TextField
@@ -656,6 +681,8 @@ function FormPage({ addOn = false }) {
               label="Price (₹)"
               value={form.price}
               onChange={change('price')}
+              error={Boolean(fieldErrors.price)}
+              helperText={fieldErrors.price}
             />
             <TextField
               required
@@ -676,13 +703,13 @@ function FormPage({ addOn = false }) {
             <TextField select required label="Billing Cycle" value={form.billingCycle} onChange={change('billingCycle')}>
               {['MONTHLY', 'YEARLY', 'CUSTOM'].map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}
             </TextField>
-            {form.billingCycle === 'CUSTOM' && <TextField required type="number" label="Duration (Months)" value={form.durationMonths} onChange={change('durationMonths')} />}
+            {form.billingCycle === 'CUSTOM' && <TextField required type="number" label="Duration (Months)" value={form.durationMonths} onChange={change('durationMonths')} error={Boolean(fieldErrors.durationMonths)} helperText={fieldErrors.durationMonths} />}
             <Typography className="plan-section-title" variant="subtitle1">Pricing &amp; Billing</Typography>
             <TextField type="number" label="Setup Fee (₹)" value={form.setupFee} onChange={change('setupFee')} />
             <TextField type="number" label="Discount (%)" value={form.discountPercent} onChange={change('discountPercent')} />
             <TextField type="number" label="GST / Tax (%)" value={form.taxPercent} onChange={change('taxPercent')} />
             <Typography className="plan-section-title" variant="subtitle1">Add-on Configuration</Typography>
-            <TextField type="number" label="Entitlement Quantity" value={form.entitlementQuantity} onChange={change('entitlementQuantity')} />
+            <TextField type="number" label="Entitlement Quantity" value={form.entitlementQuantity} onChange={change('entitlementQuantity')} error={Boolean(fieldErrors.entitlementQuantity)} helperText={fieldErrors.entitlementQuantity} />
             <TextField label="Entitlement Unit" value={form.entitlementUnit} onChange={change('entitlementUnit')} placeholder="visits, users, GB, modules" />
           </>
         ) : (
@@ -720,11 +747,11 @@ function FormPage({ addOn = false }) {
             <TextField type="number" label="Setup Fee (₹)" value={form.setupFee} onChange={change('setupFee')} error={Boolean(fieldErrors.setupFee)} helperText={fieldErrors.setupFee} />
             <TextField type="number" label="Discount (%)" value={form.discountPercent} onChange={change('discountPercent')} error={Boolean(fieldErrors.discountPercent)} helperText={fieldErrors.discountPercent} />
             <TextField type="number" label="GST / Tax (%)" value={form.taxPercent} onChange={change('taxPercent')} error={Boolean(fieldErrors.taxPercent)} helperText={fieldErrors.taxPercent} />
-            <TextField type="number" label="Grace Period (Days)" value={form.gracePeriodDays} onChange={change('gracePeriodDays')} />
+            <TextField type="number" label="Grace Period (Days)" value={form.gracePeriodDays} onChange={change('gracePeriodDays')} error={Boolean(fieldErrors.gracePeriodDays)} helperText={fieldErrors.gracePeriodDays} />
             <TextField select label="Billing Cycle" value={form.billing} onChange={change('billing')}>
               {['MONTHLY', 'YEARLY', 'CUSTOM'].map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}
             </TextField>
-            {form.billing === 'CUSTOM' && <TextField required type="number" label="Duration (Months)" value={form.durationMonths} onChange={change('durationMonths')} />}
+            {form.billing === 'CUSTOM' && <TextField required type="number" label="Duration (Months)" value={form.durationMonths} onChange={change('durationMonths')} error={Boolean(fieldErrors.durationMonths)} helperText={fieldErrors.durationMonths} />}
             <Typography className="plan-section-title" variant="subtitle1">Module Access</Typography>
             <Box sx={{ gridColumn: '1 / -1' }}>
               <Typography variant="subtitle2">Included Modules ({form.modules.length}/{planModules.length}) *</Typography>
@@ -744,23 +771,6 @@ function FormPage({ addOn = false }) {
                 <FormControlLabel key={item.id} control={<Checkbox checked={form.modules.includes(item.code)} onChange={() => setForm((current) => ({ ...current, modules: current.modules.includes(item.code) ? current.modules.filter((value) => value !== item.code) : [...current.modules, item.code] }))} />} label={item.name} />
               ))}
               </FormGroup>
-              {false && planModules.map((item) => (
-                <Button
-                  key={item}
-                  size="small"
-                  variant={form.modules.includes(item) ? 'contained' : 'outlined'}
-                  onClick={() =>
-                    setForm({
-                      ...form,
-                      modules: form.modules.includes(item)
-                        ? form.modules.filter((value) => value !== item)
-                        : [...form.modules, item],
-                    })
-                  }
-                >
-                  {item}
-                </Button>
-              ))}
             </Box>
           </>
         )}
@@ -826,12 +836,19 @@ function CustomerPage({ expired = false }) {
   const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [actionBusyId, setActionBusyId] = useState(null);
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError('');
     apiFetch(`/api/v1/subscriptions?size=100${expired ? '&status=EXPIRED' : ''}`)
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(body.message || 'Unable to load subscriptions.');
+        if (!active) return;
         setRows((body.data?.content || []).map((item) => ({
           ...item,
           hospital: item.organizationId,
@@ -845,14 +862,21 @@ function CustomerPage({ expired = false }) {
           timeline: [],
         })));
       })
-      .catch((error) => setLoadError(error.message));
+      .catch((error) => {
+        if (active) setLoadError(error.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [expired, refreshKey]);
   return (
     <Shell
       tab={expired ? '/super-admin/plans/expired' : '/super-admin/plans/customer-subscriptions'}
       title={expired ? 'Expired Subscriptions' : 'Customer Subscriptions'}
     >
-      {loadError && <Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography>}
       <Kpis
         values={
           expired
@@ -881,7 +905,11 @@ function CustomerPage({ expired = false }) {
         }
       />
       <Card>
-        <TableContainer>
+        {actionError && <Typography color="error" sx={{ p: 3, pb: 0 }}>{actionError}</Typography>}
+        {loading && <Typography sx={{ p: 3 }}>Loading subscriptions...</Typography>}
+        {!loading && loadError && <Box sx={{ p: 3 }}><Typography color="error">{loadError}</Typography><Button sx={{ mt: 1 }} onClick={() => setRefreshKey((value) => value + 1)}>Retry</Button></Box>}
+        {!loading && !loadError && !rows.length && <Typography sx={{ p: 3 }}>No subscriptions found.</Typography>}
+        {!loading && !loadError && rows.length > 0 && <TableContainer>
           <MinimalsTable sx={{ minWidth: 1000 }}>
             <TableHead>
               <TableRow>
@@ -935,25 +963,35 @@ function CustomerPage({ expired = false }) {
                         {item.status === 'ACTIVE' && <>
                           <Button size="small" onClick={() => navigate(`/super-admin/plans/customers/${item.id}/upgrade`)}>Upgrade</Button>
                           <Button size="small" onClick={() => navigate(`/super-admin/plans/customers/${item.id}/downgrade`)}>Downgrade</Button>
-                          <Button size="small" color="error" onClick={async () => {
+                          <Button size="small" color="error" disabled={actionBusyId === item.id} onClick={async () => {
                             if (!window.confirm('Cancel this subscription?')) return;
-                            const response = await apiFetch(`/api/v1/subscriptions/${item.id}/cancel`, { method: 'POST' });
-                            if (!response.ok) {
+                            setActionBusyId(item.id);
+                            setActionError('');
+                            try {
+                              const response = await apiFetch(`/api/v1/subscriptions/${item.id}/cancel`, { method: 'POST' });
                               const body = await response.json().catch(() => ({}));
-                              setLoadError(body.message || 'Unable to cancel subscription.');
-                              return;
+                              if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to cancel subscription.');
+                              setRefreshKey((value) => value + 1);
+                            } catch (saveError) {
+                              setActionError(saveError.message || 'Unable to cancel subscription.');
+                            } finally {
+                              setActionBusyId(null);
                             }
-                            setRefreshKey((value) => value + 1);
                           }}>Cancel</Button>
                         </>}
-                        {item.status === 'PENDING' && <Button size="small" onClick={async () => {
-                          const response = await apiFetch(`/api/v1/subscriptions/${item.id}/activate`, { method: 'POST' });
-                          if (!response.ok) {
+                        {item.status === 'PENDING' && <Button size="small" disabled={actionBusyId === item.id} onClick={async () => {
+                          setActionBusyId(item.id);
+                          setActionError('');
+                          try {
+                            const response = await apiFetch(`/api/v1/subscriptions/${item.id}/activate`, { method: 'POST' });
                             const body = await response.json().catch(() => ({}));
-                            setLoadError(body.message || 'Unable to activate subscription.');
-                            return;
+                            if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to activate subscription.');
+                            setRefreshKey((value) => value + 1);
+                          } catch (saveError) {
+                            setActionError(saveError.message || 'Unable to activate subscription.');
+                          } finally {
+                            setActionBusyId(null);
                           }
-                          setRefreshKey((value) => value + 1);
                         }}>Activate</Button>}
                       </>
                     )}
@@ -963,6 +1001,7 @@ function CustomerPage({ expired = false }) {
             </TableBody>
           </MinimalsTable>
         </TableContainer>
+        }
       </Card>
     </Shell>
   );

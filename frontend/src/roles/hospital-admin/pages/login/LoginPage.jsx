@@ -1,15 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
-
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-
 import { apiFetch } from 'src/services/apiClient';
+import { getPlatformLoginUrl } from 'src/services/hostnameResolver';
 
 function HospitalAdminLoginPage() {
   const navigate = useNavigate();
@@ -80,7 +79,7 @@ function HospitalAdminLoginPage() {
         <Button type="submit" variant="contained" size="large" disabled={loading}>
           {loading ? 'Signing in…' : 'Sign in'}
         </Button>
-        <Link component={RouterLink} to="/super-admin/login" underline="hover" align="center">
+        <Link component="a" href={getPlatformLoginUrl()} underline="hover" align="center">
           Super Admin login
         </Link>
       </Stack>

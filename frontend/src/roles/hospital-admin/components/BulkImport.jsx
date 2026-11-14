@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-
+import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 import {
   Box,
   Alert,
@@ -15,16 +15,13 @@ import {
   DialogActions,
 } from '@mui/material';
 
-import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
-
 import { useAdmin } from './AdminContext';
-import { write } from '../services/adminService';
 import { useAdminQuery } from '../hooks/useAdminQuery';
 import { parseCsv, downloadCsv } from '../services/csv';
 import { saveCatalog } from '../services/catalogService';
 import { catalogPath } from '../constants/catalogRoutes';
+import { write , directory } from '../services/adminService';
 import { bulkHeaders, validateBulk } from '../services/bulkImport';
-import { directory } from '../services/adminService';
 import { AdminPage, QueryState, DetailsSection } from './AdminPage';
 
 export function BulkImport({ kind = 'staff' }) {

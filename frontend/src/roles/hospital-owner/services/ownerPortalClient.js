@@ -1,4 +1,4 @@
-﻿import axios from 'axios';
+﻿import { apiFetch } from '../../../services/apiClient.js';
 
 export const ownerDemoContext = Object.freeze({
   role: 'HOSPITAL_OWNER',
@@ -21,13 +21,41 @@ export function requireOwned(records, context) {
     throw new Error('Organization access denied.');
   return records;
 }
-export function createOwnerApiClient({ baseURL, accessToken }) {
+export function createOwnerApiClient({ accessToken }) {
   if (!accessToken) throw new Error('An authenticated access token is required for API mode.');
-  return axios.create({
-    baseURL,
-    timeout: 15000,
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const request = async (path, options = {}) => {
+    const response = await apiFetch(path, options);
+    const data = await response.json().catch(() => ({}));
+    const result = { data, status: response.status, ok: response.ok };
+    if (!response.ok) {
+      const failure = new Error(data.message || 'The server rejected this request.');
+      failure.response = result;
+      throw failure;
+    }
+    return result;
+  };
+  const withParams = (path, params) => {
+    if (!params || Object.keys(params).length === 0) return path;
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== null)
+    ).toString();
+    return query ? `${path}${path.includes('?') ? '&' : '?'}${query}` : path;
+  };
+  return {
+    get: (path, config = {}) => request(withParams(path, config.params), { signal: config.signal }),
+    post: (path, body, config = {}) => request(path, {
+      method: 'POST',
+      signal: config.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    put: (path, body, config = {}) => request(path, {
+      method: 'PUT',
+      signal: config.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  };
 }
 export function unwrapOwnerResponse(response) {
   if (response.data?.success !== true)

@@ -15,6 +15,8 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -79,7 +81,7 @@ class OrganizationControllerWebTest {
         UUID id = UUID.randomUUID();
         when(service.create(any(OrganizationRequest.class)))
                 .thenReturn(new OrganizationResponse(id, "Acme Hospital", null, "HOSP", null,
-                        "h@a.test", null, null, null, null, null, null, null, "UTC", "INR", "INACTIVE", null, null, null));
+                        "h@a.test", null, null, null, null, null, null, null, "UTC", "INR", "INACTIVE", null, null));
 
         mockMvc.perform(post("/api/v1/organizations")
                         .contentType("application/json")
@@ -129,7 +131,7 @@ class OrganizationControllerWebTest {
         UUID id = UUID.randomUUID();
         when(service.changeStatus(eq(id), any(OrganizationStatusRequest.class)))
                 .thenReturn(new OrganizationResponse(id, "Acme Hospital", null, "HOSP", null,
-                        "h@a.test", null, null, null, null, null, null, null, "UTC", "INR", "INACTIVE", null, null, null));
+                        "h@a.test", null, null, null, null, null, null, null, "UTC", "INR", "INACTIVE", null, null));
 
         mockMvc.perform(patch("/api/v1/organizations/{id}/status", id)
                         .contentType("application/json")
@@ -148,5 +150,19 @@ class OrganizationControllerWebTest {
                         .content("{\"status\":\"\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    @DisplayName("deleteForwardsTheConfirmedOrganizationName")
+    void deleteForwardsTheConfirmedOrganizationName() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(delete("/api/v1/organizations/{id}", id)
+                        .contentType("application/json")
+                        .content("{\"organizationName\":\"Acme Hospital\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        verify(permanentDeletionService).delete(id, "Acme Hospital");
     }
 }

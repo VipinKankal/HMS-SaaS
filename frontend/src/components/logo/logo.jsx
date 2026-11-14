@@ -1,10 +1,8 @@
 import { useId } from 'react';
-import { mergeClasses } from 'minimal-shared/utils';
-
 import Link from '@mui/material/Link';
-import { styled, useTheme } from '@mui/material/styles';
-
 import { RouterLink } from 'src/routes/components';
+import { mergeClasses } from 'minimal-shared/utils';
+import { styled, useTheme } from '@mui/material/styles';
 
 import { logoClasses } from './classes';
 

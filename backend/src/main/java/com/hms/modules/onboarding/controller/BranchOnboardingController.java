@@ -77,6 +77,12 @@ public class BranchOnboardingController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.getForManagement(id), "Branch management record retrieved", requestId));
     }
+    @GetMapping("/branch/{branchId}")
+    public ResponseEntity<ApiResponse<BranchOnboardingResponse>> ownedBranchOnboarding(
+            @PathVariable UUID branchId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.getOwnedOnboardingByBranch(branchId), "Branch onboarding retrieved", requestId));
+    }
     @GetMapping("/management/{id}/recommended-plans")
     public ResponseEntity<ApiResponse<List<PlanRecommendationOption>>> recommendedPlans(
             @PathVariable UUID id,

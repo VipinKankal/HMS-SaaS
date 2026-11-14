@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-
+import { DashboardContent } from 'src/layouts/dashboard';
+import { usePageSearch } from 'src/components/search/PageSearchContext';
 import {
   Box,
   Card,
@@ -20,25 +21,28 @@ import {
   DialogContent,
 } from '@mui/material';
 
-import { DashboardContent } from 'src/layouts/dashboard';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
-
-import { ownerErrorMessage } from '../../services/ownerPortalClient';
 import { ownerBackendApi } from '../../services/ownerBackendApi';
+import { ownerErrorMessage } from '../../services/ownerPortalClient';
 import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';
 
 export function NotificationsPage() {
   const { api, identity } = useOwnerRuntime();
+  const [selected, setSelected] = useState(null);
   const query = useQuery({
     queryKey: ['owner-notifications', identity?.organizationId],
     queryFn: () => ownerBackendApi.notifications(api, { size: 100 }),
     enabled: Boolean(api && identity?.organizationId),
   });
+  const siteVisitQuery = useQuery({
+    queryKey: ['owner-site-visit-recommendation', selected?.branchId],
+    queryFn: () => ownerBackendApi.onboardingByBranch(api, selected.branchId),
+    enabled: Boolean(selected?.eventType === 'SITE_VISIT_RECOMMENDATION_SUBMITTED' && api && selected?.branchId),
+  });
   const filter = 'All';
   const { query: search } = usePageSearch();
-  const [selected, setSelected] = useState(null);
   const [clearAll, setClearAll] = useState(false);
   const [error, setError] = useState('');
+  const [decisionSaving, setDecisionSaving] = useState(false);
   const navigate = useNavigate();
   const notifications = (query.data?.content || []).filter((row) => row.status !== 'CLEARED').map((row) => ({ ...row, read: Boolean(row.readAt) }));
   const filtered = notifications.filter(
@@ -59,6 +63,17 @@ export function NotificationsPage() {
   const openRelated = (row) => {
     act('read', row.id);
     navigate('/hospital-owner');
+  };
+  const decideRecommendation = async (decision) => {
+    if (decisionSaving) return;
+    setDecisionSaving(true);
+    try {
+      const onboarding = siteVisitQuery.data;
+      await ownerBackendApi.decideSiteVisitRecommendation(api, onboarding.id, decision);
+      await Promise.all([siteVisitQuery.refetch(), query.refetch()]);
+      setError('');
+    } catch (failure) { setError(ownerErrorMessage(failure)); }
+    finally { setDecisionSaving(false); }
   };
   return (
     <DashboardContent>
@@ -97,8 +112,7 @@ export function NotificationsPage() {
           </Card>
           {error && <Alert severity="error">{error}</Alert>}
           <Box className="owner-notification-list">
-            {filtered.map((row) => {
-              return (
+            {filtered.map((row) => (
               <Card className="owner-notification-record" key={row.id}>
                 <Stack direction="row" gap={2} justifyContent="space-between">
                   <Typography variant="subtitle1">{row.title}</Typography>
@@ -130,8 +144,7 @@ export function NotificationsPage() {
                   <Button onClick={() => openRelated(row)}>Open Related Record</Button>
                 </Stack>
               </Card>
-              );
-            })}
+              ))}
           </Box>
           {!filtered.length && (
             <Card sx={{ p: 4, textAlign: 'center' }}>
@@ -150,6 +163,30 @@ export function NotificationsPage() {
             <Stack spacing={2}>
               <Typography variant="subtitle1">{selected.title}</Typography>
               <Typography>{selected.body}</Typography>
+              {selected.eventType === 'SITE_VISIT_RECOMMENDATION_SUBMITTED' && (
+                <>
+                  {siteVisitQuery.isPending && <Skeleton height={120} />}
+                  {siteVisitQuery.isError && <Alert severity="error">{ownerErrorMessage(siteVisitQuery.error)}</Alert>}
+                  {siteVisitQuery.data && <>
+                    <Typography variant="h6">Hospital and Branch</Typography>
+                    <Typography>Hospital: {siteVisitQuery.data.hospitalName || '—'}</Typography>
+                    <Typography>Hospital Code: {siteVisitQuery.data.hospitalCode || '—'}</Typography>
+                    <Typography>Branch: {siteVisitQuery.data.branchName || '—'}</Typography>
+                    <Typography>Branch Address: {[siteVisitQuery.data.addressLine1, siteVisitQuery.data.city, siteVisitQuery.data.state, siteVisitQuery.data.postalCode].filter(Boolean).join(', ') || '—'}</Typography>
+                    <Typography variant="h6">Site Visit Report</Typography>
+                    <Typography sx={{ whiteSpace: 'pre-wrap' }}>{siteVisitQuery.data.verificationReport}</Typography>
+                    <Typography variant="h6">Subscription Recommendation</Typography>
+                    {Object.entries(siteVisitQuery.data.recommendedPlanSnapshot || {}).filter(([key]) => key !== 'createdBy' && key !== 'id').map(([key, value]) => (
+                      <Typography key={key} variant="body2"><strong>{key}:</strong> {typeof value === 'object' ? JSON.stringify(value) : String(value ?? '—')}</Typography>
+                    ))}
+                    {siteVisitQuery.data.planRecommendationStatus === 'PENDING_OWNER_CONFIRMATION' && <Stack direction="row" spacing={1}>
+                      <Button variant="contained" disabled={decisionSaving} onClick={() => decideRecommendation('ACCEPT')}>ACCEPT</Button>
+                      <Button color="error" variant="outlined" disabled={decisionSaving} onClick={() => decideRecommendation('REJECT')}>REJECT</Button>
+                    </Stack>}
+                    {siteVisitQuery.data.ownerPlanDecision && <Typography color="text.secondary">Decision: {siteVisitQuery.data.ownerPlanDecision}</Typography>}
+                  </>}
+                </>
+              )}
               {[
                 ['Type / severity', selected.eventType || 'INFORMATION'],
                 ['Delivery channel', selected.channel || 'IN-APP'],

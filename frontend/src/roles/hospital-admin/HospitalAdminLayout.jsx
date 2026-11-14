@@ -1,26 +1,18 @@
 import './styles/portal.css';
 
-import { useState, useEffect } from 'react';
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import {
+  Box,
+} from '@mui/material';
+import { Outlet, useNavigate } from 'react-router-dom';
+import { DashboardLayout } from 'src/layouts/dashboard';
 import {
   Mail, Bell, Users, History, UserPlus, FolderOpen, ListChecks,
   LayoutGrid, CircleUser, ShieldCheck, CalendarDays, LayoutDashboard,
 } from 'lucide-react';
 
-import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
-import {
-  Box, Card, Alert, Badge, Stack, Button, Dialog, Typography,
-  DialogTitle, DialogContent,
-} from '@mui/material';
-
-import { DashboardLayout, DashboardContent } from 'src/layouts/dashboard';
-import { apiFetch } from 'src/services/apiClient';
-
 import { hospitalAdminNavigation } from './constants/modules';
-import BranchAuditPage from './pages/activity-audit/BranchAuditPage';
-import BranchOperationsPage from './pages/pending-tasks/BranchOperationsPage';
-import { can, useAdmin } from './components/AdminContext';
-import RegisteredBranchStaffPage from './pages/staff-directory/RegisteredBranchStaffPage';
+import { can, useAdmin, AdminSessionProvider } from './components/AdminContext';
 
 const iconMap = {
   dashboard: LayoutDashboard,
@@ -58,11 +50,7 @@ function Layout() {
     <DashboardLayout
       navData={navData}
       hideWorkspaces
-      searchControl={<HeaderControls />}
-      notificationControl={<NotificationControl />}
-      accountControl={<ProfileControl />}
     >
-      <Toaster position="top-right" />
       <Outlet />
     </DashboardLayout>
   );
@@ -80,10 +68,8 @@ function LayoutWithAuth() {
 
 export function HospitalAdminLayout() {
   return (
-    <OwnerModuleQueryProvider>
-      <AdminSessionProvider>
-        <LayoutWithAuth />
-      </AdminSessionProvider>
-    </OwnerModuleQueryProvider>
+    <AdminSessionProvider>
+      <LayoutWithAuth />
+    </AdminSessionProvider>
   );
 }

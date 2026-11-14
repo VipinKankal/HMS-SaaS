@@ -1,18 +1,15 @@
-import { useState, useEffect } from 'react';
-import { varAlpha } from 'minimal-shared/utils';
-
 import Box from '@mui/material/Box';
+import { Logo } from 'src/components/logo';
 import ListItem from '@mui/material/ListItem';
 import Collapse from '@mui/material/Collapse';
+import { usePathname } from 'src/routes/hooks';
+import { varAlpha } from 'minimal-shared/utils';
 import { useTheme } from '@mui/material/styles';
+import { RouterLink } from 'src/routes/components';
+import { useRef, useState, useEffect } from 'react';
+import { Scrollbar } from 'src/components/scrollbar';
 import ListItemButton from '@mui/material/ListItemButton';
 import Drawer, { drawerClasses } from '@mui/material/Drawer';
-
-import { usePathname } from 'src/routes/hooks';
-import { RouterLink } from 'src/routes/components';
-
-import { Logo } from 'src/components/logo';
-import { Scrollbar } from 'src/components/scrollbar';
 
 import { NavUpgrade } from '../components/nav-upgrade';
 import { WorkspacesPopover } from '../components/workspaces-popover';
@@ -45,11 +42,13 @@ function NavDesktop({ sx, data, slots, workspaces, layoutQuery }) {
 }
 function NavMobile({ sx, data, open, slots, onClose, workspaces }) {
   const pathname = usePathname();
+  const previousPathname = useRef(pathname);
   useEffect(() => {
-    if (open) {
+    if (pathname !== previousPathname.current) {
       onClose();
+      previousPathname.current = pathname;
     }
-  }, [pathname]);
+  }, [onClose, pathname]);
   return (
     <Drawer
       open={open}

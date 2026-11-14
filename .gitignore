@@ -3,6 +3,7 @@
 /.m2-codex-verify/
 /.m2-codex/
 /.m2-isolated/
+/.m2-role-contract/
 /backend/.m2-codex/
 /backend/.m2-isolated/
 

@@ -18,15 +18,21 @@ function BranchSetupPage() {
   const [search, setSearch] = useState('');
   const [branchList, setBranchList] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   const loadBranchList = async () => {
+    setLoading(true);
+    setLoadError('');
     try {
       const orgResponse = await apiFetch('/api/v1/organizations?size=100');
       const orgBody = await orgResponse.json().catch(() => ({}));
+      if (!orgResponse.ok || orgBody.success === false) throw new Error('Unable to load hospitals.');
       const organizations = orgBody.data?.content || [];
 
       const branchResponse = await apiFetch('/api/v1/branches?size=100');
       const branchBody = await branchResponse.json().catch(() => ({}));
+      if (!branchResponse.ok || branchBody.success === false) throw new Error('Unable to load branches.');
       const serverBranches = branchBody.data?.content || [];
 
       const list = [];
@@ -43,13 +49,16 @@ function BranchSetupPage() {
             hospital: hospital.name,
             city: hospital.city || '-',
             hospitalType: '-',
-            setupStatus: 'PENDING_SETUP',
+            setupStatus: 'SETUP_PENDING',
           });
         }
       });
 
       serverBranches.forEach((branch) => {
         const hospital = organizations.find((h) => h.id === branch.organizationId);
+        if (!['SETUP_PENDING', 'SETUP_COMPLETED'].includes(branch.setupStatus)) {
+          throw new Error(`Branch setup status data error for ${branch.name || branch.id}: missing or invalid setup status.`);
+        }
         list.push({
           id: branch.id,
           branchId: branch.id,
@@ -60,15 +69,17 @@ function BranchSetupPage() {
           hospital: hospital?.name || '-',
           city: branch.city || '-',
           hospitalType: '-',
-          setupStatus: branch.status === 'ACTIVE' ? 'SUBSCRIPTION_ACTIVE' : 'PENDING_SETUP',
+          setupStatus: branch.setupStatus,
+          mainBranch: Boolean(branch.mainBranch),
         });
       });
 
       branches = list;
       setBranchList(list);
-    } catch {
+    } catch (error) {
       setBranchList([]);
       branches = [];
+      setLoadError(error.message || 'Unable to load hospital branches.');
     } finally {
       setLoading(false);
     }
@@ -76,7 +87,7 @@ function BranchSetupPage() {
 
   useEffect(() => {
     loadBranchList();
-  }, []);
+  }, [reloadKey]);
 
   const headLabel = [
     { id: 'name', label: 'Hospital Name' },
@@ -107,9 +118,9 @@ function BranchSetupPage() {
         </TableCell>
         <TableCell>{row.city || '-'}</TableCell>
         <TableCell>{row.hospitalType || '-'}</TableCell>
-        <TableCell>{row.setupStatus === 'SUBSCRIPTION_ACTIVE' ? 'Setup Complete' : 'Pending Setup'}</TableCell>
+        <TableCell>{row.setupStatus === 'SETUP_COMPLETED' ? 'Setup Complete' : 'Pending Setup'}</TableCell>
         <TableCell align="right">
-          <Button size="small" onClick={handleEdit}>Continue Setup</Button>
+          {row.setupStatus === 'SETUP_PENDING' && <Button size="small" onClick={handleEdit}>Continue Setup</Button>}
         </TableCell>
       </TableRow>
     );
@@ -122,7 +133,13 @@ function BranchSetupPage() {
         <TextField fullWidth size="small" sx={{ mt: 2, maxWidth: 520 }} placeholder="Search hospital name, code or city..." value={search} onChange={(event) => setSearch(event.target.value)} />
       </Box>
       {loading && <Typography color="text.secondary">Loading branches...</Typography>}
-      {!loading && (
+      {!loading && loadError && (
+        <Box>
+          <Typography color="error">{loadError}</Typography>
+          <Button sx={{ mt: 1 }} onClick={() => setReloadKey((value) => value + 1)}>Retry</Button>
+        </Box>
+      )}
+      {!loading && !loadError && (
         <HmsDataTable title="" data={branchList} filterQuery={search.trim()} headLabel={headLabel} showSelection rowRenderer={renderRow} rowsPerPageOptions={[5, 10, 25]} defaultRowsPerPage={5} notFoundMessage="No matching hospitals found" />
       )}
     </DashboardContent>

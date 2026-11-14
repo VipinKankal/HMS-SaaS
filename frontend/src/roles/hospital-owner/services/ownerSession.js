@@ -17,4 +17,4 @@ function ownerIdentity(auth = readOwnerAuth()) {
   return { role: 'HOSPITAL_OWNER', organizationId: auth.organization.id };
 }
 
-export { OWNER_AUTH_STORAGE_KEY, readOwnerAuth, clearOwnerAuth, ownerIdentity };
+export { readOwnerAuth, ownerIdentity, clearOwnerAuth, OWNER_AUTH_STORAGE_KEY };

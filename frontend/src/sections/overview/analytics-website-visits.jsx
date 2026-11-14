@@ -1,8 +1,7 @@
 import Card from '@mui/material/Card';
 import CardHeader from '@mui/material/CardHeader';
-import { useTheme, alpha as hexAlpha } from '@mui/material/styles';
-
 import { Chart, useChart } from 'src/components/chart';
+import { useTheme, alpha as hexAlpha } from '@mui/material/styles';
 
 function AnalyticsWebsiteVisits({ title, subheader, chart, sx, ...other }) {
   const theme = useTheme();

@@ -1,11 +1,8 @@
-import { lazy, Suspense } from 'react';
-import { Outlet } from 'react-router-dom';
-import { varAlpha } from 'minimal-shared/utils';
-
 import Box from '@mui/material/Box';
-import LinearProgress, { linearProgressClasses } from '@mui/material/LinearProgress';
-
+import { lazy, Suspense } from 'react';
 import { AuthLayout } from 'src/layouts/auth';
+import { varAlpha } from 'minimal-shared/utils';
+import { Iconify } from 'src/components/iconify';
 import { DashboardLayout } from 'src/layouts/dashboard';
 import { SuperAdminLayout } from 'src/roles/super-admin';
 import { HospitalOwnerLayout } from 'src/roles/hospital-owner';
@@ -15,8 +12,11 @@ import LaboratorySamples from 'src/roles/laboratory/pages/Samples';
 import RadiologyRequests from 'src/roles/radiology/pages/Requests';
 import LaboratoryWorklist from 'src/roles/laboratory/pages/Worklist';
 import RadiologyDashboard from 'src/roles/radiology/pages/Dashboard';
+import { Outlet, useParams, useSearchParams } from 'react-router-dom';
 import { hospitalAdminRoutes } from 'src/roles/hospital-admin/routes';
 import { RadiologyLayout } from 'src/roles/radiology/RadiologyLayout';
+import { OwnerSetupPasswordPage } from 'src/pages/owner-setup-password';
+import { AdminSetupPasswordPage } from 'src/pages/admin-setup-password';
 import DoctorDashboard from 'src/roles/doctor/pages/dashboard/Dashboard';
 import { LaboratoryLayout } from 'src/roles/laboratory/LaboratoryLayout';
 import RadiologyImageUpload from 'src/roles/radiology/pages/ImageUpload';
@@ -37,16 +37,19 @@ import RadiologyCompletedStudies from 'src/roles/radiology/pages/CompletedStudie
 import { AddOnPlansPage } from 'src/roles/super-admin/pages/addons/AddOnPlansPage';
 import { DoctorPortalProvider } from 'src/roles/doctor/context/DoctorPortalContext';
 import { HospitalsPage } from 'src/roles/super-admin/pages/hospitals/HospitalsPage';
+import { EmailOutboxPage } from 'src/roles/super-admin/pages/emails/EmailOutboxPage';
+import LinearProgress, { linearProgressClasses } from '@mui/material/LinearProgress';
 import DoctorConsultations from 'src/roles/doctor/pages/consultations/Consultations';
 import { SuperAdminLoginPage } from 'src/roles/super-admin/pages/SuperAdminLoginPage';
-import { HospitalOwnerLoginPage } from 'src/roles/hospital-owner/pages/HospitalOwnerLoginPage';
+import { BranchSetupPage } from 'src/roles/super-admin/pages/branches/BranchSetupPage';
 import { HospitalAdminLoginPage } from 'src/roles/hospital-admin/pages/login/LoginPage';
 import { HospitalLoginPage } from 'src/roles/hospital-admin/pages/login/HospitalLoginPage';
-import { BranchSetupPage } from 'src/roles/super-admin/pages/branches/BranchSetupPage';
 import { CreateAddOnPlanPage } from 'src/roles/super-admin/pages/addons/CreateAddOnPlanPage';
 import { CreateHospitalPage } from 'src/roles/super-admin/pages/hospitals/CreateHospitalPage';
 import { SystemHealthPage } from 'src/roles/super-admin/pages/system-health/SystemHealthPage';
+import { HospitalOwnerLoginPage } from 'src/roles/hospital-owner/pages/HospitalOwnerLoginPage';
 import { BranchOnboardingPage } from 'src/roles/super-admin/pages/branches/BranchOnboardingPage';
+import { HospitalUrlPage } from 'src/roles/super-admin/pages/hospitals/hospital-url/HospitalUrlPage';
 import { PlanFormPage } from 'src/roles/super-admin/pages/subscription-plans/plan-form/PlanFormPage';
 import { MyOrganizationPage } from 'src/roles/hospital-owner/pages/my-organization/MyOrganizationPage';
 import { SiteVisitsPage } from 'src/roles/super-admin/pages/branch-requests/site-visits/SiteVisitsPage';
@@ -58,21 +61,25 @@ import { CreateNewBranchPage } from 'src/roles/hospital-owner/pages/create-new-b
 import { MyProfileSecurityPage } from 'src/roles/super-admin/pages/profile-security/MyProfileSecurityPage';
 import { BranchDetailsPage } from 'src/roles/super-admin/pages/hospitals/branch-details/BranchDetailsPage';
 import { NotificationsCenterPage } from 'src/roles/super-admin/pages/notifications/NotificationsCenterPage';
+import { BranchTimelinePage } from 'src/roles/super-admin/pages/branches/branch-timeline/BranchTimelinePage';
+import { HospitalTimelinesPage } from 'src/roles/super-admin/pages/hospitals/timelines/HospitalTimelinesPage';
 import { OwnerBranchDetailsPage } from 'src/roles/hospital-owner/pages/branch-details/OwnerBranchDetailsPage';
-import { HospitalDetailsPage } from 'src/roles/super-admin/pages/hospitals/hospital-record/HospitalDetailsPage';
 import { UpgradePlanPage } from 'src/roles/super-admin/pages/subscription-plans/upgrade-plan/UpgradePlanPage';
+import { HospitalRecordPage } from 'src/roles/super-admin/pages/hospitals/hospital-record/HospitalRecordPage';
 import { HospitalOwnerDashboardPage } from 'src/roles/hospital-owner/pages/dashboard/HospitalOwnerDashboardPage';
 import { HospitalOwnerWorkspacePage } from 'src/roles/hospital-owner/pages/workspace/HospitalOwnerWorkspacePage';
 import { ManageAddOnsPage } from 'src/roles/super-admin/pages/subscription-plans/manage-addons/ManageAddOnsPage';
 import { ActivatePlanPage } from 'src/roles/super-admin/pages/subscription-plans/activate-plan/ActivatePlanPage';
-import { BranchRegistrationSuccessPage } from 'src/roles/super-admin/pages/branches/BranchRegistrationSuccessPage';
 import { BranchRequestsPage } from 'src/roles/super-admin/pages/branch-requests/branch-requests/BranchRequestsPage';
 import { SiteInspectionPage } from 'src/roles/super-admin/pages/branch-requests/site-inspection/SiteInspectionPage';
 import { StandardPlansPage } from 'src/roles/super-admin/pages/subscription-plans/standard-plans/StandardPlansPage';
 import { DowngradePlanPage } from 'src/roles/super-admin/pages/subscription-plans/downgrade-plan/DowngradePlanPage';
+import { OwnerInvitationEmailPreviewPage } from 'src/roles/super-admin/pages/branches/OwnerInvitationEmailPreviewPage';
 import { PlanComparisonPage } from 'src/roles/super-admin/pages/subscription-plans/plan-comparison/PlanComparisonPage';
+import { HospitalRegistrationSuccessPage } from 'src/roles/super-admin/pages/hospitals/HospitalRegistrationSuccessPage';
 import { OwnerInvitationAcceptancePage } from 'src/roles/hospital-owner/pages/invitation/OwnerInvitationAcceptancePage';
 import { ApprovedBranchesPage } from 'src/roles/super-admin/pages/branch-requests/approved-branches/ApprovedBranchesPage';
+import { HospitalRegistrationEmailPreviewPage } from 'src/roles/super-admin/pages/hospitals/HospitalRegistrationEmailPreviewPage';
 import { PlanRecommendationsPage } from 'src/roles/super-admin/pages/branch-requests/plan-recommendations/PlanRecommendationsPage';
 import { SubscriptionDetailsPage } from 'src/roles/super-admin/pages/subscription-plans/subscription-details/SubscriptionDetailsPage';
 import { BranchRequestDetailsPage } from 'src/roles/super-admin/pages/branch-requests/branch-request-details/BranchRequestDetailsPage';
@@ -80,7 +87,12 @@ import { AddOnPlansPage as SubscriptionAddOnPlansPage } from 'src/roles/super-ad
 import { ExpiredSubscriptionsPage } from 'src/roles/super-admin/pages/subscription-plans/expired-subscriptions/ExpiredSubscriptionsPage';
 import { CustomerSubscriptionsPage } from 'src/roles/super-admin/pages/subscription-plans/customer-subscriptions/CustomerSubscriptionsPage';
 
-import { Iconify } from 'src/components/iconify';
+function HospitalRecordRoute() {
+  const { hospitalId } = useParams();
+  const [searchParams] = useSearchParams();
+
+  return <HospitalRecordPage hospitalId={hospitalId} branchSetupId={searchParams.get('branchSetup')} />;
+}
 
 const DashboardPage = lazy(() => import('src/pages/dashboard'));
 const BlogPage = lazy(() => import('src/pages/blog'));
@@ -271,6 +283,14 @@ const routesSection = [
     ),
   },
   {
+    path: 'login',
+    element: (
+      <AuthLayout>
+        <HospitalLoginPage />
+      </AuthLayout>
+    ),
+  },
+  {
     path: 'hospital-owner/subscriptions',
     element: (
       <HospitalOwnerLayout>
@@ -335,8 +355,28 @@ const routesSection = [
     element: <OwnerInvitationAcceptancePage />,
   },
   {
+    path: 'accept-invitation',
+    element: <OwnerInvitationAcceptancePage />,
+  },
+  {
     path: 'demo-admin-setup',
     element: <OnboardingAdminInvitationPage />,
+  },
+  {
+    path: 'owner/setup-password',
+    element: (
+      <AuthLayout>
+        <OwnerSetupPasswordPage />
+      </AuthLayout>
+    ),
+  },
+  {
+    path: 'admin/setup-password',
+    element: (
+      <AuthLayout>
+        <AdminSetupPasswordPage />
+      </AuthLayout>
+    ),
   },
   {
     path: 'super-admin/login',
@@ -379,10 +419,54 @@ const routesSection = [
     ),
   },
   {
+    path: 'super-admin/hospitals/:hospitalId/registration-success',
+    element: <HospitalRegistrationSuccessPage />,
+  },
+  {
+    path: 'super-admin/hospitals/:hospitalId/registration-email',
+    element: <HospitalRegistrationEmailPreviewPage />,
+  },
+  {
+    path: 'super-admin/hospitals/:hospitalId/owner-invitation-email',
+    element: <OwnerInvitationEmailPreviewPage />,
+  },
+  {
     path: 'super-admin/hospitals/:hospitalId/edit',
     element: (
       <SuperAdminLayout>
         <CreateHospitalPage />
+      </SuperAdminLayout>
+    ),
+  },
+  {
+    path: 'super-admin/hospitals/:hospitalId/url',
+    element: (
+      <SuperAdminLayout>
+        <HospitalUrlPage />
+      </SuperAdminLayout>
+    ),
+  },
+  {
+    path: 'super-admin/hospitals/:hospitalId/timelines',
+    element: (
+      <SuperAdminLayout>
+        <HospitalTimelinesPage />
+      </SuperAdminLayout>
+    ),
+  },
+  {
+    path: 'super-admin/branches/:branchId/timeline',
+    element: (
+      <SuperAdminLayout>
+        <BranchTimelinePage />
+      </SuperAdminLayout>
+    ),
+  },
+  {
+    path: 'super-admin/emails',
+    element: (
+      <SuperAdminLayout>
+        <EmailOutboxPage />
       </SuperAdminLayout>
     ),
   },
@@ -398,7 +482,7 @@ const routesSection = [
     path: 'super-admin/hospitals/:hospitalId',
     element: (
       <SuperAdminLayout>
-        <HospitalDetailsPage />
+        <HospitalRecordRoute />
       </SuperAdminLayout>
     ),
   },
@@ -425,10 +509,6 @@ const routesSection = [
         <BranchOnboardingPage />
       </SuperAdminLayout>
     ),
-  },
-  {
-    path: 'super-admin/branch-registration-success/:branchId',
-    element: <BranchRegistrationSuccessPage />,
   },
   {
     path: 'super-admin/plans',

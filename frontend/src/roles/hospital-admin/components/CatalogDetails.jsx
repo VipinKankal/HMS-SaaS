@@ -1,15 +1,13 @@
-import { Link, useParams } from 'react-router-dom';
-
 import { Box, Button } from '@mui/material';
+import { Link, useParams } from 'react-router-dom';
 
 import { read } from '../services/adminService';
 import { catalogs } from '../schemas/catalogSchema';
 import { useAdminQuery } from '../hooks/useAdminQuery';
 import { catalogReadiness } from '../services/readiness';
 import { catalogPath } from '../constants/catalogRoutes';
-import { catalogList } from '../services/catalogService';
 import { AdminPage, QueryState, DetailsSection } from './AdminPage';
-import { catalogRecord } from '../services/catalogService';
+import { catalogList , catalogRecord } from '../services/catalogService';
 
 export function CatalogDetails({ kind }) {
   const { id } = useParams();

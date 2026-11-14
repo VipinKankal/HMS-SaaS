@@ -338,7 +338,10 @@ class DatabaseFoundationIntegrationTests {
                 "laboratory_package_price_operations", "laboratory_price_operation_rows",
                 "laboratory_price_operations", "laboratory_pricing_events", "notification_inbox_state",
                 "notification_user_clear_state", "notification_user_read_state",
-                "subscription_add_on_assignments", "user_mfa", "user_mfa_recovery_codes");
+                "subscription_add_on_assignments", "user_mfa", "user_mfa_recovery_codes",
+                "branch_setup_steps", "email_delivery_attempts", "email_outbox",
+                "hospital_registration_steps", "hospital_url_history", "hospital_urls",
+                "notification_events", "subscription_activations", "unified_audit_events");
         Set<String> allApplicationTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
@@ -574,6 +577,12 @@ class DatabaseFoundationIntegrationTests {
                       AND table_name = ?
                       AND column_default IS NOT NULL
                       AND NOT ((table_name = 'branches' AND column_name = 'is_main_branch')
+                           OR (table_name = 'branches' AND column_name = 'setup_status'
+                               AND column_default = '''SETUP_COMPLETED''::character varying')
+                           OR (table_name = 'organizations' AND column_name = 'registration_status'
+                               AND column_default = '''COMPLETED''::character varying')
+                           OR (table_name = 'organizations' AND column_name = 'hospital_setup_status'
+                               AND column_default = '''PENDING_SETUP''::character varying')
                            OR (table_name = 'plans' AND column_name IN (
                                'modules', 'row_version', 'category', 'grace_period_days', 'storage_limit_gb')))
                     """, String.class, tableName);
@@ -628,6 +637,7 @@ class DatabaseFoundationIntegrationTests {
                        'ix_users_account_status',
                        'ix_users_organization_account_status',
                        'ix_plans_status', 'uq_branches_organization_main_branch', 'uq_subscriptions_code',
+                       'ix_branches_setup_status', 'ix_organizations_hospital_setup_status',
                        'uq_roles_platform_code', 'ix_refresh_tokens_active_absolute_expiry',
                        'ix_refresh_tokens_active_idle_expiry',
                        'uq_roles_company_global_code',
@@ -737,6 +747,14 @@ class DatabaseFoundationIntegrationTests {
                 ORDER BY 1
                 """, String.class);
         assertThat(targets).containsExactlyInAnyOrder(
+                "branch_setup_steps.branch_id->branches.id",
+                "email_delivery_attempts.email_outbox_id->email_outbox.id",
+                "hospital_registration_steps.organization_id->organizations.id",
+                "hospital_url_history.hospital_url_id->hospital_urls.id",
+                "hospital_urls.organization_id->organizations.id",
+                "notification_events.branch_id->branches.id",
+                "notification_events.organization_id->organizations.id",
+                "subscription_activations.subscription_id->subscriptions.id",
                 "branches.organization_id->organizations.id",
                 "plan_features.plan_id->plans.id",
                 "plan_features.feature_id->features.id",

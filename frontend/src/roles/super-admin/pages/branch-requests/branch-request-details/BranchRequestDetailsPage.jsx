@@ -4,12 +4,10 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
 import { FileText } from 'lucide-react';
-import Radio from '@mui/material/Radio';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
-import RadioGroup from '@mui/material/RadioGroup';
 import Typography from '@mui/material/Typography';
 import { apiFetch } from 'src/services/apiClient';
 import DialogTitle from '@mui/material/DialogTitle';
@@ -18,8 +16,8 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import { DashboardContent } from 'src/layouts/dashboard';
 import { useParams, useNavigate } from 'react-router-dom';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import { Status } from 'src/roles/super-admin/components/branch-workflow/BranchWorkflowShell';
+import { SiteVisitReportDialog } from 'src/roles/super-admin/components/branch-workflow/SiteVisitReportDialog';
 
 function BranchRequestDetailsPage() {
   const { requestId } = useParams();
@@ -36,6 +34,9 @@ function BranchRequestDetailsPage() {
         setPersistedRequest(item ? {
           ...item,
           hospital: item.hospitalName || item.organizationId,
+          hospitalCode: item.hospitalCode || '',
+          owner: item.hospitalOwner || '',
+          hospitalOwnerContact: item.hospitalOwnerContact || '',
           branch: item.branchName,
           branchCode: item.branchCode,
           city: item.city || '',
@@ -56,18 +57,14 @@ function BranchRequestDetailsPage() {
   }, [isPersistedId, requestId]);
   const request = useMemo(() => persistedRequest, [persistedRequest]);
   const siteVisit = useMemo(
-    () => request?.scheduledVisitDate ? { scheduledAt: request.scheduledVisitDate, status: request.visitStatus } : null,
+    () => request?.scheduledVisitDate ? { scheduledAt: `${request.scheduledVisitDate}T${request.scheduledVisitTime || '00:00'}`, status: request.visitStatus } : null,
     [request]
   );
   const [isVisitDialogOpen, setIsVisitDialogOpen] = useState(false);
   const [isInspectionReportOpen, setIsInspectionReportOpen] = useState(false);
   const [isRequestViewOpen, setIsRequestViewOpen] = useState(false);
-  const [visitDecision, setVisitDecision] = useState('REQUIRED');
-  const [visitDate, setVisitDate] = useState('2026-11-01');
-  const [visitTime, setVisitTime] = useState('10:30');
-  const [inspector, setInspector] = useState('Dr. Meera Shah');
-  const [notes, setNotes] = useState('');
-  const [reason, setReason] = useState('');
+  const [visitDate, setVisitDate] = useState('');
+  const [visitTime, setVisitTime] = useState('');
   const [isRevisionOpen, setIsRevisionOpen] = useState(false);
   const [revisedPlan, setRevisedPlan] = useState('professional');
   const [revisedReason, setRevisedReason] = useState('');
@@ -76,18 +73,6 @@ function BranchRequestDetailsPage() {
   const [actionError, setActionError] = useState('');
   const [savingAction, setSavingAction] = useState(false);
   const [isCompleteVisitOpen, setIsCompleteVisitOpen] = useState(false);
-  const [verificationReport, setVerificationReport] = useState('');
-  const [completionNotes, setCompletionNotes] = useState('');
-  const [recommendedPlanId, setRecommendedPlanId] = useState('');
-  const [plans, setPlans] = useState([]);
-  useEffect(() => {
-    if (!isPersistedId) return undefined;
-    apiFetch('/api/v1/plans?status=ACTIVE&size=100').then(async (response) => {
-      const body = await response.json();
-      if (response.ok) setPlans(body.data?.content || []);
-    }).catch(() => undefined);
-    return undefined;
-  }, [isPersistedId]);
   if (!request)
     return (
       <DashboardContent>
@@ -112,35 +97,12 @@ function BranchRequestDetailsPage() {
     setPersistedRequest((current) => ({ ...current, ...body.data }));
     setSavingAction(false);
   };
-  const completeVisit = async () => {
-    if (!verificationReport.trim()) return;
-    setSavingAction(true);
-    setActionError('');
-    const response = await apiFetch(`/api/v1/super-admin/onboarding/${requestId}/complete-visit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        notes: completionNotes.trim() || null,
-        verificationReport: verificationReport.trim(),
-        recommendedPlanId: recommendedPlanId || null,
-      }),
-    });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setActionError(body.message || 'Unable to complete the site visit.');
-      setSavingAction(false);
-      return;
-    }
-    setPersistedRequest((current) => ({ ...current, ...body.data }));
-    setIsCompleteVisitOpen(false);
-    setSavingAction(false);
-  };
   const saveSiteVisitDecision = () => {
     if (isPersistedId) {
-      const endpoint = visitDecision === 'REQUIRED' ? 'schedule-visit' : 'waiver';
-      const payload = visitDecision === 'REQUIRED'
-        ? { visitDate: visitDate.substring(0, 10), notes, assignedVerificationPerson: inspector }
-        : { reason };
+      const endpoint = 'schedule-site-visit';
+      const payload = { visitDate: visitDate || request.scheduledVisitDate?.slice(0, 10), visitTime: visitTime || request.scheduledVisitTime?.slice(0, 5) || '10:30' };
+      setSavingAction(true);
+      setActionError('');
       apiFetch(`/api/v1/super-admin/onboarding/${requestId}/${endpoint}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       }).then(async (response) => {
@@ -148,7 +110,8 @@ function BranchRequestDetailsPage() {
         if (!response.ok) throw new Error(body.message || 'Unable to save site visit decision.');
         setPersistedRequest((current) => ({ ...current, ...body.data }));
         setIsVisitDialogOpen(false);
-      }).catch((error) => window.alert(error.message));
+        setSavingAction(false);
+      }).catch((error) => { setActionError(error.message); setSavingAction(false); });
       return;
     }
     setIsVisitDialogOpen(false);
@@ -226,13 +189,22 @@ function BranchRequestDetailsPage() {
               </Box>
             )}
           </Card>
+          <Card className="branch-detail-card" sx={{ mt: 3 }}>
+            <Typography variant="h6">Schedule Site Visit</Typography>
+            <Box className="detail-item"><Typography color="text.secondary">Status</Typography><Status value={request.visitStatus || 'NOT_SCHEDULED'} /></Box>
+            <Box className="detail-item"><Typography color="text.secondary">Visit Date & Time</Typography><Typography>{request.scheduledVisitDate ? `${request.scheduledVisitDate} ${request.scheduledVisitTime || ''}` : 'Not scheduled'}</Typography></Box>
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              {request.visitStatus !== 'COMPLETED' && <Button variant="contained" onClick={() => setIsVisitDialogOpen(true)}>{request.scheduledVisitDate ? 'Reschedule Site Visit' : 'Schedule Site Visit'}</Button>}
+              {request.scheduledVisitDate && <Button variant="outlined" onClick={() => setIsVisitDialogOpen(true)}>View Scheduled Visit</Button>}
+            </Box>
+          </Card>
           {request.scheduledVisitDate && request.visitStatus !== 'COMPLETED' && (
             <Card className="branch-detail-card" sx={{ mt: 3 }}>
               <Typography variant="h6">Complete Site Visit</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Record the verification report and optional plan recommendation for this scheduled visit.
+                Submit the report and one subscription recommendation after conducting the physical visit.
               </Typography>
-              <Button variant="contained" onClick={() => setIsCompleteVisitOpen(true)}>Complete Visit</Button>
+              <Button variant="contained" onClick={() => setIsCompleteVisitOpen(true)}>Complete Site Visit</Button>
             </Card>
           )}
           {request.status === 'INSPECTION_REVIEW_READY' && request.inspectionReport?.status === 'SUBMITTED' && request.source !== 'SUPER_ADMIN_ONBOARDING' && (
@@ -354,93 +326,21 @@ function BranchRequestDetailsPage() {
         </Grid>
       </Grid>
       <Dialog fullWidth maxWidth="sm" open={isVisitDialogOpen} onClose={() => setIsVisitDialogOpen(false)}>
-        <DialogTitle>Site Visit Decision</DialogTitle>
+        <DialogTitle>Schedule Site Visit</DialogTitle>
         <DialogContent className="site-visit-dialog-content">
-          <RadioGroup
-            row
-            value={visitDecision}
-            onChange={(event) => setVisitDecision(event.target.value)}
-          >
-            <FormControlLabel value="REQUIRED" control={<Radio />} label="Required" />
-            <FormControlLabel value="NOT_REQUIRED" control={<Radio />} label="Not Required" />
-          </RadioGroup>
-          {visitDecision === 'REQUIRED' ? (
-            <>
-              <TextField
-                fullWidth
-                type="date"
-                label="Date"
-                value={visitDate}
-                onChange={(event) => setVisitDate(event.target.value)}
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
-              <TextField
-                fullWidth
-                type="time"
-                label="Time"
-                value={visitTime}
-                onChange={(event) => setVisitTime(event.target.value)}
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
-              <TextField
-                fullWidth
-                label="Inspector"
-                value={inspector}
-                onChange={(event) => setInspector(event.target.value)}
-              />
-              <TextField
-                fullWidth
-                multiline
-                minRows={3}
-                label="Notes"
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-              />
-            </>
-          ) : (
-            <TextField
-              required
-              fullWidth
-              multiline
-              minRows={3}
-              label="Reason note"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          )}
+          <TextField fullWidth required type="date" label="Visit Date" value={visitDate || request.scheduledVisitDate?.slice(0, 10) || ''}
+            onChange={(event) => setVisitDate(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField fullWidth required type="time" label="Visit Time" value={visitTime || request.scheduledVisitTime?.slice(0, 5) || '10:30'}
+            onChange={(event) => setVisitTime(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
         </DialogContent>
         <DialogActions>
-          <Button color="inherit" onClick={() => setIsVisitDialogOpen(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="contained"
-            disabled={
-              visitDecision === 'REQUIRED'
-                ? !visitDate || !visitTime || !inspector
-                : !reason
-            }
-            onClick={saveSiteVisitDecision}
-          >
-            Save Decision
+          <Button color="inherit" onClick={() => setIsVisitDialogOpen(false)}>Cancel</Button>
+          <Button variant="contained" disabled={!(visitDate || request.scheduledVisitDate) || !(visitTime || request.scheduledVisitTime) || savingAction} onClick={saveSiteVisitDecision}>
+            {savingAction ? 'Scheduling…' : 'Schedule Site Visit'}
           </Button>
         </DialogActions>
       </Dialog>
-      <Dialog fullWidth maxWidth="sm" open={isCompleteVisitOpen} onClose={() => setIsCompleteVisitOpen(false)}>
-        <DialogTitle>Complete Site Visit</DialogTitle>
-        <DialogContent className="site-visit-dialog-content">
-          <TextField required fullWidth multiline minRows={4} label="Verification Report" value={verificationReport} onChange={(event) => setVerificationReport(event.target.value)} />
-          <TextField fullWidth multiline minRows={2} label="Notes" value={completionNotes} onChange={(event) => setCompletionNotes(event.target.value)} />
-          <TextField select fullWidth label="Recommended Plan" value={recommendedPlanId} onChange={(event) => setRecommendedPlanId(event.target.value)}>
-            <MenuItem value="">Keep selected plan</MenuItem>
-            {plans.map((plan) => <MenuItem key={plan.id} value={plan.id}>{plan.name} — {plan.currencyCode} {plan.price}</MenuItem>)}
-          </TextField>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setIsCompleteVisitOpen(false)}>Cancel</Button>
-          <Button variant="contained" disabled={!verificationReport.trim() || savingAction} onClick={completeVisit}>Save Completion</Button>
-        </DialogActions>
-      </Dialog>
+      <SiteVisitReportDialog open={isCompleteVisitOpen} onClose={() => setIsCompleteVisitOpen(false)} request={request} onSubmitted={(item) => { setPersistedRequest((current) => ({ ...current, ...item })); setIsCompleteVisitOpen(false); }} />
       <Dialog
         className="request-view-dialog"
         fullWidth

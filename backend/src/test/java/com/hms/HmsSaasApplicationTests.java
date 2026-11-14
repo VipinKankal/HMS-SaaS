@@ -67,12 +67,20 @@ class HmsSaasApplicationTests {
     UserService userService;
 
     @MockitoBean
+    com.hms.modules.auth.service.TenantHostResolver tenantHosts;
+
+    @MockitoBean
     org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void stubIdentityForTransportTests() {
+        UUID organizationId = UUID.randomUUID();
+        org.mockito.Mockito.when(tenantHosts.classify(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(new com.hms.modules.auth.service.TenantHostResolver.HostResolution(
+                        com.hms.modules.auth.service.TenantHostResolver.HostType.TENANT,
+                        "transport.example.test", organizationId));
         org.mockito.Mockito.when(identities.authenticate(org.mockito.ArgumentMatchers.any(Jwt.class)))
-                .thenAnswer(invocation -> new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(),
+                .thenAnswer(invocation -> new AuthenticatedUser(UUID.randomUUID(), organizationId,
                         UUID.randomUUID(), Set.of("DOCTOR"), Set.of(), 1));
     }
 

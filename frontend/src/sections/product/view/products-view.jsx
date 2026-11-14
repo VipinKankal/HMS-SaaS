@@ -1,11 +1,9 @@
-import { useState, useCallback } from 'react';
-
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
+import { _products } from 'src/_mock';
+import { useState, useCallback } from 'react';
 import Pagination from '@mui/material/Pagination';
 import Typography from '@mui/material/Typography';
-
-import { _products } from 'src/_mock';
 import { DashboardContent } from 'src/layouts/dashboard';
 
 import { ProductItem } from '../product-item';

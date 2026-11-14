@@ -1,8 +1,5 @@
 import './NotificationsCenterPage.css';
 
-import { useNavigate } from 'react-router-dom';
-import { useMemo, useState, useEffect } from 'react';
-
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
@@ -10,49 +7,58 @@ import Drawer from '@mui/material/Drawer';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import Divider from '@mui/material/Divider';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
+import { apiFetch } from 'src/services/apiClient';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
-
 import { DashboardContent } from 'src/layouts/dashboard';
-import { apiFetch } from 'src/services/apiClient';
-
-import { Iconify } from 'src/components/iconify';
 import { usePageSearch } from 'src/components/search/PageSearchContext';
 
 function NotificationsCenterPage() {
   const navigate = useNavigate();
-  const filter = 'all';
   const [all, setAll] = useState([]);
+  const [filter, setFilter] = useState('all');
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     let active = true;
-    apiFetch('/api/v1/notifications?size=100')
+    setLoading(true);
+    setLoadError('');
+    apiFetch(`/api/v1/notifications?page=${page}&size=20&unreadOnly=${filter === 'unread'}`)
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.message || 'Unable to load notifications.');
-        const rows = body.data?.content || body.data || [];
-        if (active) setAll(rows.map((item) => ({
+        const rows = body.data?.content || [];
+        if (active) {
+          setAll(rows.map((item) => ({
           ...item,
-          message: item.message || item.body || item.description || '',
-          createdAt: item.createdAt || item.scheduledAt || item.created_at,
-          source: item.source || item.category || 'Platform',
-          priority: item.priority || 'Normal',
-          route: item.relatedResourceUrl || '/super-admin/notifications',
+          message: item.body || '',
+          createdAt: item.createdAt || item.scheduledAt,
+          source: item.eventType || 'Platform',
+          priority: item.status === 'FAILED' ? 'Critical' : 'Normal',
+          read: Boolean(item.readAt),
+          route: '/super-admin/notifications',
         })));
+          setTotalPages(body.data?.totalPages || 0);
+        }
       })
-      .catch(() => { if (active) setAll([]); });
+      .catch((error) => { if (active) { setAll([]); setTotalPages(0); setLoadError(error.message || 'Unable to load notifications.'); } })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [filter, page, reloadKey]);
   const { query } = usePageSearch();
   const [selected, setSelected] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
-  const [cleared, setCleared] = useState(
-    () => localStorage.getItem('hms-notifications-cleared-before') || ''
-  );
-  const visibleAll = useMemo(() => all.filter((item) => !cleared || item.createdAt > cleared), [all, cleared]);
+  const visibleAll = all;
   const rows = visibleAll.filter((item) => {
     const text = `${item.title} ${item.message} ${item.source}`.toLowerCase();
     return (
@@ -62,9 +68,20 @@ function NotificationsCenterPage() {
   });
   const critical = visibleAll.filter((item) => item.priority === 'Critical').length;
   const clearAll = async () => {
-    const cursor = new Date().toISOString();
     const response = await apiFetch('/api/v1/notifications/clear-all', { method: 'POST' });
-    if (response.ok) { setCleared(cursor); setClearOpen(false); }
+    if (response.ok) { setClearOpen(false); setReloadKey((value) => value + 1); }
+  };
+  const markRead = async (item) => {
+    if (item.read) return;
+    const response = await apiFetch(`/api/v1/notifications/${item.id}/read`, { method: 'POST' });
+    if (response.ok) {
+      setAll((items) => items.map((current) => (current.id === item.id ? { ...current, read: true } : current)));
+      setSelected((current) => (current?.id === item.id ? { ...current, read: true } : current));
+    }
+  };
+  const markAllRead = async () => {
+    const response = await apiFetch('/api/v1/notifications/read-all', { method: 'POST' });
+    if (response.ok) setReloadKey((value) => value + 1);
   };
   return (
     <DashboardContent>
@@ -100,13 +117,22 @@ function NotificationsCenterPage() {
       <Card>
         <Box className="notifications-toolbar">
           <Box className="notification-filter-buttons">
+            <Button variant={filter === 'all' ? 'contained' : 'text'} onClick={() => { setFilter('all'); setPage(0); }}>
+              All
+            </Button>
+            <Button variant={filter === 'unread' ? 'contained' : 'text'} onClick={() => { setFilter('unread'); setPage(0); }}>
+              Unread
+            </Button>
+            <Button onClick={markAllRead}>Mark All Read</Button>
             <Button color="error" onClick={() => setClearOpen(true)}>
               Clear All
             </Button>
           </Box>
         </Box>
         <Divider />
-        {rows.length ? (
+        {loading ? <Box className="notification-empty"><Typography>Loading notifications...</Typography></Box> : loadError ? (
+          <Box className="notification-empty"><Typography color="error">{loadError}</Typography><Button onClick={() => setReloadKey((value) => value + 1)}>Retry</Button></Box>
+        ) : rows.length ? (
           <Box>
             {rows.map((item) => (
               <Box
@@ -114,7 +140,7 @@ function NotificationsCenterPage() {
                 className={`notification-row ${!item.read ? 'is-unread' : ''}`}
                 role="button"
                 tabIndex={0}
-                onClick={() => setSelected(item)}
+                onClick={() => { setSelected(item); markRead(item); }}
                 onKeyDown={(event) => event.key === 'Enter' && setSelected(item)}
               >
                 <Iconify icon="solar:bell-bing-bold-duotone" width={24} />
@@ -137,6 +163,11 @@ function NotificationsCenterPage() {
             <Typography>No notifications match this view.</Typography>
           </Box>
         )}
+        {!loading && !loadError && totalPages > 1 && <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, p: 2 }}>
+          <Button disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</Button>
+          <Typography sx={{ alignSelf: 'center' }}>Page {page + 1} of {totalPages}</Typography>
+          <Button disabled={page + 1 >= totalPages} onClick={() => setPage((value) => value + 1)}>Next</Button>
+        </Box>}
       </Card>
       <Drawer
         anchor="right"

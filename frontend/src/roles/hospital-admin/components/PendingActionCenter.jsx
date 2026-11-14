@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-
 import { Card, Alert, Stack, Button, Typography } from '@mui/material';
 
 export function PendingActionCenter({ data }) {

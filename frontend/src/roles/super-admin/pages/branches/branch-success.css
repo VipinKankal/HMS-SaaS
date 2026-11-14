@@ -1,0 +1,4 @@
+.hms-branch-success { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 38px; background: #fff; }
+.hms-branch-success-info { display: grid; gap: 10px; width: 100%; padding: 22px; border-radius: 12px; background: #f3f8ff; color: #17212b; overflow-wrap: anywhere; }
+.hms-branch-success-info .MuiTypography-root { color: #17212b; }
+@media (max-width: 600px) { .hms-branch-success { padding: 22px 16px; } .hms-branch-success button { width: 100%; } }

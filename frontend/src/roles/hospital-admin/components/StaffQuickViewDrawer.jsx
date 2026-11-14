@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-
 import { Stack, Drawer, Button, Divider, Typography } from '@mui/material';
 
 import { StaffStatusTimeline } from './StaffStatusTimeline';

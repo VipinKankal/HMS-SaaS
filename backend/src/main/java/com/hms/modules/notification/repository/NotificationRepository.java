@@ -14,6 +14,23 @@ import java.util.UUID;
 import com.hms.modules.notification.entity.Notification;
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
+    Page<Notification> findByChannelAndStatusOrderByCreatedAtDesc(String channel, String status, Pageable pageable);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+            update notifications
+            set status = 'PENDING', max_attempts = attempt_count + 1,
+                next_attempt_at = :now, updated_at = :now
+            where id = :id and channel = 'EMAIL' and status = 'FAILED'
+            """, nativeQuery = true)
+    int requeueFailedEmail(@Param("id") UUID id, @Param("now") Instant now);
+
+    Page<Notification> findByOrganizationIdAndChannelOrderByCreatedAtDesc(
+            UUID organizationId, String channel, Pageable pageable);
+
+    java.util.Optional<Notification> findFirstByOrganizationIdAndChannelAndEventTypeOrderByCreatedAtDesc(
+            UUID organizationId, String channel, String eventType);
+
     boolean existsByOrganizationIdAndBranchIdAndUserIdAndEventTypeAndChannel(
             UUID organizationId, UUID branchId, UUID userId, String eventType, String channel);
 

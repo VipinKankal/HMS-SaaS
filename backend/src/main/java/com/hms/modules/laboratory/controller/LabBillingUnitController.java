@@ -18,7 +18,7 @@ public class LabBillingUnitController {
     @GetMapping
     public Object list() {
         UUID org = auth.requireOrganizationId();
-        auth.requireAnyRole("HOSPITAL_ADMIN","HOSPITAL_OWNER","DOCTOR","RECEPTIONIST","LAB_STAFF","LAB_TECHNICIAN");
+        auth.requireAnyRole("HOSPITAL_ADMIN","HOSPITAL_OWNER","DOCTOR","RECEPTIONIST","LABORATORY_STAFF");
         return ApiResponse.success(jdbc.queryForList(
             "select id, code, label, status from lab_billing_units where status='ACTIVE' order by label", org),
             "Laboratory billing units retrieved", null);

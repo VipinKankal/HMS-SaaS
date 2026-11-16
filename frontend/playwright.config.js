@@ -5,9 +5,19 @@ const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: './e2e',
+  // These suites exercise the removed local demo login and onboarding workflow.
+  testIgnore: [
+    'hospital-owner-notifications.spec.js',
+    'owner-notifications-v57.spec.js',
+    'phase3-onboarding.spec.js',
+    'phase4-admin-replacement.spec.js',
+    'phase5-emergency-admin-replacement.spec.js',
+    'phase6-pending-tasks.spec.js',
+  ],
   timeout: 60_000,
   webServer: {
-    command: `VITE_E2E_MODE=true npm run dev -- --host localhost --port ${port} --strictPort --mode test`,
+    command: `npm run dev -- --host localhost --port ${port} --strictPort --mode test`,
+    env: { VITE_E2E_MODE: 'true' },
     url: `${baseURL}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

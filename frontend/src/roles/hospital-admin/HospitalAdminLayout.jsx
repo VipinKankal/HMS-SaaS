@@ -1,6 +1,7 @@
 import './styles/portal.css';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   Box,
 } from '@mui/material';
@@ -72,9 +73,12 @@ function LayoutWithAuth() {
 }
 
 export function HospitalAdminLayout() {
+  const [client] = useState(() => new QueryClient());
   return (
-    <AdminSessionProvider>
-      <LayoutWithAuth />
-    </AdminSessionProvider>
+    <QueryClientProvider client={client}>
+      <AdminSessionProvider>
+        <LayoutWithAuth />
+      </AdminSessionProvider>
+    </QueryClientProvider>
   );
 }

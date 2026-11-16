@@ -114,7 +114,7 @@ describe('SUPER_ADMIN auth cleanup', () => {
     await session.logout();
 
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toContain('/api/v1/auth/logout');
+    expect(url.toString()).toContain('/api/v1/auth/logout');
     expect(options).toMatchObject({ method: 'POST', credentials: 'include' });
     expect(options.headers.get('Authorization')).toBe('Bearer token');
     expect(storage.getItem('hms-super-admin-auth')).toBeNull();

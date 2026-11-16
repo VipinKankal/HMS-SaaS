@@ -4,6 +4,8 @@ target/
 *.iml
 *.log
 .env
+!.env.example
+!.env.prod.example
 
 # Ephemeral PostgreSQL clusters created by backend test scripts.
 .test-data/

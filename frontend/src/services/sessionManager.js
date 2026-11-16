@@ -38,9 +38,7 @@ function getSessionRoleForPath(hostType, pathname) {
 function loginPathForRole(role, hostType) {
   if (hostType === 'PLATFORM') return '/super-admin/login';
   if (hostType !== 'TENANT') return null;
-  if (role === 'HOSPITAL_OWNER') return '/hospital-owner/login';
-  if (role === 'HOSPITAL_ADMIN') return '/hospital-admin/login';
-  return '/hospital/login';
+  return '/login';
 }
 
 function setHospitalRoleAuth(role, auth) {

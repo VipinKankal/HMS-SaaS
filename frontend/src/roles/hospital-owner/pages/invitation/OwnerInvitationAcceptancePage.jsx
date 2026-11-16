@@ -10,6 +10,7 @@ export function OwnerInvitationAcceptancePage() {
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const token = search.get('token') || '';
+  const invitationType = search.get('type') || '';
   const [invitation, setInvitation] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -29,7 +30,8 @@ export function OwnerInvitationAcceptancePage() {
         const body = await response.json().catch(() => ({}));
         if (!active) return;
         setValidating(false);
-        if (!response.ok || !body.data?.valid || body.data.roleCode !== 'HOSPITAL_OWNER') {
+        const expectedRole = invitationType === 'admin' ? 'HOSPITAL_ADMIN' : 'HOSPITAL_OWNER';
+        if (!response.ok || !body.data?.valid || body.data.roleCode !== expectedRole) {
           setError(body.data?.status === 'EXPIRED' ? 'This invitation has expired.' : body.message || 'This invitation is invalid or unavailable.');
           return;
         }
@@ -37,7 +39,7 @@ export function OwnerInvitationAcceptancePage() {
       })
       .catch((failure) => { if (active) { setValidating(false); setError(failure.message || 'Unable to validate the invitation.'); } });
     return () => { active = false; };
-  }, [token]);
+  }, [token, invitationType]);
 
   async function accept(event) {
     event.preventDefault();
@@ -65,11 +67,12 @@ export function OwnerInvitationAcceptancePage() {
       });
       const loginBody = await loginResponse.json().catch(() => ({}));
       if (!loginResponse.ok) throw new Error(loginBody.message || 'Unable to sign in after account setup.');
-      if (!loginBody.data?.roles?.includes('HOSPITAL_OWNER') || !loginBody.data.organization?.id) {
-        throw new Error('This account is not authorized for Hospital Owner access.');
+      const expectedRole = invitationType === 'admin' ? 'HOSPITAL_ADMIN' : 'HOSPITAL_OWNER';
+      if (!loginBody.data?.roles?.includes(expectedRole) || !loginBody.data.organization?.id) {
+        throw new Error(`This account is not authorized for ${expectedRole === 'HOSPITAL_ADMIN' ? 'Hospital Admin' : 'Hospital Owner'} access.`);
       }
-      setAuth(OWNER_AUTH_STORAGE_KEY, loginBody.data);
-      navigate('/hospital-owner', { replace: true });
+      setAuth(expectedRole === 'HOSPITAL_ADMIN' ? 'hms-hospital-admin-auth' : OWNER_AUTH_STORAGE_KEY, loginBody.data);
+      navigate(expectedRole === 'HOSPITAL_ADMIN' ? '/hospital-admin' : '/hospital-owner', { replace: true });
     } catch (setupError) {
       setError(setupError.message || 'Account setup failed.');
     } finally {

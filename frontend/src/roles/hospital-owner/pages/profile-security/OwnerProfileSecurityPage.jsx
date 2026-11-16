@@ -25,7 +25,7 @@ export function OwnerProfileSecurityPage() {
     try { await operation(); } catch (error) { setMessage({ severity: 'error', text: ownerErrorMessage(error) }); }
     finally { setBusy(false); }
   };
-  const signOut = () => { clearOwnerAuth(); navigate('/hospital-owner/login', { replace: true }); };
+  const signOut = () => { clearOwnerAuth(); navigate('/login', { replace: true }); };
   return <DashboardContent>
     <Breadcrumbs sx={{ mb: 2 }}><Typography component={Link} to="/hospital-owner" variant="body2">Hospital Owner</Typography><Typography variant="body2">Profile & Security</Typography></Breadcrumbs>
     <Typography variant="h4">Profile & Security</Typography>

@@ -47,9 +47,13 @@ export const useAdmin = () => useContext(AdminContext);
 export function AdminSessionProvider({ children }) {
   const client = useQueryClient();
   const manager = getSessionManager('HOSPITAL_ADMIN');
-  const [session, setSession] = useState(() => readSession());
+  const [ready, setReady] = useState(false);
+  const [session, setSession] = useState(() => readSessionFromManager(manager) || readSession());
   useEffect(() => {
-    manager.bootstrap().then(() => setSession(readSessionFromManager(manager)));
+    manager.bootstrap().then(() => {
+      setSession(readSessionFromManager(manager));
+      setReady(true);
+    });
     const refresh = (event) => {
       if (event.key === ADMIN_AUTH_STORAGE_KEY) {
         setSession(readSession());
@@ -62,7 +66,7 @@ export function AdminSessionProvider({ children }) {
     };
   }, [client, manager]);
   return (
-    <AdminContext.Provider value={{ session, api: apiFetch, branch: session?.branches?.[0] || null, demo: false }}>
+    <AdminContext.Provider value={{ session, ready, api: apiFetch, branch: session?.branches?.[0] || null, demo: false }}>
       {children}
     </AdminContext.Provider>
   );

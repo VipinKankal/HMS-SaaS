@@ -11,7 +11,7 @@ import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
 import { Eye, EyeOff } from 'lucide-react';
 import { apiFetch } from 'src/services/apiClient';
-import { setHospitalRoleAuth } from 'src/services/sessionManager';
+import { setAuth, setHospitalRoleAuth } from 'src/services/sessionManager';
 
 const ROLE_DASHBOARD_MAP = {
   HOSPITAL_OWNER: '/hospital-owner',

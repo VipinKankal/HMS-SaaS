@@ -17,7 +17,7 @@ function HospitalOwnerLayout({ children, ...props }) {
   if (!ready) return null;
   const auth = manager.getAuth() || readOwnerAuth();
   const identity = ownerIdentity(auth);
-  if (!identity) return <Navigate to="/hospital-owner/login" replace />;
+  if (!identity) return <Navigate to="/login" replace />;
   const api = createOwnerApiClient({ accessToken: auth.accessToken });
   return <OwnerModuleQueryProvider><OwnerRuntimeContext.Provider value={{api,identity}}><DashboardLayout {...props} navData={hospitalOwnerNavData} hideWorkspaces notificationControl={<OwnerNotificationsBell/>}>{children}</DashboardLayout></OwnerRuntimeContext.Provider></OwnerModuleQueryProvider>;
 }

@@ -36,8 +36,8 @@ describe('tenant-origin session transport', () => {
     expect(getSessionRoleForPath('TENANT', '/doctor/appointments')).toBe('DOCTOR');
     expect(getSessionRoleForPath('TENANT', '/laboratory/worklist')).toBe('LABORATORY');
     expect(getSessionRoleForPath('TENANT', '/hospital/login')).toBe('HOSPITAL');
-    expect(loginPathForRole('DOCTOR', 'TENANT')).toBe('/hospital/login');
-    expect(loginPathForRole('SUPER_ADMIN', 'TENANT')).toBe('/hospital/login');
+    expect(loginPathForRole('DOCTOR', 'TENANT')).toBe('/login');
+    expect(loginPathForRole('SUPER_ADMIN', 'TENANT')).toBe('/login');
     expect(loginPathForRole('SUPER_ADMIN', 'PLATFORM')).toBe('/super-admin/login');
   });
 

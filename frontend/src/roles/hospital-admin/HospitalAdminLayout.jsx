@@ -63,12 +63,12 @@ function Layout() {
 }
 
 function LayoutWithAuth() {
-  const { session } = useAdmin();
+  const { session, ready } = useAdmin();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!session) navigate('/hospital-admin/login', { replace: true });
-  }, [session, navigate]);
-  if (!session) return null;
+    if (ready && !session) navigate('/login', { replace: true });
+  }, [ready, session, navigate]);
+  if (!ready || !session) return null;
   return <Layout />;
 }
 

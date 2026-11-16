@@ -107,11 +107,12 @@ describe('SUPER_ADMIN auth cleanup', () => {
 
   it('revokes the server session before clearing local auth', async () => {
     superAdminSession.setAuth({ accessToken: 'token' });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
 
     await superAdminSession.logout();
 
-    const [url, options] = fetch.mock.calls[0];
+    const [url, options] = fetchMock.mock.calls[0];
     expect(url).toContain('/api/v1/auth/logout');
     expect(options).toMatchObject({ method: 'POST', credentials: 'include' });
     expect(options.headers.get('Authorization')).toBe('Bearer token');

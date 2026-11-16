@@ -174,7 +174,7 @@ describe('tenant-origin session transport', () => {
 
     await manager.apiFetch('/api/v1/appointments');
 
-    expect(location.assign).toHaveBeenCalledWith('/hospital/login');
+    expect(location.assign).toHaveBeenCalledWith('/login');
     expect(location.origin).toBe('http://citycare.localhost:5173');
     expect(manager.getAuth()).toBeNull();
   });

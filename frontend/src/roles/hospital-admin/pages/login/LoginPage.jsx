@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { apiFetch } from 'src/services/apiClient';
+import { setAuth } from 'src/services/sessionManager';
 
 function HospitalAdminLoginPage() {
   const navigate = useNavigate();
@@ -54,7 +55,7 @@ function HospitalAdminLoginPage() {
         throw new Error('The sign-in response was invalid. Please try again later.');
       }
       if (!auth.roles.includes('HOSPITAL_ADMIN')) throw new Error('This account is not authorized for Hospital Admin access.');
-      localStorage.setItem('hms-hospital-admin-auth', JSON.stringify(auth));
+      setAuth('hms-hospital-admin-auth', auth);
       navigate('/hospital-admin', { replace: true });
     } catch (loginError) {
       setError(loginError.message || 'Login failed');

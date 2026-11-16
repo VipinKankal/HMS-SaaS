@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { apiFetch } from 'src/services/apiClient';
+import { setAuth } from 'src/services/sessionManager';
 import { useNavigate, Link as RouterLink } from 'react-router-dom';
 
 function SuperAdminLoginPage() {
@@ -54,7 +55,7 @@ function SuperAdminLoginPage() {
         throw new Error('The sign-in response was invalid. Please try again later.');
       }
       if (!auth.roles.includes('SUPER_ADMIN')) throw new Error('This account is not authorized for Super Admin access.');
-      localStorage.setItem('hms-super-admin-auth', JSON.stringify(auth));
+      setAuth('hms-super-admin-auth', auth);
       navigate('/super-admin', { replace: true });
     } catch (loginError) {
       setError(loginError.message || 'Login failed');

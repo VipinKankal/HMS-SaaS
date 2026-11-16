@@ -114,7 +114,7 @@ describe('SUPER_ADMIN auth cleanup', () => {
       expect.any(URL),
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ refreshToken: 'refresh' }),
+        credentials: 'include',
         headers: expect.objectContaining({ Authorization: 'Bearer token' }),
       })
     );

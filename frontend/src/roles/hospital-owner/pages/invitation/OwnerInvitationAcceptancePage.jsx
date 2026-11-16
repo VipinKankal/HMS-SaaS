@@ -4,6 +4,7 @@ import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material'
 import { AuthLayout } from 'src/layouts/auth';
 import { apiUrl, apiFetch } from 'src/services/apiClient';
 import { OWNER_AUTH_STORAGE_KEY } from 'src/roles/hospital-owner/services/ownerSession';
+import { setAuth } from 'src/services/sessionManager';
 
 export function OwnerInvitationAcceptancePage() {
   const [search] = useSearchParams();
@@ -67,7 +68,7 @@ export function OwnerInvitationAcceptancePage() {
       if (!loginBody.data?.roles?.includes('HOSPITAL_OWNER') || !loginBody.data.organization?.id) {
         throw new Error('This account is not authorized for Hospital Owner access.');
       }
-      localStorage.setItem(OWNER_AUTH_STORAGE_KEY, JSON.stringify(loginBody.data));
+      setAuth(OWNER_AUTH_STORAGE_KEY, loginBody.data);
       navigate('/hospital-owner', { replace: true });
     } catch (setupError) {
       setError(setupError.message || 'Account setup failed.');

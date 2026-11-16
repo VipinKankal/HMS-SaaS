@@ -8,8 +8,13 @@ import MenuList from '@mui/material/MenuList';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 import { useRouter, usePathname } from 'src/routes/hooks';
-import { getSessionManager } from 'src/services/sessionManager';
+import { resolveHostname } from 'src/services/hostnameResolver';
 import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
+import {
+  loginPathForRole,
+  getSessionManager,
+  getSessionRoleForPath,
+} from 'src/services/sessionManager';
 
 function AccountPopover({ data = [], sx, ...other }) {
   const router = useRouter();
@@ -18,7 +23,10 @@ function AccountPopover({ data = [], sx, ...other }) {
   const auth = JSON.parse(localStorage.getItem('hms-super-admin-auth') || 'null');
   const profile = auth?.user;
   const account = profile
-    ? { displayName: `${profile.firstName || ''} ${profile.lastName || ''}`.trim() || profile.email, email: profile.email }
+    ? {
+        displayName: `${profile.firstName || ''} ${profile.lastName || ''}`.trim() || profile.email,
+        email: profile.email,
+      }
     : { displayName: 'User', email: '' };
   const handleOpenPopover = useCallback((event) => {
     setOpenPopover(event.currentTarget);
@@ -35,9 +43,12 @@ function AccountPopover({ data = [], sx, ...other }) {
   );
   const handleLogout = useCallback(async () => {
     handleClosePopover();
-    await getSessionManager('SUPER_ADMIN').logout();
-    router.replace('/super-admin/login');
-  }, [handleClosePopover, router]);
+    const hostType = resolveHostname(window.location.host).type;
+    const role = getSessionRoleForPath(hostType, pathname);
+    await getSessionManager(role).logout();
+    const loginPath = loginPathForRole(role, hostType);
+    if (loginPath) router.replace(loginPath);
+  }, [handleClosePopover, pathname, router]);
   return (
     <>
       <IconButton

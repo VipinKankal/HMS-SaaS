@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { apiFetch } from 'src/services/apiClient';
+import { setAuth } from 'src/services/sessionManager';
 
 import { ownerIdentity, readOwnerAuth, OWNER_AUTH_STORAGE_KEY } from '../services/ownerSession';
 
@@ -52,7 +53,7 @@ function HospitalOwnerLoginPage() {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(response.status === 401 ? 'Invalid email or password.' : body.message || 'Unable to sign in.');
       if (!ownerIdentity(body.data)) throw new Error('This account is not authorized for Hospital Owner access.');
-      localStorage.setItem(OWNER_AUTH_STORAGE_KEY, JSON.stringify(body.data));
+      setAuth(OWNER_AUTH_STORAGE_KEY, body.data);
       navigate('/hospital-owner', { replace: true });
     } catch (loginError) {
       setError(loginError.message || 'Login failed.');

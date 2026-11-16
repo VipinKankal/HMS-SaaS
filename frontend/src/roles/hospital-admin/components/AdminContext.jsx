@@ -1,6 +1,7 @@
 import { apiFetch } from 'src/services/apiClient';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect, useContext, createContext } from 'react';
+import { getSessionManager } from 'src/services/sessionManager';
 
 const ADMIN_AUTH_STORAGE_KEY = 'hms-hospital-admin-auth';
 
@@ -45,8 +46,10 @@ export const AdminContext = createContext({
 export const useAdmin = () => useContext(AdminContext);
 export function AdminSessionProvider({ children }) {
   const client = useQueryClient();
-  const [session, setSession] = useState(readSession);
+  const manager = getSessionManager('HOSPITAL_ADMIN');
+  const [session, setSession] = useState(() => readSession());
   useEffect(() => {
+    manager.bootstrap().then(() => setSession(readSessionFromManager(manager)));
     const refresh = (event) => {
       if (event.key === ADMIN_AUTH_STORAGE_KEY) {
         setSession(readSession());
@@ -57,12 +60,18 @@ export function AdminSessionProvider({ children }) {
     return () => {
       window.removeEventListener('storage', refresh);
     };
-  }, [client]);
+  }, [client, manager]);
   return (
     <AdminContext.Provider value={{ session, api: apiFetch, branch: session?.branches?.[0] || null, demo: false }}>
       {children}
     </AdminContext.Provider>
   );
+}
+
+function readSessionFromManager(manager) {
+  const auth = manager.getAuth();
+  if (!auth) return null;
+  return { user: { id: auth.user?.id || auth.userId, firstName: auth.user?.firstName || '', lastName: auth.user?.lastName || '', email: auth.user?.email || '', role: auth.user?.role || '', organizationId: auth.user?.organizationId || '', branchId: auth.user?.branchId || '', permissions: auth.permissions || [] }, roles: auth.roles || [], branches: auth.branches || [], organizationId: auth.organization?.id || auth.organizationId || '' };
 }
 export function can(session, permission) {
   if (!session) return false;

@@ -52,7 +52,8 @@ describe('tenant-origin session transport', () => {
   ])('uses an isolated storage key for %s', (role, key) => {
     const manager = new SessionManager(key, role);
     manager.setAuth({ accessToken: role });
-    expect(storage.getItem(key)).toContain(role);
+    expect(storage.getItem(key)).not.toContain(role);
+    expect(manager.getAuth().accessToken).toBe(role);
   });
 
   it('fails closed for an unknown role instead of using super admin storage', () => {
@@ -62,12 +63,11 @@ describe('tenant-origin session transport', () => {
   it('stores a hospital login in the selected role session used by clinical API clients', () => {
     setHospitalRoleAuth('DOCTOR', { accessToken: 'doctor-fixture', roles: ['DOCTOR'] });
 
-    expect(JSON.parse(storage.getItem('hms-doctor-auth'))).toMatchObject({
-      accessToken: 'doctor-fixture', selectedRole: 'DOCTOR',
-    });
+    expect(JSON.parse(storage.getItem('hms-doctor-auth'))).toMatchObject({ selectedRole: 'DOCTOR' });
+    expect(getSessionManager('DOCTOR').getAuth()).toMatchObject({ accessToken: 'doctor-fixture', selectedRole: 'DOCTOR' });
   });
 
-  it('persists the rotated refresh token and refreshed access token on the current tenant origin', async () => {
+  it('persists only the refreshed access token while refresh stays in an HttpOnly cookie', async () => {
     const manager = new SessionManager('doctor-session', 'DOCTOR');
     manager.setAuth({
       accessToken: 'old-access', refreshToken: 'A'.repeat(43),
@@ -75,7 +75,7 @@ describe('tenant-origin session transport', () => {
     });
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       data: {
-        accessToken: 'new-access', refreshToken: 'B'.repeat(43), accessTokenLifetimeSeconds: 900,
+        accessToken: 'new-access', accessTokenLifetimeSeconds: 900,
       },
     }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     vi.stubGlobal('fetch', fetchMock);
@@ -85,9 +85,9 @@ describe('tenant-origin session transport', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/auth/refresh', expect.objectContaining({ method: 'POST' }));
     expect(refreshed.accessToken).toBe('new-access');
     expect(manager.getAuth()).toMatchObject({
-      accessToken: 'new-access', refreshToken: 'B'.repeat(43), accessTokenLifetimeSeconds: 900,
+      accessToken: 'new-access', accessTokenLifetimeSeconds: 900,
     });
-    expect(manager.getAuth().refreshToken).not.toBe('A'.repeat(43));
+    expect(manager.getAuth().refreshToken).toBeUndefined();
   });
 
   it.each([
@@ -103,7 +103,7 @@ describe('tenant-origin session transport', () => {
       issuedAt: Date.now() - 14 * 60 * 1000, accessTokenLifetimeSeconds: 900,
     });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      data: { accessToken: 'new-access', ...(successor !== undefined ? { refreshToken: successor } : {}) },
+      data: {},
     }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
 
     await expect(manager.silentRefresh()).resolves.toBeNull();

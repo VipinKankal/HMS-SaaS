@@ -66,7 +66,7 @@ function HospitalLoginPage() {
       const hospitalRoles = auth.roles.filter((r) =>
         ['HOSPITAL_OWNER', 'HOSPITAL_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'LABORATORY_STAFF', 'RADIOLOGY_STAFF'].includes(r));
       if (hospitalRoles.length === 0) throw new Error('This account is not authorized for hospital access.');
-      localStorage.setItem('hms-hospital-auth', JSON.stringify(auth));
+      setAuth('hms-hospital-auth', auth);
       setRoles(hospitalRoles);
       if (hospitalRoles.length === 1) {
         activateRoleSession(hospitalRoles[0], auth);

@@ -14,6 +14,12 @@ const SESSION_KEYS = {
 const IDLE_WARNING_MINUTES = 2;
 const SILENT_REFRESH_MINUTES = 2;
 
+function csrfHeaders(headers) {
+  const token = document.cookie.match(/(?:^|; )hms-csrf-token=([^;]*)/)?.[1];
+  if (token) headers.set('X-CSRF-Token', decodeURIComponent(token));
+  return headers;
+}
+
 function under(pathname, prefix) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
@@ -51,7 +57,7 @@ function setHospitalRoleAuth(role, auth) {
   return true;
 }
 
-function getAuth(storageKey) {
+function getStoredAuth(storageKey) {
   try {
     return JSON.parse(localStorage.getItem(storageKey) || 'null');
   } catch {
@@ -60,7 +66,10 @@ function getAuth(storageKey) {
 }
 
 function setAuth(storageKey, auth) {
-  localStorage.setItem(storageKey, JSON.stringify(auth));
+  const { accessToken, refreshToken, ...metadata } = auth || {};
+  localStorage.setItem(storageKey, JSON.stringify(metadata));
+  const role = Object.keys(SESSION_KEYS).find((key) => SESSION_KEYS[key] === storageKey);
+  if (role && sessionManagers[role]) sessionManagers[role].auth = { ...metadata, ...(accessToken ? { accessToken } : {}) };
 }
 
 function clearAuth(storageKey) {
@@ -96,7 +105,8 @@ function shouldWarnIdle(auth, idleTimeoutMinutes) {
 }
 
 function updateLastActivity(storageKey) {
-  const auth = getAuth(storageKey);
+  const role = Object.keys(SESSION_KEYS).find((key) => SESSION_KEYS[key] === storageKey);
+  const auth = role && sessionManagers[role] ? sessionManagers[role].auth : getStoredAuth(storageKey);
   if (auth) {
     auth.lastActivityAt = Date.now();
     setAuth(storageKey, auth);
@@ -108,31 +118,58 @@ class SessionManager {
     this.storageKey = storageKey;
     this.role = role;
     this.refreshPromise = null;
+    this.bootstrapPromise = null;
+    this.auth = null;
     this.listeners = [];
   }
 
   getAuth() {
-    return getAuth(this.storageKey);
+    return this.auth;
   }
 
   setAuth(auth) {
     setAuth(this.storageKey, auth);
+    this.auth = auth ? { ...auth } : null;
     this.notifyListeners(auth);
   }
 
   clearAuth() {
     clearAuth(this.storageKey);
+    this.auth = null;
     this.notifyListeners(null);
+  }
+
+  async bootstrap() {
+    if (this.auth?.accessToken) return this.auth;
+    if (this.bootstrapPromise) return this.bootstrapPromise;
+    const stored = getStoredAuth(this.storageKey);
+    this.bootstrapPromise = (async () => {
+      try {
+        const response = await fetch('/api/v1/auth/refresh', {
+          method: 'POST', headers: csrfHeaders(new Headers({ 'Content-Type': 'application/json' })), credentials: 'include',
+        });
+        if (!response.ok) return null;
+        const body = await response.json().catch(() => null);
+        const auth = body?.data;
+        if (!auth?.accessToken) return null;
+        const hydrated = { ...stored, ...auth, issuedAt: Date.now(), lastActivityAt: stored?.lastActivityAt || Date.now() };
+        this.setAuth(hydrated);
+        return hydrated;
+      } finally {
+        this.bootstrapPromise = null;
+      }
+    })();
+    return this.bootstrapPromise;
   }
 
   async logout() {
     const auth = this.getAuth();
     try {
-      if (auth?.refreshToken && auth?.accessToken) {
+      if (auth?.accessToken) {
         const response = await fetch(new URL('/api/v1/auth/logout', window.location.origin), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.accessToken}` },
-          body: JSON.stringify({ refreshToken: auth.refreshToken }),
+          headers: csrfHeaders(new Headers({ 'Content-Type': 'application/json', Authorization: `Bearer ${auth.accessToken}` })),
+          credentials: 'include',
         });
         if (response.status === 401) {
           this.clearAuth();
@@ -163,16 +200,16 @@ class SessionManager {
 
   async silentRefresh() {
     if (this.refreshPromise) return this.refreshPromise;
-    const auth = this.getAuth();
-    if (!auth || !auth.refreshToken) return null;
+    const auth = this.getAuth() || await this.bootstrap();
+    if (!auth) return null;
     if (!shouldSilentRefresh(auth)) return null;
 
     this.refreshPromise = (async () => {
       try {
         const response = await fetch('/api/v1/auth/refresh', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refreshToken: auth.refreshToken }),
+          headers: csrfHeaders(new Headers({ 'Content-Type': 'application/json' })),
+          credentials: 'include',
         });
         if (!response.ok) {
           this.clearAuth();
@@ -180,11 +217,7 @@ class SessionManager {
         }
         const body = await response.json().catch(() => null);
         const newAuth = body?.data;
-        const rotatedRefreshToken = newAuth?.refreshToken;
-        if (!newAuth?.accessToken
-          || typeof rotatedRefreshToken !== 'string'
-          || !/^[A-Za-z0-9_-]{43}$/.test(rotatedRefreshToken)
-          || rotatedRefreshToken === auth.refreshToken) {
+        if (!newAuth?.accessToken) {
           this.clearAuth();
           return null;
         }
@@ -205,6 +238,7 @@ class SessionManager {
   async apiFetch(path, options = {}) {
     const auth = this.getAuth();
     const headers = new Headers(options.headers || {});
+    csrfHeaders(headers);
     if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(path)) {
       throw new Error('API requests must use the current HMS origin.');
     }
@@ -219,13 +253,13 @@ class SessionManager {
 
     this.recordActivity();
 
-    let response = await fetch(requestUrl, { ...options, headers });
+    let response = await fetch(requestUrl, { ...options, headers, credentials: 'include' });
 
     if (response.status === 401 && path !== '/api/v1/auth/login' && path !== '/api/v1/auth/refresh') {
       const refreshed = await this.silentRefresh();
       if (refreshed) {
         headers.set('Authorization', `Bearer ${refreshed.accessToken}`);
-        response = await fetch(requestUrl, { ...options, headers });
+        response = await fetch(requestUrl, { ...options, headers, credentials: 'include' });
       } else {
         this.clearAuth();
         const hostType = resolveHostname(window.location.host).type;
@@ -260,6 +294,6 @@ function getSessionManager(role) {
 }
 
 export {
-  getAuth, setAuth, clearAuth, SESSION_KEYS, SessionManager, loginPathForRole,
+  getStoredAuth as getAuth, setAuth, clearAuth, SESSION_KEYS, SessionManager, loginPathForRole,
   getSessionManager, setHospitalRoleAuth, getSessionRoleForPath,
 };

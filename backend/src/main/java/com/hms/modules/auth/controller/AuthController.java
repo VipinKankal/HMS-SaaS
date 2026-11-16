@@ -47,9 +47,14 @@ import com.hms.common.response.ApiErrorResponseWriter;
 import com.hms.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import java.security.SecureRandom;
+import java.util.Base64;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
+    private static final SecureRandom CSRF_RANDOM = new SecureRandom();
 
     private final AuthService authService;
     private final AuthorizationService authorizationService;
@@ -76,17 +81,15 @@ public class AuthController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         String requestHost = httpRequest.getServerName();
         if (tenantHostResolver.classify(requestHost).type() == HostType.PLATFORM) {
-            return ResponseEntity.ok(ApiResponse.success(
-                    authService.loginPlatform(request, clientIp(httpRequest), httpRequest.getHeader("User-Agent")),
-                    "Login successful", requestId));
+            AuthResponse auth = authService.loginPlatform(request, clientIp(httpRequest), httpRequest.getHeader("User-Agent"));
+            return authResponse(auth, "Login successful", requestId, httpRequest.isSecure());
         }
         UUID tenantOrganizationId = tenantHostResolver.requireKnownOrganizationForLogin(requestHost);
         if (tenantOrganizationId == null) {
             throw new UnauthorizedException("AUTH_TENANT_HOST_INVALID", "This hospital login URL is unavailable");
         }
-        return ResponseEntity.ok(ApiResponse.success(
-                authService.login(request, tenantOrganizationId, clientIp(httpRequest), httpRequest.getHeader("User-Agent")),
-                "Login successful", requestId));
+        AuthResponse auth = authService.login(request, tenantOrganizationId, clientIp(httpRequest), httpRequest.getHeader("User-Agent"));
+        return authResponse(auth, "Login successful", requestId, httpRequest.isSecure());
     }
     @GetMapping("/tenant-context")
         public ResponseEntity<ApiResponse<TenantHostResolver.TenantHostContext>> tenantContext(
@@ -100,15 +103,79 @@ public class AuthController {
             @Valid @RequestBody RefreshRequest request,
             HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                authService.refresh(request, httpRequest.getServerName()), "Token refreshed", requestId));
+        String refreshToken = request.refreshToken();
+        boolean fromCookie = refreshToken == null || refreshToken.isBlank();
+        if (fromCookie) refreshToken = cookieValue(httpRequest, "hms-refresh-token");
+        if (refreshToken == null || refreshToken.isBlank()) throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token is invalid");
+        if (fromCookie) requireCsrf(httpRequest);
+        AuthResponse auth = authService.refresh(new RefreshRequest(refreshToken), httpRequest.getServerName());
+        return authResponse(auth, "Token refreshed", requestId, httpRequest.isSecure());
     }
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(
             @Valid @RequestBody LogoutRequest request,
+            HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        authService.logout(authorizationService.currentUserId(), request);
-        return ResponseEntity.ok(ApiResponse.success(null, "Logged out successfully", requestId));
+        String refreshToken = request.refreshToken();
+        boolean fromCookie = refreshToken == null || refreshToken.isBlank();
+        if (fromCookie) refreshToken = cookieValue(httpRequest, "hms-refresh-token");
+        if (refreshToken == null || refreshToken.isBlank()) throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token is invalid");
+        if (fromCookie) requireCsrf(httpRequest);
+        authService.logout(authorizationService.currentUserId(), new LogoutRequest(refreshToken));
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, expiredRefreshCookie(httpRequest.isSecure()))
+                .header(HttpHeaders.SET_COOKIE, expiredCsrfCookie(httpRequest.isSecure()))
+                .body(ApiResponse.success(null, "Logged out successfully", requestId));
+    }
+
+    private ResponseEntity<ApiResponse<AuthResponse>> authResponse(AuthResponse auth, String message, String requestId) {
+        return authResponse(auth, message, requestId, false);
+    }
+
+    private ResponseEntity<ApiResponse<AuthResponse>> authResponse(AuthResponse auth, String message, String requestId, boolean secure) {
+        String refreshToken = auth.refreshToken();
+        AuthResponse clientAuth = new AuthResponse(auth.accessToken(), null, auth.tokenType(), auth.expiresIn(),
+                auth.user(), auth.organization(), auth.branches(), auth.roles(), auth.permissions(), auth.features());
+        String csrf = csrfToken();
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, refreshCookie(refreshToken, secure))
+                .header(HttpHeaders.SET_COOKIE, csrfCookie(csrf, secure)).body(ApiResponse.success(clientAuth, message, requestId));
+    }
+
+    private static String cookieValue(HttpServletRequest request, String name) {
+        if (request.getCookies() == null) return null;
+        for (jakarta.servlet.http.Cookie cookie : request.getCookies()) {
+            if (name.equals(cookie.getName())) return cookie.getValue();
+        }
+        return null;
+    }
+
+    private static void requireCsrf(HttpServletRequest request) {
+        String cookie = cookieValue(request, "hms-csrf-token");
+        String header = request.getHeader("X-CSRF-Token");
+        if (cookie == null || header == null || !java.security.MessageDigest.isEqual(cookie.getBytes(java.nio.charset.StandardCharsets.UTF_8), header.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            throw new UnauthorizedException("AUTH_CSRF_INVALID", "CSRF validation failed");
+        }
+    }
+
+    private static String csrfToken() {
+        byte[] bytes = new byte[32]; CSRF_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static String refreshCookie(String value, boolean secure) {
+        return ResponseCookie.from("hms-refresh-token", value)
+                .httpOnly(true).secure(secure).sameSite("Lax").path("/").maxAge(java.time.Duration.ofDays(30)).build().toString();
+    }
+
+    private static String expiredRefreshCookie(boolean secure) {
+        return ResponseCookie.from("hms-refresh-token", "").httpOnly(true).secure(secure).sameSite("Lax").path("/").maxAge(java.time.Duration.ZERO).build().toString();
+    }
+
+    private static String csrfCookie(String value, boolean secure) {
+        return ResponseCookie.from("hms-csrf-token", value).httpOnly(false).secure(secure).sameSite("Lax").path("/").maxAge(java.time.Duration.ofDays(30)).build().toString();
+    }
+
+    private static String expiredCsrfCookie(boolean secure) {
+        return ResponseCookie.from("hms-csrf-token", "").httpOnly(false).secure(secure).sameSite("Lax").path("/").maxAge(java.time.Duration.ZERO).build().toString();
     }
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(

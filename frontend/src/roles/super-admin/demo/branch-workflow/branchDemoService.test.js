@@ -37,7 +37,11 @@ test('inspection report waits for SUPER_ADMIN review before its site visit is ap
     assert.equal(state.requests[0].inspectionReport.review.status, 'APPROVED');
     assert.equal(state.requests[0].timeline.at(-1).type, 'SUPER_ADMIN_REVIEW_APPROVED');
   } finally {
-    Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    if (originalStorage) {
+      Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    } else {
+      delete globalThis.localStorage;
+    }
     globalThis.window = originalWindow;
   }
 });

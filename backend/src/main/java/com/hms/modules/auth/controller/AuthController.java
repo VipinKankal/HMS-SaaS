@@ -100,10 +100,10 @@ public class AuthController {
     }
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthResponse>> refresh(
-            @Valid @RequestBody RefreshRequest request,
+            @Valid @RequestBody(required = false) RefreshRequest request,
             HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        String refreshToken = request.refreshToken();
+        String refreshToken = request == null ? null : request.refreshToken();
         boolean fromCookie = refreshToken == null || refreshToken.isBlank();
         if (fromCookie) refreshToken = cookieValue(httpRequest, "hms-refresh-token");
         if (refreshToken == null || refreshToken.isBlank()) throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token is invalid");
@@ -113,10 +113,10 @@ public class AuthController {
     }
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(
-            @Valid @RequestBody LogoutRequest request,
+            @Valid @RequestBody(required = false) LogoutRequest request,
             HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        String refreshToken = request.refreshToken();
+        String refreshToken = request == null ? null : request.refreshToken();
         boolean fromCookie = refreshToken == null || refreshToken.isBlank();
         if (fromCookie) refreshToken = cookieValue(httpRequest, "hms-refresh-token");
         if (refreshToken == null || refreshToken.isBlank()) throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token is invalid");

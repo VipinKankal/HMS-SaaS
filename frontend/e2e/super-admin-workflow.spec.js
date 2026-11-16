@@ -4,7 +4,10 @@ const BASE = 'http://localhost:8080';
 
 test('Super Admin registers a hospital and opens its details', async ({ page, request }) => {
   const login = await request.post(`${BASE}/api/v1/auth/login`, {
-    data: { email: 'superadmin@hms.test', password: 'SuperAdmin@2026' },
+    data: {
+      email: process.env.E2E_SUPER_ADMIN_EMAIL || 'superadmin@hms.test',
+      password: process.env.E2E_SUPER_ADMIN_PASSWORD || 'SuperAdmin@2026',
+    },
   });
   expect(login.ok(), await login.text()).toBeTruthy();
   const auth = (await login.json()).data;
@@ -37,7 +40,7 @@ test('Super Admin registers a hospital and opens its details', async ({ page, re
   const hospitalId = (await registration.json()).data.id;
   expect(hospitalId).toBeTruthy();
 
-  const details = await request.get(`${BASE}/api/v1/super-admin/hospitals/${hospitalId}`, { headers });
+  const details = await request.get(`${BASE}/api/v1/organizations/${hospitalId}`, { headers });
   expect(details.ok(), await details.text()).toBeTruthy();
   expect((await details.json()).data.id).toBe(hospitalId);
 

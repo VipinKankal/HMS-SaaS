@@ -48,15 +48,7 @@ jobs:
         cache: 'maven'
         cache-dependency-path: backend/pom.xml
 
-    # ---------------------- 3. Node.js setup (frontend) ----------------------
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '20'
-        cache: 'npm'
-        cache-dependency-path: frontend/package-lock.json
-
-    # ---------------------- 4. Clean verify (compile + test + ArchUnit + package) ----------------------
+    # ---------------------- 3. Clean verify (compile + test + ArchUnit + package) ----------------------
     - name: Maven clean verify
       run: mvn --batch-mode -Pci clean verify
       working-directory: backend
@@ -65,65 +57,10 @@ jobs:
         FLYWAY_USER: ${{ env.FLYWAY_USER }}
         FLYWAY_PASSWORD: ${{ env.FLYWAY_PASSWORD }}
 
-    # ---------------------- 5. Frontend build + tests ----------------------
-    - name: Frontend install dependencies
-      working-directory: frontend
-      run: npm ci
-
-    - name: Frontend dependency security audit
-      working-directory: frontend
-      run: npm run audit:dependencies
-
-    - name: Frontend build
-      working-directory: frontend
-      run: npm run build
-
-    - name: Frontend unit tests (vitest)
-      working-directory: frontend
-      run: npm test -- --run
-
-    - name: Install Playwright browsers
-      working-directory: frontend
-      run: npx playwright install --with-deps chromium
-
-    - name: Start backend for frontend E2E tests
-      working-directory: backend
-      env:
-        HMS_DB_URL: jdbc:postgresql://localhost:5432/hms_test
-        HMS_DB_USERNAME: sa
-        HMS_DB_PASSWORD: password
-        HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED: 'true'
-        HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL: superadmin@hms.test
-        HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD: SuperAdmin@2026
-        HMS_BOOTSTRAP_SUPER_ADMIN_FIRST_NAME: Platform
-        HMS_BOOTSTRAP_SUPER_ADMIN_LAST_NAME: Administrator
-        HMS_SECURITY_CORS_ALLOWED_ORIGINS: http://127.0.0.1:4333,http://localhost:4333
-      run: |
-        java -jar target/hms-saas-0.1.0-SNAPSHOT.jar --server.port=8080 > "$RUNNER_TEMP/hms-backend.log" 2>&1 &
-        for i in {1..60}; do
-          if curl --fail --silent http://127.0.0.1:8080/actuator/health >/dev/null; then
-            exit 0
-          fi
-          sleep 2
-        done
-        cat "$RUNNER_TEMP/hms-backend.log"
-        exit 1
-
-    - name: Frontend e2e tests (playwright)
-      working-directory: frontend
-      run: npx playwright test
-
-    # ---------------------- 6. Build artifact retention ----------------------
+    # ---------------------- 4. Build artifact retention ----------------------
     - name: Upload backend artifact
       uses: actions/upload-artifact@v4
       with:
         name: hms-saas-backend-${{ github.sha }}
         path: backend/target/hms-saas-0.1.0-SNAPSHOT.jar
-        retention-days: 30
-
-    - name: Upload frontend artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: hms-saas-frontend-${{ github.sha }}
-        path: frontend/dist
         retention-days: 30

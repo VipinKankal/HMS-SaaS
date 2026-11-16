@@ -12,10 +12,12 @@ import LaboratorySamples from 'src/roles/laboratory/pages/Samples';
 import RadiologyRequests from 'src/roles/radiology/pages/Requests';
 import LaboratoryWorklist from 'src/roles/laboratory/pages/Worklist';
 import RadiologyDashboard from 'src/roles/radiology/pages/Dashboard';
-import { Outlet, useParams, useSearchParams } from 'react-router-dom';
+import { Outlet, useParams } from 'react-router-dom';
 import { hospitalAdminRoutes } from 'src/roles/hospital-admin/routes';
 import { RadiologyLayout } from 'src/roles/radiology/RadiologyLayout';
 import { OwnerSetupPasswordPage } from 'src/pages/owner-setup-password';
+import { HospitalLogoutControl } from 'src/components/HospitalLogoutDialog';
+import { HospitalRoleGuard } from 'src/components/HospitalRoleGuard';
 import { AdminSetupPasswordPage } from 'src/pages/admin-setup-password';
 import DoctorDashboard from 'src/roles/doctor/pages/dashboard/Dashboard';
 import { LaboratoryLayout } from 'src/roles/laboratory/LaboratoryLayout';
@@ -44,6 +46,7 @@ import { SuperAdminLoginPage } from 'src/roles/super-admin/pages/SuperAdminLogin
 import { BranchSetupPage } from 'src/roles/super-admin/pages/branches/BranchSetupPage';
 import { HospitalAdminLoginPage } from 'src/roles/hospital-admin/pages/login/LoginPage';
 import { HospitalLoginPage } from 'src/roles/hospital-admin/pages/login/HospitalLoginPage';
+import { HospitalForgotPasswordPage } from 'src/roles/hospital-admin/pages/login/HospitalForgotPasswordPage';
 import { CreateAddOnPlanPage } from 'src/roles/super-admin/pages/addons/CreateAddOnPlanPage';
 import { CreateHospitalPage } from 'src/roles/super-admin/pages/hospitals/CreateHospitalPage';
 import { SystemHealthPage } from 'src/roles/super-admin/pages/system-health/SystemHealthPage';
@@ -72,7 +75,7 @@ import { ManageAddOnsPage } from 'src/roles/super-admin/pages/subscription-plans
 import { ActivatePlanPage } from 'src/roles/super-admin/pages/subscription-plans/activate-plan/ActivatePlanPage';
 import { BranchRequestsPage } from 'src/roles/super-admin/pages/branch-requests/branch-requests/BranchRequestsPage';
 import { SiteInspectionPage } from 'src/roles/super-admin/pages/branch-requests/site-inspection/SiteInspectionPage';
-import { StandardPlansPage } from 'src/roles/super-admin/pages/subscription-plans/standard-plans/StandardPlansPage';
+import { CreateStandardPlan } from 'src/roles/super-admin/pages/subscription-plans/standard-plans/CreateStandardPlan';
 import { DowngradePlanPage } from 'src/roles/super-admin/pages/subscription-plans/downgrade-plan/DowngradePlanPage';
 import { OwnerInvitationEmailPreviewPage } from 'src/roles/super-admin/pages/branches/OwnerInvitationEmailPreviewPage';
 import { PlanComparisonPage } from 'src/roles/super-admin/pages/subscription-plans/plan-comparison/PlanComparisonPage';
@@ -83,15 +86,14 @@ import { HospitalRegistrationEmailPreviewPage } from 'src/roles/super-admin/page
 import { PlanRecommendationsPage } from 'src/roles/super-admin/pages/branch-requests/plan-recommendations/PlanRecommendationsPage';
 import { SubscriptionDetailsPage } from 'src/roles/super-admin/pages/subscription-plans/subscription-details/SubscriptionDetailsPage';
 import { BranchRequestDetailsPage } from 'src/roles/super-admin/pages/branch-requests/branch-request-details/BranchRequestDetailsPage';
-import { AddOnPlansPage as SubscriptionAddOnPlansPage } from 'src/roles/super-admin/pages/subscription-plans/addon-plans/AddOnPlansPage';
+import { CreateAddOnPlan } from 'src/roles/super-admin/pages/subscription-plans/addon-plans/CreateAdd-onPlan';
 import { ExpiredSubscriptionsPage } from 'src/roles/super-admin/pages/subscription-plans/expired-subscriptions/ExpiredSubscriptionsPage';
-import { CustomerSubscriptionsPage } from 'src/roles/super-admin/pages/subscription-plans/customer-subscriptions/CustomerSubscriptionsPage';
+import { CustomerSubscriptions } from 'src/roles/super-admin/pages/subscription-plans/customer-subscriptions/CustomerSubscriptions';
 
 function HospitalRecordRoute() {
   const { hospitalId } = useParams();
-  const [searchParams] = useSearchParams();
 
-  return <HospitalRecordPage hospitalId={hospitalId} branchSetupId={searchParams.get('branchSetup')} />;
+  return <HospitalRecordPage hospitalId={hospitalId} />;
 }
 
 const DashboardPage = lazy(() => import('src/pages/dashboard'));
@@ -287,6 +289,14 @@ const routesSection = [
     element: (
       <AuthLayout>
         <HospitalLoginPage />
+      </AuthLayout>
+    ),
+  },
+  {
+    path: 'forgot-password',
+    element: (
+      <AuthLayout>
+        <HospitalForgotPasswordPage />
       </AuthLayout>
     ),
   },
@@ -514,7 +524,7 @@ const routesSection = [
     path: 'super-admin/plans',
     element: (
       <SuperAdminLayout>
-        <CustomerSubscriptionsPage />
+        <CustomerSubscriptions />
       </SuperAdminLayout>
     ),
   },
@@ -522,7 +532,7 @@ const routesSection = [
     path: 'super-admin/plans/standard',
     element: (
       <SuperAdminLayout>
-        <StandardPlansPage />
+        <CreateStandardPlan />
       </SuperAdminLayout>
     ),
   },
@@ -570,7 +580,7 @@ const routesSection = [
     path: 'super-admin/plans/add-ons',
     element: (
       <SuperAdminLayout>
-        <SubscriptionAddOnPlansPage />
+        <CreateAddOnPlan />
       </SuperAdminLayout>
     ),
   },
@@ -594,7 +604,7 @@ const routesSection = [
     path: 'super-admin/plans/customer-subscriptions',
     element: (
       <SuperAdminLayout>
-        <CustomerSubscriptionsPage />
+        <CustomerSubscriptions />
       </SuperAdminLayout>
     ),
   },
@@ -729,13 +739,13 @@ const routesSection = [
   {
     path: 'doctor',
     element: (
-      <DoctorPortalProvider>
-        <DashboardLayout navData={doctorNavData} hideWorkspaces>
+      <HospitalRoleGuard role="DOCTOR"><DoctorPortalProvider>
+        <DashboardLayout navData={doctorNavData} hideWorkspaces accountControl={<HospitalLogoutControl role="DOCTOR" />}>
           <Suspense fallback={renderFallback()}>
             <Outlet />
           </Suspense>
         </DashboardLayout>
-      </DoctorPortalProvider>
+      </DoctorPortalProvider></HospitalRoleGuard>
     ),
     children: [
       { index: true, element: <DoctorDashboard /> },

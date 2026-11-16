@@ -89,6 +89,18 @@ class SubscriptionActivationRequestServiceTest {
     }
 
     @Test
+    void loginNotificationCheckSkipsSubscriptionsWithoutActivationWorkflow() {
+        Subscription legacy = new Subscription();
+        legacy.setStatus("PENDING");
+        when(subscriptions.findByOrganizationIdOrderByCreatedAtDesc(organizationId))
+                .thenReturn(List.of(legacy));
+
+        service().ensureProvisionedAdminInviteNotifications(userId, organizationId);
+
+        verify(onboardings, never()).findBySubscriptionId(any());
+    }
+
+    @Test
     void activateIgnoresUserWithoutExactlyOneBranch() {
         when(userBranches.findByUserIdAndStatus(userId, "ACTIVE")).thenReturn(List.of());
         when(roles.findFirstByOrganizationIdAndCode(organizationId, "HOSPITAL_ADMIN"))

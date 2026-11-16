@@ -57,6 +57,8 @@ function HospitalsPage() {
   const [pageSize] = useState(20);
   const [total, setTotal] = useState(0);
   const [deleteHospital, setDeleteHospital] = useState(null);
+  const [deleteSelected, setDeleteSelected] = useState([]);
+  const [clearSelection, setClearSelection] = useState(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -153,27 +155,60 @@ function HospitalsPage() {
 
   const openDeleteDialog = (hospital) => {
     setDeleteHospital(hospital);
+    setDeleteSelected([]);
     setDeleteConfirmation('');
     setDeleteError('');
   };
 
+  const openBulkDeleteDialog = (hospitals, clear) => {
+    setDeleteHospital(null);
+    setDeleteSelected(hospitals);
+    setClearSelection(() => clear);
+    setDeleteConfirmation('');
+    setDeleteError('');
+  };
+
+  const closeDeleteDialog = () => {
+    setDeleteHospital(null);
+    setDeleteSelected([]);
+  };
+
   const handleDelete = async () => {
-    if (deleteConfirmation.trim() !== deleteHospital?.name) {
-      setDeleteError('Type the hospital name exactly to confirm permanent deletion.');
+    const expected = deleteHospital?.name || `DELETE ${deleteSelected.length}`;
+    if (deleteConfirmation.trim() !== expected) {
+      setDeleteError(`Type ${expected} exactly to confirm permanent deletion.`);
       return;
     }
     setDeleteLoading(true);
     try {
-      const response = await apiFetch(`/api/v1/organizations/${deleteHospital.id}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ organizationName: deleteHospital.name }),
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || 'Permanent deletion failed.');
-      setRegistered((prev) => prev.filter((hospital) => hospital.id !== deleteHospital.id));
-      setTotal((prev) => prev - 1);
-      setDeleteHospital(null);
+      const hospitals = deleteHospital ? [deleteHospital] : deleteSelected;
+      const results = await Promise.all(hospitals.map(async (hospital) => {
+        try {
+          const response = await apiFetch(`/api/v1/organizations/${hospital.id}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ organizationName: hospital.name }),
+          });
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || 'Permanent deletion failed.');
+          return { hospital, error: null };
+        } catch (error) {
+          return { hospital, error };
+        }
+      }));
+      const deleted = results.filter((result) => !result.error);
+      const failed = results.filter((result) => result.error);
+      const deletedIds = new Set(deleted.map((result) => result.hospital.id));
+      setRegistered((prev) => prev.filter((hospital) => !deletedIds.has(hospital.id)));
+      setTotal((prev) => Math.max(0, prev - deleted.length));
+      if (failed.length) {
+        setDeleteError(failed.map(({ hospital, error }) => `${hospital.name}: ${error.message}`).join('; '));
+        setDeleteSelected(failed.map((result) => result.hospital));
+        if (deleteHospital && deleted.length) setDeleteHospital(null);
+      } else {
+        clearSelection?.();
+        closeDeleteDialog();
+      }
     } catch (error) {
       setDeleteError(error.message || 'Permanent deletion failed.');
     } finally {
@@ -183,13 +218,14 @@ function HospitalsPage() {
 
   const deleteDialog = (
     <Dialog
-      open={Boolean(deleteHospital)}
-      onClose={() => !deleteLoading && setDeleteHospital(null)}
+      open={Boolean(deleteHospital || deleteSelected.length)}
+      onClose={() => !deleteLoading && closeDeleteDialog()}
     >
       <DialogTitle>Delete hospital permanently?</DialogTitle>
       <DialogContent>
         <Typography sx={{ mb: 2 }}>
-          This cannot be undone. Type <strong>{deleteHospital?.name}</strong> to confirm.
+          This cannot be undone. {deleteSelected.length > 0 && `Selected hospitals: ${deleteSelected.map((hospital) => hospital.name).join(', ')}. `}
+          Type <strong>{deleteHospital?.name || `DELETE ${deleteSelected.length}`}</strong> to confirm.
         </Typography>
         <TextField
           autoFocus
@@ -202,7 +238,7 @@ function HospitalsPage() {
         />
       </DialogContent>
       <DialogActions>
-        <Button disabled={deleteLoading} onClick={() => setDeleteHospital(null)}>
+        <Button disabled={deleteLoading} onClick={closeDeleteDialog}>
           Cancel
         </Button>
         <Button color="error" disabled={deleteLoading} onClick={handleDelete} variant="contained">
@@ -224,6 +260,7 @@ function HospitalsPage() {
         onView={(hospital) => navigate(`/super-admin/hospitals/${hospital.id}`)}
         onEdit={(hospital) => openEditor(hospital)}
         onRemove={openDeleteDialog}
+        onRemoveSelected={openBulkDeleteDialog}
         extraContent={deleteDialog}
         showVerified={false}
         showStatus={false}

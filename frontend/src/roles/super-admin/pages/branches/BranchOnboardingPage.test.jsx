@@ -10,7 +10,6 @@ const mainBranch = {
   city: 'Pune',
   state: 'Maharashtra',
   pin: '411001',
-  waiverReason: 'Remote verification approved',
 };
 
 describe('buildBranchRegistrationRequest', () => {
@@ -19,7 +18,7 @@ describe('buildBranchRegistrationRequest', () => {
       'organization-id',
       'plan-id',
       mainBranch,
-      [{ ...mainBranch, name: 'Satellite Clinic', visitRequired: true, waiverReason: '' }],
+      [{ ...mainBranch, name: 'Satellite Clinic', visitRequired: true }],
       false
     );
 
@@ -38,7 +37,6 @@ describe('buildBranchRegistrationRequest', () => {
           country: 'India',
           mainBranch: true,
           visitRequired: false,
-          waiverReason: 'Remote verification approved',
         },
         {
           name: 'Satellite Clinic',
@@ -51,7 +49,6 @@ describe('buildBranchRegistrationRequest', () => {
           country: 'India',
           mainBranch: false,
           visitRequired: true,
-          waiverReason: null,
         },
       ],
     });

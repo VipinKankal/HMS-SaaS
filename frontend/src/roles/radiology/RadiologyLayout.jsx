@@ -3,6 +3,8 @@ import './styles/radiology.css';
 import { Outlet } from 'react-router-dom';
 import { Iconify } from 'src/components/iconify';
 import { DashboardLayout } from 'src/layouts/dashboard';
+import { HospitalLogoutControl } from 'src/components/HospitalLogoutDialog';
+import { HospitalRoleGuard } from 'src/components/HospitalRoleGuard';
 
 import { useRadiologyDemo, RadiologyDemoProvider } from './context/RadiologyDemoContext';
 
@@ -15,4 +17,4 @@ const navData = [
   { title: 'Notifications', path: '/radiology/notifications', icon: <Iconify icon="solar:bell-bing-bold-duotone" /> },
 ];
 function DemoBadge() { const { state } = useRadiologyDemo(); return <div className="radio-demo-badge">RADIOLOGY DEMO · {state.studies.length} studies</div>; }
-export function RadiologyLayout() { return <RadiologyDemoProvider><DashboardLayout navData={navData} hideWorkspaces><DemoBadge /><Outlet /></DashboardLayout></RadiologyDemoProvider>; }
+export function RadiologyLayout() { return <HospitalRoleGuard role="RADIOLOGY"><RadiologyDemoProvider><DashboardLayout navData={navData} hideWorkspaces accountControl={<HospitalLogoutControl role="RADIOLOGY" />}><DemoBadge /><Outlet /></DashboardLayout></RadiologyDemoProvider></HospitalRoleGuard>; }

@@ -1,147 +1,95 @@
 import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
 import Button from '@mui/material/Button';
-import { useState, useEffect } from 'react';
-import Checkbox from '@mui/material/Checkbox';
+import Table from '@mui/material/Table';
 import TableRow from '@mui/material/TableRow';
-import { useNavigate } from 'react-router-dom';
+import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import TablePagination from '@mui/material/TablePagination';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { apiFetch } from 'src/services/apiClient';
 import { DashboardContent } from 'src/layouts/dashboard';
-import { HmsDataTable } from 'src/components/common/table';
 
 let branches = [];
 
 function BranchSetupPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const [branchList, setBranchList] = useState([]);
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(5);
+  const [result, setResult] = useState({ content: [], totalElements: 0 });
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
-  const loadBranchList = async () => {
-    setLoading(true);
-    setLoadError('');
-    try {
-      const orgResponse = await apiFetch('/api/v1/organizations?size=100');
-      const orgBody = await orgResponse.json().catch(() => ({}));
-      if (!orgResponse.ok || orgBody.success === false) throw new Error('Unable to load hospitals.');
-      const organizations = orgBody.data?.content || [];
-
-      const branchResponse = await apiFetch('/api/v1/branches?size=100');
-      const branchBody = await branchResponse.json().catch(() => ({}));
-      if (!branchResponse.ok || branchBody.success === false) throw new Error('Unable to load branches.');
-      const serverBranches = branchBody.data?.content || [];
-
-      const list = [];
-
-      organizations.forEach((hospital) => {
-        const hospitalBranches = serverBranches.filter((b) => b.organizationId === hospital.id);
-        if (hospitalBranches.length === 0) {
-          list.push({
-            id: `${hospital.id}-setup`,
-            hospitalId: hospital.id,
-            isHospitalSetup: true,
-            name: hospital.name,
-            code: hospital.code || '-',
-            hospital: hospital.name,
-            city: hospital.city || '-',
-            hospitalType: '-',
-            setupStatus: 'SETUP_PENDING',
-          });
-        }
-      });
-
-      serverBranches.forEach((branch) => {
-        const hospital = organizations.find((h) => h.id === branch.organizationId);
-        if (!['SETUP_PENDING', 'SETUP_COMPLETED'].includes(branch.setupStatus)) {
-          throw new Error(`Branch setup status data error for ${branch.name || branch.id}: missing or invalid setup status.`);
-        }
-        list.push({
-          id: branch.id,
-          branchId: branch.id,
-          hospitalId: branch.organizationId,
-          isHospitalSetup: false,
-          name: branch.name || '-',
-          code: branch.code || '-',
-          hospital: hospital?.name || '-',
-          city: branch.city || '-',
-          hospitalType: '-',
-          setupStatus: branch.setupStatus,
-          mainBranch: Boolean(branch.mainBranch),
-        });
-      });
-
-      branches = list;
-      setBranchList(list);
-    } catch (error) {
-      setBranchList([]);
-      branches = [];
-      setLoadError(error.message || 'Unable to load hospital branches.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    const timer = setTimeout(() => { setPage(0); setQuery(search.trim()); }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
-    loadBranchList();
-  }, [reloadKey]);
-
-  const headLabel = [
-    { id: 'name', label: 'Hospital Name' },
-    { id: 'city', label: 'City' },
-    { id: 'hospitalType', label: 'Hospital Type' },
-    { id: 'setupStatus', label: 'Status' },
-    { id: '' },
-  ];
-
-  const renderRow = ({
-    row,
-    rowKey,
-    selected,
-    onSelectRow,
-  }) => {
-    const branchKey = row.branchId || rowKey;
-    const destination = row.isHospitalSetup
-      ? `/super-admin/branch-setup/register?hospitalId=${encodeURIComponent(row.hospitalId)}`
-      : `/super-admin/branch-setup/${branchKey}?hospitalId=${encodeURIComponent(row.hospitalId || '')}`;
-    const handleEdit = () => navigate(destination);
-    return (
-      <TableRow key={rowKey} hover tabIndex={-1} role="checkbox" selected={selected}>
-        <TableCell padding="checkbox">
-          <Checkbox disableRipple checked={selected} onChange={onSelectRow} />
-        </TableCell>
-        <TableCell component="th" scope="row">
-          <Typography variant="body2">{row.name}</Typography>
-        </TableCell>
-        <TableCell>{row.city || '-'}</TableCell>
-        <TableCell>{row.hospitalType || '-'}</TableCell>
-        <TableCell>{row.setupStatus === 'SETUP_COMPLETED' ? 'Setup Complete' : 'Pending Setup'}</TableCell>
-        <TableCell align="right">
-          {row.setupStatus === 'SETUP_PENDING' && <Button size="small" onClick={handleEdit}>Continue Setup</Button>}
-        </TableCell>
-      </TableRow>
-    );
-  };
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const params = new URLSearchParams({ page: String(page), size: String(size), search: query });
+        const response = await apiFetch(`/api/v1/super-admin/hospital-registrations/pending-branch-setup?${params}`);
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to load hospitals.');
+        if (active) {
+          setResult(body.data);
+          branches = body.data.content;
+        }
+      } catch (failure) {
+        if (active) setError(failure.message || 'Unable to load hospitals.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    load();
+    return () => { active = false; };
+  }, [page, size, query, reloadKey]);
 
   return (
     <DashboardContent>
       <Box sx={{ mb: 3 }}>
         <Typography variant="h4">Hospital Branches</Typography>
-        <TextField fullWidth size="small" sx={{ mt: 2, maxWidth: 520 }} placeholder="Search hospital name, code or city..." value={search} onChange={(event) => setSearch(event.target.value)} />
+        <TextField fullWidth size="small" sx={{ mt: 2, maxWidth: 520 }}
+          placeholder="Search hospital name, code or city..." value={search}
+          onChange={(event) => setSearch(event.target.value)} />
       </Box>
-      {loading && <Typography color="text.secondary">Loading branches...</Typography>}
-      {!loading && loadError && (
-        <Box>
-          <Typography color="error">{loadError}</Typography>
-          <Button sx={{ mt: 1 }} onClick={() => setReloadKey((value) => value + 1)}>Retry</Button>
-        </Box>
-      )}
-      {!loading && !loadError && (
-        <HmsDataTable title="" data={branchList} filterQuery={search.trim()} headLabel={headLabel} showSelection rowRenderer={renderRow} rowsPerPageOptions={[5, 10, 25]} defaultRowsPerPage={5} notFoundMessage="No matching hospitals found" />
-      )}
+      {loading && <Typography color="text.secondary">Loading hospitals...</Typography>}
+      {error && <Box><Typography color="error">{error}</Typography>
+        <Button onClick={() => setReloadKey((value) => value + 1)}>Retry</Button></Box>}
+      {!loading && !error && <Card>
+        <Table>
+          <TableHead><TableRow>
+            <TableCell>Hospital Name</TableCell><TableCell>City</TableCell>
+            <TableCell>Hospital Type</TableCell><TableCell>Status</TableCell><TableCell />
+          </TableRow></TableHead>
+          <TableBody>
+            {result.content.map((hospital) => <TableRow key={hospital.id}>
+              <TableCell>{hospital.name}</TableCell>
+              <TableCell>{hospital.city || '-'}</TableCell>
+              <TableCell>{hospital.hospitalType || '-'}</TableCell>
+              <TableCell>Pending Setup</TableCell>
+              <TableCell align="right"><Button size="small" onClick={() => navigate(
+                `/super-admin/branch-setup/register?hospitalId=${encodeURIComponent(hospital.id)}`
+              )}>Continue Setup</Button></TableCell>
+            </TableRow>)}
+            {!result.content.length && <TableRow><TableCell colSpan={5} align="center">No pending hospitals found</TableCell></TableRow>}
+          </TableBody>
+        </Table>
+        <TablePagination component="div" page={page} count={result.totalElements} rowsPerPage={size}
+          rowsPerPageOptions={[5, 10, 25]} onPageChange={(_, nextPage) => setPage(nextPage)}
+          onRowsPerPageChange={(event) => { setSize(Number(event.target.value)); setPage(0); }} />
+      </Card>}
     </DashboardContent>
   );
 }

@@ -34,7 +34,6 @@ import { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import { SubscriptionTabs } from 'src/roles/super-admin/components/SubscriptionTabs';
 
 const labelColor = (status) =>
   status === 'ACTIVE'
@@ -56,10 +55,9 @@ const calculatePlanPricing = ({ monthly, setupFee, discountPercent, taxPercent }
   const gst = taxRate ? money(basePrice * taxRate / (100 + taxRate)) : 0;
   return { basePrice, discount, gst, setup, finalPayable: money(basePrice - discount + setup), taxRate };
 };
-function Shell({ tab, title, children }) {
+function Shell({ title, children }) {
   return (
     <DashboardContent>
-      {!tab.includes('/customer-subscriptions') && <SubscriptionTabs value={tab} />}
       <Box className="subscription-workflow-heading">
         <Typography variant="h4">{title}</Typography>
       </Box>

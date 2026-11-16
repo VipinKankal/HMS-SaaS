@@ -115,10 +115,9 @@ describe('SUPER_ADMIN auth cleanup', () => {
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ refreshToken: 'refresh' }),
-        headers: expect.objectContaining({ get: expect.any(Function) }),
+        headers: expect.objectContaining({ Authorization: 'Bearer token' }),
       })
     );
-    expect(fetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer token');
     expect(storage.getItem('hms-super-admin-auth')).toBeNull();
   });
 });

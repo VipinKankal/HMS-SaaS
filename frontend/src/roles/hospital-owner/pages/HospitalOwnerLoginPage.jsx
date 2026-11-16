@@ -8,7 +8,6 @@ import { useNavigate } from 'react-router-dom';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { apiFetch } from 'src/services/apiClient';
-import { getPlatformLoginUrl } from 'src/services/hostnameResolver';
 
 import { ownerIdentity, readOwnerAuth, OWNER_AUTH_STORAGE_KEY } from '../services/ownerSession';
 
@@ -71,7 +70,7 @@ function HospitalOwnerLoginPage() {
     <TextField label="Email address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth />
     <TextField label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required fullWidth />
     <Button type="submit" variant="contained" size="large" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</Button>
-    <Link component="a" href={getPlatformLoginUrl()} underline="hover" align="center">Super Admin login</Link>
+    <Link component="a" href="/forgot-password" underline="hover" align="center">Forgot Password?</Link>
   </Stack></Box>;
 }
 

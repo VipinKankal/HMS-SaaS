@@ -13,6 +13,8 @@ import IconButton from '@mui/material/IconButton';
 import Autocomplete from '@mui/material/Autocomplete';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from 'src/layouts/dashboard';
+import { HospitalLogoutDialog } from 'src/components/HospitalLogoutDialog';
+import { HospitalRoleGuard } from 'src/components/HospitalRoleGuard';
 
 import DemoTools from './components/DemoTools';
 import { useDemo, DemoProvider } from './context/DemoContext';
@@ -53,9 +55,8 @@ function ReceptionistNotificationControl() {
 
 function ReceptionistAccountControl() {
   const navigate = useNavigate();
-  const [loggedOut, setLoggedOut] = useState(false);
-  if (loggedOut) return <Button size="small" startIcon={<LogOut size={15} />} onClick={() => setLoggedOut(false)}>Resume demo</Button>;
-  return <><IconButton aria-label="Profile and security" onClick={() => navigate('/receptionist/profile-security')}><Avatar sx={{ width: 34, height: 34, bgcolor: 'primary.lighter', color: 'primary.dark', fontSize: 14 }}>AD</Avatar></IconButton><IconButton aria-label="Logout" onClick={() => setLoggedOut(true)}><LogOut size={18} /></IconButton></>;
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  return <><IconButton aria-label="Profile and security" onClick={() => navigate('/receptionist/profile-security')}><Avatar sx={{ width: 34, height: 34, bgcolor: 'primary.lighter', color: 'primary.dark', fontSize: 14 }}>AD</Avatar></IconButton><IconButton aria-label="Logout" onClick={() => setLogoutOpen(true)}><LogOut size={18} /></IconButton>{logoutOpen && <HospitalLogoutDialog role="RECEPTIONIST" onCancel={() => setLogoutOpen(false)} />}</>;
 }
 
 function DemoToolsControl() {
@@ -70,5 +71,5 @@ function ReceptionistShell() {
 }
 
 export function ReceptionistLayout() {
-  return <DemoProvider><ReceptionistShell /></DemoProvider>;
+  return <HospitalRoleGuard role="RECEPTIONIST"><DemoProvider><ReceptionistShell /></DemoProvider></HospitalRoleGuard>;
 }

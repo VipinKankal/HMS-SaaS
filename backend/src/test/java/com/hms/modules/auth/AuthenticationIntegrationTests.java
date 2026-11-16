@@ -205,11 +205,13 @@ class AuthenticationIntegrationTests {
         assertTenantHostResolves(first);
         assertTenantHostResolves(second);
         AuthResponse a = auth.login(new LoginRequest(first.email(), PASSWORD));
+        AuthResponse anotherSession = auth.login(new LoginRequest(first.email(), PASSWORD));
         AuthResponse b = auth.login(new LoginRequest(second.email(), PASSWORD));
         assertThatThrownBy(() -> auth.logout(first.user(), new LogoutRequest(b.refreshToken()))).isInstanceOf(UnauthorizedException.class);
         assertThat(auth.refresh(new RefreshRequest(b.refreshToken()), host(second)).accessToken()).isNotBlank();
         auth.logout(first.user(), new LogoutRequest(a.refreshToken()));
         mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + a.accessToken())).andExpect(status().isUnauthorized());
+        assertThat(auth.refresh(new RefreshRequest(anotherSession.refreshToken()), host(first)).accessToken()).isNotBlank();
     }
 
     @Test void duplicateEmailRequiresExplicitOrganization() {
@@ -332,6 +334,63 @@ class AuthenticationIntegrationTests {
                 Integer.class, f.user())).isEqualTo(1);
     }
 
+    @Test void hospitalOtpResetIsTenantScopedSingleUseAndRevokesExistingSession() throws Exception {
+        Fixture hospital = fixture();
+        Fixture anotherHospital = fixture();
+        AuthResponse oldSession = auth.login(new LoginRequest(hospital.email(), PASSWORD));
+        String request = mapper.writeValueAsString(Map.of("email", hospital.email()));
+        mvc.perform(post("/api/v1/auth/forgot-password").header("Host", host(hospital))
+                        .contentType("application/json").content(request))
+                .andExpect(status().isOk());
+        String emailBody = jdbc.queryForObject(
+                "SELECT body FROM notifications WHERE event_type = 'HOSPITAL_PASSWORD_RESET_OTP' AND recipient = ? ORDER BY created_at DESC LIMIT 1",
+                String.class, hospital.email());
+        java.util.regex.Matcher code = java.util.regex.Pattern.compile("code is ([0-9]{6})").matcher(emailBody);
+        assertThat(code.find()).isTrue();
+        String otp = code.group(1);
+        mvc.perform(post("/api/v1/auth/forgot-password").header("Host", host(hospital))
+                        .contentType("application/json").content(request))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM password_reset_tokens WHERE user_id = ? AND otp_hash IS NOT NULL",
+                Integer.class, hospital.user())).isEqualTo(1);
+        String wrongOtp = otp.equals("000000") ? "000001" : "000000";
+        mvc.perform(post("/api/v1/auth/verify-reset-otp").header("Host", host(hospital))
+                        .contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("email", hospital.email(), "otp", wrongOtp))))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT otp_attempts FROM password_reset_tokens WHERE user_id = ? AND otp_hash IS NOT NULL",
+                Integer.class, hospital.user())).isEqualTo(1);
+        String verify = mapper.writeValueAsString(Map.of("email", hospital.email(), "otp", otp));
+        mvc.perform(post("/api/v1/auth/verify-reset-otp").header("Host", host(anotherHospital))
+                        .contentType("application/json").content(verify))
+                .andExpect(status().isBadRequest());
+        String verificationResponse = mvc.perform(post("/api/v1/auth/verify-reset-otp").header("Host", host(hospital))
+                        .contentType("application/json").content(verify))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String resetToken = mapper.readTree(verificationResponse).path("data").path("resetToken").asText();
+        assertThat(resetToken).isNotBlank();
+        mvc.perform(post("/api/v1/auth/verify-reset-otp").header("Host", host(hospital))
+                        .contentType("application/json").content(verify))
+                .andExpect(status().isBadRequest());
+        String reset = mapper.writeValueAsString(Map.of("token", resetToken, "newPassword", "Changed-regression-password-42"));
+        mvc.perform(post("/api/v1/auth/reset-password").header("Host", host(anotherHospital))
+                        .contentType("application/json").content(reset))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/auth/reset-password").header("Host", host(hospital))
+                        .contentType("application/json").content(reset))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/auth/reset-password").header("Host", host(hospital))
+                        .contentType("application/json").content(reset))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/me").header("Host", host(hospital))
+                        .header("Authorization", "Bearer " + oldSession.accessToken()))
+                .andExpect(status().isUnauthorized());
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(oldSession.refreshToken()), host(hospital)))
+                .isInstanceOf(UnauthorizedException.class);
+        assertThat(auth.login(new LoginRequest(hospital.email(), "Changed-regression-password-42")).accessToken()).isNotBlank();
+    }
+
     @Test void forgotPasswordNeverEnumeratesAccountsOrCreatesTokensForUnknownEmail() throws Exception {
         String email = "nobody-" + UUID.randomUUID() + "@example.test";
         int tokensBefore = Objects.requireNonNull(
@@ -367,7 +426,7 @@ class AuthenticationIntegrationTests {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/v1/auth/sessions").header("Host", host(f))
                         .header("Authorization", "Bearer " + response.accessToken()))
-                .andExpect(status().isOk()).andExpect(jsonPath("data").isEmpty());
+                .andExpect(status().isUnauthorized());
         assertThatThrownBy(() -> auth.refresh(new RefreshRequest(response.refreshToken()), host(f)))
                 .isInstanceOf(UnauthorizedException.class);
     }

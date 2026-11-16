@@ -16,7 +16,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { apiFetch } from 'src/services/apiClient';
 import DialogTitle from '@mui/material/DialogTitle';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import { DashboardContent } from 'src/layouts/dashboard';
@@ -53,7 +53,6 @@ function buildBranchRegistrationRequest(
     country: 'India',
     mainBranch: index === 0,
     visitRequired: index === 0 ? mainVisitRequired : item.visitRequired !== false,
-    waiverReason: item.waiverReason || null,
   }));
 
   return { organizationId, planId, branches };
@@ -322,8 +321,6 @@ function InitialBranchOnboardingPage() {
     city: onboardingHospital?.city || '',
     state: onboardingHospital?.state || '',
     pin: onboardingHospital?.pinCode || '',
-    waiverReason: '',
-    waiverAuthorized: false,
   });
   const setupIdentity = branch
     ? `${branchHospitalName} Â· ${branch.name} (${branch.code})`
@@ -333,6 +330,7 @@ function InitialBranchOnboardingPage() {
   const isSingleBranch = structure === 'single';
   const workflowSteps = steps;
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submissionAttempt = useRef(null);
   const [submissionError, setSubmissionError] = useState('');
 
   useEffect(() => {
@@ -404,15 +402,12 @@ function InitialBranchOnboardingPage() {
   };
   const validateBranches = () => {
     const branchEntries = [mainHospital, ...extraBranches];
-    const hasInvalidBranch = branchEntries.some((item, index) => {
-      const isMain = index === 0;
-      const visitRequired = isMain ? mainVisitRequired : item.visitRequired;
+    const hasInvalidBranch = branchEntries.some((item) => {
       const requiredFields = !item.name || !item.contact || !item.email || !/^\S+@\S+\.\S+$/.test(item.email) || !item.address || !item.city || !item.state || !item.pin;
-      const waiverRequired = !visitRequired && (!item.waiverReason?.trim() || !item.waiverAuthorized);
-      return requiredFields || waiverRequired;
+      return requiredFields;
     });
     if (hasInvalidBranch) {
-      setSubmissionError('Complete every branch field and confirm each Site Visit Not Required waiver.');
+      setSubmissionError('Complete every required branch field.');
       return false;
     }
     setSubmissionError('');
@@ -427,15 +422,15 @@ function InitialBranchOnboardingPage() {
     if (!validateBranches()) return;
     setIsSubmitting(true);
     try {
+      const requestBody = JSON.stringify(buildBranchRegistrationRequest(
+        onboardingHospital.id, selectedPlan, mainHospital, extraBranches, mainVisitRequired
+      ));
+      if (submissionAttempt.current?.body !== requestBody) {
+        submissionAttempt.current = { body: requestBody, key: crypto.randomUUID() };
+      }
       const response = await apiFetch('/api/v1/super-admin/branch-registrations', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify(buildBranchRegistrationRequest(
-          onboardingHospital.id,
-          selectedPlan,
-          mainHospital,
-          extraBranches,
-          mainVisitRequired
-        )),
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': submissionAttempt.current.key },
+        body: requestBody,
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || 'Unable to register branches.');
@@ -613,21 +608,6 @@ function InitialBranchOnboardingPage() {
                   <TextField fullWidth required label="PIN Code" value={mainHospital.pin} onChange={updateMainHospital('pin')} />
                 </Grid>
               </Grid>
-              {!mainVisitRequired && (
-                <Stack spacing={1} sx={{ mt: 2 }}>
-                  <TextField
-                    fullWidth
-                    required
-                    label="Site Visit waiver justification"
-                    value={mainHospital.waiverReason}
-                    onChange={updateMainHospital('waiverReason')}
-                  />
-                  <FormControlLabel
-                    control={<Checkbox checked={mainHospital.waiverAuthorized} onChange={(event) => setMainHospital((current) => ({ ...current, waiverAuthorized: event.target.checked }))} />}
-                    label="I confirm this Site Visit Not Required decision is authorized."
-                  />
-                </Stack>
-              )}
               {extraBranches.map((extraBranch, index) => (
                 <Card key={extraBranch.id} variant="outlined" sx={{ p: 2, mt: 2 }}>
                   <Stack direction="row" alignItems="center" justifyContent="space-between">
@@ -686,12 +666,6 @@ function InitialBranchOnboardingPage() {
                       <TextField fullWidth required label="PIN Code" value={extraBranch.pin || ''} onChange={(event) => setExtraBranches((current) => current.map((item) => item.id === extraBranch.id ? { ...item, pin: event.target.value } : item))} />
                     </Grid>
                   </Grid>
-                  {!extraBranch.visitRequired && (
-                    <Stack spacing={1} sx={{ mt: 2 }}>
-                      <TextField fullWidth required label="Site Visit waiver justification" value={extraBranch.waiverReason || ''} onChange={(event) => setExtraBranches((current) => current.map((item) => item.id === extraBranch.id ? { ...item, waiverReason: event.target.value } : item))} />
-                      <FormControlLabel control={<Checkbox checked={!!extraBranch.waiverAuthorized} onChange={(event) => setExtraBranches((current) => current.map((item) => item.id === extraBranch.id ? { ...item, waiverAuthorized: event.target.checked } : item))} />} label="I confirm this Site Visit Not Required decision is authorized." />
-                    </Stack>
-                  )}
                 </Card>
               ))}
               {structure === 'multiple' && (
@@ -701,7 +675,7 @@ function InitialBranchOnboardingPage() {
                   onClick={() =>
                     setExtraBranches((currentBranches) => [
                       ...currentBranches,
-                      { id: crypto.randomUUID(), name: '', code: '', contact: '', email: '', address: '', city: '', state: '', pin: '', sameAddress: false, visitRequired: true, waiverReason: '', waiverAuthorized: false, plan: '' },
+                      { id: crypto.randomUUID(), name: '', code: '', contact: '', email: '', address: '', city: '', state: '', pin: '', sameAddress: false, visitRequired: true, plan: '' },
                     ])
                   }
                   sx={{ mt: 2 }}

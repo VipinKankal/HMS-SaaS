@@ -128,17 +128,21 @@ class SessionManager {
   async logout() {
     const auth = this.getAuth();
     try {
-      if (auth?.refreshToken) {
-        await this.apiFetch('/api/v1/auth/logout', {
+      if (auth?.refreshToken && auth?.accessToken) {
+        const response = await fetch(new URL('/api/v1/auth/logout', window.location.origin), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.accessToken}` },
           body: JSON.stringify({ refreshToken: auth.refreshToken }),
         });
+        if (response.status === 401) {
+          this.clearAuth();
+          return;
+        }
+        if (!response.ok) throw new Error('Logout failed. Please retry.');
       }
-    } catch {
-      // Local logout must still complete when the backend is unavailable.
-    } finally {
       this.clearAuth();
+    } catch (error) {
+      throw new Error(error.message || 'Unable to contact the server. Please retry logout.');
     }
   }
 
@@ -247,8 +251,9 @@ class SessionManager {
 const sessionManagers = {};
 
 function getSessionManager(role) {
+  if (!SESSION_KEYS[role]) throw new Error(`Unsupported session role: ${role}`);
   if (!sessionManagers[role]) {
-    const storageKey = SESSION_KEYS[role] || SESSION_KEYS.SUPER_ADMIN;
+    const storageKey = SESSION_KEYS[role];
     sessionManagers[role] = new SessionManager(storageKey, role);
   }
   return sessionManagers[role];

@@ -58,7 +58,7 @@ function HospitalRegistrationSuccessPage({ hospitalId: hospitalIdProp, embedded 
       <Typography><b>Hospital Name:</b> {hospital.name}</Typography>
       <Typography><b>Hospital Code:</b> {hospital.code}</Typography>
       <Typography><b>Hospital ID:</b> {hospital.id}</Typography>
-      <Typography><b>Hospital Setup:</b> PENDING_SETUP</Typography>
+      <Typography><b>Hospital Setup:</b> SETUP_PENDING</Typography>
       <Typography><b>Private Hospital URL:</b> {url?.fullUrl || 'Unavailable'}</Typography>
       <Typography><b>URL status:</b> {url?.status === 'RESERVED' ? 'RESERVED – NOT ACTIVE' : (url?.status || 'Unavailable')}</Typography>
       <Typography><b>Registered Owner:</b> {hospital.ownerEmail || 'Unavailable'}</Typography>

@@ -1,8 +1,8 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { apiFetch } from 'src/services/apiClient';
-import { vi, it, expect, describe, beforeEach } from 'vitest';
-import { screen, render, waitFor, fireEvent, waitForElementToBeRemoved } from '@testing-library/react';
+import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
+import { screen, render, waitFor, cleanup, fireEvent, waitForElementToBeRemoved } from '@testing-library/react';
 
 import { HospitalsPage } from './HospitalsPage';
 
@@ -11,7 +11,10 @@ vi.mock('src/services/apiClient', () => ({ apiFetch: vi.fn() }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
 
 vi.mock('src/sections/user/view', () => ({
-  UserView: ({ children, extraContent }) => <>{children}{extraContent}</>,
+  UserView: ({ children, extraContent, data, onRemoveSelected }) => <>
+    <button onClick={() => onRemoveSelected(data, () => {})}>Delete selected</button>
+    {children}{extraContent}
+  </>,
 }));
 
 const response = (body) => ({
@@ -20,6 +23,7 @@ const response = (body) => ({
 });
 
 describe('HospitalsPage permanent deletion', () => {
+  afterEach(() => cleanup());
   beforeEach(() => {
     vi.mocked(apiFetch)
       .mockResolvedValueOnce(response({
@@ -46,5 +50,29 @@ describe('HospitalsPage permanent deletion', () => {
       })
     ));
     expect(screen.queryByText('Acme Hospital')).toBeNull();
+  });
+
+  it('deletes selected hospitals after bulk confirmation', async () => {
+    vi.mocked(apiFetch).mockReset();
+    vi.mocked(apiFetch)
+      .mockResolvedValueOnce(response({
+        data: { content: [
+          { id: 'hospital-1', name: 'Acme Hospital', city: 'Pune', status: 'ACTIVE' },
+          { id: 'hospital-2', name: 'City Hospital', city: 'Pune', status: 'ACTIVE' },
+        ] },
+        meta: { totalItems: 2 },
+      }))
+      .mockResolvedValue(response({}));
+    render(<HospitalsPage />, { wrapper: MemoryRouter });
+
+    await screen.findByText('City Hospital');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected' }));
+    expect(screen.getByText(/Selected hospitals: Acme Hospital, City Hospital/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Hospital name'), { target: { value: 'DELETE 2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+
+    await waitForElementToBeRemoved(() => screen.queryByRole('dialog'));
+    expect(apiFetch).toHaveBeenCalledWith('/api/v1/organizations/hospital-1', expect.objectContaining({ method: 'DELETE' }));
+    expect(apiFetch).toHaveBeenCalledWith('/api/v1/organizations/hospital-2', expect.objectContaining({ method: 'DELETE' }));
   });
 });

@@ -1,12 +1,12 @@
 import './HospitalOwnerWorkspacePage.css';
 
-import { useEffect } from 'react';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { DashboardContent } from 'src/layouts/dashboard';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { HospitalLogoutDialog } from 'src/components/HospitalLogoutDialog';
 
 const pageDetails = {
   organization: ['My Organization', 'Hospital profile, registration and compliance information.'],
@@ -27,11 +27,7 @@ const pageDetails = {
 function HospitalOwnerWorkspacePage() {
   const navigate = useNavigate();
   const key = useLocation().pathname.split('/').at(-1);
-  useEffect(() => {
-    if (key !== 'logout') return;
-    sessionStorage.removeItem('hms-onboarding-owner-session:v1');
-    navigate('/', { replace: true });
-  }, [key, navigate]);
+  if (key === 'logout') return <HospitalLogoutDialog role="HOSPITAL_OWNER" onCancel={() => navigate('/hospital-owner', { replace: true })} />;
   const [title, description] = pageDetails[key] ?? [
     'Hospital Owner',
     'This module is unavailable.',

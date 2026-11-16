@@ -582,7 +582,7 @@ class DatabaseFoundationIntegrationTests {
                            OR (table_name = 'organizations' AND column_name = 'registration_status'
                                AND column_default = '''COMPLETED''::character varying')
                            OR (table_name = 'organizations' AND column_name = 'hospital_setup_status'
-                               AND column_default = '''PENDING_SETUP''::character varying')
+                               AND column_default = '''SETUP_PENDING''::character varying')
                            OR (table_name = 'plans' AND column_name IN (
                                'modules', 'row_version', 'category', 'grace_period_days', 'storage_limit_gb')))
                     """, String.class, tableName);

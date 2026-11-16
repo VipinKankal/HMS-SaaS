@@ -50,7 +50,7 @@ export function isPathAllowedForHost(type, pathname) {
   const platformRoutes = ['/super-admin', '/', '/user', '/products', '/blog', '/sign-in', '/404'];
   const tenantRoutes = [
     '/hospital-owner', '/hospital-admin', '/hospital', '/doctor', '/receptionist',
-    '/laboratory', '/radiology', '/login', '/accept-invitation', '/demo-owner-setup',
+    '/laboratory', '/radiology', '/login', '/forgot-password', '/accept-invitation', '/demo-owner-setup',
     '/demo-admin-setup', '/owner/setup-password', '/admin/setup-password', '/404',
   ];
 

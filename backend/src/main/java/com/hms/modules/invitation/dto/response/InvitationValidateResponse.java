@@ -11,6 +11,7 @@ import java.util.UUID;
 public record InvitationValidateResponse(
         UUID organizationId,
         String organizationName,
+        String ownerName,
         UUID branchId,
         String branchName,
         String email,

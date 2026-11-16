@@ -56,6 +56,7 @@ import com.hms.modules.timeline.entity.BranchSetupStep;
 import com.hms.modules.timeline.repository.BranchSetupStepRepository;
 import com.hms.modules.timeline.service.TimelineService;
 import com.hms.roles.superadmin.plans.entity.Plan;
+import com.hms.roles.superadmin.plans.entity.PlanFeature;
 import com.hms.modules.subscription.entity.Subscription;
 import com.hms.roles.superadmin.plans.repository.PlanRepository;
 import com.hms.roles.superadmin.plans.repository.PlanFeatureRepository;
@@ -564,26 +565,27 @@ public class BranchOnboardingService {
     }
 
     @Transactional
-    public BranchOnboardingResponse scheduleSiteVisit(UUID onboardingId, LocalDate visitDate, LocalTime visitTime) {
+    public BranchOnboardingResponse scheduleSiteVisit(UUID onboardingId, String personName, LocalDate visitDate, LocalTime visitTime) {
         authorization.requireRole("SUPER_ADMIN");
         BranchOnboarding onboarding = requirePendingRequestForUpdate(onboardingId);
         if ("INCOMPLETE".equals(onboarding.getOnboardingStatus()))
             throw new BusinessValidationException("ONBOARDING_INCOMPLETE", "A visit cannot be scheduled for an incomplete onboarding");
         if ("COMPLETED".equals(onboarding.getVisitStatus()))
             throw new BusinessValidationException("VISIT_ALREADY_COMPLETED", "A completed visit cannot be rescheduled");
-        if (visitDate == null || visitDate.isBefore(LocalDate.now()) || visitTime == null)
+        if (personName == null || personName.isBlank() || personName.trim().length() > 200
+                || visitDate == null || visitDate.isBefore(LocalDate.now()) || visitTime == null)
             throw new BusinessValidationException("VISIT_SCHEDULE_INVALID", "Choose a valid visit date and time");
         Instant now = Instant.now();
         onboarding.setVisitRequired(true);
         onboarding.setScheduledVisitDate(visitDate);
         onboarding.setScheduledVisitTime(visitTime);
         onboarding.setVisitStatus("SCHEDULED");
-        onboarding.setAssignedVerificationPerson(null);
+        onboarding.setAssignedVerificationPerson(personName.trim());
         onboarding.setUpdatedAt(now);
         BranchOnboarding saved = repository.save(onboarding);
         auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "SITE_VISIT_SCHEDULED", "BranchOnboarding", saved.getId())
                 .withOrganization(saved.getOrganizationId()).withSnapshot(null,
-                        Map.of("visitDate", visitDate.toString(), "visitTime", visitTime.toString(),
+                        Map.of("personName", personName.trim(), "visitDate", visitDate.toString(), "visitTime", visitTime.toString(),
                                 "conductedBy", authorization.currentUserId().toString())));
         publishToOwner(saved, "BRANCH_VISIT_SCHEDULED", "Site visit scheduled",
                 "The Site Visit for " + saved.getBranchNameSnapshot() + " is scheduled for " + visitDate + " at " + visitTime + ".");
@@ -852,11 +854,23 @@ public class BranchOnboardingService {
         if (!"PENDING_OWNER_CONFIRMATION".equals(onboarding.getPlanRecommendationStatus()))
             throw new BusinessValidationException("NO_PENDING_PLAN_RECOMMENDATION", "There is no recommendation awaiting your decision");
         Instant now = Instant.now();
+        boolean superAdminVisit = "SUPER_ADMIN_ONBOARDING".equals(onboarding.getRequestSource())
+                && onboarding.isVisitRequired();
+        if (superAdminVisit && "REJECT".equals(decision)
+                && (reason == null || reason.isBlank() || reason.trim().length() > 500))
+            throw new BusinessValidationException("REJECTION_REASON_REQUIRED",
+                    "Enter a rejection reason of at most 500 characters");
         onboarding.setOwnerPlanDecision(decision);
         onboarding.setOwnerPlanDecisionReason(reason == null || reason.isBlank() ? null : reason.trim());
         onboarding.setOwnerPlanDecisionBy(authorization.currentUserId());
         onboarding.setOwnerPlanDecisionAt(now);
         onboarding.setPlanRecommendationStatus("ACCEPT".equals(decision) ? "ACCEPTED" : "DECLINED");
+        if (superAdminVisit && "REJECT".equals(decision)) {
+            onboarding.setStatus(BranchOnboarding.STATUS_REJECTED);
+            onboarding.setRejectionSource("HOSPITAL_OWNER");
+            onboarding.setRejectionReason(reason.trim());
+            onboarding.setRejectedAt(now);
+        }
         onboarding.setUpdatedAt(now);
         BranchOnboarding saved = repository.save(onboarding);
         auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE,
@@ -944,6 +958,11 @@ public class BranchOnboardingService {
             throw new BusinessValidationException("VISIT_COMPLETION_REQUIRED",
                     "Complete the setup visit before activating this branch");
         }
+        if ("SUPER_ADMIN_ONBOARDING".equals(onboarding.getRequestSource()) && onboarding.isVisitRequired()
+                && (onboarding.getVisitReportSubmittedAt() == null
+                        || (onboarding.getRecommendedPlanId() == null && onboarding.getRecommendedPlanSnapshot() == null)))
+            throw new BusinessValidationException("SITE_VISIT_RECOMMENDATION_REQUIRED",
+                    "Submit the Site Visit report and a published subscription recommendation before final review");
         if (!"ACCEPT".equals(onboarding.getOwnerPlanDecision())) {
             if ("REQUEST_CHANGE".equals(onboarding.getPlanRecommendationStatus())) {
                 throw new BusinessValidationException("PLAN_CHANGE_REQUESTED",
@@ -973,6 +992,59 @@ public class BranchOnboardingService {
             subscription.setCreatedAt(now);
             subscription.setUpdatedAt(now);
             onboarding.setSubscriptionId(subscriptionRepository.save(subscription).getId());
+        }
+        if ("SUPER_ADMIN_ONBOARDING".equals(onboarding.getRequestSource()) && onboarding.isVisitRequired()) {
+            Plan recommended;
+            if (onboarding.getRecommendedPlanId() == null) {
+                Map<String, Object> custom = onboarding.getRecommendedPlanSnapshot();
+                if (custom == null || onboarding.getSiteVisitCustomPlan() == null
+                        || !custom.get("id").equals(onboarding.getSiteVisitCustomPlan().get("id")))
+                    throw new BusinessValidationException("CUSTOM_PLAN_NOT_FOUND", "Custom recommendation is unavailable");
+                recommended = new Plan();
+                recommended.setName((String) custom.get("name"));
+                recommended.setCode("VISIT-" + java.util.UUID.randomUUID());
+                recommended.setDescription((String) custom.get("description"));
+                recommended.setBillingCycle("CUSTOM");
+                recommended.setDurationMonths(((Number) custom.get("durationMonths")).intValue());
+                recommended.setPrice(new java.math.BigDecimal(custom.get("price").toString()));
+                recommended.setCurrencyCode((String) custom.get("currencyCode"));
+                recommended.setTrialDays(0);
+                Plan initialPlan = planRepository.findById(onboarding.getPlanId())
+                        .orElseThrow(() -> new ResourceNotFoundException("PLAN_NOT_FOUND", "Initial plan not found"));
+                recommended.setModules(initialPlan.getModules() == null ? java.util.List.of() : initialPlan.getModules());
+                recommended.setMonthlyVisitLimit(initialPlan.getMonthlyVisitLimit());
+                recommended.setUserLimit(initialPlan.getUserLimit());
+                recommended.setYearlyVisitLimit(initialPlan.getYearlyVisitLimit());
+                recommended.setGracePeriodDays(0);
+                recommended.setStatus("ACTIVE");
+                recommended.setCategory("CUSTOM");
+                recommended.setBranchId(onboarding.getBranchId());
+                recommended = planRepository.save(recommended);
+                for (PlanFeature source : planFeatureRepository.findByPlanIdAndEnabledTrue(initialPlan.getId())) {
+                    PlanFeature enabled = new PlanFeature();
+                    enabled.setPlan(recommended);
+                    enabled.setFeature(source.getFeature());
+                    enabled.setEnabled(true);
+                    enabled.setLimitsJson(source.getLimitsJson());
+                    planFeatureRepository.save(enabled);
+                }
+            } else {
+                recommended = planRepository.findById(onboarding.getRecommendedPlanId())
+                        .orElseThrow(() -> new ResourceNotFoundException("RECOMMENDED_PLAN_NOT_FOUND", "Recommended plan not found"));
+            }
+            if (!STATUS_ACTIVE.equals(recommended.getStatus()))
+                throw new BusinessValidationException("RECOMMENDED_PLAN_UNAVAILABLE", "Recommended plan is no longer active");
+            Subscription subscription = subscriptionRepository.findForUpdate(onboarding.getSubscriptionId())
+                    .orElseThrow(() -> new ResourceNotFoundException("SUBSCRIPTION_NOT_FOUND", "Branch subscription not found"));
+            subscription.setPlanId(recommended.getId());
+            subscription.setPriceSnapshot(recommended.getPrice());
+            subscription.setCurrencyCode(recommended.getCurrencyCode());
+            subscription.setActivationWorkflow("SUPER_ADMIN_ONBOARDING_ADMIN_LOGIN");
+            subscription.setUpdatedAt(now);
+            subscriptionRepository.save(subscription);
+            onboarding.setRecommendedPlanId(recommended.getId());
+            onboarding.setPlanId(recommended.getId());
+            onboarding.setPlanNameSnapshot(recommended.getName());
         }
         onboarding.setStatus(BranchOnboarding.STATUS_APPROVED);
         onboarding.setReviewedBy(authorization.currentUserId());
@@ -1019,6 +1091,7 @@ public class BranchOnboardingService {
         String ownerEmail = organization.getOwnerEmail();
         if (ownerEmail == null || ownerEmail.isBlank()) return;
         String normalizedOwnerEmail = UserService.normalizeEmail(ownerEmail);
+        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(normalizedOwnerEmail, organization.getId())) return;
         if (invitationRepository.existsByOrganizationIdAndEmailAndStatus(
                 organization.getId(), normalizedOwnerEmail, "PENDING")) return;
         Instant scheduledAt = Instant.now().plusSeconds(5);
@@ -1068,6 +1141,8 @@ public class BranchOnboardingService {
         Instant now = Instant.now();
         onboarding.setStatus(BranchOnboarding.STATUS_REJECTED);
         onboarding.setRejectionReason(reason.trim());
+        onboarding.setRejectionSource("SUPER_ADMIN");
+        onboarding.setRejectedAt(now);
         onboarding.setReviewedBy(authorization.currentUserId());
         onboarding.setReviewedAt(now);
         onboarding.setUpdatedAt(now);
@@ -1076,6 +1151,8 @@ public class BranchOnboardingService {
                 AuditService.AuditEntry.of(AUDIT_MODULE, "BRANCH_REQUEST_REJECTED", "BranchOnboarding", saved.getId())
                         .withOrganization(saved.getOrganizationId())
                         .withSnapshot(null, Map.of("reason", saved.getRejectionReason())));
+        publishToOwner(saved, "BRANCH_REQUEST_REJECTED", "Branch request rejected",
+                "The branch request for " + saved.getBranchNameSnapshot() + " was rejected: " + saved.getRejectionReason());
         return toResponse(saved);
     }
 
@@ -1478,6 +1555,11 @@ public class BranchOnboardingService {
      */
     @Transactional
     public BranchOnboardingInvitationStatusResponse sendInvitation(UUID onboardingId, String adminEmail) {
+        return sendInvitation(onboardingId, adminEmail, null);
+    }
+
+    @Transactional
+    public BranchOnboardingInvitationStatusResponse sendInvitation(UUID onboardingId, String adminEmail, String adminName) {
         authorization.requireRole("HOSPITAL_OWNER");
         BranchOnboarding onboarding = requireOwnedOnboardingForUpdate(onboardingId);
 
@@ -1514,6 +1596,7 @@ public class BranchOnboardingService {
 
         // Link invitation to onboarding.
         onboarding.setAdminEmail(savedEmail);
+        onboarding.setAdminName(adminName == null || adminName.isBlank() ? null : adminName.trim());
         onboarding.setInvitationId(invitation.id());
         onboarding.setStatus(BranchOnboarding.STATUS_INVITED);
         onboarding.setInvitedAt(Instant.now());
@@ -1564,11 +1647,13 @@ public class BranchOnboardingService {
     }
 
     private void publishToOwner(BranchOnboarding onboarding, String eventType, String title, String body) {
-        if (onboarding.getCreatedBy() == null)
+        Organization organization = organizationRepository.findById(onboarding.getOrganizationId()).orElse(null);
+        if (organization == null || organization.getOwnerEmail() == null)
             return;
-        notificationPublisher.publish(new NotificationEvent(onboarding.getOrganizationId(), onboarding.getBranchId(),
-                onboarding.getCreatedBy(), null, eventType, "IN_APP", null, null, Map.of(), title, body,
-                Instant.now()));
+        userRepository.findTop2ByEmailIgnoreCaseAndOrganizationId(organization.getOwnerEmail(), onboarding.getOrganizationId())
+                .forEach(owner -> notificationPublisher.publish(new NotificationEvent(onboarding.getOrganizationId(),
+                        onboarding.getBranchId(), owner.getId(), null, eventType, "IN_APP", null, null, Map.of(),
+                        title, body, Instant.now())));
     }
 
     private void publishToPlatformAdmins(BranchOnboarding onboarding, String eventType, String title, String body) {
@@ -1844,7 +1929,12 @@ public class BranchOnboardingService {
                 onboarding.getVisitReportSubmittedAt(),
                 onboarding.getVisitReportSubmittedBy(),
                 onboarding.getSiteVisitCustomPlan(),
-                onboarding.getRecommendedPlanSnapshot());
+                onboarding.getRecommendedPlanSnapshot(),
+                onboarding.getAdminName(),
+                onboarding.getRequestSource(),
+                onboarding.getRejectionSource(),
+                onboarding.getRejectedAt(),
+                onboarding.getOwnerPlanDecision());
     }
 
     private Map<String, Object> planSnapshot(Plan plan) {

@@ -126,6 +126,7 @@ export function HospitalOwnerDashboardPage() {
         {section(
           'Branch Onboarding',
           <Box sx={{ overflowX: 'auto' }}>
+            <Button component={Link} to="/hospital-owner/admins">Hospital Admin Invitations</Button>
             <OwnerTable statusColumn={1} size="small">
               <TableHead>
                 <TableRow>

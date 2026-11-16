@@ -22,7 +22,7 @@ function statusChip(branch) {
 export function AuthorizedBranchAdminCard({ hospital, branch, context, onInvite, onChange }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const chip = statusChip(branch);
-  const canInvite = !branch.admin && !branch.adminInvitation;
+  const canInvite = branch.invitationEligible && !branch.admin && !branch.adminInvitation;
   return (
     <Card component="article" className="owner-admin-card">
       <Typography variant="h6">
@@ -72,6 +72,11 @@ export function AuthorizedBranchAdminCard({ hospital, branch, context, onInvite,
           <Button variant="outlined" onClick={() => onInvite?.({ hospital, branch })}>
             Invite Hospital Admin
           </Button>
+        )}
+        {!canInvite && !branch.admin && !branch.adminInvitation && (
+          <Typography variant="body2" color="text.secondary">
+            Hospital Admin invitation will be available after Super Admin approval.
+          </Typography>
         )}
       </Stack>
       <HospitalAdminDetails

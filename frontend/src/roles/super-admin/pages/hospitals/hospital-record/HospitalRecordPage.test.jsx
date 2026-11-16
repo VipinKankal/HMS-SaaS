@@ -1,4 +1,3 @@
-import { MemoryRouter } from 'react-router-dom';
 import { apiFetch } from 'src/services/apiClient';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
@@ -69,7 +68,7 @@ describe('Hospital Record owner invitation controls', () => {
     })));
   });
 
-  it('shows submitted Main Branch setup status in Hospital Details without success-screen actions', async () => {
+  it('shows Hospital Details without the setup completion card', async () => {
     vi.mocked(apiFetch).mockImplementation(async (path) => {
       if (path.endsWith('/branches')) return response([{
         id: 'branch-1', name: 'Main Branch', mainBranch: true, setupStatus: 'SETUP_COMPLETED', status: 'INACTIVE',
@@ -81,10 +80,11 @@ describe('Hospital Record owner invitation controls', () => {
       return response({ id: 'hospital-1', name: 'Aarogya Hospital', code: 'HSP-100', ownerName: 'Owner', ownerEmail: 'owner@example.test', hospitalSetupStatus: 'COMPLETED' });
     });
 
-    render(<MemoryRouter><HospitalRecordPage hospitalId="hospital-1" branchSetupId="branch-1" /></MemoryRouter>);
+    render(<HospitalRecordPage hospitalId="hospital-1" />);
 
-    expect(await screen.findByText('Hospital Setup Completed!')).toBeTruthy();
-    expect(screen.getByText((_, element) => element?.tagName === 'P' && element.textContent.includes('Branch Authorization: PENDING'))).toBeTruthy();
+    expect(await screen.findByText('Hospital Details')).toBeTruthy();
+    expect(screen.queryByText('Hospital Setup Completed!')).toBeNull();
+    expect(screen.queryByText('Main Branch setup submitted')).toBeNull();
     expect(screen.queryByRole('button', { name: 'View Branch Details' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Revoke Invitation' })).toBeTruthy();
   });

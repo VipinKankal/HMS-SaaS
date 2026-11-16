@@ -46,6 +46,7 @@ function UserView({
   onEdit,
   onContinueSetup,
   onRemove,
+  onRemoveSelected,
   canContinueSetup,
   extraContent,
 }) {
@@ -84,7 +85,7 @@ function UserView({
       </Box>
 
       <Card>
-{table.selected.length > 0 && <UserTableToolbar numSelected={table.selected.length} />}
+{table.selected.length > 0 && <UserTableToolbar numSelected={table.selected.length} onDelete={onRemoveSelected && (() => onRemoveSelected(data.filter((row) => table.selected.includes(row.id)), table.clearSelection))} />}
 
         <Scrollbar>
           <TableContainer sx={{ overflow: 'unset' }}>
@@ -184,6 +185,7 @@ function useTable() {
   const onResetPage = useCallback(() => {
     setPage(0);
   }, []);
+  const clearSelection = useCallback(() => setSelected([]), []);
   const onChangePage = useCallback((event, newPage) => {
     setPage(newPage);
   }, []);
@@ -200,6 +202,7 @@ function useTable() {
     onSort,
     orderBy,
     selected,
+    clearSelection,
     rowsPerPage,
     onSelectRow,
     onResetPage,

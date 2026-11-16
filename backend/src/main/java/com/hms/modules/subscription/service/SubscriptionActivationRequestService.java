@@ -30,6 +30,7 @@ public class SubscriptionActivationRequestService {
 
     private static final Set<String> FIRST_ADMIN_LOGIN_WORKFLOWS = Set.of(
             "HOSPITAL_PROVISIONING_ADMIN_LOGIN",
+            "SUPER_ADMIN_ONBOARDING_ADMIN_LOGIN",
             "OWNER_BRANCH_ONBOARDING_ADMIN_LOGIN");
 
     private final SubscriptionRepository subscriptions;
@@ -94,7 +95,8 @@ public class SubscriptionActivationRequestService {
             Plan plan = plans.findById(locked.getPlanId()).orElse(null);
             ZonedDateTime end = startedAt.atZone(java.time.ZoneOffset.UTC);
             String cycle = plan == null || plan.getBillingCycle() == null ? "MONTHLY" : plan.getBillingCycle().toUpperCase();
-            if (cycle.contains("YEAR") || cycle.contains("ANNUAL")) end = end.plusYears(1);
+            if ("CUSTOM".equals(cycle) && plan.getDurationMonths() != null) end = end.plusMonths(plan.getDurationMonths());
+            else if (cycle.contains("YEAR") || cycle.contains("ANNUAL")) end = end.plusYears(1);
             else if (cycle.contains("QUARTER")) end = end.plusMonths(3);
             else if (cycle.contains("WEEK")) end = end.plusWeeks(1);
             else if (cycle.contains("DAY")) end = end.plusDays(1);
@@ -127,7 +129,8 @@ public class SubscriptionActivationRequestService {
         if (userId == null || organizationId == null) return;
         Instant createdAt = Instant.now();
         for (Subscription subscription : subscriptions.findByOrganizationIdOrderByCreatedAtDesc(organizationId)) {
-            if (!"HOSPITAL_PROVISIONING_ADMIN_LOGIN".equals(subscription.getActivationWorkflow())
+            if (subscription.getActivationWorkflow() == null
+                    || !FIRST_ADMIN_LOGIN_WORKFLOWS.contains(subscription.getActivationWorkflow())
                     || !"PENDING".equals(subscription.getStatus())) continue;
             BranchOnboarding onboarding = onboardings.findBySubscriptionId(subscription.getId()).orElse(null);
             if (onboarding == null) {

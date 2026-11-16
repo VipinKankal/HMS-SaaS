@@ -519,6 +519,7 @@ public class HospitalOwnerInvitationService {
         return new InvitationValidateResponse(
                 invitation.getOrganizationId(),
                 organization == null ? null : organization.getName(),
+                organization == null ? null : organization.getOwnerName(),
                 invitation.getBranchId(),
                 branchName,
                 invitation.getEmail(),
@@ -604,6 +605,12 @@ public class HospitalOwnerInvitationService {
                 STATUS_ACTIVE,
                 request.password(),
                 false);
+
+        if (ROLE_HOSPITAL_OWNER.equals(roleCode)
+                && !normalizedEmail.equalsIgnoreCase(organization.getOwnerEmail())) {
+            organization.setOwnerEmail(normalizedEmail);
+            organizationRepository.save(organization);
+        }
 
         Role role = roleProvisioner.ensureRole(organization.getId(), roleCode);
         roleProvisioner.ensureRoleAssignment(user.getId(), organization.getId(), role.getId(), null, user.getId());

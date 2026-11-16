@@ -34,6 +34,7 @@ public class RateLimitProperties {
             route("/api/v1/staff/invitations/**", 20, 60),
             route("/api/v1/staff/onboarding", 20, 60),
             route("/api/v1/auth/forgot-password", 5, 300),
+            route("/api/v1/auth/verify-reset-otp", 10, 300),
             route("/api/v1/auth/reset-password", 5, 300),
             route("/api/v1/auth/**", 20, 60),
             route("/api/v1/users/*/reset-password", 5, 900),

@@ -33,6 +33,21 @@ public class PasswordResetToken {
     @Column(name = "consumed_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant consumedAt;
 
+    @Column(name = "otp_hash", length = 100)
+    private String otpHash;
+
+    @Column(name = "otp_expires_at", columnDefinition = "TIMESTAMPTZ")
+    private Instant otpExpiresAt;
+
+    @Column(name = "last_sent_at", columnDefinition = "TIMESTAMPTZ")
+    private Instant lastSentAt;
+
+    @Column(name = "verified_at", columnDefinition = "TIMESTAMPTZ")
+    private Instant verifiedAt;
+
+    @Column(name = "otp_attempts", nullable = false)
+    private int otpAttempts;
+
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
 
@@ -59,6 +74,16 @@ public class PasswordResetToken {
 
     public Instant getConsumedAt() { return consumedAt; }
     public void setConsumedAt(Instant consumedAt) { this.consumedAt = consumedAt; }
+    public String getOtpHash() { return otpHash; }
+    public void setOtpHash(String otpHash) { this.otpHash = otpHash; }
+    public Instant getOtpExpiresAt() { return otpExpiresAt; }
+    public void setOtpExpiresAt(Instant otpExpiresAt) { this.otpExpiresAt = otpExpiresAt; }
+    public Instant getLastSentAt() { return lastSentAt; }
+    public void setLastSentAt(Instant lastSentAt) { this.lastSentAt = lastSentAt; }
+    public Instant getVerifiedAt() { return verifiedAt; }
+    public void setVerifiedAt(Instant verifiedAt) { this.verifiedAt = verifiedAt; }
+    public int getOtpAttempts() { return otpAttempts; }
+    public void setOtpAttempts(int otpAttempts) { this.otpAttempts = otpAttempts; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

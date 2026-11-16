@@ -4,8 +4,9 @@ import { useEffect } from 'react';
 import {
   Box,
 } from '@mui/material';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from 'src/layouts/dashboard';
+import { HospitalLogoutDialog } from 'src/components/HospitalLogoutDialog';
 import {
   Mail, Bell, Users, History, UserPlus, FolderOpen, ListChecks,
   LayoutGrid, CircleUser, ShieldCheck, CalendarDays, LayoutDashboard,
@@ -41,6 +42,8 @@ function LayoutSection({ item }) {
 
 function Layout() {
   const { session } = useAdmin();
+  const navigate = useNavigate();
+  const location = useLocation();
   const navData = hospitalAdminNavigation.filter((item) => can(session, item.permission)).map((item) => ({
     title: item.title,
     path: item.path,
@@ -51,7 +54,9 @@ function Layout() {
       navData={navData}
       hideWorkspaces
     >
-      <Outlet />
+      {location.pathname === '/hospital-admin/logout'
+        ? <HospitalLogoutDialog role="HOSPITAL_ADMIN" onCancel={() => navigate('/hospital-admin', { replace: true })} />
+        : <Outlet />}
     </DashboardLayout>
   );
 }

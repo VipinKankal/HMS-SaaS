@@ -1,49 +1,35 @@
 import { apiFetch } from 'src/services/apiClient';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { BranchSetupPage } from './BranchSetupPage';
 
+const navigate = vi.fn();
 vi.mock('src/services/apiClient', () => ({ apiFetch: vi.fn() }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
 vi.mock('src/layouts/dashboard', () => ({ DashboardContent: ({ children }) => <div>{children}</div> }));
-vi.mock('src/components/common/table', () => ({
-  HmsDataTable: ({ data, rowRenderer }) => (
-    <table><tbody>{data.map((row) => rowRenderer({ row, rowKey: row.id, selected: false, onSelectRow: vi.fn() }))}</tbody></table>
-  ),
-}));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); });
 afterEach(cleanup);
 
-function loadBranch(branch) {
-  apiFetch.mockImplementation(async (path) => ({
-    ok: true,
-    json: async () => ({ data: { content: path.includes('organizations')
-      ? [{ id: 'hospital', name: 'Hospital' }]
-      : [{ id: 'branch', organizationId: 'hospital', name: 'Branch', ...branch }] } }),
-  }));
-  render(<BranchSetupPage />);
-}
-
-describe('persisted branch setup status', () => {
-  it('keeps ACTIVE branches pending until setup is completed', async () => {
-    loadBranch({ status: 'ACTIVE', setupStatus: 'SETUP_PENDING' });
-    expect(await screen.findByText('Pending Setup')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Continue Setup' })).toBeTruthy();
-    expect(apiFetch).toHaveBeenCalledTimes(2);
+describe('pending hospital branch setup list', () => {
+  it('shows server hospital type and uses the hospital ID for Continue Setup', async () => {
+    apiFetch.mockResolvedValue({ ok: true, json: async () => ({ data: {
+      content: [{ id: 'hospital-1', name: 'Care Hospital', city: 'Pune', hospitalType: 'MULTISPECIALTY' }],
+      totalElements: 1,
+    } }) });
+    render(<BranchSetupPage />);
+    expect(await screen.findByText('MULTISPECIALTY')).toBeTruthy();
+    expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('page=0&size=5'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue Setup' }));
+    expect(navigate).toHaveBeenCalledWith('/super-admin/branch-setup/register?hospitalId=hospital-1');
   });
 
-  it('shows completed setup for INACTIVE branches', async () => {
-    loadBranch({ status: 'INACTIVE', setupStatus: 'SETUP_COMPLETED' });
-    expect(await screen.findByText('Setup Complete')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Continue Setup' })).toBeNull();
-  });
-
-  it.each([undefined, null, '', 'PENDING_SETUP', 'COMPLETED'])('reports invalid setup status %s as a data error', async (setupStatus) => {
-    loadBranch({ status: 'ACTIVE', setupStatus });
-    expect(await screen.findByText(/Branch setup status data error/)).toBeTruthy();
-    expect(screen.queryByText('Setup Complete')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  it('sends search to backend and shows only its returned page', async () => {
+    apiFetch.mockResolvedValue({ ok: true, json: async () => ({ data: { content: [], totalElements: 0 } }) });
+    render(<BranchSetupPage />);
+    fireEvent.change(screen.getByPlaceholderText('Search hospital name, code or city...'), { target: { value: 'Pune' } });
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('search=Pune')));
+    expect(screen.getByText('No pending hospitals found')).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
-import { SessionManager, loginPathForRole, setHospitalRoleAuth, getSessionRoleForPath } from './sessionManager';
+import { SessionManager, loginPathForRole, setHospitalRoleAuth, getSessionRoleForPath, getSessionManager } from './sessionManager';
 
 function createStorage() {
   const values = new Map();
@@ -39,6 +39,24 @@ describe('tenant-origin session transport', () => {
     expect(loginPathForRole('DOCTOR', 'TENANT')).toBe('/hospital/login');
     expect(loginPathForRole('SUPER_ADMIN', 'TENANT')).toBe('/hospital/login');
     expect(loginPathForRole('SUPER_ADMIN', 'PLATFORM')).toBe('/super-admin/login');
+  });
+
+  it.each([
+    ['HOSPITAL_OWNER', 'hms-hospital-owner-auth'],
+    ['HOSPITAL_ADMIN', 'hms-hospital-admin-auth'],
+    ['RECEPTIONIST', 'hms-receptionist-auth'],
+    ['DOCTOR', 'hms-doctor-auth'],
+    ['LABORATORY', 'hms-laboratory-auth'],
+    ['RADIOLOGY', 'hms-radiology-auth'],
+    ['SUPER_ADMIN', 'hms-super-admin-auth'],
+  ])('uses an isolated storage key for %s', (role, key) => {
+    const manager = new SessionManager(key, role);
+    manager.setAuth({ accessToken: role });
+    expect(storage.getItem(key)).toContain(role);
+  });
+
+  it('fails closed for an unknown role instead of using super admin storage', () => {
+    expect(() => getSessionManager('UNKNOWN')).toThrow(/Unsupported session role/);
   });
 
   it('stores a hospital login in the selected role session used by clinical API clients', () => {
@@ -118,6 +136,22 @@ describe('tenant-origin session transport', () => {
 
     expect(fetchMock.mock.calls[0][0].origin).toBe(location.origin);
     expect(fetchMock.mock.calls[0][0].pathname).toBe('/api/v1/auth/logout');
+    expect(manager.getAuth()).toBeNull();
+  });
+
+  it('retains credentials and allows retry after a server logout error', async () => {
+    const manager = new SessionManager('doctor-session', 'DOCTOR');
+    manager.setAuth({ accessToken: 'doctor-access', refreshToken: 'refresh-fixture' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+    await expect(manager.logout()).rejects.toThrow('Logout failed');
+    expect(manager.getAuth().accessToken).toBe('doctor-access');
+  });
+
+  it('clears expired local credentials after a logout 401', async () => {
+    const manager = new SessionManager('doctor-session', 'DOCTOR');
+    manager.setAuth({ accessToken: 'expired-access', refreshToken: 'refresh-fixture' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+    await manager.logout();
     expect(manager.getAuth()).toBeNull();
   });
 

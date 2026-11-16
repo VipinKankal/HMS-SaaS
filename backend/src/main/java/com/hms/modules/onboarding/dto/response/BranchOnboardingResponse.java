@@ -109,5 +109,10 @@ public record BranchOnboardingResponse(
         Instant visitReportSubmittedAt,
         UUID visitReportSubmittedBy,
         Map<String, Object> siteVisitCustomPlan,
-        Map<String, Object> recommendedPlanSnapshot
+        Map<String, Object> recommendedPlanSnapshot,
+        String adminName,
+        String requestSource,
+        String rejectionSource,
+        Instant rejectedAt,
+        String ownerPlanDecision
 ) { }

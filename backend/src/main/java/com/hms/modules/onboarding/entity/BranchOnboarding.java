@@ -35,6 +35,7 @@ public class BranchOnboarding {
 
     public static final String STATUS_PENDING_PAYMENT = "PENDING_PAYMENT";
     public static final String STATUS_PENDING_APPROVAL = "PENDING_APPROVAL";
+    public static final String STATUS_SUBMITTED = "SUBMITTED";
     public static final String STATUS_APPROVED = "APPROVED";
     public static final String STATUS_REJECTED = "REJECTED";
     public static final String STATUS_PAYMENT_FAILED = "PAYMENT_FAILED";
@@ -69,6 +70,9 @@ public class BranchOnboarding {
     /** Immutable after insert. The invitation recipient is always derived from this value. */
     @Column(name = "admin_email", length = 255)
     private String adminEmail;
+
+    @Column(name = "admin_name", length = 200)
+    private String adminName;
 
     @Column(name = "status", nullable = false, length = 30)
     private String status;
@@ -109,6 +113,10 @@ public class BranchOnboarding {
 
     @Column(name = "rejection_reason", length = 500)
     private String rejectionReason;
+    @Column(name = "rejection_source", length = 30)
+    private String rejectionSource;
+    @Column(name = "rejected_at", columnDefinition = "TIMESTAMPTZ")
+    private Instant rejectedAt;
 
     @Column(name = "branch_type", length = 50) private String branchType;
     @Column(name = "maps_link", length = 500) private String mapsLink;
@@ -202,6 +210,8 @@ public class BranchOnboarding {
 
     public String getAdminEmail() { return adminEmail; }
     public void setAdminEmail(String adminEmail) { this.adminEmail = adminEmail; }
+    public String getAdminName() { return adminName; }
+    public void setAdminName(String adminName) { this.adminName = adminName; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
@@ -239,6 +249,10 @@ public class BranchOnboarding {
     public void setReviewedAt(Instant reviewedAt) { this.reviewedAt = reviewedAt; }
     public String getRejectionReason() { return rejectionReason; }
     public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+    public String getRejectionSource() { return rejectionSource; }
+    public void setRejectionSource(String rejectionSource) { this.rejectionSource = rejectionSource; }
+    public Instant getRejectedAt() { return rejectedAt; }
+    public void setRejectedAt(Instant rejectedAt) { this.rejectedAt = rejectedAt; }
     public void setBranchType(String value) { branchType = value; }
     public void setMapsLink(String value) { mapsLink = value; }
     public void setSetupType(String value) { setupType = value; }
@@ -353,11 +367,15 @@ public class BranchOnboarding {
     public boolean isInvitationUnlocked() {
         boolean invitationStateOpen = "IN_PROGRESS".equals(onboardingStatus)
                 || (invitationId != null && "COMPLETED".equals(onboardingStatus));
-        return (STATUS_APPROVED.equals(status) || STATUS_ACTIVATED.equals(status)
+        boolean noVisitSuperAdminSubmission = "SUPER_ADMIN_ONBOARDING".equals(requestSource)
+                && !visitRequired && "NOT_REQUIRED".equals(visitStatus);
+        return ((noVisitSuperAdminSubmission && (STATUS_SUBMITTED.equals(status)
+                || STATUS_INVITED.equals(status) || STATUS_ACCEPTED.equals(status)
+                || STATUS_ACTIVATED.equals(status))) || STATUS_APPROVED.equals(status) || STATUS_ACTIVATED.equals(status)
                 || STATUS_INVITED.equals(status) || STATUS_ACCEPTED.equals(status))
                 && "INTERESTED".equals(clientInterestStatus)
                 && invitationStateOpen
-                && (reviewedAt != null || paymentVerifiedAt != null || activatedAt != null)
+                && (noVisitSuperAdminSubmission || reviewedAt != null || paymentVerifiedAt != null || activatedAt != null)
                 && (!visitRequired || "COMPLETED".equals(visitStatus));
     }
 

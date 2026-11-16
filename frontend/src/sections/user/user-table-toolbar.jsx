@@ -4,7 +4,7 @@ import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 
-function UserTableToolbar({ numSelected }) {
+function UserTableToolbar({ numSelected, onDelete }) {
   if (!numSelected) return null;
   return (
     <Toolbar
@@ -22,7 +22,7 @@ function UserTableToolbar({ numSelected }) {
       <Typography component="div" variant="subtitle1">{numSelected} selected</Typography>
 
       <Tooltip title="Delete">
-          <IconButton>
+          <IconButton aria-label="Delete selected" onClick={onDelete} disabled={!onDelete}>
             <Iconify icon="solar:trash-bin-trash-bold" />
           </IconButton>
       </Tooltip>

@@ -172,7 +172,7 @@ public class BranchOnboardingController {
             @PathVariable UUID id, @Valid @RequestBody BranchOnboardingInvitationRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.sendInvitation(id, request.email()), "Invitation sent", requestId));
+                service.sendInvitation(id, request.email(), request.adminName()), "Invitation sent", requestId));
     }
     @GetMapping("/{id}/invitation")
     public ResponseEntity<ApiResponse<BranchOnboardingInvitationStatusResponse>> getInvitationStatus(

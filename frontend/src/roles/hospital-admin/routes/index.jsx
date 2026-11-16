@@ -566,6 +566,7 @@ const canonicalRoutes = existingRoutes
       : route
   );
 export const hospitalAdminRoutes = [
+  { path: 'logout', element: null },
   ...canonicalRoutes,
   { path: 'pending-tasks', element: <Suspense fallback={<Skeleton height={260} />}><PendingTasksReview /></Suspense> },
   ...[

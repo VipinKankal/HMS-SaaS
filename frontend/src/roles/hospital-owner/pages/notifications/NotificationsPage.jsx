@@ -14,6 +14,7 @@ import {
   Button,
   Dialog,
   Skeleton,
+  TextField,
   Typography,
   Breadcrumbs,
   DialogTitle,
@@ -42,6 +43,7 @@ export function NotificationsPage() {
   const { query: search } = usePageSearch();
   const [clearAll, setClearAll] = useState(false);
   const [error, setError] = useState('');
+  const [rejectionReason, setRejectionReason] = useState('');
   const [decisionSaving, setDecisionSaving] = useState(false);
   const navigate = useNavigate();
   const notifications = (query.data?.content || []).filter((row) => row.status !== 'CLEARED').map((row) => ({ ...row, read: Boolean(row.readAt) }));
@@ -62,16 +64,20 @@ export function NotificationsPage() {
   };
   const openRelated = (row) => {
     act('read', row.id);
-    navigate('/hospital-owner');
+    navigate(row.eventType === 'BRANCH_ADMIN_INVITE_AVAILABLE' && row.branchId
+      ? `/hospital-owner/admins?inviteBranch=${encodeURIComponent(row.branchId)}`
+      : '/hospital-owner');
   };
   const decideRecommendation = async (decision) => {
     if (decisionSaving) return;
     setDecisionSaving(true);
     try {
       const onboarding = siteVisitQuery.data;
-      await ownerBackendApi.decideSiteVisitRecommendation(api, onboarding.id, decision);
+      await ownerBackendApi.decideSiteVisitRecommendation(api, onboarding.id, decision,
+        decision === 'REJECT' ? rejectionReason.trim() : null);
       await Promise.all([siteVisitQuery.refetch(), query.refetch()]);
       setError('');
+      setRejectionReason('');
     } catch (failure) { setError(ownerErrorMessage(failure)); }
     finally { setDecisionSaving(false); }
   };
@@ -179,11 +185,16 @@ export function NotificationsPage() {
                     {Object.entries(siteVisitQuery.data.recommendedPlanSnapshot || {}).filter(([key]) => key !== 'createdBy' && key !== 'id').map(([key, value]) => (
                       <Typography key={key} variant="body2"><strong>{key}:</strong> {typeof value === 'object' ? JSON.stringify(value) : String(value ?? '—')}</Typography>
                     ))}
-                    {siteVisitQuery.data.planRecommendationStatus === 'PENDING_OWNER_CONFIRMATION' && <Stack direction="row" spacing={1}>
-                      <Button variant="contained" disabled={decisionSaving} onClick={() => decideRecommendation('ACCEPT')}>ACCEPT</Button>
-                      <Button color="error" variant="outlined" disabled={decisionSaving} onClick={() => decideRecommendation('REJECT')}>REJECT</Button>
+                    {siteVisitQuery.data.planRecommendationStatus === 'PENDING_OWNER_CONFIRMATION' && <Stack spacing={1}>
+                      <TextField label="Reason if rejecting" multiline minRows={2} inputProps={{ maxLength: 500 }}
+                        value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} />
+                      <Stack direction="row" spacing={1}>
+                        <Button variant="contained" disabled={decisionSaving} onClick={() => decideRecommendation('ACCEPT')}>ACCEPT</Button>
+                        <Button color="error" variant="outlined" disabled={decisionSaving || !rejectionReason.trim()} onClick={() => decideRecommendation('REJECT')}>REJECT</Button>
+                      </Stack>
                     </Stack>}
                     {siteVisitQuery.data.ownerPlanDecision && <Typography color="text.secondary">Decision: {siteVisitQuery.data.ownerPlanDecision}</Typography>}
+                    {siteVisitQuery.data.rejectionSource && <Typography color="error">Rejected by {siteVisitQuery.data.rejectionSource.replaceAll('_', ' ')}: {siteVisitQuery.data.rejectionReason}</Typography>}
                   </>}
                 </>
               )}

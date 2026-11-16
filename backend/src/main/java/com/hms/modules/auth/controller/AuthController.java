@@ -28,6 +28,7 @@ import com.hms.modules.auth.dto.request.LoginRequest;
 import com.hms.modules.auth.dto.request.LogoutRequest;
 import com.hms.modules.auth.dto.request.RefreshRequest;
 import com.hms.modules.auth.dto.request.ResetPasswordRequest;
+import com.hms.modules.auth.dto.request.VerifyResetOtpRequest;
 import com.hms.modules.auth.dto.response.AuthResponse;
 import com.hms.modules.auth.dto.response.SessionResponse;
 import com.hms.modules.auth.dto.response.LoginHistoryResponse;
@@ -107,7 +108,7 @@ public class AuthController {
             @Valid @RequestBody LogoutRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         authService.logout(authorizationService.currentUserId(), request);
-        return ResponseEntity.ok(ApiResponse.success(null, "Logout successful", requestId));
+        return ResponseEntity.ok(ApiResponse.success(null, "Logged out successfully", requestId));
     }
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(
@@ -119,16 +120,33 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request,
+            HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        authService.forgotPassword(request);
+        UUID tenantId = tenantHostResolver.requireKnownOrganizationForLogin(httpRequest.getServerName());
+        if (tenantId == null) authService.forgotPassword(request);
+        else authService.requestHospitalPasswordOtp(tenantId, request.email());
         return ResponseEntity.ok(ApiResponse.success(null,
-                "If an account exists for this email, a password reset link has been sent", requestId));
+                "If an account exists for this email, password reset instructions have been sent", requestId));
+    }
+    @PostMapping("/verify-reset-otp")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> verifyResetOtp(
+            @Valid @RequestBody VerifyResetOtpRequest request,
+            HttpServletRequest httpRequest,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        UUID tenantId = tenantHostResolver.requireKnownOrganizationForLogin(httpRequest.getServerName());
+        if (tenantId == null) throw new UnauthorizedException("AUTH_TENANT_HOST_INVALID", "Hospital URL required");
+        String token = authService.verifyHospitalPasswordOtp(tenantId, request.email(), request.otp());
+        return ResponseEntity.ok(ApiResponse.success(java.util.Map.of("resetToken", token, "expiresInSeconds", 600),
+                "OTP verified", requestId));
     }
     @PostMapping("/reset-password")
     public ResponseEntity<ApiResponse<Void>> resetPassword(
             @Valid @RequestBody ResetPasswordRequest request,
+            HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        authService.resetPassword(request);
+        UUID tenantId = tenantHostResolver.requireKnownOrganizationForLogin(httpRequest.getServerName());
+        if (tenantId == null) authService.resetPassword(request);
+        else authService.resetHospitalPassword(tenantId, request);
         return ResponseEntity.ok(ApiResponse.success(null, "Password reset successful", requestId));
     }
     @GetMapping("/sessions")

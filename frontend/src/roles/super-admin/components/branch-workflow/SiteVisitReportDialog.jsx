@@ -100,7 +100,7 @@ export function SiteVisitReportDialog({ open, onClose, request, onSubmitted }) {
         <Card variant="outlined" sx={{ p: 2 }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
             <Typography variant="h6">3. Subscription Recommendation</Typography>
-            <Button onClick={() => setCustomOpen(true)}>+ Create Custom Plan</Button>
+            {request.requestSource !== 'SUPER_ADMIN_ONBOARDING' && <Button onClick={() => setCustomOpen(true)}>+ Create Custom Plan</Button>}
           </Stack>
           {loadingPlans && <Typography color="text.secondary">Loading configured plans…</Typography>}
           {!loadingPlans && !plans.length && <Alert severity="info">No available subscription plans.</Alert>}

@@ -39,7 +39,7 @@ public class SuperAdminBranchOnboardingController {
     public ResponseEntity<ApiResponse<BranchOnboardingResponse>> scheduleVisit(@PathVariable UUID id,
             @Valid @RequestBody SiteVisitScheduleRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(service.scheduleSiteVisit(id, request.visitDate(), request.visitTime()),
+        return ResponseEntity.ok(ApiResponse.success(service.scheduleSiteVisit(id, request.personName(), request.visitDate(), request.visitTime()),
                 "Site visit scheduled", requestId));
     }
 

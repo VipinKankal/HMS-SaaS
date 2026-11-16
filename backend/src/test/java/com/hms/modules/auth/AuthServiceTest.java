@@ -19,6 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.LoginAuditService;
@@ -31,6 +32,7 @@ import com.hms.security.JwtAccessTokenService;
 import com.hms.modules.subscription.service.SubscriptionActivationRequestService;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.entity.UserCredential;
+import com.hms.modules.user.entity.RefreshToken;
 import com.hms.modules.user.repository.UserRepository;
 import com.hms.modules.user.repository.RefreshTokenRepository;
 import com.hms.modules.user.service.PasswordResetService;
@@ -72,6 +74,24 @@ class AuthServiceTest {
                                 sessionManagementService, subscriptionActivationRequestService, null, null, null,
                                 refreshTokenRepository, org.mockito.Mockito.mock(
                                         com.hms.modules.auth.service.TenantHostResolver.class));
+        }
+
+        @Test
+        void logoutRevokesOnlyTheSubmittedUsersRefreshSession() {
+                UUID hospitalUserId = UUID.randomUUID();
+                String hospitalRefreshToken = "hospital-refresh-token";
+                RefreshToken hospitalSession = new RefreshToken();
+                hospitalSession.setUserId(hospitalUserId);
+                when(refreshTokenService.requireActive(hospitalRefreshToken)).thenReturn(hospitalSession);
+
+                service.logout(hospitalUserId,
+                                new com.hms.modules.auth.dto.request.LogoutRequest(hospitalRefreshToken));
+
+                verify(refreshTokenService).requireActive(hospitalRefreshToken);
+                verify(refreshTokenService).revoke(hospitalRefreshToken);
+                verify(refreshTokenService, never()).revokeAll(any());
+                verify(loginAuditService).record(hospitalUserId, null, null, "LOGOUT", true, null);
+                verifyNoMoreInteractions(refreshTokenService);
         }
 
         @Test

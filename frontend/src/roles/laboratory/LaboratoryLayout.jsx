@@ -3,6 +3,8 @@ import './styles/laboratory.css';
 import { Outlet } from 'react-router-dom';
 import { Iconify } from 'src/components/iconify';
 import { DashboardLayout } from 'src/layouts/dashboard';
+import { HospitalLogoutControl } from 'src/components/HospitalLogoutDialog';
+import { HospitalRoleGuard } from 'src/components/HospitalRoleGuard';
 
 import { useLaboratoryDemo, LaboratoryDemoProvider } from './context/LaboratoryDemoContext';
 
@@ -15,4 +17,4 @@ const navData = [
   { title: 'Profile & Settings', path: '/laboratory/profile-settings', icon: <Iconify icon="solar:settings-bold-duotone" /> },
 ];
 function DemoBadge() { const { state } = useLaboratoryDemo(); return <div className="lab-demo-badge">DEMO MODE · {state.reports.length} released</div>; }
-export function LaboratoryLayout() { return <LaboratoryDemoProvider><DashboardLayout navData={navData} hideWorkspaces><DemoBadge /><Outlet /></DashboardLayout></LaboratoryDemoProvider>; }
+export function LaboratoryLayout() { return <HospitalRoleGuard role="LABORATORY"><LaboratoryDemoProvider><DashboardLayout navData={navData} hideWorkspaces accountControl={<HospitalLogoutControl role="LABORATORY" />}><DemoBadge /><Outlet /></DashboardLayout></LaboratoryDemoProvider></HospitalRoleGuard>; }

@@ -1,7 +1,8 @@
 import './HospitalAdminsPage.css';
 
+import { Link, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import { Link, useState, useEffect } from 'react';
 import { DashboardContent } from 'src/layouts/dashboard';
 import { usePageSearch } from 'src/components/search/PageSearchContext';
 import { Mail, Building2, RefreshCw, UserRoundX, ShieldCheck } from 'lucide-react';
@@ -33,22 +34,21 @@ function HospitalAdminsDashboard() {
   const { query: search } = usePageSearch();
   const status = 'All Statuses';
   const [selectedId, setSelectedId] = useState(null);
-  const [now, setNow] = useState(Date.now());
   const [inviteBranch, setInviteBranch] = useState(null);
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
-  const [onboardingError, setOnboardingError] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
 
+  const records = query.data || [];
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const records = query.data?.records || [];
+    const target = records.find((record) => record.branchId === searchParams.get('inviteBranch'));
+    if (!target || !target.invitationEligible || inviteBranch) return;
+    setInviteBranch({ hospitalName: target.hospitalName, branchName: target.branchName, branch: target });
+    setSearchParams({}, { replace: true });
+  }, [records, searchParams, inviteBranch, setSearchParams]);
   const metrics = adminMetrics(records);
   const filtered = filterAdmins(records, search, status);
   const selected = records.find((record) => record.branchId === selectedId) || null;
-  const term = search.trim().toLowerCase();
 
   return (
     <DashboardContent className="owner-admins-page">
@@ -76,7 +76,6 @@ function HospitalAdminsDashboard() {
         </Button>
       </Box>
       {query.isError && <Alert severity="error" sx={{ mb: 2 }}>{ownerErrorMessage(query.error)}</Alert>}
-      {onboardingError && <Alert severity="error" sx={{ mb: 2 }}>{onboardingError}</Alert>}
       {query.isPending ? (
         <Box className="owner-admin-loading" aria-label="Loading hospital admins">
           {[0, 1, 2, 3].map((index) => (
@@ -142,6 +141,8 @@ function HospitalAdminsDashboard() {
                   adminInvitation: branch.invitation,
                   subscription: null,
                   authorizationStatus: branch.status,
+                  invitationEligible: branch.invitationEligible,
+                  onboardingId: branch.onboardingId,
                   plan: branch.planName || 'Not assigned',
                   status: branch.status,
                   pendingTaskReviews: [],
@@ -229,7 +230,7 @@ function HospitalAdminsDashboard() {
               query.mutation.mutateAsync({
                 type: 'invite',
                 values: { fullName: adminName.trim(), email: adminEmail.trim() },
-                branchId: inviteBranch.branch.branchId,
+                onboardingId: inviteBranch.branch.onboardingId,
               })
                 .then(() => {
                   setInviteBranch(null);

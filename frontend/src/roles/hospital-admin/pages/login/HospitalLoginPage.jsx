@@ -4,12 +4,14 @@ import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import InputAdornment from '@mui/material/InputAdornment';
+import IconButton from '@mui/material/IconButton';
+import { Eye, EyeOff } from 'lucide-react';
 import { apiFetch } from 'src/services/apiClient';
 import { setHospitalRoleAuth } from 'src/services/sessionManager';
-import { getPlatformLoginUrl } from 'src/services/hostnameResolver';
 
 const ROLE_DASHBOARD_MAP = {
   HOSPITAL_OWNER: '/hospital-owner',
@@ -24,6 +26,7 @@ function HospitalLoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [hospitalName, setHospitalName] = useState('');
@@ -106,7 +109,6 @@ function HospitalLoginPage() {
           </Button>
         ))}
       </Stack>
-      <Link component="a" href={getPlatformLoginUrl()} underline="hover" align="center">Super Admin login</Link>
     </Stack></Box>;
   }
 
@@ -116,10 +118,11 @@ function HospitalLoginPage() {
       <Typography color="text.secondary" sx={{ mt: 1 }}>Sign in with your hospital account.</Typography>
     </Box>
     {error && <Alert severity="error">{error}</Alert>}
-    <TextField label="Email address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth />
-    <TextField label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required fullWidth />
+    <TextField label="Registered Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth autoComplete="username" />
+    <TextField label="Password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} required fullWidth autoComplete="current-password"
+      slotProps={{ input: { endAdornment: <InputAdornment position="end"><IconButton aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((current) => !current)} edge="end">{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</IconButton></InputAdornment> } }} />
+    <Link component={RouterLink} to="/forgot-password" underline="hover" sx={{ alignSelf: 'flex-end' }}>Forgot Password?</Link>
     <Button type="submit" variant="contained" size="large" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</Button>
-    <Link component="a" href={getPlatformLoginUrl()} underline="hover" align="center">Super Admin login</Link>
   </Stack></Box>;
 }
 

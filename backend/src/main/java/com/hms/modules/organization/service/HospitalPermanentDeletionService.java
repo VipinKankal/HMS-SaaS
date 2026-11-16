@@ -77,6 +77,7 @@ public class HospitalPermanentDeletionService {
         // organization and are intentionally retained as the deletion audit trail.
         jdbc.update("delete from staff_invitations where organization_id = ?", organizationId);
         jdbc.update("delete from hospital_owner_invitations where organization_id = ?", organizationId);
+        jdbc.update("delete from hospital_urls where organization_id = ?", organizationId);
         jdbc.update("delete from subscriptions where organization_id = ?", organizationId);
         // Branch-scoped plans belong to the tenant branch. Remove only those plans
         // and their feature links; platform plans with a null branch_id stay intact.

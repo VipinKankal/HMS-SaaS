@@ -36,6 +36,7 @@ export function useHospitalOwnerAdmins() {
         const invitationStatus = invitation?.status || null;
         const isAccepted = invitationStatus === 'ACCEPTED';
         return {
+          onboardingId: record.id,
           id: record.branchId,
           branchId: record.branchId,
           branchName: record.branchName || record.hospitalName,
@@ -46,13 +47,14 @@ export function useHospitalOwnerAdmins() {
           invitedAt: invitation?.createdAt || record.invitedAt,
           reviewedAt: record.reviewedAt,
           adminEmail: record.adminEmail || null,
+          adminName: record.adminName || null,
           invitationLocked: Boolean(record.invitationLocked),
           invitationEligible: Boolean(record.invitationEligible),
           branchCode: record.branchCode || null,
           planName: record.planName || null,
           admin: isAccepted
             ? {
-                name: '',
+                name: record.adminName || '',
                 email: invitation.email || record.adminEmail || '',
                 accountStatus: 'ACTIVE',
                 firstLoginAt: null,
@@ -82,13 +84,11 @@ export function useHospitalOwnerAdmins() {
     mutationFn: async (action) => {
       const { type } = action;
       if (type === 'invite') {
-        const { values, branchId } = action;
+        const { values, onboardingId } = action;
         if (!identity) throw new Error('Hospital Owner identity required');
-        const response = await api.post('/api/v1/invitations', {
-          organizationId: identity.organizationId,
+        const response = await api.post(`/api/v1/owner/onboarding/${encodeURIComponent(onboardingId)}/invitation`, {
           email: values.email.trim().toLowerCase(),
-          roleCode: 'HOSPITAL_ADMIN',
-          branchId,
+          adminName: values.fullName.trim(),
         });
         return unwrapOwnerResponse(response);
       }

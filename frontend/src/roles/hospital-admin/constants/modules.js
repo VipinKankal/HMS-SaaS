@@ -233,5 +233,5 @@ export const hospitalAdminNavigation = [
   { key: 'audit', title: 'Staff Activity & Audit', path: '/hospital-admin/audit', permission: 'STAFF_AUDIT_VIEW' },
   { key: 'notifications', title: 'Notifications', path: '/hospital-admin/notifications', permission: null },
   { key: 'profile', title: 'Profile & Security', path: '/hospital-admin/profile', permission: null },
-  { key: 'logout', title: 'Logout', path: '/sign-in', permission: null },
+  { key: 'logout', title: 'Logout', path: '/hospital-admin/logout', permission: null },
 ];

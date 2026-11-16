@@ -70,6 +70,10 @@ jobs:
       working-directory: frontend
       run: npm ci
 
+    - name: Frontend dependency security audit
+      working-directory: frontend
+      run: npm run audit:dependencies
+
     - name: Frontend build
       working-directory: frontend
       run: npm run build

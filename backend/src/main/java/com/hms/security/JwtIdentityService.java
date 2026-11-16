@@ -60,6 +60,7 @@ public class JwtIdentityService {
                 RefreshToken session = refreshTokens.findById(sessionUuid).orElseThrow(JwtIdentityService::invalid);
                 Instant now = Instant.now();
                 if (!userId.equals(session.getUserId())
+                        || session.getRevokedAt() != null
                         || (session.getAbsoluteExpiresAt() != null && !session.getAbsoluteExpiresAt().isAfter(now))
                         || (session.getIdleExpiresAt() != null && !session.getIdleExpiresAt().isAfter(now))) {
                     throw invalid();

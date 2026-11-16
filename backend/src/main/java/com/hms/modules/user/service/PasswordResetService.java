@@ -15,6 +15,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import com.hms.modules.audit.service.LoginAuditService;
 import com.hms.modules.auth.dto.request.ResetPasswordRequest;
@@ -38,6 +39,10 @@ import com.hms.modules.user.repository.UserRepository;
 public class PasswordResetService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final BCryptPasswordEncoder OTP_ENCODER = new BCryptPasswordEncoder();
+    private static final Duration OTP_LIFETIME = Duration.ofMinutes(10);
+    private static final Duration OTP_COOLDOWN = Duration.ofSeconds(60);
+    private static final Duration RESET_AUTH_LIFETIME = Duration.ofMinutes(10);
 
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String TEMPLATE_CODE = "PASSWORD_RESET";
@@ -116,12 +121,89 @@ public class PasswordResetService {
     }
 
     @Transactional
+    public void requestHospitalOtp(UUID organizationId, String email) {
+        String normalizedEmail = UserService.normalizeEmail(email);
+        List<User> matches = users.findTop2ByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organizationId);
+        if (matches.size() != 1 || !STATUS_ACTIVE.equals(matches.get(0).getStatus())) return;
+        User user = users.findByIdForUpdate(matches.get(0).getId()).orElseThrow(PasswordResetService::invalidToken);
+        Instant now = Instant.now();
+        PasswordResetToken previous = tokens.findFirstByUserIdOrderByCreatedAtDesc(user.getId()).orElse(null);
+        if (previous != null && previous.getOtpHash() != null && previous.getLastSentAt() != null
+                && previous.getLastSentAt().plus(OTP_COOLDOWN).isAfter(now)) return;
+        if (previous != null && previous.getConsumedAt() == null) {
+            previous.setConsumedAt(now);
+            tokens.save(previous);
+        }
+        String otp = String.format(java.util.Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
+        PasswordResetToken challenge = new PasswordResetToken();
+        challenge.setUserId(user.getId());
+        challenge.setTokenHash(hash(generateRawToken()));
+        challenge.setExpiresAt(now.plus(OTP_LIFETIME));
+        challenge.setCreatedAt(now);
+        challenge.setOtpHash(OTP_ENCODER.encode(otp));
+        challenge.setOtpExpiresAt(now.plus(OTP_LIFETIME));
+        challenge.setLastSentAt(now);
+        tokens.save(challenge);
+        notificationPublisher.publish(new NotificationEvent(
+                organizationId, null, user.getId(), null, "HOSPITAL_PASSWORD_RESET_OTP", CHANNEL_EMAIL,
+                user.getEmail(), "HOSPITAL_PASSWORD_RESET_OTP",
+                Map.of("firstName", user.getFirstName() == null ? "there" : user.getFirstName(),
+                        "otp", otp, "expiresInMinutes", 10),
+                null, null, now));
+        loginAuditService.record(user.getId(), organizationId, normalizedEmail, "PASSWORD_RESET_OTP_REQUEST", true, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessValidationException.class)
+    public String verifyHospitalOtp(UUID organizationId, String email, String otp) {
+        String normalizedEmail = UserService.normalizeEmail(email);
+        List<User> matches = users.findTop2ByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organizationId);
+        if (matches.size() != 1 || !STATUS_ACTIVE.equals(matches.get(0).getStatus())) throw invalidOtp();
+        User user = users.findByIdForUpdate(matches.get(0).getId()).orElseThrow(PasswordResetService::invalidOtp);
+        PasswordResetToken challenge = tokens.findFirstByUserIdOrderByCreatedAtDesc(user.getId())
+                .orElseThrow(PasswordResetService::invalidOtp);
+        Instant now = Instant.now();
+        if (challenge.getOtpHash() == null || challenge.getConsumedAt() != null
+                || challenge.getVerifiedAt() != null || challenge.getOtpExpiresAt() == null
+                || !challenge.getOtpExpiresAt().isAfter(now) || challenge.getOtpAttempts() >= 5) throw invalidOtp();
+        if (otp == null || !otp.matches("[0-9]{6}") || !OTP_ENCODER.matches(otp, challenge.getOtpHash())) {
+            challenge.setOtpAttempts(challenge.getOtpAttempts() + 1);
+            tokens.save(challenge);
+            throw invalidOtp();
+        }
+        String authorization = generateRawToken();
+        challenge.setTokenHash(hash(authorization));
+        challenge.setExpiresAt(now.plus(RESET_AUTH_LIFETIME));
+        challenge.setVerifiedAt(now);
+        challenge.setOtpHash(null);
+        tokens.save(challenge);
+        return authorization;
+    }
+
+    @Transactional
+    public void resetHospitalPassword(UUID organizationId, ResetPasswordRequest request) {
+        String raw = request.token();
+        if (raw == null || raw.isBlank() || raw.length() > 1024) throw invalidToken();
+        PasswordResetToken challenge = tokens.findByTokenHashForUpdate(hash(raw))
+                .orElseThrow(PasswordResetService::invalidToken);
+        Instant now = Instant.now();
+        if (challenge.getVerifiedAt() == null || challenge.getConsumedAt() != null
+                || challenge.getExpiresAt() == null || !challenge.getExpiresAt().isAfter(now)) throw invalidToken();
+        User user = users.findById(challenge.getUserId()).orElseThrow(PasswordResetService::invalidToken);
+        if (!organizationId.equals(user.getOrganizationId()) || !STATUS_ACTIVE.equals(user.getStatus())) throw invalidToken();
+        userService.setPassword(user.getId(), request.newPassword(), false);
+        refreshTokenService.revokeAll(user.getId());
+        challenge.setConsumedAt(now);
+        tokens.save(challenge);
+        loginAuditService.record(user.getId(), organizationId, user.getEmail(), "PASSWORD_RESET", true, null);
+    }
+
+    @Transactional
     public void resetPassword(ResetPasswordRequest request) {
         String raw = request.token();
         if (raw == null || raw.isBlank() || raw.length() > 1024) throw invalidToken();
         PasswordResetToken resetToken = tokens.findByTokenHashForUpdate(hash(raw))
                 .orElseThrow(PasswordResetService::invalidToken);
-        if (resetToken.getConsumedAt() != null || resetToken.getExpiresAt() == null
+        if (resetToken.getVerifiedAt() != null || resetToken.getConsumedAt() != null || resetToken.getExpiresAt() == null
                 || !resetToken.getExpiresAt().isAfter(Instant.now())) throw invalidToken();
         User user = users.findById(resetToken.getUserId()).orElseThrow(PasswordResetService::invalidToken);
         if (!STATUS_ACTIVE.equals(user.getStatus())) {
@@ -154,5 +236,9 @@ public class PasswordResetService {
     private static BusinessValidationException invalidToken() {
         return new BusinessValidationException("PASSWORD_RESET_TOKEN_INVALID",
                 "Password reset token is invalid or has expired");
+    }
+
+    private static BusinessValidationException invalidOtp() {
+        return new BusinessValidationException("PASSWORD_RESET_OTP_INVALID", "Code is invalid or expired");
     }
 }

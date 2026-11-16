@@ -5,6 +5,8 @@ import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
 import Button from '@mui/material/Button';
+import MenuItem from '@mui/material/MenuItem';
+import TextField from '@mui/material/TextField';
 import TableRow from '@mui/material/TableRow';
 import { useNavigate } from 'react-router-dom';
 import TableBody from '@mui/material/TableBody';
@@ -34,6 +36,7 @@ const chipColor = (value) => {
   )
     return 'warning';
   if (
+    String(value).includes('REJECTED') ||
     String(value).includes('DECLINED') ||
     String(value).includes('BLOCKED') ||
     String(value).includes('EXPIRED')
@@ -79,7 +82,7 @@ function BranchWorkflowShell({ active, title, description }) {
   const [realRequests, setRealRequests] = useState([]);
   const [requestError, setRequestError] = useState('');
   const { query } = usePageSearch();
-  const filter = 'ALL';
+  const [filter, setFilter] = useState('ALL');
   const navigate = useNavigate();
   useEffect(() => {
     let mounted = true;
@@ -87,7 +90,7 @@ function BranchWorkflowShell({ active, title, description }) {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || 'Unable to load branch requests.');
       if (!mounted || !Array.isArray(body.data)) return;
-      setRealRequests(body.data.map((item) => ({ ...item, hospital: item.hospitalName || item.organizationId, branch: item.branchName, city: item.city || '', state: item.state || '', source: 'HOSPITAL_OWNER', submittedAt: item.createdAt, siteVisitStatus: item.visitStatus, siteVisitRequired: item.visitRequired })));
+      setRealRequests(body.data.map((item) => ({ ...item, hospital: item.hospitalName || item.organizationId, branch: item.branchName, city: item.city || '', state: item.state || '', source: item.requestSource, submittedAt: item.createdAt, siteVisitStatus: item.visitStatus, siteVisitRequired: item.visitRequired })));
     }).catch((error) => mounted && setRequestError(error.message));
     return () => { mounted = false; };
   }, []);
@@ -108,10 +111,10 @@ function BranchWorkflowShell({ active, title, description }) {
     scheduledAt: `${item.scheduledVisitDate}T00:00:00`, status: item.visitStatus || 'SCHEDULED',
     result: item.visitStatus === 'COMPLETED' ? 'COMPLETED' : 'PENDING',
   }));
-  const recommendations = realRequests.filter((item) => item.recommendedPlanId).map((item) => ({
+  const recommendations = realRequests.filter((item) => item.recommendedPlanId || item.recommendedPlanSnapshot).map((item) => ({
     id: item.id, requestId: item.id, hospital: item.hospitalName || item.organizationId,
-    branch: item.branchName, plan: item.recommendedPlanName || item.recommendedPlanId,
-    duration: item.recommendedPlanBillingCycle || 'Not specified',
+    branch: item.branchName, plan: item.recommendedPlanSnapshot?.name || item.recommendedPlanName || item.recommendedPlanId,
+    duration: item.recommendedPlanSnapshot?.billingDuration || item.recommendedPlanBillingCycle || 'Not specified',
     status: item.planRecommendationStatus || 'PENDING',
   }));
   const approved = realRequests.filter((item) => ['APPROVED', 'ACTIVATED', 'INVITED'].includes(item.status)).map((item) => ({
@@ -236,6 +239,13 @@ function BranchWorkflowShell({ active, title, description }) {
         </Box>
       </Box>
       {requestError && <Typography color="error" sx={{ mb: 2 }}>{requestError}</Typography>}
+      {active === 'requests' && <TextField select size="small" label="Request status" value={filter}
+        onChange={(event) => setFilter(event.target.value)} sx={{ mb: 2, minWidth: 220 }}>
+        <MenuItem value="ALL">All requests</MenuItem>
+        <MenuItem value="PENDING_APPROVAL">Pending approval</MenuItem>
+        <MenuItem value="APPROVED">Approved requests</MenuItem>
+        <MenuItem value="REJECTED">Rejected requests</MenuItem>
+      </TextField>}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {totals.map(([name, value, icon]) => (
           <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={name}>
@@ -262,6 +272,7 @@ function RequestTable({ rows, onOpen }) {
             'City / State',
             'Submitted',
             'Site Visit Status',
+            'Request Status',
             'Actions',
           ].map((item) => (
             <TableCell key={item}>{item}</TableCell>
@@ -286,6 +297,7 @@ function RequestTable({ rows, onOpen }) {
             <TableCell>
               <SiteVisitStatus value={item.siteVisitStatus} />
             </TableCell>
+            <TableCell><Status value={item.status} /></TableCell>
             <TableCell>
               <Button size="small" onClick={() => onOpen(item.id)}>
                 View

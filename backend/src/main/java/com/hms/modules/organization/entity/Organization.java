@@ -14,8 +14,8 @@ import com.hms.common.persistence.ApplicationAssignedUuidAuditEntity;
 public class Organization extends ApplicationAssignedUuidAuditEntity {
 
     public static final String REGISTRATION_COMPLETED = "COMPLETED";
-    public static final String SETUP_PENDING = "PENDING_SETUP";
-    public static final String SETUP_COMPLETED = "COMPLETED";
+    public static final String SETUP_PENDING = "SETUP_PENDING";
+    public static final String SETUP_COMPLETED = "SETUP_COMPLETED";
 
     @Column(nullable = false, length = 250)
     private String name;

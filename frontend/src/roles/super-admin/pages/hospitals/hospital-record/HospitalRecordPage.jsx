@@ -17,8 +17,6 @@ import {
   CircularProgress,
 } from '@mui/material';
 
-import { BranchRegistrationSuccessPage } from '../../branches/BranchRegistrationSuccessPage';
-
 function invitationStatusLabel(status) {
   return ({
     ACCEPTED: 'Accepted',
@@ -28,8 +26,8 @@ function invitationStatusLabel(status) {
   })[status] || status || 'Not invited';
 }
 
-function HospitalRecordPage({ hospitalId, branchSetupId }) {
-  const [record, setRecord] = useState({ hospital: null, invitation: null, email: null, branch: null });
+function HospitalRecordPage({ hospitalId }) {
+  const [record, setRecord] = useState({ hospital: null, invitation: null, email: null });
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
@@ -44,7 +42,6 @@ function HospitalRecordPage({ hospitalId, branchSetupId }) {
         apiFetch(`/api/v1/organizations/${hospitalId}`),
         apiFetch(`/api/v1/invitations?organizationId=${encodeURIComponent(hospitalId)}&size=100`),
         apiFetch(`/api/v1/super-admin/hospitals/${hospitalId}/email-status?templateCode=HOSPITAL_OWNER_INVITATION`),
-        apiFetch(`/api/v1/super-admin/hospitals/${hospitalId}/branches`),
       ]);
       const bodies = await Promise.all(responses.map((response) => response.json().catch(() => ({}))));
       const failed = responses.findIndex((response) => !response.ok);
@@ -53,18 +50,14 @@ function HospitalRecordPage({ hospitalId, branchSetupId }) {
       const ownerInvitations = invitations
         .filter((invitation) => invitation.roleCode === 'HOSPITAL_OWNER')
         .sort((left, right) => new Date(right.createdAt || 0) - new Date(left.createdAt || 0));
-      const branches = Array.isArray(bodies[3].data) ? bodies[3].data : [];
-      const branch = branches.find((item) => item.id === branchSetupId)
-        || branches.find((item) => item.mainBranch && item.setupStatus === 'SETUP_COMPLETED')
-        || null;
-      setRecord({ hospital: bodies[0].data, invitation: ownerInvitations[0] || null, email: bodies[2].data, branch });
+      setRecord({ hospital: bodies[0].data, invitation: ownerInvitations[0] || null, email: bodies[2].data });
       setError('');
     } catch (failure) {
       setError(failure.message || 'Unable to load hospital account details.');
     } finally {
       setLoading(false);
     }
-  }, [branchSetupId, hospitalId]);
+  }, [hospitalId]);
 
   useEffect(() => {
     setLoading(true);
@@ -117,9 +110,6 @@ function HospitalRecordPage({ hospitalId, branchSetupId }) {
       {!loading && error && <Alert severity="error">{error}</Alert>}
       {!loading && !error && hospital && (
         <Stack spacing={2} sx={{ maxWidth: 820 }}>
-          {record.branch?.setupStatus === 'SETUP_COMPLETED' && (
-            <BranchRegistrationSuccessPage branchId={record.branch.id} hospitalId={hospitalId} embedded />
-          )}
           <Card sx={{ p: 3 }}>
             <Typography variant="h6">{hospital.name}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>

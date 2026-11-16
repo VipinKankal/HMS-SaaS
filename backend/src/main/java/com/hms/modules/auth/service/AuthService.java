@@ -294,8 +294,7 @@ public class AuthService {
         RefreshToken token = refreshTokenService.requireActive(request.refreshToken());
         if (!userId.equals(token.getUserId()))
             throw invalidCredentials();
-        refreshTokenService.revokeAll(userId);
-        userService.revokeAccessTokens(userId);
+        refreshTokenService.revoke(request.refreshToken());
         loginAuditService.record(userId, null, null, "LOGOUT", true, null);
     }
 
@@ -311,6 +310,21 @@ public class AuthService {
     @Transactional
     public void forgotPassword(ForgotPasswordRequest request) {
         passwordResetService.requestReset(request.organizationId(), request.email());
+    }
+
+    @Transactional
+    public void requestHospitalPasswordOtp(UUID organizationId, String email) {
+        passwordResetService.requestHospitalOtp(organizationId, email);
+    }
+
+    @Transactional(noRollbackFor = com.hms.common.exception.BusinessValidationException.class)
+    public String verifyHospitalPasswordOtp(UUID organizationId, String email, String otp) {
+        return passwordResetService.verifyHospitalOtp(organizationId, email, otp);
+    }
+
+    @Transactional
+    public void resetHospitalPassword(UUID organizationId, ResetPasswordRequest request) {
+        passwordResetService.resetHospitalPassword(organizationId, request);
     }
 
     @Transactional

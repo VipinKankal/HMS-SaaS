@@ -36,6 +36,7 @@ public class SecurityFoundationConfig {
                         "/api/v1/auth/tenant-context",
                         "/api/v1/auth/refresh",
                         "/api/v1/auth/forgot-password",
+                        "/api/v1/auth/verify-reset-otp",
                         "/api/v1/auth/reset-password",
                         "/api/v1/invitations/validate",
                         "/api/v1/invitations/accept",

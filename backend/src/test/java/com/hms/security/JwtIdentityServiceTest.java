@@ -159,11 +159,8 @@ class JwtIdentityServiceTest {
         when(users.findById(userId)).thenReturn(Optional.of(user));
         when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
         when(refreshTokens.findById(sessionId)).thenReturn(Optional.of(session));
-        when(contexts.resolve(user, null)).thenReturn(new AccessContextService.UserAccessContext(
-                user, null, null, Set.of("DOCTOR"), Set.of(), List.of(), Set.of()));
-
-        assertThat(service.authenticate(token(userId, organizationId, 1, sessionId)).userId())
-                .isEqualTo(userId);
+        assertThatThrownBy(() -> service.authenticate(token(userId, organizationId, 1, sessionId)))
+                .isInstanceOf(InvalidBearerTokenException.class);
     }
 
     @Test

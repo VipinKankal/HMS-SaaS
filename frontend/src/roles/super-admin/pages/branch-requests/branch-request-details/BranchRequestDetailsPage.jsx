@@ -45,7 +45,7 @@ function BranchRequestDetailsPage() {
           phone: item.branchPhone || '',
           address: item.addressLine1 || '',
           pin: item.postalCode || '',
-          source: 'HOSPITAL_OWNER',
+          source: item.requestSource,
           submittedAt: item.createdAt,
           siteVisitStatus: item.visitStatus,
           siteVisitRequired: item.visitRequired,
@@ -65,10 +65,10 @@ function BranchRequestDetailsPage() {
   const [isRequestViewOpen, setIsRequestViewOpen] = useState(false);
   const [visitDate, setVisitDate] = useState('');
   const [visitTime, setVisitTime] = useState('');
+  const [personName, setPersonName] = useState('');
   const [isRevisionOpen, setIsRevisionOpen] = useState(false);
   const [revisedPlan, setRevisedPlan] = useState('professional');
   const [revisedReason, setRevisedReason] = useState('');
-  const [authorizationReason, setAuthorizationReason] = useState('');
   const [inspectionReviewReason, setInspectionReviewReason] = useState('');
   const [actionError, setActionError] = useState('');
   const [savingAction, setSavingAction] = useState(false);
@@ -100,7 +100,7 @@ function BranchRequestDetailsPage() {
   const saveSiteVisitDecision = () => {
     if (isPersistedId) {
       const endpoint = 'schedule-site-visit';
-      const payload = { visitDate: visitDate || request.scheduledVisitDate?.slice(0, 10), visitTime: visitTime || request.scheduledVisitTime?.slice(0, 5) || '10:30' };
+      const payload = { personName: personName.trim() || request.assignedVerificationPerson, visitDate: visitDate || request.scheduledVisitDate?.slice(0, 10), visitTime: visitTime || request.scheduledVisitTime?.slice(0, 5) || '10:30' };
       setSavingAction(true);
       setActionError('');
       apiFetch(`/api/v1/super-admin/onboarding/${requestId}/${endpoint}`, {
@@ -128,10 +128,18 @@ function BranchRequestDetailsPage() {
         <Status value={request.status} />
       </Box>
       {actionError && <Typography color="error" sx={{ mb: 2 }}>{actionError}</Typography>}
+      {request.status === 'REJECTED' && (
+        <Card className="branch-detail-card" sx={{ mb: 2 }}>
+          <Typography variant="h6" color="error">Rejected Request</Typography>
+          <Typography>Source: {request.rejectionSource?.replaceAll('_', ' ') || 'Super Admin'}</Typography>
+          <Typography>Reason: {request.rejectionReason || '—'}</Typography>
+          <Typography>Time: {request.rejectedAt ? new Date(request.rejectedAt).toLocaleString('en-IN') : '—'}</Typography>
+        </Card>
+      )}
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 8 }}>
           <Card className="branch-detail-card">
-            <Typography variant="h6">Owner Submitted Information</Typography>
+            <Typography variant="h6">{request.source === 'SUPER_ADMIN_ONBOARDING' ? 'Super Admin Submitted Information' : 'Owner Submitted Information'}</Typography>
             {[
               ['Hospital', request.hospital],
               ['Request Source', request.source?.replaceAll('_', ' ') || 'HOSPITAL OWNER'],
@@ -149,33 +157,7 @@ function BranchRequestDetailsPage() {
                 <Typography>{value}</Typography>
               </Box>
             ))}
-            {request.source === 'SUPER_ADMIN_ONBOARDING' && (
-              <Box sx={{ mt: 2 }}>
-                <Typography variant="subtitle2">Final Plan Authorization</Typography>
-                <Typography variant="body2" color="text.secondary">Provisional plan: {request.preferredPlan || 'Not selected'} · {request.authorization?.status || 'PENDING'}</Typography>
-                {request.authorization?.status !== 'AUTHORIZED' && (
-                  <>
-                    <TextField fullWidth size="small" sx={{ mt: 1 }} label="Authorization Reason" value={authorizationReason} onChange={(event) => setAuthorizationReason(event.target.value)} />
-                    <Button sx={{ mt: 1 }} variant="contained" disabled={!authorizationReason.trim() || (request.siteVisitRequired && request.inspectionReport?.status !== 'SUBMITTED')} onClick={() => {
-                      // Authorize plan via API
-                      apiFetch(`/api/v1/super-admin/onboarding/${requestId}/authorize-plan`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ authorizationReason }),
-                      }).then(async (res) => {
-                        const b = await res.json().catch(() => ({}));
-                        if (!res.ok) throw new Error(b.message || 'Unable to authorize plan.');
-                        setPersistedRequest((current) => ({ ...current, ...b.data }));
-                        setAuthorizationReason('');
-                      }).catch((err) => setActionError(err.message || 'Unable to authorize plan.'));
-                    }}>
-                      Authorize Plan
-                    </Button>
-                  </>
-                )}
-              </Box>
-            )}
-            {['PENDING_APPROVAL', 'PENDING_REVIEW', 'UNDER_REVIEW', 'INSPECTION_REVIEW_READY'].includes(request.status) && (
+            {request.source !== 'SUPER_ADMIN_ONBOARDING' && ['PENDING_APPROVAL', 'PENDING_REVIEW', 'UNDER_REVIEW', 'INSPECTION_REVIEW_READY'].includes(request.status) && (
               <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
                 <Button variant="contained" disabled={savingAction} onClick={() => changeRequestStatus('approve')}>
                   Approve Request
@@ -205,6 +187,23 @@ function BranchRequestDetailsPage() {
                 Submit the report and one subscription recommendation after conducting the physical visit.
               </Typography>
               <Button variant="contained" onClick={() => setIsCompleteVisitOpen(true)}>Complete Site Visit</Button>
+            </Card>
+          )}
+          {request.source === 'SUPER_ADMIN_ONBOARDING' && request.siteVisitRequired && request.status === 'PENDING_APPROVAL' && (
+            <Card className="branch-detail-card" sx={{ mt: 3 }}>
+              <Typography variant="h6">Super Admin Final Review</Typography>
+              <Typography>Site Visit: {request.visitStatus || 'PENDING'}</Typography>
+              <Typography>Owner Decision: {request.ownerPlanDecision || 'PENDING'}</Typography>
+              {request.verificationReport && <Typography sx={{ whiteSpace: 'pre-wrap', mt: 1 }}>Report: {request.verificationReport}</Typography>}
+              {request.recommendedPlanSnapshot && <Typography sx={{ mt: 1 }}>Recommended plan: {request.recommendedPlanSnapshot.name}</Typography>}
+              <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
+                <Button variant="contained" disabled={savingAction || request.ownerPlanDecision !== 'ACCEPT' || request.visitStatus !== 'COMPLETED'}
+                  onClick={() => changeRequestStatus('approve')}>Approve Request</Button>
+                <Button color="error" disabled={savingAction || request.ownerPlanDecision !== 'ACCEPT'} onClick={() => {
+                  const reason = window.prompt('Enter the final rejection reason');
+                  if (reason?.trim()) changeRequestStatus('reject', { reason: reason.trim() });
+                }}>Reject Request</Button>
+              </Box>
             </Card>
           )}
           {request.status === 'INSPECTION_REVIEW_READY' && request.inspectionReport?.status === 'SUBMITTED' && request.source !== 'SUPER_ADMIN_ONBOARDING' && (
@@ -325,17 +324,20 @@ function BranchRequestDetailsPage() {
           </Card>
         </Grid>
       </Grid>
-      <Dialog fullWidth maxWidth="sm" open={isVisitDialogOpen} onClose={() => setIsVisitDialogOpen(false)}>
-        <DialogTitle>Schedule Site Visit</DialogTitle>
+      <Dialog fullWidth maxWidth="xs" open={isVisitDialogOpen} onClose={() => setIsVisitDialogOpen(false)}
+        slotProps={{ paper: { sx: { borderRadius: 3, width: 'calc(100% - 32px)', maxWidth: 440, p: { xs: 1, sm: 2 } } } }}>
+        <DialogTitle sx={{ textAlign: 'center', fontWeight: 700, pt: 3 }}>Schedule Site Visit</DialogTitle>
         <DialogContent className="site-visit-dialog-content">
-          <TextField fullWidth required type="date" label="Visit Date" value={visitDate || request.scheduledVisitDate?.slice(0, 10) || ''}
+          <TextField fullWidth required label="Person Name" value={personName || request.assignedVerificationPerson || ''}
+            onChange={(event) => setPersonName(event.target.value)} inputProps={{ maxLength: 200 }} />
+          <TextField fullWidth required type="date" label="Schedule Date" value={visitDate || request.scheduledVisitDate?.slice(0, 10) || ''}
             onChange={(event) => setVisitDate(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-          <TextField fullWidth required type="time" label="Visit Time" value={visitTime || request.scheduledVisitTime?.slice(0, 5) || '10:30'}
+          <TextField fullWidth required type="time" label="Schedule Time" value={visitTime || request.scheduledVisitTime?.slice(0, 5) || '10:30'}
             onChange={(event) => setVisitTime(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 3, pb: 3, flexDirection: { xs: 'column-reverse', sm: 'row' }, gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
           <Button color="inherit" onClick={() => setIsVisitDialogOpen(false)}>Cancel</Button>
-          <Button variant="contained" disabled={!(visitDate || request.scheduledVisitDate) || !(visitTime || request.scheduledVisitTime) || savingAction} onClick={saveSiteVisitDecision}>
+          <Button variant="contained" disabled={!(personName.trim() || request.assignedVerificationPerson) || !(visitDate || request.scheduledVisitDate) || !(visitTime || request.scheduledVisitTime) || savingAction} onClick={saveSiteVisitDecision}>
             {savingAction ? 'Scheduling…' : 'Schedule Site Visit'}
           </Button>
         </DialogActions>

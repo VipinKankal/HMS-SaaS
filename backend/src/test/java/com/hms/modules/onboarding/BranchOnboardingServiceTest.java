@@ -575,6 +575,9 @@ class BranchOnboardingServiceTest {
         onboarding.setOwnerPlanDecision("ACCEPT");
         onboarding.setSubscriptionId(null); // subscription created at approval
         when(repository.findByIdForUpdate(onboardingId)).thenReturn(Optional.of(onboarding));
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization()));
+        when(userRepository.findTop2ByEmailIgnoreCaseAndOrganizationId("owner@example.test", organizationId))
+                .thenReturn(List.of(mock(com.hms.modules.user.entity.User.class)));
         when(planRepository.findById(planId)).thenReturn(Optional.of(activePlan()));
         Subscription subscription = new Subscription();
         subscription.setOrganizationId(organizationId);
@@ -619,11 +622,12 @@ class BranchOnboardingServiceTest {
         doNothing().when(auditService).record(any());
         doNothing().when(notificationPublisher).publish(any(NotificationEvent.class));
 
-        BranchOnboardingInvitationStatusResponse response = service().sendInvitation(onboardingId, "admin@example.test");
+        BranchOnboardingInvitationStatusResponse response = service().sendInvitation(onboardingId, "admin@example.test", "Dr Admin One");
 
         assertThat(response).isNotNull();
         assertThat(onboarding.getInvitationId()).isNotNull();
         assertThat(onboarding.getAdminEmail()).isEqualTo("admin@example.test");
+        assertThat(onboarding.getAdminName()).isEqualTo("Dr Admin One");
         assertThat(onboarding.getStatus()).isEqualTo(BranchOnboarding.STATUS_INVITED);
         verify(invitationService).create(any());
     }
@@ -794,6 +798,9 @@ class BranchOnboardingServiceTest {
                 "id", customPlanId.toString(), "name", "Visit Custom", "price", new BigDecimal("1500.00"),
                 "billingDuration", "Monthly", "includedFeatures", List.of("OPD"), "terms", "Net 30")));
         when(repository.findByIdForUpdate(onboardingId)).thenReturn(Optional.of(onboarding));
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization()));
+        when(userRepository.findTop2ByEmailIgnoreCaseAndOrganizationId("owner@example.test", organizationId))
+                .thenReturn(List.of(mock(com.hms.modules.user.entity.User.class)));
         when(repository.save(any(BranchOnboarding.class))).thenAnswer(inv -> inv.getArgument(0));
         doNothing().when(auditService).record(any());
         doNothing().when(notificationPublisher).publish(any(NotificationEvent.class));

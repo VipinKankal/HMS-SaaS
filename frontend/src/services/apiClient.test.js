@@ -111,14 +111,10 @@ describe('SUPER_ADMIN auth cleanup', () => {
 
     await superAdminSession.logout();
 
-    expect(fetch).toHaveBeenCalledWith(
-      expect.any(URL),
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        headers: expect.objectContaining({ Authorization: 'Bearer token' }),
-      })
-    );
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toContain('/api/v1/auth/logout');
+    expect(options).toMatchObject({ method: 'POST', credentials: 'include' });
+    expect(options.headers.get('Authorization')).toBe('Bearer token');
     expect(storage.getItem('hms-super-admin-auth')).toBeNull();
   });
 });

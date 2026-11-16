@@ -1,7 +1,7 @@
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { apiFetch, superAdminSession, clearSuperAdminAuth } from './apiClient';
-import { getSessionManager } from './sessionManager';
+import { getSessionManager, SessionManager } from './sessionManager';
 
 function createStorage() {
   const values = new Map();
@@ -106,11 +106,12 @@ describe('SUPER_ADMIN auth cleanup', () => {
   });
 
   it('revokes the server session before clearing local auth', async () => {
-    superAdminSession.setAuth({ accessToken: 'token' });
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
+    const session = new SessionManager('hms-super-admin-auth', 'SUPER_ADMIN');
+    session.setAuth({ accessToken: 'token' });
 
-    await superAdminSession.logout();
+    await session.logout();
 
     const [url, options] = fetchMock.mock.calls[0];
     expect(url).toContain('/api/v1/auth/logout');

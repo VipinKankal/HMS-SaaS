@@ -164,7 +164,7 @@ class SessionManager {
     const auth = this.getAuth();
     try {
       if (auth?.accessToken) {
-        const response = await fetch(new URL('/api/v1/auth/logout', window.location.origin), {
+        const response = await fetch(new URL('/api/v1/auth/logout', window.location.origin).toString(), {
           method: 'POST',
           headers: csrfHeaders(new Headers({ 'Content-Type': 'application/json', Authorization: `Bearer ${auth.accessToken}` })),
           credentials: 'include',

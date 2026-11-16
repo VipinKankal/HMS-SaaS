@@ -1,6 +1,7 @@
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { createOwnerApiClient } from './ownerPortalClient';
+import { getSessionManager } from 'src/services/sessionManager';
 
 describe('owner API client transport', () => {
   const createStorage = () => {
@@ -21,7 +22,7 @@ describe('owner API client transport', () => {
       location: { origin: 'http://localhost', pathname: '/hospital-owner', assign: vi.fn() },
       localStorage: storage,
     });
-    storage.setItem('hms-hospital-owner-auth', JSON.stringify({ accessToken: 'owner-token' }));
+    getSessionManager('HOSPITAL_OWNER').setAuth({ accessToken: 'owner-token' });
   });
 
   afterEach(() => {

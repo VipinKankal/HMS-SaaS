@@ -1,6 +1,7 @@
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { apiFetch, superAdminSession, clearSuperAdminAuth } from './apiClient';
+import { getSessionManager } from './sessionManager';
 
 function createStorage() {
   const values = new Map();
@@ -30,7 +31,7 @@ describe('SUPER_ADMIN auth cleanup', () => {
   });
 
   it('clears stale auth and redirects on a protected 401', async () => {
-    storage.setItem('hms-super-admin-auth', JSON.stringify({ accessToken: 'stale' }));
+    superAdminSession.setAuth({ accessToken: 'stale' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })));
 
     await apiFetch('/api/v1/super-admin/profile');
@@ -40,7 +41,7 @@ describe('SUPER_ADMIN auth cleanup', () => {
   });
 
   it('does not clear auth for a successful protected request', async () => {
-    storage.setItem('hms-super-admin-auth', JSON.stringify({ accessToken: 'valid' }));
+    superAdminSession.setAuth({ accessToken: 'valid' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
 
     await apiFetch('/api/v1/super-admin/profile');
@@ -54,8 +55,8 @@ describe('SUPER_ADMIN auth cleanup', () => {
     window.location.hostname = 'citycare.localhost';
     window.location.origin = 'http://citycare.localhost:5173';
     window.location.pathname = '/hospital-owner/organization';
-    storage.setItem('hms-super-admin-auth', JSON.stringify({ accessToken: 'super-admin-token' }));
-    storage.setItem('hms-hospital-owner-auth', JSON.stringify({ accessToken: 'owner-token' }));
+    superAdminSession.setAuth({ accessToken: 'super-admin-token' });
+    getSessionManager('HOSPITAL_OWNER').setAuth({ accessToken: 'owner-token' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
 
     await apiFetch('/api/v1/owner/organization');
@@ -72,8 +73,8 @@ describe('SUPER_ADMIN auth cleanup', () => {
     window.location.hostname = 'citycare.localhost';
     window.location.origin = 'http://citycare.localhost:5173';
     window.location.pathname = '/hospital-admin/staff';
-    storage.setItem('hms-super-admin-auth', JSON.stringify({ accessToken: 'super-admin-token' }));
-    storage.setItem('hms-hospital-admin-auth', JSON.stringify({ accessToken: 'admin-token' }));
+    superAdminSession.setAuth({ accessToken: 'super-admin-token' });
+    getSessionManager('HOSPITAL_ADMIN').setAuth({ accessToken: 'admin-token' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
 
     await apiFetch('/api/v1/staff');
@@ -86,8 +87,8 @@ describe('SUPER_ADMIN auth cleanup', () => {
     window.location.hostname = 'citycare.localhost';
     window.location.origin = 'http://citycare.localhost:5173';
     window.location.pathname = '/doctor/appointments';
-    storage.setItem('hms-super-admin-auth', JSON.stringify({ accessToken: 'platform-token' }));
-    storage.setItem('hms-doctor-auth', JSON.stringify({ accessToken: 'doctor-token' }));
+    superAdminSession.setAuth({ accessToken: 'platform-token' });
+    getSessionManager('DOCTOR').setAuth({ accessToken: 'doctor-token' });
     const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -98,14 +99,14 @@ describe('SUPER_ADMIN auth cleanup', () => {
   });
 
   it('logout cleanup is idempotent', () => {
-    storage.setItem('hms-super-admin-auth', JSON.stringify({ accessToken: 'token' }));
+    superAdminSession.setAuth({ accessToken: 'token' });
     clearSuperAdminAuth();
     clearSuperAdminAuth();
     expect(storage.getItem('hms-super-admin-auth')).toBeNull();
   });
 
   it('revokes the server session before clearing local auth', async () => {
-    storage.setItem('hms-super-admin-auth', JSON.stringify({ accessToken: 'token', refreshToken: 'refresh' }));
+    superAdminSession.setAuth({ accessToken: 'token' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
 
     await superAdminSession.logout();

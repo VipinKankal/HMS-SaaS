@@ -1,4 +1,4 @@
-name: HMS SaaS Backend CI
+name: HMS SaaS CI
 
 on:
   push:
@@ -48,15 +48,7 @@ jobs:
         cache: 'maven'
         cache-dependency-path: backend/pom.xml
 
-    # ---------------------- 3. Node.js setup (frontend) ----------------------
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '20'
-        cache: 'npm'
-        cache-dependency-path: frontend/package-lock.json
-
-    # ---------------------- 4. Clean verify (compile + test + ArchUnit + package) ----------------------
+    # ---------------------- 3. Clean verify (compile + test + ArchUnit + package) ----------------------
     - name: Maven clean verify
       run: mvn --batch-mode -Pci clean verify
       working-directory: backend
@@ -65,22 +57,17 @@ jobs:
         FLYWAY_USER: ${{ env.FLYWAY_USER }}
         FLYWAY_PASSWORD: ${{ env.FLYWAY_PASSWORD }}
 
-    # ---------------------- 5. Frontend build + tests ----------------------
+    # ---------------------- 4. Frontend E2E tests ----------------------
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+
     - name: Frontend install dependencies
       working-directory: frontend
       run: npm ci
-
-    - name: Frontend dependency security audit
-      working-directory: frontend
-      run: npm run audit:dependencies
-
-    - name: Frontend build
-      working-directory: frontend
-      run: npm run build
-
-    - name: Frontend unit tests (vitest)
-      working-directory: frontend
-      run: npm test -- --run
 
     - name: Install Playwright browsers
       working-directory: frontend
@@ -113,13 +100,44 @@ jobs:
       working-directory: frontend
       run: npx playwright test
 
-    # ---------------------- 6. Build artifact retention ----------------------
+    # ---------------------- 5. Build artifact retention ----------------------
     - name: Upload backend artifact
       uses: actions/upload-artifact@v4
       with:
         name: hms-saas-backend-${{ github.sha }}
         path: backend/target/hms-saas-0.1.0-SNAPSHOT.jar
         retention-days: 30
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+
+    - name: Frontend install dependencies
+      working-directory: frontend
+      run: npm ci
+
+    - name: Frontend dependency security audit
+      working-directory: frontend
+      run: npm run audit:dependencies
+
+    - name: Frontend build
+      working-directory: frontend
+      run: npm run build
+
+    - name: Frontend unit tests (vitest)
+      working-directory: frontend
+      run: npm test -- --run
 
     - name: Upload frontend artifact
       uses: actions/upload-artifact@v4

@@ -2,26 +2,20 @@ package com.hms.modules.organization.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.ForeignKey;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import com.hms.common.persistence.ApplicationAssignedUuidAuditEntity;
-import com.hms.roles.superadmin.company.entity.Company;
 @Entity
 @Table(name = "organizations", uniqueConstraints = @UniqueConstraint(
-        name = "uq_organizations_company_code", columnNames = {"company_id", "code"}))
+        name = "uq_organizations_code", columnNames = {"code"}))
 public class Organization extends ApplicationAssignedUuidAuditEntity {
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "company_id", nullable = false,
-            foreignKey = @ForeignKey(name = "fk_organizations_company"))
-    private Company company;
+    public static final String REGISTRATION_COMPLETED = "COMPLETED";
+    public static final String SETUP_PENDING = "SETUP_PENDING";
+    public static final String SETUP_COMPLETED = "SETUP_COMPLETED";
 
     @Column(nullable = false, length = 250)
     private String name;
@@ -37,6 +31,30 @@ public class Organization extends ApplicationAssignedUuidAuditEntity {
 
     @Column(name = "registration_number", length = 100)
     private String registrationNumber;
+
+    @Column(name = "hospital_type", length = 30)
+    private String hospitalType;
+
+    @Column(name = "established_year")
+    private Integer establishedYear;
+
+    @Column(name = "gstin", length = 30)
+    private String gstin;
+
+    @Column(name = "website", length = 255)
+    private String website;
+
+    @Column(name = "owner_name", length = 200)
+    private String ownerName;
+
+    @Column(name = "owner_email", length = 255)
+    private String ownerEmail;
+
+    @Column(name = "owner_mobile", length = 30)
+    private String ownerMobile;
+
+    @Column(name = "registration_notes", length = 4000)
+    private String registrationNotes;
 
     @Column(nullable = false, length = 255)
     private String email;
@@ -72,8 +90,11 @@ public class Organization extends ApplicationAssignedUuidAuditEntity {
     @Column(nullable = false, length = 30)
     private String status;
 
-    public Company getCompany() { return company; }
-    public void setCompany(Company company) { this.company = company; }
+    @Column(name = "registration_status", nullable = false, length = 20)
+    private String registrationStatus = REGISTRATION_COMPLETED;
+
+    @Column(name = "hospital_setup_status", nullable = false, length = 30)
+    private String hospitalSetupStatus = SETUP_PENDING;
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
@@ -89,6 +110,22 @@ public class Organization extends ApplicationAssignedUuidAuditEntity {
 
     public String getRegistrationNumber() { return registrationNumber; }
     public void setRegistrationNumber(String registrationNumber) { this.registrationNumber = registrationNumber; }
+    public String getHospitalType() { return hospitalType; }
+    public void setHospitalType(String hospitalType) { this.hospitalType = hospitalType; }
+    public Integer getEstablishedYear() { return establishedYear; }
+    public void setEstablishedYear(Integer establishedYear) { this.establishedYear = establishedYear; }
+    public String getGstin() { return gstin; }
+    public void setGstin(String gstin) { this.gstin = gstin; }
+    public String getWebsite() { return website; }
+    public void setWebsite(String website) { this.website = website; }
+    public String getOwnerName() { return ownerName; }
+    public void setOwnerName(String ownerName) { this.ownerName = ownerName; }
+    public String getOwnerEmail() { return ownerEmail; }
+    public void setOwnerEmail(String ownerEmail) { this.ownerEmail = ownerEmail; }
+    public String getOwnerMobile() { return ownerMobile; }
+    public void setOwnerMobile(String ownerMobile) { this.ownerMobile = ownerMobile; }
+    public String getRegistrationNotes() { return registrationNotes; }
+    public void setRegistrationNotes(String registrationNotes) { this.registrationNotes = registrationNotes; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
@@ -122,4 +159,8 @@ public class Organization extends ApplicationAssignedUuidAuditEntity {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getRegistrationStatus() { return registrationStatus; }
+    public void setRegistrationStatus(String registrationStatus) { this.registrationStatus = registrationStatus; }
+    public String getHospitalSetupStatus() { return hospitalSetupStatus; }
+    public void setHospitalSetupStatus(String hospitalSetupStatus) { this.hospitalSetupStatus = hospitalSetupStatus; }
 }

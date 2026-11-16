@@ -9,7 +9,6 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/laboratory/pricing")
-@io.swagger.v3.oas.annotations.tags.Tag(name="pricing")
 public class LaboratoryPricingTransferController {
     private final LaboratoryPricingTransfer transfer;
     public LaboratoryPricingTransferController(LaboratoryPricingTransfer transfer) { this.transfer=transfer; }

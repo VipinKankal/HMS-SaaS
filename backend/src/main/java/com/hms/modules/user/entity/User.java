@@ -53,6 +53,9 @@ public class User {
     @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
     private Instant updatedAt;
 
+    @Column(name = "login_history_cleared_before", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant loginHistoryClearedBefore;
+
     @PrePersist
     protected void assignId() {
         if (id == null) {
@@ -100,5 +103,7 @@ public class User {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public Instant getLoginHistoryClearedBefore() { return loginHistoryClearedBefore; }
+    public void setLoginHistoryClearedBefore(Instant value) { this.loginHistoryClearedBefore = value; }
 
 }

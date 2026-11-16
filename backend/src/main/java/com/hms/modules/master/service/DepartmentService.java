@@ -2,7 +2,6 @@ package com.hms.modules.master.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +22,7 @@ import com.hms.modules.master.dto.response.DepartmentResponse;
 import com.hms.modules.master.entity.Department;
 import com.hms.modules.master.mapper.DepartmentMapper;
 import com.hms.modules.master.repository.DepartmentRepository;
+
 @Service
 public class DepartmentService {
 
@@ -39,8 +39,8 @@ public class DepartmentService {
     private final AuditService auditService;
 
     public DepartmentService(DepartmentRepository repository,
-                             AuthorizationService authorizationService,
-                             AuditService auditService) {
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
@@ -52,7 +52,7 @@ public class DepartmentService {
             throw new BusinessValidationException(BRANCH_REQUIRED_CODE,
                     "The branchId query parameter is required");
         }
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(Department::getName)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<Department> results = status == null || status.isBlank()
                 ? repository.findByBranchId(branchId, pageRequest)
                 : repository.findByBranchIdAndStatus(branchId, status, pageRequest);
@@ -139,7 +139,7 @@ public class DepartmentService {
     }
 
     private Department require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Department not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Department not found"));
     }
 }

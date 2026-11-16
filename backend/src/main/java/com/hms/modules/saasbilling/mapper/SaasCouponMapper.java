@@ -11,7 +11,6 @@ public final class SaasCouponMapper {
     public static SaasCouponResponse toResponse(SaasCoupon entity) {
         return new SaasCouponResponse(
                 entity.getId(),
-                entity.getCompanyId(),
                 entity.getCode(),
                 entity.getName(),
                 entity.getDiscountType(),

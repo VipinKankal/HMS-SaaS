@@ -47,7 +47,6 @@ import com.hms.security.AuthenticatedUser;
 import com.hms.security.JwtAccessTokenClaims;
 import com.hms.security.JwtAccessTokenService;
 import com.hms.security.JwtIdentityService;
-import com.hms.modules.user.service.RecoveryCodeService;
 import com.hms.modules.user.service.UserService;
 import com.hms.testing.RepositoryMockRegistrar;
 @SpringBootTest(properties = {
@@ -65,22 +64,24 @@ class HmsSaasApplicationTests {
     JwtIdentityService identities;
 
     @MockitoBean
-    RecoveryCodeService recoveryCodeService;
-
-    // The test profile deliberately omits JPA.  This HTTP/security-envelope
-    // suite does not exercise user persistence; UserService is covered by the
-    // database-backed suites.
-    @MockitoBean
     UserService userService;
+
+    @MockitoBean
+    com.hms.modules.auth.service.TenantHostResolver tenantHosts;
 
     @MockitoBean
     org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void stubIdentityForTransportTests() {
+        UUID organizationId = UUID.randomUUID();
+        org.mockito.Mockito.when(tenantHosts.classify(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(new com.hms.modules.auth.service.TenantHostResolver.HostResolution(
+                        com.hms.modules.auth.service.TenantHostResolver.HostType.TENANT,
+                        "transport.example.test", organizationId));
         org.mockito.Mockito.when(identities.authenticate(org.mockito.ArgumentMatchers.any(Jwt.class)))
-                .thenAnswer(invocation -> new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(),
-                        UUID.randomUUID(), UUID.randomUUID(), Set.of("DOCTOR"), Set.of(), 1));
+                .thenAnswer(invocation -> new AuthenticatedUser(UUID.randomUUID(), organizationId,
+                        UUID.randomUUID(), Set.of("DOCTOR"), Set.of(), 1));
     }
 
     @Autowired
@@ -206,7 +207,7 @@ class HmsSaasApplicationTests {
     void invalidStateTransitionsUseConflictEnvelopeAndRequestId() throws Exception {
         String requestId = UUID.randomUUID().toString();
         String token = jwtAccessTokenService.createAccessToken(new JwtAccessTokenClaims(
-                "test-user", "test-user", "test-organization", "test-branch", List.of("COMPANY_ADMIN"), 1));
+                "test-user", "test-user", "test-organization", "test-branch", List.of("SUPER_ADMIN"), 1));
 
         mockMvc.perform(get("/test/state-transition")
                         .header("Authorization", "Bearer " + token)

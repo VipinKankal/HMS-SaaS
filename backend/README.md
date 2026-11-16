@@ -5,7 +5,7 @@ This backend contains the Spring Boot foundation and PostgreSQL/Flyway schema fo
 ## Requirements
 
 - Java 25 (LTS)
-- Maven 3.6.3+
+- Maven 3.9+ recommended (verified with 3.10.0)
 - PostgreSQL 14+ for `dev`, `staging`, and `prod`
 - Docker Compose for the optional local PostgreSQL service
 - Docker for the PostgreSQL Testcontainers integration test

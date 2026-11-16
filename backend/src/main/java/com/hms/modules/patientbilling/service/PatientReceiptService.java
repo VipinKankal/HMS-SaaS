@@ -1,9 +1,7 @@
 package com.hms.modules.patientbilling.service;
 
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +20,7 @@ import com.hms.modules.patientbilling.mapper.PatientReceiptMapper;
 import com.hms.modules.patientbilling.repository.PatientBillRepository;
 import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
 import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
+
 @Service
 public class PatientReceiptService {
 
@@ -35,9 +34,9 @@ public class PatientReceiptService {
     private final AuthorizationService authorizationService;
 
     public PatientReceiptService(PatientReceiptRepository repository,
-                                 PatientPaymentRepository paymentRepository,
-                                 PatientBillRepository billRepository,
-                                 AuthorizationService authorizationService) {
+            PatientPaymentRepository paymentRepository,
+            PatientBillRepository billRepository,
+            AuthorizationService authorizationService) {
         this.repository = repository;
         this.paymentRepository = paymentRepository;
         this.billRepository = billRepository;
@@ -47,19 +46,19 @@ public class PatientReceiptService {
     @Transactional(readOnly = true)
     public PageResponse<PatientReceiptResponse> list(UUID patientId, int page, int size) {
         UUID branchId = authorizationService.requireBranchId();
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(PatientReceipt::getIssuedAt)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "issuedAt"));
         Page<PatientReceipt> results = repository.search(patientId, branchId, pageRequest);
         return PageResponse.from(results, PatientReceiptMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public PatientReceiptResponse get(UUID id) {
-        PatientReceipt receipt = repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(RECEIPT_NOT_FOUND_CODE, "Patient receipt not found"));
-        PatientPayment payment = paymentRepository.findById(receipt.getPatientPaymentId()).orElseThrow(() ->
-                new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found"));
-        PatientBill bill = billRepository.findById(payment.getPatientBillId()).orElseThrow(() ->
-                new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
+        PatientReceipt receipt = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(RECEIPT_NOT_FOUND_CODE, "Patient receipt not found"));
+        PatientPayment payment = paymentRepository.findById(receipt.getPatientPaymentId())
+                .orElseThrow(() -> new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found"));
+        PatientBill bill = billRepository.findById(payment.getPatientBillId())
+                .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
         authorizationService.requireOrganizationMatch(bill.getOrganizationId());
         return PatientReceiptMapper.toResponse(receipt);
     }

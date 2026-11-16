@@ -71,7 +71,7 @@ class BranchControllerWebTest {
         mockMvc.perform(post("/api/v1/branches")
                         .contentType("application/json")
                         .content("{\"organizationId\":\"" + organizationId + "\",\"name\":\"Main Branch\","
-                                + "\"code\":\"MAIN\",\"timezone\":\"UTC\",\"status\":\"ACTIVE\"}"))
+                                + "\"code\":\"MAIN\",\"timezone\":\"UTC\",\"status\":\"ACTIVE\",\"mainBranch\":false}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(id.toString()))

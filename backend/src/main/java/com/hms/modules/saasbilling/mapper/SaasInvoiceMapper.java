@@ -15,7 +15,6 @@ public final class SaasInvoiceMapper {
                                           java.util.List<SaasTaxRecordResponse> taxes) {
         return new SaasInvoiceResponse(
                 entity.getId(),
-                entity.getCompanyId(),
                 entity.getOrganizationId(),
                 entity.getBranchId(),
                 entity.getSubscriptionId(),

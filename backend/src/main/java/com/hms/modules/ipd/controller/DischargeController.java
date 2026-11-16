@@ -14,7 +14,6 @@ import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.ipd.dto.response.DischargeResponse;
 import com.hms.modules.ipd.service.DischargeService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Inpatient Care")
 @RestController
 @RequestMapping("/api/v1/discharges")
 public class DischargeController {
@@ -24,8 +23,6 @@ public class DischargeController {
     public DischargeController(DischargeService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "finalize Discharge", description = "finalize Discharge. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{dischargeId}/finalize")
     public ResponseEntity<ApiResponse<DischargeResponse>> finalize(
             @PathVariable UUID dischargeId,

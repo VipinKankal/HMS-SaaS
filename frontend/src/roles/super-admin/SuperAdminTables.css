@@ -1,0 +1,31 @@
+.super-admin-tables {
+  display: contents;
+}
+.super-admin-tables .MuiTableContainer-root {
+  border-radius: 12px;
+}
+.super-admin-tables .MuiTableHead-root .MuiTableCell-root {
+  background: var(--palette-background-neutral, #f4f6f8);
+  color: var(--palette-text-secondary, #637381);
+  height: 52px;
+  font-weight: 600;
+  border-bottom: 0;
+  white-space: nowrap;
+}
+.super-admin-tables .MuiTableBody-root .MuiTableCell-root {
+  height: 64px;
+  border-bottom: 1px dashed var(--palette-divider, #edf0f2);
+}
+.super-admin-tables .MuiTableBody-root .MuiTableRow-root:last-child .MuiTableCell-root {
+  border-bottom: 0;
+}
+.super-admin-tables .MuiTableBody-root .MuiTableRow-root:hover {
+  background: var(--palette-background-neutral, #f4f6f8);
+}
+.super-admin-tables .MuiTablePagination-root {
+  border-top: 1px solid var(--palette-divider, #edf0f2);
+}
+.super-admin-tables .MuiTableBody-root .MuiChip-root {
+  border-radius: 6px;
+  font-weight: 600;
+}

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
@@ -18,7 +19,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -26,7 +27,6 @@ import static org.mockito.Mockito.when;
 
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.modules.subscription.dto.request.SubscriptionRequest;
 import com.hms.modules.subscription.dto.response.SubscriptionResponse;
@@ -35,10 +35,12 @@ import com.hms.modules.subscription.entity.Subscription;
 import com.hms.roles.superadmin.plans.repository.PlanRepository;
 import com.hms.modules.subscription.repository.SubscriptionRepository;
 import com.hms.modules.subscription.service.SubscriptionService;
+import com.hms.common.code.DisplayCodeService;
 @ExtendWith(MockitoExtension.class)
 class SubscriptionServiceTest {
     @Mock private com.hms.security.PlatformAccessService access;
     @Mock private com.hms.modules.audit.service.AuditService audit;
+    @Mock private DisplayCodeService displayCodes;
 
     @Mock
     private SubscriptionRepository repository;
@@ -53,8 +55,10 @@ class SubscriptionServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SubscriptionService(repository, planRepository, organizationRepository,
-                new SubscriptionStateTransitionPolicy(), access, audit);
+        service = new SubscriptionService(repository, planRepository,
+                mock(com.hms.roles.superadmin.addons.repository.AddOnRepository.class),
+                mock(com.hms.roles.superadmin.addons.repository.AddOnAssignmentRepository.class), organizationRepository,
+                new SubscriptionStateTransitionPolicy(), access, audit, displayCodes);
     }
 
     @Test
@@ -186,7 +190,7 @@ class SubscriptionServiceTest {
         UUID id = UUID.randomUUID();
         Subscription subscription = new Subscription();
         subscription.setId(id);
-        subscription.setStatus("EXPIRED");
+        subscription.setStatus("CANCELLED");
         when(repository.findForUpdate(id)).thenReturn(Optional.of(subscription));
 
         assertThatThrownBy(() -> service.transitionStatus(id, "ACTIVE"))
@@ -194,19 +198,35 @@ class SubscriptionServiceTest {
     }
 
     @Test
-    void listByCompanyIdResolvesOrganizationsAndFilters() {
-        UUID companyId = UUID.randomUUID();
+    void expiredReactivationStartsANewBillingPeriod() {
+        UUID id = UUID.randomUUID();
+        UUID planId = UUID.randomUUID();
+        Subscription subscription = new Subscription();
+        subscription.setId(id);
+        subscription.setPlanId(planId);
+        subscription.setStatus("EXPIRED");
+        Plan plan = mock(Plan.class);
+        when(plan.getBillingCycle()).thenReturn("MONTHLY");
+        when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(subscription));
+        when(repository.save(subscription)).thenReturn(subscription);
+
+        SubscriptionResponse response = service.transitionStatus(id, "ACTIVE");
+
+        assertThat(response.status()).isEqualTo("ACTIVE");
+        assertThat(response.currentPeriodStart()).isNotNull();
+        assertThat(response.currentPeriodEnd()).isAfter(response.currentPeriodStart());
+    }
+
+    @Test
+    void listResolvesOrganizationsAndFilters() {
         UUID orgId = UUID.randomUUID();
-        Organization organization = mock(Organization.class);
-        when(organization.getId()).thenReturn(orgId);
-        when(organizationRepository.findByCompanyIdOrderByNameAsc(companyId)).thenReturn(List.of(organization));
-        when(repository.findByOrganizationIdIn(anyCollection(), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of()));
+        when(access.currentOrganizationOrNull()).thenReturn(orgId);
+        when(repository.findByOrganizationId(eq(orgId), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
-        service.list(companyId, null, null, 0, 20);
-
-        verify(organizationRepository).findByCompanyIdOrderByNameAsc(companyId);
-        verify(repository).findByOrganizationIdIn(anyCollection(), any(Pageable.class));
+        service.list(null, 0, 20);
+        verify(repository).findByOrganizationId(eq(orgId), any(Pageable.class));
     }
 
     @Test

@@ -192,7 +192,7 @@ public class OwnerPricingService {
                     branchId, ServicePriceVersion.STATUS_SCHEDULED);
             ServicePriceVersion nextVersion = upcoming.stream()
                     .filter(candidate -> candidate.getAppointmentTypeId() == null)
-                    .min(java.util.Comparator.comparing(ServicePriceVersion::getEffectiveFrom))
+                    .min((left, right) -> left.getEffectiveFrom().compareTo(right.getEffectiveFrom()))
                     .orElse(null);
             if (nextVersion != null) {
                 upcomingEffectiveFrom = nextVersion.getEffectiveFrom();
@@ -333,8 +333,8 @@ branchRepository.findById(id).map(branch -> branch.getName()).orElse(null));
             catalogPrice = versionRepository.findVersions(organizationId, kind, request.serviceId(), null, null)
                     .stream()
                     .filter(existing -> !ServicePriceVersion.STATUS_CANCELLED.equals(existing.getStatus()))
-                    .max(java.util.Comparator.comparing(ServicePriceVersion::getEffectiveFrom))
-                    .map(ServicePriceVersion::getPrice)
+                    .max((left, right) -> left.getEffectiveFrom().compareTo(right.getEffectiveFrom()))
+                    .map(existing -> existing.getPrice())
                     .orElse(null);
         }
 

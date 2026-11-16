@@ -1,0 +1,86 @@
+.branch-detail-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.branch-detail-card {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+.branch-progress-card {
+  padding: 24px;
+}
+.request-timeline {
+  display: grid;
+  gap: 20px;
+  margin-top: 20px;
+}
+.request-timeline-item {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding-left: 20px;
+}
+.request-timeline-item::before {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  content: '';
+  background: #2065d1;
+  border-radius: 50%;
+}
+.request-timeline-item:not(:last-child)::after {
+  position: absolute;
+  top: 16px;
+  bottom: -20px;
+  left: 4px;
+  width: 1px;
+  content: '';
+  background: rgba(145, 158, 171, 0.4);
+}
+.schedule-site-visit-button {
+  justify-self: start;
+  margin-top: 4px;
+}
+.site-visit-dialog-content {
+  display: grid;
+  gap: 16px;
+  padding-top: 8px !important;
+}
+.request-view-dialog-content,
+.request-view-section {
+  display: block;
+}
+.request-view-dialog-content {
+  padding: 12px 16px !important;
+}
+.request-view-section {
+  margin-bottom: 12px;
+}
+.request-view-section > .MuiTypography-root {
+  display: block;
+  margin-bottom: 4px;
+}
+.request-view-row {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 12px 4px 0;
+  padding: 0;
+}
+.request-view-row .MuiTypography-root {
+  font-size: 0.8125rem;
+}
+.detail-item {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+}
+.branch-detail-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}

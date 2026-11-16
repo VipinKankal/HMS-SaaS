@@ -29,7 +29,6 @@ import com.hms.modules.user.dto.request.UserStatusRequest;
 import com.hms.modules.user.dto.request.UserUpdateRequest;
 import com.hms.modules.user.dto.response.UserResponse;
 import com.hms.modules.user.service.UserAdminService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Users")
 @RestController
 @RequestMapping("/api/v1/users")
 public class UserController {
@@ -39,8 +38,6 @@ public class UserController {
     public UserController(UserAdminService userAdminService) {
         this.userAdminService = userAdminService;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list User", description = "list User. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> list(
             @RequestParam(required = false) UUID organizationId,
@@ -54,8 +51,6 @@ public class UserController {
                 userAdminService.list(organizationId, status, branchId, roleCode, page, size),
                 "Users retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get User", description = "get User. Service authorization checks include USER_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{userId}")
     public ResponseEntity<ApiResponse<UserResponse>> get(
             @PathVariable UUID userId,
@@ -63,8 +58,6 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(
                 userAdminService.get(userId), "User retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create User", description = "create User. Service authorization checks include USER_CREATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<UserResponse>> create(
             @Valid @RequestBody UserCreateRequest request,
@@ -72,8 +65,6 @@ public class UserController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 userAdminService.create(request), "User created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update User", description = "update User. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{userId}")
     public ResponseEntity<ApiResponse<UserResponse>> update(
             @PathVariable UUID userId,
@@ -82,8 +73,6 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(
                 userAdminService.update(userId, request), "User updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "change Status User", description = "change Status User. Service authorization checks include INACTIVE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{userId}/status")
     public ResponseEntity<ApiResponse<UserResponse>> changeStatus(
             @PathVariable UUID userId,
@@ -92,8 +81,6 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(
                 userAdminService.changeStatus(userId, request), "User status updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "reset Password User", description = "reset Password User. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{userId}/reset-password")
     public ResponseEntity<ApiResponse<Void>> resetPassword(
             @PathVariable UUID userId,
@@ -102,8 +89,6 @@ public class UserController {
         userAdminService.resetPassword(userId, request);
         return ResponseEntity.ok(ApiResponse.success(null, "Password reset", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "unlock User", description = "unlock User. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{userId}/unlock")
     public ResponseEntity<ApiResponse<UserResponse>> unlock(
             @PathVariable UUID userId,
@@ -111,8 +96,6 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(
                 userAdminService.unlockAccount(userId), "User account unlocked", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "assign Branch User", description = "assign Branch User. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{userId}/branches/{branchId}")
     public ResponseEntity<ApiResponse<UserResponse>> assignBranch(
             @PathVariable UUID userId,
@@ -121,8 +104,6 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(
                 userAdminService.assignBranch(userId, branchId), "Branch assigned", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "remove Branch User", description = "remove Branch User. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{userId}/branches/{branchId}")
     public ResponseEntity<ApiResponse<UserResponse>> removeBranch(
             @PathVariable UUID userId,
@@ -131,8 +112,6 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(
                 userAdminService.removeBranch(userId, branchId), "Branch removed", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "assign Department User", description = "assign Department User. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{userId}/departments/{departmentId}")
     public ResponseEntity<ApiResponse<UserResponse>> assignDepartment(
             @PathVariable UUID userId,
@@ -141,8 +120,6 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(
                 userAdminService.assignDepartment(userId, departmentId), "Department assigned", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "remove Department User", description = "remove Department User. Service authorization checks include USER_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{userId}/departments/{departmentId}")
     public ResponseEntity<ApiResponse<UserResponse>> removeDepartment(
             @PathVariable UUID userId,

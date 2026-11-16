@@ -13,7 +13,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.doctor.dto.request.DoctorBlockedSlotRequest;
 import com.hms.modules.doctor.dto.response.DoctorBlockedSlotResponse;
 import com.hms.modules.doctor.service.DoctorBlockedSlotService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Doctors")
 @RestController
 @RequestMapping("/api/v1/doctors/{doctorId}/blocked-slots")
 public class DoctorBlockedSlotController {
@@ -23,8 +22,6 @@ public class DoctorBlockedSlotController {
     public DoctorBlockedSlotController(DoctorBlockedSlotService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Doctor Blocked Slot", description = "list Doctor Blocked Slot. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<DoctorBlockedSlotResponse>>> list(
             @PathVariable UUID doctorId,
@@ -34,8 +31,6 @@ public class DoctorBlockedSlotController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.listByDoctor(doctorId, page, size), "Blocked slots retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Doctor Blocked Slot", description = "create Doctor Blocked Slot. Service authorization checks include DOCTOR_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<DoctorBlockedSlotResponse>> create(
             @PathVariable UUID doctorId,
@@ -44,8 +39,6 @@ public class DoctorBlockedSlotController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(doctorId, request), "Blocked slot created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "delete Doctor Blocked Slot", description = "delete Doctor Blocked Slot. Service authorization checks include DOCTOR_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Completed without a response body")
     @DeleteMapping("/{slotId}")
     public ResponseEntity<Void> delete(
             @PathVariable UUID doctorId,

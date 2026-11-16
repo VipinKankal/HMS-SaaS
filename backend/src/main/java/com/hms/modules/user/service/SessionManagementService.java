@@ -36,10 +36,15 @@ public class SessionManagementService {
 
     @Transactional(readOnly = true)
     public List<SessionResponse> listSessions(UUID userId) {
+        return listSessions(userId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SessionResponse> listSessions(UUID userId, UUID currentSessionId) {
         Instant now = Instant.now();
         return refreshTokens.findByUserIdAndRevokedAtIsNullOrderByCreatedAtDesc(userId).stream()
                 .filter(token -> token.getExpiresAt() != null && token.getExpiresAt().isAfter(now))
-                .map(SessionResponse::from)
+                .map(token -> SessionResponse.from(token, currentSessionId))
                 .toList();
     }
 

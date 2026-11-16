@@ -1,2 +1,0 @@
-import axios from'axios';// Prepared for future integration. Demo pages deliberately do not call these endpoints.// Replace paths with verified Spring Boot API contracts before production use.
-export const api=axios.create({baseURL:'/api/v1',withCredentials:true});export const radiologyApi={list:params=>api.get('/radiology/prices',{params}),details:id=>api.get(`/radiology/prices/${id}`),revise:(id,data)=>api.post(`/radiology/prices/${id}/versions`,data)};

@@ -6,7 +6,6 @@ import java.time.Instant;
 import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/laboratory/pricing/analytics")
-@io.swagger.v3.oas.annotations.tags.Tag(name="pricing")
 public class LaboratoryPricingAnalyticsController {
     private final LaboratoryPricingAnalytics service;
     public LaboratoryPricingAnalyticsController(LaboratoryPricingAnalytics service){this.service=service;}

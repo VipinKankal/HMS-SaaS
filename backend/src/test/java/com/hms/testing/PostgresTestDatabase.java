@@ -34,6 +34,9 @@ public final class PostgresTestDatabase implements AutoCloseable {
     public static synchronized void configure(DynamicPropertyRegistry registry) {
         String url = System.getProperty("hms.test.jdbc-url");
         if (url != null) {
+            if (url.contains("hms_saas")) {
+                throw new IllegalArgumentException("Integration tests must never target an hms_saas database");
+            }
             if (!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test")) {
                 throw new IllegalArgumentException("External integration tests require a loopback hms_test database");
             }
@@ -47,14 +50,14 @@ public final class PostgresTestDatabase implements AutoCloseable {
             registry.add("spring.flyway.password", () -> password);
         } else {
             if (container == null) {
-                container = new PostgreSQLContainer(DockerImageName.parse("postgres:14-alpine"));
+                container = new PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"));
                 container = container.withDatabaseName("hms_test");
                 container = container.withUsername("hms_test");
                 container = container.withPassword("hms_test");
                 container = container.withCommand("postgres", "-c",
                         "max_connections=" + TEST_MAX_CONNECTIONS);
                 container.start();
-                Runtime.getRuntime().addShutdownHook(new Thread(PostgresTestDatabase::closeAll));
+                // Ryuk removes the container after JVM exit, after Spring has closed its contexts.
             }
             registry.add("spring.datasource.url", container::getJdbcUrl);
             registry.add("spring.datasource.username", container::getUsername);
@@ -64,11 +67,17 @@ public final class PostgresTestDatabase implements AutoCloseable {
             registry.add("spring.flyway.password", container::getPassword);
         }
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        // Exercise durable notifications without sending real emails or racing background workers.
+        registry.add("hms.mail.enabled", () -> false);
+        registry.add("hms.notification.gateway.enabled", () -> false);
+        registry.add("hms.notification.worker.enabled", () -> false);
+        registry.add("hms.notification.immediate-dispatch.enabled", () -> false);
         // Bound and self-clean each cached context's pool so the suite cannot exhaust connections.
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> TEST_POOL_SIZE);
         registry.add("spring.datasource.hikari.minimum-idle", () -> 1);
         registry.add("spring.datasource.hikari.idle-timeout", () -> 10_000);
         registry.add("spring.datasource.hikari.max-lifetime", () -> 60_000);
+        registry.add("spring.datasource.hikari.keepalive-time", () -> 0);
         registry.add("spring.datasource.hikari.connection-timeout", () -> 30_000);
     }
 

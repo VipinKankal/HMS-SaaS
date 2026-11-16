@@ -2,7 +2,6 @@ package com.hms.modules.patient.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -24,6 +23,7 @@ import com.hms.modules.patient.mapper.PatientMapper;
 import com.hms.modules.patient.dto.request.PatientRequest;
 import com.hms.modules.patient.dto.response.PatientResponse;
 import com.hms.modules.patient.repository.PatientRepository;
+
 @Service
 public class PatientService {
 
@@ -42,9 +42,9 @@ public class PatientService {
     private final AuditService auditService;
 
     public PatientService(PatientRepository repository,
-                          NumberingService numberingService,
-                          AuthorizationService authorizationService,
-                          AuditService auditService) {
+            NumberingService numberingService,
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.numberingService = numberingService;
         this.authorizationService = authorizationService;
@@ -53,27 +53,32 @@ public class PatientService {
 
     @Transactional(readOnly = true)
     public PageResponse<PatientResponse> list(String q,
-                                              String uhid,
-                                              String status,
-                                              UUID genderId,
-                                              LocalDate dateOfBirth,
-                                              int page,
-                                              int size) {
+            String uhid,
+            String status,
+            UUID genderId,
+            LocalDate dateOfBirth,
+            int page,
+            int size) {
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.hasRole("RECEPTIONIST") ? authorizationService.requireBranchId() : null;
         Pageable pageable = PageRequests.of(page, size,
-                Sort.by(Sort.Direction.ASC, PropertyPaths.path(Patient::getLastName)).and(Sort.by(Sort.Direction.ASC, PropertyPaths.path(Patient::getFirstName))));
+                Sort.by(Sort.Direction.ASC, "lastName").and(Sort.by(Sort.Direction.ASC, "firstName")));
         String query = blankToNull(q);
         String patientUhid = blankToNull(uhid);
         String patientStatus = blankToNull(status);
         Specification<Patient> criteria = (root, ignored, builder) -> {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
             predicates.add(builder.equal(root.get("organizationId"), organizationId));
-            if (branchId != null) predicates.add(builder.equal(root.get("branchId"), branchId));
-            if (patientStatus != null) predicates.add(builder.equal(root.get("status"), patientStatus));
-            if (genderId != null) predicates.add(builder.equal(root.get("genderId"), genderId));
-            if (dateOfBirth != null) predicates.add(builder.equal(root.get("dateOfBirth"), dateOfBirth));
-            if (patientUhid != null) predicates.add(builder.equal(builder.lower(root.get("uhid")), patientUhid.toLowerCase()));
+            if (branchId != null)
+                predicates.add(builder.equal(root.get("branchId"), branchId));
+            if (patientStatus != null)
+                predicates.add(builder.equal(root.get("status"), patientStatus));
+            if (genderId != null)
+                predicates.add(builder.equal(root.get("genderId"), genderId));
+            if (dateOfBirth != null)
+                predicates.add(builder.equal(root.get("dateOfBirth"), dateOfBirth));
+            if (patientUhid != null)
+                predicates.add(builder.equal(builder.lower(root.get("uhid")), patientUhid.toLowerCase()));
             if (query != null) {
                 String pattern = "%" + query.toLowerCase() + "%";
                 predicates.add(builder.or(
@@ -84,8 +89,10 @@ public class PatientService {
             }
             return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
-        // Contacts and permitted identifiers are part of the existing patient-search contract.
-        // This allows authorized reception staff to find a possible shared-mobile match without
+        // Contacts and permitted identifiers are part of the existing patient-search
+        // contract.
+        // This allows authorized reception staff to find a possible shared-mobile match
+        // without
         // treating that match as a duplicate or a relationship.
         Page<Patient> results = query == null
                 ? repository.findAll(criteria, pageable)
@@ -152,8 +159,8 @@ public class PatientService {
     }
 
     private Patient require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Patient not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Patient not found"));
     }
 
     private static String blankToNull(String value) {

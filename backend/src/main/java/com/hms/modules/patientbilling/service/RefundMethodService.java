@@ -2,7 +2,6 @@ package com.hms.modules.patientbilling.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,7 +44,7 @@ public class RefundMethodService {
 
     @Transactional(readOnly = true)
     public PageResponse<RefundMethodResponse> list(String status, int page, int size) {
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(RefundMethod::getName)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<RefundMethod> results = status == null || status.isBlank()
                 ? repository.findAll(pageRequest)
                 : repository.findByStatus(status, pageRequest);

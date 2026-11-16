@@ -69,7 +69,7 @@ class RoleServiceTest {
         });
 
         RoleResponse response = service.create(
-                new RoleRequest(null, organizationId, "DOCTOR", "Doctor", "desc", "ORGANIZATION", null));
+                new RoleRequest(organizationId, "DOCTOR", "Doctor", "desc", "ORGANIZATION", null));
 
         assertThat(response.id()).isNotNull();
         assertThat(response.code()).isEqualTo("DOCTOR");
@@ -84,7 +84,7 @@ class RoleServiceTest {
         when(roleRepository.existsByOrganizationIdAndCode(organizationId, "DOCTOR")).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(
-                new RoleRequest(null, organizationId, "DOCTOR", "Doctor", null, "ORGANIZATION", null)))
+                new RoleRequest(organizationId, "DOCTOR", "Doctor", null, "ORGANIZATION", null)))
                 .isInstanceOf(ConflictException.class);
         verify(roleRepository, never()).save(any(Role.class));
     }
@@ -107,7 +107,7 @@ class RoleServiceTest {
         when(roleRepository.findById(roleId)).thenReturn(Optional.of(role));
 
         assertThatThrownBy(() -> service.update(roleId,
-                new RoleRequest(null, UUID.randomUUID(), "X", "X", null, "GLOBAL", null)))
+                new RoleRequest(UUID.randomUUID(), "X", "X", null, "GLOBAL", null)))
                 .isInstanceOf(BusinessRuleException.class);
         verify(roleRepository, never()).save(any(Role.class));
     }

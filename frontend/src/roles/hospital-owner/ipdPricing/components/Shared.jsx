@@ -1,4 +1,0 @@
-export const Panel = ({ title, children, action }) => <section className="panel"><div className="panelhead"><h2>{title}</h2>{action}</div>{children}</section>;
-export const Badge = ({ pending = false, children }) => <span className={'badge ' + (pending ? 'pending' : 'success')}>{children}</span>;
-export const Heading = ({ title, subtitle }) => <div className="heading"><h1>{title}</h1><p>{subtitle || 'Version-controlled tariffs · Branch-wise pricing · IPD billing policies'}</p></div>;
-export function Confirm({ text, onConfirm, onCancel }) { return <div className="overlay"><div className="dialog"><h2>Confirm Pricing Change</h2><p>{text}</p><div className="actions"><button className="btn secondary" onClick={onCancel}>Cancel</button><button className="btn" onClick={onConfirm}>Confirm</button></div></div></div>; }

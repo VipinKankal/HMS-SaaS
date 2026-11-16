@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
-import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
@@ -47,7 +46,7 @@ import com.hms.modules.saasbilling.repository.SaasTaxRecordRepository;
 import com.hms.modules.saasbilling.SaasDiscountResponse;
 import com.hms.modules.saasbilling.policy.SaasInvoiceStatusTransitionPolicy;
 /**
- * SaaS invoice lifecycle. Access is restricted to SUPER_ADMIN and COMPANY_ADMIN; hospital roles and
+ * SaaS invoice lifecycle. Access is restricted to SUPER_ADMIN; hospital roles and
  * patient identities are always denied. Amounts are always computed on the server.
  */
 @Service
@@ -106,8 +105,7 @@ public class SaasInvoiceService {
 
     @Transactional
     public SaasInvoiceResponse create(SaasInvoiceCreateRequest request) {
-        Scope scope = resolveScope(request.companyId(), request.organizationId());
-        UUID companyId = scope.companyId();
+        Scope scope = resolveScope(request.organizationId());
         UUID organizationId = scope.organizationId();
         UUID branchId = request.branchId();
         Instant now = Instant.now();
@@ -133,7 +131,7 @@ public class SaasInvoiceService {
         BigDecimal couponDiscount = BigDecimal.ZERO;
         SaasCoupon coupon = null;
         if (request.couponCode() != null && !request.couponCode().isBlank()) {
-            coupon = resolveCoupon(companyId, request.couponCode().trim());
+            coupon = resolveCoupon(request.couponCode().trim());
             validateCouponUsable(coupon, organizationId, now);
             couponDiscount = computeCouponDiscount(coupon, subtotal);
         }
@@ -154,7 +152,6 @@ public class SaasInvoiceService {
         BigDecimal roundOff = grandTotal.subtract(rawTotal);
 
         SaasInvoice invoice = new SaasInvoice();
-        invoice.setCompanyId(companyId);
         invoice.setOrganizationId(organizationId);
         invoice.setBranchId(branchId);
         invoice.setSubscriptionId(request.subscriptionId());
@@ -260,11 +257,13 @@ public class SaasInvoiceService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<SaasInvoiceResponse> list(UUID companyId, UUID organizationId, String status,
+    public PageResponse<SaasInvoiceResponse> list(UUID organizationId, String status,
                                                   int page, int size) {
-        UUID filterCompany = resolveListCompanyFilter(companyId);
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(SaasInvoice::getCreatedAt)));
-        Page<SaasInvoice> results = repository.search(filterCompany, organizationId, status, pageRequest);
+        authorizationService.requireAnyRole("SUPER_ADMIN");
+        Pageable pageRequest = PageRequests.of(page, size,
+            Sort.by(Sort.Direction.DESC,
+                PropertyPaths.path((SaasInvoice invoice) -> invoice.getCreatedAt())));
+        Page<SaasInvoice> results = repository.search(organizationId, status, pageRequest);
         return PageResponse.from(results, this::buildResponse);
     }
 
@@ -329,66 +328,20 @@ public class SaasInvoiceService {
 
     void requireInvoiceAccess(SaasInvoice invoice) {
         authorizationService.requireAnyRole("SUPER_ADMIN");
-        var user = authorizationService.currentUser();
-        if (!user.hasRole("SUPER_ADMIN")) {
-            if (user.companyId() == null || invoice.getCompanyId() == null
-                    || !invoice.getCompanyId().equals(user.companyId())) {
-                throw new ResourceNotFoundException(INVOICE_NOT_FOUND_CODE, "SaaS invoice not found");
-            }
-        }
     }
 
-    UUID resolveListCompanyFilter(UUID requestedCompanyId) {
+    private Scope resolveScope(UUID requestedOrganizationId) {
         authorizationService.requireAnyRole("SUPER_ADMIN");
-        var user = authorizationService.currentUser();
-        if (user.hasRole("SUPER_ADMIN")) {
-            return requestedCompanyId;
-        }
-        if (user.companyId() == null) {
-            throw new AuthorizationException("COMPANY_CONTEXT_REQUIRED", "No company context is available");
-        }
-        if (requestedCompanyId != null && !requestedCompanyId.equals(user.companyId())) {
-            throw new AuthorizationException("COMPANY_ACCESS_DENIED", "Resource belongs to a different company");
-        }
-        return user.companyId();
-    }
-
-    private Scope resolveScope(UUID requestedCompanyId, UUID requestedOrganizationId) {
-        authorizationService.requireAnyRole("SUPER_ADMIN");
-        var user = authorizationService.currentUser();
-        UUID companyId;
-        if (user.hasRole("SUPER_ADMIN")) {
-            companyId = requestedCompanyId;
-        } else {
-            companyId = user.companyId();
-            if (companyId == null) {
-                throw new AuthorizationException("COMPANY_CONTEXT_REQUIRED", "No company context is available");
-            }
-            if (requestedCompanyId != null && !requestedCompanyId.equals(companyId)) {
-                throw new AuthorizationException("COMPANY_ACCESS_DENIED", "Resource belongs to a different company");
-            }
-        }
         if (requestedOrganizationId != null) {
-            if (companyId != null) {
-                if (organizationRepository.findByIdAndCompanyId(requestedOrganizationId, companyId).isEmpty()) {
-                    throw new AuthorizationException("ORGANIZATION_ACCESS_DENIED",
-                            "Organization does not belong to the company");
-                }
-            } else if (organizationRepository.findById(requestedOrganizationId).isEmpty()) {
+            if (organizationRepository.findById(requestedOrganizationId).isEmpty()) {
                 throw new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found");
             }
         }
-        return new Scope(companyId, requestedOrganizationId);
+        return new Scope(requestedOrganizationId);
     }
 
-    private SaasCoupon resolveCoupon(UUID companyId, String code) {
-        if (companyId != null) {
-            var scoped = couponRepository.findByCompanyIdAndCode(companyId, code);
-            if (scoped.isPresent()) {
-                return scoped.get();
-            }
-        }
-        return couponRepository.findByCompanyIdIsNullAndCode(code).orElseThrow(() ->
+    private SaasCoupon resolveCoupon(String code) {
+        return couponRepository.findByCode(code).orElseThrow(() ->
                 new ResourceNotFoundException(COUPON_NOT_FOUND_CODE, "SaaS coupon not found"));
     }
 
@@ -461,5 +414,5 @@ public class SaasInvoiceService {
         return null;
     }
 
-    private record Scope(UUID companyId, UUID organizationId) { }
+    private record Scope(UUID organizationId) { }
 }

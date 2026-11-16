@@ -9,6 +9,7 @@ import com.hms.security.PlatformAccessService;
 import com.hms.modules.invitation.dto.request.HospitalOwnerInvitationRequest;
 import com.hms.modules.invitation.dto.response.HospitalOwnerInvitationResponse;
 import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
+import com.hms.modules.hospitalurl.service.HospitalUrlService;
 import com.hms.modules.organization.dto.request.OrganizationRequest;
 import com.hms.modules.organization.dto.response.OrganizationResponse;
 import com.hms.modules.organization.service.OrganizationService;
@@ -32,33 +33,38 @@ public class HospitalProvisioningService {
     private final OrganizationService organizations; private final BranchService branches;
     private final SubscriptionService subscriptions; private final HospitalOwnerInvitationService invitations;
     private final BranchOnboardingRepository onboardings;
+    private final HospitalUrlService hospitalUrls;
     private final String hospitalLoginUrlTemplate;
     public HospitalProvisioningService(PlatformAccessService access, IdempotencyService idempotency,
             OrganizationService organizations, BranchService branches, SubscriptionService subscriptions,
             HospitalOwnerInvitationService invitations,
             BranchOnboardingRepository onboardings,
+            HospitalUrlService hospitalUrls,
             @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate) {
         this.access=access; this.idempotency=idempotency; this.organizations=organizations; this.branches=branches;
         this.subscriptions=subscriptions; this.invitations=invitations;
         this.onboardings=onboardings;
+        this.hospitalUrls=hospitalUrls;
         if (!hospitalLoginUrlTemplate.contains("{slug}")) throw new IllegalArgumentException("Tenant login URL template must contain {slug}");
         this.hospitalLoginUrlTemplate=hospitalLoginUrlTemplate;
     }
     public HospitalProvisioningResponse provision(String key, HospitalProvisioningRequest request) {
-        access.requireSuperAdministrator(); access.requireCompany(request.companyId());
+        access.requireSuperAdministrator();
         validate(request);
-        return idempotency.executePlatform(key, "HOSPITAL_PROVISIONING", request.companyId(), request,
+        return idempotency.executePlatform(key, "HOSPITAL_PROVISIONING", request,
                 HospitalProvisioningResponse.class, () -> provisionTransactional(request));
     }
     @Transactional
     protected HospitalProvisioningResponse provisionTransactional(HospitalProvisioningRequest request) {
-        OrganizationResponse organization = organizations.create(new OrganizationRequest(request.companyId(), request.name(), request.name(),
+        OrganizationResponse organization = organizations.create(new OrganizationRequest(request.name(), request.name(),
                 request.code(), null, request.email(), request.phone(), request.addressLine1(), null, request.city(), request.state(), request.country(),
                 null, "UTC", "USD", "ACTIVE"));
+        hospitalUrls.reserveUrl(organization.id(), organization.slug(),
+                OrganizationService.loginUrl(hospitalLoginUrlTemplate, organization.slug()));
         List<BranchResponse> savedBranches = new ArrayList<>();
         for (ProvisioningBranchRequest branch : request.branches()) {
             savedBranches.add(branches.create(new BranchRequest(organization.id(), branch.name(), branch.code(), null, request.phone(), request.email(),
-                    request.addressLine1(), null, request.city(), request.state(), request.country(), null, "UTC", "ACTIVE")));
+                    request.addressLine1(), null, request.city(), request.state(), request.country(), null, "UTC", "ACTIVE", false)));
         }
         List<UUID> subscriptionIds = new ArrayList<>();
         if ("FLOW-01".equals(request.flow())) {
@@ -99,19 +105,18 @@ public class HospitalProvisioningService {
                 new HospitalOwnerInvitationRequest(organization.id(), request.ownerEmail(), "HOSPITAL_OWNER", null));
 return new HospitalProvisioningResponse(organization.id(), savedBranches.stream().map(branch -> branch.id()).toList(),
                 subscriptionIds, invitation.id(), request.flow(), "PENDING",
-                hospitalLoginUrlTemplate.replace("{slug}", organizationsSlug(organization.id())), "QUEUED");
+                OrganizationService.loginUrl(hospitalLoginUrlTemplate, organizationsSlug(organization.id())), "QUEUED");
     }
     private String organizationsSlug(UUID organizationId) { return organizations.slugFor(organizationId); }
     private static void validate(HospitalProvisioningRequest request) {
-        if (request.code() == null || !request.code().matches("\\d{6}"))
-            throw new BusinessValidationException("HOSPITAL_CODE_INVALID", "Hospital code must contain exactly six digits");
         if (!Set.of("FLOW-01", "FLOW-02").contains(request.flow())) throw new BusinessValidationException("PROVISIONING_FLOW_INVALID", "flow must be FLOW-01 or FLOW-02");
         if ("FLOW-01".equals(request.flow()) && (request.planId()==null || request.branches().size()!=1))
             throw new BusinessValidationException("PROVISIONING_FLOW_INVALID", "FLOW-01 requires one branch and one organization plan");
         if ("FLOW-02".equals(request.flow()) && request.branches().stream().anyMatch(branch -> branch.planId()==null))
             throw new BusinessValidationException("PROVISIONING_PLAN_REQUIRED", "Every FLOW-02 branch requires a plan");
         Set<String> codes=new HashSet<>();
-        for (ProvisioningBranchRequest branch: request.branches()) if (!codes.add(branch.code().trim().toUpperCase(Locale.ROOT)))
-            throw new BusinessValidationException("BRANCH_CODE_DUPLICATE", "Branch codes must be unique");
+        for (ProvisioningBranchRequest branch: request.branches())
+            if (branch.code() != null && !branch.code().isBlank() && !codes.add(branch.code().trim().toUpperCase(Locale.ROOT)))
+                throw new BusinessValidationException("BRANCH_CODE_DUPLICATE", "Branch codes must be unique");
     }
 }

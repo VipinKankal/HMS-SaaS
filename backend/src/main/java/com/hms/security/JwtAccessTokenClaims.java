@@ -6,13 +6,20 @@ import java.util.List;
 public record JwtAccessTokenClaims(
         String subject,
         String userId,
-        String companyId,
         String organizationId,
         String branchId,
         List<String> roles,
         List<String> permissions,
-        long tokenVersion
+        long tokenVersion,
+        String sessionId,
+        ProductCode productCode
 ) {
+    public JwtAccessTokenClaims(String subject, String userId, String organizationId,
+                                String branchId, List<String> roles, List<String> permissions,
+                                long tokenVersion, String sessionId) {
+        this(subject, userId, organizationId, branchId, roles, permissions, tokenVersion, sessionId,
+                organizationId == null ? null : ProductCode.HMS);
+    }
     public JwtAccessTokenClaims {
         if (subject == null || subject.isBlank() || userId == null || userId.isBlank()) {
             throw new IllegalArgumentException("JWT subject and userId are required.");
@@ -24,7 +31,13 @@ public record JwtAccessTokenClaims(
         permissions = permissions == null ? List.of() : List.copyOf(permissions);
     }
 
-    /** Backward-compatible constructor without company or permission claims. */
+    public JwtAccessTokenClaims(String subject, String userId, String organizationId,
+                                String branchId, List<String> roles, List<String> permissions, long tokenVersion) {
+        this(subject, userId, organizationId, branchId, roles, permissions, tokenVersion, null,
+                organizationId == null ? null : ProductCode.HMS);
+    }
+
+    /** Backward-compatible constructor without permission claims. */
     public JwtAccessTokenClaims(
             String subject,
             String userId,
@@ -33,6 +46,6 @@ public record JwtAccessTokenClaims(
             List<String> roles,
             long tokenVersion
     ) {
-        this(subject, userId, null, organizationId, branchId, roles, List.of(), tokenVersion);
+        this(subject, userId, organizationId, branchId, roles, List.of(), tokenVersion, null);
     }
 }

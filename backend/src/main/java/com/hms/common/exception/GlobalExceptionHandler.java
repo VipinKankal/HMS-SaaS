@@ -122,6 +122,13 @@ public class GlobalExceptionHandler {
                 exception.getCode(), exception.getMessage(), requestId(request)));
     }
 
+    @ExceptionHandler(LoginRateLimitedException.class)
+    ResponseEntity<ApiErrorResponse> handleLoginRateLimited(LoginRateLimitedException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(exception.getRetryAfterSeconds()))
+                .body(ApiErrorResponse.failure(exception.getCode(), exception.getMessage(), requestId(request)));
+    }
+
     @ExceptionHandler(AuthorizationException.class)
     ResponseEntity<ApiErrorResponse> handleAuthorization(AuthorizationException exception, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiErrorResponse.failure(
@@ -164,7 +171,7 @@ public class GlobalExceptionHandler {
             Exception exception,
             HttpServletRequest request
     ) {
-        LOGGER.error("Unhandled exception type {}", exception.getClass().getName());
+        LOGGER.error("Unhandled exception type {} message={}", exception.getClass().getName(), exception.getMessage(), exception);
 
         ApiErrorResponse body = ApiErrorResponse.failure(
                 "INTERNAL_SERVER_ERROR",

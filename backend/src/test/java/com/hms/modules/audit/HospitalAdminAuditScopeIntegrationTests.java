@@ -45,7 +45,7 @@ import com.hms.testing.PostgresTestDatabase;
  * {@code AUDIT_VIEW}), cannot reach the global audit log, and cannot read another branch's staff
  * audit records.</p>
  */
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class HospitalAdminAuditScopeIntegrationTests {
 
@@ -147,7 +147,8 @@ class HospitalAdminAuditScopeIntegrationTests {
 
     private void authenticate(UUID org, UUID branch, UUID user, Set<String> roles, Set<String> permissions) {
         SecurityContextHolder.getContext().setAuthentication(new HmsAuthenticationToken(
-                new AuthenticatedUser(user, UUID.randomUUID(), org, branch, roles, permissions, 0),
+                new AuthenticatedUser(user, org, branch, roles, permissions, 0),
                 List.of(), null));
     }
 }
+

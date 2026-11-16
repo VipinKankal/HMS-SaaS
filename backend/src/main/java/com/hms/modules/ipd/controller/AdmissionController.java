@@ -37,7 +37,6 @@ import com.hms.modules.ipd.service.AdmissionDoctorService;
 import com.hms.modules.ipd.service.AdmissionService;
 import com.hms.modules.ipd.service.BedAssignmentService;
 import com.hms.modules.ipd.service.DischargeService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Inpatient Care")
 @RestController
 @RequestMapping("/api/v1/admissions")
 public class AdmissionController {
@@ -56,8 +55,6 @@ public class AdmissionController {
         this.dischargeService = dischargeService;
         this.admissionDoctorService = admissionDoctorService;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Admission", description = "list Admission. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<AdmissionResponse>>> list(
             @RequestParam(required = false) UUID patientId,
@@ -70,8 +67,6 @@ public class AdmissionController {
                 admissionService.list(patientId, doctorId, status, page, size),
                 "Admissions retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Admission", description = "get Admission. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<AdmissionResponse>> get(
             @PathVariable UUID id,
@@ -79,8 +74,6 @@ public class AdmissionController {
         return ResponseEntity.ok(ApiResponse.success(
                 admissionService.get(id), "Admission retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Admission", description = "create Admission. Service authorization checks include IPD_ADMISSION_CREATE, IPD_BED_ASSIGN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<AdmissionResponse>> create(
             @Valid @RequestBody AdmissionRequest request,
@@ -88,8 +81,6 @@ public class AdmissionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 admissionService.create(request), "Admission created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Admission", description = "update Admission. Service authorization checks include IPD_ADMISSION_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<AdmissionResponse>> update(
             @PathVariable UUID id,
@@ -98,8 +89,6 @@ public class AdmissionController {
         return ResponseEntity.ok(ApiResponse.success(
                 admissionService.update(id, request), "Admission updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "change Status Admission", description = "change Status Admission. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/status")
     public ResponseEntity<ApiResponse<AdmissionResponse>> changeStatus(
             @PathVariable UUID id,
@@ -108,8 +97,6 @@ public class AdmissionController {
         return ResponseEntity.ok(ApiResponse.success(
                 admissionService.changeStatus(id, request.status()), "Admission status changed", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "assign Bed Admission", description = "assign Bed Admission. Service authorization checks include IPD_BED_ASSIGN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/{id}/bed-assignment")
     public ResponseEntity<ApiResponse<BedAssignmentResponse>> assignBed(
             @PathVariable UUID id,
@@ -118,8 +105,6 @@ public class AdmissionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 bedAssignmentService.assignBed(id, request), "Bed assigned", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "transfer Bed Admission", description = "transfer Bed Admission. Service authorization checks include IPD_BED_TRANSFER. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/bed-transfer")
     public ResponseEntity<ApiResponse<BedAssignmentResponse>> transferBed(
             @PathVariable UUID id,
@@ -128,8 +113,6 @@ public class AdmissionController {
         return ResponseEntity.ok(ApiResponse.success(
                 bedAssignmentService.transferBed(id, request), "Bed transferred", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "release Bed Admission", description = "release Bed Admission. Service authorization checks include IPD_BED_RELEASE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{id}/bed-release")
     public ResponseEntity<ApiResponse<BedAssignmentResponse>> releaseBed(
             @PathVariable UUID id,
@@ -138,8 +121,6 @@ public class AdmissionController {
         return ResponseEntity.ok(ApiResponse.success(
                 bedAssignmentService.releaseBed(id, request), "Bed released", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Doctors Admission", description = "list Doctors Admission. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}/doctors")
     public ResponseEntity<ApiResponse<List<AdmissionDoctorResponse>>> listDoctors(
             @PathVariable UUID id,
@@ -147,8 +128,6 @@ public class AdmissionController {
         return ResponseEntity.ok(ApiResponse.success(
                 admissionDoctorService.list(id), "Admission doctors retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "add Doctor Admission", description = "add Doctor Admission. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/{id}/doctors")
     public ResponseEntity<ApiResponse<AdmissionDoctorResponse>> addDoctor(
             @PathVariable UUID id,
@@ -157,8 +136,6 @@ public class AdmissionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 admissionDoctorService.add(id, request), "Admission doctor assigned", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "remove Doctor Admission", description = "remove Doctor Admission. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}/doctors/{doctorId}")
     public ResponseEntity<ApiResponse<AdmissionDoctorResponse>> removeDoctor(
             @PathVariable UUID id,
@@ -167,8 +144,6 @@ public class AdmissionController {
         return ResponseEntity.ok(ApiResponse.success(
                 admissionDoctorService.remove(id, doctorId), "Admission doctor removed", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Discharge Admission", description = "create Discharge Admission. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/{id}/discharge")
     public ResponseEntity<ApiResponse<DischargeResponse>> createDischarge(
             @PathVariable UUID id,
@@ -177,8 +152,6 @@ public class AdmissionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 dischargeService.create(id, request), "Discharge created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Discharge Admission", description = "get Discharge Admission. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}/discharge")
     public ResponseEntity<ApiResponse<DischargeResponse>> getDischarge(
             @PathVariable UUID id,

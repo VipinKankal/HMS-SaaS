@@ -1,0 +1,92 @@
+.minimals-table {
+  border: 1px solid var(--palette-divider, #edf0f2);
+  border-radius: 16px;
+  background: var(--palette-background-paper, #fff);
+  overflow: hidden;
+  min-width: 0;
+}
+.minimals-table-tabs {
+  padding: 0 20px;
+  border-bottom: 1px solid var(--palette-divider, #edf0f2);
+}
+.minimals-table-tabs .MuiTab-root {
+  min-height: 48px;
+  min-width: 0;
+  margin-right: 24px;
+  padding-inline: 0;
+  font-weight: 600;
+}
+.minimals-table-tabs .MuiChip-root {
+  height: 22px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.minimals-table-tabs .Mui-selected .MuiChip-root {
+  color: #fff;
+  background: #1c252e;
+}
+.minimals-table-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px;
+}
+.minimals-table-toolbar > .MuiFormControl-root {
+  width: 285px;
+  max-width: 100%;
+}
+.minimals-table .MuiTable-root {
+  min-width: 640px;
+}
+.minimals-table .MuiTableHead-root .MuiTableCell-root {
+  background: var(--palette-background-neutral, #f4f6f8);
+  color: var(--palette-text-secondary, #637381);
+  font-weight: 600;
+  height: 52px;
+  border: 0;
+  white-space: nowrap;
+}
+.minimals-table .MuiTableBody-root .MuiTableCell-root {
+  height: 64px;
+  padding-block: 14px;
+  border-bottom: 1px dashed var(--palette-divider, #edf0f2);
+}
+.minimals-table .MuiTableBody-root .MuiTableRow-root:last-child .MuiTableCell-root {
+  border-bottom: 0;
+}
+.minimals-table .MuiTableBody-root .MuiTableRow-root:hover {
+  background: var(--palette-background-neutral, #f4f6f8);
+}
+.minimals-table .MuiTableBody-root .MuiChip-colorSuccess {
+  background: #d3f5e1;
+  color: #118d57;
+}
+.minimals-table .MuiTableBody-root .MuiChip-colorWarning {
+  background: #fff1d6;
+  color: #b76e00;
+}
+.minimals-table .MuiTableBody-root .MuiChip-colorError {
+  background: #ffe4de;
+  color: #b71d18;
+}
+.minimals-table .MuiTableBody-root .MuiChip-root {
+  border-radius: 6px;
+  height: auto;
+  min-height: 24px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.minimals-table .MuiTablePagination-root {
+  border-top: 1px solid var(--palette-divider, #edf0f2);
+}
+@media (max-width: 600px) {
+  .minimals-table-toolbar {
+    padding: 16px;
+  }
+  .minimals-table .MuiTablePagination-toolbar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 8px;
+  }
+}

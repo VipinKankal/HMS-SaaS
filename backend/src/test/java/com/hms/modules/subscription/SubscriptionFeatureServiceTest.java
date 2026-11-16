@@ -18,7 +18,6 @@ import com.hms.modules.branch.entity.Branch;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.BusinessRuleException;
 import com.hms.security.AuthorizationService;
-import com.hms.roles.superadmin.company.entity.Company;
 import com.hms.modules.organization.entity.Organization;
 import com.hms.roles.superadmin.features.entity.Feature;
 import com.hms.roles.superadmin.plans.entity.Plan;
@@ -44,14 +43,10 @@ class SubscriptionFeatureServiceTest {
     Subscription subscription = new Subscription();
 
     @BeforeEach void setup() {
-        Company company = new Company();
-        ReflectionTestUtils.setField(company, "id", UUID.randomUUID());
         Organization org = new Organization();
         ReflectionTestUtils.setField(org, "id", organizationId);
-        org.setCompany(company);
         branch.setOrganization(org);
         branch.setStatus("ACTIVE");
-        plan.setCompany(company);
         plan.setStatus("ACTIVE");
         subscription.setPlanId(planId);
         subscription.setStatus("ACTIVE");

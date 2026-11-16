@@ -23,7 +23,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.organization.dto.request.HolidayRequest;
 import com.hms.modules.organization.dto.response.HolidayResponse;
 import com.hms.modules.organization.service.HolidayService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Organizations")
 @RestController
 @RequestMapping("/api/v1/holidays")
 public class HolidayController {
@@ -33,8 +32,6 @@ public class HolidayController {
     public HolidayController(HolidayService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Holiday", description = "list Holiday. Service authorization checks include ORGANIZATION_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<HolidayResponse>>> list(
             @RequestParam(required = false) UUID organizationId,
@@ -45,8 +42,6 @@ public class HolidayController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(organizationId, year, page, size), "Holidays retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Holiday", description = "get Holiday. Service authorization checks include ORGANIZATION_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<HolidayResponse>> get(
             @PathVariable UUID id,
@@ -54,8 +49,6 @@ public class HolidayController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Holiday retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Holiday", description = "create Holiday. Service authorization checks include ORGANIZATION_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<HolidayResponse>> create(
             @Valid @RequestBody HolidayRequest request,
@@ -63,8 +56,6 @@ public class HolidayController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Holiday created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Holiday", description = "update Holiday. Service authorization checks include ORGANIZATION_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<HolidayResponse>> update(
             @PathVariable UUID id,
@@ -73,8 +64,6 @@ public class HolidayController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Holiday updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "delete Holiday", description = "delete Holiday. Service authorization checks include ORGANIZATION_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @PathVariable UUID id,

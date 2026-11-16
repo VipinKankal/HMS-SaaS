@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.Map;
 
 /**
  * Branch onboarding response. The {@code adminEmail} field reflects the immutable saved
@@ -100,5 +101,18 @@ public record BranchOnboardingResponse(
         Integer recommendedPlanBedCapacity,
         String recommendedPlanStatus,
         String planCompanyName,
-        String recommendedPlanCompanyName
+        String recommendedPlanCompanyName,
+        String hospitalCode,
+        String hospitalOwner,
+        String hospitalOwnerContact,
+        java.time.LocalTime scheduledVisitTime,
+        Instant visitReportSubmittedAt,
+        UUID visitReportSubmittedBy,
+        Map<String, Object> siteVisitCustomPlan,
+        Map<String, Object> recommendedPlanSnapshot,
+        String adminName,
+        String requestSource,
+        String rejectionSource,
+        Instant rejectedAt,
+        String ownerPlanDecision
 ) { }

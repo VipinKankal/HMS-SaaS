@@ -19,6 +19,7 @@ import static org.mockito.Mockito.verify;
 
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.security.PasswordBreachService;
 import com.hms.security.PasswordPolicy;
 import com.hms.modules.user.entity.UserCredential;
 import com.hms.modules.user.repository.UserCredentialRepository;
@@ -34,13 +35,15 @@ class UserServiceTest {
     private UserCredentialRepository credentialRepository;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private PasswordBreachService passwordBreachService;
 
     private UserService service;
 
     @BeforeEach
     void setUp() {
         service = new UserService(userRepository, credentialRepository, passwordEncoder,
-                new PasswordPolicy(8, true, true, true));
+                new PasswordPolicy(8, true, true, true), passwordBreachService);
     }
 
     @Test

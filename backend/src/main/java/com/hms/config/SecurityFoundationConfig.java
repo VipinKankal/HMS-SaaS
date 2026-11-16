@@ -32,16 +32,11 @@ public class SecurityFoundationConfig {
                 .requestMatchers(
                         "/actuator/health",
                         "/actuator/health/**",
-                        "/v3/api-docs",
-                        "/v3/api-docs/**",
-                        "/v3/api-docs.yaml",
-                        "/swagger-ui.html",
-                        "/api-docs",
-                        "/swagger-ui/**",
                         "/api/v1/auth/login",
                         "/api/v1/auth/tenant-context",
                         "/api/v1/auth/refresh",
                         "/api/v1/auth/forgot-password",
+                        "/api/v1/auth/verify-reset-otp",
                         "/api/v1/auth/reset-password",
                         "/api/v1/invitations/validate",
                         "/api/v1/invitations/accept",
@@ -95,7 +90,7 @@ public class SecurityFoundationConfig {
         // Security: if no origins configured, use a default secure origin for development
         // Production MUST set HMS_SECURITY_CORS_ALLOWED_ORIGINS to restrict origins
         if (allowed.isEmpty()) {
-            allowed = java.util.List.of("http://localhost");
+            allowed = java.util.List.of("http://localhost:3039", "http://127.0.0.1:3039", "http://localhost:5173", "http://127.0.0.1:5173");
         }
         for (String origin : allowed) {
             java.net.URI uri = java.net.URI.create(origin);

@@ -26,13 +26,13 @@ public class LabOrderBillingService {
     private final AuthorizationService auth;
     private final AuditService audit;
     private final JdbcTemplate jdbc;
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages;
+    private final com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages;
 
     public LabOrderBillingService(LabOrderItemRepository items, LabOrderRepository orders,
-            PatientChargeRepository charges, AuthorizationService auth, AuditService audit, JdbcTemplate jdbc) {
+            PatientChargeRepository charges, AuthorizationService auth, AuditService audit, JdbcTemplate jdbc,
+            com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages) {
         this.items=items; this.orders=orders; this.charges=charges;
-        this.auth=auth; this.audit=audit; this.jdbc=jdbc;
+        this.auth=auth; this.audit=audit; this.jdbc=jdbc; this.ipdPackages=ipdPackages;
     }
 
     public record ChargePreview(UUID orderItemId, UUID testId, String testName, BigDecimal basePrice,

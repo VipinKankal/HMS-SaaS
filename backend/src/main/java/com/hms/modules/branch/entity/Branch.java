@@ -16,6 +16,9 @@ import com.hms.modules.organization.entity.Organization;
         name = "uq_branches_organization_code", columnNames = {"organization_id", "code"}))
 public class Branch extends ApplicationAssignedUuidAuditEntity {
 
+    public static final String SETUP_PENDING = "SETUP_PENDING";
+    public static final String SETUP_COMPLETED = "SETUP_COMPLETED";
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "organization_id", nullable = false,
             foreignKey = @ForeignKey(name = "fk_branches_organization"))
@@ -60,6 +63,12 @@ public class Branch extends ApplicationAssignedUuidAuditEntity {
     @Column(nullable = false, length = 30)
     private String status;
 
+    @Column(name = "is_main_branch", nullable = false)
+    private boolean mainBranch;
+
+    @Column(name = "setup_status", nullable = false, length = 30)
+    private String setupStatus = SETUP_PENDING;
+
     public Organization getOrganization() { return organization; }
     public void setOrganization(Organization organization) { this.organization = organization; }
 
@@ -101,4 +110,9 @@ public class Branch extends ApplicationAssignedUuidAuditEntity {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public boolean isMainBranch() { return mainBranch; }
+    public void setMainBranch(boolean mainBranch) { this.mainBranch = mainBranch; }
+    public String getSetupStatus() { return setupStatus; }
+    public void setSetupStatus(String setupStatus) { this.setupStatus = setupStatus; }
 }

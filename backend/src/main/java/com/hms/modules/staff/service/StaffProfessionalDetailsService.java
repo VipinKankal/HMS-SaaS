@@ -32,7 +32,7 @@ public class StaffProfessionalDetailsService {
 
     public void validate(String role, StaffProfessionalDetailsRequest details) {
         if (details == null) return; // Existing API clients retain their pending/unverified onboarding flow.
-        boolean clinical = "DOCTOR".equals(role) || "RADIOLOGIST".equals(role);
+        boolean clinical = "DOCTOR".equals(role) || "RADIOLOGY_STAFF".equals(role);
         if (clinical && (blank(details.registrationNumber()) || blank(details.medicalCouncil())
                 || blank(details.registrationJurisdiction()))) {
             throw new BusinessValidationException("MEDICAL_REGISTRATION_REQUIRED",
@@ -87,7 +87,7 @@ public class StaffProfessionalDetailsService {
         if (details == null) {
             // Legacy clients can create incomplete profiles, but they must still be subject to
             // the clinical credential gate. No new clinical identity bypasses verification.
-            if ("DOCTOR".equals(role) || "RADIOLOGIST".equals(role)) {
+            if ("DOCTOR".equals(role) || "RADIOLOGY_STAFF".equals(role)) {
                 jdbc.update("insert into staff_professional_details(user_id, organization_id, branch_id, role_code, details) "
                         + "values (?, ?, ?, ?, '{}'::jsonb)", userId, organizationId, branchId, role);
             }
@@ -108,7 +108,7 @@ public class StaffProfessionalDetailsService {
             jdbc.update("insert into staff_professional_details(user_id, organization_id, branch_id, role_code, details, "
                             + "registration_number, registration_authority, credential_status) values (?, ?, ?, ?, cast(? as jsonb), ?, ?, ?)",
                     userId, organizationId, branchId, role, mapper.writeValueAsString(details), registration, authority,
-                    ("DOCTOR".equals(role) || "RADIOLOGIST".equals(role)) ? "UNVERIFIED" : "NOT_APPLICABLE");
+                    ("DOCTOR".equals(role) || "RADIOLOGY_STAFF".equals(role)) ? "UNVERIFIED" : "NOT_APPLICABLE");
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Unable to serialize staff details", ex);
         }

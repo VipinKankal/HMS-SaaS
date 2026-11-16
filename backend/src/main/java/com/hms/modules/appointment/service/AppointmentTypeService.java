@@ -4,7 +4,6 @@ package com.hms.modules.appointment.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +35,7 @@ public class AppointmentTypeService {
     @Transactional(readOnly = true)
     public PageResponse<AppointmentTypeResponse> list(String status, int page, int size) {
         authorization.requirePermission("APPOINTMENT_VIEW");
-        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(AppointmentType::getName)));
+        Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<AppointmentType> results = repository.search(authorization.requireOrganizationId(),authorization.requireBranchId(),status,pageable);
         return PageResponse.from(results, AppointmentTypeMapper::toResponse);
     }

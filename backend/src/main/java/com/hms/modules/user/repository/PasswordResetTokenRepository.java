@@ -17,5 +17,8 @@ public interface PasswordResetTokenRepository extends JpaRepository<PasswordRese
     @Query("select t from PasswordResetToken t where t.tokenHash = :hash")
     Optional<PasswordResetToken> findByTokenHashForUpdate(@Param("hash") String hash);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<PasswordResetToken> findFirstByUserIdOrderByCreatedAtDesc(UUID userId);
+
     long deleteByExpiresAtBefore(Instant cutoff);
 }

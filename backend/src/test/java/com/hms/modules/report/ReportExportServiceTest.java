@@ -80,7 +80,7 @@ class ReportExportServiceTest {
     }
 
     private AuthenticatedUser user() {
-        return new AuthenticatedUser(userId, UUID.randomUUID(), organizationId, branchId,
+        return new AuthenticatedUser(userId, organizationId, branchId,
                 Set.of(), Set.of(), 1L);
     }
 

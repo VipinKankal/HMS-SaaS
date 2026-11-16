@@ -36,7 +36,7 @@ public class LaboratoryPricingTransfer {
         List<LaboratoryPricing.Result> errors=new ArrayList<>();
         for(int i=1;i<parsed.size();i++) {
             var c=parsed.get(i);
-            if(c.stream().allMatch(String::isBlank)) continue;
+            if(c.stream().allMatch(value -> value.isBlank())) continue;
             try {
                 if(c.size()!=8) throw new IllegalArgumentException("Expected 8 columns");
                 for(String value:c) if(value.stripLeading().matches("^[=+@].*"))

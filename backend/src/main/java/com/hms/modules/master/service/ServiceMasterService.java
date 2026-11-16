@@ -2,7 +2,6 @@ package com.hms.modules.master.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +20,7 @@ import com.hms.modules.master.dto.response.ServiceMasterResponse;
 import com.hms.modules.master.entity.ServiceMaster;
 import com.hms.modules.master.mapper.ServiceMasterMapper;
 import com.hms.modules.master.repository.ServiceMasterRepository;
+
 @Service
 public class ServiceMasterService {
 
@@ -35,8 +35,8 @@ public class ServiceMasterService {
     private final AuditService auditService;
 
     public ServiceMasterService(ServiceMasterRepository repository,
-                                AuthorizationService authorizationService,
-                                AuditService auditService) {
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
@@ -44,7 +44,7 @@ public class ServiceMasterService {
 
     @Transactional(readOnly = true)
     public PageResponse<ServiceMasterResponse> list(String status, UUID departmentId, int page, int size) {
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(ServiceMaster::getName)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         boolean hasStatus = status != null && !status.isBlank();
         Page<ServiceMaster> results;
         if (hasStatus && departmentId != null) {
@@ -111,7 +111,7 @@ public class ServiceMasterService {
     }
 
     private ServiceMaster require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Service master not found"));
+        return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Service master not found"));
     }
 }

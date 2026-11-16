@@ -8,10 +8,8 @@ import com.hms.modules.onboarding.repository.BranchOnboardingRepository;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.roles.superadmin.plans.entity.Plan;
 import com.hms.roles.superadmin.plans.repository.PlanRepository;
-import com.hms.modules.user.entity.UserBranch;
 import com.hms.modules.user.repository.UserBranchRepository;
 import com.hms.security.AuthorizationService;
-import com.hms.security.rbac.entity.UserRole;
 import com.hms.security.rbac.repository.RoleRepository;
 import com.hms.security.rbac.repository.UserRoleRepository;
 import com.hms.modules.notification.event.NotificationEvent;
@@ -32,6 +30,7 @@ public class SubscriptionActivationRequestService {
 
     private static final Set<String> FIRST_ADMIN_LOGIN_WORKFLOWS = Set.of(
             "HOSPITAL_PROVISIONING_ADMIN_LOGIN",
+            "SUPER_ADMIN_ONBOARDING_ADMIN_LOGIN",
             "OWNER_BRANCH_ONBOARDING_ADMIN_LOGIN");
 
     private final SubscriptionRepository subscriptions;
@@ -96,7 +95,8 @@ public class SubscriptionActivationRequestService {
             Plan plan = plans.findById(locked.getPlanId()).orElse(null);
             ZonedDateTime end = startedAt.atZone(java.time.ZoneOffset.UTC);
             String cycle = plan == null || plan.getBillingCycle() == null ? "MONTHLY" : plan.getBillingCycle().toUpperCase();
-            if (cycle.contains("YEAR") || cycle.contains("ANNUAL")) end = end.plusYears(1);
+            if ("CUSTOM".equals(cycle) && plan.getDurationMonths() != null) end = end.plusMonths(plan.getDurationMonths());
+            else if (cycle.contains("YEAR") || cycle.contains("ANNUAL")) end = end.plusYears(1);
             else if (cycle.contains("QUARTER")) end = end.plusMonths(3);
             else if (cycle.contains("WEEK")) end = end.plusWeeks(1);
             else if (cycle.contains("DAY")) end = end.plusDays(1);
@@ -129,7 +129,8 @@ public class SubscriptionActivationRequestService {
         if (userId == null || organizationId == null) return;
         Instant createdAt = Instant.now();
         for (Subscription subscription : subscriptions.findByOrganizationIdOrderByCreatedAtDesc(organizationId)) {
-            if (!"HOSPITAL_PROVISIONING_ADMIN_LOGIN".equals(subscription.getActivationWorkflow())
+            if (subscription.getActivationWorkflow() == null
+                    || !FIRST_ADMIN_LOGIN_WORKFLOWS.contains(subscription.getActivationWorkflow())
                     || !"PENDING".equals(subscription.getStatus())) continue;
             BranchOnboarding onboarding = onboardings.findBySubscriptionId(subscription.getId()).orElse(null);
             if (onboarding == null) {
@@ -253,9 +254,9 @@ public class SubscriptionActivationRequestService {
                                 && "ACTIVE".equals(subscription.getStatus())));
         Instant requestedAt = relevant.stream()
                 .filter(subscription -> "PENDING".equals(subscription.getStatus()))
-                .map(Subscription::getActivationRequestedAt)
+                .map(subscription -> subscription.getActivationRequestedAt())
                 .filter(value -> value != null)
-                .max(Instant::compareTo)
+                .max((first, second) -> first.compareTo(second))
                 .orElse(null);
         String status = activated ? "ACTIVE" : requestedAt != null ? "REQUESTED" : "PENDING";
         return new HospitalAdminSubscriptionAccessResponse(activated, status, requestedAt);
@@ -264,14 +265,14 @@ public class SubscriptionActivationRequestService {
     private Set<UUID> adminBranchIds(UUID userId, UUID organizationId) {
         Set<UUID> branchIds = userBranches.findByUserIdAndStatus(userId, "ACTIVE").stream()
                 .filter(branch -> organizationId.equals(branch.getOrganizationId()))
-                .map(UserBranch::getBranchId)
+                .map(branch -> branch.getBranchId())
                 .collect(Collectors.toSet());
         roles.findFirstByOrganizationIdAndCode(organizationId, "HOSPITAL_ADMIN")
                 .ifPresent(role -> userRoles.findByUserIdAndStatus(userId, "ACTIVE").stream()
                         .filter(userRole -> role.getId().equals(userRole.getRoleId()))
                         .filter(userRole -> userRole.getOrganizationId() == null
                                 || organizationId.equals(userRole.getOrganizationId()))
-                        .map(UserRole::getBranchId)
+                        .map(userRole -> userRole.getBranchId())
                         .filter(branchId -> branchId != null)
                         .forEach(branchIds::add));
         return branchIds;

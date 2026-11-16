@@ -32,17 +32,16 @@ class LaboratoryPricingIntegrationTest {
     @Autowired LaboratoryPricingNotifications notifications;
     UUID org,branch,user,test,patient;
     @BeforeEach void fixture(){
-        UUID company=UUID.randomUUID();org=UUID.randomUUID();branch=UUID.randomUUID();user=UUID.randomUUID();test=UUID.randomUUID();patient=UUID.randomUUID();
-        jdbc.update("insert into companies(id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,'Lab test',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",company,company.toString(),company+"@test.invalid");
-        jdbc.update("insert into organizations(id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,?,'Hospital',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,company,org.toString(),org+"@test.invalid");
+        org=UUID.randomUUID();branch=UUID.randomUUID();user=UUID.randomUUID();test=UUID.randomUUID();patient=UUID.randomUUID();
+        jdbc.update("insert into organizations(id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) values(?, 'Hospital', ?, ?, ?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,org.toString(),org.toString().replace("-",""),org+"@test.invalid");
         jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values(?,?,'Branch',?,'Asia/Kolkata','ACTIVE',now(),now())",branch,org,branch.toString());
-        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,status,created_at,updated_at) values(?,?,'Lab','Owner',?,'ACTIVE',now(),now())",user,org,user+"@test.invalid");
+        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Lab','Owner',?,'ACTIVE','ACTIVE',now(),now())",user,org,user+"@test.invalid");
         jdbc.update("insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,'Lab','Patient','ACTIVE',now(),now())",patient,org,patient.toString());
         jdbc.update("insert into lab_test_masters(id,organization_id,name,code,status,created_at,updated_at) values(?,?,'CBC',?,'ACTIVE',now(),now())",test,org,test.toString());
         authenticate("HOSPITAL_OWNER",org,branch);
     }
     void authenticate(String role,UUID tenant,UUID scope){
-        var principal=new AuthenticatedUser(user,null,tenant,scope,Set.of(role),Set.of("PATIENT_BILL_CREATE","PATIENT_BILL_VIEW","PATIENT_BILL_ISSUE"),0);
+        var principal=new AuthenticatedUser(user,tenant,scope,Set.of(role),Set.of("PATIENT_BILL_CREATE","PATIENT_BILL_VIEW","PATIENT_BILL_ISSUE"),0);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of()));
     }
     @AfterEach void clear(){SecurityContextHolder.clearContext();}
@@ -127,7 +126,7 @@ class LaboratoryPricingIntegrationTest {
         UUID role=UUID.randomUUID(),otherBranch=UUID.randomUUID(),otherUser=UUID.randomUUID();
         jdbc.update("insert into roles(id,organization_id,code,name,scope_type,system_role,status,created_at,updated_at) values(?,?,'RECEPTIONIST','Receptionist','BRANCH',false,'ACTIVE',now(),now())",role,org);
         jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values(?,?,'Other branch',?,'Asia/Kolkata','ACTIVE',now(),now())",otherBranch,org,otherBranch.toString());
-        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,status,created_at,updated_at) values(?,?,'Other','Staff',?,'ACTIVE',now(),now())",otherUser,org,otherUser+"@test.invalid");
+        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Other','Staff',?,'ACTIVE','ACTIVE',now(),now())",otherUser,org,otherUser+"@test.invalid");
         for(UUID recipient:List.of(user,otherUser)){
             UUID assigned=recipient.equals(user)?branch:otherBranch;
             jdbc.update("insert into user_roles(id,user_id,role_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),recipient,role,org,assigned,user);

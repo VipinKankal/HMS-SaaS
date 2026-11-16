@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,12 +19,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.modules.auth.service.TenantHostResolver;
+import com.hms.modules.auth.service.TenantHostResolver.HostResolution;
+import com.hms.modules.auth.service.TenantHostResolver.HostType;
 import com.hms.modules.branch.entity.Branch;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.BusinessValidationException;
@@ -38,6 +42,7 @@ import com.hms.modules.invitation.dto.response.InvitationValidateResponse;
 import com.hms.modules.invitation.entity.HospitalOwnerInvitation;
 import com.hms.modules.invitation.repository.HospitalOwnerInvitationRepository;
 import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
+import com.hms.modules.invitation.service.InvitationTokenService;
 import com.hms.modules.notification.event.NotificationEvent;
 import com.hms.modules.notification.event.NotificationEventPublisher;
 import com.hms.modules.organization.entity.Organization;
@@ -50,6 +55,7 @@ import com.hms.modules.user.service.UserService;
 
 @ExtendWith(MockitoExtension.class)
 class HospitalOwnerInvitationServiceTest {
+    private static final String HOSPITAL_HOST = "citycare.hms.com";
 
     @Mock private HospitalOwnerInvitationRepository repository;
     @Mock private OrganizationRepository organizationRepository;
@@ -62,17 +68,21 @@ class HospitalOwnerInvitationServiceTest {
     @Mock private UserService userService;
     @Mock private TenantRoleProvisioner roleProvisioner;
     @Mock private TenantHostResolver tenantHostResolver;
+    @Mock private com.hms.modules.onboarding.repository.BranchOnboardingRepository onboardingRepository;
+    @Mock private InvitationTokenService invitationTokenService;
 
     private HospitalOwnerInvitationService service;
 
     @BeforeEach
     void setUp() {
         service = new HospitalOwnerInvitationService(
-                repository, organizationRepository, branchRepository, userRepository,
+                repository, organizationRepository, branchRepository, userRepository, null,
                 access, authorization, notificationPublisher, auditService,
                 userService, roleProvisioner,
                 72L,
-                "https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__");
+                "https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__",
+                "http://{slug}.vishukankal.com/login", null, onboardingRepository, invitationTokenService);
+        lenient().when(invitationTokenService.tokenFor(any(HospitalOwnerInvitation.class))).thenReturn("test-token");
     }
 
     @Test
@@ -85,6 +95,11 @@ class HospitalOwnerInvitationServiceTest {
         when(organization.getSlug()).thenReturn("10922");
         when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
         when(authorization.currentUserId()).thenReturn(createdBy);
+        var approvedBranch = new com.hms.modules.onboarding.entity.BranchOnboarding();
+        approvedBranch.setStatus("APPROVED");
+        approvedBranch.setReviewedAt(Instant.now());
+        when(onboardingRepository.findByOrganizationIdOrderByCreatedAtDesc(organizationId))
+                .thenReturn(List.of(approvedBranch));
         when(repository.save(any(HospitalOwnerInvitation.class))).thenAnswer(invocation -> {
             HospitalOwnerInvitation entity = invocation.getArgument(0);
             entity.setId(UUID.randomUUID());
@@ -106,6 +121,27 @@ class HospitalOwnerInvitationServiceTest {
         assertThat(response.expiresAt()).isAfter(java.time.Instant.now());
         assertThat(response.inviteUrl()).startsWith("https://10922.app.hms-saas.local/accept-invitation?token=");
         assertThat(response.inviteUrl()).doesNotContain("null");
+        ArgumentCaptor<NotificationEvent> event = ArgumentCaptor.forClass(NotificationEvent.class);
+        verify(notificationPublisher).publish(event.capture());
+        assertThat(event.getValue().templateParams().get("inviteUrl"))
+                .isEqualTo("__HMS_INVITATION_URL_" + response.id() + "__");
+        assertThat(String.valueOf(event.getValue().templateParams().get("inviteUrl"))).doesNotContain("test-token");
+    }
+
+    @Test
+    void ownerInvitationIsDeniedWithoutAuthorizedBranchOrPlatformOnboarding() {
+        UUID organizationId = UUID.randomUUID();
+        Organization organization = mock(Organization.class);
+        when(organization.getId()).thenReturn(organizationId);
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
+
+        assertThatThrownBy(() -> service.create(new HospitalOwnerInvitationRequest(
+                organizationId, "owner@example.com", "HOSPITAL_OWNER", null)))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(error -> assertThat(((BusinessValidationException) error).getCode())
+                        .isEqualTo("OWNER_INVITATION_LOCKED"));
+        verify(repository, never()).save(any());
+        verify(notificationPublisher, never()).publish(any());
     }
 
     @Test
@@ -173,8 +209,8 @@ class HospitalOwnerInvitationServiceTest {
         when(role.getId()).thenReturn(UUID.randomUUID());
         when(roleProvisioner.ensureRole(organizationId, "HOSPITAL_OWNER")).thenReturn(role);
 
-        InvitationAcceptResponse response = service.accept(new InvitationAcceptRequest(
-                "raw-token", "owner@example.com", "Jane", null, "Doe", null, "Secret123!"));
+        InvitationAcceptResponse response = tenantBoundService(organizationId).accept(new InvitationAcceptRequest(
+                "raw-token", "owner@example.com", "Jane", null, "Doe", null, "Secret123!"), HOSPITAL_HOST);
 
         assertThat(response.userId()).isEqualTo(userId);
         assertThat(response.roleCode()).isEqualTo("HOSPITAL_OWNER");
@@ -197,8 +233,8 @@ class HospitalOwnerInvitationServiceTest {
         HospitalOwnerInvitation invitation = pendingInvitation(organizationId, "owner@example.com", null, null);
         when(repository.findByTokenHashForUpdate(any())).thenReturn(Optional.of(invitation));
 
-        assertThatThrownBy(() -> service.accept(new InvitationAcceptRequest(
-                "raw-token", "someone-else@example.com", "Jane", null, "Doe", null, "Secret123!")))
+        assertThatThrownBy(() -> tenantBoundService(organizationId).accept(new InvitationAcceptRequest(
+                "raw-token", "someone-else@example.com", "Jane", null, "Doe", null, "Secret123!"), HOSPITAL_HOST))
                 .isInstanceOf(BusinessValidationException.class);
         verify(userService, never()).createUser(any(), any(), any(), any(), any(), any(), any(), any(), any(), anyBoolean());
     }
@@ -210,8 +246,8 @@ class HospitalOwnerInvitationServiceTest {
         invitation.setExpiresAt(Instant.now().minusSeconds(60));
         when(repository.findByTokenHashForUpdate(any())).thenReturn(Optional.of(invitation));
 
-        assertThatThrownBy(() -> service.accept(new InvitationAcceptRequest(
-                "raw-token", "owner@example.com", "Jane", null, "Doe", null, "Secret123!")))
+        assertThatThrownBy(() -> tenantBoundService(organizationId).accept(new InvitationAcceptRequest(
+                "raw-token", "owner@example.com", "Jane", null, "Doe", null, "Secret123!"), HOSPITAL_HOST))
                 .isInstanceOf(BusinessValidationException.class);
         assertThat(invitation.getStatus()).isEqualTo(HospitalOwnerInvitation.STATUS_EXPIRED);
     }
@@ -223,8 +259,8 @@ class HospitalOwnerInvitationServiceTest {
         invitation.setStatus(HospitalOwnerInvitation.STATUS_ACCEPTED);
         when(repository.findByTokenHashForUpdate(any())).thenReturn(Optional.of(invitation));
 
-        assertThatThrownBy(() -> service.accept(new InvitationAcceptRequest(
-                "raw-token", "owner@example.com", "Jane", null, "Doe", null, "Secret123!")))
+        assertThatThrownBy(() -> tenantBoundService(organizationId).accept(new InvitationAcceptRequest(
+                "raw-token", "owner@example.com", "Jane", null, "Doe", null, "Secret123!"), HOSPITAL_HOST))
                 .isInstanceOf(BusinessValidationException.class);
     }
 
@@ -242,7 +278,7 @@ class HospitalOwnerInvitationServiceTest {
         when(branch.getName()).thenReturn("Main Campus");
         when(branchRepository.findById(branchId)).thenReturn(Optional.of(branch));
 
-        InvitationValidateResponse response = service.validate("raw-token");
+        InvitationValidateResponse response = tenantBoundService(organizationId).validate("raw-token", HOSPITAL_HOST);
 
         assertThat(response.valid()).isTrue();
         assertThat(response.organizationName()).isEqualTo("City General Hospital");
@@ -258,7 +294,7 @@ class HospitalOwnerInvitationServiceTest {
         when(repository.findByTokenHash(any())).thenReturn(Optional.of(invitation));
         when(organizationRepository.findById(organizationId)).thenReturn(Optional.empty());
 
-        InvitationValidateResponse response = service.validate("raw-token");
+        InvitationValidateResponse response = tenantBoundService(organizationId).validate("raw-token", HOSPITAL_HOST);
 
         assertThat(response.valid()).isFalse();
         assertThat(invitation.getStatus()).isEqualTo(HospitalOwnerInvitation.STATUS_EXPIRED);
@@ -269,8 +305,8 @@ class HospitalOwnerInvitationServiceTest {
         UUID invitationOrganization = UUID.randomUUID();
         HospitalOwnerInvitation invitation = pendingInvitation(invitationOrganization, "owner@example.com", null, null);
         when(repository.findByTokenHash(any())).thenReturn(Optional.of(invitation));
-        when(tenantHostResolver.isTenantHost("other.lvh.me")).thenReturn(true);
-        when(tenantHostResolver.requireKnownOrganizationForLogin("other.lvh.me")).thenReturn(UUID.randomUUID());
+        when(tenantHostResolver.classify("other.lvh.me"))
+                .thenReturn(new HostResolution(HostType.TENANT, "other.lvh.me", UUID.randomUUID()));
 
         HospitalOwnerInvitationService tenantBoundService = new HospitalOwnerInvitationService(
                 repository, organizationRepository, branchRepository, userRepository, access, authorization,
@@ -287,8 +323,8 @@ class HospitalOwnerInvitationServiceTest {
         UUID invitationOrganization = UUID.randomUUID();
         HospitalOwnerInvitation invitation = pendingInvitation(invitationOrganization, "owner@example.com", null, null);
         when(repository.findByTokenHashForUpdate(any())).thenReturn(Optional.of(invitation));
-        when(tenantHostResolver.isTenantHost("other.lvh.me")).thenReturn(true);
-        when(tenantHostResolver.requireKnownOrganizationForLogin("other.lvh.me")).thenReturn(UUID.randomUUID());
+        when(tenantHostResolver.classify("other.lvh.me"))
+                .thenReturn(new HostResolution(HostType.TENANT, "other.lvh.me", UUID.randomUUID()));
 
         HospitalOwnerInvitationService tenantBoundService = new HospitalOwnerInvitationService(
                 repository, organizationRepository, branchRepository, userRepository, access, authorization,
@@ -300,6 +336,59 @@ class HospitalOwnerInvitationServiceTest {
                 "raw-token", "owner@example.com", "Jane", null, "Doe", null, "Secret123!"), "other.lvh.me"))
                 .isInstanceOf(UnauthorizedException.class);
         verify(userService, never()).createUser(any(), any(), any(), any(), any(), any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void invitationHostnameMustBeAnActiveMatchingTenant() {
+        UUID organizationId = UUID.randomUUID();
+        HospitalOwnerInvitation invitation = pendingInvitation(organizationId, "owner@example.com", null, null);
+        when(repository.findByTokenHash(any())).thenReturn(Optional.of(invitation));
+        HospitalOwnerInvitationService tenantBound = tenantBoundService(organizationId);
+        assertThat(tenantBound.validate("raw-token", HOSPITAL_HOST).valid()).isTrue();
+
+        String[] rejectedHosts = { "hms.com", "admin.hms.com", "unknown.hms.com",
+                "branch.citycare.hms.com", "bad..hms.com" };
+        HostType[] rejectedTypes = { HostType.PLATFORM, HostType.RESERVED, HostType.UNKNOWN,
+                HostType.UNKNOWN, HostType.UNKNOWN };
+        for (int i = 0; i < rejectedHosts.length; i++) {
+            String host = rejectedHosts[i];
+            when(tenantHostResolver.classify(host)).thenReturn(new HostResolution(rejectedTypes[i], host, null));
+            assertThatThrownBy(() -> tenantBound.validate("raw-token", host))
+                    .isInstanceOf(UnauthorizedException.class);
+        }
+
+        when(tenantHostResolver.classify("apollo.hms.com"))
+                .thenReturn(new HostResolution(HostType.TENANT, "apollo.hms.com", UUID.randomUUID()));
+        assertThatThrownBy(() -> tenantBound.validate("raw-token", "apollo.hms.com"))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    void invitationHostAndResolverAreRequiredIncludingConvenienceOverloads() {
+        UUID organizationId = UUID.randomUUID();
+        HospitalOwnerInvitation invitation = pendingInvitation(organizationId, "owner@example.com", null, null);
+        when(repository.findByTokenHash(any())).thenReturn(Optional.of(invitation));
+        when(repository.findByTokenHashForUpdate(any())).thenReturn(Optional.of(invitation));
+        InvitationAcceptRequest request = new InvitationAcceptRequest(
+                "raw-token", "owner@example.com", "Jane", null, "Doe", null, "Secret123!");
+        HospitalOwnerInvitationService tenantBound = tenantBoundService(organizationId);
+
+        assertThatThrownBy(() -> service.validate("raw-token")).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> service.validate("raw-token", HOSPITAL_HOST)).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> service.accept(request)).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> service.accept(request, null)).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> tenantBound.validate("raw-token", null)).isInstanceOf(UnauthorizedException.class);
+    }
+
+    private HospitalOwnerInvitationService tenantBoundService(UUID organizationId) {
+        lenient().when(tenantHostResolver.classify(HOSPITAL_HOST))
+                .thenReturn(new HostResolution(HostType.TENANT, HOSPITAL_HOST, organizationId));
+        return new HospitalOwnerInvitationService(
+                repository, organizationRepository, branchRepository, userRepository, null,
+                access, authorization, notificationPublisher, auditService,
+                userService, roleProvisioner, 72L,
+                "https://{slug}.hms.com/accept-invitation?token=__TOKEN__",
+                "https://{slug}.hms.com/login", tenantHostResolver, onboardingRepository, invitationTokenService);
     }
 
     private static HospitalOwnerInvitation pendingInvitation(UUID organizationId, String email,

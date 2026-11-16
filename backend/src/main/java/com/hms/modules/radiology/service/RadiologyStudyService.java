@@ -2,7 +2,6 @@ package com.hms.modules.radiology.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +24,7 @@ import com.hms.modules.radiology.dto.request.RadiologyScheduleRequest;
 import com.hms.modules.radiology.policy.RadiologyStudyStatusTransitionPolicy;
 import com.hms.modules.radiology.repository.RadiologyModalityRepository;
 import com.hms.modules.radiology.repository.RadiologyStudyRepository;
+
 @Service
 public class RadiologyStudyService {
 
@@ -48,11 +48,11 @@ public class RadiologyStudyService {
     private final AuditService auditService;
 
     public RadiologyStudyService(RadiologyStudyRepository repository,
-                                 RadiologyModalityRepository modalityRepository,
-                                 RadiologyStudyStatusTransitionPolicy transitionPolicy,
-                                 RadiologyOrderService orderService,
-                                 AuthorizationService authorizationService,
-                                 AuditService auditService) {
+            RadiologyModalityRepository modalityRepository,
+            RadiologyStudyStatusTransitionPolicy transitionPolicy,
+            RadiologyOrderService orderService,
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.modalityRepository = modalityRepository;
         this.transitionPolicy = transitionPolicy;
@@ -84,7 +84,7 @@ public class RadiologyStudyService {
         RadiologyStudy saved = repository.save(study);
         orderService.advanceStatus(orderId, ORDER_STATUS_SCHEDULED);
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "RADIOLOGY_STUDY_SCHEDULED", AUDIT_ENTITY_TYPE, saved.getId())
+                AUDIT_MODULE, "RADIOLOGY_STUDY_SCHEDULED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(order.getPatientId()));
         return RadiologyStudyMapper.toResponse(saved);
     }
@@ -92,7 +92,7 @@ public class RadiologyStudyService {
     @Transactional(readOnly = true)
     public PageResponse<RadiologyStudyResponse> list(UUID orderId, String status, int page, int size) {
         UUID branchId = authorizationService.requireBranchId();
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(RadiologyStudy::getCreatedAt)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<RadiologyStudy> results = repository.search(orderId, status, branchId, pageRequest);
         return PageResponse.from(results, RadiologyStudyMapper::toResponse);
     }
@@ -122,7 +122,7 @@ public class RadiologyStudyService {
         RadiologyOrder order = orderService.requireOrder(saved.getRadiologyOrderId());
         orderService.advanceStatus(order.getId(), ORDER_STATUS_IN_PROGRESS);
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "RADIOLOGY_STUDY_STARTED", AUDIT_ENTITY_TYPE, saved.getId())
+                AUDIT_MODULE, "RADIOLOGY_STUDY_STARTED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(order.getPatientId()));
         return RadiologyStudyMapper.toResponse(saved);
     }
@@ -138,20 +138,20 @@ public class RadiologyStudyService {
         RadiologyOrder order = orderService.requireOrder(saved.getRadiologyOrderId());
         orderService.advanceStatus(order.getId(), ORDER_STATUS_COMPLETED);
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "RADIOLOGY_STUDY_COMPLETED", AUDIT_ENTITY_TYPE, saved.getId())
+                AUDIT_MODULE, "RADIOLOGY_STUDY_COMPLETED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(order.getPatientId()));
         return RadiologyStudyMapper.toResponse(saved);
     }
 
     public RadiologyStudy requireStudy(UUID studyId) {
-        RadiologyStudy study = repository.findById(studyId).orElseThrow(() ->
-                new ResourceNotFoundException(STUDY_NOT_FOUND_CODE, "Radiology study not found"));
+        RadiologyStudy study = repository.findById(studyId)
+                .orElseThrow(() -> new ResourceNotFoundException(STUDY_NOT_FOUND_CODE, "Radiology study not found"));
         orderService.requireOrder(study.getRadiologyOrderId());
         return study;
     }
 
     private RadiologyModality requireModality(UUID modalityId) {
-        return modalityRepository.findById(modalityId).orElseThrow(() ->
-                new ResourceNotFoundException("RADIOLOGY_MODALITY_NOT_FOUND", "Radiology modality not found"));
+        return modalityRepository.findById(modalityId).orElseThrow(
+                () -> new ResourceNotFoundException("RADIOLOGY_MODALITY_NOT_FOUND", "Radiology modality not found"));
     }
 }

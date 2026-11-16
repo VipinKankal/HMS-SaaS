@@ -21,7 +21,6 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.master.dto.request.ServiceMasterRequest;
 import com.hms.modules.master.dto.response.ServiceMasterResponse;
 import com.hms.modules.master.service.ServiceMasterService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Master Data")
 @RestController
 @RequestMapping("/api/v1/service-masters")
 public class ServiceMasterController {
@@ -31,8 +30,6 @@ public class ServiceMasterController {
     public ServiceMasterController(ServiceMasterService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Service Master", description = "list Service Master. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<ServiceMasterResponse>>> list(
             @RequestParam(required = false) String status,
@@ -43,8 +40,6 @@ public class ServiceMasterController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, departmentId, page, size), "Service masters retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Service Master", description = "get Service Master. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<ServiceMasterResponse>> get(
             @PathVariable UUID id,
@@ -52,8 +47,6 @@ public class ServiceMasterController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Service master retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Service Master", description = "create Service Master. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<ServiceMasterResponse>> create(
             @Valid @RequestBody ServiceMasterRequest request,
@@ -61,8 +54,6 @@ public class ServiceMasterController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Service master created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Service Master", description = "update Service Master. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<ServiceMasterResponse>> update(
             @PathVariable UUID id,

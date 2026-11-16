@@ -1,18 +1,3 @@
-springdoc:
-  api-docs:
-    enabled: ${HMS_OPENAPI_ENABLED:true}
-    version: OPENAPI_3_0
-  swagger-ui:
-    enabled: ${HMS_OPENAPI_ENABLED:true}
-    path: /api-docs
-    try-it-out-enabled: true
-    persist-authorization: false
-    operations-sorter: alpha
-    tags-sorter: alpha
-    disable-swagger-default-url: true
-  paths-to-match: /api/v1/**
-  override-with-generic-response: false
-
 spring:
   application:
     name: hms-saas
@@ -26,17 +11,15 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: none
-
+#noinspection SpringBootApplicationYaml
 hms:
+  geoip:
+    base-url: ${HMS_GEOIP_BASE_URL:}
   bootstrap:
-    company:
-      name: ${HMS_BOOTSTRAP_COMPANY_NAME:HMS Healthcare}
-      code: ${HMS_BOOTSTRAP_COMPANY_CODE:}
-      email: ${HMS_BOOTSTRAP_COMPANY_EMAIL:contact@hms.com}
     super-admin:
-      enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:true}
-      email: ${HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL:admin@hms.com}
-      password: ${HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD:vishu@123}
+      enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:false}
+      email: ${HMS_BOOTSTRAP_SUPER_ADMIN_EMAIL:}
+      password: ${HMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD:}
       first-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_FIRST_NAME:Platform}
       last-name: ${HMS_BOOTSTRAP_SUPER_ADMIN_LAST_NAME:Administrator}
   payment:
@@ -53,11 +36,6 @@ hms:
       require-digit: ${HMS_PASSWORD_REQUIRE_DIGIT:true}
     password-reset-token-ttl-minutes: ${HMS_PASSWORD_RESET_TOKEN_TTL_MINUTES:30}
     password-reset-url-template: ${HMS_PASSWORD_RESET_URL_TEMPLATE:http://localhost:5173/reset-password?token=__TOKEN__}
-    mfa:
-      enabled: ${HMS_SECURITY_MFA_ENABLED:false}
-      encryption-key: ${HMS_SECURITY_MFA_ENCRYPTION_KEY:}
-      issuer: ${HMS_SECURITY_MFA_ISSUER:HMS SaaS}
-      required-roles: ${HMS_SECURITY_MFA_REQUIRED_ROLES:SUPER_ADMIN,HOSPITAL_OWNER,HOSPITAL_ADMIN}
     break-glass:
       default-ttl-minutes: ${HMS_BREAK_GLASS_DEFAULT_TTL_MINUTES:30}
       min-ttl-minutes: ${HMS_BREAK_GLASS_MIN_TTL_MINUTES:15}
@@ -66,17 +44,17 @@ hms:
     enabled: ${HMS_MAIL_ENABLED:true}
     host: ${HMS_MAIL_HOST:smtp.gmail.com}
     port: ${HMS_MAIL_PORT:587}
-    username: ${HMS_MAIL_USERNAME:vishukankal007@gmail.com}
+    username: ${HMS_MAIL_USERNAME:}
     password: ${HMS_MAIL_PASSWORD:}
-    from: ${HMS_MAIL_FROM:vishukankal007@gmail.com}
+    from: ${HMS_MAIL_FROM:}
     from-name: ${HMS_MAIL_FROM_NAME:HMS SaaS}
     starttls: ${HMS_MAIL_STARTTLS:true}
   invitation:
     token-ttl-hours: ${HMS_INVITATION_TOKEN_TTL_HOURS:72}
-    accept-url-template: ${HMS_INVITATION_ACCEPT_URL_TEMPLATE:https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__}
+    accept-url-template: ${HMS_INVITATION_ACCEPT_URL_TEMPLATE:http://{slug}.localhost:5173/accept-invitation?token=__TOKEN__}
   tenant:
-    base-domain: ${HMS_TENANT_BASE_DOMAIN:vishukankal.com}
-    login-url-template: ${HMS_TENANT_LOGIN_URL_TEMPLATE:http://{slug}.vishukankal.com/login}
+    base-domain: ${HMS_TENANT_BASE_DOMAIN:localhost}
+    login-url-template: ${HMS_TENANT_LOGIN_URL_TEMPLATE:http://{slug}.localhost:5173/login}
   pacs:
     enabled: true
     provider: ${HMS_PACS_PROVIDER:generic}

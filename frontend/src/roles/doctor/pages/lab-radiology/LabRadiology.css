@@ -1,0 +1,191 @@
+@import '../../styles/doctor-portal.css';
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.report-actions .doctor-row-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.report-actions .doctor-row-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.demo-image-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1460;
+  display: flex;
+  flex-direction: column;
+  background: #081215;
+}
+.demo-image-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 18px;
+  background: #1e363d;
+  color: #f5ffff;
+  font-size: 12px;
+}
+.demo-image-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #ffffff33;
+  border-radius: 7px;
+  background: #ffffff12;
+  color: #fff;
+  padding: 7px 10px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.demo-image-canvas {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  padding: 30px;
+  background: radial-gradient(circle at center, #34484e, #101a1d 70%);
+}
+.demo-image-placeholder {
+  display: grid;
+  gap: 10px;
+  place-items: center;
+  max-width: 420px;
+  padding: 40px;
+  border: 1px solid #d4e3e455;
+  border-radius: 10px;
+  background: #ffffff0e;
+  color: #d9e8e9;
+  text-align: center;
+}
+.demo-image-placeholder svg {
+  color: #79c0c3;
+}
+.demo-image-placeholder strong {
+  font-size: 14px;
+}
+.demo-image-placeholder span,
+.demo-image-placeholder small {
+  color: #a9bec0;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.doctor-lab-patient {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 15px;
+  margin-bottom: 12px;
+  border: 1px solid #dce8ea;
+  border-radius: 11px;
+  background: #f8fcfc;
+}
+.doctor-lab-patient > div:nth-child(2) {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+.doctor-lab-patient strong {
+  color: #294953;
+  font-size: 13px;
+}
+.doctor-lab-patient span {
+  color: #87999d;
+  font-size: 10px;
+}
+.doctor-lab-patient button {
+  border: 1px solid #dce8ea;
+  border-radius: 7px;
+  background: #fff;
+  color: #54747b;
+  padding: 8px 10px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.doctor-lab-tabs {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.doctor-lab-tabs button {
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #6d858b;
+  padding: 8px 12px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.doctor-lab-tabs button.active {
+  background: #e4f2f3;
+  color: #197d8b;
+}
+.doctor-lab-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(250px, 0.8fr);
+  gap: 14px;
+}
+.doctor-lab-toolbar {
+  margin-bottom: 12px;
+}
+.doctor-report-summary {
+  display: grid;
+  gap: 0;
+}
+.doctor-report-summary p {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid #edf2f3;
+}
+.doctor-report-summary span,
+.doctor-report-summary small {
+  display: block;
+}
+.doctor-report-summary span {
+  color: #4e6b73;
+  font-size: 10px;
+}
+.doctor-report-summary small {
+  margin-top: 3px;
+  color: #91a0a4;
+  font-size: 9px;
+}
+.doctor-lab-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: flex-end;
+  padding: 18px;
+  background: #20384244;
+}
+.doctor-lab-drawer .doctor-details-panel {
+  max-width: 380px;
+  height: 100%;
+  overflow: auto;
+}
+@media (max-width: 900px) {
+  .doctor-lab-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .doctor-lab-patient {
+    flex-wrap: wrap;
+  }
+  .doctor-lab-patient button {
+    margin-left: 52px;
+  }
+}
+.doctor-modal-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgb(15 23 42 / 42%); }
+.doctor-order-modal { display: grid; gap: 14px; width: min(520px, 100%); padding: 24px; border-radius: 16px; background: #fff; box-shadow: none; }
+.doctor-order-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.doctor-order-modal label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.doctor-order-modal select, .doctor-order-modal textarea { width: 100%; border: 1px solid #d7dee8; border-radius: 8px; padding: 9px 10px; font: inherit; }
+.doctor-order-modal textarea { min-height: 64px; resize: vertical; }

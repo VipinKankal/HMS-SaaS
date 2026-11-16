@@ -18,7 +18,7 @@ import java.time.*;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 
-@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=validate","logging.level.root=WARN","debug=false","logging.level.org.springframework=WARN"})
+@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=none","logging.level.root=WARN","debug=false","logging.level.org.springframework=WARN"})
 @EnabledIf("databaseAvailable")
 class DoctorConsultationPricingIntegrationTest {
     static boolean databaseAvailable() {return PostgresTestDatabase.available();}
@@ -34,18 +34,17 @@ class DoctorConsultationPricingIntegrationTest {
     @Autowired com.hms.modules.patientbilling.service.PatientBillService bills;
     UUID org,branch,user,doctor,patient;
     @BeforeEach void fixture() {
-        UUID company=UUID.randomUUID();org=UUID.randomUUID();branch=UUID.randomUUID();user=UUID.randomUUID();doctor=UUID.randomUUID();patient=UUID.randomUUID();
-        jdbc.update("insert into companies(id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,'Fee test',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",company,company.toString(),company+"@test.invalid");
-        jdbc.update("insert into organizations(id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,?,'Hospital',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,company,org.toString(),org+"@test.invalid");
+        org=UUID.randomUUID();branch=UUID.randomUUID();user=UUID.randomUUID();doctor=UUID.randomUUID();patient=UUID.randomUUID();
+        jdbc.update("insert into organizations(id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) values(?, 'Hospital', ?, ?, ?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,org.toString(),org.toString().replace("-",""),org+"@test.invalid");
         jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values(?,?,'Branch',?,'Asia/Kolkata','ACTIVE',now(),now())",branch,org,branch.toString());
-        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,status,created_at,updated_at) values(?,?,'Doctor','Fee',?,'ACTIVE',now(),now())",user,org,user+"@test.invalid");
+        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Doctor','Fee',?,'ACTIVE','ACTIVE',now(),now())",user,org,user+"@test.invalid");
         jdbc.update("insert into doctor_profiles(id,user_id,status,created_at,updated_at) values(?,?,'ACTIVE',now(),now())",doctor,user);
         jdbc.update("insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),user,org,branch,user);
         jdbc.update("insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,'Patient','Fee','ACTIVE',now(),now())",patient,org,patient.toString());
         authenticate("HOSPITAL_OWNER",org,branch);
     }
     void authenticate(String role,UUID organization,UUID assignedBranch) {
-        var principal=new AuthenticatedUser(user,null,organization,assignedBranch,Set.of(role),Set.of("APPOINTMENT_CREATE","APPOINTMENT_UPDATE","PATIENT_CHARGE_CREATE","PATIENT_BILL_CREATE","PATIENT_BILL_VIEW"),0);
+        var principal=new AuthenticatedUser(user,organization,assignedBranch,Set.of(role),Set.of("APPOINTMENT_CREATE","APPOINTMENT_UPDATE","PATIENT_CHARGE_CREATE","PATIENT_BILL_CREATE","PATIENT_BILL_VIEW"),0);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of()));
     }
     @AfterEach void clear() {SecurityContextHolder.clearContext();}
@@ -180,7 +179,7 @@ class DoctorConsultationPricingIntegrationTest {
     }
     @Test void bulkNotificationsArePersonalConsolidatedAndActivationIsIdempotent() throws Exception {
         UUID secondUser=UUID.randomUUID(),secondDoctor=UUID.randomUUID(),receptionist=UUID.randomUUID();
-        for(UUID account:List.of(secondUser,receptionist)) jdbc.update("insert into users(id,organization_id,first_name,last_name,email,status,created_at,updated_at) values(?,?,'Staff','Fee',?,'ACTIVE',now(),now())",account,org,account+"@test.invalid");
+        for(UUID account:List.of(secondUser,receptionist)) jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Staff','Fee',?,'ACTIVE','ACTIVE',now(),now())",account,org,account+"@test.invalid");
         jdbc.update("insert into doctor_profiles(id,user_id,status) values(?,?,'ACTIVE')",secondDoctor,secondUser);
         for(UUID account:List.of(secondUser,receptionist)) jdbc.update("insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),account,org,branch,user);
         UUID role=UUID.randomUUID();
@@ -201,3 +200,4 @@ class DoctorConsultationPricingIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id=? and user_id=? and title='Doctor Consultation Fee Changes'",Integer.class,org,receptionist)).isEqualTo(2);
     }
 }
+

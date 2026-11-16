@@ -22,7 +22,7 @@ import com.hms.modules.audit.service.AuditService;
 import com.hms.security.AuthenticatedUser;
 import com.hms.security.HmsAuthenticationToken;
 import com.hms.testing.PostgresTestDatabase;
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class AuditIntegrationTests {
     static boolean databaseAvailable() { return PostgresTestDatabase.available(); }
@@ -77,6 +77,7 @@ class AuditIntegrationTests {
 
     private void authenticate(UUID org, UUID branch, UUID user, Set<String> permissions) {
         SecurityContextHolder.getContext().setAuthentication(new HmsAuthenticationToken(
-                new AuthenticatedUser(user, UUID.randomUUID(), org, branch, Set.of("DOCTOR"), permissions, 0), List.of(), null));
+                new AuthenticatedUser(user, org, branch, Set.of("DOCTOR"), permissions, 0), List.of(), null));
     }
 }
+

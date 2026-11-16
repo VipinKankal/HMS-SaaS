@@ -17,6 +17,8 @@ import java.util.UUID;
 
 import com.hms.security.AuthenticatedUser;
 import com.hms.modules.auth.service.TenantHostResolver;
+import com.hms.modules.auth.service.TenantHostResolver.HostResolution;
+import com.hms.modules.auth.service.TenantHostResolver.HostType;
 /** Binds validated identity only after bearer authentication; always clears pooled threads. */
 public class TenantContextFilter extends OncePerRequestFilter {
     private static final Logger LOG = LoggerFactory.getLogger(TenantContextFilter.class);
@@ -41,16 +43,21 @@ public class TenantContextFilter extends OncePerRequestFilter {
             TenantContextHolder.clear();
             if (authentication != null && authentication.isAuthenticated()
                     && authentication.getPrincipal() instanceof AuthenticatedUser user) {
-                UUID hostOrganizationId = tenantHostResolver == null ? null
-                        : tenantHostResolver.requireKnownOrganizationForLogin(request.getServerName());
-                if (hostOrganizationId != null && !hostOrganizationId.equals(user.organizationId())) {
+                HostResolution host = tenantHostResolver == null ? null
+                        : tenantHostResolver.classify(request.getServerName());
+                boolean platformIdentity = user.organizationId() == null && user.hasRole("SUPER_ADMIN");
+                boolean platformHost = host == null || host.type() == HostType.PLATFORM;
+                boolean hostMatchesIdentity = host == null
+                        || (platformHost && platformIdentity)
+                        || (host.type() == HostType.TENANT && !platformIdentity
+                                && host.organizationId().equals(user.organizationId()));
+                if (!hostMatchesIdentity) {
                     response.sendError(HttpServletResponse.SC_FORBIDDEN,
-                            "Tenant host does not match the authenticated user");
+                            "Request host does not match the authenticated user scope");
                     return;
                 }
                 TenantContextHolder.set(user.tenant());
                 put("userId", user.userId());
-                put("companyId", user.companyId());
                 put("organizationId", user.organizationId());
                 put("branchId", user.branchId());
             }

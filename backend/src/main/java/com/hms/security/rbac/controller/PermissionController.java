@@ -17,7 +17,6 @@ import com.hms.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.security.rbac.PermissionResponse;
 import com.hms.security.rbac.service.PermissionService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Roles & Permissions")
 @RestController
 @RequestMapping("/api/v1/permissions")
 public class PermissionController {
@@ -29,8 +28,6 @@ public class PermissionController {
         this.permissionService = permissionService;
         this.authorizationService = authorizationService;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Permission", description = "list Permission. Service authorization checks include ROLE_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<PermissionResponse>>> list(
             @RequestParam(required = false) String module,
@@ -43,8 +40,6 @@ public class PermissionController {
         return ResponseEntity.ok(ApiResponse.success(
                 permissionService.list(module, action, status, page, size), "Permissions retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Permission", description = "get Permission. Service authorization checks include ROLE_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{permissionId}")
     public ResponseEntity<ApiResponse<PermissionResponse>> get(
             @PathVariable UUID permissionId,

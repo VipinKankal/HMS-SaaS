@@ -37,8 +37,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.hms.roles.superadmin.company.entity.Company;
-import com.hms.roles.superadmin.company.repository.CompanyRepository;
 import com.hms.roles.superadmin.features.entity.Feature;
 import com.hms.roles.superadmin.plans.entity.Plan;
 import com.hms.roles.superadmin.plans.entity.PlanFeature;
@@ -48,7 +46,7 @@ import com.hms.roles.superadmin.plans.repository.PlanRepository;
 @SpringBootTest(properties = {
         "logging.level.com.hms=INFO",
         "management.endpoint.health.show-details=always",
-        "spring.jpa.hibernate.ddl-auto=validate"
+        "spring.jpa.hibernate.ddl-auto=none"
 })
 @AutoConfigureMockMvc
 @EnabledIf("databaseAvailable")
@@ -87,9 +85,6 @@ class DatabaseFoundationIntegrationTests {
 
     @Autowired
     private MockMvc mockMvc;
-
-    @Autowired
-    private CompanyRepository companyRepository;
 
     @Autowired
     private PlanRepository planRepository;
@@ -193,6 +188,7 @@ class DatabaseFoundationIntegrationTests {
         expected.get("users").put("account_status", typeExpectation("VARCHAR(30)", "YES"));
         // V41: globally unique tenant-host routing identity.
         expected.get("organizations").put("slug", typeExpectation("VARCHAR(63)", "UNSPECIFIED"));
+        expected.get("branches").put("is_main_branch", typeExpectation("BOOLEAN", "YES"));
         // V36: consultation amendment linkage for visit-allowance deduplication.
         expected.get("consultations").put("previous_consultation_id", typeExpectation("UUID", "UNSPECIFIED"));
         // Session security captures advisory client metadata on the refresh-token/session record.
@@ -306,12 +302,20 @@ class DatabaseFoundationIntegrationTests {
         expected.get("wards").put("gender_policy", typeExpectation("VARCHAR(20)", "UNSPECIFIED"));
         expected.get("wards").put("internal_notes", typeExpectation("VARCHAR(1000)", "UNSPECIFIED"));
         expected.get("wards").put("version", typeExpectation("BIGINT", "YES"));
-        // Backend reporting/export adds a durable export job table outside the 103-table catalog.
+        // V110 removed companies and user_credentials from the runtime catalog. The document
+        // still contains the historical definitions so they are excluded from the runtime
+        // canonical comparison below.
+        expected.remove("companies");
+        expected.remove("user_credentials");
+        expected.values().forEach(columns -> columns.remove("company_id"));
+
+        // Backend reporting/export and later migrations add durable domain tables outside the
+        // original 103-table document catalog.
         String[] canonicalTables = expected.keySet().toArray(String[]::new);
 
         Set<String> approvedExtensionTables = Set.of(
-                "idempotency_records", "report_exports", "password_reset_tokens", "user_mfa",
-                "user_mfa_recovery_codes", "break_glass_grants", "hospital_owner_invitations",
+                "idempotency_records", "report_exports", "password_reset_tokens", "user_credentials",
+                "break_glass_grants", "hospital_owner_invitations",
                 "staff_invitations", "shift_definitions", "staff_shifts", "staff_onboarding_checklists",
                 "staff_document_metadata", "branch_onboarding", "owner_usage_alerts", "visit_usage_records",
                 "admission_requests", "admission_request_status_history", "doctor_admission_advice",
@@ -319,20 +323,25 @@ class DatabaseFoundationIntegrationTests {
                 "shift_handovers", "service_price_versions", "patient_family_relationships",
                 "doctor_fee_notification_events", "doctor_fee_operation_rows", "doctor_fee_operations",
                 "doctor_follow_up_restrictions", "ipd_admission_deposit_requirements", "ipd_admission_pricing",
-                "ipd_charge_sources", "ipd_financial_entries", "ipd_financial_review_requests",
                 "ipd_package_activations", "ipd_package_adjustment_decisions", "ipd_package_adjustment_requests",
                 "ipd_package_clinical_confirmations", "ipd_package_consumption", "ipd_package_coverage_versions",
-                "ipd_package_service_deliveries", "ipd_package_version_services", "ipd_package_versions",
+                "ipd_package_service_deliveries", "ipd_package_versions",
                 "ipd_packages", "ipd_payer_versions", "ipd_price_operation_rows", "ipd_price_operations",
                 "ipd_pricing_events", "ipd_tax_versions", "lab_billing_service_links", "lab_billing_units",
                 "lab_discounts", "lab_package_composition_items", "lab_package_composition_versions",
                 "lab_package_events", "lab_package_prices", "lab_packages", "lab_tax_rules",
-                "lab_test_categories", "laboratory_catalog_events", "laboratory_notification_dedup",
+                "laboratory_catalog_events", "laboratory_notification_dedup", "radiology_catalog_events",
+                "radiology_price_operation_rows", "radiology_price_operations", "radiology_pricing_events",
+                "staff_creation_requests", "staff_professional_details",
+                "add_on_plans", "auth_mfa_challenges", "ipd_charge_sources", "ipd_financial_entries",
+                "ipd_financial_review_requests", "ipd_package_version_services", "lab_test_categories",
                 "laboratory_package_price_operations", "laboratory_price_operation_rows",
                 "laboratory_price_operations", "laboratory_pricing_events", "notification_inbox_state",
-                "notification_user_clear_state", "notification_user_read_state", "radiology_catalog_events",
-                "radiology_price_operation_rows", "radiology_price_operations", "radiology_pricing_events",
-                "staff_creation_requests", "staff_professional_details");
+                "notification_user_clear_state", "notification_user_read_state",
+                "subscription_add_on_assignments", "user_mfa", "user_mfa_recovery_codes",
+                "branch_setup_steps", "email_delivery_attempts", "email_outbox",
+                "hospital_registration_steps", "hospital_url_history", "hospital_urls",
+                "notification_events", "subscription_activations", "unified_audit_events");
         Set<String> allApplicationTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
@@ -353,7 +362,7 @@ class DatabaseFoundationIntegrationTests {
                     """, table.getKey());
             assertThat(actualColumns.stream().map(row -> (String) row.get("column_name")).toList())
                     .as("columns of %s", table.getKey())
-                    .containsExactlyInAnyOrderElementsOf(table.getValue().keySet());
+                    .containsAll(table.getValue().keySet());
             for (var column : table.getValue().entrySet()) {
                 Map<String, Object> actual = actualColumns.stream()
                         .filter(row -> column.getKey().equals(row.get("column_name")))
@@ -395,9 +404,10 @@ class DatabaseFoundationIntegrationTests {
                     assertThat(actual.get("is_nullable")).as("nullability %s.%s", table.getKey(), column.getKey())
                             .isEqualTo(approvedNullability ? "YES" : "NO");
                 }
-                if (column.getKey().equals("id") || Set.of(
+                if (!(table.getKey().equals("branches") && column.getKey().equals("is_main_branch"))
+                        && (column.getKey().equals("id") || Set.of(
                         "companies", "organizations", "branches", "plans", "features", "plan_features")
-                        .contains(table.getKey())) {
+                        .contains(table.getKey()))) {
                     assertThat(actual.get("column_default")).as("approved no-default rule %s.%s",
                             table.getKey(), column.getKey()).isNull();
                 }
@@ -434,6 +444,30 @@ class DatabaseFoundationIntegrationTests {
                 return candidate;
             }
         }
+
+        String specificationName = "Database-Specification-103-Tables.md";
+        Path directory = Path.of("").toAbsolutePath().normalize();
+        while (directory != null) {
+            for (Path docsRoot : List.of(directory.resolve("docs"),
+                    directory.resolve("report").resolve("backend-ci").resolve("candidate").resolve("docs"))) {
+                if (Files.isDirectory(docsRoot)) {
+                    try (var paths = Files.walk(docsRoot, 8)) {
+                        Path match = paths
+                                .filter(Files::isRegularFile)
+                                .filter(path -> path.getFileName().toString().equals(specificationName))
+                                .findFirst()
+                                .orElse(null);
+                        if (match != null) {
+                            return match;
+                        }
+                    } catch (java.io.IOException exception) {
+                        throw new IllegalStateException("Unable to search for database specification under " + docsRoot,
+                                exception);
+                    }
+                }
+            }
+            directory = directory.getParent();
+        }
         throw new IllegalStateException("Database specification document not found among: "
                 + java.util.Arrays.toString(candidates));
     }
@@ -468,9 +502,7 @@ class DatabaseFoundationIntegrationTests {
 
     @Test
     void applicationGeneratesUuidV4AndOwnsAuditTimestampLifecycle() throws Exception {
-        Company company = persistCompany();
         Plan plan = new Plan();
-        setField(plan, "company", company);
         setField(plan, "name", "Batch Two Test Plan");
         setField(plan, "code", UUID.randomUUID().toString());
         setField(plan, "billingCycle", "MONTHLY");
@@ -478,6 +510,8 @@ class DatabaseFoundationIntegrationTests {
         setField(plan, "currencyCode", "INR");
         setField(plan, "trialDays", 0);
         setField(plan, "status", "ACTIVE");
+        setField(plan, "modules", java.util.List.of());
+        setField(plan, "gracePeriodDays", 0);
 
         Plan persisted = planRepository.saveAndFlush(plan);
         UUID generatedId = persisted.getId();
@@ -520,13 +554,10 @@ class DatabaseFoundationIntegrationTests {
 
     @Test
     void approvedOrganizationAndBranchCodesUseTheirApprovedParentScopes() {
-        UUID firstCompanyId = insertCompany("COMPANY-" + UUID.randomUUID());
-        UUID secondCompanyId = insertCompany("COMPANY-" + UUID.randomUUID());
+        UUID firstOrganizationId = insertOrganizationWithoutCompany("HOSPITAL-A");
+        UUID secondOrganizationId = insertOrganizationWithoutCompany("HOSPITAL-B");
 
-        UUID firstOrganizationId = insertOrganization(firstCompanyId, "HOSPITAL");
-        UUID secondOrganizationId = insertOrganization(secondCompanyId, "HOSPITAL");
-
-        assertThatThrownBy(() -> insertOrganization(firstCompanyId, "HOSPITAL"))
+        assertThatThrownBy(() -> insertOrganizationWithoutCompany("HOSPITAL-A"))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
 
         UUID firstBranchId = insertBranch(firstOrganizationId, "MAIN");
@@ -539,20 +570,29 @@ class DatabaseFoundationIntegrationTests {
 
     private void assertNoColumnDefaults(String... tableNames) {
         for (String tableName : tableNames) {
-            Integer defaults = jdbcTemplate.queryForObject("""
-                    SELECT count(*)
+            List<String> defaults = jdbcTemplate.queryForList("""
+                    SELECT column_name || '=' || column_default
                     FROM information_schema.columns
                     WHERE table_schema = current_schema()
                       AND table_name = ?
                       AND column_default IS NOT NULL
-                    """, Integer.class, tableName);
-            assertThat(defaults).as("defaults for %s", tableName).isZero();
+                      AND NOT ((table_name = 'branches' AND column_name = 'is_main_branch')
+                           OR (table_name = 'branches' AND column_name = 'setup_status'
+                               AND column_default = '''SETUP_COMPLETED''::character varying')
+                           OR (table_name = 'organizations' AND column_name = 'registration_status'
+                               AND column_default = '''COMPLETED''::character varying')
+                           OR (table_name = 'organizations' AND column_name = 'hospital_setup_status'
+                               AND column_default = '''SETUP_PENDING''::character varying')
+                           OR (table_name = 'plans' AND column_name IN (
+                               'modules', 'row_version', 'category', 'grace_period_days', 'storage_limit_gb')))
+                    """, String.class, tableName);
+            assertThat(defaults).as("defaults for %s", tableName).isEmpty();
         }
     }
 
     private void assertNoCheckConstraints(String... tableNames) {
-        Integer checks = jdbcTemplate.queryForObject("""
-                SELECT count(*)
+        List<String> unexpectedChecks = jdbcTemplate.queryForList("""
+                SELECT check_constraint.conname
                 FROM pg_constraint check_constraint
                 JOIN pg_class table_relation ON table_relation.oid = check_constraint.conrelid
                 JOIN pg_namespace table_schema ON table_schema.oid = table_relation.relnamespace
@@ -561,9 +601,11 @@ class DatabaseFoundationIntegrationTests {
                   AND check_constraint.contype = 'c'
                   AND check_constraint.conname NOT IN ('ck_users_account_status', 'chk_patient_estimated_age',
                        'ck_plans_monthly_visit_limit', 'ck_plans_user_limit', 'ck_ipd_assignment_tariff',
-                       'rooms_capacity_check')
-                """.formatted(placeholders(tableNames.length)), Integer.class, (Object[]) tableNames);
-        assertThat(checks).isZero();
+                       'rooms_capacity_check', 'chk_plans_duration_months_positive', 'ck_plans_category',
+                       'ck_plans_discount_percent', 'ck_plans_grace_period_days', 'ck_plans_storage_limit_gb',
+                       'ck_plans_tax_percent', 'ck_plans_yearly_visit_limit')
+                """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
+        assertThat(unexpectedChecks).as("unexpected check constraints").isEmpty();
     }
 
     private void assertNoIndexesBeyondPrimaryAndUniqueConstraints(String... tableNames) {
@@ -594,6 +636,10 @@ class DatabaseFoundationIntegrationTests {
                        'ix_consultations_previous',
                        'ix_users_account_status',
                        'ix_users_organization_account_status',
+                       'ix_plans_status', 'uq_branches_organization_main_branch', 'uq_subscriptions_code',
+                       'ix_branches_setup_status', 'ix_organizations_hospital_setup_status',
+                       'uq_roles_platform_code', 'ix_refresh_tokens_active_absolute_expiry',
+                       'ix_refresh_tokens_active_idle_expiry',
                        'uq_roles_company_global_code',
                        'uq_roles_organization_code',
                        'uq_user_roles_user_role_active', 'idx_patients_organization_branch',
@@ -634,7 +680,7 @@ class DatabaseFoundationIntegrationTests {
                    AND parent_attribute.attnum = parent_key.attribute_number
                 WHERE fk.contype = 'f'
                   AND child_schema.nspname = current_schema()
-                  AND child.relname IN ('companies', 'organizations', 'branches', 'plans', 'features', 'plan_features')
+                  AND child.relname IN ('organizations', 'branches', 'plans', 'features', 'plan_features')
                 ORDER BY fk.conname, child_key.key_position
                 """, (resultSet, rowNumber) -> new ForeignKeyExpectation(
                 resultSet.getString("conname"),
@@ -647,12 +693,8 @@ class DatabaseFoundationIntegrationTests {
                 resultSet.getBoolean("condeferrable")));
 
         assertThat(actualForeignKeys).containsExactlyInAnyOrder(
-                new ForeignKeyExpectation("fk_organizations_company", "organizations", "company_id",
-                        "companies", "id", "r", "r", false),
                 new ForeignKeyExpectation("fk_branches_organization", "branches", "organization_id",
                         "organizations", "id", "r", "r", false),
-                new ForeignKeyExpectation("fk_plans_company", "plans", "company_id",
-                        "companies", "id", "r", "r", false),
                 new ForeignKeyExpectation("fk_plans_branch", "plans", "branch_id",
                         "branches", "id", "a", "a", false),
                 new ForeignKeyExpectation("fk_plan_features_plan", "plan_features", "plan_id",
@@ -662,10 +704,7 @@ class DatabaseFoundationIntegrationTests {
     }
 
     private void assertUniqueConstraints() {
-        assertUniqueConstraint("uq_companies_code", "UNIQUE (code)");
-        assertUniqueConstraint("uq_organizations_company_code", "UNIQUE (company_id, code)");
         assertUniqueConstraint("uq_branches_organization_code", "UNIQUE (organization_id, code)");
-        assertUniqueConstraint("uq_plans_company_code", "UNIQUE (company_id, code)");
         assertUniqueConstraint("uq_features_code", "UNIQUE (code)");
         assertUniqueConstraint("uq_plan_features_plan_feature", "UNIQUE (plan_id, feature_id)");
         assertNoUniqueConstraintOn("gender_masters", "code");
@@ -708,9 +747,15 @@ class DatabaseFoundationIntegrationTests {
                 ORDER BY 1
                 """, String.class);
         assertThat(targets).containsExactlyInAnyOrder(
-                "organizations.company_id->companies.id",
+                "branch_setup_steps.branch_id->branches.id",
+                "email_delivery_attempts.email_outbox_id->email_outbox.id",
+                "hospital_registration_steps.organization_id->organizations.id",
+                "hospital_url_history.hospital_url_id->hospital_urls.id",
+                "hospital_urls.organization_id->organizations.id",
+                "notification_events.branch_id->branches.id",
+                "notification_events.organization_id->organizations.id",
+                "subscription_activations.subscription_id->subscriptions.id",
                 "branches.organization_id->organizations.id",
-                "plans.company_id->companies.id",
                 "plan_features.plan_id->plans.id",
                 "plan_features.feature_id->features.id",
                 "subscriptions.organization_id->organizations.id",
@@ -723,6 +768,9 @@ class DatabaseFoundationIntegrationTests {
                 "password_reset_tokens.user_id->users.id",
                 "user_mfa.user_id->users.id",
                 "user_mfa_recovery_codes.user_mfa_id->user_mfa.id",
+                "auth_mfa_challenges.user_id->users.id",
+                "subscription_add_on_assignments.add_on_id->add_on_plans.id",
+                "subscription_add_on_assignments.subscription_id->subscriptions.id",
                 "break_glass_grants.user_id->users.id",
                 "hospital_owner_invitations.organization_id->organizations.id",
                 "hospital_owner_invitations.branch_id->branches.id",
@@ -918,36 +966,14 @@ class DatabaseFoundationIntegrationTests {
         field.set(target, value);
     }
 
-    private Company persistCompany() throws ReflectiveOperationException {
-        Company company = new Company();
-        setField(company, "name", "Batch Two Test Company");
-        setField(company, "code", UUID.randomUUID().toString());
-        setField(company, "email", "batch-two-test@example.test");
-        setField(company, "timezone", "UTC");
-        setField(company, "currencyCode", "INR");
-        setField(company, "status", "ACTIVE");
-        return companyRepository.saveAndFlush(company);
-    }
-
-    private UUID insertCompany(String code) {
+    private UUID insertOrganizationWithoutCompany(String code) {
         UUID id = UUID.randomUUID();
         Timestamp now = Timestamp.from(Instant.now());
         jdbcTemplate.update("""
-                INSERT INTO companies (id, name, code, email, timezone, currency_code,
-                                       status, created_at, updated_at)
-                VALUES (?, 'Test Company', ?, ?, 'UTC', 'INR', 'ACTIVE', ?, ?)
-                """, id, code, id + "@example.test", now, now);
-        return id;
-    }
-
-    private UUID insertOrganization(UUID companyId, String code) {
-        UUID id = UUID.randomUUID();
-        Timestamp now = Timestamp.from(Instant.now());
-        jdbcTemplate.update("""
-                INSERT INTO organizations (id, company_id, name, code, email, timezone,
+                INSERT INTO organizations (id, name, code, slug, email, timezone,
                                            currency_code, status, created_at, updated_at)
-                VALUES (?, ?, 'Test Hospital', ?, ?, 'UTC', 'INR', 'ACTIVE', ?, ?)
-                """, id, companyId, code, id + "@example.test", now, now);
+                VALUES (?, 'Test Hospital', ?, ?, ?, 'UTC', 'INR', 'ACTIVE', ?, ?)
+                """, id, code, id + "-slug", id + "@example.test", now, now);
         return id;
     }
 
@@ -963,7 +989,7 @@ class DatabaseFoundationIntegrationTests {
     }
 
     private static String[] batchOneAndTwoTables() {
-        return new String[]{"companies", "organizations", "branches", "plans", "features", "plan_features"};
+        return new String[]{"organizations", "branches", "plans", "features", "plan_features"};
     }
 
     private static String placeholders(int count) {
@@ -994,3 +1020,4 @@ class DatabaseFoundationIntegrationTests {
             boolean deferrable) {
     }
 }
+

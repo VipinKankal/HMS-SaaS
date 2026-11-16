@@ -56,7 +56,7 @@ class ReportQueryServiceTest {
     }
 
     private AuthenticatedUser user() {
-        return new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(), organizationId, branchId,
+        return new AuthenticatedUser(UUID.randomUUID(), organizationId, branchId,
                 Set.of(), Set.of(), 1L);
     }
 

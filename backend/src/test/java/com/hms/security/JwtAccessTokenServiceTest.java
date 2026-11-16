@@ -61,6 +61,7 @@ class JwtAccessTokenServiceTest {
         assertThat(decoded.getClaimAsString("userId")).isEqualTo("user-123");
         assertThat(decoded.getClaimAsString("organizationId")).isEqualTo("org-456");
         assertThat(decoded.getClaimAsString("branchId")).isEqualTo("branch-789");
+        assertThat(decoded.getClaimAsString("productCode")).isEqualTo("HMS");
         assertThat(decoded.getClaimAsStringList("roles")).containsExactly("DOCTOR");
         assertThat((Object) decoded.getClaim("tokenVersion")).isEqualTo(3L);
         assertThat(Duration.between(decoded.getIssuedAt(), decoded.getExpiresAt()))

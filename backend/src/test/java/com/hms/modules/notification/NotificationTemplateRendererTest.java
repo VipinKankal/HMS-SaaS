@@ -37,4 +37,13 @@ class NotificationTemplateRendererTest {
         assertThat(payload.title()).isEqualTo("Hi {{name}}");
         assertThat(payload.body()).isEqualTo("Code {{otp}}");
     }
+
+    @Test
+    void escapesHtmlInBodyValuesButKeepsSubjectReadable() {
+        NotificationPayload payload = renderer.render(
+                template("Welcome {{name}}", "<p>{{name}}</p>"), Map.of("name", "A&B <Clinic>"));
+
+        assertThat(payload.title()).isEqualTo("Welcome A&B <Clinic>");
+        assertThat(payload.body()).isEqualTo("<p>A&amp;B &lt;Clinic&gt;</p>");
+    }
 }

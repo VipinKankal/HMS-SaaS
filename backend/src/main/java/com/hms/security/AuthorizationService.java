@@ -39,6 +39,20 @@ public class AuthorizationService {
         return currentUser().tenant();
     }
 
+    /** Requires a tenant identity resolved for the requested product boundary. */
+    public void requireProduct(ProductCode productCode) {
+        AuthenticatedUser user = currentUser();
+        if (productCode == null || !productCode.active() || !productCode.equals(user.productCode())) {
+            throw new AuthorizationException("PRODUCT_ACCESS_DENIED",
+                    "Authenticated identity is not authorized for this product");
+        }
+    }
+
+    /** Guard for current HMS business endpoints. */
+    public void requireHmsProduct() {
+        requireProduct(ProductCode.HMS);
+    }
+
     public UUID currentUserId() {
         return currentUser().userId();
     }

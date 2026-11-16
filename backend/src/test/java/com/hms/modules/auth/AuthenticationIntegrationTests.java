@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.env.Environment;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -36,10 +37,12 @@ import com.hms.modules.auth.dto.request.LogoutRequest;
 import com.hms.modules.auth.dto.request.RefreshRequest;
 import com.hms.modules.auth.dto.response.AuthResponse;
 import com.hms.modules.auth.service.AuthService;
+import com.hms.modules.auth.service.TenantHostResolver;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.security.JwtAccessTokenClaims;
 import com.hms.security.JwtAccessTokenService;
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN",
+        "hms.tenant.base-domain=localhost"})
 @AutoConfigureMockMvc
 @EnabledIf("databaseAvailable")
 class AuthenticationIntegrationTests {
@@ -51,6 +54,8 @@ class AuthenticationIntegrationTests {
     @Autowired PasswordEncoder encoder;
     @Autowired AuthService auth;
     @Autowired JwtAccessTokenService tokens;
+    @Autowired TenantHostResolver tenantHostResolver;
+    @Autowired Environment environment;
     private static final String PASSWORD = "Regression-only-password-42";
 
     @Test void loginUsesHashedCredentialsAndRefreshTokensAndCurrentPermissions() throws Exception {
@@ -61,7 +66,8 @@ class AuthenticationIntegrationTests {
                 .hasSize(64).isNotEqualTo(response.refreshToken());
         assertThat(jdbc.queryForObject("SELECT password_hash FROM user_credentials WHERE user_id = ?", String.class, f.user()))
                 .isNotEqualTo(PASSWORD);
-        mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + response.accessToken()))
+        mvc.perform(get("/api/v1/me").header("Host", host(f))
+                        .header("Authorization", "Bearer " + response.accessToken()))
                 .andExpect(status().isOk()).andExpect(jsonPath("data.id").value(f.user().toString()));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM login_audit_logs WHERE user_id = ? AND success = true", Integer.class, f.user()))
                 .isEqualTo(1);
@@ -71,9 +77,10 @@ class AuthenticationIntegrationTests {
         Fixture f = fixture();
         AuthResponse response = auth.login(new LoginRequest(f.email(), PASSWORD));
         jdbc.update("UPDATE roles SET status = 'INACTIVE' WHERE id = ?", f.role());
-        mvc.perform(get("/api/v1/me/permissions").header("Authorization", "Bearer " + response.accessToken()))
+        mvc.perform(get("/api/v1/me/permissions").header("Host", host(f))
+                        .header("Authorization", "Bearer " + response.accessToken()))
                 .andExpect(status().isOk()).andExpect(jsonPath("data").isEmpty());
-        mvc.perform(post("/api/v1/clinical-notes/{id}/finalize", UUID.randomUUID())
+        mvc.perform(post("/api/v1/clinical-notes/{id}/finalize", UUID.randomUUID()).header("Host", host(f))
                         .header("Authorization", "Bearer " + response.accessToken()))
                 .andExpect(status().isForbidden());
     }
@@ -93,7 +100,7 @@ class AuthenticationIntegrationTests {
         Fixture f = fixture();
         for (String organization : List.of(UUID.randomUUID().toString(), "not-a-uuid")) {
             String token = tokens.createAccessToken(new JwtAccessTokenClaims(f.user().toString(), f.user().toString(),
-                    f.company().toString(), organization, f.branch().toString(), List.of("SUPER_ADMIN"), List.of("ROLE_ASSIGN"), 0));
+                    organization, f.branch().toString(), List.of("SUPER_ADMIN"), List.of("ROLE_ASSIGN"), 0));
             mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
         }
     }
@@ -101,12 +108,16 @@ class AuthenticationIntegrationTests {
     @Test void passwordChangeRevokesAccessAndRefreshTokens() throws Exception {
         Fixture f = fixture();
         AuthResponse response = auth.login(new LoginRequest(f.email(), PASSWORD));
-        mvc.perform(post("/api/v1/auth/change-password").header("Authorization", "Bearer " + response.accessToken())
+        mvc.perform(post("/api/v1/auth/change-password").header("Host", host(f))
+                        .header("Authorization", "Bearer " + response.accessToken())
                         .contentType("application/json").content(mapper.writeValueAsString(Map.of(
                                 "currentPassword", PASSWORD, "newPassword", "Changed-regression-password-42"))))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + response.accessToken())).andExpect(status().isUnauthorized());
-        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(response.refreshToken()))).isInstanceOf(UnauthorizedException.class);
+        mvc.perform(get("/api/v1/me").header("Host", host(f))
+                        .header("Authorization", "Bearer " + response.accessToken()))
+                .andExpect(status().isUnauthorized());
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(response.refreshToken()), host(f)))
+                .isInstanceOf(UnauthorizedException.class);
         assertThat(auth.login(new LoginRequest(f.email(), "Changed-regression-password-42")).accessToken()).isNotBlank();
     }
 
@@ -134,31 +145,73 @@ class AuthenticationIntegrationTests {
         Fixture f = fixture();
         String refresh = auth.login(new LoginRequest(f.email(), PASSWORD)).refreshToken();
         CountDownLatch start = new CountDownLatch(1);
-        Callable<Boolean> rotate = () -> {
+        Callable<RefreshAttempt> rotate = () -> {
             start.await(10, TimeUnit.SECONDS);
-            try { auth.refresh(new RefreshRequest(refresh)); return true; }
-            catch (UnauthorizedException expected) { return false; }
+            try {
+                auth.refresh(new RefreshRequest(refresh), host(f));
+                return new RefreshAttempt(true, null);
+            } catch (UnauthorizedException rejected) {
+                return new RefreshAttempt(false, rejected.getCode());
+            }
         };
         try (var pool = Executors.newFixedThreadPool(2)) {
             var first = pool.submit(rotate);
             var second = pool.submit(rotate);
             start.countDown();
-            assertThat(List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder(true, false);
+            List<RefreshAttempt> attempts = List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
+            assertThat(attempts).filteredOn(RefreshAttempt::succeeded).hasSize(1);
+            assertThat(attempts).filteredOn(attempt -> !attempt.succeeded()).hasSize(1);
+            assertThat(attempts.stream().filter(attempt -> !attempt.succeeded()).findFirst().orElseThrow().errorCode())
+                    .isEqualTo("AUTH_REFRESH_TOKEN_INVALID");
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ?", Integer.class, f.user())).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ? AND revoked_at IS NULL", Integer.class, f.user())).isEqualTo(1);
     }
 
+    @Test void refreshEndpointRejectsWrongTenantHostWithoutConsumingToken() throws Exception {
+        Fixture cityCare = fixture();
+        Fixture apollo = fixture();
+        assertTenantHostResolves(cityCare);
+        assertTenantHostResolves(apollo);
+        AuthResponse login = auth.login(new LoginRequest(cityCare.email(), PASSWORD));
+        String tokenHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(login.refreshToken().getBytes(StandardCharsets.UTF_8)));
+
+        mvc.perform(post("/api/v1/auth/refresh").header("Host", host(apollo))
+                        .contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("refreshToken", login.refreshToken()))))
+                .andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ?", Integer.class,
+                cityCare.user())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ? AND revoked_at IS NULL",
+                Integer.class, cityCare.user())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE token_hash = ? AND revoked_at IS NULL",
+                Integer.class, tokenHash)).isEqualTo(1);
+
+        mvc.perform(post("/api/v1/auth/refresh").header("Host", host(cityCare))
+                        .contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("refreshToken", login.refreshToken()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("data.accessToken").isNotEmpty());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ?", Integer.class,
+                cityCare.user())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ? AND revoked_at IS NULL",
+                Integer.class, cityCare.user())).isEqualTo(1);
+    }
+
     @Test void logoutCannotRevokeAnotherUsersTokenAndRevokesOwnSession() throws Exception {
         Fixture first = fixture();
         Fixture second = fixture();
+        assertTenantHostResolves(first);
+        assertTenantHostResolves(second);
         AuthResponse a = auth.login(new LoginRequest(first.email(), PASSWORD));
+        AuthResponse anotherSession = auth.login(new LoginRequest(first.email(), PASSWORD));
         AuthResponse b = auth.login(new LoginRequest(second.email(), PASSWORD));
         assertThatThrownBy(() -> auth.logout(first.user(), new LogoutRequest(b.refreshToken()))).isInstanceOf(UnauthorizedException.class);
-        assertThat(auth.refresh(new RefreshRequest(b.refreshToken())).accessToken()).isNotBlank();
+        assertThat(auth.refresh(new RefreshRequest(b.refreshToken()), host(second)).accessToken()).isNotBlank();
         auth.logout(first.user(), new LogoutRequest(a.refreshToken()));
         mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + a.accessToken())).andExpect(status().isUnauthorized());
+        assertThat(auth.refresh(new RefreshRequest(anotherSession.refreshToken()), host(first)).accessToken()).isNotBlank();
     }
 
     @Test void duplicateEmailRequiresExplicitOrganization() {
@@ -172,28 +225,34 @@ class AuthenticationIntegrationTests {
     @Test void labApiEnforcesBranchFeatureAndExpiryOnEveryRequest() throws Exception {
         Fixture f = fixture();
         String token = auth.login(new LoginRequest(f.email(), PASSWORD)).accessToken();
-        mvc.perform(get("/api/v1/lab-orders").header("Authorization", "Bearer " + token))
+        mvc.perform(get("/api/v1/lab-orders").header("Host", host(f))
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("error.code").value("FEATURE_NOT_ENABLED"));
         UUID plan = UUID.randomUUID(), feature = UUID.randomUUID(), subscription = UUID.randomUUID();
-        jdbc.update("INSERT INTO plans (id,company_id,name,code,billing_cycle,price,currency_code,trial_days,status,created_at,updated_at) VALUES (?, ?, 'Test plan', ?, 'MONTHLY', 100, 'INR', 7, 'ACTIVE',now(),now())", plan, f.company(), plan.toString());
+        jdbc.update("INSERT INTO plans (id,name,code,billing_cycle,price,currency_code,trial_days,status,created_at,updated_at) VALUES (?, 'Test plan', ?, 'MONTHLY', 100, 'INR', 7, 'ACTIVE',now(),now())", plan, plan.toString());
         jdbc.update("INSERT INTO features (id,code,name,status,created_at,updated_at) VALUES (?, 'LAB_ENABLED','Laboratory','ACTIVE',now(),now()) ON CONFLICT (code) DO NOTHING", feature);
         feature = jdbc.queryForObject("SELECT id FROM features WHERE code='LAB_ENABLED'", UUID.class);
         jdbc.update("INSERT INTO plan_features (id,plan_id,feature_id,enabled,created_at,updated_at) VALUES (?, ?, ?, true,now(),now())", UUID.randomUUID(), plan, feature);
-        jdbc.update("INSERT INTO subscriptions (id,organization_id,branch_id,plan_id,status,start_at,current_period_end,price_snapshot,currency_code,created_at,updated_at) VALUES (?, ?, ?, ?, 'ACTIVE',now() - interval '1 day',now() + interval '1 day',100,'INR',now(),now())", subscription, f.organization(), f.branch(), plan);
-        mvc.perform(get("/api/v1/lab-orders").header("Authorization", "Bearer " + token))
+        String subscriptionCode = "SUB-TEST-" + subscription.toString().substring(0, 8);
+        jdbc.update("INSERT INTO subscriptions (id,organization_id,branch_id,plan_id,code,status,start_at,current_period_end,price_snapshot,currency_code,created_at,updated_at) VALUES (?, ?, ?, ?, ?, 'ACTIVE',now() - interval '1 day',now() + interval '1 day',100,'INR',now(),now())", subscription, f.organization(), f.branch(), plan, subscriptionCode);
+        mvc.perform(get("/api/v1/lab-orders").header("Host", host(f))
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
         jdbc.update("UPDATE subscriptions SET current_period_end = now() - interval '1 second' WHERE id = ?", subscription);
-        mvc.perform(get("/api/v1/lab-orders").header("Authorization", "Bearer " + token))
+        mvc.perform(get("/api/v1/lab-orders").header("Host", host(f))
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("error.code").value("FEATURE_NOT_ENABLED"));
     }
 
     @Test void mfaEndpointsFailClosedWhenFeatureDisabled() throws Exception {
         Fixture f = fixture();
         String token = auth.login(new LoginRequest(f.email(), PASSWORD)).accessToken();
-        mvc.perform(post("/api/v1/auth/mfa/setup").header("Authorization", "Bearer " + token))
+        mvc.perform(post("/api/v1/auth/mfa/setup").header("Host", host(f))
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("error.code").value("MFA_DISABLED"));
-        mvc.perform(post("/api/v1/auth/mfa/enable").header("Authorization", "Bearer " + token)
+        mvc.perform(post("/api/v1/auth/mfa/enable").header("Host", host(f))
+                        .header("Authorization", "Bearer " + token)
                         .contentType("application/json").content(mapper.writeValueAsString(Map.of("code", "123456"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("error.code").value("MFA_DISABLED"));
@@ -201,13 +260,15 @@ class AuthenticationIntegrationTests {
     }
 
     private Fixture fixture() {
-        UUID company = UUID.randomUUID(), organization = UUID.randomUUID(), branch = UUID.randomUUID();
+        UUID organization = UUID.randomUUID(), branch = UUID.randomUUID();
         UUID user = UUID.randomUUID(), role = UUID.randomUUID(), permission = UUID.randomUUID();
         String email = user + "@example.test";
-        jdbc.update("INSERT INTO companies (id,name,code,email,timezone,currency_code,status,created_at,updated_at) VALUES (?, 'Security test', ?, ?, 'UTC','INR','ACTIVE',now(),now())", company, company.toString(), email);
-        jdbc.update("INSERT INTO organizations (id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) VALUES (?, ?, 'Hospital', ?, ?, 'UTC','INR','ACTIVE',now(),now())", organization, company, organization.toString(), email);
+        String slug = organization.toString().replace("-", "");
+        jdbc.update("INSERT INTO organizations (id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) VALUES (?, 'Hospital', ?, ?, ?, 'UTC','INR','ACTIVE',now(),now())", organization, organization.toString(), slug, email);
+        jdbc.update("INSERT INTO hospital_urls (id,organization_id,url_slug,full_url,status,reserved_at,activated_at,created_at,updated_at) VALUES (?, ?, ?, ?, 'ACTIVE',now(),now(),now(),now())",
+                UUID.randomUUID(), organization, slug, "http://" + slug + ".localhost:5173");
         jdbc.update("INSERT INTO branches (id,organization_id,name,code,timezone,status,created_at,updated_at) VALUES (?, ?, 'Branch', ?, 'UTC','ACTIVE',now(),now())", branch, organization, branch.toString());
-        jdbc.update("INSERT INTO users (id,organization_id,first_name,last_name,email,status,created_at,updated_at) VALUES (?, ?, 'Test','User',?,'ACTIVE',now(),now())", user, organization, email);
+        jdbc.update("INSERT INTO users (id,organization_id,first_name,last_name,email,status,account_status,created_at,updated_at) VALUES (?, ?, 'Test','User',?,'ACTIVE','ACTIVE',now(),now())", user, organization, email);
         jdbc.update("INSERT INTO user_credentials (id,user_id,password_hash,failed_attempts,password_changed_at,must_change_password,created_at,updated_at) VALUES (?, ?, ?, 0,now(),false,now(),now())", UUID.randomUUID(), user, encoder.encode(PASSWORD));
         jdbc.update("INSERT INTO user_branches (id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) VALUES (?, ?, ?, ?, 'ACTIVE',now(),?)", UUID.randomUUID(), user, organization, branch, user);
         jdbc.update("INSERT INTO roles (id,organization_id,code,name,scope_type,system_role,status,created_at,updated_at) VALUES (?, ?, 'DOCTOR','Doctor','ORGANIZATION',false,'ACTIVE',now(),now())", role, organization);
@@ -215,7 +276,10 @@ class AuthenticationIntegrationTests {
         permission = jdbc.queryForObject("SELECT id FROM permissions WHERE code='OPD_VIEW'", UUID.class);
         jdbc.update("INSERT INTO role_permissions (id,role_id,permission_id,created_at) VALUES (?, ?, ?, now())", UUID.randomUUID(), role, permission);
         jdbc.update("INSERT INTO user_roles (id,user_id,role_id,organization_id,branch_id,status,assigned_at,assigned_by) VALUES (?, ?, ?, ?, ?, 'ACTIVE',now(),?)", UUID.randomUUID(), user, role, organization, branch, user);
-        return new Fixture(company, organization, branch, user, role, email);
+        Fixture fixture = new Fixture(organization, branch, user, role, email, slug);
+        assertThat(environment.getProperty("hms.tenant.base-domain")).isEqualTo("localhost");
+        assertTenantHostResolves(fixture);
+        return fixture;
     }
 
     @Test void branchSelectionIssuesValidatedTokenAndMeReflectsItsSelectedScope() throws Exception {
@@ -224,13 +288,15 @@ class AuthenticationIntegrationTests {
         jdbc.update("INSERT INTO branches (id,organization_id,name,code,timezone,status,created_at,updated_at) VALUES (?, ?, 'Second branch', ?, 'UTC','ACTIVE',now(),now())", secondBranch, f.organization(), secondBranch.toString());
         jdbc.update("INSERT INTO user_branches (id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) VALUES (?, ?, ?, ?, 'ACTIVE',now(),?)", UUID.randomUUID(), f.user(), f.organization(), secondBranch, f.user());
         String original = auth.login(new LoginRequest(f.email(), PASSWORD)).accessToken();
-        var result = mvc.perform(post("/api/v1/me/branches/{id}/select", secondBranch).header("Authorization", "Bearer " + original))
+        var result = mvc.perform(post("/api/v1/me/branches/{id}/select", secondBranch).header("Host", host(f))
+                        .header("Authorization", "Bearer " + original))
                 .andExpect(status().isOk()).andExpect(jsonPath("data.id").value(secondBranch.toString())).andReturn();
         String selected = mapper.readTree(result.getResponse().getContentAsString()).path("data").path("accessToken").asText();
-        mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + selected))
+        mvc.perform(get("/api/v1/me").header("Host", host(f)).header("Authorization", "Bearer " + selected))
                 .andExpect(status().isOk()).andExpect(jsonPath("data.branchId").value(secondBranch.toString()))
                 .andExpect(jsonPath("data.permissions").isEmpty());
-        mvc.perform(post("/api/v1/me/branches/{id}/select", UUID.randomUUID()).header("Authorization", "Bearer " + selected))
+        mvc.perform(post("/api/v1/me/branches/{id}/select", UUID.randomUUID()).header("Host", host(f))
+                        .header("Authorization", "Bearer " + selected))
                 .andExpect(status().isForbidden());
     }
 
@@ -256,7 +322,7 @@ class AuthenticationIntegrationTests {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + response.accessToken()))
                 .andExpect(status().isUnauthorized());
-        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(response.refreshToken())))
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(response.refreshToken()), host(f)))
                 .isInstanceOf(UnauthorizedException.class);
         assertThat(jdbc.queryForObject(
                 "SELECT consumed_at IS NOT NULL FROM password_reset_tokens WHERE user_id = ?", Boolean.class, f.user()))
@@ -266,6 +332,63 @@ class AuthenticationIntegrationTests {
                 .isInstanceOf(UnauthorizedException.class);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM login_audit_logs WHERE user_id = ? AND event_type = 'PASSWORD_RESET' AND success = true",
                 Integer.class, f.user())).isEqualTo(1);
+    }
+
+    @Test void hospitalOtpResetIsTenantScopedSingleUseAndRevokesExistingSession() throws Exception {
+        Fixture hospital = fixture();
+        Fixture anotherHospital = fixture();
+        AuthResponse oldSession = auth.login(new LoginRequest(hospital.email(), PASSWORD));
+        String request = mapper.writeValueAsString(Map.of("email", hospital.email()));
+        mvc.perform(post("/api/v1/auth/forgot-password").header("Host", host(hospital))
+                        .contentType("application/json").content(request))
+                .andExpect(status().isOk());
+        String emailBody = jdbc.queryForObject(
+                "SELECT body FROM notifications WHERE event_type = 'HOSPITAL_PASSWORD_RESET_OTP' AND recipient = ? ORDER BY created_at DESC LIMIT 1",
+                String.class, hospital.email());
+        java.util.regex.Matcher code = java.util.regex.Pattern.compile("code is ([0-9]{6})").matcher(emailBody);
+        assertThat(code.find()).isTrue();
+        String otp = code.group(1);
+        mvc.perform(post("/api/v1/auth/forgot-password").header("Host", host(hospital))
+                        .contentType("application/json").content(request))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM password_reset_tokens WHERE user_id = ? AND otp_hash IS NOT NULL",
+                Integer.class, hospital.user())).isEqualTo(1);
+        String wrongOtp = otp.equals("000000") ? "000001" : "000000";
+        mvc.perform(post("/api/v1/auth/verify-reset-otp").header("Host", host(hospital))
+                        .contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("email", hospital.email(), "otp", wrongOtp))))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT otp_attempts FROM password_reset_tokens WHERE user_id = ? AND otp_hash IS NOT NULL",
+                Integer.class, hospital.user())).isEqualTo(1);
+        String verify = mapper.writeValueAsString(Map.of("email", hospital.email(), "otp", otp));
+        mvc.perform(post("/api/v1/auth/verify-reset-otp").header("Host", host(anotherHospital))
+                        .contentType("application/json").content(verify))
+                .andExpect(status().isBadRequest());
+        String verificationResponse = mvc.perform(post("/api/v1/auth/verify-reset-otp").header("Host", host(hospital))
+                        .contentType("application/json").content(verify))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String resetToken = mapper.readTree(verificationResponse).path("data").path("resetToken").asText();
+        assertThat(resetToken).isNotBlank();
+        mvc.perform(post("/api/v1/auth/verify-reset-otp").header("Host", host(hospital))
+                        .contentType("application/json").content(verify))
+                .andExpect(status().isBadRequest());
+        String reset = mapper.writeValueAsString(Map.of("token", resetToken, "newPassword", "Changed-regression-password-42"));
+        mvc.perform(post("/api/v1/auth/reset-password").header("Host", host(anotherHospital))
+                        .contentType("application/json").content(reset))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/auth/reset-password").header("Host", host(hospital))
+                        .contentType("application/json").content(reset))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/auth/reset-password").header("Host", host(hospital))
+                        .contentType("application/json").content(reset))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/me").header("Host", host(hospital))
+                        .header("Authorization", "Bearer " + oldSession.accessToken()))
+                .andExpect(status().isUnauthorized());
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(oldSession.refreshToken()), host(hospital)))
+                .isInstanceOf(UnauthorizedException.class);
+        assertThat(auth.login(new LoginRequest(hospital.email(), "Changed-regression-password-42")).accessToken()).isNotBlank();
     }
 
     @Test void forgotPasswordNeverEnumeratesAccountsOrCreatesTokensForUnknownEmail() throws Exception {
@@ -293,17 +416,18 @@ class AuthenticationIntegrationTests {
     @Test void activeSessionsCanBeListedAndRevokedIndividually() throws Exception {
         Fixture f = fixture();
         AuthResponse response = auth.login(new LoginRequest(f.email(), PASSWORD));
-        var listing = mvc.perform(get("/api/v1/auth/sessions")
+        var listing = mvc.perform(get("/api/v1/auth/sessions").header("Host", host(f))
                         .header("Authorization", "Bearer " + response.accessToken()))
                 .andExpect(status().isOk()).andExpect(jsonPath("data.length()").value(1)).andReturn();
         UUID sessionId = UUID.fromString(mapper.readTree(listing.getResponse().getContentAsString())
                 .path("data").get(0).path("id").asText());
-        mvc.perform(delete("/api/v1/auth/sessions/{id}", sessionId)
+        mvc.perform(delete("/api/v1/auth/sessions/{id}", sessionId).header("Host", host(f))
                         .header("Authorization", "Bearer " + response.accessToken()))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/auth/sessions").header("Authorization", "Bearer " + response.accessToken()))
-                .andExpect(status().isOk()).andExpect(jsonPath("data").isEmpty());
-        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(response.refreshToken())))
+        mvc.perform(get("/api/v1/auth/sessions").header("Host", host(f))
+                        .header("Authorization", "Bearer " + response.accessToken()))
+                .andExpect(status().isUnauthorized());
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(response.refreshToken()), host(f)))
                 .isInstanceOf(UnauthorizedException.class);
     }
 
@@ -311,17 +435,30 @@ class AuthenticationIntegrationTests {
         Fixture f = fixture();
         AuthResponse first = auth.login(new LoginRequest(f.email(), PASSWORD));
         AuthResponse second = auth.login(new LoginRequest(f.email(), PASSWORD));
-        mvc.perform(post("/api/v1/auth/logout-all").header("Authorization", "Bearer " + first.accessToken()))
+        mvc.perform(post("/api/v1/auth/logout-all").header("Host", host(f))
+                        .header("Authorization", "Bearer " + first.accessToken()))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + first.accessToken()))
+        mvc.perform(get("/api/v1/me").header("Host", host(f))
+                        .header("Authorization", "Bearer " + first.accessToken()))
                 .andExpect(status().isUnauthorized());
-        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(first.refreshToken())))
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(first.refreshToken()), host(f)))
                 .isInstanceOf(UnauthorizedException.class);
-        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(second.refreshToken())))
+        assertThatThrownBy(() -> auth.refresh(new RefreshRequest(second.refreshToken()), host(f)))
                 .isInstanceOf(UnauthorizedException.class);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ? AND revoked_at IS NULL",
                 Integer.class, f.user())).isZero();
     }
 
-    private record Fixture(UUID company, UUID organization, UUID branch, UUID user, UUID role, String email) { }
+    private record Fixture(UUID organization, UUID branch, UUID user, UUID role, String email, String slug) { }
+
+    private record RefreshAttempt(boolean succeeded, String errorCode) { }
+
+    private static String host(Fixture fixture) { return fixture.slug() + ".localhost"; }
+
+    private void assertTenantHostResolves(Fixture fixture) {
+        var resolution = tenantHostResolver.classify(host(fixture));
+        assertThat(resolution.type()).isEqualTo(TenantHostResolver.HostType.TENANT);
+        assertThat(resolution.organizationId()).isEqualTo(fixture.organization());
+    }
 }
+

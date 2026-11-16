@@ -25,7 +25,7 @@ class DoctorSecurityTest {
     final UUID organization=UUID.randomUUID(),branch=UUID.randomUUID();
     final DoctorAccessService access=new DoctorAccessService(new AuthorizationService(),doctors,users,mock(com.hms.modules.audit.service.AuditService.class));
     void authenticate() {
-        var user=new AuthenticatedUser(UUID.randomUUID(),UUID.randomUUID(),organization,branch,Set.of("DOCTOR"),Set.of("DOCTOR_VIEW","DOCTOR_UPDATE"),0L);
+        var user=new AuthenticatedUser(UUID.randomUUID(),organization,branch,Set.of("DOCTOR"),Set.of("DOCTOR_VIEW","DOCTOR_UPDATE"),0L);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user,null,List.of()));
     }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }

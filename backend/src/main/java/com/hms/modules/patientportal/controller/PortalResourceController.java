@@ -8,7 +8,6 @@ import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.patientportal.service.PatientPortalAuthService;
 import com.hms.modules.patientportal.service.PortalResourceService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Patient Portal")
 @RestController
 @RequestMapping("/api/v1/portal")
 public class PortalResourceController {
@@ -17,8 +16,6 @@ public class PortalResourceController {
     public PortalResourceController(PatientPortalAuthService auth, PortalResourceService resources) {
         this.auth = auth; this.resources = resources;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Portal Resource", description = "list Portal Resource. Uses an opaque patient portal session token, not a staff JWT.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/lab-reports", "/radiology-reports", "/dicom", "/discharges", "/payments", "/receipts", "/notifications"})
     public ApiResponse<PageResponse<Map<String, Object>>> list(
             jakarta.servlet.http.HttpServletRequest request,

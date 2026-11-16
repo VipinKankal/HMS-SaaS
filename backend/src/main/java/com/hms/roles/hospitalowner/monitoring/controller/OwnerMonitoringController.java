@@ -18,7 +18,6 @@ import java.util.UUID;
  * FLOW-05 / FLOW-06 view-only operational monitoring for the Hospital Owner.
  * Requires HOSPITAL_OWNER; no clinical workflow actions are exposed.
  */
-@io.swagger.v3.oas.annotations.tags.Tag(name = "hospitalowner")
 @RestController
 @RequestMapping("/api/v1/owner/monitoring")
 public class OwnerMonitoringController {
@@ -28,8 +27,6 @@ public class OwnerMonitoringController {
     public OwnerMonitoringController(OwnerMonitoringService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "opd Ipd Owner Monitoring", description = "opd Ipd Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/opd-ipd")
     public ResponseEntity<ApiResponse<OwnerMonitoringResponse>> opdIpd(
             @RequestParam(required = false) UUID branchId,
@@ -37,8 +34,6 @@ public class OwnerMonitoringController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getOpdIpd(branchId), "OPD and IPD monitoring loaded", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "doctors Owner Monitoring", description = "doctors Owner Monitoring. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/doctors")
     public ResponseEntity<ApiResponse<OwnerDoctorMonitoringResponse>> doctors(
             @RequestParam(required = false) UUID branchId,

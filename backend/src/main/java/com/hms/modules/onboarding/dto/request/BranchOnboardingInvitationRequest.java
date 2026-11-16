@@ -9,5 +9,6 @@ public record BranchOnboardingInvitationRequest(
         @NotBlank(message = "Hospital Admin email is required")
         @Email(message = "Enter a valid Hospital Admin email")
         @Size(max = 255)
-        String email
+        String email,
+        @Size(max = 200) String adminName
 ) { }

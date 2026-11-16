@@ -14,7 +14,6 @@ import com.hms.modules.laboratory.dto.response.LabPackageResponse;
 import com.hms.modules.laboratory.service.LabPackageService;
 import java.util.UUID;
 
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Laboratory")
 @RestController
 @RequestMapping({"/api/v1/laboratory/packages", "/api/v1/lab/packages"})
 public class LabPackageController {
@@ -25,7 +24,6 @@ public class LabPackageController {
         this.service = service;
     }
 
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Lab Packages", description = "list Lab Packages. Requires HOSPITAL_ADMIN and organization scope.")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<LabPackageResponse>>> list(
             @RequestParam(required = false) String status,
@@ -35,7 +33,6 @@ public class LabPackageController {
         return ResponseEntity.ok(ApiResponse.success(service.list(status, page, size), "Laboratory packages retrieved", requestId));
     }
 
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Lab Package", description = "get Lab Package. Requires HOSPITAL_ADMIN and organization scope.")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<LabPackageResponse>> get(
             @PathVariable UUID id,
@@ -43,7 +40,6 @@ public class LabPackageController {
         return ResponseEntity.ok(ApiResponse.success(service.get(id), "Laboratory package retrieved", requestId));
     }
 
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Lab Package", description = "create Lab Package with initial composition. Requires HOSPITAL_ADMIN.")
     @PostMapping
     public ResponseEntity<ApiResponse<LabPackageResponse>> create(
             @Valid @RequestBody LabPackageCreateRequest request,
@@ -52,7 +48,6 @@ public class LabPackageController {
                 service.create(request.packageRequest(), request.composition()), "Laboratory package created", requestId));
     }
 
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Lab Package metadata", description = "update Lab Package metadata. Requires HOSPITAL_ADMIN.")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<LabPackageResponse>> update(
             @PathVariable UUID id,
@@ -61,7 +56,6 @@ public class LabPackageController {
         return ResponseEntity.ok(ApiResponse.success(service.update(id, request), "Laboratory package updated", requestId));
     }
 
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Lab Package status", description = "activate/deactivate Lab Package. Requires HOSPITAL_ADMIN.")
     @PatchMapping("/{id}/status")
     public ResponseEntity<ApiResponse<LabPackageResponse>> setStatus(
             @PathVariable UUID id,
@@ -70,7 +64,6 @@ public class LabPackageController {
         return ResponseEntity.ok(ApiResponse.success(service.setStatus(id, status), "Laboratory package status updated", requestId));
     }
 
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Lab Package composition", description = "get the current composition of a package. Requires HOSPITAL_ADMIN.")
     @GetMapping("/{id}/composition")
     public ResponseEntity<ApiResponse<LabPackageCompositionResponse>> composition(
             @PathVariable UUID id,
@@ -78,7 +71,6 @@ public class LabPackageController {
         return ResponseEntity.ok(ApiResponse.success(service.getComposition(id), "Package composition retrieved", requestId));
     }
 
-    @io.swagger.v3.oas.annotations.Operation(summary = "select included tests", description = "create a new composition version for the package. Requires HOSPITAL_ADMIN.")
     @PostMapping("/{id}/composition")
     public ResponseEntity<ApiResponse<LabPackageCompositionResponse>> selectIncludedTests(
             @PathVariable UUID id,

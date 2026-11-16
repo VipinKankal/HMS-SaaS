@@ -23,6 +23,10 @@ public class RateLimitProperties {
 
     private int defaultWindowSeconds = 60;
 
+    private int accountLoginLimit = 20;
+
+    private int accountLoginWindowSeconds = 60;
+
     private List<Route> routes = new ArrayList<>();
 
     /** Built-in defaults for authentication, reset, portal, payments, webhooks and reports. */
@@ -30,6 +34,7 @@ public class RateLimitProperties {
             route("/api/v1/staff/invitations/**", 20, 60),
             route("/api/v1/staff/onboarding", 20, 60),
             route("/api/v1/auth/forgot-password", 5, 300),
+            route("/api/v1/auth/verify-reset-otp", 10, 300),
             route("/api/v1/auth/reset-password", 5, 300),
             route("/api/v1/auth/**", 20, 60),
             route("/api/v1/users/*/reset-password", 5, 900),
@@ -60,6 +65,14 @@ public class RateLimitProperties {
     public int getDefaultWindowSeconds() { return defaultWindowSeconds; }
 
     public void setDefaultWindowSeconds(int defaultWindowSeconds) { this.defaultWindowSeconds = defaultWindowSeconds; }
+
+    public int getAccountLoginLimit() { return accountLoginLimit; }
+
+    public void setAccountLoginLimit(int accountLoginLimit) { this.accountLoginLimit = accountLoginLimit; }
+
+    public int getAccountLoginWindowSeconds() { return accountLoginWindowSeconds; }
+
+    public void setAccountLoginWindowSeconds(int accountLoginWindowSeconds) { this.accountLoginWindowSeconds = accountLoginWindowSeconds; }
 
     public List<Route> getRoutes() { return routes; }
 

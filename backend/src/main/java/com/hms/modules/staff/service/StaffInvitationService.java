@@ -21,12 +21,13 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.auth.service.TenantHostResolver;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.pagination.PageRequests;
-import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.notification.event.NotificationEvent;
@@ -77,6 +78,7 @@ public class StaffInvitationService {
     private final AuditService auditService;
     private final UserService userService;
     private final TenantRoleProvisioner roleProvisioner;
+    private final TenantHostResolver tenantHostResolver;
     private final Duration tokenLifetime;
     private final String inviteUrlTemplate;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
@@ -92,6 +94,7 @@ public class StaffInvitationService {
                                   AuditService auditService,
                                   UserService userService,
                                   TenantRoleProvisioner roleProvisioner,
+                                  TenantHostResolver tenantHostResolver,
                                   @Value("${hms.staff.invitation.token-ttl-hours:48}") long tokenTtlHours,
                                   @Value("${hms.invitation.accept-url-template:"
                                           + "https://app.hms-saas.local/accept-invitation?token=__TOKEN__}")
@@ -114,6 +117,7 @@ public class StaffInvitationService {
         this.auditService = auditService;
         this.userService = userService;
         this.roleProvisioner = roleProvisioner;
+        this.tenantHostResolver = tenantHostResolver;
         this.tokenLifetime = Duration.ofHours(tokenTtlHours);
         this.inviteUrlTemplate = inviteUrlTemplate;
         this.jdbc = jdbc;
@@ -175,7 +179,7 @@ public class StaffInvitationService {
             throw new AuthorizationException("BRANCH_ACCESS_DENIED", "Branch access denied");
         }
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC,
-                PropertyPaths.path(StaffInvitation::getCreatedAt)));
+            "createdAt"));
         List<StaffInvitation> all = repository.findByBranchIdInOrderByCreatedAtDesc(
                 branchId == null ? scopedBranches : Set.of(branchId));
         List<StaffInvitation> filtered = status == null || status.isBlank()
@@ -285,11 +289,18 @@ public class StaffInvitationService {
     /** Publicly validates a raw invitation token so the acceptance screen can render context. */
     @Transactional
     public StaffInvitationValidateResponse validate(String rawToken) {
+        return validate(rawToken, null);
+    }
+
+    @Transactional
+    public StaffInvitationValidateResponse validate(String rawToken, String requestHost) {
+        UUID requestOrganizationId = requireTenantOrganization(requestHost);
         if (rawToken == null || rawToken.isBlank()) {
             throw new BusinessValidationException("INVITATION_TOKEN_REQUIRED", "An invitation token is required");
         }
         StaffInvitation invitation = repository.findByTokenHash(hash(rawToken))
                 .orElseThrow(() -> new ResourceNotFoundException("INVITATION_NOT_FOUND", "Invitation not found"));
+        requireMatchingInvitationOrganization(requestOrganizationId, invitation.getOrganizationId());
         Instant now = Instant.now();
         boolean pending = StaffInvitation.STATUS_PENDING.equals(invitation.getStatus())
                 || StaffInvitation.STATUS_SENT.equals(invitation.getStatus());
@@ -322,8 +333,18 @@ public class StaffInvitationService {
      */
     @Transactional
     public StaffInvitationAcceptResponse accept(StaffInvitationAcceptRequest request) {
+        return accept(request, null);
+    }
+
+    @Transactional
+    public StaffInvitationAcceptResponse accept(StaffInvitationAcceptRequest request, String requestHost) {
+        UUID requestOrganizationId = requireTenantOrganization(requestHost);
+        if (request == null || request.token() == null || request.token().isBlank()) {
+            throw new BusinessValidationException("INVITATION_TOKEN_REQUIRED", "An invitation token is required");
+        }
         StaffInvitation invitation = repository.findByTokenHashForUpdate(hash(request.token()))
                 .orElseThrow(() -> new ResourceNotFoundException("INVITATION_NOT_FOUND", "Invitation not found"));
+        requireMatchingInvitationOrganization(requestOrganizationId, invitation.getOrganizationId());
         Instant now = Instant.now();
         boolean pending = StaffInvitation.STATUS_PENDING.equals(invitation.getStatus())
                 || StaffInvitation.STATUS_SENT.equals(invitation.getStatus());
@@ -402,6 +423,26 @@ public class StaffInvitationService {
         return new StaffInvitationAcceptResponse(
                 staff.getId(), invitation.getOrganizationId(), invitation.getBranchId(),
                 invitation.getEmail(), invitation.getRoleCode(), "ACTIVE");
+    }
+
+    private UUID requireTenantOrganization(String requestHost) {
+        if (tenantHostResolver == null || requestHost == null || requestHost.isBlank()) {
+            throw new UnauthorizedException("INVITATION_TENANT_MISMATCH",
+                    "This invitation does not belong to this hospital URL");
+        }
+        TenantHostResolver.HostResolution host = tenantHostResolver.classify(requestHost);
+        if (host.type() != TenantHostResolver.HostType.TENANT || host.organizationId() == null) {
+            throw new UnauthorizedException("INVITATION_TENANT_MISMATCH",
+                    "This invitation does not belong to this hospital URL");
+        }
+        return host.organizationId();
+    }
+
+    private void requireMatchingInvitationOrganization(UUID requestOrganizationId, UUID invitationOrganizationId) {
+        if (invitationOrganizationId == null || !requestOrganizationId.equals(invitationOrganizationId)) {
+            throw new UnauthorizedException("INVITATION_TENANT_MISMATCH",
+                    "This invitation does not belong to this hospital URL");
+        }
     }
 
     /** Marks a delivered invitation as FAILED when the notification pipeline cannot deliver it. */

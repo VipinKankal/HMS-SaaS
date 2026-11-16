@@ -9,10 +9,9 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
+
 
 public record SaasCouponRequest(
-        UUID companyId,
 
         @NotBlank(message = "must not be blank")
         @Size(max = 100, message = "must be at most 100 characters")

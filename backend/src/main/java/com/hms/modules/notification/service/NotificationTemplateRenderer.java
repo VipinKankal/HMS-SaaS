@@ -18,12 +18,12 @@ public class NotificationTemplateRenderer {
             throw new IllegalArgumentException("template must not be null");
         }
         Map<String, Object> values = params == null ? Map.of() : params;
-        String title = replace(template.getSubjectTemplate(), values);
-        String body = replace(template.getBodyTemplate(), values);
+        String title = replace(template.getSubjectTemplate(), values, false);
+        String body = replace(template.getBodyTemplate(), values, true);
         return new NotificationPayload(title, body, Map.copyOf(values));
     }
 
-    private String replace(String templateText, Map<String, Object> values) {
+    private String replace(String templateText, Map<String, Object> values, boolean htmlEscape) {
         if (templateText == null || templateText.isBlank()) {
             return templateText;
         }
@@ -33,9 +33,15 @@ public class NotificationTemplateRenderer {
             String key = matcher.group(1).trim();
             Object val = values.get(key);
             String replacement = val == null ? matcher.group(0) : String.valueOf(val);
+            if (htmlEscape && val != null) replacement = escapeHtml(replacement);
             matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
         }
         matcher.appendTail(sb);
         return sb.toString();
+    }
+
+    public static String escapeHtml(String value) {
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&#39;");
     }
 }

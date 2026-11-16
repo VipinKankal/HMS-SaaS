@@ -186,7 +186,7 @@ class RadiologyOrderServiceTest {
         when(repository.findById(order.getId())).thenReturn(Optional.of(order));
         when(authorizationService.currentUser()).thenReturn(
                 new com.hms.security.AuthenticatedUser(
-                        UUID.randomUUID(), UUID.randomUUID(), organizationId, branchId, Set.of(), Set.of(), 0));
+                        UUID.randomUUID(), organizationId, branchId, Set.of(), Set.of(), 0));
 
         RadiologyOrderResponse response = service.get(order.getId());
 

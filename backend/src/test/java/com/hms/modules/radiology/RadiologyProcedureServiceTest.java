@@ -82,8 +82,6 @@ class RadiologyProcedureServiceTest {
 
     @Test
     void createRejectsSupplierPrice() {
-        UUID organizationId = UUID.randomUUID();
-
         RadiologyProcedureRequest request = new RadiologyProcedureRequest(
                 "Chest X-Ray", "XRC", null, null, null, null, null, null, null, null, null, null, null, null, null,
                 new BigDecimal("150.00"), null, null);
@@ -167,7 +165,6 @@ class RadiologyProcedureServiceTest {
 
     @Test
     void createRequiresHospitalAdminRole() {
-        UUID organizationId = UUID.randomUUID();
         doThrow(new AuthorizationException("ACCESS_DENIED", "Missing required role: HOSPITAL_ADMIN"))
                 .when(authorizationService).requireRole("HOSPITAL_ADMIN");
 

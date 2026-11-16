@@ -25,7 +25,7 @@ class HolidaySecurityTest {
     final HolidayService service = new HolidayService(repository, organizations, new AuthorizationService());
 
     void authenticate(String... permissions) {
-        var user = new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(), organization, branch,
+        var user = new AuthenticatedUser(UUID.randomUUID(), organization, branch,
                 Set.of("HOSPITAL_ADMIN"), Set.of(permissions), 0L);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
     }

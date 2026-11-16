@@ -5,7 +5,6 @@ import java.util.UUID;
 
 public record OrganizationResponse(
         UUID id,
-        UUID companyId,
         String name,
         String legalName,
         String code,
@@ -23,16 +22,27 @@ public record OrganizationResponse(
         String status,
         Instant createdAt,
         Instant updatedAt,
-        String slug
+        String slug,
+        String hospitalType,
+        Integer establishedYear,
+        String gstin,
+        String website,
+        String ownerName,
+        String ownerEmail,
+        String ownerMobile,
+        String registrationNotes,
+        String hospitalUrl,
+        String registrationStatus,
+        String hospitalSetupStatus
 ) {
-    /** Source-compatible constructor for callers compiled before tenant slug exposure. */
-    public OrganizationResponse(UUID id, UUID companyId, String name, String legalName, String code,
+    public OrganizationResponse(UUID id, String name, String legalName, String code,
                                 String registrationNumber, String email, String phone, String addressLine1,
                                 String addressLine2, String city, String state, String country, String postalCode,
                                 String timezone, String currencyCode, String status, Instant createdAt,
                                 Instant updatedAt) {
-        this(id, companyId, name, legalName, code, registrationNumber, email, phone, addressLine1,
+        this(id, name, legalName, code, registrationNumber, email, phone, addressLine1,
                 addressLine2, city, state, country, postalCode, timezone, currencyCode, status,
-                createdAt, updatedAt, null);
+                createdAt, updatedAt, null, null, null, null, null, null, null, null, null, null,
+                "COMPLETED", "PENDING_SETUP");
     }
 }

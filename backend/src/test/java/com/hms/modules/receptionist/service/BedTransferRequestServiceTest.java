@@ -1,7 +1,6 @@
 package com.hms.modules.receptionist.service;
 
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.modules.ipd.entity.BedAssignment;
 import com.hms.modules.ipd.repository.AdmissionRepository;
 import com.hms.modules.ipd.repository.BedAssignmentRepository;
 import com.hms.modules.ipd.repository.BedRepository;

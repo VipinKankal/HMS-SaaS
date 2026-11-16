@@ -1,0 +1,4 @@
+.hms-email-preview { padding: 32px; background: #fff; }
+.hms-email-meta, .hms-email-details { display: grid; gap: 8px; padding: 18px; background: #f4f7fb; border-radius: 10px; overflow-wrap: anywhere; }
+.hms-email-body { display: grid; gap: 20px; padding: 28px 8px; line-height: 1.7; }
+@media (max-width: 600px) { .hms-email-preview { padding: 20px 16px; } }

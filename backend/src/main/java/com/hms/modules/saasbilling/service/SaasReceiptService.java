@@ -1,7 +1,6 @@
 package com.hms.modules.saasbilling.service;
 
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +21,7 @@ import com.hms.modules.saasbilling.repository.SaasInvoiceRepository;
 import com.hms.modules.saasbilling.repository.SaasPaymentRepository;
 import com.hms.modules.saasbilling.repository.SaasReceiptRepository;
 /**
- * Read-only access to SaaS receipts. Access is restricted to SUPER_ADMIN and COMPANY_ADMIN.
+ * Read-only access to SaaS receipts. Access is restricted to SUPER_ADMIN.
  */
 @Service
 public class SaasReceiptService {
@@ -47,24 +46,11 @@ public class SaasReceiptService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<SaasReceiptResponse> list(UUID companyId, int page, int size) {
-        UUID filterCompany = resolveListCompanyFilter(companyId);
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(SaasReceipt::getIssuedAt)));
-        var results = repository.search(filterCompany, pageRequest);
-        return PageResponse.from(results, SaasReceiptMapper::toResponse);
-    }
-
-    private UUID resolveListCompanyFilter(UUID requestedCompanyId) {
+    public PageResponse<SaasReceiptResponse> list(int page, int size) {
         authorizationService.requireAnyRole("SUPER_ADMIN");
-        var user = authorizationService.currentUser();
-        if (user.hasRole("SUPER_ADMIN")) {
-            return requestedCompanyId;
-        }
-        if (user.companyId() == null) {
-            throw new com.hms.common.exception.AuthorizationException(
-                    "COMPANY_CONTEXT_REQUIRED", "No company context is available");
-        }
-        return user.companyId();
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "issuedAt"));
+        var results = repository.search(null, pageRequest);
+        return PageResponse.from(results, SaasReceiptMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -94,13 +80,7 @@ public class SaasReceiptService {
     }
 
     private void requireInvoiceAccess(SaasInvoice invoice) {
-        var user = authorizationService.currentUser();
-        if (!user.hasRole("SUPER_ADMIN")) {
-            if (user.companyId() == null || invoice.getCompanyId() == null
-                    || !invoice.getCompanyId().equals(user.companyId())) {
-                throw new ResourceNotFoundException(INVOICE_NOT_FOUND_CODE, "SaaS invoice not found");
-            }
-        }
+        authorizationService.requireAnyRole("SUPER_ADMIN");
     }
 
     private SaasInvoice requireInvoice(UUID id) {

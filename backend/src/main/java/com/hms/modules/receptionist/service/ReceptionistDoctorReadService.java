@@ -44,6 +44,7 @@ public class ReceptionistDoctorReadService {
             throw new com.hms.common.exception.ResourceNotFoundException("DOCTOR_NOT_FOUND", "Doctor not found for this branch");
         }
         return PageResponse.from(schedules.findByDoctorIdAndBranchId(doctorId, branch,
-                PageRequests.of(page, size, Sort.by("dayOfWeek"))), DoctorScheduleMapper::toResponse);
+            PageRequests.of(page, size, Sort.by("dayOfWeek"))),
+            DoctorScheduleMapper::toResponse);
     }
 }

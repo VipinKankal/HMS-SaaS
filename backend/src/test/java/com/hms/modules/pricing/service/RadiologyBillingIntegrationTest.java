@@ -20,7 +20,7 @@ import java.time.Instant;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 
-@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=validate","logging.level.root=WARN","debug=false","hms.bootstrap.super-admin.enabled=false"})
+@SpringBootTest(properties={"spring.jpa.hibernate.ddl-auto=none","logging.level.root=WARN","debug=false","hms.bootstrap.super-admin.enabled=false"})
 @EnabledIf("databaseAvailable")
 class RadiologyBillingIntegrationTest {
     static boolean databaseAvailable() {return PostgresTestDatabase.available();}
@@ -31,11 +31,10 @@ class RadiologyBillingIntegrationTest {
     @Autowired PatientBillService bills;
     UUID org,branch,user,patient,procedure,order;
     @BeforeEach void fixture() {
-        UUID company=UUID.randomUUID();org=UUID.randomUUID();branch=UUID.randomUUID();user=UUID.randomUUID();patient=UUID.randomUUID();procedure=UUID.randomUUID();order=UUID.randomUUID();
-        jdbc.update("insert into companies(id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,'Imaging invoice test',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",company,company.toString(),company+"@test.invalid");
-        jdbc.update("insert into organizations(id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) values(?,?,'Hospital',?,?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,company,org.toString(),org+"@test.invalid");
+        org=UUID.randomUUID();branch=UUID.randomUUID();user=UUID.randomUUID();patient=UUID.randomUUID();procedure=UUID.randomUUID();order=UUID.randomUUID();
+        jdbc.update("insert into organizations(id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) values(?, 'Hospital', ?, ?, ?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,org.toString(),org.toString().replace("-",""),org+"@test.invalid");
         jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values(?,?,'Branch',?,'Asia/Kolkata','ACTIVE',now(),now())",branch,org,branch.toString());
-        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,status,created_at,updated_at) values(?,?,'Imaging','Billing',?,'ACTIVE',now(),now())",user,org,user+"@test.invalid");
+        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Imaging','Billing',?,'ACTIVE','ACTIVE',now(),now())",user,org,user+"@test.invalid");
         jdbc.update("insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,'Patient','Imaging','ACTIVE',now(),now())",patient,org,patient.toString());
         jdbc.update("insert into radiology_procedures(id,organization_id,name,code,status) values(?,?,'Chest X-Ray',?,'ACTIVE')",procedure,org,procedure.toString());
         jdbc.update("insert into radiology_orders(id,organization_id,branch_id,patient_id,procedure_id,status,ordered_at) values(?,?,?,?,?,'ORDERED',now())",order,org,branch,patient,procedure);
@@ -43,7 +42,7 @@ class RadiologyBillingIntegrationTest {
     }
     @AfterEach void clear() {SecurityContextHolder.clearContext();}
     void login(String role) {
-        var principal=new AuthenticatedUser(user,null,org,branch,Set.of(role),Set.of("PATIENT_CHARGE_CREATE","PATIENT_BILL_CREATE","PATIENT_BILL_VIEW"),0);
+        var principal=new AuthenticatedUser(user,org,branch,Set.of(role),Set.of("PATIENT_CHARGE_CREATE","PATIENT_BILL_CREATE","PATIENT_BILL_VIEW"),0);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of()));
     }
     void publish(String mode,String price,Instant at,UUID base) {

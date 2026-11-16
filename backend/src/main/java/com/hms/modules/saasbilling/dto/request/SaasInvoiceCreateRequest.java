@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.UUID;
 
 public record SaasInvoiceCreateRequest(
-        UUID companyId,
         UUID organizationId,
         UUID branchId,
         UUID subscriptionId,

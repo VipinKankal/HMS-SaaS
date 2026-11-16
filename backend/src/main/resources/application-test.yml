@@ -7,6 +7,10 @@ spring:
 
 hms:
   notification:
+    immediate-dispatch:
+      enabled: false
+    gateway:
+      enabled: false
     worker:
       enabled: false
   rate-limit:
@@ -25,4 +29,4 @@ hms:
     level:
       com.hms: WARN
   mail:
-    enabled: ${HMS_MAIL_ENABLED:false}
+    enabled: false

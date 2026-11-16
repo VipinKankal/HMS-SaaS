@@ -1,13 +1,12 @@
 package com.hms.modules.audit.service;
 
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 
-import com.hms.modules.audit.entity.AuditLog;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.time.Instant;
 
 import com.hms.modules.audit.dto.response.AuditLogResponse;
 import com.hms.modules.audit.repository.AuditLogRepository;
@@ -29,6 +28,12 @@ public class AuditQueryService {
 
     @Transactional(readOnly = true)
     public PageResponse<AuditLogResponse> list(int page, int size) {
+        return list(page, size, null, null, null, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AuditLogResponse> list(int page, int size, UUID branchFilter,
+            UUID actorId, String action, Instant from, Instant to, String requestId) {
         authorization.requirePermission("AUDIT_VIEW");
         UUID organizationId = authorization.requireOrganizationId();
         UUID branchId = authorization.currentUser().branch().orElse(null);
@@ -40,8 +45,22 @@ public class AuditQueryService {
                 // no active grant, use branch-scoped query
             }
         }
-        return PageResponse.from(repository.findByOrganizationIdAndBranchId(
-                organizationId, branchId,
-                PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(AuditLog::getCreatedAt)).and(Sort.by(Sort.Direction.DESC, PropertyPaths.path(AuditLog::getId))))), AuditLogResponse::from);
+        if (branchFilter != null) {
+            if (branchId != null && !branchId.equals(branchFilter)) {
+                return PageResponse.of(java.util.List.of(), 0, PageRequests.normalizeSize(size), 0, 0);
+            }
+            branchId = branchFilter;
+        }
+        var pageable = PageRequests.of(page, size, Sort.by(
+                Sort.Order.desc("createdAt"),
+                Sort.Order.desc("id")));
+        if (branchFilter == null && actorId == null && action == null
+                && from == null && to == null && requestId == null) {
+            return PageResponse.from(repository.findByOrganizationIdAndBranchId(
+                    organizationId, branchId, pageable), AuditLogResponse::from);
+        }
+        return PageResponse.from(repository.searchUnifiedScoped(organizationId,
+                branchId, from, to, action, actorId, requestId,
+                pageable), AuditLogResponse::from);
     }
 }

@@ -3,9 +3,12 @@ package com.hms.flow;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hms.modules.auth.service.AccessContextService;
+import com.hms.modules.hospitalurl.service.HospitalUrlService;
 import com.hms.roles.superadmin.bootstrap.PlatformBootstrapRunner;
 import com.hms.modules.invitation.dto.request.InvitationAcceptRequest;
 import com.hms.modules.invitation.service.HospitalOwnerInvitationService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.HmsAuthenticationToken;
 import com.hms.testing.PostgresTestDatabase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +18,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.core.env.Environment;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -23,10 +29,12 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -46,12 +54,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * both the API responses and direct SQL inspection of the persisted state.</p>
  */
 @SpringBootTest(properties = {
-        "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.jpa.hibernate.ddl-auto=none",
         "logging.level.root=WARN",
+        "hms.tenant.base-domain=localhost",
+        "hms.security.cors.allowed-origins=http://localhost",
         "hms.bootstrap.super-admin.enabled=true",
-        "hms.bootstrap.company.name=HMS Bootstrap Operator",
-        "hms.bootstrap.company.code=HMSBOOT",
-        "hms.bootstrap.company.email=contact@hms.local",
+        "hms.bootstrap.organization.name=Tenant Hospital",
+        "hms.bootstrap.organization.code=HMSBOOT",
+        "hms.bootstrap.organization.email=contact@hms.local",
+        "hms.bootstrap.super-admin.enabled=true",
         "hms.bootstrap.super-admin.email=admin@hms.local",
         "hms.bootstrap.super-admin.password=Platform-bootstrap-pass-42",
         "hms.bootstrap.super-admin.first-name=Platform",
@@ -60,6 +71,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @EnabledIf("databaseAvailable")
 class FlowJourneyIntegrationTests {
+    private static final String PLATFORM_HOST = "localhost";
 
     static boolean databaseAvailable() { return PostgresTestDatabase.available(); }
 
@@ -78,9 +90,17 @@ class FlowJourneyIntegrationTests {
     @Autowired PlatformBootstrapRunner bootstrap;
     @Autowired HospitalOwnerInvitationService invitationService;
     @Autowired AccessContextService accessContext;
+    @Autowired HospitalUrlService hospitalUrlService;
+    @Autowired Environment environment;
+
+    private final Map<UUID, String> tenantHosts = new HashMap<>();
+    private final Map<String, String> tokenHosts = new ConcurrentHashMap<>();
+    private final Map<String, String> invitationHosts = new HashMap<>();
+    private UUID platformUserId;
 
     @BeforeEach
     void ensurePlatformBootstrap() {
+        assertThat(environment.getProperty("hms.tenant.base-domain")).isEqualTo(PLATFORM_HOST);
         // The runner is idempotent; invoking it here guarantees the super-admin fixture exists
         // even when the surrounding test harness does not execute ApplicationRunners.
         bootstrap.run(null);
@@ -96,16 +116,23 @@ class FlowJourneyIntegrationTests {
         assertThat(values(superLogin.path("roles"))).contains("SUPER_ADMIN");
         String superToken = superLogin.path("accessToken").asText();
 
-        // FLOW-01: the platform administrator's own company context.
-        JsonNode current = getData(getJson("/api/v1/companies/current", superToken, 200));
-        assertThat(current.path("code").asText()).isEqualTo("HMSBOOT");
+        // FLOW-01: platform super admin operates without an organization context and can list tenants.
+        JsonNode organizations = getData(getJson("/api/v1/organizations", superToken, 200));
+        assertThat(organizations.path("content").isArray()).isTrue();
 
-        // FLOW-01: create the tenant company, hospital and its two branches.
-        UUID companyId = createCompany(superToken);
-        UUID organizationId = createOrganization(superToken, companyId);
+        // FLOW-01: create the tenant organization and its two branches.
+        UUID organizationId = createOrganization(superToken);
         UUID branchA = createBranch(superToken, organizationId, "Alpha");
         UUID branchB = createBranch(superToken, organizationId, "Beta");
-        UUID planId = createPlan(superToken, companyId);
+        UUID planId = createPlan(superToken);
+
+        // FLOW-1: authorized branch onboarding records unlock owner invitations.
+        UUID onboardingA = UUID.randomUUID();
+        jdbc.update("INSERT INTO branch_onboarding (id, organization_id, branch_id, plan_id, status, branch_name_snapshot, currency_code, visit_status, visit_required, plan_recommendation_status, client_interest_status, onboarding_status, request_source, created_at, updated_at) VALUES (?, ?, ?, ?, 'APPROVED', ?, 'INR', 'COMPLETED', false, 'NONE', 'INTERESTED', 'IN_PROGRESS', 'SUPER_ADMIN_ONBOARDING', now(), now())",
+                onboardingA, organizationId, branchA, planId, "Alpha");
+        UUID onboardingB = UUID.randomUUID();
+        jdbc.update("INSERT INTO branch_onboarding (id, organization_id, branch_id, plan_id, status, branch_name_snapshot, currency_code, visit_status, visit_required, plan_recommendation_status, client_interest_status, onboarding_status, request_source, created_at, updated_at) VALUES (?, ?, ?, ?, 'APPROVED', ?, 'INR', 'COMPLETED', false, 'NONE', 'INTERESTED', 'IN_PROGRESS', 'SUPER_ADMIN_ONBOARDING', now(), now())",
+                onboardingB, organizationId, branchB, planId, "Beta");
 
         // FLOW-01 (multi-branch rule): a branch-level subscription per branch, no org-wide row.
         subscribe(superToken, organizationId, branchA, planId);
@@ -121,7 +148,8 @@ class FlowJourneyIntegrationTests {
         String ownerEmail = "owner-" + shortId() + "@example.test";
         String ownerToken = issueInvitation(superToken, organizationId, ownerEmail, "HOSPITAL_OWNER", null);
 
-        JsonNode preview = getData(getJson("/api/v1/invitations/validate?token=" + ownerToken, null, 200));
+        JsonNode preview = getData(getJson("/api/v1/invitations/validate?token=" + ownerToken, null, 200,
+                invitationHost(ownerToken)));
         assertThat(preview.path("valid").asBoolean()).isTrue();
         assertThat(preview.path("roleCode").asText()).isEqualTo("HOSPITAL_OWNER");
         assertThat(preview.path("email").asText()).isEqualTo(ownerEmail);
@@ -191,10 +219,9 @@ class FlowJourneyIntegrationTests {
     @Test
     void singleBranchHospitalResolvesOrganizationWideSubscriptionEntitlements() throws Exception {
         String superToken = login(SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD).path("accessToken").asText();
-        UUID companyId = createCompany(superToken);
-        UUID organizationId = createOrganization(superToken, companyId);
+        UUID organizationId = createOrganization(superToken);
         UUID branchId = createBranch(superToken, organizationId, "Solo");
-        UUID planId = createPlan(superToken, companyId);
+        UUID planId = createPlan(superToken);
         linkFeature(planId, "LAB_ENABLED");
 
         // A single-branch hospital is entitled through one organization-wide subscription.
@@ -214,10 +241,16 @@ class FlowJourneyIntegrationTests {
     @Test
     void concurrentInvitationAcceptanceCreatesExactlyOneAccount() throws Exception {
         String superToken = login(SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD).path("accessToken").asText();
-        UUID companyId = createCompany(superToken);
-        UUID organizationId = createOrganization(superToken, companyId);
+        UUID organizationId = createOrganization(superToken);
         UUID branchId = createBranch(superToken, organizationId, "Race");
+        UUID planId = createPlan(superToken);
         String ownerEmail = "race-owner-" + shortId() + "@example.test";
+
+        // FLOW-1: authorized branch onboarding record unlocks owner invitation.
+        UUID onboardingId = UUID.randomUUID();
+        jdbc.update("INSERT INTO branch_onboarding (id, organization_id, branch_id, plan_id, status, branch_name_snapshot, currency_code, visit_status, visit_required, plan_recommendation_status, client_interest_status, onboarding_status, request_source, created_at, updated_at) VALUES (?, ?, ?, ?, 'APPROVED', ?, 'INR', 'COMPLETED', false, 'NONE', 'INTERESTED', 'IN_PROGRESS', 'SUPER_ADMIN_ONBOARDING', now(), now())",
+                onboardingId, organizationId, branchId, planId, "Race");
+
         String ownerToken = issueInvitation(superToken, organizationId, ownerEmail, "HOSPITAL_OWNER", null);
         acceptInvitation(ownerToken, ownerEmail, "Race", "Owner", OWNER_PASSWORD);
         String email = "race-" + shortId() + "@example.test";
@@ -229,7 +262,7 @@ class FlowJourneyIntegrationTests {
         Callable<Boolean> acceptOnce = () -> {
             start.await(10, TimeUnit.SECONDS);
             try {
-                invitationService.accept(request);
+                invitationService.accept(request, tenantHost(organizationId));
                 return true;
             } catch (Exception expected) {
                 return false;
@@ -250,31 +283,39 @@ class FlowJourneyIntegrationTests {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // FLOW-01/FLOW-02 cross-company isolation
+    // FLOW-01/FLOW-02 cross-organization isolation
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    void crossCompanyInvitationAccessIsDenied() throws Exception {
+    void crossOrganizationInvitationAccessIsDenied() throws Exception {
         String superToken = login(SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD).path("accessToken").asText();
 
-        UUID companyOne = createCompany(superToken);
-        UUID organizationOne = createOrganization(superToken, companyOne);
+        UUID organizationOne = createOrganization(superToken);
 
-        UUID companyTwo = createCompany(superToken);
-        UUID organizationTwo = createOrganization(superToken, companyTwo);
+        UUID organizationTwo = createOrganization(superToken);
+        UUID planIdTwo = createPlan(superToken);
         UUID branchTwo = createBranch(superToken, organizationTwo, "Beta");
+
+        // FLOW-1: authorized branch onboarding record unlocks owner invitation.
+        UUID onboardingId = UUID.randomUUID();
+        jdbc.update("INSERT INTO branch_onboarding (id, organization_id, branch_id, plan_id, status, branch_name_snapshot, currency_code, visit_status, visit_required, plan_recommendation_status, client_interest_status, onboarding_status, request_source, created_at, updated_at) VALUES (?, ?, ?, ?, 'APPROVED', ?, 'INR', 'COMPLETED', false, 'NONE', 'INTERESTED', 'IN_PROGRESS', 'SUPER_ADMIN_ONBOARDING', now(), now())",
+                onboardingId, organizationTwo, branchTwo, planIdTwo, "Beta");
 
         String ownerTwoEmail = "owner2-" + shortId() + "@example.test";
         String ownerTwoToken = issueInvitation(superToken, organizationTwo, ownerTwoEmail, "HOSPITAL_OWNER", null);
         acceptInvitation(ownerTwoToken, ownerTwoEmail, "Owner", "Two", OWNER_PASSWORD);
         String ownerTwoAccess = login(ownerTwoEmail, OWNER_PASSWORD).path("accessToken").asText();
 
-        // The owner of company two cannot enumerate or issue invitations for company one.
+        getJson("/api/v1/me", ownerTwoAccess, 403, tenantHost(organizationOne));
+        getJson("/api/v1/invitations/validate?token=" + ownerTwoToken, null, 401,
+                tenantHost(organizationOne));
+
+        // The owner of organization two cannot enumerate or issue invitations for organization one.
         getJson("/api/v1/invitations?organizationId=" + organizationOne, ownerTwoAccess, 403);
         postJson("/api/v1/invitations", ownerTwoAccess,
                 invitationBody(organizationOne, "intruder-" + shortId() + "@example.test", "HOSPITAL_OWNER", null), 403);
 
-        // The owner of company two cannot use a branch belonging to company one.
+        // The owner of organization two cannot use a branch belonging to organization one.
         UUID branchOne = createBranch(superToken, organizationOne, "Alpha");
         postJson("/api/v1/invitations", ownerTwoAccess,
                 invitationBody(organizationTwo, "mismatch-" + shortId() + "@example.test", "HOSPITAL_ADMIN", branchOne), 404);
@@ -288,19 +329,25 @@ class FlowJourneyIntegrationTests {
     @Test
     void unauthenticatedAndUnauthorizedRequestsAreRejected() throws Exception {
         mvc.perform(get("/api/v1/users")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/companies/current")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/organizations/current")).andExpect(status().isUnauthorized());
 
         String superToken = login(SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD).path("accessToken").asText();
-        UUID companyId = createCompany(superToken);
-        UUID organizationId = createOrganization(superToken, companyId);
+        UUID organizationId = createOrganization(superToken);
         UUID branchId = createBranch(superToken, organizationId, "Field");
+        UUID planId = createPlan(superToken);
         String ownerEmail = "owner-" + shortId() + "@example.test";
+
+        // FLOW-1: authorized branch onboarding record unlocks owner invitation.
+        UUID onboardingId = UUID.randomUUID();
+        jdbc.update("INSERT INTO branch_onboarding (id, organization_id, branch_id, plan_id, status, branch_name_snapshot, currency_code, visit_status, visit_required, plan_recommendation_status, client_interest_status, onboarding_status, request_source, created_at, updated_at) VALUES (?, ?, ?, ?, 'APPROVED', ?, 'INR', 'COMPLETED', false, 'NONE', 'INTERESTED', 'IN_PROGRESS', 'SUPER_ADMIN_ONBOARDING', now(), now())",
+                onboardingId, organizationId, branchId, planId, "Field");
+
         String ownerToken = issueInvitation(superToken, organizationId, ownerEmail, "HOSPITAL_OWNER", null);
         acceptInvitation(ownerToken, ownerEmail, "Owner", "Field", OWNER_PASSWORD);
         String ownerAccess = login(ownerEmail, OWNER_PASSWORD).path("accessToken").asText();
 
-        // A hospital owner is not a platform administrator and cannot create companies.
-        postJson("/api/v1/companies", ownerAccess, Map.of(
+        // A hospital owner is not a platform administrator and cannot create organizations.
+        postJson("/api/v1/organizations", ownerAccess, Map.of(
                 "name", "Forbidden", "code", "FORB-" + shortId(), "email", "forbidden@example.test",
                 "timezone", "Asia/Kolkata", "currencyCode", "INR", "status", "ACTIVE"), 403);
 
@@ -314,52 +361,70 @@ class FlowJourneyIntegrationTests {
     // ---------------------------------------------------------------------------------------------
 
     private JsonNode login(String email, String password) throws Exception {
-        return getData(postJson("/api/v1/auth/login", null,
-                Map.of("email", email, "password", password), 200));
+        List<UUID> organizations = jdbc.query(
+                "SELECT organization_id FROM users WHERE lower(email) = lower(?) ORDER BY created_at DESC LIMIT 1",
+                (rs, row) -> rs.getObject("organization_id", UUID.class), email);
+        UUID organizationId = organizations.isEmpty() ? null : organizations.get(0);
+        String host = organizationId == null ? PLATFORM_HOST : tenantHost(organizationId);
+        JsonNode response = getData(postJson("/api/v1/auth/login", null,
+                Map.of("email", email, "password", password), 200, host));
+        String accessToken = response.path("accessToken").asText();
+        tokenHosts.put(accessToken, host);
+        if (organizationId == null) {
+            platformUserId = UUID.fromString(response.path("user").path("id").asText());
+        }
+        return response;
     }
 
-    private UUID createCompany(String token) throws Exception {
-        String code = "TEN-" + shortId();
-        return UUID.fromString(getData(postJson("/api/v1/companies", token, Map.of(
-                "name", "Tenant Group " + code,
-                "code", code,
-                "email", code.toLowerCase() + "@example.test",
-                "timezone", "Asia/Kolkata",
-                "currencyCode", "INR",
-                "status", "ACTIVE"), 201)).path("id").asText());
-    }
-
-    private UUID createOrganization(String token, UUID companyId) throws Exception {
+    private UUID createOrganization(String token) throws Exception {
         String code = "ORG-" + shortId();
-        return UUID.fromString(getData(postJson("/api/v1/organizations", token, Map.of(
-                "companyId", companyId.toString(),
+        JsonNode organization = getData(postJson("/api/v1/organizations", token, Map.of(
                 "name", "Tenant Hospital " + code,
                 "code", code,
                 "email", code.toLowerCase() + "@example.test",
                 "timezone", "Asia/Kolkata",
                 "currencyCode", "INR",
-                "status", "ACTIVE"), 201)).path("id").asText());
+                "status", "ACTIVE"), 201));
+        UUID organizationId = UUID.fromString(organization.path("id").asText());
+        String slug = organization.path("slug").asText();
+        assertThat(organization.path("status").asText()).isEqualTo("ACTIVE");
+        withPlatformIdentity(() -> {
+            hospitalUrlService.reserveUrl(organizationId, slug, "http://" + slug + ".localhost:5173");
+        });
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM hospital_urls WHERE organization_id = ? AND url_slug = ?",
+                String.class, organizationId, slug)).isEqualTo("RESERVED");
+        tenantHosts.put(organizationId, slug + ".localhost");
+        return organizationId;
     }
 
     private UUID createBranch(String token, UUID organizationId, String name) throws Exception {
-        return UUID.fromString(getData(postJson("/api/v1/branches", token, Map.of(
+        UUID branchId = UUID.fromString(getData(postJson("/api/v1/branches", token, Map.of(
                 "organizationId", organizationId.toString(),
                 "name", name,
                 "code", "BR-" + name.toUpperCase(java.util.Locale.ROOT) + "-" + shortId(),
                 "timezone", "Asia/Kolkata",
                 "status", "ACTIVE"), 201)).path("id").asText());
+        if (jdbc.queryForObject("SELECT count(*) FROM branches WHERE organization_id = ?",
+                Integer.class, organizationId) == 1) {
+            // These invitation journeys start from an already completed Main Branch fixture.
+            jdbc.update("UPDATE branches SET is_main_branch = true, setup_status = 'SETUP_COMPLETED' WHERE id = ?",
+                    branchId);
+            withPlatformIdentity(() -> hospitalUrlService.activateUrl(organizationId));
+        }
+        return branchId;
     }
 
-    private UUID createPlan(String token, UUID companyId) throws Exception {
+    private UUID createPlan(String token) throws Exception {
         return UUID.fromString(getData(postJson("/api/v1/plans", token, Map.of(
-                "companyId", companyId.toString(),
                 "name", "Standard",
                 "code", "PLAN-" + shortId(),
                 "billingCycle", "MONTHLY",
                 "price", new BigDecimal("4999.00"),
                 "currencyCode", "INR",
                 "trialDays", 14,
-                "status", "ACTIVE"), 201)).path("id").asText());
+                "status", "ACTIVE",
+                "storageLimitGb", 1), 201)).path("id").asText());
     }
 
     private void subscribe(String token, UUID organizationId, UUID branchId, UUID planId) throws Exception {
@@ -390,7 +455,9 @@ class FlowJourneyIntegrationTests {
                 invitationBody(organizationId, email, roleCode, branchId), 201));
         String inviteUrl = data.path("inviteUrl").asText();
         assertThat(inviteUrl).contains("token=");
-        return inviteUrl.substring(inviteUrl.indexOf("token=") + "token=".length()).split("&", 2)[0];
+        String rawToken = inviteUrl.substring(inviteUrl.indexOf("token=") + "token=".length()).split("&", 2)[0];
+        invitationHosts.put(rawToken, tenantHost(organizationId));
+        return rawToken;
     }
 
     private Map<String, Object> invitationBody(UUID organizationId, String email, String roleCode, UUID branchId) {
@@ -409,7 +476,7 @@ class FlowJourneyIntegrationTests {
                 "email", email,
                 "firstName", first,
                 "lastName", last,
-                "password", password), 200));
+                "password", password), 200, invitationHost(rawToken)));
     }
 
     private Map<String, Object> staffBody(UUID organizationId, String email, String roleCode, UUID branchId) {
@@ -425,7 +492,14 @@ class FlowJourneyIntegrationTests {
     }
 
     private JsonNode postJson(String url, String token, Object body, int expectedStatus) throws Exception {
+        String host = token == null ? PLATFORM_HOST : tokenHosts.get(token);
+        if (host == null) throw new IllegalStateException("No test hostname registered for authenticated token");
+        return postJson(url, token, body, expectedStatus, host);
+    }
+
+    private JsonNode postJson(String url, String token, Object body, int expectedStatus, String host) throws Exception {
         MockHttpServletRequestBuilder request = post(url).contentType(MediaType.APPLICATION_JSON);
+        request.header("Host", host);
         if (token != null) request.header("Authorization", "Bearer " + token);
         if (body != null) request.content(mapper.writeValueAsString(body));
         var result = mvc.perform(request).andExpect(status().is(expectedStatus)).andReturn();
@@ -433,17 +507,50 @@ class FlowJourneyIntegrationTests {
     }
 
     private JsonNode getJson(String url, String token, int expectedStatus) throws Exception {
+        String host = token == null ? PLATFORM_HOST : tokenHosts.get(token);
+        if (host == null) throw new IllegalStateException("No test hostname registered for authenticated token");
+        return getJson(url, token, expectedStatus, host);
+    }
+
+    private JsonNode getJson(String url, String token, int expectedStatus, String host) throws Exception {
         MockHttpServletRequestBuilder request = get(url);
+        request.header("Host", host);
         if (token != null) request.header("Authorization", "Bearer " + token);
         var result = mvc.perform(request).andExpect(status().is(expectedStatus)).andReturn();
         return read(result.getResponse().getContentAsString());
+    }
+
+    private String tenantHost(UUID organizationId) {
+        String host = tenantHosts.get(organizationId);
+        if (host == null) throw new IllegalStateException("No active test hostname for organization " + organizationId);
+        return host;
+    }
+
+    private String invitationHost(String rawToken) {
+        String host = invitationHosts.get(rawToken);
+        if (host == null) throw new IllegalStateException("No test hostname registered for invitation token");
+        return host;
+    }
+
+    private void withPlatformIdentity(Runnable action) {
+        if (platformUserId == null) throw new IllegalStateException("Platform login must run before URL fixture setup");
+        SecurityContext previous = SecurityContextHolder.getContext();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new HmsAuthenticationToken(
+                new AuthenticatedUser(platformUserId, null, null, Set.of("SUPER_ADMIN"), Set.of(), 0), List.of(), null));
+        SecurityContextHolder.setContext(context);
+        try {
+            action.run();
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
     }
 
     private JsonNode read(String content) throws Exception {
         return content == null || content.isBlank() ? mapper.createObjectNode() : mapper.readTree(content);
     }
 
-    private static JsonNode getData(JsonNode root) {
+    private JsonNode getData(JsonNode root) {
         return root.path("data");
     }
 

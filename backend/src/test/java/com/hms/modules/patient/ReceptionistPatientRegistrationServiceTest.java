@@ -71,7 +71,7 @@ class ReceptionistPatientRegistrationServiceTest {
     private void mockAuth() {
         org.mockito.Mockito.doReturn(ORG_ID).when(auth).requireOrganizationId();
         var user = new com.hms.security.AuthenticatedUser(
-                USER_ID, null, ORG_ID, BRANCH_ID,
+                USER_ID, ORG_ID, BRANCH_ID,
                 java.util.Set.of("RECEPTIONIST"), java.util.Set.of("RECEP_PATIENT_CREATE"), 0L);
         org.mockito.Mockito.doReturn(user).when(auth).currentUser();
         org.mockito.Mockito.doReturn(USER_ID).when(auth).currentUserId();

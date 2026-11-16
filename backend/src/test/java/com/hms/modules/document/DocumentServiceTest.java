@@ -73,7 +73,7 @@ class DocumentServiceTest {
     }
 
     private AuthenticatedUser user() {
-        return new AuthenticatedUser(userId, UUID.randomUUID(), organizationId, branchId, Set.of(), Set.of(), 1L);
+        return new AuthenticatedUser(userId, organizationId, branchId, Set.of(), Set.of(), 1L);
     }
 
     private void stubIdentity() {

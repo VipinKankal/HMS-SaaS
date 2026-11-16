@@ -15,7 +15,7 @@ public class SubscriptionStateTransitionPolicy {
             "TRIAL", Set.of("ACTIVE"),
             "ACTIVE", Set.of("PAUSED", "EXPIRED", "CANCELLED"),
             "PAUSED", Set.of("ACTIVE", "EXPIRED", "CANCELLED"),
-            "EXPIRED", Set.of(),
+            "EXPIRED", Set.of("ACTIVE"),
             "CANCELLED", Set.of()
     );
 

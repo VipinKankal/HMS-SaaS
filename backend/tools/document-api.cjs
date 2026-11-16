@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
+const inventoryOnly = process.argv.includes('--inventory-only');
 const walk = dir => fs.readdirSync(dir, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(path.join(dir,e.name)) : [path.join(dir,e.name)]);
 const files = walk(path.join(root,'src/main/java/com/hms')).filter(f=>f.endsWith('.java'));
 const sources = new Map(files.map(f=>[path.basename(f,'.java'),fs.readFileSync(f,'utf8')]));
@@ -62,10 +63,11 @@ for(const file of files.filter(f=>/@RestController\b/.test(sources.get(path.base
     .replace(/\s*@(?:io\.swagger\.v3\.oas\.annotations\.responses\.)?ApiResponse\((?:[^()]|\([^()]*\))*\)\s*/g,'\n    ')
     .replace(/\s*@(?:io\.swagger\.v3\.oas\.annotations\.tags\.)?Tag\((?:[^()]|\([^()]*\))*\)\s*/g,'\n');
   const module=source.match(/package com\.hms\.(?:(?:modules|roles|security)\.)?(\w+)/)[1], label=labels[module]||words(module), name=path.basename(file,'.java');
-  const baseMapping=source.match(/@RequestMapping\(([^)]*)\)/)?.[1];
-  const bases=baseMapping?mappingPaths(baseMapping):[];
+  const classHeader=source.slice(0, source.indexOf('class '+name));
+  const baseMapping=classHeader.match(/@RequestMapping\(([^)]*)\)/)?.[1];
+  const bases=baseMapping?mappingPaths(baseMapping):[''];
   const base=bases[0];
-  if(!base) throw Error('Unrecognized base mapping '+file);
+  if(!bases.length) throw Error('Unrecognized base mapping '+file);
   const edits=[];
   const ms=methods(source);
   for(const m of source.matchAll(/@(Get|Post|Put|Patch|Delete|Request)Mapping(?:\(([^)]*)\))?/g)) {
@@ -92,7 +94,7 @@ for(const file of files.filter(f=>/@RestController\b/.test(sources.get(path.base
   }
   for(const e of edits.reverse()) source=source.slice(0,e.index)+e.text+source.slice(e.index);
   source=source.replace('@RestController','@io.swagger.v3.oas.annotations.tags.Tag(name = '+quoted(label)+')\n@RestController');
-  fs.writeFileSync(file,source);
+  if (!inventoryOnly) fs.writeFileSync(file,source);
 }
 inventory.sort((a,b)=>a.module.localeCompare(b.module)||a.endpoint.localeCompare(b.endpoint)||a.method.localeCompare(b.method));
 fs.mkdirSync(path.join(root,'docs'),{recursive:true});
@@ -136,5 +138,5 @@ for(const module of [...new Set(inventory.map(x=>x.module))]) {
   for(const row of inventory.filter(x=>x.module===module)) document+='| '+[row.module,row.method,'`'+row.endpoint+'`',row.auth,row.description].join(' | ')+' |\n';
   document+='\n';
 }
-fs.writeFileSync(path.join(root,'API_DOCUMENTATION.md'),document);
+if (!inventoryOnly) fs.writeFileSync(path.join(root,'API_DOCUMENTATION.md'),document);
 console.log('Documented '+inventory.length+' operations in '+new Set(inventory.map(x=>x.module)).size+' modules.');

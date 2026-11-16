@@ -41,7 +41,6 @@ public class AuditService {
         authorizationService.currentUserOptional().ifPresent(user -> applyIdentity(log, user));
         if (log.getOrganizationId() == null) {
             com.hms.security.tenant.TenantContextHolder.current().ifPresent(tenant -> {
-                log.setCompanyId(tenant.companyId());
                 log.setOrganizationId(tenant.organizationId());
                 log.setBranchId(tenant.branchId());
                 log.setUserId(tenant.userId());
@@ -63,7 +62,6 @@ public class AuditService {
     }
 
     private static void applyIdentity(AuditLog log, AuthenticatedUser user) {
-        log.setCompanyId(user.companyId());
         log.setOrganizationId(user.organizationId());
         log.setBranchId(user.branchId());
         log.setUserId(user.userId());

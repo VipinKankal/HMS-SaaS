@@ -33,4 +33,21 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
             @Param("to") Instant to,
             @Param("action") String action,
             org.springframework.data.domain.Pageable pageable);
+
+    @Query("select a from AuditLog a where a.organizationId = :organizationId "
+            + "and (cast(:branchId as uuid) is null or a.branchId is null or a.branchId = :branchId) "
+            + "and (cast(:from as timestamp) is null or a.createdAt >= :from) "
+            + "and (cast(:to as timestamp) is null or a.createdAt <= :to) "
+            + "and (cast(:action as string) is null or a.action = :action) "
+            + "and (cast(:userId as uuid) is null or a.userId = :userId) "
+            + "and (cast(:requestId as string) is null or a.requestId = :requestId)")
+    org.springframework.data.domain.Page<AuditLog> searchUnifiedScoped(
+            @Param("organizationId") UUID organizationId,
+            @Param("branchId") UUID branchId,
+            @Param("from") Instant from,
+            @Param("to") Instant to,
+            @Param("action") String action,
+            @Param("userId") UUID userId,
+            @Param("requestId") String requestId,
+            org.springframework.data.domain.Pageable pageable);
 }

@@ -2,7 +2,6 @@ package com.hms.modules.radiology.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,7 +59,7 @@ public class RadiologyOrderService {
     public PageResponse<RadiologyOrderResponse> list(UUID patientId, UUID procedureId, String status,
                                                      int page, int size) {
         UUID branchId = authorizationService.requireBranchId();
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, PropertyPaths.path(RadiologyOrder::getCreatedAt)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<RadiologyOrder> results = repository.search(patientId, procedureId, status, branchId, pageRequest);
         return PageResponse.from(results, RadiologyOrderMapper::toResponse);
     }

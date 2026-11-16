@@ -17,10 +17,10 @@ public interface SaasRefundRepository extends JpaRepository<SaasRefund, UUID> {
             select r from SaasRefund r
             join SaasPayment p on p.id = r.saasPaymentId
             join SaasInvoice i on i.id = p.saasInvoiceId
-            where (:companyId is null or i.companyId = :companyId)
+            where (:organizationId is null or i.organizationId = :organizationId)
               and (:status is null or r.status = :status)
             """)
-    Page<SaasRefund> search(@Param("companyId") UUID companyId,
+    Page<SaasRefund> search(@Param("organizationId") UUID organizationId,
                             @Param("status") String status,
                             Pageable pageable);
 }

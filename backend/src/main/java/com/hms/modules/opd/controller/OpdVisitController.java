@@ -26,7 +26,6 @@ import com.hms.modules.opd.dto.request.OpdVisitRequest;
 import com.hms.modules.opd.dto.request.OpdVisitStatusRequest;
 import com.hms.modules.opd.dto.response.OpdVisitResponse;
 import com.hms.modules.opd.service.OpdVisitService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Outpatient Care")
 @RestController
 @RequestMapping("/api/v1")
 public class OpdVisitController {
@@ -36,8 +35,6 @@ public class OpdVisitController {
     public OpdVisitController(OpdVisitService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Opd Visit", description = "list Opd Visit. Service authorization checks include OPD_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/opd-visits")
     public ResponseEntity<ApiResponse<PageResponse<OpdVisitResponse>>> list(
             @RequestParam(required = false) UUID patientId,
@@ -54,8 +51,6 @@ public class OpdVisitController {
                 service.list(patientId, doctorId, status, visitDateStart, from, to, page, size),
                 "OPD visits retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Legacy Opd Visit", description = "list Legacy Opd Visit. Service authorization checks include OPD_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/opd/visits")
     public ResponseEntity<ApiResponse<PageResponse<OpdVisitResponse>>> listLegacy(
             @RequestParam(required = false) UUID patientId,
@@ -68,8 +63,6 @@ public class OpdVisitController {
                 service.list(patientId, doctorId, status, null, null, null, page, size),
                 "OPD visits retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Opd Visit", description = "get Opd Visit. Service authorization checks include OPD_VIEW. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping({"/opd-visits/{id}", "/opd/visits/{id}"})
     public ResponseEntity<ApiResponse<OpdVisitResponse>> get(
             @PathVariable UUID id,
@@ -77,8 +70,6 @@ public class OpdVisitController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "OPD visit retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Opd Visit", description = "create Opd Visit. Service authorization checks include OPD_CREATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping({"/opd-visits", "/opd/visits"})
     public ResponseEntity<ApiResponse<OpdVisitResponse>> create(
             @Valid @RequestBody OpdVisitRequest request,
@@ -86,8 +77,6 @@ public class OpdVisitController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "OPD visit created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Opd Visit", description = "update Opd Visit. Service authorization checks include OPD_UPDATE. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping({"/opd-visits/{id}", "/opd/visits/{id}"})
     public ResponseEntity<ApiResponse<OpdVisitResponse>> update(
             @PathVariable UUID id,
@@ -96,8 +85,6 @@ public class OpdVisitController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "OPD visit updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Status Opd Visit", description = "update Status Opd Visit. Service authorization checks include COMPLETED. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping({"/opd-visits/{id}/status"})
     public ResponseEntity<ApiResponse<OpdVisitResponse>> updateStatus(
             @PathVariable UUID id,
@@ -106,8 +93,6 @@ public class OpdVisitController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.updateStatus(id, request.status()), "OPD visit status updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "check In Opd Visit", description = "check In Opd Visit. Service authorization checks include COMPLETED. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping({"/opd/visits/{id}/check-in"})
     public ResponseEntity<ApiResponse<OpdVisitResponse>> checkIn(
             @PathVariable UUID id,
@@ -115,8 +100,6 @@ public class OpdVisitController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.updateStatus(id, "WAITING"), "OPD visit checked in", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "complete Opd Visit", description = "complete Opd Visit. Service authorization checks include COMPLETED. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping({"/opd/visits/{id}/complete"})
     public ResponseEntity<ApiResponse<OpdVisitResponse>> complete(
             @PathVariable UUID id,

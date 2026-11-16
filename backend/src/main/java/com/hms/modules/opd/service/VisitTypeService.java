@@ -2,7 +2,6 @@ package com.hms.modules.opd.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +16,7 @@ import com.hms.modules.opd.dto.response.VisitTypeResponse;
 import com.hms.modules.opd.entity.VisitType;
 import com.hms.modules.opd.mapper.VisitTypeMapper;
 import com.hms.modules.opd.repository.VisitTypeRepository;
+
 @Service
 public class VisitTypeService {
 
@@ -29,7 +29,7 @@ public class VisitTypeService {
 
     public VisitTypeService(VisitTypeRepository repository, com.hms.security.AuthorizationService authorization) {
         this.repository = repository;
-        this.authorization=authorization;
+        this.authorization = authorization;
     }
 
     @Transactional(readOnly = true)
@@ -38,8 +38,8 @@ public class VisitTypeService {
         PageRequest pageRequest = PageRequest.of(
                 Math.max(page, 0),
                 normalizedSize(size),
-                Sort.by(Sort.Direction.ASC, PropertyPaths.path(VisitType::getName)));
-        Page<VisitType> results = repository.search(authorization.requireOrganizationId(),status,pageRequest);
+                Sort.by(Sort.Direction.ASC, "name"));
+        Page<VisitType> results = repository.search(authorization.requireOrganizationId(), status, pageRequest);
         return PageResponse.from(results, VisitTypeMapper::toResponse);
     }
 
@@ -71,8 +71,8 @@ public class VisitTypeService {
     }
 
     private VisitType require(UUID id) {
-        return repository.findById(id).filter(t -> authorization.requireOrganizationId().equals(t.getOrganizationId())).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Visit type not found"));
+        return repository.findById(id).filter(t -> authorization.requireOrganizationId().equals(t.getOrganizationId()))
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Visit type not found"));
     }
 
     private static int normalizedSize(int size) {

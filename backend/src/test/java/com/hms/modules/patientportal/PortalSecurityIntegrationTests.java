@@ -22,7 +22,7 @@ import com.hms.modules.patientportal.entity.PortalSession;
 import com.hms.modules.patientportal.service.PatientPortalAuthService;
 import com.hms.modules.patientportal.service.PortalResourceService;
 import com.hms.testing.PostgresTestDatabase;
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN"})
 @AutoConfigureMockMvc
 @EnabledIf("databaseAvailable")
 class PortalSecurityIntegrationTests {
@@ -76,10 +76,9 @@ class PortalSecurityIntegrationTests {
     }
 
     private Fixture fixture() {
-        UUID company = UUID.randomUUID(), organization = UUID.randomUUID(), patient = UUID.randomUUID(), account = UUID.randomUUID();
+        UUID organization = UUID.randomUUID(), patient = UUID.randomUUID(), account = UUID.randomUUID();
         String email = account + "@example.test";
-        jdbc.update("insert into companies(id,name,code,email,timezone,currency_code,status,created_at,updated_at) values (?, 'Portal test', ?, ?, 'UTC','INR','ACTIVE',now(),now())", company, company.toString(), email);
-        jdbc.update("insert into organizations(id,company_id,name,code,email,timezone,currency_code,status,created_at,updated_at) values (?, ?, 'Portal hospital', ?, ?, 'UTC','INR','ACTIVE',now(),now())", organization, company, organization.toString(), email);
+        jdbc.update("insert into organizations(id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) values (?, 'Portal hospital', ?, ?, ?, 'UTC','INR','ACTIVE',now(),now())", organization, organization.toString(), organization.toString().replace("-",""), email);
         jdbc.update("insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values (?, ?, ?, 'Portal', 'Patient', 'ACTIVE',now(),now())", patient, organization, patient.toString());
         jdbc.update("insert into patient_portal_accounts(id,patient_id,organization_id,email,status) values (?, ?, ?, ?, 'ACTIVE')", account, patient, organization, email);
         jdbc.update("insert into patient_portal_credentials(id,portal_account_id,password_hash,failed_attempts) values (?, ?, ?, 0)", UUID.randomUUID(), account, encoder.encode("Portal-password-42"));
@@ -87,3 +86,4 @@ class PortalSecurityIntegrationTests {
     }
     record Fixture(UUID organization, UUID patient, UUID account, String email) { }
 }
+

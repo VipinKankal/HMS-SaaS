@@ -93,7 +93,7 @@ public class LaboratoryPricing {
         UUID org=owner();
         if(adjustments==null || adjustments.isEmpty() || adjustments.size()>500)
             throw new BusinessValidationException("LAB_BATCH_INVALID", "Provide 1 to 500 price rows");
-        lockTests(org,adjustments.stream().filter(Objects::nonNull).map(Adjustment::testId).filter(Objects::nonNull).toList());
+        lockTests(org,adjustments.stream().filter(Objects::nonNull).map(a -> a.testId()).filter(Objects::nonNull).toList());
         List<Row> rows=new ArrayList<>();
         List<Result> errors=new ArrayList<>();
         for (Adjustment a:adjustments) {
@@ -142,7 +142,7 @@ public class LaboratoryPricing {
         UUID org=owner();
         if(rows==null || rows.isEmpty() || rows.size()>500)
             throw new BusinessValidationException("LAB_BATCH_INVALID","Provide 1 to 500 price rows");
-        lockTests(org,rows.stream().filter(Objects::nonNull).map(Row::testId).filter(Objects::nonNull).toList());
+        lockTests(org,rows.stream().filter(Objects::nonNull).map(row -> row.testId()).filter(Objects::nonNull).toList());
         Set<String> scopes=new HashSet<>();
         List<Result> results=rows.stream().map(row->{
             List<String> errors=validate(org,row,scopes);
@@ -176,7 +176,7 @@ public class LaboratoryPricing {
             (rs,n)->new Row(rs.getObject("test_id",UUID.class),rs.getObject("branch_id",UUID.class),rs.getBigDecimal("price"),
                 rs.getBigDecimal("mrp"),rs.getBigDecimal("selling_price"),rs.getTimestamp("effective_from").toInstant(),
                 rs.getString("reason"),rs.getObject("base_version_id",UUID.class)),id);
-        lockTests(org,rows.stream().map(Row::testId).toList());
+        lockTests(org,rows.stream().map(row -> row.testId()).toList());
         Set<String> scopes=new HashSet<>();
         for(Row row:rows) {
             var errors=validate(org,row,scopes);

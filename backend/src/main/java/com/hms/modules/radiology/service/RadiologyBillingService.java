@@ -18,10 +18,10 @@ public class RadiologyBillingService {
     private final AuthorizationService auth;
     private final RadiologyPricing prices;
     private final AuditService audit;
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages;
-    public RadiologyBillingService(JdbcTemplate jdbc, AuthorizationService auth, RadiologyPricing prices, AuditService audit) {
-        this.jdbc=jdbc;this.auth=auth;this.prices=prices;this.audit=audit;
+    private final com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages;
+    public RadiologyBillingService(JdbcTemplate jdbc, AuthorizationService auth, RadiologyPricing prices, AuditService audit,
+                                   com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages) {
+        this.jdbc=jdbc;this.auth=auth;this.prices=prices;this.audit=audit;this.ipdPackages=ipdPackages;
     }
     private Map<String,Object> order(UUID id) {
         auth.requireAnyRole("HOSPITAL_OWNER","HOSPITAL_ADMIN","RECEPTIONIST");

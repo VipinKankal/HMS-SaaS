@@ -19,7 +19,6 @@ import com.hms.modules.audit.repository.AuditLogRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.pagination.PageRequests;
-import com.hms.common.pagination.PropertyPaths;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
 
@@ -74,7 +73,7 @@ public class StaffAuditHistoryService {
         String normalizedAction = action == null || action.isBlank() ? null : action.trim();
 
         var pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC,
-                PropertyPaths.path(AuditLog::getCreatedAt)));
+            "createdAt"));
         Page<AuditLog> source = auditLogRepository.searchScoped(organizationId, modules, effectiveBranchId,
                 fromInstant, toInstant, normalizedAction, pageable);
         List<AuditLogResponse> content = source.getContent().stream()
@@ -98,7 +97,7 @@ public class StaffAuditHistoryService {
         Set<UUID> branches = scope.scopedBranchIds();
         UUID effectiveBranchId = resolveEffectiveBranch(branchId, branches);
         var pageable = PageRequest.of(0, Math.max(1, Math.min(limit, 100)),
-                Sort.by(Sort.Direction.DESC, PropertyPaths.path(AuditLog::getCreatedAt)));
+            Sort.by(Sort.Direction.DESC, "createdAt"));
         return auditLogRepository.searchScoped(scope.organizationId(), STAFF_MODULES, effectiveBranchId,
                         null, null, null, pageable)
                 .getContent().stream()

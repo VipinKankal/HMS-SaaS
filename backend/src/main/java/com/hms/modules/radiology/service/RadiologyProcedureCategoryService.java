@@ -2,7 +2,6 @@ package com.hms.modules.radiology.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +20,7 @@ import com.hms.modules.radiology.dto.response.RadiologyProcedureCategoryResponse
 import com.hms.modules.radiology.entity.RadiologyProcedureCategory;
 import com.hms.modules.radiology.mapper.RadiologyProcedureCategoryMapper;
 import com.hms.modules.radiology.repository.RadiologyProcedureCategoryRepository;
+
 @Service
 public class RadiologyProcedureCategoryService {
 
@@ -36,8 +36,8 @@ public class RadiologyProcedureCategoryService {
     private final AuditService auditService;
 
     public RadiologyProcedureCategoryService(RadiologyProcedureCategoryRepository repository,
-                                             AuthorizationService authorizationService,
-                                             AuditService auditService) {
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
@@ -46,7 +46,7 @@ public class RadiologyProcedureCategoryService {
     @Transactional(readOnly = true)
     public PageResponse<RadiologyProcedureCategoryResponse> list(String status, int page, int size) {
         UUID organizationId = authorizationService.requireOrganizationId();
-        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, PropertyPaths.path(RadiologyProcedureCategory::getName)));
+        Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<RadiologyProcedureCategory> results = (status == null || status.isBlank())
                 ? repository.findByOrganizationId(organizationId, pageRequest)
                 : repository.findByOrganizationIdAndStatus(organizationId, status, pageRequest);
@@ -83,7 +83,8 @@ public class RadiologyProcedureCategoryService {
     public RadiologyProcedureCategoryResponse update(UUID id, RadiologyProcedureCategoryRequest request) {
         RadiologyProcedureCategory entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
-        if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(entity.getOrganizationId(), request.code(), id)) {
+        if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(entity.getOrganizationId(), request.code(),
+                id)) {
             throw new ConflictException(DUPLICATE_CODE, "A radiology procedure category with this code already exists");
         }
         RadiologyProcedureCategoryMapper.apply(entity, request);
@@ -114,7 +115,7 @@ public class RadiologyProcedureCategoryService {
     }
 
     private RadiologyProcedureCategory require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology procedure category not found"));
+        return repository.findById(id).orElseThrow(
+                () -> new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology procedure category not found"));
     }
 }

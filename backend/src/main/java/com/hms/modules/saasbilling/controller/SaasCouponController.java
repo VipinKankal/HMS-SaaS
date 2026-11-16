@@ -25,7 +25,6 @@ import com.hms.modules.saasbilling.dto.request.SaasCouponStatusUpdateRequest;
 import com.hms.modules.saasbilling.dto.response.SaasCouponResponse;
 import com.hms.modules.saasbilling.dto.response.SaasCouponUsageResponse;
 import com.hms.modules.saasbilling.service.SaasCouponService;
-@io.swagger.v3.oas.annotations.tags.Tag(name = "SaaS Billing")
 @RestController
 @RequestMapping({"/api/v1/saas-coupons", "/api/v1/saas/coupons"})
 public class SaasCouponController {
@@ -35,19 +34,14 @@ public class SaasCouponController {
     public SaasCouponController(SaasCouponService service) {
         this.service = service;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Saas Coupon", description = "list Saas Coupon. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<SaasCouponResponse>>> list(
-            @RequestParam(required = false) UUID companyId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.list(companyId, page, size), "SaaS coupons retrieved", requestId));
+                service.list(page, size), "SaaS coupons retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Saas Coupon", description = "get Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<SaasCouponResponse>> get(
             @PathVariable UUID id,
@@ -55,8 +49,6 @@ public class SaasCouponController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "SaaS coupon retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "create Saas Coupon", description = "create Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<ApiResponse<SaasCouponResponse>> create(
             @Valid @RequestBody SaasCouponRequest request,
@@ -64,8 +56,6 @@ public class SaasCouponController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "SaaS coupon created", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Saas Coupon", description = "update Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<SaasCouponResponse>> update(
             @PathVariable UUID id,
@@ -74,8 +64,6 @@ public class SaasCouponController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "SaaS coupon updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "update Status Saas Coupon", description = "update Status Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PatchMapping("/{id}/status")
     public ResponseEntity<ApiResponse<SaasCouponResponse>> updateStatus(
             @PathVariable UUID id,
@@ -84,8 +72,6 @@ public class SaasCouponController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.setStatus(id, request.status()), "SaaS coupon status updated", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Usages Saas Coupon", description = "list Usages Saas Coupon. Service authorization checks include SUPER_ADMIN. Checks may depend on request data and tenant scope.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{id}/usages")
     public ResponseEntity<ApiResponse<List<SaasCouponUsageResponse>>> listUsages(
             @PathVariable UUID id,

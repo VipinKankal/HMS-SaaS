@@ -14,15 +14,23 @@ public record SessionResponse(
         Instant expiresAt,
         Instant lastUsedAt,
         String ipAddress,
-        String userAgent
+        String location,
+        String userAgent,
+        boolean current
 ) {
     public static SessionResponse from(RefreshToken token) {
+        return from(token, null, "Location unavailable");
+    }
+    public static SessionResponse from(RefreshToken token, UUID currentSessionId) {
+        return from(token, currentSessionId, "Location unavailable");
+    }
+    public static SessionResponse from(RefreshToken token, UUID currentSessionId, String location) {
         return new SessionResponse(
                 token.getId(),
                 token.getCreatedAt(),
                 token.getExpiresAt(),
                 token.getLastUsedAt(),
                 token.getIpAddress(),
-                token.getUserAgent());
+                location, token.getUserAgent(), token.getId().equals(currentSessionId));
     }
 }

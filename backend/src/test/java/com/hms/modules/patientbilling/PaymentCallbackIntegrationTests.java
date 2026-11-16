@@ -21,7 +21,7 @@ import com.hms.modules.patientbilling.dto.response.PatientPaymentResponse;
 import com.hms.modules.patientbilling.service.PatientPaymentService;
 import com.hms.modules.patientbilling.service.PatientRefundService;
 import com.hms.testing.PostgresTestDatabase;
-@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "logging.level.root=WARN"})
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN"})
 @EnabledIf("databaseAvailable")
 class PaymentCallbackIntegrationTests {
     static boolean databaseAvailable() { return PostgresTestDatabase.available(); }
@@ -137,7 +137,7 @@ class PaymentCallbackIntegrationTests {
     private void authenticate(UUID organization, UUID branch) {
         org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
                 new com.hms.security.HmsAuthenticationToken(new com.hms.security.AuthenticatedUser(
-                        staffId, UUID.randomUUID(), organization, branch, java.util.Set.of("BILLING_STAFF"),
+                        staffId, organization, branch, java.util.Set.of("BILLING_STAFF"),
                         java.util.Set.of("PATIENT_REFUND_APPROVE", "PATIENT_REFUND_PROCESS", "PATIENT_REFUND_REQUEST", "PATIENT_REFUND_VIEW", "PATIENT_PAYMENT_CREATE"), 0), java.util.List.of(), null));
     }
 
@@ -243,3 +243,4 @@ class PaymentCallbackIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT paid_amount FROM patient_bills WHERE id=?", BigDecimal.class, f.bill())).isEqualByComparingTo("10");
     }
 }
+

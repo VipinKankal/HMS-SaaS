@@ -20,8 +20,8 @@ public class IpdPackageServiceCoverage {
     private BusinessValidationException invalid(String message) {return new BusinessValidationException("IPD_PACKAGE_SERVICE_REVIEW_REQUIRED",message);}
     @Transactional
     public Map<String,Object> confirm(UUID admission,Delivery request) {
-        if("LAB".equals(request.serviceType())) auth.requireAnyRole("DOCTOR","LAB_STAFF","LAB_TECHNICIAN");
-        else if("RADIOLOGY".equals(request.serviceType())) auth.requireAnyRole("DOCTOR","RADIOLOGIST","RADIOLOGY_STAFF","RADIOLOGY_TECHNICIAN");
+        if("LAB".equals(request.serviceType())) auth.requireAnyRole("DOCTOR","LABORATORY_STAFF");
+        else if("RADIOLOGY".equals(request.serviceType())) auth.requireAnyRole("DOCTOR","RADIOLOGY_STAFF");
         else throw invalid("Select LAB or RADIOLOGY");
         var a=billing.admission(admission,true);
         if(request.performedAt()==null || request.performedAt().isAfter(Instant.now()) || request.performedAt().isBefore(((Timestamp)a.get("admitted_at")).toInstant())

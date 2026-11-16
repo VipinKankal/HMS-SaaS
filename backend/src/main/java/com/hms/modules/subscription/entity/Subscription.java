@@ -19,6 +19,9 @@ public class Subscription {
     @Id
     private UUID id;
 
+    @Column(name = "code", nullable = false, length = 50, updatable = false)
+    private String code;
+
     @Column(name = "organization_id", nullable = false, columnDefinition = "UUID")
     private UUID organizationId;
 
@@ -82,6 +85,8 @@ public class Subscription {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
 
     public UUID getOrganizationId() { return organizationId; }
     public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }

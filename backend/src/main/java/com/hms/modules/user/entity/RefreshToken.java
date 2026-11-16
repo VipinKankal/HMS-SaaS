@@ -40,6 +40,15 @@ public class RefreshToken {
     @Column(name = "last_used_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant lastUsedAt;
 
+    @Column(name = "idle_expires_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant idleExpiresAt;
+
+    @Column(name = "absolute_expires_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant absoluteExpiresAt;
+
+    @Column(name = "last_activity_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant lastActivityAt;
+
     @Column(name = "ip_address", nullable = true, columnDefinition = "VARCHAR(100)")
     private String ipAddress;
 
@@ -75,6 +84,15 @@ public class RefreshToken {
 
     public Instant getLastUsedAt() { return lastUsedAt; }
     public void setLastUsedAt(Instant lastUsedAt) { this.lastUsedAt = lastUsedAt; }
+
+    public Instant getIdleExpiresAt() { return idleExpiresAt; }
+    public void setIdleExpiresAt(Instant idleExpiresAt) { this.idleExpiresAt = idleExpiresAt; }
+
+    public Instant getAbsoluteExpiresAt() { return absoluteExpiresAt; }
+    public void setAbsoluteExpiresAt(Instant absoluteExpiresAt) { this.absoluteExpiresAt = absoluteExpiresAt; }
+
+    public Instant getLastActivityAt() { return lastActivityAt; }
+    public void setLastActivityAt(Instant lastActivityAt) { this.lastActivityAt = lastActivityAt; }
 
     public String getIpAddress() { return ipAddress; }
     public void setIpAddress(String ipAddress) { this.ipAddress = ipAddress; }

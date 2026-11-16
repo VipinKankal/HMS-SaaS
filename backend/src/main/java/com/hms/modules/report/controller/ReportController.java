@@ -35,7 +35,6 @@ import com.hms.modules.report.service.ReportQueryService;
  * tenant-scoped, permission-guarded and audited by the report services. Export file access is only
  * granted through short-lived signed tokens.
  */
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Reports")
 @RestController
 @RequestMapping("/api/v1/reports")
 public class ReportController {
@@ -47,16 +46,12 @@ public class ReportController {
         this.queryService = queryService;
         this.exportService = exportService;
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "definitions Report", description = "definitions Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping
     public ResponseEntity<ApiResponse<List<ReportDefinitionResponse>>> definitions(
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 queryService.listDefinitions(), "Reports retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "list Exports Report", description = "list Exports Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/exports")
     public ResponseEntity<ApiResponse<PageResponse<ReportExportResponse>>> listExports(
             @RequestParam(defaultValue = "0") int page,
@@ -65,8 +60,6 @@ public class ReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 exportService.listExports(page, size), "Report exports retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "get Export Report", description = "get Export Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/exports/{exportId}")
     public ResponseEntity<ApiResponse<ReportExportResponse>> getExport(
             @PathVariable UUID exportId,
@@ -74,8 +67,6 @@ public class ReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 exportService.getExport(exportId), "Report export retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "issue Download Report", description = "issue Download Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/exports/{exportId}/download")
     public ResponseEntity<ApiResponse<ReportDownloadResponse>> issueDownload(
             @PathVariable UUID exportId,
@@ -83,8 +74,6 @@ public class ReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 exportService.issueDownload(exportId), "Report export access granted", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "content Report", description = "content Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/exports/{exportId}/content")
     public ResponseEntity<byte[]> content(@PathVariable UUID exportId, @RequestParam String token) {
         ReportExportService.ExportContent content = exportService.download(exportId, token);
@@ -96,8 +85,6 @@ public class ReportController {
                         "attachment; filename=\"" + sanitize(content.fileName()) + "\"")
                 .body(content.content());
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "run Report", description = "run Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/{code}")
     public ResponseEntity<ApiResponse<ReportPageResponse>> run(
             @PathVariable String code,
@@ -108,8 +95,6 @@ public class ReportController {
         return ResponseEntity.ok(ApiResponse.success(
                 queryService.run(code, reportFilters(filters), page, size), "Report retrieved", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "request Export Report", description = "request Export Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @PostMapping("/{code}/exports")
     public ResponseEntity<ApiResponse<ReportExportResponse>> requestExport(
             @PathVariable String code,
@@ -118,8 +103,6 @@ public class ReportController {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(
                 exportService.requestExport(code, request), "Report export requested", requestId));
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "opd Report", description = "opd Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/opd")
     public ResponseEntity<ApiResponse<ReportPageResponse>> opd(
             @RequestParam(defaultValue = "0") int page,
@@ -128,8 +111,6 @@ public class ReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return run(ReportRegistry.OPD_VISIT_REGISTER, page, size, filters, requestId);
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "appointments Report", description = "appointments Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/appointments")
     public ResponseEntity<ApiResponse<ReportPageResponse>> appointments(
             @RequestParam(defaultValue = "0") int page,
@@ -138,8 +119,6 @@ public class ReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return run(ReportRegistry.APPOINTMENT_REGISTER, page, size, filters, requestId);
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "patients Report", description = "patients Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/patients")
     public ResponseEntity<ApiResponse<ReportPageResponse>> patients(
             @RequestParam(defaultValue = "0") int page,
@@ -148,8 +127,6 @@ public class ReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return run(ReportRegistry.PATIENT_REGISTER, page, size, filters, requestId);
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "ipd Report", description = "ipd Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/ipd")
     public ResponseEntity<ApiResponse<ReportPageResponse>> ipd(
             @RequestParam(defaultValue = "0") int page,
@@ -158,8 +135,6 @@ public class ReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return run(ReportRegistry.ADMISSION_REGISTER, page, size, filters, requestId);
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "occupancy Report", description = "occupancy Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/occupancy")
     public ResponseEntity<ApiResponse<ReportPageResponse>> occupancy(
             @RequestParam(defaultValue = "0") int page,
@@ -168,8 +143,6 @@ public class ReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return run(ReportRegistry.OCCUPANCY_REGISTER, page, size, filters, requestId);
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "laboratory Report", description = "laboratory Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/laboratory")
     public ResponseEntity<ApiResponse<ReportPageResponse>> laboratory(
             @RequestParam(defaultValue = "0") int page,
@@ -178,8 +151,6 @@ public class ReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return run(ReportRegistry.LAB_ORDER_REGISTER, page, size, filters, requestId);
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "radiology Report", description = "radiology Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/radiology")
     public ResponseEntity<ApiResponse<ReportPageResponse>> radiology(
             @RequestParam(defaultValue = "0") int page,
@@ -188,8 +159,6 @@ public class ReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return run(ReportRegistry.RADIOLOGY_REGISTER, page, size, filters, requestId);
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "patient Billing Report", description = "patient Billing Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/patient-billing")
     public ResponseEntity<ApiResponse<ReportPageResponse>> patientBilling(
             @RequestParam(defaultValue = "0") int page,
@@ -198,8 +167,6 @@ public class ReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return run(ReportRegistry.PATIENT_BILLING_REGISTER, page, size, filters, requestId);
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "payments Report", description = "payments Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/payments")
     public ResponseEntity<ApiResponse<ReportPageResponse>> payments(
             @RequestParam(defaultValue = "0") int page,
@@ -208,8 +175,6 @@ public class ReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return run(ReportRegistry.PAYMENT_REGISTER, page, size, filters, requestId);
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "outstanding Report", description = "outstanding Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/outstanding")
     public ResponseEntity<ApiResponse<ReportPageResponse>> outstanding(
             @RequestParam(defaultValue = "0") int page,
@@ -218,8 +183,6 @@ public class ReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return run(ReportRegistry.OUTSTANDING_REGISTER, page, size, filters, requestId);
     }
-    @io.swagger.v3.oas.annotations.Operation(summary = "refunds Report", description = "refunds Report. Subject to service authorization, tenant scope and subscription feature checks.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Successful response")
     @GetMapping("/refunds")
     public ResponseEntity<ApiResponse<ReportPageResponse>> refunds(
             @RequestParam(defaultValue = "0") int page,

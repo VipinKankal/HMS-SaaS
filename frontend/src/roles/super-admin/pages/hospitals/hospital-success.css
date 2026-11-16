@@ -1,0 +1,4 @@
+.hms-success-card { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 38px; background: #fff; }
+.hms-success-info { display: grid; gap: 10px; width: 100%; padding: 22px; border-radius: 12px; background: #f3f8ff; color: #17212b; overflow-wrap: anywhere; }
+.hms-success-info .MuiTypography-root { color: #17212b; }
+@media (max-width: 600px) { .hms-success-card { padding: 22px 16px; } .hms-success-card > .MuiStack-root { width: 100%; } .hms-success-card button { width: 100%; } }

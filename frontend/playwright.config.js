@@ -1,13 +1,13 @@
 import { defineConfig } from '@playwright/test';
 
 const port = Number(process.env.PLAYWRIGHT_PORT || 4333);
-const baseURL = `http://127.0.0.1:${port}`;
+const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
   webServer: {
-    command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort --mode test`,
+    command: `npm run dev -- --host localhost --port ${port} --strictPort --mode test`,
     url: `${baseURL}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

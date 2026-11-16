@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { DashboardContent } from 'src/layouts/dashboard';
 import {
   Box,
@@ -9,7 +8,6 @@ import {
   Button,
   Skeleton,
   Typography,
-  Breadcrumbs,
 } from '@mui/material';
 
 import { can, useAdmin } from './AdminContext';
@@ -21,12 +19,6 @@ export function AdminPage({ title, children, action, description, permission }) 
   const { session, branch } = useAdmin();
   return (
     <DashboardContent className="hospital-admin-page">
-      <Breadcrumbs>
-        <Typography component={Link} to="/hospital-admin">
-          Hospital Admin
-        </Typography>
-        <Typography>{title}</Typography>
-      </Breadcrumbs>
       <Box className="admin-page-heading">
         <Box>
           <Typography variant="h4">{title}</Typography>

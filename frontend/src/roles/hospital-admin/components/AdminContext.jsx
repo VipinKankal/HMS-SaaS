@@ -2,6 +2,7 @@ import { apiFetch } from 'src/services/apiClient';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect, useContext, createContext } from 'react';
 import { getSessionManager } from 'src/services/sessionManager';
+import { createOwnerApiClient } from 'src/roles/hospital-owner/services/ownerPortalClient';
 
 const ADMIN_AUTH_STORAGE_KEY = 'hms-hospital-admin-auth';
 
@@ -65,8 +66,9 @@ export function AdminSessionProvider({ children }) {
       window.removeEventListener('storage', refresh);
     };
   }, [client, manager]);
+  const api = session?.user ? createOwnerApiClient({ accessToken: manager.getAuth()?.accessToken }) : apiFetch;
   return (
-    <AdminContext.Provider value={{ session, ready, api: apiFetch, branch: session?.branches?.[0] || null, demo: false }}>
+    <AdminContext.Provider value={{ session, ready, api, branch: session?.branches?.[0] || null, demo: false }}>
       {children}
     </AdminContext.Provider>
   );

@@ -29,6 +29,7 @@ const iconMap = {
   notifications: Bell,
   profile: CircleUser,
   'role-change': Users,
+  'create-services': LayoutGrid,
   laboratory: LayoutGrid,
   radiology: LayoutGrid,
   'ward-room-bed': LayoutGrid,
@@ -49,6 +50,7 @@ function Layout() {
     title: item.title,
     path: item.path,
     icon: <LayoutSection item={item} />,
+    children: item.children,
   }));
   return (
     <DashboardLayout

@@ -29,7 +29,7 @@ export function HostnameAwareApp({ children, host = window.location.host }) {
   // E2E exercises platform and tenant demo routes from one local origin. Keep
   // this exception limited to Vite's test mode; production host isolation stays
   // enforced by the normal resolver and tenant-context check below.
-  const testMode = import.meta.env.MODE === 'test';
+  const testMode = import.meta.env.VITE_E2E_MODE === 'true';
   const routeAllowed = testMode || isPathAllowedForHost(resolution.type, pathname);
   const [tenantStatus, setTenantStatus] = useState({ host: null, checking: false, valid: false });
 

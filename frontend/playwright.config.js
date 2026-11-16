@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
   webServer: {
-    command: `npm run dev -- --host localhost --port ${port} --strictPort --mode test`,
+    command: `VITE_E2E_MODE=true npm run dev -- --host localhost --port ${port} --strictPort --mode test`,
     url: `${baseURL}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

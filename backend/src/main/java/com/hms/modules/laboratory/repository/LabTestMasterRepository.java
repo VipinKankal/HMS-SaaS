@@ -8,8 +8,15 @@ import java.util.UUID;
 import com.hms.modules.laboratory.entity.LabTestMaster;
 public interface LabTestMasterRepository extends JpaRepository<LabTestMaster, UUID> {
 
-    Page<LabTestMaster> findByOrganizationId(UUID organizationId, Pageable pageable);
-    Page<LabTestMaster> findByOrganizationIdAndStatus(UUID organizationId, String status, Pageable pageable);
+    @org.springframework.data.jpa.repository.Query("select t from LabTestMaster t where t.organizationId=:organizationId and t.deletedAt is null")
+    Page<LabTestMaster> findByOrganizationId(@org.springframework.data.repository.query.Param("organizationId") UUID organizationId, Pageable pageable);
+    @org.springframework.data.jpa.repository.Query("select t from LabTestMaster t where t.organizationId=:organizationId and t.status=:status and t.deletedAt is null")
+    Page<LabTestMaster> findByOrganizationIdAndStatus(@org.springframework.data.repository.query.Param("organizationId") UUID organizationId,
+            @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
+    @org.springframework.data.jpa.repository.Query("select t from LabTestMaster t where t.organizationId=:org and t.deletedAt is null and (t.branchId=:branch or t.branchId is null) and (:status is null or t.status=:status)")
+    Page<LabTestMaster> findForBranch(@org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("branch") UUID branch,
+            @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
 
     Page<LabTestMaster> findByStatus(String status, Pageable pageable);
 
@@ -20,6 +27,7 @@ public interface LabTestMasterRepository extends JpaRepository<LabTestMaster, UU
     @org.springframework.data.jpa.repository.Query("""
             select t from LabTestMaster t
             where t.organizationId = :org
+              and t.deletedAt is null
               and (:status is null or t.status = :status)
               and (cast(:search as string) is null
                    or lower(t.name) like lower(concat('%', cast(:search as string), '%'))

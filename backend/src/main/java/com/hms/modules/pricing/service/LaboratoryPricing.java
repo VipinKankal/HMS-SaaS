@@ -32,8 +32,8 @@ public class LaboratoryPricing {
     private UUID owner() { auth.requireRole("HOSPITAL_OWNER"); return auth.requireOrganizationId(); }
     private void scope(UUID org, UUID test, UUID branch) {
         if (!Integer.valueOf(1).equals(jdbc.queryForObject(
-                "select count(*) from lab_test_masters where id=? and organization_id=?",Integer.class,test,org)))
-            throw new AuthorizationException("LAB_TEST_ACCESS_DENIED","Laboratory test is unavailable in your hospital");
+                "select count(*) from lab_test_masters where id=? and organization_id=? and status='ACTIVE' and deleted_at is null and (branch_id is null or branch_id is not distinct from ?::uuid)",Integer.class,test,org,branch)))
+            throw new AuthorizationException("LAB_TEST_ACCESS_DENIED","Laboratory test is not in the active catalog for your hospital");
         if(branch!=null && !Integer.valueOf(1).equals(jdbc.queryForObject(
                 "select count(*) from branches where id=? and organization_id=?",Integer.class,branch,org)))
             throw new AuthorizationException("LAB_BRANCH_ACCESS_DENIED","Branch is unavailable in your hospital");
@@ -233,12 +233,20 @@ public class LaboratoryPricing {
              and p.service_kind='LAB_TEST' and (p.branch_id=?::uuid or p.branch_id is null)
              and p.effective_from<=now()
              order by case when p.branch_id is null then 1 else 0 end,effective_from desc,created_at desc limit 1) current_price on true
-            where t.organization_id=? and (lower(t.name) like ? or lower(t.code) like ?) order by t.name
-            """,branch,branch,org,"%"+(search==null?"":search.toLowerCase(Locale.ROOT))+"%","%"+(search==null?"":search.toLowerCase(Locale.ROOT))+"%");
+            where t.organization_id=? and t.status='ACTIVE' and t.deleted_at is null and (t.branch_id is null or t.branch_id is not distinct from ?::uuid)
+            and (lower(t.name) like ? or lower(t.code) like ?) order by t.name
+            """,branch,branch,org,branch,"%"+(search==null?"":search.toLowerCase(Locale.ROOT))+"%","%"+(search==null?"":search.toLowerCase(Locale.ROOT))+"%");
     }
     @Transactional(readOnly=true)
     public List<Map<String,Object>> history(UUID test, UUID branch) {
-        UUID org=owner(); scope(org,test,branch);
+        UUID org=owner();
+        if (!Integer.valueOf(1).equals(jdbc.queryForObject(
+                "select count(*) from lab_test_masters where id=? and organization_id=? and (branch_id is null or branch_id is not distinct from ?::uuid)",
+                Integer.class,test,org,branch)))
+            throw new AuthorizationException("LAB_TEST_ACCESS_DENIED","Laboratory test is unavailable in your hospital");
+        if (branch!=null && !Integer.valueOf(1).equals(jdbc.queryForObject(
+                "select count(*) from branches where id=? and organization_id=?",Integer.class,branch,org)))
+            throw new AuthorizationException("LAB_BRANCH_ACCESS_DENIED","Branch is unavailable in your hospital");
         return jdbc.queryForList("""
             select id,branch_id,price,mrp,selling_price,effective_from,version_number,change_reason,created_by,created_at,
             case when effective_from>now() then 'SCHEDULED' else 'PUBLISHED' end as temporal_status

@@ -44,28 +44,25 @@ public class ServiceMasterService {
 
     @Transactional(readOnly = true)
     public PageResponse<ServiceMasterResponse> list(String status, UUID departmentId, int page, int size) {
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER");
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
-        boolean hasStatus = status != null && !status.isBlank();
-        Page<ServiceMaster> results;
-        if (hasStatus && departmentId != null) {
-            results = repository.findByStatusAndDepartmentId(status, departmentId, pageRequest);
-        } else if (hasStatus) {
-            results = repository.findByStatus(status, pageRequest);
-        } else if (departmentId != null) {
-            results = repository.findByDepartmentId(departmentId, pageRequest);
-        } else {
-            results = repository.findAll(pageRequest);
-        }
+        Page<ServiceMaster> results = repository.search(authorizationService.requireOrganizationId(),
+                authorizationService.requireBranchId(), status == null || status.isBlank() ? null : status,
+                departmentId, pageRequest);
         return PageResponse.from(results, ServiceMasterMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public ServiceMasterResponse get(UUID id) {
-        return ServiceMasterMapper.toResponse(require(id));
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER");
+        ServiceMaster entity = require(id);
+        scope(entity);
+        return ServiceMasterMapper.toResponse(entity);
     }
 
     @Transactional
     public ServiceMasterResponse create(ServiceMasterRequest request) {
+        authorizationService.requireRole("HOSPITAL_ADMIN");
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
         if (repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, request.code())) {
@@ -74,6 +71,7 @@ public class ServiceMasterService {
         }
         ServiceMaster entity = new ServiceMaster();
         ServiceMasterMapper.apply(entity, request);
+        entity.setCode(request.code());
         entity.setOrganizationId(organizationId);
         entity.setBranchId(branchId);
         applyDefaultStatus(entity);
@@ -88,13 +86,11 @@ public class ServiceMasterService {
 
     @Transactional
     public ServiceMasterResponse update(UUID id, ServiceMasterRequest request) {
+        authorizationService.requireRole("HOSPITAL_ADMIN");
         ServiceMaster entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
-        if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(
-                entity.getOrganizationId(), request.code(), id)) {
-            throw new ConflictException(DUPLICATE_CODE,
-                    "A service master with this code already exists");
-        }
+        scope(entity);
+        if (!entity.getCode().equalsIgnoreCase(request.code()))
+            throw new ConflictException("SERVICE_CODE_IMMUTABLE", "Service code cannot be changed");
         ServiceMasterMapper.apply(entity, request);
         applyDefaultStatus(entity);
         entity.setUpdatedAt(Instant.now());
@@ -113,5 +109,12 @@ public class ServiceMasterService {
     private ServiceMaster require(UUID id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Service master not found"));
+    }
+
+    private void scope(ServiceMaster entity) {
+        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        if (!authorizationService.requireBranchId().equals(entity.getBranchId()))
+            throw new com.hms.common.exception.AuthorizationException("BRANCH_ACCESS_DENIED",
+                    "Service belongs to another branch");
     }
 }

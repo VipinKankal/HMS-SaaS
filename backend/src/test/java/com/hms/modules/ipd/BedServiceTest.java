@@ -2,6 +2,7 @@ package com.hms.modules.ipd;
 
 import com.hms.common.exception.*;
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.code.ServiceCodeService;
 import com.hms.modules.ipd.dto.request.BedRequest;
 import com.hms.modules.ipd.entity.*;
 import com.hms.modules.ipd.repository.*;
@@ -25,6 +26,7 @@ class BedServiceTest {
     @Mock BedAssignmentRepository assignments;
     @Mock AuthorizationService auth;
     @Mock AuditService audit;
+    @Mock ServiceCodeService serviceCodes;
     @Spy BedInventoryOptions options=new BedInventoryOptions(List.of("STANDARD","ICU"),List.of("OXYGEN"),List.of("ANY","MALE","FEMALE","PEDIATRIC","MATERNITY"));
     @InjectMocks BedService service;
     UUID org=UUID.randomUUID(), branch=UUID.randomUUID(), ward=UUID.randomUUID(), roomId=UUID.randomUUID();
@@ -45,9 +47,11 @@ class BedServiceTest {
     void saving() { doAnswer(i->{ Bed b=i.getArgument(0); if(b.getId()==null)b.setId(UUID.randomUUID()); return b; }).when(repository).saveAndFlush(any()); }
     @Test void createsDirectWardBedWithoutRoomAdmissionOrPrice() {
         placement(); saving(); when(auth.requireOrganizationId()).thenReturn(org);
+        when(serviceCodes.next("BED")).thenReturn("BED001");
         var b=service.create(request(null," B1 ",null));
         assertThat(b.roomId()).isNull(); assertThat(b.wardId()).isEqualTo(ward); assertThat(b.bedNumber()).isEqualTo("B1");
         assertThat(b.status()).isEqualTo("AVAILABLE"); assertThat(b.active()).isTrue();
+        assertThat(b.serviceCode()).isEqualTo("BED001");
         verify(auth).requireRole("HOSPITAL_ADMIN"); verify(audit).record(any()); verify(rooms,never()).findForUpdate(any());
     }
     @Test void createsRoomBedWithCapacityLock() { placement(); room(); saving(); when(auth.requireOrganizationId()).thenReturn(org); assertThat(service.create(request(roomId,"B1","MAINTENANCE")).roomId()).isEqualTo(roomId); verify(rooms).findForUpdate(roomId); }
@@ -73,4 +77,10 @@ class BedServiceTest {
     @Test void foreignBedViewRejected() { identity(); UUID id=UUID.randomUUID(); Bed b=new Bed(); b.setBranchId(UUID.randomUUID()); when(repository.findById(id)).thenReturn(Optional.of(b)); assertThatThrownBy(()->service.get(id)).isInstanceOf(AuthorizationException.class); }
     @Test void availableListIsScopedAndActiveOnly() { identity(); when(auth.requireOrganizationId()).thenReturn(org); when(repository.searchInventory(eq(org),eq(branch),isNull(),isNull(),eq("AVAILABLE"),isNull(),eq(true),isNull(),any())).thenReturn(Page.empty()); service.listAvailable(null,null,0,20); verify(repository).searchInventory(eq(org),eq(branch),isNull(),isNull(),eq("AVAILABLE"),isNull(),eq(true),isNull(),any()); }
     @Test void missingBedIsNotFound() { assertThatThrownBy(()->service.get(UUID.randomUUID())).isInstanceOf(ResourceNotFoundException.class); }
+    @Test void activeAdmissionBlocksBedDeletion() {
+        Bed bed=existing("AVAILABLE");
+        when(assignments.existsByBedIdAndStatus(bed.getId(),"ACTIVE")).thenReturn(true);
+        assertThatThrownBy(()->service.delete(bed.getId())).isInstanceOf(ConflictException.class);
+        verify(repository,never()).saveAndFlush(any());
+    }
 }

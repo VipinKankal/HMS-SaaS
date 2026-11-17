@@ -143,9 +143,9 @@ class IpdPricingPostgresTest {
             second.getTransaction().begin();
             var winner = first.find(com.hms.modules.ipdpackage.entity.IpdPackage.class, id);
             var stale = second.find(com.hms.modules.ipdpackage.entity.IpdPackage.class, id);
-            winner.setCode("LOCK_WINNER");
+            winner.setCatalogStatus("ACTIVE");
             first.getTransaction().commit();
-            stale.setCode("LOCK_STALE");
+            stale.setCatalogStatus("INACTIVE");
             try {
                 assertThatThrownBy(second::flush).isInstanceOf(jakarta.persistence.OptimisticLockException.class);
             } finally {
@@ -155,8 +155,8 @@ class IpdPricingPostgresTest {
         }
         assertThat(jdbc.queryForObject("select row_version from ipd_packages where id=?", Long.class, id))
                 .isEqualTo(1L);
-        assertThat(jdbc.queryForObject("select code from ipd_packages where id=?", String.class, id))
-                .isEqualTo("LOCK_WINNER");
+        assertThat(jdbc.queryForObject("select catalog_status from ipd_packages where id=?", String.class, id))
+                .isEqualTo("ACTIVE");
     }
 
     @Test

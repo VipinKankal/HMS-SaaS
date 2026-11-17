@@ -42,7 +42,7 @@ public class RadiologyPricing {
     private void scope(UUID org, UUID procedure, UUID branch) {
         branch(org,branch);
         if(procedure==null || !Integer.valueOf(1).equals(jdbc.queryForObject(
-                "select count(*) from radiology_procedures where id=? and organization_id=? and status='ACTIVE'",Integer.class,procedure,org)))
+                "select count(*) from radiology_procedures where id=? and organization_id=? and status='ACTIVE' and deleted_at is null and (branch_id is null or branch_id is not distinct from ?::uuid)",Integer.class,procedure,org,branch)))
             throw new AuthorizationException("RADIOLOGY_SERVICE_DENIED","Active imaging service unavailable in your hospital");
     }
     private String currency(UUID org) {
@@ -189,13 +189,14 @@ public class RadiologyPricing {
                 and x.service_kind=p.service_kind and x.service_id=p.service_id and x.branch_id=?
                 and x.status<>'CANCELLED' and x.effective_from<=p.effective_from))
               order by p.effective_from,case when p.branch_id is null then 1 else 0 end limit 1) s on true
-            where t.organization_id=? and (lower(t.name) like ? or lower(t.code) like ?) order by t.name,t.id
-            """,branch,branch,branch,branch,org,term,term);
+            where t.organization_id=? and t.status='ACTIVE' and t.deleted_at is null and (t.branch_id is null or t.branch_id is not distinct from ?::uuid)
+            and (lower(t.name) like ? or lower(t.code) like ?) order by t.name,t.id
+            """,branch,branch,branch,branch,org,branch,term,term);
     }
     @Transactional(readOnly=true)
     public List<Map<String,Object>> history(UUID procedure, UUID branch) {
         UUID org=owner(); branch(org,branch);
-        if(procedure!=null && !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from radiology_procedures where id=? and organization_id=?",Integer.class,procedure,org)))
+        if(procedure!=null && !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from radiology_procedures where id=? and organization_id=? and (branch_id is null or branch_id is not distinct from ?::uuid)",Integer.class,procedure,org,branch)))
             throw new AuthorizationException("RADIOLOGY_SERVICE_DENIED","Imaging service unavailable");
         return jdbc.queryForList("""
             select p.*,t.name,t.code,case when p.status='CANCELLED' then 'CANCELLED'

@@ -15,6 +15,7 @@ public final class BedMapper {
                 entity.getWardId(),
                 entity.getRoomId(),
                 entity.getBedNumber(),
+                entity.getServiceCode(),
                 entity.getBedType(),
                 entity.getStatus(),
                 entity.getCreatedAt(),

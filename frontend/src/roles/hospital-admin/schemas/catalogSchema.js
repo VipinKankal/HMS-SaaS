@@ -13,7 +13,7 @@ export const catalogs = {
     path: '/api/v1/lab-test-masters',
     fields: [
       f('name', 'Test Name'),
-      f('code', 'Test Code'),
+      f('code', 'Test Code (generated on save)', 'readonly', undefined, false),
       f('categoryId', 'Category', 'labCategory', undefined, false),
       f('sampleTypeId', 'Sample Type', 'sample', undefined, false),
       f('collectionMethod', 'Collection Method / Instructions', 'text', undefined, false),
@@ -62,7 +62,7 @@ export const catalogs = {
     path: '/api/v1/radiology/procedures',
     fields: [
       f('name', 'Service Name'),
-      f('code', 'Service Code'),
+      f('code', 'Service Code (generated on save)', 'readonly', undefined, false),
       f('modalityId', 'Modality', 'modality', undefined, false),
       f('bodyPart', 'Body Part', 'text', undefined, false),
       f('description', 'Procedure Description', 'textarea', undefined, false),
@@ -104,7 +104,7 @@ export const catalogs = {
     path: '/api/v1/wards',
     fields: [
       f('name', 'Ward Name'),
-      f('code', 'Ward Code'),
+      f('code', 'Ward Code (generated on save)', 'readonly', undefined, false),
       f('wardType', 'Ward Type', 'select', [
         'GENERAL',
         'ICU',
@@ -141,8 +141,8 @@ export const catalogs = {
       f('status', 'Operational Status', 'select', ['ACTIVE', 'INACTIVE']),
       f('notes', 'Room Notes', 'textarea', undefined, false),
     ],
-    columns: ['roomNumber', 'wardName', 'roomType', 'location', 'capacity', 'status'],
-    labels: ['Room Number', 'Parent Ward', 'Category', 'Location', 'Capacity', 'Status'],
+    columns: ['serviceCode', 'roomNumber', 'wardName', 'roomType', 'location', 'capacity', 'status'],
+    labels: ['Service Code', 'Room Number', 'Parent Ward', 'Category', 'Location', 'Capacity', 'Status'],
     preserve: ['expectedUpdatedAt', 'capacity', 'roomName', 'eligibility', 'facilities'],
   },
   beds: {
@@ -156,8 +156,8 @@ export const catalogs = {
       f('equipment', 'Bed Features', 'equipment', undefined, false),
       f('notes', 'Bed Notes', 'textarea', undefined, false),
     ],
-    columns: ['bedNumber', 'roomName', 'wardName', 'bedType', 'status', 'active'],
-    labels: ['Bed Number', 'Room', 'Ward', 'Bed Type', 'Current Status', 'Active'],
+    columns: ['serviceCode', 'bedNumber', 'roomName', 'wardName', 'bedType', 'status', 'active'],
+    labels: ['Service Code', 'Bed Number', 'Room', 'Ward', 'Bed Type', 'Current Status', 'Active'],
     preserve: ['wardId', 'eligibility', 'active', 'expectedUpdatedAt'],
   },
   'ipd-packages': {
@@ -165,7 +165,7 @@ export const catalogs = {
     path: '/api/v1/hospital-admin/ipd-packages',
     fields: [
       f('name', 'Package Name'),
-      f('code', 'Package Code'),
+      f('code', 'Package Code (generated on save)', 'readonly', undefined, false),
       f('description', 'Description', 'textarea'),
       f('category', 'Category'),
       f('departmentId', 'Applicable Department', 'department'),

@@ -10,6 +10,7 @@ public record BedResponse(
         UUID wardId,
         UUID roomId,
         String bedNumber,
+        String serviceCode,
         String bedType,
         String status,
         Instant createdAt,
@@ -22,7 +23,7 @@ public record BedResponse(
         String roomNumber
 ) {
     public BedResponse withPlacement(String wardName, String roomNumber) {
-        return new BedResponse(id, organizationId, branchId, wardId, roomId, bedNumber, bedType, status,
+        return new BedResponse(id, organizationId, branchId, wardId, roomId, bedNumber, serviceCode, bedType, status,
                 createdAt, updatedAt, active, eligibility, equipment, notes, wardName, roomNumber);
     }
 }

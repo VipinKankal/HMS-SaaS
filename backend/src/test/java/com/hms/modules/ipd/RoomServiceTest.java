@@ -1,6 +1,7 @@
 package com.hms.modules.ipd;
 import com.hms.common.exception.*;
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.code.ServiceCodeService;
 import com.hms.modules.ipd.dto.request.RoomRequest;
 import com.hms.modules.ipd.dto.request.BulkRoomRequest;
 import com.hms.modules.ipd.entity.*;
@@ -24,6 +25,7 @@ class RoomServiceTest {
     @Mock BedRepository beds;
     @Mock AuthorizationService auth;
     @Mock AuditService audit;
+    @Mock ServiceCodeService serviceCodes;
     @InjectMocks RoomService service;
     UUID org = UUID.randomUUID(), branch = UUID.randomUUID(), wardId = UUID.randomUUID();
     RoomRequest request(String number, int capacity, String status) {
@@ -42,10 +44,12 @@ class RoomServiceTest {
     }
     @Test void createPersistsTrimmedNumberWithoutCreatingBedsOrPrices() {
         activeWard(); when(auth.requireOrganizationId()).thenReturn(org);
+        when(serviceCodes.next("ROM")).thenReturn("ROM001");
         when(repository.save(any())).thenAnswer(i -> { Room r=i.getArgument(0); r.setId(UUID.randomUUID()); return r; });
         var response=service.create(request(" 101 ", 2, null));
         assertThat(response.roomNumber()).isEqualTo("101"); assertThat(response.status()).isEqualTo("ACTIVE");
         assertThat(response.capacity()).isEqualTo(2); assertThat(response.branchId()).isEqualTo(branch);
+        assertThat(response.serviceCode()).isEqualTo("ROM001");
         verify(auth).requireRole("HOSPITAL_ADMIN"); verify(beds, never()).save(any()); verify(audit).record(any());
     }
     @Test void bulkCreateGeneratesSequentialRoomsInOneCallWithoutBeds() {
@@ -125,4 +129,10 @@ class RoomServiceTest {
         assertThatThrownBy(() -> service.get(id)).isInstanceOf(AuthorizationException.class);
     }
     @Test void missingRoomIsNotFound() { UUID id=UUID.randomUUID(); assertThatThrownBy(() -> service.get(id)).isInstanceOf(ResourceNotFoundException.class); }
+    @Test void deleteRejectsRoomWithBeds() {
+        Room room=existing();
+        when(beds.existsByRoomIdAndDeletedAtIsNull(room.getId())).thenReturn(true);
+        assertThatThrownBy(()->service.delete(room.getId())).isInstanceOf(ConflictException.class);
+        verify(repository,never()).save(any());
+    }
 }

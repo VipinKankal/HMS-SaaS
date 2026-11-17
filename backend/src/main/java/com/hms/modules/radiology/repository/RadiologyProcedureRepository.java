@@ -10,6 +10,15 @@ import com.hms.modules.radiology.entity.RadiologyProcedure;
 public interface RadiologyProcedureRepository extends JpaRepository<RadiologyProcedure, UUID> {
 
     Page<RadiologyProcedure> findByStatus(String status, Pageable pageable);
+    @org.springframework.data.jpa.repository.Query("select t from RadiologyProcedure t where t.organizationId=:organizationId and t.deletedAt is null")
+    Page<RadiologyProcedure> findByOrganizationId(@org.springframework.data.repository.query.Param("organizationId") UUID organizationId, Pageable pageable);
+    @org.springframework.data.jpa.repository.Query("select t from RadiologyProcedure t where t.organizationId=:organizationId and t.status=:status and t.deletedAt is null")
+    Page<RadiologyProcedure> findByOrganizationIdAndStatus(@org.springframework.data.repository.query.Param("organizationId") UUID organizationId,
+            @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
+    @org.springframework.data.jpa.repository.Query("select t from RadiologyProcedure t where t.organizationId=:org and t.deletedAt is null and (t.branchId=:branch or t.branchId is null) and (:status is null or t.status=:status)")
+    Page<RadiologyProcedure> findForBranch(@org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("branch") UUID branch,
+            @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
 
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);
 
@@ -18,6 +27,7 @@ public interface RadiologyProcedureRepository extends JpaRepository<RadiologyPro
     @org.springframework.data.jpa.repository.Query("""
             select p from RadiologyProcedure p
             where p.organizationId = :org
+              and p.deletedAt is null
               and (:status is null or p.status = :status)
               and (cast(:search as string) is null
                    or lower(p.name) like lower(concat('%', cast(:search as string), '%'))

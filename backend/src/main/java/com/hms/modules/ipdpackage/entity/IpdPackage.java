@@ -7,6 +7,9 @@ import java.util.UUID;
 @Entity
 @Table(name = "ipd_packages")
 public class IpdPackage {
+    @jakarta.persistence.Column(name = "deleted_at") private java.time.Instant deletedAt;
+    public java.time.Instant getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(java.time.Instant deletedAt) { this.deletedAt = deletedAt; }
     @Id private UUID id;
     @Column(name="organization_id", nullable=false) private UUID organizationId;
     @Column(name="branch_id", nullable=false) private UUID branchId;

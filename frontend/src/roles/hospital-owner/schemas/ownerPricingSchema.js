@@ -3,10 +3,20 @@
 const f = (name, label, type = 'text', options) => ({ name, label, type, options });
 const branch = f('branchId', 'Branch Name', 'branch');
 const date = f('effectiveFrom', 'Effective From', 'date');
-const reason = f('reason', 'Change Reason', 'textarea');
+const reason = f('reason', 'Notes (optional)', 'textarea', undefined, false);
 const current = (label) => f('currentPrice', label, 'readonly');
 const price = (label) => f('newPrice', label, 'money');
 export const pricingModules = {
+  ward: {
+    title: 'Ward Pricing', path: 'bed-ipd-pricing', kind: 'IPD_WARD',
+    fields: [branch, f('serviceId', 'Ward', 'service'), f('code', 'Ward Code', 'readonly'),
+      current('Current Daily Rate'), price('New Daily Rate'), f('pricingUnit', 'Pricing Unit', 'readonly'), date, reason],
+  },
+  room: {
+    title: 'Room Pricing', path: 'bed-ipd-pricing', kind: 'IPD_ROOM',
+    fields: [branch, f('serviceId', 'Room', 'service'), f('code', 'Room Code', 'readonly'),
+      current('Current Daily Rate'), price('New Daily Rate'), f('pricingUnit', 'Pricing Unit', 'readonly'), date, reason],
+  },
   doctor: {
     title: 'Doctor Consultation Fees',
     path: 'doctor-fees',
@@ -21,7 +31,7 @@ export const pricingModules = {
       f('followUpFee', 'Follow-up Fee', 'money'),
       f('followUpValidity', 'Follow-up Validity (Days)', 'unsupported'),
       date,
-      reason,
+      f('reason', 'Change Reason', 'textarea'),
     ],
   },
   laboratory: {
@@ -36,6 +46,7 @@ export const pricingModules = {
       f('category', 'Test Category', 'readonly'),
       current('Current Test Price'),
       price('New Test Price'),
+      f('pricingUnit', 'Pricing Unit', 'readonly'),
       date,
       reason,
     ],
@@ -52,6 +63,7 @@ export const pricingModules = {
       f('modality', 'Modality', 'readonly'),
       current('Current Service Price'),
       price('New Service Price'),
+      f('pricingUnit', 'Pricing Unit', 'readonly'),
       date,
       reason,
     ],
@@ -63,13 +75,11 @@ export const pricingModules = {
     eventType: 'IPD_PRICING_CHANGED',
     fields: [
       branch,
-      f('wardCategory', 'Ward / Room Category', 'select', ['General Ward', 'Private Room']),
-      f('bedType', 'Bed Type', 'select', ['General', 'Private']),
+      f('serviceId', 'Bed', 'service'),
+      f('code', 'Bed Code', 'readonly'),
       current('Current Daily Rate'),
       price('New Daily Rate'),
-      f('nursingCharge', 'Nursing Charge', 'money'),
-      f('serviceCharge', 'Service Charge', 'money'),
-      f('admissionDeposit', 'Admission Deposit', 'money'),
+      f('pricingUnit', 'Pricing Unit', 'readonly'),
       date,
       reason,
     ],
@@ -85,6 +95,7 @@ export const pricingModules = {
       f('code', 'Package Code', 'readonly'),
       current('Current Package Price'),
       price('New Package Price'),
+      f('pricingUnit', 'Pricing Unit', 'readonly'),
       f('coverage', 'Coverage / Inclusions', 'unsupported'),
       f('duration', 'Package Duration', 'unsupported'),
       date,
@@ -120,10 +131,10 @@ export function pricingSchema(module) {
               ? z
                   .string()
                   .trim()
-                  .min(1, 'Change reason is required.')
+                  .min(module === 'doctor' ? 1 : 0, 'Change reason is required.')
                   .max(500, 'Use at most 500 characters.')
               : field.type === 'unsupported' || field.type === 'readonly'
-                ? z.string()
+                ? z.string().optional()
                 : field.options
                   ? z.enum(field.options)
                   : z.string().trim().min(1, 'This field is required.'),

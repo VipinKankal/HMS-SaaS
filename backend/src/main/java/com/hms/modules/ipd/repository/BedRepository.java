@@ -16,6 +16,7 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
     long countByRoomId(UUID roomId);
     long countByRoomIdAndStatus(UUID roomId, String status);
     boolean existsByRoomId(UUID roomId);
+    boolean existsByRoomIdAndDeletedAtIsNull(UUID roomId);
 
 
     Page<Bed> findByRoomId(UUID roomId, Pageable pageable);
@@ -42,6 +43,7 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
     @Query("""
             select b from Bed b
             where b.organizationId = :org and b.branchId = :branch
+              and b.deletedAt is null
               and (:ward is null or b.wardId = :ward)
               and (:room is null or b.roomId = :room)
               and (:status is null or b.status = :status)
@@ -56,6 +58,7 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
     @Query("""
             select b from Bed b
             where b.organizationId = :organizationId
+              and b.deletedAt is null
               and (:branchId is null or b.branchId = :branchId)
               and (:wardId is null or b.wardId = :wardId)
               and (:roomId is null or b.roomId = :roomId)

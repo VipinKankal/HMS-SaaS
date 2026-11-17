@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import com.hms.modules.ipd.entity.Room;
 public interface RoomRepository extends JpaRepository<Room, UUID> {
+    boolean existsByWardIdAndDeletedAtIsNull(UUID wardId);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Room e where e.id = :id")
     java.util.Optional<Room> findForUpdate(@Param("id") UUID id);
@@ -28,6 +29,7 @@ public interface RoomRepository extends JpaRepository<Room, UUID> {
     @Query("""
             select r from Room r
             where r.organizationId = :organizationId
+              and r.deletedAt is null
               and (:branchId is null or r.branchId = :branchId)
               and (:wardId is null or r.wardId = :wardId)
               and (:status is null or r.status = :status)

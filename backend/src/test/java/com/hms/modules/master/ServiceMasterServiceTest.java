@@ -23,6 +23,7 @@ import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.master.dto.request.ServiceMasterRequest;
@@ -102,20 +103,58 @@ class ServiceMasterServiceTest {
     @Test
     void listCombinesStatusAndDepartmentFilters() {
         UUID departmentId = UUID.randomUUID();
-        when(repository.findByStatusAndDepartmentId(eq("ACTIVE"), eq(departmentId), any(Pageable.class)))
+        UUID org = UUID.randomUUID(), branch = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(org);
+        when(authorizationService.requireBranchId()).thenReturn(branch);
+        when(repository.search(eq(org), eq(branch), eq("ACTIVE"), eq(departmentId), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         service.list("ACTIVE", departmentId, 0, 20);
 
-        verify(repository).findByStatusAndDepartmentId(eq("ACTIVE"), eq(departmentId), any(Pageable.class));
+        verify(repository).search(eq(org), eq(branch), eq("ACTIVE"), eq(departmentId), any(Pageable.class));
     }
 
     @Test
     void listWithoutFiltersDelegatesToFindAll() {
-        when(repository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        UUID org = UUID.randomUUID(), branch = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(org);
+        when(authorizationService.requireBranchId()).thenReturn(branch);
+        when(repository.search(eq(org), eq(branch), eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
 
         service.list(null, null, 0, 20);
 
-        verify(repository).findAll(any(Pageable.class));
+        verify(repository).search(eq(org), eq(branch), eq(null), eq(null), any(Pageable.class));
+    }
+
+    @Test
+    void updateRejectsCodeChange() {
+        UUID id = UUID.randomUUID(), org = UUID.randomUUID(), branch = UUID.randomUUID();
+        ServiceMaster entity = new ServiceMaster();
+        entity.setId(id);
+        entity.setOrganizationId(org);
+        entity.setBranchId(branch);
+        entity.setCode("LAB001");
+        when(repository.findById(id)).thenReturn(Optional.of(entity));
+        when(authorizationService.requireBranchId()).thenReturn(branch);
+
+        assertThatThrownBy(() -> service.update(id, new ServiceMasterRequest(
+                "LAB002", "CBC", null, "LAB", null, null, null, null, null)))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(error -> assertThat(((ConflictException) error).getCode())
+                        .isEqualTo("SERVICE_CODE_IMMUTABLE"));
+    }
+
+    @Test
+    void getRejectsOtherBranch() {
+        UUID id = UUID.randomUUID(), org = UUID.randomUUID();
+        ServiceMaster entity = new ServiceMaster();
+        entity.setId(id);
+        entity.setOrganizationId(org);
+        entity.setBranchId(UUID.randomUUID());
+        when(repository.findById(id)).thenReturn(Optional.of(entity));
+        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
+
+        assertThatThrownBy(() -> service.get(id)).isInstanceOf(AuthorizationException.class);
     }
 }

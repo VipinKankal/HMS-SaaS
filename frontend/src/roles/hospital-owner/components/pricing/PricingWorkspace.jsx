@@ -51,6 +51,7 @@ import {
   currentVersion,
   pricingDefaults,
   fetchWorkspaceFromApi,
+  fetchPriceHistory,
 } from '../../services/ownerWorkspaceService';
 
 export function PricingWorkspace({ module }) {
@@ -58,12 +59,13 @@ export function PricingWorkspace({ module }) {
   const isDoctor = module === 'doctor';
   const { api, identity } = useOwnerRuntime();
   const client = useQueryClient();
+  const [branch, setBranch] = useState('ALL');
   const demoQuery = useQuery({
-    queryKey: ['owner-pricing-workspace', identity?.organizationId, identity?.role, module],
+    queryKey: ['owner-pricing-workspace', identity?.organizationId, identity?.role, module, branch],
     queryFn: async () => {
       if (!identity) throw new Error('Hospital Owner identity required');
       if (!api) throw new Error('API client required for pricing data');
-      return fetchWorkspaceFromApi(api, identity);
+      return fetchWorkspaceFromApi(api, identity, module, branch === 'ALL' ? null : branch);
     },
     enabled: !isDoctor && Boolean(identity?.organizationId) && Boolean(api),
     retry: false,
@@ -77,7 +79,6 @@ export function PricingWorkspace({ module }) {
     staleTime: 0,
   });
   const query = isDoctor ? doctorQuery : demoQuery;
-  const branch = 'ALL';
   const [editing, setEditing] = useState(null);
   const [preview, setPreview] = useState(null);
   const [historyItem, setHistoryItem] = useState(null);
@@ -98,6 +99,12 @@ export function PricingWorkspace({ module }) {
         selectedDoctor?.doctorId &&
         selectedDoctor?.branchId
     ),
+    retry: false,
+  });
+  const priceHistory = useQuery({
+    queryKey: ['owner-service-price-history', module, historyItem?.serviceId, historyItem?.branchId],
+    queryFn: () => fetchPriceHistory(api, identity, module, historyItem),
+    enabled: Boolean(!isDoctor && historyItem?.serviceId && historyItem?.branchId),
     retry: false,
   });
   const [cancelId, setCancelId] = useState(null);
@@ -122,7 +129,7 @@ export function PricingWorkspace({ module }) {
       if (isDoctor) {
         setPreview(await previewDoctorFee(api, identity, editing, values));
       } else {
-        setPreview(await previewPrice(api, identity, module, editing.id, values));
+        setPreview(await previewPrice(api, identity, module, editing.id, { ...values, item: editing }));
       }
       setError('');
     } catch (failure) {
@@ -200,7 +207,7 @@ export function PricingWorkspace({ module }) {
             type={field.type === 'date' ? 'date' : 'text'}
             select={['branch', 'select'].includes(field.type)}
             required={!['readonly', 'unsupported'].includes(field.type)}
-            disabled={isDoctor && field.name === 'branchId'}
+            disabled={field.name === 'branchId'}
             fullWidth
             multiline={field.type === 'textarea'}
             minRows={field.type === 'textarea' ? 3 : undefined}
@@ -281,6 +288,12 @@ export function PricingWorkspace({ module }) {
           ? 'Authorized Doctor Directory. Fee setup does not activate accounts or complete staff onboarding.'
           : 'Pricing requires authenticated Owner access and verified backend field mappings.'}
       </Alert>
+      {!isDoctor && data?.branches?.length > 0 && (
+        <TextField select label="Branch" value={branch} onChange={(event) => setBranch(event.target.value)} sx={{ mb: 2, minWidth: 240 }}>
+          <MenuItem value="ALL">All assigned branches</MenuItem>
+          {data.branches.map((row) => <MenuItem key={row.id} value={row.id}>{row.name}</MenuItem>)}
+        </TextField>
+      )}
       {query.isPending ? (
         <Skeleton variant="rounded" height={300} />
       ) : query.isError ? (
@@ -301,11 +314,8 @@ export function PricingWorkspace({ module }) {
                     versionStatus(data, version) === 'Scheduled'
                 ).length,
               ],
-              [
-                'Recorded Changes',
-                data.history.filter((entry) => items.some((item) => item.id === entry.itemId))
-                  .length,
-              ],
+              ['Unpriced Services', items.filter((item) =>
+                !data.versions.some((version) => version.itemId === item.id)).length],
             ].map(([label, value]) => (
               <Card key={label} sx={{ p: 2.5 }}>
                 <Typography variant="body2" color="text.secondary">
@@ -477,7 +487,7 @@ export function PricingWorkspace({ module }) {
                 {preview.previousCents == null ? 'Not Configured' : currency(preview.previousCents)}{' '}
                 | New: {currency(preview.cents)}
               </Typography>
-              {Object.entries(preview.components).map(([name, cents]) => (
+              {Object.entries(preview.components || {}).map(([name, cents]) => (
                 <Typography key={name}>
                   {name}: {currency(cents)} (separate component)
                 </Typography>
@@ -521,11 +531,11 @@ export function PricingWorkspace({ module }) {
         open={!!historyItem?.id}
         onClose={() => setHistoryItem(null)}
         item={historyItem}
-        data={isDoctor ? doctorHistory.data : data}
-        loading={isDoctor ? doctorHistory.isFetching : query.isPending}
+        data={isDoctor ? doctorHistory.data : { ...data, versions: priceHistory.data || [] }}
+        loading={isDoctor ? doctorHistory.isFetching : priceHistory.isFetching}
         error={
-          (isDoctor ? doctorHistory.error : query.error)
-            ? ownerErrorMessage(isDoctor ? doctorHistory.error : query.error)
+          (isDoctor ? doctorHistory.error : priceHistory.error)
+            ? ownerErrorMessage(isDoctor ? doctorHistory.error : priceHistory.error)
             : null
         }
       />

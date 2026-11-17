@@ -9,6 +9,7 @@ public record RoomResponse(
         UUID branchId,
         UUID wardId,
         String roomNumber,
+        String serviceCode,
         String roomType,
         String status,
         Instant createdAt,
@@ -24,7 +25,7 @@ public record RoomResponse(
         long occupiedBedCount
 ) {
     public RoomResponse withBedCounts(long actual, long available, long occupied) {
-        return new RoomResponse(id, organizationId, branchId, wardId, roomNumber, roomType, status,
+        return new RoomResponse(id, organizationId, branchId, wardId, roomNumber, serviceCode, roomType, status,
                 createdAt, roomName, location, capacity, eligibility, facilities, notes, updatedAt, actual, available, occupied);
     }
 }

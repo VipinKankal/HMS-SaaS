@@ -4,7 +4,7 @@ import jakarta.validation.constraints.*;
 
 public record WardRequest(
         @NotBlank @Size(min = 3, max = 100) String name,
-        @NotBlank @Pattern(regexp = "(?i)^[A-Z0-9][A-Z0-9_-]{1,19}$") String code,
+        @Pattern(regexp = "(?i)^[A-Z0-9][A-Z0-9_-]{1,19}$") String code,
         @NotBlank @Pattern(regexp = "GENERAL|ICU|HDU|PEDIATRIC|MATERNITY|ISOLATION|OTHER") String wardType,
         @NotBlank @Pattern(regexp = "ACTIVE|INACTIVE") String status,
         @NotBlank @Size(max = 100) String building,

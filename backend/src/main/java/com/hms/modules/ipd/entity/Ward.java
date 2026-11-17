@@ -12,6 +12,9 @@ import java.time.Instant;
 @Entity
 @Table(name = "wards")
 public class Ward {
+    @jakarta.persistence.Column(name = "deleted_at") private java.time.Instant deletedAt;
+    public java.time.Instant getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(java.time.Instant deletedAt) { this.deletedAt = deletedAt; }
 
     @Column(name = "id", nullable = false, columnDefinition = "UUID")
     @Id

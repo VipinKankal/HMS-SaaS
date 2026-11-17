@@ -20,6 +20,8 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  MenuItem,
+  TextField,
 } from '@mui/material';
 
 import { downloadCsv } from '../services/csv';
@@ -57,6 +59,7 @@ export function CatalogList({ kind }) {
   const [pending, setPending] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
   const query = useAdminQuery(['catalog', kind], (ctx) =>
     catalogList(ctx.api, ctx.session, ctx.branch, kind)
   );
@@ -72,7 +75,6 @@ export function CatalogList({ kind }) {
     Boolean(history?.id)
   );
   const { query: search } = usePageSearch();
-  const statusFilter = '';
   const rows = (query.data || []).filter(
     (row) =>
       (!params.get('wardId') || row.wardId === params.get('wardId')) &&
@@ -84,7 +86,9 @@ export function CatalogList({ kind }) {
     if (!pending || busy) return;
     setBusy(true);
     try {
-      if (['laboratory', 'radiology'].includes(kind))
+      if (pending.action === 'delete')
+        await write(api, 'delete', `${config.path}/${pending.id}`);
+      else if (['laboratory', 'radiology'].includes(kind))
         await write(
           api,
           'patch',
@@ -93,12 +97,11 @@ export function CatalogList({ kind }) {
           kind === 'radiology' ? { status: pending.nextStatus || 'INACTIVE' } : undefined
         );
       else if (kind === 'ipd-packages')
-        await write(api, 'patch', `${config.path}/${pending.id}/status`, { status: 'INACTIVE' });
+        await write(api, 'patch', `${config.path}/${pending.id}/status`, { status: pending.nextStatus });
       else {
         const record = await read(api, `${config.path}/${pending.id}`);
         const payload = catalogPayload(kind, record, record);
-        if (kind === 'beds') payload.active = false;
-        else payload.status = 'INACTIVE';
+        payload.status = pending.nextStatus;
         await write(api, 'put', `${config.path}/${pending.id}`, payload);
       }
       setPending(null);
@@ -129,6 +132,12 @@ export function CatalogList({ kind }) {
     >
       <CatalogTabs kind={kind} />
       <Box className="admin-toolbar">
+        <TextField select label="Status" size="small" value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)} sx={{ minWidth: 180 }}>
+          <MenuItem value="">All statuses</MenuItem>
+          {[...new Set((query.data || []).map((row) => row.status).filter(Boolean))].map((status) =>
+            <MenuItem key={status} value={status}>{status}</MenuItem>)}
+        </TextField>
         <Button
           onClick={() =>
             downloadCsv(
@@ -214,12 +223,13 @@ export function CatalogList({ kind }) {
                         to: `${catalogPath(kind)}/${row.id}/edit`,
                       },
                       {
-                        label: 'Change Availability',
-                        allowed: ['laboratory', 'radiology'].includes(kind),
+                        label: 'Change Status',
                         run: () =>
                           setPending({
                             ...row,
-                            nextStatus: row.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                            nextStatus: kind === 'beds'
+                              ? row.status === 'AVAILABLE' ? 'MAINTENANCE' : 'AVAILABLE'
+                              : row.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
                           }),
                       },
                       {
@@ -254,10 +264,8 @@ export function CatalogList({ kind }) {
                         to: `/hospital-admin/ward-room-bed/beds/add?roomId=${row.id}`,
                       },
                       {
-                        label: 'Deactivate',
-                        allowed: kind !== 'beds' && row.status !== 'INACTIVE',
-                        disabled: !!row.hasOperationalBeds,
-                        run: () => setPending(row),
+                        label: 'Delete',
+                        run: () => setPending({ ...row, action: 'delete' }),
                       },
                     ]}
                   />
@@ -289,7 +297,9 @@ export function CatalogList({ kind }) {
       </Drawer>
       <Dialog open={!!pending} onClose={busy ? undefined : () => setPending(null)}>
         <DialogTitle>
-          {pending?.nextStatus === 'ACTIVE'
+          {pending?.action === 'delete'
+            ? 'Delete this catalog record?'
+            : pending?.nextStatus === 'ACTIVE'
             ? 'Make this catalog item available?'
             : 'Deactivate catalog record?'}
         </DialogTitle>

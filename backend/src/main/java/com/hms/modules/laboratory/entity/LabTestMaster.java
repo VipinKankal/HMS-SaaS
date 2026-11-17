@@ -20,6 +20,12 @@ public class LabTestMaster {
     @Column(name = "organization_id", nullable = true, columnDefinition = "UUID")
     private UUID organizationId;
 
+    @Column(name = "branch_id")
+    private UUID branchId;
+    @Column(name = "deleted_at") private Instant deletedAt;
+    public Instant getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
+
     @Column(name = "name", nullable = true, columnDefinition = "VARCHAR(200)")
     private String name;
 
@@ -82,6 +88,8 @@ public class LabTestMaster {
 
     public UUID getOrganizationId() { return organizationId; }
     public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }
+    public UUID getBranchId() { return branchId; }
+    public void setBranchId(UUID branchId) { this.branchId = branchId; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

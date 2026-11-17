@@ -11,6 +11,7 @@ public final class LabTestMasterMapper {
         return new LabTestMasterResponse(
                 entity.getId(),
                 entity.getOrganizationId(),
+                entity.getBranchId(),
                 entity.getName(),
                 entity.getCode(),
                 entity.getDescription(),
@@ -31,7 +32,6 @@ public final class LabTestMasterMapper {
 
     public static void apply(LabTestMaster entity, LabTestMasterRequest request) {
         entity.setName(request.name());
-        entity.setCode(request.code());
         entity.setDescription(request.description());
         entity.setSampleTypeId(request.sampleTypeId());
         entity.setTurnaroundMinutes(request.turnaroundMinutes());

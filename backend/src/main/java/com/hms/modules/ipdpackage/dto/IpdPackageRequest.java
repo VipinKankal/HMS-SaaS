@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 public record IpdPackageRequest(
  @NotBlank @Size(min=3,max=150) String name,
- @NotBlank @Size(max=50) @Pattern(regexp="[A-Za-z0-9_-]+") String code,
+ @Size(max=50) @Pattern(regexp="[A-Za-z0-9_-]+") String code,
  @NotBlank @Size(max=50) String category,
  @NotNull UUID departmentId,
  @NotBlank @Size(max=2000) String description,

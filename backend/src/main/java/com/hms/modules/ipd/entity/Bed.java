@@ -11,6 +11,9 @@ import java.time.Instant;
 @Entity
 @Table(name = "beds")
 public class Bed {
+    @jakarta.persistence.Column(name = "deleted_at") private java.time.Instant deletedAt;
+    public java.time.Instant getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(java.time.Instant deletedAt) { this.deletedAt = deletedAt; }
 
     @Column(name = "id", nullable = false, columnDefinition = "UUID")
     @Id
@@ -30,6 +33,9 @@ public class Bed {
 
     @Column(name = "bed_number", nullable = true, columnDefinition = "VARCHAR(50)")
     private String bedNumber;
+
+    @Column(name = "service_code", nullable = false, length = 50)
+    private String serviceCode;
 
     @Column(name = "bed_type", nullable = true, columnDefinition = "VARCHAR(100)")
     private String bedType;
@@ -63,6 +69,8 @@ public class Bed {
     }
 
     public Bed() { }
+    public String getServiceCode() { return serviceCode; }
+    public void setServiceCode(String value) { serviceCode = value; }
     public boolean getActive() { return active; }
     public void setActive(boolean value) { this.active = value; }
     public String getEligibility() { return eligibility; }

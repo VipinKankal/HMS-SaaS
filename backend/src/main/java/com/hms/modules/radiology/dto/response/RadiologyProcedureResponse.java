@@ -7,6 +7,7 @@ import java.util.UUID;
 public record RadiologyProcedureResponse(
         UUID id,
         UUID organizationId,
+        UUID branchId,
         UUID categoryId,
         UUID modalityId,
         String bodyPart,

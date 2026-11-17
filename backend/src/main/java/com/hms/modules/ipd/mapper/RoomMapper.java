@@ -14,6 +14,7 @@ public final class RoomMapper {
                 entity.getBranchId(),
                 entity.getWardId(),
                 entity.getRoomNumber(),
+                entity.getServiceCode(),
                 entity.getRoomType(),
                 entity.getStatus(),
                 entity.getCreatedAt(),

@@ -28,6 +28,7 @@ public interface WardRepository extends JpaRepository<Ward, UUID> {
     @Query("""
             select w from Ward w
             where w.organizationId = :organizationId
+              and w.deletedAt is null
               and (:branchId is null or w.branchId = :branchId)
               and (:status is null or w.status = :status)
             """)

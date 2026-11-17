@@ -9,10 +9,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.code.ServiceCodeService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
@@ -41,20 +41,20 @@ public class LabTestMasterService {
     private final AuditService auditService;
     private final com.hms.modules.laboratory.repository.SampleTypeRepository sampleTypeRepository;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
-    private final com.hms.modules.notification.service.NotificationService notifications;
+    private final ServiceCodeService serviceCodes;
 
     public LabTestMasterService(LabTestMasterRepository repository,
             AuthorizationService authorizationService,
             AuditService auditService,
             com.hms.modules.laboratory.repository.SampleTypeRepository sampleTypeRepository,
             org.springframework.jdbc.core.JdbcTemplate jdbc,
-            com.hms.modules.notification.service.NotificationService notifications) {
+            ServiceCodeService serviceCodes) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.sampleTypeRepository = sampleTypeRepository;
         this.jdbc = jdbc;
-        this.notifications = notifications;
+        this.serviceCodes = serviceCodes;
     }
 
     @Transactional(readOnly = true)
@@ -63,9 +63,11 @@ public class LabTestMasterService {
                 "LABORATORY_STAFF");
         UUID organizationId = authorizationService.requireOrganizationId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
-        Page<LabTestMaster> results = status == null || status.isBlank()
-                ? repository.findByOrganizationId(organizationId, pageRequest)
-                : repository.findByOrganizationIdAndStatus(organizationId, status, pageRequest);
+        String selectedStatus = status == null || status.isBlank() ? null : status;
+        Page<LabTestMaster> results = authorizationService.hasRole("HOSPITAL_OWNER")
+                ? (selectedStatus == null ? repository.findByOrganizationId(organizationId, pageRequest)
+                    : repository.findByOrganizationIdAndStatus(organizationId, selectedStatus, pageRequest))
+                : repository.findForBranch(organizationId, authorizationService.requireBranchId(), selectedStatus, pageRequest);
         return PageResponse.from(results, LabTestMasterMapper::toResponse);
     }
 
@@ -81,22 +83,24 @@ public class LabTestMasterService {
         authorizationService.requireRole("HOSPITAL_ADMIN");
         rejectCatalogPrice(request);
         UUID organizationId = authorizationService.requireOrganizationId();
-        if (repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, request.code())) {
+        String code = serviceCodes.next("LAB");
+        if (repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, code)) {
             throw new ConflictException(DUPLICATE_CODE, "A lab test master with this code already exists");
         }
         validateClinicalOptions(organizationId, request);
         LabTestMaster entity = new LabTestMaster();
         validateSampleType(organizationId, request.sampleTypeId());
         LabTestMasterMapper.apply(entity, request);
+        entity.setCode(code);
         entity.setCreatedBy(authorizationService.currentUserId());
         entity.setUpdatedBy(authorizationService.currentUserId());
         entity.setOrganizationId(organizationId);
+        entity.setBranchId(authorizationService.requireBranchId());
         applyDefaultStatus(entity);
         Instant now = Instant.now();
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         LabTestMaster saved = repository.save(entity);
-        publishCatalogEvent(saved, "created");
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_TEST_MASTER_CREATE", AUDIT_ENTITY_TYPE, saved.getId()));
         return LabTestMasterMapper.toResponse(saved);
@@ -112,23 +116,11 @@ public class LabTestMasterService {
         if (requests.size() > 500) {
             throw new BusinessValidationException("LAB_TEST_BULK_INVALID", "Bulk creation is limited to 500 tests");
         }
-        Set<String> seen = new java.util.LinkedHashSet<>();
         for (LabTestMasterRequest request : requests) {
             if (request.name() == null || request.name().isBlank()) {
                 throw new BusinessValidationException("LAB_TEST_BULK_INVALID", "Test name is required");
             }
-            if (request.code() == null || request.code().isBlank()) {
-                throw new BusinessValidationException("LAB_TEST_BULK_INVALID", "Test code is required");
-            }
             rejectCatalogPrice(request);
-            String normalized = request.code().trim().toUpperCase(java.util.Locale.ROOT);
-            if (!seen.add(normalized)) {
-                throw new ConflictException(DUPLICATE_CODE, "Duplicate test code in bulk request: " + normalized);
-            }
-            if (repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, request.code())) {
-                throw new ConflictException(DUPLICATE_CODE,
-                        "A lab test with this code already exists: " + request.code());
-            }
             validateSampleType(organizationId, request.sampleTypeId());
             validateClinicalOptions(organizationId, request);
         }
@@ -136,16 +128,17 @@ public class LabTestMasterService {
         List<LabTestMaster> entities = requests.stream().map(request -> {
             LabTestMaster entity = new LabTestMaster();
             LabTestMasterMapper.apply(entity, request);
+            entity.setCode(serviceCodes.next("LAB"));
             entity.setCreatedBy(authorizationService.currentUserId());
             entity.setUpdatedBy(authorizationService.currentUserId());
             entity.setOrganizationId(organizationId);
+            entity.setBranchId(authorizationService.requireBranchId());
             applyDefaultStatus(entity);
             entity.setCreatedAt(now);
             entity.setUpdatedAt(now);
             return entity;
         }).toList();
         List<LabTestMaster> saved = repository.saveAll(entities);
-        saved.forEach(entity -> publishCatalogEvent(entity, "created"));
         saved.forEach(entity -> auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_TEST_MASTER_CREATE", AUDIT_ENTITY_TYPE, entity.getId())));
         return saved.stream().map(LabTestMasterMapper::toResponse).toList();
@@ -163,7 +156,6 @@ public class LabTestMasterService {
             throw new BusinessValidationException("LAB_TEST_BULK_UPDATE_INVALID",
                     "Bulk update is limited to 500 tests");
         }
-        Set<String> seenCodes = new java.util.LinkedHashSet<>();
         List<LabTestMaster> entities = new java.util.ArrayList<>();
         for (LabTestMasterBulkUpdateRequest request : requests) {
             if (request.id() == null) {
@@ -178,19 +170,9 @@ public class LabTestMasterService {
                 throw new BusinessValidationException("LAB_TEST_BULK_UPDATE_CONFLICT",
                         "Test " + request.id() + " has been modified by another user. Refresh and retry.");
             }
-            // Validate code uniqueness if code is being changed
             if (request.code() != null && !request.code().isBlank()
                     && !request.code().equalsIgnoreCase(entity.getCode())) {
-                String normalized = request.code().trim().toUpperCase(java.util.Locale.ROOT);
-                if (seenCodes.contains(normalized)) {
-                    throw new ConflictException(DUPLICATE_CODE, "Duplicate test code in bulk update: " + normalized);
-                }
-                seenCodes.add(normalized);
-                if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(organizationId, request.code(),
-                        request.id())) {
-                    throw new ConflictException(DUPLICATE_CODE,
-                            "A lab test with this code already exists: " + request.code());
-                }
+                throw new ConflictException("LAB_CODE_IMMUTABLE", "Laboratory service code cannot be changed");
             }
             // Validate sample type if provided
             if (request.sampleTypeId() != null) {
@@ -213,8 +195,6 @@ public class LabTestMasterService {
             // Apply allowed fields only
             if (request.name() != null)
                 entity.setName(request.name());
-            if (request.code() != null)
-                entity.setCode(request.code());
             if (request.description() != null)
                 entity.setDescription(request.description());
             if (request.sampleTypeId() != null)
@@ -259,7 +239,6 @@ public class LabTestMasterService {
             entities.add(entity);
         }
         List<LabTestMaster> saved = repository.saveAll(entities);
-        saved.forEach(entity -> publishCatalogEvent(entity, "bulk updated"));
         saved.forEach(entity -> auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_TEST_MASTER_BULK_UPDATE", AUDIT_ENTITY_TYPE, entity.getId())));
         return saved.stream().map(LabTestMasterMapper::toResponse).toList();
@@ -271,10 +250,8 @@ public class LabTestMasterService {
         rejectCatalogPrice(request);
         LabTestMaster entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
-        if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(entity.getOrganizationId(), request.code(),
-                id)) {
-            throw new ConflictException(DUPLICATE_CODE, "A lab test master with this code already exists");
-        }
+        if (request.code() != null && !entity.getCode().equalsIgnoreCase(request.code()))
+            throw new ConflictException("LAB_CODE_IMMUTABLE", "Laboratory service code cannot be changed");
         validateSampleType(entity.getOrganizationId(), request.sampleTypeId());
         validateClinicalOptions(entity.getOrganizationId(), request);
         LabTestMasterMapper.apply(entity, request);
@@ -282,7 +259,6 @@ public class LabTestMasterService {
         entity.setUpdatedAt(Instant.now());
         entity.setUpdatedBy(authorizationService.currentUserId());
         LabTestMaster saved = repository.save(entity);
-        publishCatalogEvent(saved, "updated");
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_TEST_MASTER_UPDATE", AUDIT_ENTITY_TYPE, saved.getId()));
         return LabTestMasterMapper.toResponse(saved);
@@ -294,9 +270,9 @@ public class LabTestMasterService {
         LabTestMaster entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
         entity.setStatus(INACTIVE_STATUS);
+        entity.setDeletedAt(Instant.now());
         entity.setUpdatedAt(Instant.now());
         LabTestMaster saved = repository.save(entity);
-        publishCatalogEvent(saved, "status changed");
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_TEST_MASTER_DELETE", AUDIT_ENTITY_TYPE, saved.getId()));
         return LabTestMasterMapper.toResponse(saved);
@@ -307,6 +283,8 @@ public class LabTestMasterService {
         authorizationService.requireRole("HOSPITAL_ADMIN");
         LabTestMaster entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        if (entity.getDeletedAt() != null)
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Lab test master not found");
         String normalized = requestedStatus == null ? "" : requestedStatus.trim().toUpperCase(Locale.ROOT);
         if (!DEFAULT_STATUS.equals(normalized) && !INACTIVE_STATUS.equals(normalized)) {
             throw new BusinessValidationException("LAB_TEST_MASTER_STATUS_INVALID",
@@ -329,7 +307,12 @@ public class LabTestMasterService {
     private LabTestMaster require(UUID id) {
         LabTestMaster entity = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Lab test master not found"));
+        if (entity.getDeletedAt() != null)
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Lab test master not found");
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        if (!authorizationService.hasRole("HOSPITAL_OWNER") && entity.getBranchId() != null
+                && !entity.getBranchId().equals(authorizationService.requireBranchId()))
+            throw new com.hms.common.exception.AuthorizationException("LAB_BRANCH_ACCESS_DENIED", "Laboratory service belongs to another branch");
         return entity;
     }
 
@@ -366,20 +349,4 @@ public class LabTestMasterService {
         }
     }
 
-    private void publishCatalogEvent(LabTestMaster test, String action) {
-        UUID organizationId = test.getOrganizationId();
-        String event = "lab-catalog:" + test.getId() + ":" + test.getUpdatedAt();
-        if (jdbc.update("insert into laboratory_catalog_events(event_key) values(?) on conflict do nothing",
-                event) == 0)
-            return;
-        var owners = jdbc.query("""
-                select distinct ur.user_id from user_roles ur join roles r on r.id=ur.role_id
-                where ur.organization_id=? and ur.status='ACTIVE' and r.code='HOSPITAL_OWNER'
-                """, (rs, row) -> rs.getObject(1, UUID.class), organizationId);
-        for (UUID owner : owners)
-            notifications.enqueue(new com.hms.modules.notification.event.NotificationEvent(
-                    organizationId, null, owner, null, "LABORATORY_CATALOG_CHANGED", "IN_APP", null, null,
-                    java.util.Map.of("path", "/hospital-owner/laboratory-pricing"), "Laboratory catalog updated",
-                    "A laboratory test was " + action + ". Review laboratory pricing.", null));
-    }
 }

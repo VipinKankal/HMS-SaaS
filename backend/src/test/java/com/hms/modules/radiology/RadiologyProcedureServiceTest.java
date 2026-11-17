@@ -25,7 +25,7 @@ import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.modules.audit.service.AuditService;
-import com.hms.modules.notification.service.NotificationService;
+import com.hms.common.code.ServiceCodeService;
 import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.radiology.dto.request.RadiologyProcedureRequest;
@@ -35,7 +35,6 @@ import com.hms.modules.radiology.entity.RadiologyProcedureCategory;
 import com.hms.modules.radiology.repository.RadiologyProcedureCategoryRepository;
 import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
 import com.hms.modules.radiology.service.RadiologyProcedureService;
-import org.springframework.jdbc.core.JdbcTemplate;
 @ExtendWith(MockitoExtension.class)
 class RadiologyProcedureServiceTest {
 
@@ -51,22 +50,31 @@ class RadiologyProcedureServiceTest {
     @Mock
     private AuditService auditService;
 
-    @Mock
-    private NotificationService notifications;
 
     @Mock
     private ServicePriceVersionRepository priceVersions;
 
+
     @Mock
-    private JdbcTemplate jdbc;
+    private ServiceCodeService serviceCodes;
 
     @InjectMocks
     private RadiologyProcedureService service;
 
     @Test
+    void getRejectsProcedureFromAnotherBranch() {
+        UUID id = UUID.randomUUID();
+        RadiologyProcedure procedure = new RadiologyProcedure(); procedure.setBranchId(UUID.randomUUID());
+        when(repository.findById(id)).thenReturn(Optional.of(procedure));
+        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
+        assertThatThrownBy(() -> service.get(id)).isInstanceOf(AuthorizationException.class);
+    }
+
+    @Test
     void createAppliesOrganizationContextAndDefaultsStatus() {
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(serviceCodes.next("RAD")).thenReturn("RAD001");
         when(repository.save(any(RadiologyProcedure.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         RadiologyProcedureRequest request = new RadiologyProcedureRequest(
@@ -75,6 +83,7 @@ class RadiologyProcedureServiceTest {
         RadiologyProcedureResponse response = service.create(request);
 
         assertThat(response.organizationId()).isEqualTo(organizationId);
+        assertThat(response.code()).isEqualTo("RAD001");
         assertThat(response.status()).isEqualTo("ACTIVE");
         assertThat(response.price()).isNull();
         verify(auditService).record(any(AuditService.AuditEntry.class));
@@ -97,7 +106,8 @@ class RadiologyProcedureServiceTest {
     void createRejectsDuplicateCode() {
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
-        when(repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, "XRC")).thenReturn(true);
+        when(serviceCodes.next("RAD")).thenReturn("RAD001");
+        when(repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, "RAD001")).thenReturn(true);
 
         RadiologyProcedureRequest request = new RadiologyProcedureRequest(
                 "Chest X-Ray", "XRC", null, null, null, null, null, null, null, null, null, null, null, null, null,
@@ -115,6 +125,7 @@ class RadiologyProcedureServiceTest {
         category.setId(categoryId);
         category.setOrganizationId(organizationId);
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(serviceCodes.next("RAD")).thenReturn("RAD001");
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
         when(repository.save(any(RadiologyProcedure.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -133,6 +144,7 @@ class RadiologyProcedureServiceTest {
         RadiologyProcedure entity = new RadiologyProcedure();
         entity.setId(id);
         entity.setOrganizationId(organizationId);
+        entity.setCode("XRCP");
         when(repository.findById(id)).thenReturn(Optional.of(entity));
         when(repository.save(any(RadiologyProcedure.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -153,7 +165,7 @@ class RadiologyProcedureServiceTest {
         entity.setId(id);
         entity.setOrganizationId(organizationId);
         when(repository.findById(id)).thenReturn(Optional.of(entity));
-        when(repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(organizationId, "XRC", id)).thenReturn(true);
+        entity.setCode("XRCP");
 
         RadiologyProcedureRequest request = new RadiologyProcedureRequest(
                 "Chest X-Ray", "XRC", null, null, null, null, null, null, null, null, null, null, null, null, null,
@@ -198,8 +210,7 @@ class RadiologyProcedureServiceTest {
         UUID id1 = UUID.randomUUID();
         UUID id2 = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
-        when(repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, "XRC")).thenReturn(false);
-        when(repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, "CT1")).thenReturn(false);
+        when(serviceCodes.next("RAD")).thenReturn("RAD001", "RAD002");
         when(repository.saveAll(anyList())).thenAnswer(invocation -> {
             List<RadiologyProcedure> input = invocation.getArgument(0);
             for (int i = 0; i < input.size(); i++) {
@@ -222,12 +233,13 @@ class RadiologyProcedureServiceTest {
     void createBulkRejectsDuplicateCode() {
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
-        when(repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, "XRC")).thenReturn(false);
+        when(serviceCodes.next("RAD")).thenReturn("RAD001", "RAD002");
+        when(repository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThatThrownBy(() -> service.createBulk(List.of(
+        var created = service.createBulk(List.of(
                 new RadiologyProcedureRequest("Chest X-Ray", "XRC", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null),
-                new RadiologyProcedureRequest("Chest X-Ray Duplicate", "XRC", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null))))
-                .isInstanceOf(ConflictException.class);
+                new RadiologyProcedureRequest("Chest X-Ray Duplicate", "XRC", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
+        assertThat(created).extracting(RadiologyProcedureResponse::code).containsExactly("RAD001", "RAD002");
     }
 
     @Test

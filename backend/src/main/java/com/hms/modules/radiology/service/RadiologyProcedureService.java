@@ -3,7 +3,6 @@ package com.hms.modules.radiology.service;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,17 +10,16 @@ import java.time.Instant;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.code.ServiceCodeService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
-import com.hms.modules.notification.service.NotificationService;
 import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
 import com.hms.modules.radiology.dto.request.RadiologyProcedureBulkUpdateRequest;
 import com.hms.modules.radiology.dto.request.RadiologyProcedureRequest;
@@ -53,40 +51,44 @@ public class RadiologyProcedureService {
     private final RadiologyModalityRepository modalityRepository;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
-    private final NotificationService notifications;
     private final ServicePriceVersionRepository priceVersions;
-    private final JdbcTemplate jdbc;
+    private final ServiceCodeService serviceCodes;
 
     public RadiologyProcedureService(RadiologyProcedureRepository repository,
                                      RadiologyProcedureCategoryRepository categoryRepository,
                                      RadiologyModalityRepository modalityRepository,
                                      AuthorizationService authorizationService,
                                      AuditService auditService,
-                                     NotificationService notifications,
                                      ServicePriceVersionRepository priceVersions,
-                                     JdbcTemplate jdbc) {
+                                     ServiceCodeService serviceCodes) {
         this.repository = repository;
         this.categoryRepository = categoryRepository;
         this.modalityRepository = modalityRepository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
-        this.notifications = notifications;
         this.priceVersions = priceVersions;
-        this.jdbc = jdbc;
+        this.serviceCodes = serviceCodes;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<RadiologyProcedureResponse> list(String status, int page, int size) {
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER");
+        UUID organizationId = authorizationService.requireOrganizationId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
-        Page<RadiologyProcedure> results = status == null || status.isBlank()
-                ? repository.findAll(pageRequest)
-                : repository.findByStatus(status, pageRequest);
+        String selectedStatus = status == null || status.isBlank() ? null : status;
+        Page<RadiologyProcedure> results = authorizationService.hasRole("HOSPITAL_OWNER")
+                ? (selectedStatus == null ? repository.findByOrganizationId(organizationId, pageRequest)
+                    : repository.findByOrganizationIdAndStatus(organizationId, selectedStatus, pageRequest))
+                : repository.findForBranch(organizationId, authorizationService.requireBranchId(), selectedStatus, pageRequest);
         return PageResponse.from(results, RadiologyProcedureMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public RadiologyProcedureResponse get(UUID id) {
-        return RadiologyProcedureMapper.toResponse(require(id));
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER");
+        RadiologyProcedure entity = require(id);
+        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        return RadiologyProcedureMapper.toResponse(entity);
     }
 
     @Transactional
@@ -94,7 +96,8 @@ public class RadiologyProcedureService {
         authorizationService.requireRole("HOSPITAL_ADMIN");
         rejectCatalogPrice(request);
         UUID organizationId = authorizationService.requireOrganizationId();
-        if (repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, request.code())) {
+        String code = serviceCodes.next("RAD");
+        if (repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, code)) {
             throw new ConflictException(DUPLICATE_CODE, "A radiology procedure with this code already exists");
         }
         if (request.categoryId() != null) {
@@ -105,8 +108,10 @@ public class RadiologyProcedureService {
         }
         RadiologyProcedure entity = new RadiologyProcedure();
         RadiologyProcedureMapper.apply(entity, request);
+        entity.setCode(code);
         entity.setPrice(null);
         entity.setOrganizationId(organizationId);
+        entity.setBranchId(authorizationService.requireBranchId());
         applyDefaultStatus(entity);
         Instant now = Instant.now();
         entity.setCreatedAt(now);
@@ -114,7 +119,6 @@ public class RadiologyProcedureService {
         RadiologyProcedure saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "RADIOLOGY_PROCEDURE_CREATE", AUDIT_ENTITY_TYPE, saved.getId()));
-        notifyOwnerOnCatalogChange(organizationId, null, saved.getId(), "created");
         return RadiologyProcedureMapper.toResponse(saved);
     }
 
@@ -128,22 +132,11 @@ public class RadiologyProcedureService {
         if (requests.size() > 500) {
             throw new BusinessValidationException("RADIOLOGY_BULK_INVALID", "Bulk creation is limited to 500 services");
         }
-        Set<String> seen = new java.util.LinkedHashSet<>();
         for (RadiologyProcedureRequest request : requests) {
             if (request.name() == null || request.name().isBlank()) {
                 throw new BusinessValidationException("RADIOLOGY_BULK_INVALID", "Service name is required");
             }
-            if (request.code() == null || request.code().isBlank()) {
-                throw new BusinessValidationException("RADIOLOGY_BULK_INVALID", "Service code is required");
-            }
             rejectCatalogPrice(request);
-            String normalized = request.code().trim().toUpperCase(java.util.Locale.ROOT);
-            if (!seen.add(normalized)) {
-                throw new ConflictException(DUPLICATE_CODE, "Duplicate service code in bulk request: " + normalized);
-            }
-            if (repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, request.code())) {
-                throw new ConflictException(DUPLICATE_CODE, "A radiology procedure with this code already exists: " + request.code());
-            }
             if (request.categoryId() != null) {
                 requireCategory(request.categoryId(), organizationId);
             }
@@ -155,8 +148,10 @@ public class RadiologyProcedureService {
         List<RadiologyProcedure> entities = requests.stream().map(request -> {
             RadiologyProcedure entity = new RadiologyProcedure();
             RadiologyProcedureMapper.apply(entity, request);
+            entity.setCode(serviceCodes.next("RAD"));
             entity.setPrice(null);
             entity.setOrganizationId(organizationId);
+            entity.setBranchId(authorizationService.requireBranchId());
             applyDefaultStatus(entity);
             entity.setCreatedAt(now);
             entity.setUpdatedAt(now);
@@ -165,7 +160,6 @@ public class RadiologyProcedureService {
         List<RadiologyProcedure> saved = repository.saveAll(entities);
         saved.forEach(entity -> auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "RADIOLOGY_PROCEDURE_CREATE", AUDIT_ENTITY_TYPE, entity.getId())));
-        saved.forEach(entity -> notifyOwnerOnCatalogChange(organizationId, null, entity.getId(), "created"));
         return saved.stream().map(RadiologyProcedureMapper::toResponse).toList();
     }
 
@@ -179,7 +173,6 @@ public class RadiologyProcedureService {
         if (requests.size() > 500) {
             throw new BusinessValidationException("RADIOLOGY_BULK_UPDATE_INVALID", "Bulk update is limited to 500 services");
         }
-        Set<String> seenCodes = new java.util.LinkedHashSet<>();
         List<RadiologyProcedure> entities = new java.util.ArrayList<>();
         for (RadiologyProcedureBulkUpdateRequest request : requests) {
             if (request.id() == null) {
@@ -193,14 +186,7 @@ public class RadiologyProcedureService {
                 throw new BusinessValidationException("RADIOLOGY_BULK_UPDATE_CONFLICT", "Service " + request.id() + " has been modified by another user. Refresh and retry.");
             }
             if (request.code() != null && !request.code().isBlank() && !request.code().equalsIgnoreCase(entity.getCode())) {
-                String normalized = request.code().trim().toUpperCase(java.util.Locale.ROOT);
-                if (seenCodes.contains(normalized)) {
-                    throw new ConflictException(DUPLICATE_CODE, "Duplicate service code in bulk update: " + normalized);
-                }
-                seenCodes.add(normalized);
-                if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(organizationId, request.code(), request.id())) {
-                    throw new ConflictException(DUPLICATE_CODE, "A radiology procedure with this code already exists: " + request.code());
-                }
+                throw new ConflictException("RADIOLOGY_CODE_IMMUTABLE", "Radiology service code cannot be changed");
             }
             if (request.categoryId() != null) {
                 requireCategory(request.categoryId(), organizationId);
@@ -209,7 +195,6 @@ public class RadiologyProcedureService {
                 requireModality(request.modalityId(), organizationId);
             }
             if (request.name() != null) entity.setName(request.name());
-            if (request.code() != null) entity.setCode(request.code());
             if (request.categoryId() != null) entity.setCategoryId(request.categoryId());
             if (request.modalityId() != null) entity.setModalityId(request.modalityId());
             if (request.bodyPart() != null) entity.setBodyPart(request.bodyPart());
@@ -232,7 +217,6 @@ public class RadiologyProcedureService {
         List<RadiologyProcedure> saved = repository.saveAll(entities);
         saved.forEach(entity -> auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "RADIOLOGY_PROCEDURE_BULK_UPDATE", AUDIT_ENTITY_TYPE, entity.getId())));
-        saved.forEach(entity -> notifyOwnerOnCatalogChange(organizationId, null, entity.getId(), "bulk updated"));
         return saved.stream().map(RadiologyProcedureMapper::toResponse).toList();
     }
 
@@ -242,9 +226,8 @@ public class RadiologyProcedureService {
         rejectCatalogPrice(request);
         RadiologyProcedure entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
-        if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(entity.getOrganizationId(), request.code(), id)) {
-            throw new ConflictException(DUPLICATE_CODE, "A radiology procedure with this code already exists");
-        }
+        if (request.code() != null && !entity.getCode().equalsIgnoreCase(request.code()))
+            throw new ConflictException("RADIOLOGY_CODE_IMMUTABLE", "Radiology service code cannot be changed");
         if (request.categoryId() != null) {
             requireCategory(request.categoryId(), entity.getOrganizationId());
         }
@@ -259,7 +242,6 @@ public class RadiologyProcedureService {
         RadiologyProcedure saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "RADIOLOGY_PROCEDURE_UPDATE", AUDIT_ENTITY_TYPE, saved.getId()));
-        notifyOwnerOnCatalogChange(entity.getOrganizationId(), null, saved.getId(), "updated");
         return RadiologyProcedureMapper.toResponse(saved);
     }
 
@@ -269,11 +251,11 @@ public class RadiologyProcedureService {
         RadiologyProcedure entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
         entity.setStatus(INACTIVE_STATUS);
+        entity.setDeletedAt(Instant.now());
         entity.setUpdatedAt(Instant.now());
         RadiologyProcedure saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "RADIOLOGY_PROCEDURE_DELETE", AUDIT_ENTITY_TYPE, saved.getId()));
-        notifyOwnerOnCatalogChange(entity.getOrganizationId(), null, saved.getId(), "deactivated");
         return RadiologyProcedureMapper.toResponse(saved);
     }
 
@@ -291,7 +273,6 @@ public class RadiologyProcedureService {
         RadiologyProcedure saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "RADIOLOGY_PROCEDURE_STATUS_CHANGE", AUDIT_ENTITY_TYPE, saved.getId()));
-        notifyOwnerOnCatalogChange(entity.getOrganizationId(), null, saved.getId(), "status changed to " + entity.getStatus());
         return RadiologyProcedureMapper.toResponse(saved);
     }
 
@@ -335,27 +316,15 @@ public class RadiologyProcedureService {
         }
     }
 
-    private void notifyOwnerOnCatalogChange(UUID organizationId, UUID branchId, UUID serviceId, String action) {
-        String eventKey = "radiology-catalog:" + serviceId + ":" + action;
-        if (jdbc.update("insert into radiology_catalog_events(event_key) values(?) on conflict do nothing", eventKey) == 0) {
-            return;
-        }
-        List<UUID> owners = jdbc.query("""
-                select distinct ur.user_id from user_roles ur join roles r on r.id=ur.role_id
-                where ur.organization_id=? and ur.status='ACTIVE' and r.code='HOSPITAL_OWNER'
-                """, (rs, row) -> rs.getObject(1, UUID.class), organizationId);
-        for (UUID owner : owners) {
-            notifications.enqueue(new com.hms.modules.notification.event.NotificationEvent(
-                    organizationId, branchId, owner, null, "RADIOLOGY_CATALOG_CHANGED", "IN_APP", null, null,
-                    java.util.Map.of("path", "/hospital-owner/service-pricing"), "Radiology catalog updated",
-                    "A radiology service was " + action + ". Review radiology pricing.", null));
-        }
-    }
-
     private RadiologyProcedure require(UUID id) {
         RadiologyProcedure entity = repository.findById(id).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology procedure not found"));
+        if (entity.getDeletedAt() != null)
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology procedure not found");
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        if (!authorizationService.hasRole("HOSPITAL_OWNER") && entity.getBranchId() != null
+                && !entity.getBranchId().equals(authorizationService.requireBranchId()))
+            throw new com.hms.common.exception.AuthorizationException("RADIOLOGY_BRANCH_DENIED", "Imaging service belongs to another branch");
         return entity;
     }
 

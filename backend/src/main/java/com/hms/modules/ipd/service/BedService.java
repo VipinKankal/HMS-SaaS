@@ -4,6 +4,7 @@ import com.hms.common.exception.*;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.code.ServiceCodeService;
 import com.hms.modules.ipd.dto.request.BedRequest;
 import com.hms.modules.ipd.dto.request.BulkBedRequest;
 import com.hms.modules.ipd.dto.response.BedResponse;
@@ -26,10 +27,12 @@ public class BedService {
     private final AuthorizationService auth;
     private final AuditService audit;
     private final BedInventoryOptions options;
+    private final ServiceCodeService serviceCodes;
     public BedService(BedRepository repository, RoomRepository rooms, BedAssignmentRepository assignments,
-                      AuthorizationService auth, AuditService audit, WardRepository wards, BedInventoryOptions options) {
+                      AuthorizationService auth, AuditService audit, WardRepository wards, BedInventoryOptions options,
+                      ServiceCodeService serviceCodes) {
         this.repository=repository; this.rooms=rooms; this.assignments=assignments; this.auth=auth;
-        this.audit=audit; this.wards=wards; this.options=options;
+        this.audit=audit; this.wards=wards; this.options=options; this.serviceCodes=serviceCodes;
     }
     private void readAccess() {
         auth.requireRole("HOSPITAL_ADMIN");
@@ -63,6 +66,7 @@ public class BedService {
         place(bed,request,null);
         unique(request.bedNumber(),null);
         BedMapper.apply(bed,request); bed.setWardId(placementWard(request));
+        bed.setServiceCode(serviceCodes.next("BED"));
         bed.setStatus(status); bed.setCreatedAt(Instant.now());
         return save(bed,"BED_CREATE");
     }
@@ -92,6 +96,7 @@ public class BedService {
             unique(code,null);
             Bed bed=new Bed(); bed.setOrganizationId(auth.requireOrganizationId()); bed.setBranchId(auth.requireBranchId());
             bed.setWardId(ward.getId()); bed.setRoomId(room.getId()); bed.setBedNumber(code); bed.setBedType(request.bedType());
+            bed.setServiceCode(serviceCodes.next("BED"));
             bed.setStatus(status); bed.setEligibility(eligibility(room.getEligibility())); bed.setActive(true);
             bed.setEquipment(request.equipment()==null ? "" : String.join(",",request.equipment())); bed.setNotes(request.notes()); bed.setCreatedAt(Instant.now()); bed.setUpdatedAt(Instant.now());
             created.add(bed);
@@ -121,6 +126,17 @@ public class BedService {
         place(bed,request,bed.getRoomId()); unique(request.bedNumber(),id);
         BedMapper.apply(bed,request); bed.setWardId(targetWard); bed.setStatus(status);
         return save(bed,"BED_UPDATE");
+    }
+    @Transactional
+    public BedResponse delete(UUID id) {
+        auth.requireRole("HOSPITAL_ADMIN");
+        Bed bed = require(id, true);
+        if (assignments.existsByBedIdAndStatus(id, "ACTIVE")
+                || Set.of("OCCUPIED", "RESERVED").contains(Objects.toString(bed.getStatus(), "")))
+            conflict("BED_IN_USE", "A bed with an active admission cannot be deleted");
+        bed.setActive(false);
+        bed.setDeletedAt(Instant.now());
+        return save(bed, "BED_DELETE");
     }
     @Transactional
     public BedResponse completeCleaning(UUID id) {
@@ -163,6 +179,7 @@ public class BedService {
     private Bed require(UUID id, boolean lock) {
         Bed bed=(lock ? repository.findForUpdate(id) : repository.findById(id))
                 .orElseThrow(() -> new ResourceNotFoundException("BED_NOT_FOUND","Bed not found"));
+        if (bed.getDeletedAt() != null) throw new ResourceNotFoundException("BED_NOT_FOUND","Bed not found");
         scope(bed.getOrganizationId(),bed.getBranchId()); return bed;
     }
     private void scope(UUID org, UUID branch) {

@@ -20,6 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.code.ServiceCodeService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
@@ -27,6 +28,7 @@ import com.hms.modules.ipd.dto.request.WardRequest;
 import com.hms.modules.ipd.dto.response.WardResponse;
 import com.hms.modules.ipd.entity.Ward;
 import com.hms.modules.ipd.repository.WardRepository;
+import com.hms.modules.ipd.repository.RoomRepository;
 import com.hms.modules.ipd.service.WardService;
 @ExtendWith(MockitoExtension.class)
 class WardServiceTest {
@@ -40,6 +42,11 @@ class WardServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock
+    private ServiceCodeService serviceCodes;
+    @Mock
+    private RoomRepository rooms;
+
     @InjectMocks
     private WardService service;
 
@@ -49,7 +56,7 @@ class WardServiceTest {
         UUID branchId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
-        when(repository.existsByBranchIdAndCodeIgnoreCase(branchId, "ICU")).thenReturn(false);
+        when(serviceCodes.next("WRD")).thenReturn("WRD001");
         when(repository.save(any(Ward.class))).thenAnswer(invocation -> {
             Ward entity = invocation.getArgument(0);
             entity.setId(UUID.randomUUID());
@@ -59,6 +66,7 @@ class WardServiceTest {
         WardResponse response = service.create(new WardRequest("Intensive Care", "ICU", "GENERAL", null));
 
         assertThat(response.id()).isNotNull();
+        assertThat(response.code()).isEqualTo("WRD001");
         assertThat(response.name()).isEqualTo("Intensive Care");
         assertThat(response.organizationId()).isEqualTo(organizationId);
         assertThat(response.branchId()).isEqualTo(branchId);
@@ -72,7 +80,8 @@ class WardServiceTest {
         UUID branchId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(UUID.randomUUID());
         when(authorizationService.requireBranchId()).thenReturn(branchId);
-        when(repository.existsByBranchIdAndCodeIgnoreCase(branchId, "ICU")).thenReturn(true);
+        when(serviceCodes.next("WRD")).thenReturn("WRD001");
+        when(repository.existsByBranchIdAndCodeIgnoreCase(branchId, "WRD001")).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(new WardRequest("Intensive Care", "ICU", "GENERAL", null)))
                 .isInstanceOf(ConflictException.class)
@@ -93,11 +102,26 @@ class WardServiceTest {
 
     @Test
     void listUsesStatusFilterWhenProvided() {
-        when(repository.findByStatus(eq("ACTIVE"), any(Pageable.class)))
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.searchByOrgAndBranch(eq(organizationId), eq(branchId), eq("ACTIVE"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         service.list(null, "ACTIVE", 0, 20);
 
-        verify(repository).findByStatus(eq("ACTIVE"), any(Pageable.class));
+        verify(repository).searchByOrgAndBranch(eq(organizationId), eq(branchId), eq("ACTIVE"), any(Pageable.class));
+    }
+
+    @Test
+    void deleteRejectsWardWithRooms() {
+        UUID id = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Ward ward = new Ward(); ward.setId(id); ward.setBranchId(branchId);
+        when(repository.findById(id)).thenReturn(Optional.of(ward));
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(rooms.existsByWardIdAndDeletedAtIsNull(id)).thenReturn(true);
+        assertThatThrownBy(() -> service.delete(id)).isInstanceOf(ConflictException.class);
     }
 }

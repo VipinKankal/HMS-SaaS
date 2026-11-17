@@ -6,6 +6,7 @@ import java.util.UUID;
 public record LabTestMasterResponse(
         UUID id,
         UUID organizationId,
+        UUID branchId,
         String name,
         String code,
         String description,

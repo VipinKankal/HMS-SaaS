@@ -11,6 +11,7 @@ public final class RadiologyProcedureMapper {
         return new RadiologyProcedureResponse(
                 entity.getId(),
                 entity.getOrganizationId(),
+                entity.getBranchId(),
                 entity.getCategoryId(),
                 entity.getModalityId(),
                 entity.getBodyPart(),
@@ -49,7 +50,6 @@ public final class RadiologyProcedureMapper {
         entity.setDescription(request.description());
         entity.setInternalNotes(request.internalNotes());
         entity.setName(request.name());
-        entity.setCode(request.code());
         entity.setDurationMinutes(request.durationMinutes());
         entity.setStatus(request.status());
     }

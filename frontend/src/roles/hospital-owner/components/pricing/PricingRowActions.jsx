@@ -6,6 +6,8 @@ const initialLabels = {
   doctor: 'Set Initial Fee',
   laboratory: 'Set Initial Price',
   radiology: 'Set Initial Price',
+  ward: 'Set Initial Rate',
+  room: 'Set Initial Rate',
   bed: 'Set Initial Rate',
   package: 'Set Initial Price',
 };

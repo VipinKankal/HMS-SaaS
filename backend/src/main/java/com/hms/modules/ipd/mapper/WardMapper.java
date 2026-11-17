@@ -23,7 +23,6 @@ public final class WardMapper {
 
     public static void apply(Ward entity, WardRequest request) {
         entity.setName(request.name());
-        if (entity.getId() == null) entity.setCode(request.code().trim().toUpperCase(java.util.Locale.ROOT));
         entity.setWardType(request.wardType());
         entity.setStatus(request.status());
         entity.setBuilding(request.building().trim());

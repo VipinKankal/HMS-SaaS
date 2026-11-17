@@ -4,6 +4,7 @@ import com.hms.common.exception.*;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.code.ServiceCodeService;
 import com.hms.modules.ipd.dto.request.RoomRequest;
 import com.hms.modules.ipd.dto.request.BulkRoomRequest;
 import com.hms.modules.ipd.dto.response.RoomResponse;
@@ -24,9 +25,11 @@ public class RoomService {
     private final BedRepository beds;
     private final AuthorizationService auth;
     private final AuditService audit;
+    private final ServiceCodeService serviceCodes;
     public RoomService(RoomRepository repository, WardRepository wards, AuthorizationService auth,
-                       AuditService audit, BedRepository beds) {
+                       AuditService audit, BedRepository beds, ServiceCodeService serviceCodes) {
         this.repository = repository; this.wards = wards; this.auth = auth; this.audit = audit; this.beds = beds;
+        this.serviceCodes = serviceCodes;
     }
     @Transactional(readOnly = true)
     public PageResponse<RoomResponse> list(UUID wardId, String status, int page, int size) {
@@ -44,6 +47,7 @@ public class RoomService {
     public RoomResponse get(UUID id) {
         Room room = repository.findById(id).orElseThrow(() -> missing());
         scope(room.getOrganizationId(), room.getBranchId());
+        if (room.getDeletedAt() != null) throw missing();
         return response(room);
     }
     @Transactional
@@ -57,6 +61,7 @@ public class RoomService {
         if (repository.existsByWardIdAndRoomNumberIgnoreCase(request.wardId(), request.roomNumber())) duplicate();
         Room room = new Room();
         RoomMapper.apply(room, request);
+        room.setServiceCode(serviceCodes.next("ROM"));
         room.setOrganizationId(organization); room.setBranchId(branch);
         room.setCreatedAt(Instant.now());
         return save(room, "ROOM_CREATE");
@@ -90,6 +95,7 @@ public class RoomService {
                     request.capacity(), request.eligibility(), request.facilities(), request.notes());
             validate(single);
             RoomMapper.apply(room, single);
+            room.setServiceCode(serviceCodes.next("ROM"));
             room.setOrganizationId(organization);
             room.setBranchId(branch);
             room.setCreatedAt(Instant.now());
@@ -107,6 +113,7 @@ public class RoomService {
         validate(request);
         Room room = repository.findForUpdate(id).orElseThrow(() -> missing());
         scope(room.getOrganizationId(), room.getBranchId());
+        if (room.getDeletedAt() != null) throw missing();
         if (request.expectedUpdatedAt() != null && !request.expectedUpdatedAt().equals(room.getUpdatedAt()))
             throw new ConflictException("CONCURRENT_MODIFICATION", "Room changed since it was loaded; refresh before saving");
         if (!room.getWardId().equals(request.wardId()))
@@ -121,6 +128,18 @@ public class RoomService {
         RoomMapper.apply(room, request);
         return save(room, "ROOM_UPDATE");
     }
+    @Transactional
+    public RoomResponse delete(UUID id) {
+        auth.requireRole("HOSPITAL_ADMIN");
+        Room room = repository.findForUpdate(id).orElseThrow(() -> missing());
+        scope(room.getOrganizationId(), room.getBranchId());
+        if (room.getDeletedAt() != null) throw missing();
+        if (beds.existsByRoomIdAndDeletedAtIsNull(id))
+            throw new ConflictException("ROOM_HAS_BEDS", "A room with beds cannot be deleted");
+        room.setStatus("INACTIVE");
+        room.setDeletedAt(Instant.now());
+        return save(room, "ROOM_DELETE");
+    }
     private RoomResponse save(Room room, String action) {
         if (room.getStatus() == null) room.setStatus("ACTIVE");
         room.setUpdatedAt(Instant.now());
@@ -131,6 +150,7 @@ public class RoomService {
     private Ward activeWard(UUID id) {
         Ward ward = wards.findForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("WARD_NOT_FOUND", "Ward not found"));
         scope(ward.getOrganizationId(), ward.getBranchId());
+        if (ward.getDeletedAt() != null) throw new ResourceNotFoundException("WARD_NOT_FOUND", "Ward not found");
         if (!"ACTIVE".equals(ward.getStatus())) throw new ConflictException("WARD_INACTIVE", "Select an active ward");
         return ward;
     }

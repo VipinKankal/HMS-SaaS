@@ -12,7 +12,6 @@ public record LabTestMasterRequest(
         @Size(max = 200, message = "must be at most 200 characters")
         String name,
 
-        @NotBlank(message = "must not be blank")
         @Size(max = 100, message = "must be at most 100 characters")
         String code,
 

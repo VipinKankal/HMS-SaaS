@@ -20,18 +20,22 @@ import { useAdminQuery } from '../hooks/useAdminQuery';
 import { parseCsv, downloadCsv } from '../services/csv';
 import { saveCatalog } from '../services/catalogService';
 import { catalogPath } from '../constants/catalogRoutes';
-import { write , directory } from '../services/adminService';
+import { catalogOptions } from '../services/catalogService';
 import { bulkHeaders, validateBulk } from '../services/bulkImport';
 import { AdminPage, QueryState, DetailsSection } from './AdminPage';
 
-export function BulkImport({ kind = 'staff' }) {
+export function BulkImport({ kind }) {
   const context = useAdmin();
-  const permission = kind === 'staff' ? 'USER_CREATE' : 'USER_UPDATE';
+  const permission = 'USER_UPDATE';
   const refQuery = useAdminQuery(
     ['bulk-context', kind],
     async (ctx) => {
-      const depts = kind === 'staff' ? await directory(ctx.api, ctx.session, ctx.branch) : [];
-      return { departments: depts, catalogs: { wards: [], rooms: [] }, sampleTypes: [], modalities: [] };
+      const options = await catalogOptions(ctx.api, ctx.session, ctx.branch, kind);
+      return {
+        catalogs: { wards: options.ward || [], rooms: options.room || [] },
+        sampleTypes: options.sample || [],
+        modalities: options.modality || [],
+      };
     },
     permission
   );
@@ -51,7 +55,7 @@ export function BulkImport({ kind = 'staff' }) {
       const current = validateBulk(
         rows,
         kind,
-        refQuery.data || { departments: [], catalogs: { wards: [], rooms: [] }, sampleTypes: [], modalities: [] },
+        refQuery.data || { catalogs: { wards: [], rooms: [] }, sampleTypes: [], modalities: [] },
         context.branch.id
       );
       for (const entry of current) {
@@ -60,9 +64,7 @@ export function BulkImport({ kind = 'staff' }) {
           continue;
         }
         try {
-          if (kind === 'staff')
-            await write(context.api, 'post', '/api/v1/staff/onboarding', entry.value);
-          else await saveCatalog(context.api, context.session, context.branch, kind, entry.value);
+          await saveCatalog(context.api, context.session, context.branch, kind, entry.value);
           results.push({ ...entry, status: 'IMPORTED' });
         } catch (failure) {
           results.push({ ...entry, status: 'FAILED', error: failure.message });
@@ -79,7 +81,7 @@ export function BulkImport({ kind = 'staff' }) {
   }
   return (
     <AdminPage
-      title={kind === 'staff' ? 'Bulk Staff Onboarding' : 'Bulk Catalog Management'}
+      title="Bulk Catalog Management"
       permission={permission}
     >
       <QueryState query={refQuery}>
@@ -93,10 +95,6 @@ export function BulkImport({ kind = 'staff' }) {
           value={
             refQuery.data
               ? {
-                  departments: refQuery.data.departments.map((row) => ({
-                    id: row.id,
-                    name: row.name,
-                  })),
                   ...(kind === 'rooms'
                     ? {
                         wards: refQuery.data.catalogs.wards.map((row) => ({
@@ -185,7 +183,7 @@ export function BulkImport({ kind = 'staff' }) {
           </Button>
           <Button
             component={Link}
-            to={kind === 'staff' ? '/hospital-admin/onboarding' : catalogPath(kind)}
+            to={catalogPath(kind)}
           >
             Cancel
           </Button>

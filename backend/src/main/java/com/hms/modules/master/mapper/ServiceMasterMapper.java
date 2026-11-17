@@ -26,7 +26,6 @@ public final class ServiceMasterMapper {
     }
 
     public static void apply(ServiceMaster entity, ServiceMasterRequest request) {
-        entity.setCode(request.code());
         entity.setName(request.name());
         entity.setDescription(request.description());
         entity.setServiceType(request.serviceType());

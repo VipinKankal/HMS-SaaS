@@ -20,6 +20,12 @@ public class RadiologyProcedure {
     @Column(name = "organization_id", nullable = true, columnDefinition = "UUID")
     private UUID organizationId;
 
+    @Column(name = "branch_id")
+    private UUID branchId;
+    @Column(name = "deleted_at") private Instant deletedAt;
+    public Instant getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
+
     @Column(name = "category_id", nullable = true, columnDefinition = "UUID")
     private UUID categoryId;
 
@@ -97,6 +103,8 @@ public class RadiologyProcedure {
 
     public UUID getOrganizationId() { return organizationId; }
     public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }
+    public UUID getBranchId() { return branchId; }
+    public void setBranchId(UUID branchId) { this.branchId = branchId; }
 
     public UUID getCategoryId() { return categoryId; }
     public void setCategoryId(UUID categoryId) { this.categoryId = categoryId; }

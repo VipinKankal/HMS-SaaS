@@ -539,7 +539,7 @@ function LegacyCatalogRedirect() {
       replace
       to={
         (canonicalCatalogPath(location.pathname) === location.pathname
-          ? '/hospital-admin/laboratory-radiology/laboratory'
+          ? '/hospital-admin/laboratory-tests'
           : canonicalCatalogPath(location.pathname)) +
         location.search +
         location.hash
@@ -572,8 +572,8 @@ export const hospitalAdminRoutes = [
   ...[
     ['onboarding/bulk', BulkStaff],
     ...[
-      'laboratory-radiology/laboratory',
-      'laboratory-radiology/radiology',
+      'laboratory-tests',
+      'radiology-services',
       'ward-room-bed/wards',
       'ward-room-bed/rooms',
       'ward-room-bed/beds',
@@ -592,12 +592,12 @@ export const hospitalAdminRoutes = [
   })),
   {
     path: 'laboratory-radiology',
-    element: <Navigate replace to="/hospital-admin/laboratory-radiology/laboratory" />,
+    element: <Navigate replace to="/hospital-admin/laboratory-tests" />,
   },
   { path: 'ward-room-bed', element: <Navigate replace to="/hospital-admin/ward-room-bed/wards" /> },
   {
     path: 'catalogs',
-    element: <Navigate replace to="/hospital-admin/laboratory-radiology/laboratory" />,
+    element: <Navigate replace to="/hospital-admin/laboratory-tests" />,
   },
   { path: 'catalogs/*', element: <LegacyCatalogRedirect /> },
 ];

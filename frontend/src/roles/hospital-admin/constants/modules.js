@@ -229,8 +229,8 @@ export const hospitalAdminNavigation = [
     key: 'create-services',
     title: 'Create Services',
     children: [
-      { title: 'Laboratory', path: '/hospital-admin/laboratory-radiology/laboratory' },
-      { title: 'Radiology Services', path: '/hospital-admin/laboratory-radiology/radiology' },
+      { title: 'Laboratory', path: '/hospital-admin/laboratory-tests' },
+      { title: 'Radiology Services', path: '/hospital-admin/radiology-services' },
       { title: 'IPD Packages', path: '/hospital-admin/ipd-packages' },
       { title: 'Ward / Room / Bed', path: '/hospital-admin/ward-room-bed' },
     ],

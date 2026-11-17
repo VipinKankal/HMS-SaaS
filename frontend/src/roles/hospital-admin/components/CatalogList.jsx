@@ -34,19 +34,12 @@ import { catalogs, catalogPayload } from '../schemas/catalogSchema';
 import { AdminPage, QueryState, StatusChip, SummaryCards, DetailsSection } from './AdminPage';
 
 export function CatalogTabs({ kind }) {
-  const values = ['laboratory', 'radiology'].includes(kind)
-    ? [
-        ['laboratory', 'Laboratory Tests'],
-        ['radiology', 'Radiology Services'],
-      ]
-    : ['wards', 'rooms', 'beds'].includes(kind)
-      ? [
-          ['wards', 'Wards'],
-          ['rooms', 'Rooms'],
-          ['beds', 'Beds'],
-        ]
-      : [];
-  if (!values.length) return null;
+  if (!['wards', 'rooms', 'beds'].includes(kind)) return null;
+  const values = [
+    ['wards', 'Wards'],
+    ['rooms', 'Rooms'],
+    ['beds', 'Beds'],
+  ];
   return (
     <Tabs value={kind} variant="scrollable">
       {values.map(([value, label]) => (
@@ -124,13 +117,13 @@ export function CatalogList({ kind }) {
       action={
         <Button variant="contained" component={Link} to={`${catalogPath(kind)}/add`}>
           Add{' '}
-          {kind === 'ipd-packages'
-            ? 'Package'
-            : kind === 'laboratory'
-              ? 'Test'
-              : kind === 'radiology'
-                ? 'Service'
-                : kind.slice(0, -1)}
+          {kind === 'laboratory'
+            ? 'Tests'
+            : kind === 'radiology'
+              ? 'Radiology Services'
+              : kind === 'ipd-packages'
+                ? 'IPD Packages'
+                : kind[0].toUpperCase() + kind.slice(1)}
         </Button>
       }
     >

@@ -17,6 +17,7 @@ public final class ServiceMasterMapper {
                 entity.getName(),
                 entity.getDescription(),
                 entity.getServiceType(),
+                entity.getServiceCategory(),
                 entity.getDefaultPrice(),
                 entity.getTaxApplicable(),
                 entity.getTaxCode(),
@@ -29,6 +30,7 @@ public final class ServiceMasterMapper {
         entity.setName(request.name());
         entity.setDescription(request.description());
         entity.setServiceType(request.serviceType());
+        entity.setServiceCategory(request.serviceCategory());
         entity.setDepartmentId(request.departmentId());
         entity.setDefaultPrice(request.defaultPrice());
         entity.setTaxApplicable(request.taxApplicable());

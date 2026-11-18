@@ -28,7 +28,10 @@ export function createOwnerApiClient({ accessToken }) {
     const data = await response.json().catch(() => ({}));
     const result = { data, status: response.status, ok: response.ok };
     if (!response.ok) {
-      const failure = new Error(data.message || 'The server rejected this request.');
+      const apiError = data.error || {};
+      const message = apiError.message || data.message || 'The server rejected this request.';
+      const failure = new Error(message);
+      failure.code = apiError.code;
       failure.response = result;
       throw failure;
     }
@@ -55,6 +58,13 @@ export function createOwnerApiClient({ accessToken }) {
       headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
+    patch: (path, body, config = {}) => request(path, {
+      method: 'PATCH',
+      signal: config.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    delete: (path, config = {}) => request(path, { method: 'DELETE', signal: config.signal }),
   };
 }
 export function unwrapOwnerResponse(response) {

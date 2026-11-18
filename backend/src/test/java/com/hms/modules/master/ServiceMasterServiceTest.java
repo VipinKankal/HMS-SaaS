@@ -24,6 +24,7 @@ import static org.mockito.Mockito.when;
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.AuthorizationException;
+import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.master.dto.request.ServiceMasterRequest;
@@ -31,6 +32,7 @@ import com.hms.modules.master.dto.response.ServiceMasterResponse;
 import com.hms.modules.master.entity.ServiceMaster;
 import com.hms.modules.master.repository.ServiceMasterRepository;
 import com.hms.modules.master.service.ServiceMasterService;
+import com.hms.common.code.ServiceCodeService;
 @ExtendWith(MockitoExtension.class)
 class ServiceMasterServiceTest {
 
@@ -43,6 +45,9 @@ class ServiceMasterServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock
+    private ServiceCodeService serviceCodes;
+
     @InjectMocks
     private ServiceMasterService service;
 
@@ -52,7 +57,8 @@ class ServiceMasterServiceTest {
         UUID branchId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
-        when(repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, "CONSULT"))
+        when(serviceCodes.next(any())).thenReturn("SVC001");
+        when(repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, "SVC001"))
                 .thenReturn(false);
         when(repository.save(any(ServiceMaster.class))).thenAnswer(invocation -> {
             ServiceMaster entity = invocation.getArgument(0);
@@ -65,7 +71,7 @@ class ServiceMasterServiceTest {
                 null, new BigDecimal("500.0000"), true, "GST18", null));
 
         assertThat(response.id()).isNotNull();
-        assertThat(response.code()).isEqualTo("CONSULT");
+        assertThat(response.code()).isEqualTo("SVC001");
         assertThat(response.organizationId()).isEqualTo(organizationId);
         assertThat(response.branchId()).isEqualTo(branchId);
         assertThat(response.status()).isEqualTo("ACTIVE");
@@ -79,7 +85,8 @@ class ServiceMasterServiceTest {
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
-        when(repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, "CONSULT"))
+        when(serviceCodes.next(any())).thenReturn("SVC001");
+        when(repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, "SVC001"))
                 .thenReturn(true);
 
         assertThatThrownBy(() -> service.create(new ServiceMasterRequest(
@@ -87,6 +94,36 @@ class ServiceMasterServiceTest {
                 .isInstanceOf(ConflictException.class)
                 .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
                         .isEqualTo("SERVICE_MASTER_CODE_CONFLICT"));
+    }
+
+    @Test
+    void createRejectsUnknownServiceCategory() {
+        UUID organizationId = UUID.randomUUID();
+        assertThatThrownBy(() -> service.create(new ServiceMasterRequest(
+                "LAB001", "CBC", null, "LAB", "UNKNOWN", null, null, null, null, null)))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(error -> assertThat(((BusinessValidationException) error).getCode())
+                        .isEqualTo("SERVICE_CATEGORY_INVALID"));
+    }
+
+    @Test
+    void createNormalizesServiceCategory() {
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
+        when(serviceCodes.next(any())).thenReturn("LAB001");
+        when(repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, "LAB001"))
+                .thenReturn(false);
+        when(repository.save(any(ServiceMaster.class))).thenAnswer(invocation -> {
+            ServiceMaster entity = invocation.getArgument(0);
+            entity.setId(UUID.randomUUID());
+            return entity;
+        });
+
+        ServiceMasterResponse response = service.create(new ServiceMasterRequest(
+                "LAB001", "CBC", null, "LAB", "laboratory", null, null, null, null, null));
+
+        assertThat(response.serviceCategory()).isEqualTo("LABORATORY");
     }
 
     @Test
@@ -128,7 +165,7 @@ class ServiceMasterServiceTest {
     }
 
     @Test
-    void updateRejectsCodeChange() {
+    void updateKeepsGeneratedCodeImmutable() {
         UUID id = UUID.randomUUID(), org = UUID.randomUUID(), branch = UUID.randomUUID();
         ServiceMaster entity = new ServiceMaster();
         entity.setId(id);
@@ -138,11 +175,12 @@ class ServiceMasterServiceTest {
         when(repository.findById(id)).thenReturn(Optional.of(entity));
         when(authorizationService.requireBranchId()).thenReturn(branch);
 
-        assertThatThrownBy(() -> service.update(id, new ServiceMasterRequest(
-                "LAB002", "CBC", null, "LAB", null, null, null, null, null)))
-                .isInstanceOf(ConflictException.class)
-                .satisfies(error -> assertThat(((ConflictException) error).getCode())
-                        .isEqualTo("SERVICE_CODE_IMMUTABLE"));
+        when(repository.save(any(ServiceMaster.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ServiceMasterResponse response = service.update(id, new ServiceMasterRequest(
+                "LAB002", "CBC", null, "LAB", null, null, null, null, null));
+
+        assertThat(response.code()).isEqualTo("LAB001");
     }
 
     @Test

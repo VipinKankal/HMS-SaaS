@@ -68,7 +68,7 @@ export function OwnerSetupPasswordPage() {
     <Box sx={{ width: '100%', textAlign: 'center' }}>
       <Typography variant="h4" gutterBottom>Owner Account Activated</Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>Your Hospital Owner account is ready.</Typography>
-      <Button variant="contained" size="large" fullWidth onClick={() => navigate('/hospital-owner/login')}>
+          <Button variant="contained" size="large" fullWidth onClick={() => navigate('/login')}>
         Go to Owner Login
       </Button>
     </Box>

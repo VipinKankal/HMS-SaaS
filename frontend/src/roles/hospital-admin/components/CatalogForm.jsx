@@ -1,176 +1,38 @@
 import { toast } from 'react-hot-toast';
-import { useState, useEffect } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useMemo, useState, useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
+import { Add, DeleteOutline } from '@mui/icons-material';
+import { useForm, Controller, useFieldArray } from 'react-hook-form';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, Card, Alert, Stack, Button, MenuItem, TextField } from '@mui/material';
+import { Box, Card, Alert, Stack, Button, Divider, MenuItem, TextField, Typography, CircularProgress } from '@mui/material';
 
 import { useAdmin } from './AdminContext';
 import { AdminPage, QueryState } from './AdminPage';
-import { IncludedServices } from './IncludedServices';
 import { useAdminQuery } from '../hooks/useAdminQuery';
 import { catalogPath } from '../constants/catalogRoutes';
 import { catalogs, catalogSchema } from '../schemas/catalogSchema';
 import { saveCatalog, catalogRecord, catalogOptions } from '../services/catalogService';
 
+const choices = { modality: ['X-Ray', 'CT Scan', 'MRI', 'Ultrasound', 'Mammography', 'Doppler', 'PET Scan', 'Other'], bodyPart: ['Head', 'Brain', 'Neck', 'Chest', 'Abdomen', 'Pelvis', 'Spine', 'Upper Limb', 'Lower Limb', 'Whole Body', 'Other'], contrastType: ['Oral Contrast', 'IV Contrast', 'Both', 'Other'], reportingMethod: ['Radiologist Reporting', 'Preliminary Reporting', 'Other'], category: ['General', 'Surgical', 'Medical', 'Maternity', 'Pediatric', 'ICU', 'Diagnostic', 'Other'], roomCategory: ['General Ward', 'Semi-Private', 'Private', 'Deluxe', 'ICU', 'Other'], accommodation: ['General', 'Shared', 'Single Room', 'Suite', 'Other'], nursingCare: ['Basic', 'Standard', 'Intensive', 'Other'], wardType: ['General Ward', 'Private Ward', 'ICU', 'NICU', 'PICU', 'Maternity Ward', 'Emergency Ward', 'Other'], roomType: ['General', 'Semi-Private', 'Private', 'Deluxe', 'ICU Room', 'Other'], bedType: ['General Bed', 'Semi-Private Bed', 'Private Bed', 'ICU Bed', 'Electric Bed', 'Other'], status: ['ACTIVE', 'INACTIVE'], yesNo: ['Yes', 'No'] };
+const initial = { status: 'ACTIVE', bodyParts: [], contrastRequired: 'No', preparationRequired: 'No', includedServices: [{ serviceId: '', quantity: 1 }], includes: [''], excludes: [] };
+function Input({ control, name, label, type = 'text', options, required = false, disabled = false, multiple = false, error, onChange }) { return <Controller name={name} control={control} render={({ field }) => <TextField {...field} onChange={(event) => { field.onChange(event); onChange?.(event.target.value); }} fullWidth label={`${label}${required ? ' *' : ''}`} type={type} select={Boolean(options)} disabled={disabled} error={Boolean(error)} helperText={error?.message} multiline={type === 'textarea'} minRows={type === 'textarea' ? 3 : undefined} slotProps={{ select: { multiple } }} value={field.value ?? (multiple ? [] : '')}>{options?.map((option) => <MenuItem key={option.value ?? option} value={option.value ?? option}>{option.label ?? option}</MenuItem>)}</TextField>} />; }
 export function CatalogForm({ kind, editing = false }) {
-  const { id } = useParams();
-  const [params] = useSearchParams();
-  const { api, session, branch } = useAdmin();
-  const navigate = useNavigate();
-  const client = useQueryClient();
-  const config = catalogs[kind];
-  const [error, setError] = useState('');
-  const [review, setReview] = useState(false);
-  const form = useForm({
-    resolver: zodResolver(catalogSchema(kind)),
-    defaultValues: Object.fromEntries(
-      config.fields.map((field) => [
-        field.name,
-        field.type === 'services' || field.type === 'equipment'
-          ? []
-          : field.name === 'status'
-            ? kind === 'ipd-packages'
-              ? 'DRAFT'
-              : kind === 'beds'
-                ? 'AVAILABLE'
-                : 'ACTIVE'
-            : '',
-      ])
-    ),
-  });
-  const query = useAdminQuery(['catalog-form', kind, id], async (ctx) => ({
-    record: editing ? await catalogRecord(ctx.api, ctx.session, ctx.branch, kind, id) : null,
-    options: await catalogOptions(ctx.api, ctx.session, ctx.branch, kind),
-  }));
-  useEffect(() => {
-    if (query.data) {
-      const record = query.data.record;
-      form.reset(
-        Object.fromEntries(
-          config.fields.map((field) => [
-            field.name,
-            field.type === 'branch'
-              ? branch?.name
-              : (record?.[field.name] ??
-                params.get(field.name) ??
-                (field.type === 'services' || field.type === 'equipment'
-                  ? []
-                  : field.name === 'status'
-                    ? kind === 'ipd-packages'
-                      ? 'DRAFT'
-                      : kind === 'beds'
-                        ? 'AVAILABLE'
-                        : 'ACTIVE'
-                    : '')),
-          ])
-        )
-      );
-    }
-  }, [query.data, form, config, branch?.name, kind, params]);
-  const submit = async (values) => {
-    if (!review) {
-      setReview(true);
-      return;
-    }
-    try {
-      setError('');
-      const result = await saveCatalog(api, session, branch, kind, values, query.data.record);
-      if (!result?.id) throw new Error('The backend did not return the saved record.');
-      await client.invalidateQueries({ queryKey: ['hospital-admin'] });
-      toast.success('Catalog saved.');
-      navigate(`${catalogPath(kind)}/${result.id}`);
-    } catch (failure) {
-      setError(failure?.response?.data?.message || failure?.message || 'Unable to complete the request.');
-      setReview(false);
-    }
-  };
-  return (
-    <AdminPage title={`${editing ? 'Edit' : 'Add'} ${config.title}`}>
-      <QueryState query={query}>
-        <Card className="admin-section">
-          <Alert severity="info">
-            Catalog metadata only. No prices or clinical occupancy actions.
-          </Alert>
-          {error && <Alert severity="error">{error}</Alert>}
-          <Box component="form" noValidate onSubmit={form.handleSubmit(submit)}>
-            <Box className="admin-form-grid">
-              {config.fields.map((field) =>
-                field.type === 'services' ? (
-                  <IncludedServices
-                    key={field.name}
-                    form={form}
-                    options={query.data?.options.services}
-                  />
-                ) : (
-                  <Controller
-                    key={field.name}
-                    name={field.name}
-                    control={form.control}
-                    render={({ field: input, fieldState }) => {
-                      const options = query.data?.options[field.type];
-                      const disabled =
-                        review ||
-                        ['branch', 'readonly', 'unsupported'].includes(field.type) ||
-                        (kind === 'beds' && editing && field.name === 'status');
-                      return (
-                        <TextField
-                          {...input}
-                          label={field.label}
-                          value={
-                            field.type === 'unsupported'
-                              ? 'Not supported by current API'
-                              : (input.value ?? '')
-                          }
-                          type={['number', 'integer'].includes(field.type) ? 'number' : 'text'}
-                          multiline={field.type === 'textarea'}
-                          minRows={field.type === 'textarea' ? 3 : undefined}
-                          disabled={disabled}
-                          select={
-                            Boolean(options || field.options) &&
-                            !(kind === 'beds' && editing && field.name === 'status')
-                          }
-                          slotProps={{ select: { multiple: field.type === 'equipment' } }}
-                          error={!!fieldState.error}
-                          helperText={fieldState.error?.message}
-                        >
-                          {(options || field.options)?.map((option) => (
-                            <MenuItem key={option.id ?? option} value={option.id ?? option}>
-                              {option.name ?? option.label ?? option.roomNumber ?? option}
-                            </MenuItem>
-                          ))}
-                        </TextField>
-                      );
-                    }}
-                  />
-                )
-              )}
-            </Box>
-            {review && (
-              <Alert severity="warning" sx={{ mt: 2 }}>
-                Review these metadata changes before confirming. Package edits create a new
-                definition version.
-              </Alert>
-            )}
-            <Stack direction="row" spacing={2} justifyContent="flex-end" sx={{ mt: 3 }}>
-              <Button
-                disabled={form.formState.isSubmitting}
-                onClick={() => (review ? setReview(false) : navigate(-1))}
-              >
-                {review ? 'Back to Form' : 'Cancel'}
-              </Button>
-              <Button type="submit" variant="contained" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting
-                  ? 'Saving...'
-                  : review
-                    ? 'Confirm Changes'
-                    : 'Review Changes'}
-              </Button>
-            </Stack>
-          </Box>
-        </Card>
-      </QueryState>
-    </AdminPage>
-  );
+  const { id } = useParams(); const [params] = useSearchParams(); const { api, session, branch } = useAdmin(); const navigate = useNavigate(); const client = useQueryClient(); const [saveError, setSaveError] = useState('');
+  const form = useForm({ resolver: zodResolver(catalogSchema(kind)), defaultValues: { ...initial, ...Object.fromEntries((catalogs[kind]?.fields || []).map((field) => [field.name, field.type === 'services' ? initial.includedServices : field.name === 'status' ? 'ACTIVE' : ''])) } });
+  const query = useAdminQuery(['catalog-form', kind, id], async (ctx) => ({ record: editing ? await catalogRecord(ctx.api, ctx.session, ctx.branch, kind, id) : null, options: await catalogOptions(ctx.api, ctx.session, ctx.branch, kind) }));
+  const values = form.watch(); const errors = form.formState.errors; const services = query.data?.options?.services || []; const wards = query.data?.options?.ward || []; const rooms = query.data?.options?.room || [];
+  const filteredRooms = useMemo(() => rooms.filter((room) => !values.wardId || room.wardId === values.wardId), [rooms, values.wardId]);
+  const included = useFieldArray({ control: form.control, name: 'includedServices' }); const includes = useFieldArray({ control: form.control, name: 'includes' }); const excludes = useFieldArray({ control: form.control, name: 'excludes' });
+  useEffect(() => { if (!query.data) return; const record = query.data.record; form.reset({ ...initial, ...record, ...(record?.bodyPart ? { bodyParts: String(record.bodyPart).split(',').map((item) => item.trim()) } : {}), ...(record?.includedServices ? { includedServices: record.includedServices } : {}), includes: record?.includes || [''], excludes: record?.excludes || [], wardId: record?.wardId || params.get('wardId') || '', roomId: record?.roomId || params.get('roomId') || '' }); }, [query.data, form, params]);
+  const field = (name, label, props = {}) => <Input key={name} control={form.control} name={name} label={label} error={errors[name]} {...props} />; const other = (name, label, options, custom) => <>{field(name, label, { options, required: true })}{values[name] === 'Other' && field(custom, `Other ${label}`, { required: true })}</>;
+  const section = (title, children) => <Card className="admin-section catalog-form-section"><Typography variant="h6">{title}</Typography><Divider sx={{ my: 2 }} /><Box className="admin-form-grid">{children}</Box></Card>;
+  const submit = async (data) => { setSaveError(''); try { const result = await saveCatalog(api, session, branch, kind, data, query.data?.record); if (!result?.id) throw new Error('The backend did not return the saved record.'); await client.invalidateQueries({ queryKey: ['hospital-admin'] }); toast.success('Catalog saved.'); navigate(`${catalogPath(kind)}/${result.id}`); } catch (error) { setSaveError(error?.response?.data?.message || error?.message || 'Unable to save this record.'); } };
+  let content;
+  if (kind === 'radiology') content = <>{section('01. Main Details', <>{field('name', 'Service Name', { required: true })}{other('modality', 'Imaging Modality', choices.modality, 'modalityCustom')}{field('description', 'Description', { type: 'textarea' })}{field('code', 'Service Code', { disabled: true })}{field('status', 'Status', { options: choices.status, required: true })}</>)}{section('02. Imaging Configuration', <>{field('bodyParts', 'Body Part', { options: choices.bodyPart, required: true, multiple: true })}{values.bodyParts?.includes('Other') && field('bodyPartCustom', 'Other Body Part', { required: true })}{field('contrastRequired', 'Contrast Required', { options: choices.yesNo, required: true })}{values.contrastRequired === 'Yes' && other('contrastType', 'Contrast Type', choices.contrastType, 'contrastTypeCustom')}{field('preparationRequired', 'Preparation Required', { options: choices.yesNo, required: true })}{values.preparationRequired === 'Yes' && field('preparationInstructions', 'Preparation Instructions', { type: 'textarea', required: true })}</>)}{section('03. Reporting Information', <>{field('reportTat', 'Report TAT', { type: 'number', required: true })}{field('tatUnit', 'TAT Unit', { options: ['Hours', 'Days'], required: true })}{other('reportingMethod', 'Reporting Method', choices.reportingMethod, 'reportingMethodCustom')}{field('specialInstructions', 'Special Instructions', { type: 'textarea' })}</>)}</>;
+  else if (kind === 'ipd-packages') content = <>{section('01. Package Information', <>{field('name', 'Package Name', { required: true })}{other('category', 'Package Category', choices.category, 'categoryCustom')}{field('description', 'Description', { type: 'textarea' })}{field('code', 'Package Code', { disabled: true })}{field('includedDays', 'Duration (Days)', { type: 'number', required: true })}{field('status', 'Status', { options: choices.status, required: true })}</>)}{section('02. Package Configuration', <><Box className="admin-full-width"><Typography variant="subtitle1">Included Services</Typography>{included.fields.map((row, index) => <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} key={row.id} sx={{ mt: 2 }}><Input control={form.control} name={`includedServices.${index}.serviceId`} label="Service" options={services.map((item) => item.id)} /><Input control={form.control} name={`includedServices.${index}.quantity`} label="Quantity" type="number" required /><Button onClick={() => included.remove(index)} startIcon={<DeleteOutline />}>Remove</Button></Stack>)}<Button onClick={() => included.append({ serviceId: '', quantity: 1 })} startIcon={<Add />}>Add Included Service</Button></Box>{field('additionalServices', 'Additional Services', { type: 'textarea' })}{other('roomCategory', 'Room Category', choices.roomCategory, 'roomCategoryCustom')}{other('accommodation', 'Accommodation', choices.accommodation, 'accommodationCustom')}{field('includedDoctorVisits', 'Included Doctor Visits', { type: 'number', required: true })}{other('nursingCare', 'Nursing Care', choices.nursingCare, 'nursingCareCustom')}{field('dietIncluded', 'Diet Included', { options: choices.yesNo, required: true })}</>)}{section('03. Package Terms', <><Box className="admin-full-width"><Typography variant="subtitle1">Package Includes *</Typography>{includes.fields.map((row, index) => <Stack direction="row" spacing={2} key={row.id} sx={{ mt: 2 }}><Input control={form.control} name={`includes.${index}`} label={`Included Item ${index + 1}`} required />{includes.fields.length > 1 && <Button onClick={() => includes.remove(index)}><DeleteOutline /></Button>}</Stack>)}<Button onClick={() => includes.append('')} startIcon={<Add />}>Add Item</Button></Box><Box className="admin-full-width"><Typography variant="subtitle1">Package Excludes</Typography>{excludes.fields.map((row, index) => <Stack direction="row" spacing={2} key={row.id} sx={{ mt: 2 }}><Input control={form.control} name={`excludes.${index}`} label={`Excluded Item ${index + 1}`} /><Button onClick={() => excludes.remove(index)}><DeleteOutline /></Button></Stack>)}<Button onClick={() => excludes.append('')} startIcon={<Add />}>Add Excluded Item</Button></Box>{field('termsConditions', 'Terms & Conditions', { type: 'textarea' })}</>)}</>;
+  else if (kind === 'wards') content = section('01. Ward Details', <>{field('name', 'Ward Name', { required: true })}{other('wardType', 'Ward Type', choices.wardType, 'wardTypeCustom')}{field('description', 'Description', { type: 'textarea' })}{field('code', 'Ward Code', { disabled: true })}{field('status', 'Status', { options: choices.status, required: true })}</>);
+  else if (kind === 'rooms') content = section('01. Room Details', <>{field('wardId', 'Select Ward', { options: wards.map((item) => item.id), required: true })}{field('roomNumber', 'Room Number / Name', { required: true })}{other('roomType', 'Room Type', choices.roomType, 'roomTypeCustom')}{field('capacity', 'Room Capacity', { type: 'number', required: true })}{field('description', 'Description', { type: 'textarea' })}{field('code', 'Room Code', { disabled: true })}{field('status', 'Status', { options: choices.status, required: true })}</>);
+  else content = section('01. Bed Details', <>{field('wardId', 'Select Ward', { options: wards.map((item) => item.id), required: true })}{field('roomId', 'Select Room', { options: filteredRooms.map((item) => item.id), required: true })}{field('bedNumber', 'Bed Number', { required: true })}{other('bedType', 'Bed Type', choices.bedType, 'bedTypeCustom')}{field('code', 'Bed Code', { disabled: true })}{field('status', 'Configuration Status', { options: choices.status, required: true })}<TextField fullWidth label="Occupancy Status" value="System-derived" disabled /></>);
+  return <AdminPage title={`${editing ? 'Edit' : 'Add'} ${kind === 'radiology' ? 'Radiology Service' : catalogs[kind].title.slice(0, -1)}`}><QueryState query={query}><Box component="form" noValidate onSubmit={form.handleSubmit(submit)}>{saveError && <Alert severity="error" sx={{ mb: 2 }}>{saveError}</Alert>}{content}<Stack direction="row" justifyContent="flex-end" spacing={2} sx={{ mt: 2 }}><Button onClick={() => navigate(-1)} disabled={form.formState.isSubmitting}>Cancel</Button><Button type="submit" variant="contained" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? <CircularProgress size={20} /> : `Save ${kind === 'radiology' ? 'Radiology Service' : catalogs[kind].title.slice(0, -1)}`}</Button></Stack></Box></QueryState></AdminPage>;
 }

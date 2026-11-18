@@ -1,4 +1,5 @@
 import { DashboardContent } from 'src/layouts/dashboard';
+import { Link } from 'react-router-dom';
 import {
   Box,
   Card,
@@ -32,7 +33,7 @@ export function AdminPage({ title, children, action, description, permission }) 
         <Alert
           severity="info"
           action={
-            <Button component={Link} to="/sign-in">
+            <Button component={Link} to="/login">
               Sign in
             </Button>
           }
@@ -55,6 +56,10 @@ export function QueryState({ query, children }) {
   ) : query.isError ? (
     <Alert severity="error" action={<Button onClick={() => query.refetch()}>Retry</Button>}>
       {requestError(query.error)}
+    </Alert>
+  ) : query.data == null ? (
+    <Alert severity="warning" action={<Button onClick={() => query.refetch()}>Retry</Button>}>
+      The request completed without returning a record.
     </Alert>
   ) : (
     children

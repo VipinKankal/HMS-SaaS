@@ -13,6 +13,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -67,7 +68,7 @@ class PlanFeatureServiceTest {
     }
 
     @Test
-    void replaceDeletesExistingSetAndPersistsNewEntries() {
+    void replacePersistsEntriesWithoutDeletingTheWholeSet() {
         UUID planId = UUID.randomUUID();
         Feature feature = new Feature();
         feature.setCode("LAB_ENABLED");
@@ -81,7 +82,8 @@ class PlanFeatureServiceTest {
                 List.of(new PlanFeatureEntry(null, "LAB_ENABLED", true,
                         "{\"maxTests\":100}")));
 
-        verify(planFeatureRepository).deleteByPlanId(planId);
+        verify(planFeatureRepository).findByPlanId(planId);
+        verify(planFeatureRepository, never()).deleteByPlanId(planId);
         verify(planFeatureRepository).saveAll(anyList());
         assertThat(responses).hasSize(1);
         assertThat(responses.get(0).featureCode()).isEqualTo("LAB_ENABLED");

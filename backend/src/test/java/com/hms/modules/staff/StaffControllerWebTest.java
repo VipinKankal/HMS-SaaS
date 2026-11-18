@@ -15,6 +15,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -40,6 +41,7 @@ import com.hms.modules.staff.service.StaffDocumentService;
 import com.hms.modules.staff.service.StaffInvitationService;
 import com.hms.modules.staff.service.StaffOnboardingService;
 import com.hms.modules.staff.service.StaffRoleChangeService;
+import com.hms.modules.staff.service.StaffRemovalService;
 import com.hms.modules.staff.service.StaffScopeService;
 import com.hms.modules.staff.service.StaffShiftService;
 
@@ -76,6 +78,9 @@ class StaffControllerWebTest {
     @Mock
     private StaffScopeService scope;
 
+    @Mock
+    private StaffRemovalService removalService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -83,7 +88,7 @@ class StaffControllerWebTest {
         mockMvc = MockMvcBuilders.standaloneSetup(new StaffController(
                         onboardingService, invitationService, directoryService,
                         accessService, roleChangeService, shiftService, checklistService,
-                        documentService, auditHistoryService, scope))
+                        documentService, auditHistoryService, scope, removalService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -118,6 +123,16 @@ class StaffControllerWebTest {
                         .content("{\"firstName\":\"Nina\",\"lastName\":\"Nurse\",\"roleCode\":\"RECEPTIONIST\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void removeRequiresAnAuditReason() throws Exception {
+        mockMvc.perform(post("/api/v1/staff/" + UUID.randomUUID() + "/remove")
+                        .contentType("application/json")
+                        .content("{\"reason\":\" \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+        verifyNoInteractions(removalService);
     }
 
     @Test

@@ -73,6 +73,7 @@ public class StaffDirectoryService {
     private final AuditService auditService;
     private final StaffProfessionalDetailsService professionalDetailsService;
     private final StaffInvitationService invitationService;
+    private final StaffAccessService accessService;
 
     public StaffDirectoryService(StaffScopeService scope,
                                  UserRepository userRepository,
@@ -90,7 +91,8 @@ public class StaffDirectoryService {
                                  AuthorizationService authorizationService,
                                  AuditService auditService,
                                  StaffProfessionalDetailsService professionalDetailsService,
-                                 StaffInvitationService invitationService) {
+                                 StaffInvitationService invitationService,
+                                 StaffAccessService accessService) {
         this.scope = scope;
         this.userRepository = userRepository;
         this.userRoleRepository = userRoleRepository;
@@ -108,6 +110,7 @@ public class StaffDirectoryService {
         this.auditService = auditService;
         this.professionalDetailsService = professionalDetailsService;
         this.invitationService = invitationService;
+        this.accessService = accessService;
     }
 
     @Transactional(readOnly = true)
@@ -190,24 +193,40 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
             throw new ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists in this hospital");
         }
         if (request.employeeCode() != null && !request.employeeCode().isBlank()
-                && !request.employeeCode().equalsIgnoreCase(staff.getEmployeeCode())
-                && userRepository.existsByOrganizationIdAndEmployeeCodeIgnoreCase(
-                        staff.getOrganizationId(), request.employeeCode().trim())) {
-            throw new ConflictException("EMPLOYEE_CODE_EXISTS",
-                    "This employee code is already in use in this organization");
+                && !request.employeeCode().equalsIgnoreCase(staff.getEmployeeCode())) {
+            throw new BusinessValidationException("STAFF_ID_IMMUTABLE",
+                    "A generated staff ID cannot be changed");
         }
         String employmentStatus = resolveEmploymentStatus(request.employmentStatus());
+        String previousEmploymentStatus = staff.getStatus();
+        boolean employmentStatusChanged = employmentStatus != null
+                && !employmentStatus.equalsIgnoreCase(previousEmploymentStatus == null ? "" : previousEmploymentStatus);
+        if (employmentStatusChanged && (request.reason() == null || request.reason().isBlank())) {
+            throw new BusinessValidationException("STAFF_STATUS_REASON_REQUIRED",
+                    "A reason is required when changing employment status");
+        }
         staff.setFirstName(request.firstName());
         staff.setMiddleName(request.middleName());
         staff.setLastName(request.lastName());
         staff.setEmail(email);
         staff.setPhone(request.phone());
-        staff.setEmployeeCode(request.employeeCode());
         if (employmentStatus != null) {
             staff.setStatus(employmentStatus);
         }
         staff.setUpdatedAt(Instant.now());
         userRepository.save(staff);
+
+        if (employmentStatusChanged && "INACTIVE".equals(employmentStatus)
+                && !StaffAccessService.STATUS_DISABLED.equals(staff.getAccountStatus())) {
+            accessService.updateAccountStatus(staffId,
+                    new com.hms.modules.staff.dto.request.StaffAccountStatusRequest("DISABLED", request.reason().trim()));
+        } else if (employmentStatusChanged && STATUS_ACTIVE.equals(employmentStatus)
+                && (StaffAccessService.STATUS_DISABLED.equals(staff.getAccountStatus())
+                || StaffAccessService.STATUS_SUSPENDED.equals(staff.getAccountStatus()))
+                && credentialRepository.findByUserId(staffId).isPresent()) {
+            accessService.updateAccountStatus(staffId,
+                    new com.hms.modules.staff.dto.request.StaffAccountStatusRequest("ACTIVE", request.reason().trim()));
+        }
 
         if (emailChanged && "PENDING_ACTIVATION".equals(staff.getAccountStatus())) {
             invitationRepository.findFirstByUserIdAndStatus(staffId, StaffInvitation.STATUS_SENT)
@@ -218,8 +237,15 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
         if (request.departmentId() != null) {
             replaceDepartment(staff, request.departmentId());
         }
-        auditService.record(AuditService.AuditEntry.of("STAFF", "STAFF_PROFILE_UPDATED", "User", staffId)
-                .withOrganization(staff.getOrganizationId()));
+        AuditService.AuditEntry auditEntry = AuditService.AuditEntry.of("STAFF",
+                employmentStatusChanged ? "STAFF_EMPLOYMENT_STATUS_CHANGED" : "STAFF_PROFILE_UPDATED",
+                "User", staffId).withOrganization(staff.getOrganizationId());
+        if (employmentStatusChanged) {
+            auditEntry = auditEntry.withSnapshot(
+                    java.util.Map.of("status", previousEmploymentStatus == null ? "" : previousEmploymentStatus),
+                    java.util.Map.of("status", staff.getStatus(), "reason", request.reason().trim()));
+        }
+        auditService.record(auditEntry);
         return getProfile(staffId);
     }
 

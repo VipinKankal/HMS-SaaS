@@ -35,6 +35,17 @@ export async function saveCatalog(api, session, branch, kind, values, existing) 
 }
 export async function catalogOptions(api, session, branch, kind) {
   const options = {};
+  const customOptions = await read(api, '/api/v1/branch/custom-options');
+  for (const option of customOptions ?? []) {
+    if (option.status !== 'ACTIVE') continue;
+    options[option.fieldKey] ??= [];
+    options[option.fieldKey].push(option.optionValue);
+  }
+  for (const field of catalogs[kind].fields) {
+    if (!field.customField) continue;
+    const predefined = field.options ?? [];
+    options[field.name] = [...new Set([...predefined, ...(options[field.name] ?? []), 'OTHER'])];
+  }
   if (kind === 'laboratory') {
     const data = await read(api, '/api/v1/laboratory/catalog/options');
     options.labCategory = data.categories;

@@ -6,7 +6,10 @@ export async function read(api, path, params) {
   return response.data.data;
 }
 export async function write(api, method, path, payload, params) {
-  const response = await api.request({ method, url: path, data: payload, params });
+  const requestMethod = String(method || 'post').toLowerCase();
+  const response = typeof api.request === 'function'
+    ? await api.request({ method: requestMethod, url: path, data: payload, params })
+    : await api[requestMethod](path, payload, { params });
   if (response?.data?.success !== true)
     throw new Error(response?.data?.message || 'The request was not confirmed.');
   return response.data.data;

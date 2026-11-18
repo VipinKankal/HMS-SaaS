@@ -38,6 +38,9 @@ public class ServiceMaster {
     @Column(name = "service_type", nullable = true, columnDefinition = "VARCHAR(100)")
     private String serviceType;
 
+    @Column(name = "service_category", columnDefinition = "VARCHAR(30)")
+    private String serviceCategory;
+
     @Column(name = "default_price", nullable = true, columnDefinition = "NUMERIC(19,4)")
     private BigDecimal defaultPrice;
 
@@ -88,6 +91,8 @@ public class ServiceMaster {
 
     public String getServiceType() { return serviceType; }
     public void setServiceType(String serviceType) { this.serviceType = serviceType; }
+    public String getServiceCategory() { return serviceCategory; }
+    public void setServiceCategory(String serviceCategory) { this.serviceCategory = serviceCategory; }
 
     public BigDecimal getDefaultPrice() { return defaultPrice; }
     public void setDefaultPrice(BigDecimal defaultPrice) { this.defaultPrice = defaultPrice; }

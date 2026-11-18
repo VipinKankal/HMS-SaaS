@@ -31,6 +31,7 @@ import com.hms.modules.staff.dto.request.StaffDocumentUploadRequest;
 import com.hms.modules.staff.dto.request.StaffInvitationAcceptRequest;
 import com.hms.modules.staff.dto.request.StaffOnboardRequest;
 import com.hms.modules.staff.dto.request.StaffProfileUpdateRequest;
+import com.hms.modules.staff.dto.request.StaffRemovalRequest;
 import com.hms.modules.staff.dto.request.StaffRoleChangeRequest;
 import com.hms.modules.staff.dto.request.StaffShiftAssignRequest;
 import com.hms.modules.staff.dto.request.StaffShiftUpdateRequest;
@@ -56,6 +57,7 @@ import com.hms.modules.staff.service.StaffDocumentService;
 import com.hms.modules.staff.service.StaffInvitationService;
 import com.hms.modules.staff.service.StaffOnboardingService;
 import com.hms.modules.staff.service.StaffRoleChangeService;
+import com.hms.modules.staff.service.StaffRemovalService;
 import com.hms.modules.staff.service.StaffScopeService;
 import com.hms.modules.staff.service.StaffShiftService;
 @RestController
@@ -72,6 +74,7 @@ public class StaffController {
     private final StaffDocumentService documentService;
     private final StaffAuditHistoryService auditHistoryService;
     private final StaffScopeService scope;
+    private final StaffRemovalService removalService;
 
     public StaffController(StaffOnboardingService onboardingService,
                            StaffInvitationService invitationService,
@@ -82,7 +85,8 @@ public class StaffController {
                            StaffChecklistService checklistService,
                            StaffDocumentService documentService,
                            StaffAuditHistoryService auditHistoryService,
-                           StaffScopeService scope) {
+                           StaffScopeService scope,
+                           StaffRemovalService removalService) {
         this.onboardingService = onboardingService;
         this.invitationService = invitationService;
         this.directoryService = directoryService;
@@ -93,6 +97,7 @@ public class StaffController {
         this.documentService = documentService;
         this.auditHistoryService = auditHistoryService;
         this.scope = scope;
+        this.removalService = removalService;
     }
 
     // ------------------------------------------------------------------ onboarding ----
@@ -183,6 +188,15 @@ public class StaffController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 directoryService.updateProfile(staffId, request), "Staff profile updated", requestId));
+    }
+
+    @PostMapping("/{staffId}/remove")
+    public ResponseEntity<ApiResponse<StaffProfileResponse>> removeStaff(
+            @PathVariable UUID staffId,
+            @Valid @RequestBody StaffRemovalRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                removalService.remove(staffId, request), "Staff access revoked and record retained", requestId));
     }
 
     // ------------------------------------------------------------ account access ----

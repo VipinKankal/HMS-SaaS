@@ -18,6 +18,7 @@ public class ServiceCodeService {
             case "WRD" -> "ward_service_code_seq";
             case "ROM" -> "room_service_code_seq";
             case "BED" -> "bed_service_code_seq";
+            case "SVC" -> "service_master_code_seq";
             default -> throw new IllegalArgumentException("Unsupported service category");
         };
         Long number = jdbc.queryForObject("select nextval('" + sequence + "')", Long.class);

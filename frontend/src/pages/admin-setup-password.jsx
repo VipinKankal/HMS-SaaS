@@ -54,7 +54,7 @@ export function AdminSetupPasswordPage() {
               </Typography>
               <Button
                 variant="contained"
-                onClick={() => navigate('/hospital-admin/login')}
+                onClick={() => navigate('/login')}
                 fullWidth
                 startIcon={<Mail />}
               >

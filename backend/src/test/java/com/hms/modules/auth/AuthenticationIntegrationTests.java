@@ -222,26 +222,12 @@ class AuthenticationIntegrationTests {
         assertThat(auth.login(new LoginRequest(first.email(), PASSWORD, second.organization())).user().id()).isEqualTo(second.user());
     }
 
-    @Test void labApiEnforcesBranchFeatureAndExpiryOnEveryRequest() throws Exception {
+    @Test void labApiIsAvailableWithoutSubscriptionFeatureConfiguration() throws Exception {
         Fixture f = fixture();
         String token = auth.login(new LoginRequest(f.email(), PASSWORD)).accessToken();
         mvc.perform(get("/api/v1/lab-orders").header("Host", host(f))
                         .header("Authorization", "Bearer " + token))
-                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("error.code").value("FEATURE_NOT_ENABLED"));
-        UUID plan = UUID.randomUUID(), feature = UUID.randomUUID(), subscription = UUID.randomUUID();
-        jdbc.update("INSERT INTO plans (id,name,code,billing_cycle,price,currency_code,trial_days,status,created_at,updated_at) VALUES (?, 'Test plan', ?, 'MONTHLY', 100, 'INR', 7, 'ACTIVE',now(),now())", plan, plan.toString());
-        jdbc.update("INSERT INTO features (id,code,name,status,created_at,updated_at) VALUES (?, 'LAB_ENABLED','Laboratory','ACTIVE',now(),now()) ON CONFLICT (code) DO NOTHING", feature);
-        feature = jdbc.queryForObject("SELECT id FROM features WHERE code='LAB_ENABLED'", UUID.class);
-        jdbc.update("INSERT INTO plan_features (id,plan_id,feature_id,enabled,created_at,updated_at) VALUES (?, ?, ?, true,now(),now())", UUID.randomUUID(), plan, feature);
-        String subscriptionCode = "SUB-TEST-" + subscription.toString().substring(0, 8);
-        jdbc.update("INSERT INTO subscriptions (id,organization_id,branch_id,plan_id,code,status,start_at,current_period_end,price_snapshot,currency_code,created_at,updated_at) VALUES (?, ?, ?, ?, ?, 'ACTIVE',now() - interval '1 day',now() + interval '1 day',100,'INR',now(),now())", subscription, f.organization(), f.branch(), plan, subscriptionCode);
-        mvc.perform(get("/api/v1/lab-orders").header("Host", host(f))
-                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
-        jdbc.update("UPDATE subscriptions SET current_period_end = now() - interval '1 second' WHERE id = ?", subscription);
-        mvc.perform(get("/api/v1/lab-orders").header("Host", host(f))
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("error.code").value("FEATURE_NOT_ENABLED"));
     }
 
     @Test void mfaEndpointsFailClosedWhenFeatureDisabled() throws Exception {

@@ -15,7 +15,8 @@ public record StaffProfileUpdateRequest(
         @Size(max = 30) String phone,
         @Size(max = 100) String employeeCode,
         UUID departmentId,
-        @Size(max = 30) String employmentStatus
+        @Size(max = 30) String employmentStatus,
+        @Size(max = 500) String reason
 ) {
     @Override public String toString() { return "StaffProfileUpdateRequest[redacted]"; }
 }

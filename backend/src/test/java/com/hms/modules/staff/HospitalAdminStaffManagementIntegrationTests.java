@@ -361,6 +361,34 @@ class HospitalAdminStaffManagementIntegrationTests {
         assertThat(reactivated.path("accountStatus").asText()).isEqualTo("ACTIVE");
         assertThat(staffToken).isNotBlank();
 
+        JsonNode profileBeforeEmploymentChange = okData(getJson("/api/v1/staff/" + staffId + "/profile", rig.adminToken()));
+        JsonNode employmentInactive = okData(patchJson("/api/v1/staff/" + staffId + "/profile", rig.adminToken(),
+                body("firstName", profileBeforeEmploymentChange.path("firstName").asText(),
+                        "middleName", profileBeforeEmploymentChange.path("middleName").isNull()
+                                ? null : profileBeforeEmploymentChange.path("middleName").asText(),
+                        "lastName", profileBeforeEmploymentChange.path("lastName").asText(),
+                        "email", profileBeforeEmploymentChange.path("email").asText(),
+                        "phone", profileBeforeEmploymentChange.path("phone").asText(),
+                        "employmentStatus", "INACTIVE", "reason", "Leave of absence")));
+        assertThat(employmentInactive.path("employmentStatus").asText()).isEqualTo("INACTIVE");
+        assertThat(employmentInactive.path("accountStatus").asText()).isEqualTo("DISABLED");
+        loginExpectUnauthorized(staffEmail(staffId));
+
+        JsonNode employmentActive = okData(patchJson("/api/v1/staff/" + staffId + "/profile", rig.adminToken(),
+                body("firstName", profileBeforeEmploymentChange.path("firstName").asText(),
+                        "lastName", profileBeforeEmploymentChange.path("lastName").asText(),
+                        "email", profileBeforeEmploymentChange.path("email").asText(),
+                        "phone", profileBeforeEmploymentChange.path("phone").asText(),
+                        "employmentStatus", "ACTIVE", "reason", "Returned to work")));
+        assertThat(employmentActive.path("employmentStatus").asText()).isEqualTo("ACTIVE");
+        assertThat(employmentActive.path("accountStatus").asText()).isEqualTo("ACTIVE");
+
+        okData(postJson("/api/v1/staff/" + staffId + "/remove", rig.adminToken(),
+                body("reason", "Staff member left the hospital")));
+        assertThat(jdbc.queryForObject("SELECT status FROM users WHERE id = ?", String.class, staffId)).isEqualTo("INACTIVE");
+        assertThat(jdbc.queryForObject("SELECT account_status FROM users WHERE id = ?", String.class, staffId)).isEqualTo("DISABLED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class, staffId)).isEqualTo(1);
+
         // A clinical caller lacks USER_DISABLE and cannot suspend anyone.
         String doctorEmail = "doctor-" + UUID.randomUUID() + "@example.test";
         created(postJson("/api/v1/staff/onboarding", rig.adminToken(),

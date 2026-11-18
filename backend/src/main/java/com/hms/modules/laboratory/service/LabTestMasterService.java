@@ -100,6 +100,7 @@ public class LabTestMasterService {
         Instant now = Instant.now();
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
+        entity.setVersion(1);
         LabTestMaster saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_TEST_MASTER_CREATE", AUDIT_ENTITY_TYPE, saved.getId()));

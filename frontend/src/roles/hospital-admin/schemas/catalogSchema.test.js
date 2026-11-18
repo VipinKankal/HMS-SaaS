@@ -18,3 +18,18 @@ test('catalog payload leaves generated service code and assigned branch to the b
   assert.equal(ward.code, undefined);
   assert.equal(ward.branch, undefined);
 });
+
+test('catalog payload requires and resolves an Other custom value', () => {
+  assert.throws(
+    () => catalogPayload('wards', {
+      name: 'Isolation Ward', wardType: 'OTHER', status: 'ACTIVE', wardTypeCustom: '',
+    }),
+    /custom value/
+  );
+
+  const ward = catalogPayload('wards', {
+    name: 'Isolation Ward', wardType: 'OTHER', wardTypeCustom: 'Burn Care', status: 'ACTIVE',
+  });
+  assert.equal(ward.wardType, 'Burn Care');
+  assert.equal(ward.wardTypeCustom, undefined);
+});

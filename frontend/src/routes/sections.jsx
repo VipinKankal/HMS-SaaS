@@ -12,7 +12,7 @@ import LaboratorySamples from 'src/roles/laboratory/pages/Samples';
 import RadiologyRequests from 'src/roles/radiology/pages/Requests';
 import LaboratoryWorklist from 'src/roles/laboratory/pages/Worklist';
 import RadiologyDashboard from 'src/roles/radiology/pages/Dashboard';
-import { Outlet, useParams } from 'react-router-dom';
+import { Outlet, useParams, useSearchParams } from 'react-router-dom';
 import { hospitalAdminRoutes } from 'src/roles/hospital-admin/routes';
 import { RadiologyLayout } from 'src/roles/radiology/RadiologyLayout';
 import { OwnerSetupPasswordPage } from 'src/pages/owner-setup-password';
@@ -44,13 +44,20 @@ import LinearProgress, { linearProgressClasses } from '@mui/material/LinearProgr
 import DoctorConsultations from 'src/roles/doctor/pages/consultations/Consultations';
 import { SuperAdminLoginPage } from 'src/roles/super-admin/pages/SuperAdminLoginPage';
 import { BranchSetupPage } from 'src/roles/super-admin/pages/branches/BranchSetupPage';
-import { HospitalAdminLoginPage } from 'src/roles/hospital-admin/pages/login/LoginPage';
 import { HospitalLoginPage } from 'src/roles/hospital-admin/pages/login/HospitalLoginPage';
 import { HospitalForgotPasswordPage } from 'src/roles/hospital-admin/pages/login/HospitalForgotPasswordPage';
+const StaffPasswordSetupPage = lazy(() => import('src/roles/hospital-admin/pages/staff/StaffPasswordSetupPage'));
+const StaffForgotPasswordPage = lazy(() => import('src/roles/hospital-admin/pages/staff/ForgotPasswordPage'));
+const StaffResetPasswordPage = lazy(() => import('src/roles/hospital-admin/pages/staff/ResetPasswordPage'));
+function InvitationAcceptanceRouter() {
+  const [search] = useSearchParams();
+  return search.get('type') === 'staff'
+    ? <Suspense fallback={renderFallback()}><StaffPasswordSetupPage /></Suspense>
+    : <OwnerInvitationAcceptancePage />;
+}
 import { CreateAddOnPlanPage } from 'src/roles/super-admin/pages/addons/CreateAddOnPlanPage';
 import { CreateHospitalPage } from 'src/roles/super-admin/pages/hospitals/CreateHospitalPage';
 import { SystemHealthPage } from 'src/roles/super-admin/pages/system-health/SystemHealthPage';
-import { HospitalOwnerLoginPage } from 'src/roles/hospital-owner/pages/HospitalOwnerLoginPage';
 import { BranchOnboardingPage } from 'src/roles/super-admin/pages/branches/BranchOnboardingPage';
 import { HospitalUrlPage } from 'src/roles/super-admin/pages/hospitals/hospital-url/HospitalUrlPage';
 import { PlanFormPage } from 'src/roles/super-admin/pages/subscription-plans/plan-form/PlanFormPage';
@@ -99,7 +106,6 @@ function HospitalRecordRoute() {
 const DashboardPage = lazy(() => import('src/pages/dashboard'));
 const BlogPage = lazy(() => import('src/pages/blog'));
 const UserPage = lazy(() => import('src/pages/user'));
-const SignInPage = lazy(() => import('src/pages/sign-in'));
 const ProductsPage = lazy(() => import('src/pages/products'));
 const Page404 = lazy(() => import('src/pages/page-not-found'));
 const SubscriptionsPage = lazy(() =>
@@ -250,6 +256,9 @@ const routesSection = [
     ],
   },
   { path: 'hospital-admin', element: <HospitalAdminLayout />, children: hospitalAdminRoutes },
+  { path: 'staff/password-setup', element: <AuthLayout><Suspense fallback={renderFallback()}><StaffPasswordSetupPage /></Suspense></AuthLayout> },
+  { path: 'staff/forgot-password', element: <AuthLayout><Suspense fallback={renderFallback()}><StaffForgotPasswordPage /></Suspense></AuthLayout> },
+  { path: 'staff/reset-password', element: <AuthLayout><Suspense fallback={renderFallback()}><StaffResetPasswordPage /></Suspense></AuthLayout> },
   ...ownerPortalPages.map(([path, Page]) => ({
     path: 'hospital-owner/' + path,
     element: (
@@ -260,22 +269,6 @@ const routesSection = [
       </HospitalOwnerLayout>
     ),
   })),
-  {
-    path: 'hospital-owner/login',
-    element: (
-      <AuthLayout>
-        <HospitalOwnerLoginPage />
-      </AuthLayout>
-    ),
-  },
-  {
-    path: 'hospital-admin/login',
-    element: (
-      <AuthLayout>
-        <HospitalAdminLoginPage />
-      </AuthLayout>
-    ),
-  },
   {
     path: 'hospital/login',
     element: (
@@ -366,7 +359,7 @@ const routesSection = [
   },
   {
     path: 'accept-invitation',
-    element: <OwnerInvitationAcceptancePage />,
+    element: <InvitationAcceptanceRouter />,
   },
   {
     path: 'demo-admin-setup',
@@ -775,17 +768,9 @@ const routesSection = [
     ],
   },
   {
-    path: 'sign-in',
-    element: (
-      <AuthLayout>
-        <SignInPage />
-      </AuthLayout>
-    ),
-  },
-  {
     path: '404',
     element: <Page404 />,
   },
   { path: '*', element: <Page404 /> },
 ];
-export { Page404, BlogPage, UserPage, SignInPage, ProductsPage, DashboardPage, routesSection };
+export { Page404, BlogPage, UserPage, ProductsPage, DashboardPage, routesSection };

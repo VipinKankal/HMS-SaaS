@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -21,6 +22,9 @@ import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.master.dto.request.ServiceMasterRequest;
 import com.hms.modules.master.dto.response.ServiceMasterResponse;
 import com.hms.modules.master.service.ServiceMasterService;
+import com.hms.modules.master.dto.request.ServiceCustomValueRequest;
+import com.hms.modules.master.dto.response.ServiceCustomValueResponse;
+import java.util.List;
 @RestController
 @RequestMapping("/api/v1/service-masters")
 public class ServiceMasterController {
@@ -61,5 +65,18 @@ public class ServiceMasterController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Service master updated", requestId));
+    }
+
+    @GetMapping("/{id}/custom-values")
+    public ResponseEntity<ApiResponse<List<ServiceCustomValueResponse>>> customValues(@PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.customValues(id), "Custom values retrieved", requestId));
+    }
+
+    @PostMapping("/{id}/custom-values")
+    public ResponseEntity<ApiResponse<ServiceCustomValueResponse>> saveCustomValue(@PathVariable UUID id,
+            @Valid @RequestBody ServiceCustomValueRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.saveCustomValue(id, request), "Custom value saved", requestId));
     }
 }

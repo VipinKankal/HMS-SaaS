@@ -4,7 +4,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import com.hms.common.exception.BusinessValidationException;
@@ -50,25 +54,33 @@ public class PlanFeatureService {
     @Transactional
     public List<PlanFeatureResponse> replace(UUID planId, List<PlanFeatureEntry> entries) {
         Plan plan = requirePlan(planId);
-        if (entries == null || entries.isEmpty()) {
-            planFeatureRepository.deleteByPlanId(planId);
-            return List.of();
+        Map<UUID, PlanFeature> existing = new HashMap<>();
+        for (PlanFeature planFeature : planFeatureRepository.findByPlanId(planId)) {
+            existing.put(planFeature.getFeature().getId(), planFeature);
         }
-        planFeatureRepository.deleteByPlanId(planId);
-        List<PlanFeature> planFeatures = new ArrayList<>(entries.size());
-        for (PlanFeatureEntry entry : entries) {
+        Set<UUID> selectedFeatureIds = new HashSet<>();
+        List<PlanFeature> planFeatures = new ArrayList<>(entries == null ? 0 : entries.size());
+        for (PlanFeatureEntry entry : entries == null ? List.<PlanFeatureEntry>of() : entries) {
             if (entry.enabled() == null) {
                 throw new BusinessValidationException("FEATURE_ENABLED_REQUIRED",
                         "Each plan feature entry must specify enabled");
             }
             Feature feature = resolveFeature(entry);
-            PlanFeature planFeature = new PlanFeature();
-            planFeature.setPlan(plan);
-            planFeature.setFeature(feature);
+            if (!selectedFeatureIds.add(feature.getId())) {
+                throw new BusinessValidationException("PLAN_FEATURE_DUPLICATE",
+                        "A feature can only be specified once per plan");
+            }
+            PlanFeature planFeature = existing.remove(feature.getId());
+            if (planFeature == null) {
+                planFeature = new PlanFeature();
+                planFeature.setPlan(plan);
+                planFeature.setFeature(feature);
+            }
             planFeature.setEnabled(entry.enabled());
             planFeature.setLimitsJson(entry.limitsJson());
             planFeatures.add(planFeature);
         }
+        if (!existing.isEmpty()) planFeatureRepository.deleteAll(existing.values());
         planFeatureRepository.saveAll(planFeatures);
         return planFeatures.stream().map(PlanFeatureMapper::toResponse).toList();
     }

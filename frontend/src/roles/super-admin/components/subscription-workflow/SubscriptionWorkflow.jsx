@@ -10,7 +10,6 @@ import Dialog from '@mui/material/Dialog';
 import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
-import FormGroup from '@mui/material/FormGroup';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
@@ -401,10 +400,6 @@ function FormPage({ addOn = false }) {
   const formCardRef = useRef(null);
   const [previewTop, setPreviewTop] = useState(null);
   const [previewLeft, setPreviewLeft] = useState(null);
-  const [planModules, setPlanModules] = useState([]);
-  const [moduleCatalog, setModuleCatalog] = useState([]);
-  const [moduleInputError, setModuleInputError] = useState('');
-  const [moduleSaving, setModuleSaving] = useState(false);
   const [form, setForm] = useState({
     name: '',
     code: '',
@@ -421,64 +416,10 @@ function FormPage({ addOn = false }) {
     monthly: '', yearly: '', visits: '', yearlyVisits: '', users: '', storage: '1',
     unlimitedUsers: false, unlimitedMonthly: false, unlimitedYearly: false,
     setupFee: '', discountPercent: '', taxPercent: '', gracePeriodDays: '', description: '',
-    includedModule: '',
   });
   const [error, setError] = useState('');
-  const [moduleSuccess, setModuleSuccess] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    if (addOn) return undefined;
-    apiFetch('/api/v1/features?status=ACTIVE&size=100').then(async (response) => {
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.message || 'Unable to load modules.');
-      const catalog = body.data?.content || [];
-      setModuleCatalog(catalog);
-      setPlanModules(catalog.map((item) => item.code));
-    }).catch((loadError) => setError(loadError.message));
-    return undefined;
-  }, [addOn]);
-  const addIncludedModule = async () => {
-    const value = form.includedModule.trim();
-    if (!value) return;
-    const code = value.toUpperCase().replaceAll(' ', '_');
-    const existing = moduleCatalog.find((item) => item.code === code || item.name.toLowerCase() === value.toLowerCase());
-    if (existing) {
-      if (form.modules.includes(existing.code)) {
-        setModuleInputError('Module is already selected.');
-      } else {
-        setModuleInputError('');
-        setForm((current) => ({ ...current, modules: [...current.modules, existing.code], includedModule: '' }));
-      }
-      return;
-    }
-    await createIncludedModule();
-  };
-  const createIncludedModule = async () => {
-    const name = form.includedModule.trim();
-    if (!name) return;
-    setModuleSaving(true);
-    setModuleInputError('');
-    setModuleSuccess('');
-    try {
-      const response = await apiFetch('/api/v1/features', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, description: `${name} module`, category: 'SUBSCRIPTION', status: 'ACTIVE' }),
-      });
-      const body = await response.json();
-      if (!response.ok || body.success === false) throw new Error(body.message || 'Unable to create module.');
-      const created = body.data;
-      setModuleCatalog((items) => [...items, created]);
-      setPlanModules((items) => [...items, created.code]);
-      setForm((current) => ({ ...current, modules: current.modules.includes(created.code) ? current.modules : [...current.modules, created.code], includedModule: '' }));
-      setModuleSuccess('Module created and selected.');
-    } catch (moduleError) {
-      setModuleInputError(moduleError.message);
-    } finally {
-      setModuleSaving(false);
-    }
-  };
   useLayoutEffect(() => {
     if (!formCardRef.current) return undefined;
     const alignPreview = () => {
@@ -544,7 +485,7 @@ function FormPage({ addOn = false }) {
     const required = addOn
       ? [form.name, form.price, form.entitlement]
       : [form.name, form.description, form.monthly, form.storage];
-    if (required.some((item) => item === '' || item === null || item === undefined) || (!addOn && !form.modules.length)) {
+    if (required.some((item) => item === '' || item === null || item === undefined)) {
       setError('Complete all required fields before saving.');
       return;
     }
@@ -627,7 +568,6 @@ function FormPage({ addOn = false }) {
     discountPercent: form.discountPercent,
     taxPercent: form.taxPercent,
   });
-  const enteredModule = form.includedModule.trim();
   return (
     <Shell
       tab={addOn ? '/super-admin/plans/add-ons' : '/super-admin/plans/standard'}
@@ -750,26 +690,6 @@ function FormPage({ addOn = false }) {
               {['MONTHLY', 'YEARLY', 'CUSTOM'].map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}
             </TextField>
             {form.billing === 'CUSTOM' && <TextField required type="number" label="Duration (Months)" value={form.durationMonths} onChange={change('durationMonths')} error={Boolean(fieldErrors.durationMonths)} helperText={fieldErrors.durationMonths} />}
-            <Typography className="plan-section-title" variant="subtitle1">Module Access</Typography>
-            <Box sx={{ gridColumn: '1 / -1' }}>
-              <Typography variant="subtitle2">Included Modules ({form.modules.length}/{planModules.length}) *</Typography>
-              {moduleSuccess && <Typography color="success.main" variant="caption">{moduleSuccess}</Typography>}
-              <Button type="button" size="small" onClick={() => setForm((current) => ({ ...current, modules: planModules.slice() }))}>Select All</Button>
-              <Button type="button" size="small" onClick={() => setForm((current) => ({ ...current, modules: [] }))}>Deselect All</Button>
-              <Box sx={{ display: 'flex', gap: 1, mt: 1, mb: 1 }}>
-                <TextField size="small" fullWidth label="Add Included Module" value={form.includedModule} onChange={(event) => { setModuleInputError(''); setModuleSuccess(''); change('includedModule')(event); }} inputProps={{ list: 'plan-module-suggestions' }} error={Boolean(moduleInputError)} helperText={moduleInputError} />
-                <datalist id="plan-module-suggestions">{moduleCatalog.map((item) => <option key={item.id} value={item.code}>{item.name}</option>)}</datalist>
-                <Button type="button" variant="outlined" disabled={!enteredModule || moduleSaving} onClick={addIncludedModule}>{moduleSaving ? 'Adding…' : 'Add'}</Button>
-              </Box>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 1 }}>
-                {form.modules.map((code) => <Chip key={code} size="small" label={moduleCatalog.find((item) => item.code === code)?.name || code} onDelete={() => setForm((current) => ({ ...current, modules: current.modules.filter((item) => item !== code) }))} />)}
-              </Box>
-              <FormGroup className="plan-module-grid">
-              {moduleCatalog.map((item) => (
-                <FormControlLabel key={item.id} control={<Checkbox checked={form.modules.includes(item.code)} onChange={() => setForm((current) => ({ ...current, modules: current.modules.includes(item.code) ? current.modules.filter((value) => value !== item.code) : [...current.modules, item.code] }))} />} label={item.name} />
-              ))}
-              </FormGroup>
-            </Box>
           </>
         )}
         {addOn && <TextField select label="Status" value={form.status} onChange={change('status')}>
@@ -821,8 +741,7 @@ function FormPage({ addOn = false }) {
         <Box className="subscription-preview-meta">
         {addOn ? <Box><Typography variant="caption" color="text.secondary">Entitlement</Typography><Typography variant="subtitle2">{form.entitlementQuantity ? `${form.entitlementQuantity} ${form.entitlementUnit || ''}` : form.entitlement || '—'}</Typography></Box> : <><Box><Typography variant="caption" color="text.secondary">Monthly visits</Typography><Typography variant="subtitle2">{form.unlimitedMonthly ? 'Unlimited' : form.visits || '0'}</Typography></Box>{Number(form.yearlyVisits) > 0 && <Box><Typography variant="caption" color="text.secondary">Yearly visits</Typography><Typography variant="subtitle2">{form.yearlyVisits}</Typography></Box>}<Box><Typography variant="caption" color="text.secondary">Users</Typography><Typography variant="subtitle2">{form.unlimitedUsers ? 'Unlimited' : form.users || '0'}</Typography></Box><Box><Typography variant="caption" color="text.secondary">Storage</Typography><Typography variant="subtitle2">{form.storage || '0'} GB</Typography></Box></>}
         </Box>
-        <Typography variant="subtitle2" sx={{ mt: 2 }}>{addOn ? 'Entitlement' : `Included modules (${form.modules.length})`}</Typography>
-        {addOn ? <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{form.entitlement || 'No entitlement entered.'}</Typography> : <><>{!form.modules.length && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>No modules selected.</Typography>}</><Box className="subscription-preview-modules">{form.modules.slice(0, 6).map((item) => <Chip key={item} size="small" label={item.replaceAll('_', ' ')} />)}{form.modules.length > 6 && <Chip size="small" variant="outlined" label={`+${form.modules.length - 6} more`} />}</Box></>}
+        {addOn && <><Typography variant="subtitle2" sx={{ mt: 2 }}>Entitlement</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{form.entitlement || 'No entitlement entered.'}</Typography></>}
         </Card>
       </Box>
       </Box>

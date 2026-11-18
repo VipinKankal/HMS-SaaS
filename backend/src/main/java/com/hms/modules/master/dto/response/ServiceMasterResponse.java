@@ -13,6 +13,7 @@ public record ServiceMasterResponse(
         String name,
         String description,
         String serviceType,
+        String serviceCategory,
         BigDecimal defaultPrice,
         Boolean taxApplicable,
         String taxCode,

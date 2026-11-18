@@ -47,8 +47,10 @@ function LegacyCatalogRedirect() {
 
 export const hospitalAdminRoutes = [
   { path: 'logout', element: null },
-  { index: true, element: <Navigate replace to="/hospital-admin/laboratory-tests" /> },
-  { path: 'dashboard', element: <Navigate replace to="/hospital-admin/laboratory-tests" /> },
+  { index: true, element: <Navigate replace to="/hospital-admin/services-dashboard" /> },
+  { path: 'dashboard', element: Page(() => import('../pages/services/ServicesDashboardPage')) },
+  { path: 'services-dashboard', element: Page(() => import('../pages/services/ServicesDashboardPage')) },
+  { path: 'create-service', element: Page(() => import('../pages/services/CreateServicePage')) },
   ...catalogRoutes.map(([path, load]) => ({ path, element: Page(load) })),
   ...catalogBulkPaths.map((path) => ({
     path: path + '/bulk',
@@ -59,6 +61,11 @@ export const hospitalAdminRoutes = [
   { path: 'profile', element: Page(() => import('../pages/profile-security/MyProfilePage')) },
   { path: 'profile/edit', element: Page(() => import('../pages/profile-security/EditMyProfilePage')) },
   { path: 'profile/password', element: Page(() => import('../pages/profile-security/ChangePasswordPage')) },
+  { path: 'staff', element: Page(() => import('../pages/staff/StaffListPage')) },
+  { path: 'staff/add', element: Page(() => import('../pages/staff/AddStaffPage')) },
+  { path: 'staff/:staffId', element: Page(() => import('../pages/staff/StaffProfilePage')) },
+  { path: 'staff/:staffId/edit', element: Page(() => import('../pages/staff/EditStaffPage')) },
+  { path: 'staff/change-password', element: Page(() => import('../pages/staff/ChangePasswordPage')) },
   { path: 'laboratory-radiology', element: <Navigate replace to="/hospital-admin/laboratory-tests" /> },
   { path: 'ward-room-bed', element: <Navigate replace to="/hospital-admin/ward-room-bed/wards" /> },
   { path: 'catalogs', element: <Navigate replace to="/hospital-admin/laboratory-tests" /> },

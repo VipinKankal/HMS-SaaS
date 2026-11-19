@@ -13,6 +13,8 @@ import com.hms.modules.pricing.entity.ServicePriceVersion;
 
 public interface ServicePriceVersionRepository extends JpaRepository<ServicePriceVersion, UUID> {
 
+    long countByOrganizationIdAndServiceKindAndServiceId(UUID organizationId, String serviceKind, UUID serviceId);
+
     @Query("""
             select v from ServicePriceVersion v
             where v.organizationId = :org

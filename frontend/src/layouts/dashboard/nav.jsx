@@ -71,7 +71,9 @@ function NavContent({ data, slots, workspaces, sx }) {
   const pathname = usePathname();
   return (
     <>
-      <Logo />
+      <Box sx={{ mb: slots?.navLogoGap ?? 0 }}>
+        <Logo />
+      </Box>
 
       {slots?.topArea}
 
@@ -120,7 +122,7 @@ function NavItem({ item, pathname }) {
         <Box component="span" sx={{ width: 24, height: 24 }}>{item.icon}</Box><Box component="span" sx={{ flexGrow: 1 }}>{item.title}</Box><Box component="span">{hasChildren ? (open ? '−' : '+') : item.info}</Box>
       </ListItemButton>
     </ListItem>
-    {hasChildren && <Collapse in={open} timeout="auto"><Box component="ul" sx={{ pl: 3, m: 0 }}>{item.children.map((child) => <ListItem disableGutters disablePadding key={child.path}><ListItemButton disableGutters component={RouterLink} href={child.path} sx={(theme) => ({ pl: 2, py: .75, minHeight: 36, borderRadius: .75, typography: 'body2', color: child.path === pathname ? theme.vars.palette.primary.main : theme.vars.palette.text.secondary })}>{child.title}</ListItemButton></ListItem>)}</Box></Collapse>}
+    {hasChildren && <Collapse in={open} timeout="auto"><Box component="ul" sx={{ pl: 3, m: 0 }}>{item.children.map((child) => <ListItem disableGutters disablePadding key={child.path}><ListItemButton disableGutters component={RouterLink} href={child.path} sx={(theme) => ({ pl: 2, py: .75, minHeight: 36, gap: 1, borderRadius: .75, typography: 'body2', color: child.path === pathname ? theme.vars.palette.primary.main : theme.vars.palette.text.secondary })}>{child.icon && <Box component="span" sx={{ width: 18, height: 18, display: 'inline-flex', flexShrink: 0 }}>{child.icon}</Box>}{child.title}</ListItemButton></ListItem>)}</Box></Collapse>}
   </>;
 }
 export { NavMobile, NavContent, NavDesktop };

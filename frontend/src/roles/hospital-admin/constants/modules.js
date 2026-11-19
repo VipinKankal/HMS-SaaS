@@ -1,17 +1,23 @@
 ﻿export const hospitalAdminNavigation = [
+  { key: 'dashboard', title: 'Dashboard', path: '/hospital-admin' },
+  { key: 'staff-management', title: 'Staff Management', path: '/hospital-admin/staff' },
   {
-    key: 'create-services',
-    title: 'Create Services',
+    key: 'clinical-operations',
+    title: 'Clinical Operations',
     children: [
-      { title: 'All Services', path: '/hospital-admin/services-dashboard' },
-      { title: 'Laboratory', path: '/hospital-admin/laboratory-tests' },
-      { title: 'Radiology', path: '/hospital-admin/radiology-services' },
-      { title: 'IPD Package', path: '/hospital-admin/ipd-packages' },
-      { title: 'Ward / Room / Bed Management', path: '/hospital-admin/ward-room-bed' },
+      { key: 'laboratory', title: 'Laboratory Management', path: '/hospital-admin/clinical-configuration/laboratory' },
+      { key: 'radiology', title: 'Radiology Services', path: '/hospital-admin/clinical-configuration/radiology' },
+    ],
+  },
+  {
+    key: 'facilities',
+    title: 'Facilities',
+    children: [
+      { key: 'packages', title: 'IPD Packages', path: '/hospital-admin/clinical-configuration/ipd-packages' },
+      { key: 'ward-room-bed', title: 'Ward / Room / Bed', path: '/hospital-admin/ward-room-bed' },
     ],
   },
   { key: 'notifications', title: 'Notifications', path: '/hospital-admin/notifications', permission: null },
-  { key: 'staff', title: 'Staff Management', path: '/hospital-admin/staff', permission: 'USER_VIEW' },
-  { key: 'profile', title: 'Profile & Security', path: '/hospital-admin/profile', permission: null },
+  { key: 'profile', title: 'My Profile', path: '/hospital-admin/profile', permission: null },
   { key: 'logout', title: 'Logout', path: '/hospital-admin/logout', permission: null },
 ];

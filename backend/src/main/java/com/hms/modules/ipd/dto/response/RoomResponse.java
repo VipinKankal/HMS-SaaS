@@ -22,10 +22,13 @@ public record RoomResponse(
         Instant updatedAt,
         long actualBedCount,
         long availableBedCount,
-        long occupiedBedCount
+        long occupiedBedCount,
+        long reservedBedCount,
+        long maintenanceBedCount
 ) {
-    public RoomResponse withBedCounts(long actual, long available, long occupied) {
+    public RoomResponse withBedCounts(long actual, long available, long occupied, long reserved, long maintenance) {
         return new RoomResponse(id, organizationId, branchId, wardId, roomNumber, serviceCode, roomType, status,
-                createdAt, roomName, location, capacity, eligibility, facilities, notes, updatedAt, actual, available, occupied);
+                createdAt, roomName, location, capacity, eligibility, facilities, notes, updatedAt,
+                actual, available, occupied, reserved, maintenance);
     }
 }

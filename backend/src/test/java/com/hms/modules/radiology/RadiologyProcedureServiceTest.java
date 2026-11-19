@@ -85,6 +85,7 @@ class RadiologyProcedureServiceTest {
         assertThat(response.organizationId()).isEqualTo(organizationId);
         assertThat(response.code()).isEqualTo("RAD001");
         assertThat(response.status()).isEqualTo("ACTIVE");
+        assertThat(response.version()).isEqualTo(1);
         assertThat(response.price()).isNull();
         verify(auditService).record(any(AuditService.AuditEntry.class));
     }

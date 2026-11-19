@@ -6,6 +6,7 @@ import com.hms.common.code.ServiceCodeService;
 import com.hms.modules.ipd.dto.request.BedRequest;
 import com.hms.modules.ipd.entity.*;
 import com.hms.modules.ipd.repository.*;
+import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
 import com.hms.modules.ipd.service.*;
 import com.hms.security.AuthorizationService;
 import org.junit.jupiter.api.*;
@@ -27,6 +28,7 @@ class BedServiceTest {
     @Mock AuthorizationService auth;
     @Mock AuditService audit;
     @Mock ServiceCodeService serviceCodes;
+    @Mock ServicePriceVersionRepository prices;
     @Spy BedInventoryOptions options=new BedInventoryOptions(List.of("STANDARD","ICU"),List.of("OXYGEN"),List.of("ANY","MALE","FEMALE","PEDIATRIC","MATERNITY"));
     @InjectMocks BedService service;
     UUID org=UUID.randomUUID(), branch=UUID.randomUUID(), ward=UUID.randomUUID(), roomId=UUID.randomUUID();
@@ -61,10 +63,18 @@ class BedServiceTest {
     @Test void roomWardMismatchRejected() { room().setWardId(UUID.randomUUID()); when(auth.requireOrganizationId()).thenReturn(org); assertThatThrownBy(()->service.create(request(roomId,"B1",null))).isInstanceOf(BusinessValidationException.class); }
     @Test void branchWideDuplicateRejected() { placement(); when(auth.requireOrganizationId()).thenReturn(org); when(repository.numberExists(branch,"B1",null)).thenReturn(true); assertThatThrownBy(()->service.create(request(null,"B1",null))).isInstanceOf(ConflictException.class); verify(repository,never()).saveAndFlush(any()); }
     @Test void invalidTypeRejected() { assertThatThrownBy(()->service.create(new BedRequest(null,ward,"B1","UNKNOWN",null))).isInstanceOf(BusinessValidationException.class); }
+    @Test void customTypeRequiresExplicitMarker() {
+        placement(); saving(); when(auth.requireOrganizationId()).thenReturn(org);
+        when(serviceCodes.next("BED")).thenReturn("BED001");
+        BedRequest request = new BedRequest(null,ward,"B1","Cardiac Bed",null,"ANY",Set.of(),null,true,null,true);
+        assertThat(service.create(request).bedType()).isEqualTo("Cardiac Bed");
+        assertThatThrownBy(() -> service.create(new BedRequest(null,ward,"B2","Cardiac Bed",null)))
+                .isInstanceOf(BusinessValidationException.class);
+    }
     @Test void clinicalInitialStatesRejected() { for(String state:List.of("OCCUPIED","RESERVED","CLEANING")) assertThatThrownBy(()->service.create(request(null,"B1",state))).isInstanceOf(BusinessValidationException.class); }
     @Test void invalidEquipmentRejected() { assertThatThrownBy(()->service.create(new BedRequest(null,ward,"B1","STANDARD",null,"ANY",Set.of("UNKNOWN"),null,true,null))).isInstanceOf(BusinessValidationException.class); }
     @Test void invalidNumberRejected() { assertThatThrownBy(()->service.create(request(null,"<B1>",null))).isInstanceOf(BusinessValidationException.class); }
-    @Test void fullRoomRejected() { room(); when(auth.requireOrganizationId()).thenReturn(org); when(repository.countByRoomId(roomId)).thenReturn(2L); assertThatThrownBy(()->service.create(request(roomId,"B1",null))).isInstanceOf(ConflictException.class); }
+    @Test void fullRoomRejected() { room(); when(auth.requireOrganizationId()).thenReturn(org); when(repository.countByRoomIdAndDeletedAtIsNull(roomId)).thenReturn(2L); assertThatThrownBy(()->service.create(request(roomId,"B1",null))).isInstanceOf(ConflictException.class); }
     @Test void missingRoomCapacityRejected() { room().setCapacity(null); when(auth.requireOrganizationId()).thenReturn(org); assertThatThrownBy(()->service.create(request(roomId,"B1",null))).isInstanceOf(ConflictException.class); }
     @Test void parentEligibilityCannotBeWeakened() { room().setEligibility("FEMALE"); when(auth.requireOrganizationId()).thenReturn(org); assertThatThrownBy(()->service.create(request(roomId,"B1",null))).isInstanceOf(BusinessValidationException.class); }
     @Test void occupiedAndReservedCannotBeDeactivated() {
@@ -80,7 +90,7 @@ class BedServiceTest {
     @Test void activeAdmissionBlocksBedDeletion() {
         Bed bed=existing("AVAILABLE");
         when(assignments.existsByBedIdAndStatus(bed.getId(),"ACTIVE")).thenReturn(true);
-        assertThatThrownBy(()->service.delete(bed.getId())).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(()->service.delete(bed.getId(), "Bed is no longer needed")).isInstanceOf(ConflictException.class);
         verify(repository,never()).saveAndFlush(any());
     }
 }

@@ -14,4 +14,12 @@ public interface RadiologyModalityRepository extends JpaRepository<RadiologyModa
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);
 
     boolean existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(UUID organizationId, String code, UUID id);
+
+    Page<RadiologyModality> findByOrganizationIdAndBranchIdAndStatus(UUID organizationId, UUID branchId, String status, Pageable pageable);
+
+    boolean existsByOrganizationIdAndBranchIdAndNameIgnoreCase(UUID organizationId, UUID branchId, String name);
+
+    boolean existsByOrganizationIdAndBranchIdAndCodeIgnoreCase(UUID organizationId, UUID branchId, String code);
+
+    boolean existsByOrganizationIdAndBranchIdAndCodeIgnoreCaseAndIdNot(UUID organizationId, UUID branchId, String code, UUID id);
 }

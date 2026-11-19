@@ -116,6 +116,7 @@ public class RadiologyProcedureService {
         Instant now = Instant.now();
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
+        entity.setVersion(1);
         RadiologyProcedure saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "RADIOLOGY_PROCEDURE_CREATE", AUDIT_ENTITY_TYPE, saved.getId()));
@@ -155,6 +156,7 @@ public class RadiologyProcedureService {
             applyDefaultStatus(entity);
             entity.setCreatedAt(now);
             entity.setUpdatedAt(now);
+            entity.setVersion(1);
             return entity;
         }).toList();
         List<RadiologyProcedure> saved = repository.saveAll(entities);

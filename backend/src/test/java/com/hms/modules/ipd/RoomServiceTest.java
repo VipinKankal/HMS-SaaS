@@ -6,6 +6,7 @@ import com.hms.modules.ipd.dto.request.RoomRequest;
 import com.hms.modules.ipd.dto.request.BulkRoomRequest;
 import com.hms.modules.ipd.entity.*;
 import com.hms.modules.ipd.repository.*;
+import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
 import com.hms.modules.ipd.service.RoomService;
 import com.hms.security.AuthorizationService;
 import org.junit.jupiter.api.*;
@@ -26,6 +27,8 @@ class RoomServiceTest {
     @Mock AuthorizationService auth;
     @Mock AuditService audit;
     @Mock ServiceCodeService serviceCodes;
+    @Mock BedAssignmentRepository assignments;
+    @Mock ServicePriceVersionRepository prices;
     @InjectMocks RoomService service;
     UUID org = UUID.randomUUID(), branch = UUID.randomUUID(), wardId = UUID.randomUUID();
     RoomRequest request(String number, int capacity, String status) {
@@ -37,7 +40,7 @@ class RoomServiceTest {
         when(auth.requireBranchId()).thenReturn(branch);
     }
     Room existing() {
-        Room room = new Room(); room.setId(UUID.randomUUID()); room.setWardId(wardId); room.setOrganizationId(org); room.setBranchId(branch);
+        Room room=new Room(); room.setId(UUID.randomUUID()); room.setWardId(wardId); room.setOrganizationId(org); room.setBranchId(branch); room.setStatus("ACTIVE"); room.setCapacity(4);
         when(repository.findForUpdate(room.getId())).thenReturn(Optional.of(room));
         when(auth.requireBranchId()).thenReturn(branch);
         return room;
@@ -101,12 +104,13 @@ class RoomServiceTest {
         assertThatThrownBy(() -> service.create(r)).isInstanceOf(ConflictException.class);
     }
     @Test void rejectsCapacityBelowConfiguredBeds() {
-        Room room=existing(); activeWard(); when(beds.countByRoomId(room.getId())).thenReturn(3L);
+        Room room=existing(); activeWard(); when(beds.countByRoomIdAndDeletedAtIsNull(room.getId())).thenReturn(3L);
         assertThatThrownBy(() -> service.update(room.getId(),request("101",2,"ACTIVE"))).isInstanceOf(ConflictException.class).hasMessageContaining("configured bed count");
     }
     @Test void rejectsDeactivationWithConfiguredBeds() {
-        Room room=existing(); activeWard(); when(beds.existsByRoomId(room.getId())).thenReturn(true);
-        assertThatThrownBy(() -> service.update(room.getId(),request("101",2,"INACTIVE"))).isInstanceOf(ConflictException.class).hasMessageContaining("cannot be deactivated");
+        Room room=existing(); when(beds.existsByRoomIdAndDeletedAtIsNull(room.getId())).thenReturn(true);
+        assertThatThrownBy(() -> service.changeStatus(room.getId(),"INACTIVE","Room closure"))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("cannot be deactivated");
     }
     @Test void rejectsStaleRoomEditsUnderLock() {
         Room room=existing(); room.setUpdatedAt(java.time.Instant.now());
@@ -114,8 +118,9 @@ class RoomServiceTest {
         assertThatThrownBy(() -> service.update(room.getId(),stale)).isInstanceOf(ConflictException.class).hasMessageContaining("changed since");
         verify(repository,never()).save(any());
     }
-    @Test void rejectsWardMove() {
+    @Test void rejectsWardMoveWhenRoomHasBeds() {
         Room room=existing(); room.setWardId(UUID.randomUUID());
+        when(beds.countByRoomIdAndDeletedAtIsNull(room.getId())).thenReturn(1L);
         assertThatThrownBy(() -> service.update(room.getId(),request("101",2,"ACTIVE"))).isInstanceOf(ConflictException.class);
     }
     @Test void listAlwaysUsesAuthenticatedTenantAndBranch() {
@@ -132,7 +137,7 @@ class RoomServiceTest {
     @Test void deleteRejectsRoomWithBeds() {
         Room room=existing();
         when(beds.existsByRoomIdAndDeletedAtIsNull(room.getId())).thenReturn(true);
-        assertThatThrownBy(()->service.delete(room.getId())).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(()->service.delete(room.getId(), "Room is being removed")).isInstanceOf(ConflictException.class);
         verify(repository,never()).save(any());
     }
 }

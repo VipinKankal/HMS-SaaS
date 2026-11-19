@@ -15,6 +15,10 @@ import com.hms.modules.ipd.entity.Bed;
 public interface BedRepository extends JpaRepository<Bed, UUID> {
     long countByRoomId(UUID roomId);
     long countByRoomIdAndStatus(UUID roomId, String status);
+    long countByRoomIdAndDeletedAtIsNull(UUID roomId);
+    long countByRoomIdAndStatusAndDeletedAtIsNull(UUID roomId, String status);
+    long countByWardIdAndDeletedAtIsNull(UUID wardId);
+    long countByWardIdAndStatusAndDeletedAtIsNull(UUID wardId, String status);
     boolean existsByRoomId(UUID roomId);
     boolean existsByRoomIdAndDeletedAtIsNull(UUID roomId);
 
@@ -49,7 +53,8 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
               and (:status is null or b.status = :status)
               and (:type is null or b.bedType = :type)
               and (:active is null or b.active = :active)
-              and (:search is null or locate(lower(:search), lower(b.bedNumber)) > 0)
+              and (cast(:search as string) is null
+                   or locate(lower(cast(:search as string)), lower(b.bedNumber)) > 0)
             """)
     Page<Bed> searchInventory(@Param("org") UUID org, @Param("branch") UUID branch,
             @Param("ward") UUID ward, @Param("room") UUID room, @Param("status") String status,

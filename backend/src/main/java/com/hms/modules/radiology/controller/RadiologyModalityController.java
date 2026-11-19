@@ -1,7 +1,6 @@
 package com.hms.modules.radiology.controller;
 
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +30,14 @@ public class RadiologyModalityController {
     public RadiologyModalityController(RadiologyModalityService service) {
         this.service = service;
     }
+
+    @PostMapping("/ensure-defaults")
+    public ResponseEntity<ApiResponse<Void>> ensureDefaults(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        service.ensureDefaultModalities();
+        return ResponseEntity.ok(ApiResponse.success(null, "Default radiology modalities are ready", requestId));
+    }
+
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RadiologyModalityResponse>>> list(
             @RequestParam(required = false) String status,
@@ -46,13 +53,6 @@ public class RadiologyModalityController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Radiology modality retrieved", requestId));
-    }
-    @PostMapping
-    public ResponseEntity<ApiResponse<RadiologyModalityResponse>> create(
-            @Valid @RequestBody RadiologyModalityRequest request,
-            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
-                service.create(request), "Radiology modality created", requestId));
     }
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<RadiologyModalityResponse>> update(

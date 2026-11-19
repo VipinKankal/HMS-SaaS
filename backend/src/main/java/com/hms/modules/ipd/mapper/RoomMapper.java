@@ -24,7 +24,7 @@ public final class RoomMapper {
                 entity.getEligibility(),
                 entity.getFacilities(),
                 entity.getNotes(),
-                entity.getUpdatedAt(), 0, 0, 0);
+                entity.getUpdatedAt(), 0, 0, 0, 0, 0);
     }
 
     public static void apply(Room entity, RoomRequest request) {

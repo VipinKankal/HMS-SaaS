@@ -1,16 +1,17 @@
 import './styles/portal.css';
 
-import { useEffect, useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   Box,
 } from '@mui/material';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
 import { DashboardLayout } from 'src/layouts/dashboard';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HospitalLogoutDialog } from 'src/components/HospitalLogoutDialog';
 import {
-  Mail, Bell, Users, History, UserPlus, FolderOpen, ListChecks,
-  LayoutGrid, CircleUser, ShieldCheck, CalendarDays, LayoutDashboard,
+  Mail, Bell, Users, LogOut, History, Package, UserPlus,
+  ScanLine, Building2, BedDouble, FolderOpen, ListChecks,
+  CircleUser, ShieldCheck, Stethoscope, CalendarDays, FlaskConical, LayoutDashboard,
 } from 'lucide-react';
 
 import { hospitalAdminNavigation } from './constants/modules';
@@ -29,12 +30,14 @@ const iconMap = {
   notifications: Bell,
   profile: CircleUser,
   'role-change': Users,
-  'create-services': LayoutGrid,
-  laboratory: LayoutGrid,
-  radiology: LayoutGrid,
-  'ward-room-bed': LayoutGrid,
-  packages: LayoutGrid,
-  logout: CircleUser,
+  'staff-management': Users,
+  'clinical-operations': Stethoscope,
+  facilities: Building2,
+  laboratory: FlaskConical,
+  radiology: ScanLine,
+  packages: Package,
+  'ward-room-bed': BedDouble,
+  logout: LogOut,
 };
 
 function LayoutSection({ item }) {
@@ -50,12 +53,19 @@ function Layout() {
     title: item.title,
     path: item.path,
     icon: <LayoutSection item={item} />,
-    children: item.children,
+    children: item.children?.map((child) => {
+      const Icon = iconMap[child.key];
+      return {
+        ...child,
+        icon: <Box component={Icon} sx={{ width: 18, height: 18 }} />,
+      };
+    }),
   }));
   return (
     <DashboardLayout
       navData={navData}
       hideWorkspaces
+      navLogoGap={2}
     >
       {location.pathname === '/hospital-admin/logout'
         ? <HospitalLogoutDialog role="HOSPITAL_ADMIN" onCancel={() => navigate('/hospital-admin', { replace: true })} />

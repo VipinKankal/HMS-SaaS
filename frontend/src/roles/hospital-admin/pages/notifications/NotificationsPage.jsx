@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { apiFetch } from 'src/services/apiClient';
 import { DashboardContent } from 'src/layouts/dashboard';
 import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
-import { Card, Chip, Alert, Stack, Button, TableRow, TableBody, TableCell, TableHead, Typography, TableContainer } from '@mui/material';
+import { Card, Chip, Alert, Stack, Button, TableRow, TableBody, TableCell, TableHead, Typography } from '@mui/material';
 
 const pageSize = 20;
 
@@ -69,30 +69,28 @@ export default function NotificationsPage() {
         <Button disabled={!records.some((row) => !row.readAt)} onClick={markAllRead}>Mark All as Read</Button>
         <Button color="error" disabled={!records.length} onClick={clearAll}>Clear All</Button>
       </Stack>
-      <Card>
-        <TableContainer>
-          <MinimalsTable>
-            <TableHead><TableRow>{['Title', 'Message', 'Event Type', 'Created', 'Read Status', 'Actions'].map((label) => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
-            <TableBody>
-              {loading && <TableRow><TableCell colSpan={6}>Loading notifications...</TableCell></TableRow>}
-              {!loading && records.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>{row.title || row.eventType || 'Notification'}</TableCell>
-                  <TableCell>{row.body || ''}</TableCell>
-                  <TableCell>{row.eventType || 'SYSTEM'}</TableCell>
-                  <TableCell>{row.createdAt ? new Date(row.createdAt).toLocaleString('en-IN') : '-'}</TableCell>
-                  <TableCell><Chip size="small" label={row.readAt ? 'Read' : 'Unread'} color={row.readAt ? 'default' : 'info'} /></TableCell>
-                  <TableCell><Stack direction="row" spacing={1}>
-                    {!row.readAt && <Button onClick={() => markRead(row.id)}>Mark as Read</Button>}
-                    <Button color="error" onClick={() => clearOne(row.id)}>Clear</Button>
-                    <Button component={Link} to={row.relatedPath || '/hospital-admin'}>Open Related Record</Button>
-                  </Stack></TableCell>
-                </TableRow>
-              ))}
-              {!loading && !records.length && <TableRow><TableCell colSpan={6}>No notifications to display</TableCell></TableRow>}
-            </TableBody>
-          </MinimalsTable>
-        </TableContainer>
+      <Card className="notifications-card">
+        <MinimalsTable className="notifications-table">
+          <TableHead><TableRow>{['Title', 'Message', 'Event Type', 'Created', 'Read Status', 'Actions'].map((label) => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
+          <TableBody>
+            {loading && <TableRow><TableCell colSpan={7}>Loading notifications...</TableCell></TableRow>}
+            {!loading && records.map((row) => (
+              <TableRow key={row.id}>
+                <TableCell>{row.title || row.eventType || 'Notification'}</TableCell>
+                <TableCell>{row.body || ''}</TableCell>
+                <TableCell>{row.eventType || 'SYSTEM'}</TableCell>
+                <TableCell>{row.createdAt ? new Date(row.createdAt).toLocaleString('en-IN') : '-'}</TableCell>
+                <TableCell><Chip size="small" label={row.readAt ? 'Read' : 'Unread'} color={row.readAt ? 'default' : 'info'} /></TableCell>
+                <TableCell><Stack direction="row" spacing={1}>
+                  {!row.readAt && <Button onClick={() => markRead(row.id)}>Mark as Read</Button>}
+                  <Button color="error" onClick={() => clearOne(row.id)}>Clear</Button>
+                  <Button component={Link} to={row.relatedPath || '/hospital-admin'}>Open Related Record</Button>
+                </Stack></TableCell>
+              </TableRow>
+            ))}
+            {!loading && !records.length && <TableRow><TableCell colSpan={7}>No notifications to display</TableCell></TableRow>}
+          </TableBody>
+        </MinimalsTable>
         {!loading && data.totalPages > 1 && <Stack direction="row" justifyContent="flex-end" spacing={2} sx={{ p: 2 }}>
           <Button disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</Button>
           <Typography sx={{ alignSelf: 'center' }}>Page {page + 1} of {data.totalPages}</Typography>

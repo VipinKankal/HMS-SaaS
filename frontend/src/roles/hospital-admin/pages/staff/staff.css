@@ -1,15 +1,1 @@
-.staff-page { min-width: 0; }
-.staff-toolbar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
-.staff-table-wrap { overflow-x: auto; }
-.staff-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.staff-form-section { grid-column: 1 / -1; margin-top: 10px; }
-.staff-profile-content { width: 100%; max-width: 1120px; }
-.staff-profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.staff-card { min-width: 0; padding: 22px; margin-bottom: 0; }
-.staff-profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; margin-top: 20px; }
-.staff-profile-field { min-width: 0; }
-.staff-profile-field > p:last-child { margin-top: 3px; }
-.staff-checkpoints { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.staff-checkpoint { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 8px; background: rgba(128, 128, 128, 0.08); }
-.staff-checkpoint > p { overflow-wrap: anywhere; }
-@media (max-width: 700px) { .staff-form-grid, .staff-profile-grid, .staff-profile-fields, .staff-checkpoints { grid-template-columns: 1fr; } .staff-form-section { grid-column: auto; } .staff-card { padding: 18px; } }
+.staff-card { min-width: 0; padding: 22px; }

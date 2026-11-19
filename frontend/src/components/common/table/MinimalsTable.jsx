@@ -23,7 +23,14 @@ function textOf(node) {
     : '';
 }
 
-export function MinimalsTable({ children, toolbar, statusColumn, showSearch = true, ...props }) {
+export function MinimalsTable({
+  children,
+  toolbar,
+  statusColumn,
+  showSearch = true,
+  emptyMessage = 'No records found.',
+  ...props
+}) {
   const { query: search } = usePageSearch();
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(5);
@@ -128,7 +135,7 @@ export function MinimalsTable({ children, toolbar, statusColumn, showSearch = tr
             {!visible.length && (
               <TableRow>
                 <TableCell colSpan={Children.count(headerRow?.props.children) + 1} align="center">
-                  No records found.
+                  {emptyMessage}
                 </TableCell>
               </TableRow>
             )}

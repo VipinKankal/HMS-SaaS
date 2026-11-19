@@ -10,8 +10,11 @@ export async function write(api, method, path, payload, params) {
   const response = typeof api.request === 'function'
     ? await api.request({ method: requestMethod, url: path, data: payload, params })
     : await api[requestMethod](path, payload, { params });
-  if (response?.data?.success !== true)
-    throw new Error(response?.data?.message || 'The request was not confirmed.');
+  if (response?.data?.success !== true) {
+    const error = new Error(response?.data?.error?.message || response?.data?.message || 'The request was not confirmed.');
+    error.details = response?.data?.error?.details || response?.data?.details || [];
+    throw error;
+  }
   return response.data.data;
 }
 export async function readAll(api, path, params = {}) {

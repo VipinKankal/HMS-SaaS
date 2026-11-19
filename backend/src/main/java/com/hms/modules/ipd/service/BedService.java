@@ -7,10 +7,13 @@ import com.hms.modules.audit.service.AuditService;
 import com.hms.common.code.ServiceCodeService;
 import com.hms.modules.ipd.dto.request.BedRequest;
 import com.hms.modules.ipd.dto.request.BulkBedRequest;
+import com.hms.modules.ipd.dto.response.CatalogDependencyResponse;
+import com.hms.modules.ipd.dto.response.DependencyCheckResponse;
 import com.hms.modules.ipd.dto.response.BedResponse;
 import com.hms.modules.ipd.entity.*;
 import com.hms.modules.ipd.mapper.BedMapper;
 import com.hms.modules.ipd.repository.*;
+import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
 import com.hms.security.AuthorizationService;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -28,11 +31,12 @@ public class BedService {
     private final AuditService audit;
     private final BedInventoryOptions options;
     private final ServiceCodeService serviceCodes;
+    private final ServicePriceVersionRepository prices;
     public BedService(BedRepository repository, RoomRepository rooms, BedAssignmentRepository assignments,
                       AuthorizationService auth, AuditService audit, WardRepository wards, BedInventoryOptions options,
-                      ServiceCodeService serviceCodes) {
+                      ServiceCodeService serviceCodes, ServicePriceVersionRepository prices) {
         this.repository=repository; this.rooms=rooms; this.assignments=assignments; this.auth=auth;
-        this.audit=audit; this.wards=wards; this.options=options; this.serviceCodes=serviceCodes;
+        this.audit=audit; this.wards=wards; this.options=options; this.serviceCodes=serviceCodes; this.prices=prices;
     }
     private void readAccess() {
         auth.requireRole("HOSPITAL_ADMIN");
@@ -57,6 +61,43 @@ public class BedService {
     }
     @Transactional(readOnly=true)
     public BedResponse get(UUID id) { readAccess(); return response(require(id,false)); }
+    @Transactional(readOnly=true)
+    public CatalogDependencyResponse dependencies(UUID id) {
+        readAccess();
+        Bed bed = require(id, false);
+        long activeAssignments = assignments.countByBedIdAndStatus(id, "ACTIVE");
+        long historicalAssignments = assignments.countByBedId(id);
+        long historicalPrices = prices.countByOrganizationIdAndServiceKindAndServiceId(
+                bed.getOrganizationId(), "IPD_BED", id);
+        boolean occupiedOrReserved = Set.of("OCCUPIED", "RESERVED").contains(Objects.toString(bed.getStatus(), ""));
+        boolean operationalLock = Set.of("MAINTENANCE", "CLEANING").contains(Objects.toString(bed.getStatus(), ""));
+        boolean validPlacement = hasValidPlacement(bed);
+        boolean statusBlocked = activeAssignments > 0 || occupiedOrReserved || operationalLock;
+        boolean removeBlocked = statusBlocked || operationalLock || !validPlacement;
+        var statusChecks = List.of(
+                new DependencyCheckResponse("Active assignments", activeAssignments, activeAssignments > 0,
+                        activeAssignments > 0 ? "Release active assignments before deactivating this bed." : "No active assignments."),
+                new DependencyCheckResponse("Occupied/reserved state", occupiedOrReserved ? 1 : 0, occupiedOrReserved,
+                        occupiedOrReserved ? "Resolve occupancy or reservation before deactivating this bed." : "Bed is not occupied or reserved."),
+                new DependencyCheckResponse("Maintenance/cleaning state", operationalLock ? 1 : 0, operationalLock,
+                        operationalLock ? "Complete the maintenance/cleaning workflow before deactivating this bed." : "No maintenance or cleaning lock."));
+        var removalChecks = List.of(
+                new DependencyCheckResponse("Active assignments", activeAssignments, activeAssignments > 0,
+                        activeAssignments > 0 ? "Active bed assignments block removal." : "No active assignments."),
+                new DependencyCheckResponse("Reservation/occupancy", occupiedOrReserved ? 1 : 0, occupiedOrReserved,
+                        occupiedOrReserved ? "Resolve the current reservation or occupancy first." : "No active reservation or occupancy."),
+                new DependencyCheckResponse("Maintenance/operational lock", operationalLock ? 1 : 0, operationalLock,
+                        operationalLock ? "Complete the maintenance/cleaning workflow before removal." : "No maintenance or cleaning lock."),
+                new DependencyCheckResponse("Ward/Room relationship", validPlacement ? 1 : 0, !validPlacement,
+                        validPlacement ? "Ward and Room placement is consistent." : "The Bed placement does not match an existing Ward and Room."),
+                new DependencyCheckResponse("Historical assignments", historicalAssignments, false,
+                        "Historical admission references are preserved."),
+                new DependencyCheckResponse("Historical pricing/transactions", historicalPrices, false,
+                        "Historical pricing and transaction references are preserved."));
+        return new CatalogDependencyResponse("Bed", id, bed.getServiceCode(), bed.getBedNumber(),
+                bed.getActive() ? "ACTIVE" : "INACTIVE", bed.getStatus(),
+                !statusBlocked, !removeBlocked, statusChecks, removalChecks);
+    }
     @Transactional
     public BedResponse create(BedRequest request) {
         auth.requireRole("HOSPITAL_ADMIN"); validate(request);
@@ -85,7 +126,7 @@ public class BedService {
         scope(ward.getOrganizationId(),ward.getBranchId());
         if (!"ACTIVE".equals(ward.getStatus())) conflict("WARD_INACTIVE","Select an active Ward");
         if (room.getCapacity()==null) conflict("ROOM_CAPACITY_REQUIRED","Configure room capacity before adding beds");
-        if (repository.countByRoomId(room.getId())+request.count()>room.getCapacity()) conflict("ROOM_CAPACITY_EXCEEDED","Requested beds exceed the room's remaining capacity");
+        if (repository.countByRoomIdAndDeletedAtIsNull(room.getId())+request.count()>room.getCapacity()) conflict("ROOM_CAPACITY_EXCEEDED","Requested beds exceed the room's remaining capacity");
         List<Bed> created=new ArrayList<>(); Set<String> generated=new HashSet<>();
         for (int i=0;i<request.count();i++) {
             long number=(long)request.startingNumber()+i;
@@ -113,30 +154,96 @@ public class BedService {
         UUID targetWard=placementWard(request);
         boolean moved=!Objects.equals(bed.getRoomId(),request.roomId()) || !Objects.equals(bed.getWardId(),targetWard);
         boolean assigned=assignments.existsByBedIdAndStatus(id,"ACTIVE");
-        boolean protectedState=assigned || Set.of("OCCUPIED","RESERVED").contains(Objects.toString(bed.getStatus(),""));
-        if (protectedState && (Boolean.FALSE.equals(request.active()) || moved || !Objects.equals(eligibility(bed.getEligibility()),eligibility(request.eligibility())) || !Objects.equals(bed.getBedType(),request.bedType())))
-            conflict("BED_IN_USE","Occupied or reserved beds cannot be deactivated, relocated or reclassified");
+        boolean protectedState=assigned || Set.of("OCCUPIED","RESERVED","MAINTENANCE","CLEANING").contains(Objects.toString(bed.getStatus(),""));
+        if (request.active() != null && !Objects.equals(request.active(), bed.getActive()))
+            conflict("BED_STATUS_WORKFLOW_REQUIRED","Use the Change Configuration Status workflow and provide a reason");
+        if (request.status() != null && !Objects.equals(request.status(), bed.getStatus()))
+            conflict("BED_OCCUPANCY_WORKFLOW_REQUIRED","Occupancy changes must use the authorized assignment or maintenance workflow");
+        if (protectedState && (moved || !Objects.equals(eligibility(bed.getEligibility()),eligibility(request.eligibility())) || !Objects.equals(bed.getBedType(),request.bedType())))
+            conflict("BED_IN_USE","Assigned, occupied, reserved or operationally locked beds cannot be relocated or reclassified");
         if ((moved || !bed.getBedNumber().equals(request.bedNumber()) || !Objects.equals(bed.getBedType(),request.bedType())) && assignments.existsByBedId(id))
             conflict("BED_HISTORY_IMMUTABLE","Placement, number and type of a historically assigned bed cannot be changed");
-        String status=request.status()==null ? bed.getStatus() : request.status();
-        if (!Objects.equals(status,bed.getStatus())) {
-            if (protectedState || !Set.of("AVAILABLE","MAINTENANCE").contains(Objects.toString(bed.getStatus(),"")) || !Set.of("AVAILABLE","MAINTENANCE").contains(status))
-                conflict("BED_STATUS_WORKFLOW_REQUIRED","Occupancy and cleaning states require their authorized lifecycle workflow");
-        }
+        String status=bed.getStatus();
         place(bed,request,bed.getRoomId()); unique(request.bedNumber(),id);
         BedMapper.apply(bed,request); bed.setWardId(targetWard); bed.setStatus(status);
         return save(bed,"BED_UPDATE");
     }
     @Transactional
-    public BedResponse delete(UUID id) {
+    public BedResponse changeStatus(UUID id, String status, String reason) {
         auth.requireRole("HOSPITAL_ADMIN");
+        String normalizedReason = requireReason(reason);
+        if (!"ACTIVE".equals(status) && !"INACTIVE".equals(status))
+            invalid("BED_CONFIGURATION_STATUS_INVALID", "Select ACTIVE or INACTIVE");
+        Bed bed = require(id, true);
+        if ("INACTIVE".equals(status)) {
+            long activeAssignments = assignments.countByBedIdAndStatus(id, "ACTIVE");
+            if (activeAssignments > 0
+                    || Set.of("OCCUPIED", "RESERVED", "MAINTENANCE", "CLEANING")
+                            .contains(Objects.toString(bed.getStatus(), "")))
+                conflict("BED_IN_USE", "An occupied, reserved, assigned or operationally locked bed cannot be deactivated");
+        } else {
+            BedRequest current = new BedRequest(bed.getRoomId(), bed.getWardId(), bed.getBedNumber(), bed.getBedType(),
+                    null, bed.getEligibility(), equipment(bed.getEquipment()), bed.getNotes(), true, null);
+            place(bed, current, bed.getRoomId());
+        }
+        boolean oldActive = bed.getActive();
+        bed.setActive("ACTIVE".equals(status));
+        bed.setUpdatedAt(Instant.now());
+        Bed saved = repository.saveAndFlush(bed);
+        audit.record(AuditService.AuditEntry.of("IPD", "BED_STATUS_CHANGED", "Bed", id)
+                .withSnapshot(Map.of("configurationStatus", oldActive ? "ACTIVE" : "INACTIVE",
+                                "occupancyStatus", Objects.toString(bed.getStatus(), "")),
+                        Map.of("configurationStatus", status, "occupancyStatus", Objects.toString(bed.getStatus(), ""),
+                                "reason", normalizedReason)));
+        return response(saved);
+    }
+    @Transactional
+    public BedResponse changeMaintenanceStatus(UUID id, String status, String reason) {
+        auth.requireRole("HOSPITAL_ADMIN");
+        String normalizedReason = requireReason(reason);
+        if (!"AVAILABLE".equals(status) && !"MAINTENANCE".equals(status))
+            invalid("BED_MAINTENANCE_STATUS_INVALID", "Maintenance workflow supports AVAILABLE or MAINTENANCE");
+        Bed bed = require(id, true);
+        if (!bed.getActive()) conflict("BED_INACTIVE", "An inactive Bed cannot enter or leave maintenance");
+        if (status.equals(bed.getStatus()))
+            conflict("BED_MAINTENANCE_TRANSITION_INVALID", "Bed is already in the requested maintenance state");
+        if (assignments.existsByBedIdAndStatus(id, "ACTIVE")
+                || !Set.of("AVAILABLE", "MAINTENANCE").contains(Objects.toString(bed.getStatus(), "")))
+            conflict("BED_MAINTENANCE_TRANSITION_INVALID", "Only an unassigned Available or Maintenance bed can change maintenance state");
+        BedRequest current = new BedRequest(bed.getRoomId(), bed.getWardId(), bed.getBedNumber(), bed.getBedType(),
+                null, bed.getEligibility(), equipment(bed.getEquipment()), bed.getNotes(), true, null);
+        place(bed, current, bed.getRoomId());
+        String oldStatus = bed.getStatus();
+        bed.setStatus(status);
+        Bed saved = repository.saveAndFlush(bed);
+        audit.record(AuditService.AuditEntry.of("IPD", "BED_MAINTENANCE_STATUS_CHANGED", "Bed", id)
+                .withSnapshot(Map.of("status", oldStatus),
+                        Map.of("status", status, "reason", normalizedReason)));
+        return response(saved);
+    }
+    @Transactional
+    public BedResponse delete(UUID id, String reason) {
+        auth.requireRole("HOSPITAL_ADMIN");
+        String removalReason = requireReason(reason);
         Bed bed = require(id, true);
         if (assignments.existsByBedIdAndStatus(id, "ACTIVE")
-                || Set.of("OCCUPIED", "RESERVED").contains(Objects.toString(bed.getStatus(), "")))
-            conflict("BED_IN_USE", "A bed with an active admission cannot be deleted");
+                || Set.of("OCCUPIED", "RESERVED", "MAINTENANCE", "CLEANING")
+                        .contains(Objects.toString(bed.getStatus(), "")))
+            conflict("BED_IN_USE", "A bed with an active assignment, reservation, occupancy or operational lock cannot be removed");
+        if (!hasValidPlacement(bed))
+            conflict("BED_PLACEMENT_INVALID", "The Bed must reference a valid Ward and matching Room before removal");
+        boolean oldActive = bed.getActive();
+        String oldStatus = bed.getStatus();
         bed.setActive(false);
         bed.setDeletedAt(Instant.now());
-        return save(bed, "BED_DELETE");
+        bed.setUpdatedAt(Instant.now());
+        Bed saved = repository.saveAndFlush(bed);
+        audit.record(AuditService.AuditEntry.of("IPD", "BED_DELETE", "Bed", id)
+                .withSnapshot(Map.of("configurationStatus", oldActive ? "ACTIVE" : "INACTIVE",
+                                "occupancyStatus", Objects.toString(oldStatus, "")),
+                        Map.of("configurationStatus", "INACTIVE", "occupancyStatus", Objects.toString(oldStatus, ""),
+                                "reason", removalReason)));
+        return response(saved);
     }
     @Transactional
     public BedResponse completeCleaning(UUID id) {
@@ -158,7 +265,7 @@ public class BedService {
             if (request.wardId()!=null && !request.wardId().equals(room.getWardId())) invalid("BED_WARD_MISMATCH","Room must belong to the selected Ward");
             if (!request.roomId().equals(oldRoom)) {
                 if (room.getCapacity()==null) conflict("ROOM_CAPACITY_REQUIRED","Configure room capacity before adding beds");
-                if (repository.countByRoomId(room.getId())>=room.getCapacity()) conflict("ROOM_CAPACITY_EXCEEDED","Room capacity has been reached");
+                if (repository.countByRoomIdAndDeletedAtIsNull(room.getId())>=room.getCapacity()) conflict("ROOM_CAPACITY_EXCEEDED","Room capacity has been reached");
             }
             String parent=eligibility(room.getEligibility());
             if (!"ANY".equals(parent) && !parent.equals(eligibility(request.eligibility())))
@@ -186,9 +293,22 @@ public class BedService {
         auth.requireOrganizationMatch(org);
         if (!auth.requireBranchId().equals(branch)) throw new AuthorizationException("BRANCH_ACCESS_DENIED","Bed inventory belongs to another branch");
     }
+    private boolean hasValidPlacement(Bed bed) {
+        if (bed.getWardId() == null) return false;
+        Ward ward = wards.findById(bed.getWardId()).orElse(null);
+        if (ward == null || ward.getDeletedAt() != null
+                || !Objects.equals(ward.getOrganizationId(), bed.getOrganizationId())
+                || !Objects.equals(ward.getBranchId(), bed.getBranchId())) return false;
+        if (bed.getRoomId() == null) return true;
+        Room room = rooms.findById(bed.getRoomId()).orElse(null);
+        return room != null && room.getDeletedAt() == null
+                && Objects.equals(room.getWardId(), bed.getWardId())
+                && Objects.equals(room.getOrganizationId(), bed.getOrganizationId())
+                && Objects.equals(room.getBranchId(), bed.getBranchId());
+    }
     private void validate(BedRequest request) {
         if (request.bedNumber()==null || !request.bedNumber().matches("[A-Za-z0-9][A-Za-z0-9 _/-]{0,49}")) invalid("BED_NUMBER_INVALID","Use a valid bed number of at most 50 characters");
-        if (!options.validType(request.bedType())) invalid("BED_TYPE_INVALID","Select a configured bed type");
+        if (!options.validType(request.bedType(), request.customBedType())) invalid("BED_TYPE_INVALID","Select a configured bed type or provide a valid custom type");
         if (!options.validEligibility(eligibility(request.eligibility()))) invalid("BED_ELIGIBILITY_INVALID","Select a supported eligibility value");
         if (!options.validEquipment(request.equipment())) invalid("BED_EQUIPMENT_INVALID","Unknown equipment code");
         if (request.notes()!=null && request.notes().length()>2000) invalid("BED_NOTES_INVALID","Notes must be at most 2000 characters");
@@ -211,6 +331,16 @@ public class BedService {
     }
     private static String eligibility(String value) { return value==null || value.isBlank() ? "ANY" : value; }
     private static String blank(String value) { return value==null || value.isBlank() ? null : value.trim(); }
+    private static Set<String> equipment(String value) {
+        return value == null || value.isBlank() ? Set.of()
+                : Arrays.stream(value.split(",")).map(String::trim).filter(item -> !item.isEmpty())
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
     private static void invalid(String code,String message) { throw new BusinessValidationException(code,message); }
     private static void conflict(String code,String message) { throw new ConflictException(code,message); }
+    private static String requireReason(String reason) {
+        if (reason == null || reason.isBlank() || reason.trim().length() > 500)
+            invalid("REASON_REQUIRED", "A reason of 1 to 500 characters is required");
+        return reason.trim();
+    }
 }

@@ -29,6 +29,8 @@ import com.hms.modules.ipd.dto.response.WardResponse;
 import com.hms.modules.ipd.entity.Ward;
 import com.hms.modules.ipd.repository.WardRepository;
 import com.hms.modules.ipd.repository.RoomRepository;
+import com.hms.modules.ipd.repository.BedRepository;
+import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
 import com.hms.modules.ipd.service.WardService;
 @ExtendWith(MockitoExtension.class)
 class WardServiceTest {
@@ -46,6 +48,10 @@ class WardServiceTest {
     private ServiceCodeService serviceCodes;
     @Mock
     private RoomRepository rooms;
+    @Mock
+    private BedRepository beds;
+    @Mock
+    private ServicePriceVersionRepository prices;
 
     @InjectMocks
     private WardService service;
@@ -119,9 +125,9 @@ class WardServiceTest {
         UUID id = UUID.randomUUID();
         UUID branchId = UUID.randomUUID();
         Ward ward = new Ward(); ward.setId(id); ward.setBranchId(branchId);
-        when(repository.findById(id)).thenReturn(Optional.of(ward));
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(ward));
         when(authorizationService.requireBranchId()).thenReturn(branchId);
         when(rooms.existsByWardIdAndDeletedAtIsNull(id)).thenReturn(true);
-        assertThatThrownBy(() -> service.delete(id)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.delete(id, "No longer needed")).isInstanceOf(ConflictException.class);
     }
 }

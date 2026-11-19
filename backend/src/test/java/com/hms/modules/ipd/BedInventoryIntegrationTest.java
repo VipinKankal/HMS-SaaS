@@ -104,19 +104,26 @@ class BedInventoryIntegrationTest {
         var preview=pricing.preview(new com.hms.modules.pricing.service.IpdPricingService.Batch("INITIAL",List.of(new com.hms.modules.pricing.service.IpdPricingService.Row("IPD_BED",bed.id(),branch,new java.math.BigDecimal("2400"),java.time.Instant.now().minusSeconds(1),"Owner approved inventory test tariff",null,null))));
         assertThat(preview.valid()).isTrue();pricing.publish(preview.operationId());admin();
         Admission admission=new Admission();admission.setOrganizationId(org);admission.setBranchId(branch);admission.setStatus("ADMITTED");UUID admissionId=admissions.saveAndFlush(admission).getId();
-        var inactive=new BedRequest(null,ward,"B1","STANDARD","AVAILABLE","ANY",Set.of(),null,false,null);service.update(bed.id(),inactive);
+        service.changeStatus(bed.id(),"INACTIVE","Temporarily unavailable");
         identity("DOCTOR",branch,Set.of("IPD_BED_ASSIGN","IPD_BED_RELEASE"));
         assertThatThrownBy(()->allocation.assignBed(admissionId,new BedAssignmentRequest(bed.id(),null))).isInstanceOf(ConflictException.class);
-        admin();service.update(bed.id(),request(ward,null,"B1"));identity("DOCTOR",branch,Set.of("IPD_BED_ASSIGN","IPD_BED_RELEASE"));allocation.assignBed(admissionId,new BedAssignmentRequest(bed.id(),null));
+        admin();service.changeStatus(bed.id(),"ACTIVE","Ready for assignment");identity("DOCTOR",branch,Set.of("IPD_BED_ASSIGN","IPD_BED_RELEASE"));allocation.assignBed(admissionId,new BedAssignmentRequest(bed.id(),null));
         admin();assertThatThrownBy(()->service.update(bed.id(),new BedRequest(null,ward,"B1","STANDARD","OCCUPIED","ANY",Set.of(),null,false,null))).isInstanceOf(ConflictException.class);
         identity("DOCTOR",branch,Set.of("IPD_BED_RELEASE"));allocation.releaseBed(admissionId,new BedReleaseRequest("DISCHARGE"));
         admin();assertThat(service.get(bed.id()).status()).isEqualTo("CLEANING");service.completeCleaning(bed.id());assertThat(service.get(bed.id()).status()).isEqualTo("AVAILABLE");assertThat(assignments.existsByBedId(bed.id())).isTrue();
         assertThatThrownBy(()->service.update(bed.id(),new BedRequest(null,ward,"RENAMED","STANDARD","AVAILABLE"))).isInstanceOf(ConflictException.class);
     }
     @Test void filtersAndStaleEditProtectionUseCurrentBranch(){
-        UUID ward=ward(branch,"ACTIVE");var bed=service.create(request(ward,null,"B1"));var loaded=service.get(bed.id());
-        var change=new BedRequest(null,ward,"B1","STANDARD","MAINTENANCE","ANY",Set.of(),"Maintenance",true,loaded.updatedAt());service.update(bed.id(),change);
-        assertThatThrownBy(()->service.update(bed.id(),change)).isInstanceOf(ConflictException.class);
+        UUID ward=ward(branch,"ACTIVE");var bed=service.create(request(ward,null,"B1"));
+        service.changeMaintenanceStatus(bed.id(),"MAINTENANCE","Equipment inspection");
+        assertThatThrownBy(()->service.changeMaintenanceStatus(bed.id(),"MAINTENANCE","Duplicate transition")).isInstanceOf(ConflictException.class);
+        var staleRequest = new BedRequest(
+                null, ward, "B1", "STANDARD", null, "ANY", Set.of("OXYGEN"), "Inventory test", true,
+                java.time.Instant.EPOCH);
+        assertThatThrownBy(() -> service.update(bed.id(), staleRequest))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("changed since it was loaded");
+        assertThat(service.list(null,ward,"MAINTENANCE","STANDARD",true,null,0,20).totalElements()).isEqualTo(1);
         assertThat(service.list(null,ward,"MAINTENANCE","STANDARD",true,"b1",0,20).totalElements()).isEqualTo(1);
         assertThat(service.listAvailable(null,ward,0,20).content()).isEmpty();
     }

@@ -29,6 +29,7 @@ function DashboardLayout({
   layoutQuery = 'lg',
   navData: navigationData = navData,
   hideWorkspaces = false,
+  navLogoGap = 0,
   notificationControl,
   searchControl,
   accountControl,
@@ -59,7 +60,7 @@ function DashboardLayout({
             open={open}
             onClose={onClose}
             workspaces={_workspaces}
-            slots={{ hideWorkspaces }}
+            slots={{ hideWorkspaces, navLogoGap }}
           />
         </>
       ),
@@ -100,7 +101,7 @@ function DashboardLayout({
           data={navigationData}
           layoutQuery={layoutQuery}
           workspaces={_workspaces}
-          slots={{ hideWorkspaces }}
+          slots={{ hideWorkspaces, navLogoGap }}
         />
       }
       footerSection={renderFooter()}

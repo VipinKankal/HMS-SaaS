@@ -1,5 +1,5 @@
 ﻿# Hospital Admin frontend
 
-The Hospital Admin interface currently provides operational catalogs (laboratory, radiology, wards, rooms, beds, and IPD packages), notifications, profile security, and logout.
+The Hospital Admin navigation includes Staff Management, Clinical Configuration (laboratory, radiology, and IPD packages), Ward / Room / Bed Management, notifications, and logout. The staff, clinical, and ward/room/bed screens currently use local prototype data; changes are not persisted to the backend.
 
-Staff onboarding, directory, invitations, access control, shifts, staff documents, checklists, audit, and action center screens have been removed from this frontend.
+The management pages provide interactive previews for their respective hospital operations.

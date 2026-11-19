@@ -96,13 +96,11 @@ class RadiologyControllerWebTest {
     }
 
     @Test
-    void createModalityWithBlankNameReturnsValidationError() throws Exception {
+    void customModalityCreateEndpointIsNotExposed() throws Exception {
         mockMvc.perform(post("/api/v1/radiology/modalities")
                         .contentType("application/json")
                         .content("{\"name\":\"   \",\"code\":\"CT-01\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.error.details[0]").value("name: must not be blank"));
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test

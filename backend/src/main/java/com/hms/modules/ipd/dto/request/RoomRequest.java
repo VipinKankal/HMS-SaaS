@@ -4,7 +4,7 @@ import java.util.UUID;
 public record RoomRequest(
         @NotNull UUID wardId,
         @NotBlank @Size(max = 50) @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9 _/-]*") String roomNumber,
-        @NotBlank @Pattern(regexp = "GENERAL|SEMI_PRIVATE|PRIVATE|DELUXE|ICU|HDU|ISOLATION") String roomType,
+        @NotBlank @Size(max = 100) @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9 _/-]*") String roomType,
         @Pattern(regexp = "ACTIVE|INACTIVE") String status,
         @Size(max = 150) String roomName,
         @NotBlank @Size(max = 150) String location,

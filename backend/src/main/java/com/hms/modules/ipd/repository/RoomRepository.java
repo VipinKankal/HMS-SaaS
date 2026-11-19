@@ -11,6 +11,8 @@ import java.util.UUID;
 import com.hms.modules.ipd.entity.Room;
 public interface RoomRepository extends JpaRepository<Room, UUID> {
     boolean existsByWardIdAndDeletedAtIsNull(UUID wardId);
+    long countByWardIdAndDeletedAtIsNull(UUID wardId);
+    long countByWardIdAndStatusAndDeletedAtIsNull(UUID wardId, String status);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Room e where e.id = :id")
     java.util.Optional<Room> findForUpdate(@Param("id") UUID id);

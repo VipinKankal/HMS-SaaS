@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +23,10 @@ import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.ipd.dto.request.BedRequest;
 import com.hms.modules.ipd.dto.request.BulkBedRequest;
+import com.hms.modules.ipd.dto.request.ConfigurationStatusRequest;
+import com.hms.modules.ipd.dto.request.CatalogRemovalRequest;
+import com.hms.modules.ipd.dto.request.BedMaintenanceRequest;
+import com.hms.modules.ipd.dto.response.CatalogDependencyResponse;
 import com.hms.modules.ipd.dto.response.BedResponse;
 import com.hms.modules.ipd.service.BedService;
 @RestController
@@ -64,6 +69,12 @@ public class BedController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Bed retrieved", requestId));
     }
+    @GetMapping("/{id}/dependencies")
+    public ResponseEntity<ApiResponse<CatalogDependencyResponse>> dependencies(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.dependencies(id), "Bed dependencies retrieved", requestId));
+    }
     @PostMapping
     public ResponseEntity<ApiResponse<BedResponse>> create(
             @Valid @RequestBody BedRequest request,
@@ -85,10 +96,28 @@ public class BedController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.update(id, request), "Bed updated", requestId));
     }
-    @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<BedResponse>> delete(@PathVariable UUID id,
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ApiResponse<BedResponse>> changeStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody ConfigurationStatusRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(service.delete(id), "Bed deleted", requestId));
+        return ResponseEntity.ok(ApiResponse.success(
+                service.changeStatus(id, request.status(), request.reason()), "Bed configuration status updated", requestId));
+    }
+    @PatchMapping("/{id}/maintenance")
+    public ResponseEntity<ApiResponse<BedResponse>> changeMaintenanceStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody BedMaintenanceRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.changeMaintenanceStatus(id, request.status(), request.reason()), "Bed maintenance status updated", requestId));
+    }
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<BedResponse>> delete(
+            @PathVariable UUID id,
+            @Valid @RequestBody CatalogRemovalRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.delete(id, request.reason()), "Bed removed", requestId));
     }
     @GetMapping("/options")
     public ResponseEntity<ApiResponse<com.hms.modules.ipd.service.BedInventoryOptions.Options>> options(

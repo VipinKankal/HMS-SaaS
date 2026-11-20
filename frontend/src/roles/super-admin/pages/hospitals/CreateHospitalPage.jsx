@@ -1,6 +1,4 @@
 import { LockKeyhole } from 'lucide-react';
-import { apiFetch } from 'src/services/apiClient';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
@@ -25,6 +23,8 @@ import {
   InputAdornment,
 } from '@mui/material';
 
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
 import { HospitalRegistrationSuccessPage } from './HospitalRegistrationSuccessPage';
 
 const steps = ['Hospital Information', 'Contact Information', 'Owner Details', 'Review & Register', 'Hospital Registered'];

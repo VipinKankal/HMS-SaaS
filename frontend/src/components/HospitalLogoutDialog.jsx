@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
-import { getSessionManager, loginPathForRole } from 'src/services/sessionManager';
-import { resolveHostname } from 'src/services/hostnameResolver';
+import { Alert, Button, Dialog, Typography, DialogTitle, DialogActions, DialogContent } from '@mui/material';
+
+import { resolveHostname } from '../services/hostnameResolver';
+import { loginPathForRole, getSessionManager } from '../services/sessionManager';
 
 export function HospitalLogoutDialog({ role, onCancel }) {
   const [error, setError] = useState('');

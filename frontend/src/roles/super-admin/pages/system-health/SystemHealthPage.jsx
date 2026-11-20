@@ -10,12 +10,13 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
-import { apiFetch } from 'src/services/apiClient';
 import { useMemo, useState, useEffect } from 'react';
-import { DashboardContent } from 'src/layouts/dashboard';
 import TableContainer from '@mui/material/TableContainer';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
-import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
+
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
+import { usePageSearch } from '../../../../components/search/PageSearchContext';
+import { MinimalsTable } from '../../../../components/common/table/MinimalsTable';
 
 const badge = (status) => (
   <Chip

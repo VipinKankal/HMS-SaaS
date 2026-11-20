@@ -2,9 +2,10 @@ import { useState } from 'react';
 import Menu from '@mui/material/Menu';
 import Tooltip from '@mui/material/Tooltip';
 import MenuItem from '@mui/material/MenuItem';
-import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
-import { useThemeMode } from 'src/theme/theme-provider';
+
+import { Iconify } from '../../components/iconify';
+import { useThemeMode } from '../../theme/theme-provider';
 
 export function ThemeToggle() {
   const { mode, setMode } = useThemeMode(); const [anchor, setAnchor] = useState(null);

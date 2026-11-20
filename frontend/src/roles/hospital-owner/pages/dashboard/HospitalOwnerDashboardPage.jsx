@@ -2,7 +2,6 @@
 
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { DashboardContent } from 'src/layouts/dashboard';
 import {
   Box,
   Card,
@@ -18,6 +17,7 @@ import {
 } from '@mui/material';
 
 import { OwnerTable } from '../../components/OwnerTable';
+import { DashboardContent } from '../../../../layouts/dashboard';
 import { ownerBackendApi } from '../../services/ownerBackendApi';
 import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';
 import { requireOwner, ownerErrorMessage } from '../../services/ownerPortalClient';

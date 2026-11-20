@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { apiFetch } from 'src/services/apiClient';
 import {
   Box, Card, Grid, Alert, Stack, Button, Dialog, TextField, Typography,
   DialogTitle, DialogActions, DialogContent,
 } from '@mui/material';
+
+import { apiFetch } from '../../../../services/apiClient';
 
 export function SiteVisitReportDialog({ open, onClose, request, onSubmitted }) {
   const [plans, setPlans] = useState([]);
@@ -33,7 +34,7 @@ export function SiteVisitReportDialog({ open, onClose, request, onSubmitted }) {
       .catch((failure) => { if (live) setError(failure.message); })
       .finally(() => { if (live) setLoadingPlans(false); });
     return () => { live = false; };
-  }, [open, request?.id]);
+  }, [open, request?.id, request?.siteVisitCustomPlan]);
 
   const submit = async () => {
     if (!report.trim() || !selected) return;

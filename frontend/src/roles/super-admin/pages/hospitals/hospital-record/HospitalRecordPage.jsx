@@ -1,7 +1,5 @@
 import { LockKeyhole } from 'lucide-react';
-import { apiFetch } from 'src/services/apiClient';
 import { useState, useEffect, useCallback } from 'react';
-import { DashboardContent } from 'src/layouts/dashboard';
 import {
   Box,
   Card,
@@ -16,6 +14,9 @@ import {
   DialogContent,
   CircularProgress,
 } from '@mui/material';
+
+import { apiFetch } from '../../../../../services/apiClient';
+import { DashboardContent } from '../../../../../layouts/dashboard';
 
 function invitationStatusLabel(status) {
   return ({

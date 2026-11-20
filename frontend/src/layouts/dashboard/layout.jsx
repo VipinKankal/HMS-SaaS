@@ -3,8 +3,6 @@ import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
 import { useTheme } from '@mui/material/styles';
 import { useBoolean } from 'minimal-shared/hooks';
-import { SessionWarning } from 'src/components/SessionWarning';
-import { PageSearchProvider } from 'src/components/search/PageSearchContext';
 
 import { NavMobile, NavDesktop } from './nav';
 import { layoutClasses } from '../core/classes';
@@ -19,7 +17,9 @@ import { HeaderSection } from '../core/header-section';
 import { LayoutSection } from '../core/layout-section';
 import { ThemeToggle } from '../components/theme-toggle';
 import { AccountPopover } from '../components/account-popover';
+import { SessionWarning } from '../../components/SessionWarning';
 import { NotificationsPopover } from '../components/notifications-popover';
+import { PageSearchProvider } from '../../components/search/PageSearchContext';
 
 function DashboardLayout({
   sx,

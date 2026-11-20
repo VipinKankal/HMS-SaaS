@@ -14,15 +14,16 @@ import MenuItem from '@mui/material/MenuItem';
 import StepLabel from '@mui/material/StepLabel';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { apiFetch } from 'src/services/apiClient';
 import DialogTitle from '@mui/material/DialogTitle';
-import { useMemo, useState, useEffect, useRef } from 'react';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import { DashboardContent } from 'src/layouts/dashboard';
+import { useRef, useMemo, useState, useEffect } from 'react';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { BranchSetupResume } from 'src/components/branch-setup/BranchSetupResume';
+
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
+import { BranchSetupResume } from '../../../../components/branch-setup/BranchSetupResume';
 
 
 const steps = [

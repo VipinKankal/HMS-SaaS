@@ -9,15 +9,16 @@ import Dialog from '@mui/material/Dialog';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { apiFetch } from 'src/services/apiClient';
 import DialogTitle from '@mui/material/DialogTitle';
 import { useMemo, useState, useEffect } from 'react';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Status } from 'src/roles/super-admin/components/branch-workflow/BranchWorkflowShell';
-import { SiteVisitReportDialog } from 'src/roles/super-admin/components/branch-workflow/SiteVisitReportDialog';
+
+import { apiFetch } from '../../../../../services/apiClient';
+import { DashboardContent } from '../../../../../layouts/dashboard';
+import { Status } from '../../../components/branch-workflow/BranchWorkflowShell';
+import { SiteVisitReportDialog } from '../../../components/branch-workflow/SiteVisitReportDialog';
 
 function BranchRequestDetailsPage() {
   const { requestId } = useParams();

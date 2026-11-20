@@ -1,5 +1,5 @@
-import { CONFIG } from 'src/config-global';
-import { UserView } from 'src/sections/user/view';
+import { CONFIG } from '../config-global';
+import { UserView } from '../sections/user/view';
 
 function Page() {
   return (

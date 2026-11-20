@@ -1,8 +1,9 @@
-import 'src/global.css';
+import './global.css';
 
 import { useEffect } from 'react';
-import { usePathname } from 'src/routes/hooks';
-import { ThemeProvider } from 'src/theme/theme-provider';
+
+import { usePathname } from './routes/hooks';
+import { ThemeProvider } from './theme/theme-provider';
 
 function App({ children }) {
   useScrollToTop();

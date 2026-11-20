@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import Typography from '@mui/material/Typography';
 import CircularProgress from '@mui/material/CircularProgress';
-import { resolveHostname, isPathAllowedForHost } from 'src/services/hostnameResolver';
+
+import { resolveHostname, isPathAllowedForHost } from '../services/hostnameResolver';
 
 function UnsupportedHost({ routeMismatch = false }) {
   return (
@@ -49,7 +50,7 @@ export function HostnameAwareApp({ children, host = window.location.host }) {
         if (active) setTenantStatus({ host: resolution.hostname, checking: false, valid: false });
       });
     return () => { active = false; };
-  }, [resolution.hostname, resolution.type, routeAllowed]);
+  }, [resolution.hostname, resolution.type, routeAllowed, testMode]);
 
   if (!testMode && resolution.type !== 'PLATFORM' && resolution.type !== 'TENANT') return <UnsupportedHost />;
   if (!routeAllowed) return <UnsupportedHost routeMismatch />;

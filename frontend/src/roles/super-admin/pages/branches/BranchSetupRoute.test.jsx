@@ -1,12 +1,12 @@
-import { apiFetch } from 'src/services/apiClient';
 import { it, vi, expect, afterEach } from 'vitest';
 import { Route, Routes, MemoryRouter } from 'react-router-dom';
 import { render, screen, cleanup } from '@testing-library/react';
 
+import { apiFetch } from '../../../../services/apiClient';
 import { BranchOnboardingPage } from './BranchOnboardingPage';
 
-vi.mock('src/services/apiClient',()=>({apiFetch:vi.fn()}));
-vi.mock('src/layouts/dashboard',()=>({DashboardContent:({children})=><div>{children}</div>}));
+vi.mock('../../../../services/apiClient',()=>({apiFetch:vi.fn()}));
+vi.mock('../../../../layouts/dashboard',()=>({DashboardContent:({children})=><div>{children}</div>}));
 afterEach(cleanup);
 it('existing branch route loads setup and never mounts initial registration',async()=>{
   apiFetch.mockResolvedValue({ok:false,json:async()=>({message:'Assignment required'})});

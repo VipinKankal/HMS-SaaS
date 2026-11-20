@@ -3,11 +3,11 @@ import './OwnerBranchDetailsPage.css';
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { DashboardContent } from 'src/layouts/dashboard';
-import { BranchSetupResume } from 'src/components/branch-setup/BranchSetupResume';
 import { Box, Card, Chip, Alert, Button, Typography, LinearProgress } from '@mui/material';
 
+import { DashboardContent } from '../../../../layouts/dashboard';
 import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';
+import { BranchSetupResume } from '../../../../components/branch-setup/BranchSetupResume';
 import { ownerErrorMessage, unwrapOwnerResponse } from '../../services/ownerPortalClient';
 
 export function OwnerBranchDetailsPage() {

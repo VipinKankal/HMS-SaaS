@@ -6,13 +6,14 @@ import Popover from '@mui/material/Popover';
 import Divider from '@mui/material/Divider';
 import MenuList from '@mui/material/MenuList';
 import Checkbox from '@mui/material/Checkbox';
-import { Iconify } from 'src/components/iconify';
 import { usePopover } from 'minimal-shared/hooks';
 import IconButton from '@mui/material/IconButton';
 import CardHeader from '@mui/material/CardHeader';
-import { Scrollbar } from 'src/components/scrollbar';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
+
+import { Iconify } from '../../components/iconify';
+import { Scrollbar } from '../../components/scrollbar';
 
 function AnalyticsTasks({ title, subheader, list, sx, ...other }) {
   const [selected, setSelected] = useState(['2']);

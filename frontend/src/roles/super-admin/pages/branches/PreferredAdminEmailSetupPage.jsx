@@ -7,11 +7,11 @@ import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { useParams, useNavigate } from 'react-router-dom';
 import FormControlLabel from '@mui/material/FormControlLabel';
 
 import { branches } from './BranchSetupPage';
+import { DashboardContent } from '../../../../layouts/dashboard';
 
 function PreferredAdminEmailSetupPage() {
   const navigate = useNavigate();

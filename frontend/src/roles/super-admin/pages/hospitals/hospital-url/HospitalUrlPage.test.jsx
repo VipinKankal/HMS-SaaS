@@ -1,12 +1,12 @@
 import React from 'react';
-import { apiFetch } from 'src/services/apiClient';
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 import { screen, render, waitFor, cleanup, fireEvent } from '@testing-library/react';
 
 import { HospitalUrlControls } from './HospitalUrlPage';
+import { apiFetch } from '../../../../../services/apiClient';
 
-vi.mock('src/services/apiClient', () => ({ apiFetch: vi.fn() }));
-vi.mock('src/layouts/dashboard', () => ({ DashboardContent: ({ children }) => <div>{children}</div> }));
+vi.mock('../../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../../../../layouts/dashboard', () => ({ DashboardContent: ({ children }) => <div>{children}</div> }));
 const response = (data, ok = true) => ({ ok, json: async () => data });
 
 describe('Hospital URL controls', () => {

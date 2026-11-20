@@ -3,9 +3,9 @@ import './MyOrganizationPage.css';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { Box, Card, Chip, Alert, Button, TextField, Typography, LinearProgress } from '@mui/material';
 
+import { DashboardContent } from '../../../../layouts/dashboard';
 import { ownerBackendApi } from '../../services/ownerBackendApi';
 import { ownerErrorMessage } from '../../services/ownerPortalClient';
 import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';

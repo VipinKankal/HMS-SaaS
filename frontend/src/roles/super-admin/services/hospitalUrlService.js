@@ -1,4 +1,4 @@
-import { apiFetch } from 'src/services/apiClient';
+import { apiFetch } from '../../../services/apiClient';
 
 const BASE = '/api/v1/super-admin';
 

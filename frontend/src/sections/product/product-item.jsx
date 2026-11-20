@@ -2,10 +2,11 @@ import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
-import { Label } from 'src/components/label';
 import Typography from '@mui/material/Typography';
-import { fCurrency } from 'src/utils/format-number';
-import { ColorPreview } from 'src/components/color-utils';
+
+import { Label } from '../../components/label';
+import { fCurrency } from '../../utils/format-number';
+import { ColorPreview } from '../../components/color-utils';
 
 function ProductItem({ product }) {
   const renderStatus = (

@@ -1,8 +1,4 @@
-﻿import { z } from 'zod';
-
 import { requireOwner, unwrapOwnerResponse } from './ownerPortalClient.js';
-
-const isoDate = z.string().datetime();
 
 export function requireOwnerContext(context) {
   requireOwner(context);

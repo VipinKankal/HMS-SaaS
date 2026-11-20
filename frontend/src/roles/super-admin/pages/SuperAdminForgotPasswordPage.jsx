@@ -5,9 +5,10 @@ import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import { apiFetch } from 'src/services/apiClient';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
+
+import { apiFetch } from '../../../services/apiClient';
 
 function SuperAdminForgotPasswordPage() {
   const [email, setEmail] = useState('');

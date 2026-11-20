@@ -1,13 +1,8 @@
 import './HmsDataTable.css';
 
-import { Label } from 'src/components/label';
-import { Iconify } from 'src/components/iconify';
-import { Scrollbar } from 'src/components/scrollbar';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { menuItemClasses } from '@mui/material/MenuItem';
-import { matchesSearch } from 'src/components/search/search';
 import { useMemo, useState, useEffect, useCallback } from 'react';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
 import {
   Box,
   Card,
@@ -29,6 +24,12 @@ import {
   TableSortLabel,
   TablePagination,
 } from '@mui/material';
+
+import { Label } from '../../label';
+import { Iconify } from '../../iconify';
+import { Scrollbar } from '../../scrollbar';
+import { matchesSearch } from '../../search/search';
+import { usePageSearch } from '../../search/PageSearchContext';
 
 const visuallyHidden = {
   border: 0,

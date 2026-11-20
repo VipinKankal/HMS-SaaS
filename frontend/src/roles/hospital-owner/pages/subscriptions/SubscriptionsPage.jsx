@@ -2,8 +2,6 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DashboardContent } from 'src/layouts/dashboard';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
 import { Clock3, Layers, RefreshCw, BadgeCheck, CalendarClock } from 'lucide-react';
 import {
   Box,
@@ -20,8 +18,10 @@ import {
 } from '@mui/material';
 
 import { OwnerKpiCards } from '../../components/OwnerKpiCards';
+import { DashboardContent } from '../../../../layouts/dashboard';
 import { ownerErrorMessage } from '../../services/ownerPortalClient';
 import { useOwnerSubscriptions } from '../../hooks/useOwnerSubscriptions';
+import { usePageSearch } from '../../../../components/search/PageSearchContext';
 import { OwnerModuleQueryProvider } from '../../components/OwnerModuleQueryProvider';
 import {
   BranchSubscriptionCard,

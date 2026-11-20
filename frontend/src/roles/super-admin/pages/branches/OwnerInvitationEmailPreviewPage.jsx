@@ -1,10 +1,11 @@
 import './owner-invitation-email.css';
 
 import { useState, useEffect } from 'react';
-import { apiFetch } from 'src/services/apiClient';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, Card, Alert, Stack, Button, Divider, Typography, CircularProgress } from '@mui/material';
+
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
 
 function OwnerInvitationEmailPreviewPage() {
   const { hospitalId } = useParams();

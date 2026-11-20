@@ -1,10 +1,10 @@
 import { useId } from 'react';
 import Link from '@mui/material/Link';
-import { RouterLink } from 'src/routes/components';
 import { mergeClasses } from 'minimal-shared/utils';
 import { styled, useTheme } from '@mui/material/styles';
 
 import { logoClasses } from './classes';
+import { RouterLink } from '../../routes/components';
 
 function Logo({ sx, disabled, className, href = '/', isSingle = true, ...other }) {
   const theme = useTheme();

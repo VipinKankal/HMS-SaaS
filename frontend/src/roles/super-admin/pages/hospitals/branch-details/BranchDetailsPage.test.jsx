@@ -1,12 +1,12 @@
-import { apiFetch } from 'src/services/apiClient';
 import { screen, render } from '@testing-library/react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { Route, Routes, MemoryRouter } from 'react-router-dom';
 
 import { BranchDetailsPage } from './BranchDetailsPage';
+import { apiFetch } from '../../../../../services/apiClient';
 
-vi.mock('src/services/apiClient', () => ({ apiFetch: vi.fn() }));
-vi.mock('src/layouts/dashboard', () => ({ DashboardContent: ({ children }) => <main>{children}</main> }));
+vi.mock('../../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../../../../layouts/dashboard', () => ({ DashboardContent: ({ children }) => <main>{children}</main> }));
 
 const response = (data) => ({ ok: true, json: async () => ({ data }) });
 

@@ -1,11 +1,11 @@
 import './styles/radiology.css';
 
 import { Outlet } from 'react-router-dom';
-import { Iconify } from 'src/components/iconify';
-import { DashboardLayout } from 'src/layouts/dashboard';
-import { HospitalLogoutControl } from 'src/components/HospitalLogoutDialog';
-import { HospitalRoleGuard } from 'src/components/HospitalRoleGuard';
 
+import { Iconify } from '../../components/iconify';
+import { DashboardLayout } from '../../layouts/dashboard';
+import { HospitalRoleGuard } from '../../components/HospitalRoleGuard';
+import { HospitalLogoutControl } from '../../components/HospitalLogoutDialog';
 import { useRadiologyDemo, RadiologyDemoProvider } from './context/RadiologyDemoContext';
 
 const navData = [

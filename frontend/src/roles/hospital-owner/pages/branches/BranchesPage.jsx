@@ -2,12 +2,12 @@
 
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { DashboardContent } from 'src/layouts/dashboard';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
 import { Box, Card, Chip, Grid, Alert, Button, Typography, Breadcrumbs, LinearProgress } from '@mui/material';
 
+import { DashboardContent } from '../../../../layouts/dashboard';
 import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';
 import { unwrapOwnerResponse } from '../../services/ownerPortalClient';
+import { usePageSearch } from '../../../../components/search/PageSearchContext';
 
 function BranchesPage() {
   const { api, identity } = useOwnerRuntime();

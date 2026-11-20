@@ -1,11 +1,12 @@
 import { History } from 'lucide-react';
-import { apiFetch } from 'src/services/apiClient';
 import { useState, useEffect, useCallback } from 'react';
-import { DashboardContent } from 'src/layouts/dashboard';
 import {
   Box, Card, Chip, Table, Alert, TableRow, TableBody,
   TableCell, TableHead, CardHeader, Typography, CardContent, TableContainer, CircularProgress,
 } from '@mui/material';
+
+import { apiFetch } from '../../../../../services/apiClient';
+import { DashboardContent } from '../../../../../layouts/dashboard';
 
 export function BranchTimelinePage({ params }) {
   const branchId = params.branchId;

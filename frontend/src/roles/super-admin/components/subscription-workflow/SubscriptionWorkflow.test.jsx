@@ -1,18 +1,18 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { apiFetch } from 'src/services/apiClient';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { screen, render, waitFor, cleanup, fireEvent } from '@testing-library/react';
 
+import { apiFetch } from '../../../../services/apiClient';
 import { FormPage, CustomerPage } from './SubscriptionWorkflow';
 
-vi.mock('src/services/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
 
-vi.mock('src/layouts/dashboard', () => ({
+vi.mock('../../../../layouts/dashboard', () => ({
   DashboardContent: ({ children }) => children,
 }));
 
-vi.mock('src/roles/super-admin/components/SubscriptionTabs', () => ({
+vi.mock('../SubscriptionTabs', () => ({
   SubscriptionTabs: () => null,
 }));
 

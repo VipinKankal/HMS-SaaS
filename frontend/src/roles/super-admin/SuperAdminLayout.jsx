@@ -1,11 +1,11 @@
 import './SuperAdminTables.css';
 
 import { Navigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { DashboardLayout } from 'src/layouts/dashboard';
-import { getSessionManager } from 'src/services/sessionManager';
+import { useState, useEffect } from 'react';
 
 import { superAdminNavData } from './nav-config';
+import { DashboardLayout } from '../../layouts/dashboard';
+import { getSessionManager } from '../../services/sessionManager';
 
 function SuperAdminLayout({ children, ...props }) {
   const manager = getSessionManager('SUPER_ADMIN');

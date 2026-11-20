@@ -1,15 +1,15 @@
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
-import { _products } from 'src/_mock';
 import { useState, useCallback } from 'react';
 import Pagination from '@mui/material/Pagination';
 import Typography from '@mui/material/Typography';
-import { DashboardContent } from 'src/layouts/dashboard';
 
+import { _products } from '../../../_mock';
 import { ProductItem } from '../product-item';
 import { ProductSort } from '../product-sort';
 import { CartIcon } from '../product-cart-widget';
 import { ProductFilters } from '../product-filters';
+import { DashboardContent } from '../../../layouts/dashboard';
 
 const GENDER_OPTIONS = [
   { value: 'men', label: 'Men' },

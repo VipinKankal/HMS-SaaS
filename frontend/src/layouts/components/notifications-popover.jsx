@@ -7,16 +7,17 @@ import Divider from '@mui/material/Divider';
 import Tooltip from '@mui/material/Tooltip';
 import Popover from '@mui/material/Popover';
 import { useNavigate } from 'react-router-dom';
-import { fToNow } from 'src/utils/format-time';
-import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
-import { Scrollbar } from 'src/components/scrollbar';
 import ListItemText from '@mui/material/ListItemText';
 import { useMemo, useState, useCallback } from 'react';
 import ListSubheader from '@mui/material/ListSubheader';
 import ListItemAvatar from '@mui/material/ListItemAvatar';
 import ListItemButton from '@mui/material/ListItemButton';
+
+import { fToNow } from '../../utils/format-time';
+import { Iconify } from '../../components/iconify';
+import { Scrollbar } from '../../components/scrollbar';
 
 function NotificationsPopover({ data = [], sx, ...other }) {
   const [notifications, setNotifications] = useState(data);

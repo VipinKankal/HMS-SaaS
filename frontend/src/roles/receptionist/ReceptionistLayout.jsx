@@ -8,16 +8,16 @@ import Button from '@mui/material/Button';
 import Drawer from '@mui/material/Drawer';
 import { Bell, LogOut } from 'lucide-react';
 import TextField from '@mui/material/TextField';
-import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import Autocomplete from '@mui/material/Autocomplete';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { DashboardLayout } from 'src/layouts/dashboard';
-import { HospitalLogoutDialog } from 'src/components/HospitalLogoutDialog';
-import { HospitalRoleGuard } from 'src/components/HospitalRoleGuard';
 
 import DemoTools from './components/DemoTools';
+import { Iconify } from '../../components/iconify';
+import { DashboardLayout } from '../../layouts/dashboard';
 import { useDemo, DemoProvider } from './context/DemoContext';
+import { HospitalRoleGuard } from '../../components/HospitalRoleGuard';
+import { HospitalLogoutDialog } from '../../components/HospitalLogoutDialog';
 
 const receptionistNavData = [
   ['Dashboard', '/receptionist/dashboard', 'solar:widget-5-bold-duotone'],

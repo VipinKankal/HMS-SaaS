@@ -3,11 +3,12 @@ import Link from '@mui/material/Link';
 import Card from '@mui/material/Card';
 import Button from '@mui/material/Button';
 import Avatar from '@mui/material/Avatar';
-import { fToNow } from 'src/utils/format-time';
-import { Iconify } from 'src/components/iconify';
 import CardHeader from '@mui/material/CardHeader';
-import { Scrollbar } from 'src/components/scrollbar';
 import ListItemText from '@mui/material/ListItemText';
+
+import { fToNow } from '../../utils/format-time';
+import { Iconify } from '../../components/iconify';
+import { Scrollbar } from '../../components/scrollbar';
 
 function AnalyticsNews({ title, subheader, list, sx, ...other }) {
   return (

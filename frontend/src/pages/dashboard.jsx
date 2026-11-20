@@ -1,5 +1,5 @@
-import { CONFIG } from 'src/config-global';
-import { OverviewAnalyticsView as DashboardView } from 'src/sections/overview/view';
+import { CONFIG } from '../config-global';
+import { OverviewAnalyticsView as DashboardView } from '../sections/overview/view';
 
 function Page() {
   return (

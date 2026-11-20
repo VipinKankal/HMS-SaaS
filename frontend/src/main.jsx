@@ -1,15 +1,23 @@
-import { StrictMode } from 'react';
+import { Suspense, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Outlet, RouterProvider, createBrowserRouter } from 'react-router-dom';
 
 import App from './app';
-import { routesSection } from './routes/sections';
 import { ErrorBoundary } from './routes/components';
 import { HostnameAwareApp } from './routes/HostnameAwareApp';
+import { routesSection, renderFallback } from './routes/sections';
 
 const router = createBrowserRouter([
   {
-    Component: () => <HostnameAwareApp><App><Outlet /></App></HostnameAwareApp>,
+    Component: () => (
+      <HostnameAwareApp>
+        <App>
+          <Suspense fallback={renderFallback()}>
+            <Outlet />
+          </Suspense>
+        </App>
+      </HostnameAwareApp>
+    ),
     errorElement: <ErrorBoundary />,
     children: routesSection,
   },

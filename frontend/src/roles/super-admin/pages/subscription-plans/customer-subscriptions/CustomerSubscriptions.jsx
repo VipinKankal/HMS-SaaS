@@ -1,4 +1,4 @@
-import { CustomerPage } from 'src/roles/super-admin/components/subscription-workflow/SubscriptionWorkflow';
+import { CustomerPage } from '../../../components/subscription-workflow/SubscriptionWorkflow';
 
 function CustomerSubscriptions() {
   return <CustomerPage />;

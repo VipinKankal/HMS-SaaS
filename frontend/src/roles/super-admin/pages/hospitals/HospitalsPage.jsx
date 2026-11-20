@@ -1,9 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Iconify } from 'src/components/iconify';
-import { apiFetch } from 'src/services/apiClient';
-import { UserView } from 'src/sections/user/view';
 import { useRef, useState, useEffect } from 'react';
-import { EditHospitalDrawer } from 'src/roles/super-admin/components/EditHospitalDrawer';
 import {
   Box,
   Chip,
@@ -24,6 +20,11 @@ import {
   DialogActions,
   TableContainer,
 } from '@mui/material';
+
+import { Iconify } from '../../../../components/iconify';
+import { apiFetch } from '../../../../services/apiClient';
+import { UserView } from '../../../../sections/user/view';
+import { EditHospitalDrawer } from '../../components/EditHospitalDrawer';
 
 const hospitalHeadLabel = [
   { id: 'name', label: 'Hospital Name' },

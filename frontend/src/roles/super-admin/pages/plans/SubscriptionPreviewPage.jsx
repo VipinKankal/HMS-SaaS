@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { UserView } from 'src/sections/user/view';
-import { apiFetch } from 'src/services/apiClient';
-import { SubscriptionTabs } from 'src/roles/super-admin/components/SubscriptionTabs';
+
+import { UserView } from '../../../../sections/user/view';
+import { apiFetch } from '../../../../services/apiClient';
+import { SubscriptionTabs } from '../../components/SubscriptionTabs';
 
 const customerHeadLabel = [
   { id: 'name', label: 'Hospital' },

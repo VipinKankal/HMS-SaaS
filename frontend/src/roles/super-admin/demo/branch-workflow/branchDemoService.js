@@ -1,15 +1,5 @@
 import { timelineEvent, addNotification, updateDemoState } from './branchDemoStore.js';
 
-const demoOwnerContext = { role: 'HOSPITAL_OWNER', organizationId: 'demo-aarogya-001' };
-
-const planDetails = {
-  basic: { name: 'Basic Plan', price: '₹4,999 / Month', billingCycle: 'Monthly', visitLimit: '2,000 monthly visits' },
-  standard: { name: 'Professional Plan', price: '₹9,999 / Month', billingCycle: 'Monthly', visitLimit: '10,000 monthly visits' },
-  professional: { name: 'Professional Plan', price: '₹9,999 / Month', billingCycle: 'Monthly', visitLimit: '10,000 monthly visits' },
-  premium: { name: 'Enterprise Plan', price: 'Custom pricing', billingCycle: 'Annual agreement', visitLimit: 'Custom visit allowance' },
-  enterprise: { name: 'Enterprise Plan', price: 'Custom pricing', billingCycle: 'Annual agreement', visitLimit: 'Custom visit allowance' },
-};
-
 const appendTimeline = (item, type, description, actor = 'SUPER_ADMIN', referenceId = null, metadata = {}) => ({
   ...item,
   timeline: [...item.timeline, timelineEvent(item.id, type, description, actor, referenceId, metadata)],
@@ -264,7 +254,6 @@ function publishReviewedInspectionRecommendation(requestId, reviewReason) {
         inspectionReport: { ...report, review: { status: 'APPROVED', reason: reviewReason.trim(), reviewedAt: at, reviewedBy: 'SUPER_ADMIN (Demo)' } },
       } : item),
     };
-    const plan = planDetails[report.recommendedPlanId || report.ownerPlanId] || planDetails.professional;
     return next;
   });
 }
@@ -326,8 +315,6 @@ function submitRevisedRecommendation(requestId, details) {
     const version = (report.recommendations?.length || 0) + 1;
     const recommendation = { version, planId: details.planId, reason: details.reason.trim(), submittedAt: new Date().toISOString(), previousVersion: version - 1 };
     const nextReport = { ...report, recommendedPlanId: details.planId, recommendationReason: recommendation.reason, recommendations: [...(report.recommendations || []), recommendation], planChange: { ...report.planChange, status: 'REVIEWED' } };
-    const plan = planDetails[details.planId] || planDetails.professional;
-    const ownerCreated = request.source === 'HOSPITAL_OWNER';
     const next = {
       ...state,
       requests: state.requests.map((item) => item.id === requestId ? { ...appendTimeline(item, 'SUPER_ADMIN_SUBMITTED_REVISED_RECOMMENDATION', 'SUPER_ADMIN submitted revised recommendation', 'SUPER_ADMIN', `recommendation-${requestId}-${version}`), status: 'AWAITING_OWNER_CONFIRMATION', inspectionReport: nextReport } : item),

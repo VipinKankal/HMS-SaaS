@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchWorkspaceFromApi, fetchPriceHistory, previewPrice, publishPrice } from './ownerWorkspaceService.js';
+import { previewPrice, publishPrice, fetchPriceHistory, fetchWorkspaceFromApi } from './ownerWorkspaceService.js';
 
 const identity = { role: 'HOSPITAL_OWNER', organizationId: 'hospital-1' };
 const response = (data) => ({ data: { success: true, data } });

@@ -1,6 +1,5 @@
 import './MinimalsTable.css';
 
-import { usePageSearch } from 'src/components/search/PageSearchContext';
 import { Children, Fragment, useState, cloneElement, isValidElement } from 'react';
 import {
   Box,
@@ -13,6 +12,8 @@ import {
   TableSortLabel,
   TablePagination,
 } from '@mui/material';
+
+import { usePageSearch } from '../../search/PageSearchContext';
 
 function textOf(node) {
   if (node == null || typeof node === 'boolean') return '';

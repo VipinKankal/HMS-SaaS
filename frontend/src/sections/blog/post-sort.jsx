@@ -3,8 +3,9 @@ import Popover from '@mui/material/Popover';
 import { useState, useCallback } from 'react';
 import MenuList from '@mui/material/MenuList';
 import { varAlpha } from 'minimal-shared/utils';
-import { Iconify } from 'src/components/iconify';
 import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
+
+import { Iconify } from '../../components/iconify';
 
 function PostSort({ options, sortBy, onSort, sx, ...other }) {
   const [openPopover, setOpenPopover] = useState(null);

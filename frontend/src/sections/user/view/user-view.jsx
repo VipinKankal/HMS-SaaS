@@ -1,25 +1,25 @@
-import { _users } from 'src/_mock';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Table from '@mui/material/Table';
 import Button from '@mui/material/Button';
 import { useState, useCallback } from 'react';
 import TableBody from '@mui/material/TableBody';
-import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
-import { Scrollbar } from 'src/components/scrollbar';
-import { DashboardContent } from 'src/layouts/dashboard';
 import TableContainer from '@mui/material/TableContainer';
 import TablePagination from '@mui/material/TablePagination';
-import { matchesSearch } from 'src/components/search/search';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
 
+import { _users } from '../../../_mock';
 import { TableNoData } from '../table-no-data';
 import { UserTableRow } from '../user-table-row';
 import { UserTableHead } from '../user-table-head';
 import { TableEmptyRows } from '../table-empty-rows';
+import { Iconify } from '../../../components/iconify';
 import { UserTableToolbar } from '../user-table-toolbar';
+import { Scrollbar } from '../../../components/scrollbar';
+import { DashboardContent } from '../../../layouts/dashboard';
 import { emptyRows, applyFilter, getComparator } from '../utils';
+import { matchesSearch } from '../../../components/search/search';
+import { usePageSearch } from '../../../components/search/PageSearchContext';
 
 const defaultHeadLabel = [
   { id: 'name', label: 'Name' },

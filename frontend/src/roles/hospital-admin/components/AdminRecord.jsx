@@ -1,9 +1,9 @@
 import { useParams } from 'react-router-dom';
 
 import { useAdminQuery } from '../hooks/useAdminQuery';
+import { read, assertScope } from '../services/adminService';
 import { useAdmin } from './AdminContext';
 import { AdminPage, QueryState, DetailsSection } from './AdminPage';
-import { read, assertScope } from '../services/adminService';
 
 export function AdminRecord({ module = 'profile' }) {
   const { id } = useParams();
@@ -21,9 +21,7 @@ export function AdminRecord({ module = 'profile' }) {
   );
 
   return (
-    <AdminPage
-      title="Notification Details"
-    >
+    <AdminPage title="Notification Details">
       <QueryState query={query}>
         {query.data && <DetailsSection title="Notification" value={query.data} />}
       </QueryState>

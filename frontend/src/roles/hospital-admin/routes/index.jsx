@@ -1,14 +1,41 @@
 ﻿import { lazy, Suspense } from 'react';
 import { Skeleton } from '@mui/material';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate, useOutletContext } from 'react-router-dom';
 
 const Page = (load) => {
   const Component = lazy(load);
   return <Suspense fallback={<Skeleton height={260} />}><Component /></Suspense>;
 };
+
+function NotificationsRoute() {
+  const navigate = useNavigate();
+  const { notifications, setNotifications } = useOutletContext();
+  const Component = lazy(async () => {
+    const module = await import('../pages/notifications/hospital-admin-notifications');
+    return { default: module.HospitalAdminNotifications };
+  });
+  return (
+    <Suspense fallback={<Skeleton height={260} />}>
+      <Component
+        notifications={notifications}
+        setNotifications={setNotifications}
+        onNavigate={(destination) => navigate(
+          destination === 'radiology'
+            ? '/hospital-admin/clinical-configuration/radiology'
+            : `/hospital-admin/${destination}`
+        )}
+      />
+    </Suspense>
+  );
+}
+
 export const hospitalAdminRoutes = [
   { path: 'logout', element: null },
   { index: true, element: null },
+  {
+    path: 'notifications',
+    element: <NotificationsRoute />,
+  },
   {
     path: 'staff',
     element: Page(() => import('../pages/staff-management/StaffManagementPage')),
@@ -22,8 +49,6 @@ export const hospitalAdminRoutes = [
     path: 'ward-room-bed',
     element: Page(() => import('../pages/ward-room-bed/WardRoomBedPage')),
   },
-  { path: 'notifications', element: Page(() => import('../pages/notifications/NotificationsPage')) },
-  { path: 'notifications/:id', element: Page(() => import('../pages/notifications/NotificationDetailsPage')) },
   {
     path: 'profile',
     element: Page(() => import('../pages/profile/MyProfilePage')),

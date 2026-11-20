@@ -1,22 +1,320 @@
 'use client';
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { BedDouble, Building2, ChevronRight, ClipboardList, Edit3, FileText, ShieldCheck, Trash2, X } from 'lucide-react';
-export function RecordDetailsPanel({ kind, record, wards, rooms, beds, onClose, onEdit, onStatus, onRemove }) {
-    const title = kind[0].toUpperCase() + kind.slice(1);
-    const Icon = kind === 'ward' ? Building2 : kind === 'room' ? ClipboardList : BedDouble;
-    const ward = kind === 'ward' ? record : wards.find((item) => item.id === record.wardId);
-    const room = kind === 'room' ? record : kind === 'bed' ? rooms.find((item) => item.id === record.roomId) : undefined;
-    const roomBeds = kind === 'room' ? beds.filter((bed) => bed.roomId === record.id) : [];
-    const bedStats = roomBeds.reduce((counts, bed) => { counts[bed.occupancy] += 1; return counts; }, { Available: 0, Occupied: 0, Reserved: 0, Maintenance: 0 });
-    const displayType = record.type === 'Other' ? record.customType : record.type;
-    const entries = kind === 'ward' ? [
-        { label: 'Ward code', value: record.code }, { label: 'Ward name', value: record.name }, { label: 'Ward type', value: displayType }, { label: 'Description', value: record.description || 'No description provided' }, { label: 'Total rooms', value: rooms.filter((item) => item.wardId === record.id).length }, { label: 'Total beds', value: beds.filter((item) => item.wardId === record.id).length }, { label: 'Configuration status', value: _jsx(StatusPill, { status: record.status }) },
-    ] : kind === 'room' ? [
-        { label: 'Room code', value: record.code }, { label: 'Room number / name', value: record.name }, { label: 'Ward', value: ward?.name ?? '—' }, { label: 'Room type', value: displayType }, { label: 'Room capacity', value: `${record.capacity} beds` }, { label: 'Description', value: record.description || 'No description provided' }, { label: 'Configuration status', value: _jsx(StatusPill, { status: record.status }) },
-    ] : [
-        { label: 'Bed code', value: record.code }, { label: 'Bed number / name', value: record.name }, { label: 'Ward', value: ward?.name ?? '—' }, { label: 'Room', value: room?.name ?? '—' }, { label: 'Bed type', value: displayType }, { label: 'Configuration status', value: _jsx(StatusPill, { status: record.status }) }, { label: 'Occupancy status', value: _jsx(StatusPill, { status: record.occupancy }) },
-    ];
-    return _jsx("div", { className: "drawer-backdrop", role: "presentation", onMouseDown: (event) => { if (event.target === event.currentTarget)
-            onClose(); }, children: _jsxs("aside", { className: "details-drawer", role: "dialog", "aria-modal": "true", "aria-labelledby": "details-title", children: [_jsxs("div", { className: "drawer-topline", children: [_jsx("span", { className: "eyebrow", children: "FACILITY RECORD" }), _jsx("button", { className: "icon-button", onClick: onClose, "aria-label": "Close details", children: _jsx(X, { size: 18 }) })] }), _jsxs("div", { className: "drawer-title", children: [_jsx("div", { className: "drawer-title-icon", children: _jsx(Icon, { size: 19 }) }), _jsxs("div", { children: [_jsx("h2", { id: "details-title", children: record.name }), _jsxs("span", { children: [record.code, _jsx("i", { children: "\u00B7" }), title] })] })] }), _jsxs("div", { className: "drawer-status-row", children: [_jsx(StatusPill, { status: record.status }), _jsx("span", { className: "last-updated", children: "Preview record" })] }), _jsxs("div", { className: "drawer-section-title", children: [_jsx("span", { children: "RECORD ACTIONS" }), _jsx("span", { children: "4 available" })] }), _jsxs("div", { className: "drawer-actions", children: [_jsxs("button", { onClick: () => document.querySelector('.details-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), children: [_jsx("span", { className: "drawer-action-icon view-action-icon", children: _jsx(FileText, { size: 16 }) }), _jsxs("span", { children: [_jsx("strong", { children: "View" }), _jsx("small", { children: "Review record details" })] }), _jsx(ChevronRight, { size: 15 })] }), _jsxs("button", { onClick: onEdit, children: [_jsx("span", { className: "drawer-action-icon edit-action-icon", children: _jsx(Edit3, { size: 16 }) }), _jsxs("span", { children: [_jsx("strong", { children: "Edit" }), _jsx("small", { children: "Update configuration" })] }), _jsx(ChevronRight, { size: 15 })] }), _jsxs("button", { onClick: onStatus, children: [_jsx("span", { className: "drawer-action-icon status-action-icon", children: _jsx(ShieldCheck, { size: 16 }) }), _jsxs("span", { children: [_jsx("strong", { children: "Change status" }), _jsx("small", { children: "Activate or deactivate" })] }), _jsx(ChevronRight, { size: 15 })] }), _jsxs("button", { className: "remove-action", onClick: onRemove, children: [_jsx("span", { className: "drawer-action-icon remove-action-icon", children: _jsx(Trash2, { size: 16 }) }), _jsxs("span", { children: [_jsx("strong", { children: "Remove" }), _jsxs("small", { children: ["Remove this ", kind, " record"] })] }), _jsx(ChevronRight, { size: 15 })] })] }), _jsx("div", { className: "drawer-divider" }), _jsx("div", { className: "drawer-section-title detail-section-title", children: _jsx("span", { children: "DETAILS" }) }), _jsx("div", { className: "details-list", children: entries.map((entry) => _jsxs("div", { className: "detail-row", children: [_jsx("span", { children: entry.label }), _jsx("strong", { children: entry.value })] }, entry.label)) }), kind === 'room' && _jsxs("div", { className: "drawer-bed-mix", children: [_jsx("span", { children: "BED DISTRIBUTION" }), _jsx("div", { children: Object.entries(bedStats).map(([name, count]) => _jsxs("div", { children: [_jsx("span", { children: name }), _jsx("strong", { children: count })] }, name)) })] }), _jsxs("div", { className: "drawer-footnote", children: [_jsx(ShieldCheck, { size: 15 }), _jsx("span", { children: "Configuration status and occupancy are managed separately. Bed occupancy remains system controlled." })] })] }) });
+
+import {
+  BedDouble,
+  Building2,
+  ChevronRight,
+  ClipboardList,
+  Edit3,
+  FileText,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
+export function RecordDetailsPanel({
+  kind,
+  record,
+  wards,
+  rooms,
+  beds,
+  onClose,
+  onEdit,
+  onStatus,
+  onRemove,
+}) {
+  const title = kind[0].toUpperCase() + kind.slice(1);
+  const Icon = kind === 'ward' ? Building2 : kind === 'room' ? ClipboardList : BedDouble;
+  const ward = kind === 'ward' ? record : wards.find((item) => item.id === record.wardId);
+  const room =
+    kind === 'room'
+      ? record
+      : kind === 'bed'
+        ? rooms.find((item) => item.id === record.roomId)
+        : undefined;
+  const roomBeds = kind === 'room' ? beds.filter((bed) => bed.roomId === record.id) : [];
+  const bedStats = roomBeds.reduce(
+    (counts, bed) => {
+      counts[bed.occupancy] += 1;
+      return counts;
+    },
+    {
+      Available: 0,
+      Occupied: 0,
+      Reserved: 0,
+      Maintenance: 0,
+    }
+  );
+  const displayType = record.type === 'Other' ? record.customType : record.type;
+  const entries =
+    kind === 'ward'
+      ? [
+          {
+            label: 'Ward code',
+            value: record.code,
+          },
+          {
+            label: 'Ward name',
+            value: record.name,
+          },
+          {
+            label: 'Ward type',
+            value: displayType,
+          },
+          {
+            label: 'Description',
+            value: record.description || 'No description provided',
+          },
+          {
+            label: 'Total rooms',
+            value: rooms.filter((item) => item.wardId === record.id).length,
+          },
+          {
+            label: 'Total beds',
+            value: beds.filter((item) => item.wardId === record.id).length,
+          },
+          {
+            label: 'Configuration status',
+            value: <StatusPill status={record.status} />,
+          },
+        ]
+      : kind === 'room'
+        ? [
+            {
+              label: 'Room code',
+              value: record.code,
+            },
+            {
+              label: 'Room number / name',
+              value: record.name,
+            },
+            {
+              label: 'Ward',
+              value: ward?.name ?? '—',
+            },
+            {
+              label: 'Room type',
+              value: displayType,
+            },
+            {
+              label: 'Room capacity',
+              value: `${record.capacity} beds`,
+            },
+            {
+              label: 'Description',
+              value: record.description || 'No description provided',
+            },
+            {
+              label: 'Configuration status',
+              value: <StatusPill status={record.status} />,
+            },
+          ]
+        : [
+            {
+              label: 'Bed code',
+              value: record.code,
+            },
+            {
+              label: 'Bed number / name',
+              value: record.name,
+            },
+            {
+              label: 'Ward',
+              value: ward?.name ?? '—',
+            },
+            {
+              label: 'Room',
+              value: room?.name ?? '—',
+            },
+            {
+              label: 'Bed type',
+              value: displayType,
+            },
+            {
+              label: 'Configuration status',
+              value: <StatusPill status={record.status} />,
+            },
+            {
+              label: 'Occupancy status',
+              value: <StatusPill status={record.occupancy} />,
+            },
+          ];
+  return (
+    <div
+      className="drawer-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      {
+        <aside
+          className="details-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="details-title"
+        >
+          {
+            <div className="drawer-topline">
+              {<span className="eyebrow">FACILITY RECORD</span>}
+              {
+                <button className="icon-button" onClick={onClose} aria-label="Close details">
+                  {<X size={18} />}
+                </button>
+              }
+            </div>
+          }
+          {
+            <div className="drawer-title">
+              {<div className="drawer-title-icon">{<Icon size={19} />}</div>}
+              {
+                <div>
+                  {<h2 id="details-title">{record.name}</h2>}
+                  {
+                    <span>
+                      {record.code}
+                      {<i>·</i>}
+                      {title}
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+          }
+          {
+            <div className="drawer-status-row">
+              {<StatusPill status={record.status} />}
+              {<span className="last-updated">Preview record</span>}
+            </div>
+          }
+          {
+            <div className="drawer-section-title">
+              {<span>RECORD ACTIONS</span>}
+              {<span>4 available</span>}
+            </div>
+          }
+          {
+            <div className="drawer-actions">
+              {
+                <button
+                  onClick={() =>
+                    document.querySelector('.details-list')?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'start',
+                    })
+                  }
+                >
+                  {
+                    <span className="drawer-action-icon view-action-icon">
+                      {<FileText size={16} />}
+                    </span>
+                  }
+                  {
+                    <span>
+                      {<strong>View</strong>}
+                      {<small>Review record details</small>}
+                    </span>
+                  }
+                  {<ChevronRight size={15} />}
+                </button>
+              }
+              {
+                <button onClick={onEdit}>
+                  {
+                    <span className="drawer-action-icon edit-action-icon">
+                      {<Edit3 size={16} />}
+                    </span>
+                  }
+                  {
+                    <span>
+                      {<strong>Edit</strong>}
+                      {<small>Update configuration</small>}
+                    </span>
+                  }
+                  {<ChevronRight size={15} />}
+                </button>
+              }
+              {
+                <button onClick={onStatus}>
+                  {
+                    <span className="drawer-action-icon status-action-icon">
+                      {<ShieldCheck size={16} />}
+                    </span>
+                  }
+                  {
+                    <span>
+                      {<strong>Change status</strong>}
+                      {<small>Activate or deactivate</small>}
+                    </span>
+                  }
+                  {<ChevronRight size={15} />}
+                </button>
+              }
+              {
+                <button className="remove-action" onClick={onRemove}>
+                  {
+                    <span className="drawer-action-icon remove-action-icon">
+                      {<Trash2 size={16} />}
+                    </span>
+                  }
+                  {
+                    <span>
+                      {<strong>Remove</strong>}
+                      {<small>Remove this {kind} record</small>}
+                    </span>
+                  }
+                  {<ChevronRight size={15} />}
+                </button>
+              }
+            </div>
+          }
+          {<div className="drawer-divider" />}
+          {<div className="drawer-section-title detail-section-title">{<span>DETAILS</span>}</div>}
+          {
+            <div className="details-list">
+              {entries.map((entry) => (
+                <div className="detail-row">
+                  {<span>{entry.label}</span>}
+                  {<strong>{entry.value}</strong>}
+                </div>
+              ))}
+            </div>
+          }
+          {kind === 'room' && (
+            <div className="drawer-bed-mix">
+              {<span>BED DISTRIBUTION</span>}
+              {
+                <div>
+                  {Object.entries(bedStats).map(([name, count]) => (
+                    <div>
+                      {<span>{name}</span>}
+                      {<strong>{count}</strong>}
+                    </div>
+                  ))}
+                </div>
+              }
+            </div>
+          )}
+          {
+            <div className="drawer-footnote">
+              {<ShieldCheck size={15} />}
+              {
+                <span>
+                  Configuration status and occupancy are managed separately. Bed occupancy remains
+                  system controlled.
+                </span>
+              }
+            </div>
+          }
+        </aside>
+      }
+    </div>
+  );
 }
-function StatusPill({ status }) { return _jsxs("span", { className: `status-pill status-${status.toLowerCase()}`, children: [_jsx("span", { className: "status-dot" }), status] }); }
+function StatusPill({ status }) {
+  return (
+    <span className={`status-pill status-${status.toLowerCase()}`}>
+      {<span className="status-dot" />}
+      {status}
+    </span>
+  );
+}

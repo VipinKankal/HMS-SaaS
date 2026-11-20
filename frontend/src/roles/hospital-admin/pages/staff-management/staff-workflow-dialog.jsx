@@ -1,19 +1,190 @@
-'use client';
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
-import { useEffect, useState } from 'react';
-import { AlertTriangle, Check, ShieldCheck, UserRoundX, X } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Check, AlertTriangle, X, UserRoundX, ShieldCheck } from 'lucide-react';
 import { fullName } from '../../services/staff-management-data';
 export function StaffWorkflowDialog({ action, member, onCancel, onConfirm }) {
-    const [acknowledged, setAcknowledged] = useState(false);
-    const [reason, setReason] = useState('');
-    const isRemoval = action === 'remove';
-    const nextStatus = member.status === 'Active' ? 'Inactive' : 'Active';
-    useEffect(() => {
-        const handleKeyDown = (event) => { if (event.key === 'Escape')
-            onCancel(); };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [onCancel]);
-    return _jsx("div", { className: "modal-backdrop", onMouseDown: (event) => { if (event.target === event.currentTarget)
-            onCancel(); }, children: _jsxs("section", { className: "workflow-dialog staff-workflow-dialog", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "staff-workflow-title", "aria-describedby": "staff-workflow-description", children: [_jsxs("div", { className: "dialog-header", children: [_jsx("span", { className: `dialog-heading-icon ${isRemoval ? 'danger-heading' : 'warning-heading'}`, children: isRemoval ? _jsx(UserRoundX, { size: 17 }) : _jsx(ShieldCheck, { size: 17 }) }), _jsxs("div", { children: [_jsx("h2", { id: "staff-workflow-title", children: isRemoval ? 'Remove staff profile?' : nextStatus === 'Active' ? 'Reactivate staff?' : 'Deactivate staff?' }), _jsxs("p", { className: "staff-dialog-subtitle", children: [member.staffId, " \u00B7 ", fullName(member)] })] }), _jsx("button", { className: "icon-button dialog-close", onClick: onCancel, "aria-label": "Close confirmation", children: _jsx(X, { size: 17 }) })] }), _jsxs("div", { className: "dialog-body workflow-body staff-workflow-body", children: [_jsxs("div", { id: "staff-workflow-description", className: isRemoval ? 'dependency-alert' : 'workflow-info', children: [isRemoval ? _jsx(AlertTriangle, { size: 16 }) : _jsx(ShieldCheck, { size: 15 }), _jsx("span", { children: isRemoval ? 'This profile will be marked removed and hidden from the current staff directory. This change affects only this preview session.' : `This will change the local preview status from ${member.status} to ${nextStatus}. No account access or external record will be changed.` })] }), _jsxs("div", { className: "workflow-record", children: [_jsxs("div", { children: [_jsx("span", { children: "Staff member" }), _jsx("strong", { children: fullName(member) })] }), _jsxs("div", { children: [_jsx("span", { children: "Role" }), _jsx("strong", { children: member.role })] }), _jsxs("div", { children: [_jsx("span", { children: "Current status" }), _jsxs("span", { className: `status-pill status-${member.status.toLowerCase()}`, children: [_jsx("span", { className: "status-dot" }), member.status] })] }), _jsxs("div", { children: [_jsx("span", { children: "Next status" }), isRemoval ? _jsx("strong", { className: "staff-removed-text", children: "Removed" }) : _jsxs("span", { className: `status-pill status-${nextStatus.toLowerCase()}`, children: [_jsx("span", { className: "status-dot" }), nextStatus] })] })] }), isRemoval && _jsxs(_Fragment, { children: [_jsxs("label", { className: "form-field staff-form-field", children: [_jsxs("span", { children: ["Removal reason ", _jsx("i", { children: "Optional" })] }), _jsx("textarea", { rows: 3, maxLength: 300, value: reason, onChange: (event) => setReason(event.target.value), placeholder: "Add a reason for this prototype action..." })] }), _jsxs("label", { className: "acknowledgement", children: [_jsx("input", { type: "checkbox", checked: acknowledged, onChange: (event) => setAcknowledged(event.target.checked) }), _jsx("span", { children: "I understand this is a local preview action and the profile will be marked removed, not deleted from a live system." })] })] }), _jsxs("div", { className: "dialog-actions", children: [_jsx("button", { className: "secondary-button", onClick: onCancel, children: "Cancel" }), _jsxs("button", { className: `primary-button ${isRemoval ? 'danger-button' : ''}`, disabled: isRemoval && !acknowledged, onClick: () => onConfirm(reason), children: [isRemoval ? 'Mark removed' : nextStatus === 'Active' ? 'Reactivate staff' : 'Deactivate staff', !isRemoval && _jsx(Check, { size: 14 })] })] })] })] }) });
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [reason, setReason] = useState('');
+  const isRemoval = action === 'remove';
+  const nextStatus = member.status === 'Active' ? 'Inactive' : 'Active';
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onCancel]);
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+    >
+      {
+        <section
+          className="workflow-dialog staff-workflow-dialog"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="staff-workflow-title"
+          aria-describedby="staff-workflow-description"
+        >
+          {
+            <div className="dialog-header">
+              {
+                <span
+                  className={`dialog-heading-icon ${isRemoval ? 'danger-heading' : 'warning-heading'}`}
+                >
+                  {isRemoval ? <UserRoundX size={17} /> : <ShieldCheck size={17} />}
+                </span>
+              }
+              {
+                <div>
+                  {
+                    <h2 id="staff-workflow-title">
+                      {isRemoval
+                        ? 'Remove staff profile?'
+                        : nextStatus === 'Active'
+                          ? 'Reactivate staff?'
+                          : 'Deactivate staff?'}
+                    </h2>
+                  }
+                  {
+                    <p className="staff-dialog-subtitle">
+                      {member.staffId} · {fullName(member)}
+                    </p>
+                  }
+                </div>
+              }
+              {
+                <button
+                  className="icon-button dialog-close"
+                  onClick={onCancel}
+                  aria-label="Close confirmation"
+                >
+                  {<X size={17} />}
+                </button>
+              }
+            </div>
+          }
+          {
+            <div className="dialog-body workflow-body staff-workflow-body">
+              {
+                <div
+                  id="staff-workflow-description"
+                  className={isRemoval ? 'dependency-alert' : 'workflow-info'}
+                >
+                  {isRemoval ? <AlertTriangle size={16} /> : <ShieldCheck size={15} />}
+                  {
+                    <span>
+                      {isRemoval
+                        ? 'This profile will be marked removed and hidden from the current staff directory. This change affects only this preview session.'
+                        : `This will change the local preview status from ${member.status} to ${nextStatus}. No account access or external record will be changed.`}
+                    </span>
+                  }
+                </div>
+              }
+              {
+                <div className="workflow-record">
+                  {
+                    <div>
+                      {<span>Staff member</span>}
+                      {<strong>{fullName(member)}</strong>}
+                    </div>
+                  }
+                  {
+                    <div>
+                      {<span>Role</span>}
+                      {<strong>{member.role}</strong>}
+                    </div>
+                  }
+                  {
+                    <div>
+                      {<span>Current status</span>}
+                      {
+                        <span className={`status-pill status-${member.status.toLowerCase()}`}>
+                          {<span className="status-dot" />}
+                          {member.status}
+                        </span>
+                      }
+                    </div>
+                  }
+                  {
+                    <div>
+                      {<span>Next status</span>}
+                      {isRemoval ? (
+                        <strong className="staff-removed-text">Removed</strong>
+                      ) : (
+                        <span className={`status-pill status-${nextStatus.toLowerCase()}`}>
+                          {<span className="status-dot" />}
+                          {nextStatus}
+                        </span>
+                      )}
+                    </div>
+                  }
+                </div>
+              }
+              {isRemoval && (
+                <>
+                  {
+                    <label className="form-field staff-form-field">
+                      {<span>Removal reason {<i>Optional</i>}</span>}
+                      {
+                        <textarea
+                          rows={3}
+                          maxLength={300}
+                          value={reason}
+                          onChange={(event) => setReason(event.target.value)}
+                          placeholder="Add a reason for this prototype action..."
+                        />
+                      }
+                    </label>
+                  }
+                  {
+                    <label className="acknowledgement">
+                      {
+                        <input
+                          type="checkbox"
+                          checked={acknowledged}
+                          onChange={(event) => setAcknowledged(event.target.checked)}
+                        />
+                      }
+                      {
+                        <span>
+                          I understand this is a local preview action and the profile will be marked
+                          removed, not deleted from a live system.
+                        </span>
+                      }
+                    </label>
+                  }
+                </>
+              )}
+              {
+                <div className="dialog-actions">
+                  {
+                    <button className="secondary-button" onClick={onCancel}>
+                      Cancel
+                    </button>
+                  }
+                  {
+                    <button
+                      className={`primary-button ${isRemoval ? 'danger-button' : ''}`}
+                      disabled={isRemoval && !acknowledged}
+                      onClick={() => onConfirm(reason)}
+                    >
+                      {isRemoval
+                        ? 'Mark removed'
+                        : nextStatus === 'Active'
+                          ? 'Reactivate staff'
+                          : 'Deactivate staff'}
+                      {!isRemoval && <Check size={14} />}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
+    </div>
+  );
 }

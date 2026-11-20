@@ -17,7 +17,7 @@
       { key: 'ward-room-bed', title: 'Ward / Room / Bed', path: '/hospital-admin/ward-room-bed' },
     ],
   },
-  { key: 'notifications', title: 'Notifications', path: '/hospital-admin/notifications', permission: null },
   { key: 'profile', title: 'My Profile', path: '/hospital-admin/profile', permission: null },
+  { key: 'notifications', title: 'Notifications', path: '/hospital-admin/notifications', permission: null },
   { key: 'logout', title: 'Logout', path: '/hospital-admin/logout', permission: null },
 ];

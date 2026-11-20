@@ -1,5 +1,4 @@
 import './styles/portal.css';
-
 import {
   Box,
 } from '@mui/material';
@@ -9,13 +8,28 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HospitalLogoutDialog } from 'src/components/HospitalLogoutDialog';
 import {
-  Mail, Bell, Users, LogOut, History, Package, UserPlus,
+  Mail, Users, LogOut, History, Package, UserPlus,
   ScanLine, Building2, BedDouble, FolderOpen, ListChecks,
   CircleUser, ShieldCheck, Stethoscope, CalendarDays, FlaskConical, LayoutDashboard,
+  Bell,
 } from 'lucide-react';
+import { Badge, IconButton } from '@mui/material';
 
 import { hospitalAdminNavigation } from './constants/modules';
 import { can, useAdmin, AdminSessionProvider } from './components/AdminContext';
+import { initialAdminNotifications } from './pages/notifications/hospital-admin-demo-data';
+import { HospitalAdminNotificationsDrawer } from './pages/notifications/hospital-admin-notifications-drawer';
+
+const ADMIN_NOTIFICATIONS_STORAGE_KEY = 'hms-hospital-admin-notifications';
+
+function readPersistedNotifications() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ADMIN_NOTIFICATIONS_STORAGE_KEY) || 'null');
+    return Array.isArray(saved) ? saved : initialAdminNotifications;
+  } catch {
+    return initialAdminNotifications;
+  }
+}
 
 const iconMap = {
   dashboard: LayoutDashboard,
@@ -27,7 +41,6 @@ const iconMap = {
   documents: FolderOpen,
   checklists: ListChecks,
   audit: History,
-  notifications: Bell,
   profile: CircleUser,
   'role-change': Users,
   'staff-management': Users,
@@ -49,6 +62,12 @@ function Layout() {
   const { session } = useAdmin();
   const navigate = useNavigate();
   const location = useLocation();
+  const [notifications, setNotifications] = useState(readPersistedNotifications);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const unreadCount = notifications.filter((notification) => !notification.read && !notification.archived).length;
+  useEffect(() => {
+    localStorage.setItem(ADMIN_NOTIFICATIONS_STORAGE_KEY, JSON.stringify(notifications));
+  }, [notifications]);
   const navData = hospitalAdminNavigation.filter((item) => can(session, item.permission)).map((item) => ({
     title: item.title,
     path: item.path,
@@ -66,10 +85,38 @@ function Layout() {
       navData={navData}
       hideWorkspaces
       navLogoGap={2}
+      notificationControl={
+        <>
+          <IconButton
+            aria-label={`Notifications, ${unreadCount} unread`}
+            onClick={() => setNotificationsOpen(true)}
+          >
+            <Badge badgeContent={unreadCount} color="error">
+              <Bell size={21} aria-hidden="true" />
+            </Badge>
+          </IconButton>
+          <HospitalAdminNotificationsDrawer
+            open={notificationsOpen}
+            onClose={() => setNotificationsOpen(false)}
+            onNavigate={(destination) => {
+              setNotificationsOpen(false);
+              navigate(destination === 'radiology'
+                ? '/hospital-admin/clinical-configuration/radiology'
+                : `/hospital-admin/${destination}`);
+            }}
+            onViewAll={() => {
+              setNotificationsOpen(false);
+              navigate('/hospital-admin/notifications');
+            }}
+            notifications={notifications}
+            setNotifications={setNotifications}
+          />
+        </>
+      }
     >
       {location.pathname === '/hospital-admin/logout'
         ? <HospitalLogoutDialog role="HOSPITAL_ADMIN" onCancel={() => navigate('/hospital-admin', { replace: true })} />
-        : <Outlet />}
+        : <Outlet context={{ notifications, setNotifications }} />}
     </DashboardLayout>
   );
 }

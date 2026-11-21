@@ -1,10 +1,11 @@
 import './hospital-success.css';
 
 import { useState, useEffect } from 'react';
-import { apiFetch } from 'src/services/apiClient';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Card, Alert, Stack, Button, Typography, CircularProgress } from '@mui/material';
+
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
 
 function HospitalRegistrationSuccessPage({ hospitalId: hospitalIdProp, embedded = false }) {
   const { hospitalId: routeHospitalId } = useParams();

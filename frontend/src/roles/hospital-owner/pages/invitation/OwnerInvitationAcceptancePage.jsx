@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
-import { AuthLayout } from 'src/layouts/auth';
-import { apiUrl, apiFetch } from 'src/services/apiClient';
-import { OWNER_AUTH_STORAGE_KEY } from 'src/roles/hospital-owner/services/ownerSession';
-import { setAuth } from 'src/services/sessionManager';
+import { Box, Alert, Stack, Button, TextField, Typography } from '@mui/material';
+
+import { AuthLayout } from '../../../../layouts/auth';
+import { setAuth } from '../../../../services/sessionManager';
+import { apiUrl, apiFetch } from '../../../../services/apiClient';
+import { OWNER_AUTH_STORAGE_KEY } from '../../services/ownerSession';
 
 export function OwnerInvitationAcceptancePage() {
   const [search] = useSearchParams();

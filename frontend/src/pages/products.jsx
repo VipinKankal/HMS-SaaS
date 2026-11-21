@@ -1,5 +1,5 @@
-import { CONFIG } from 'src/config-global';
-import { ProductsView } from 'src/sections/product/view';
+import { CONFIG } from '../config-global';
+import { ProductsView } from '../sections/product/view';
 
 function Page() {
   return (

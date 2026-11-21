@@ -1,10 +1,11 @@
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import { varAlpha } from 'minimal-shared/utils';
-import { Iconify } from 'src/components/iconify';
 import CardHeader from '@mui/material/CardHeader';
 import Typography from '@mui/material/Typography';
-import { fShortenNumber } from 'src/utils/format-number';
+
+import { Iconify } from '../../components/iconify';
+import { fShortenNumber } from '../../utils/format-number';
 
 function AnalyticsTrafficBySite({ title, subheader, list, sx, ...other }) {
   return (

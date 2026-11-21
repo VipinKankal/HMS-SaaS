@@ -53,6 +53,8 @@ class IpdPricingPostgresTest {
     @Autowired
     com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage packageServices;
     @Autowired
+    com.hms.modules.ipdpackage.service.IpdPackageService packageCatalogService;
+    @Autowired
     com.hms.modules.ipdpackage.service.IpdPackageAccommodation packageAccommodation;
     @Autowired
     com.hms.modules.ipd.controller.IpdEffectivePricingController effectivePrices;
@@ -437,9 +439,13 @@ class IpdPricingPostgresTest {
         jdbc.update(
                 "insert into ipd_packages(id,organization_id,branch_id,code,catalog_status,created_by) values(?,?,?,'PKG','ACTIVE',?)",
                 packageId, org, branch, user);
+        UUID packageCategoryId = UUID.randomUUID();
         jdbc.update(
-                "insert into ipd_package_versions(id,package_id,version_number,name,category,department_id,description,room_category,included_days,coverage_start_rule,created_by) values(?,?,1,'Package','GENERAL_IPD',?,'Definition','GENERAL',1,'Legacy free text',?)",
-                definitionId, packageId, department, user);
+                "insert into ipd_package_categories(id,organization_id,branch_id,code,name,status,created_by,created_at,updated_at) values(?,?,?,'IPC-TEST','GENERAL_IPD','ACTIVE',?,now(),now())",
+                packageCategoryId, org, branch, user);
+        jdbc.update(
+                "insert into ipd_package_versions(id,package_id,version_number,name,category,package_category_id,department_id,description,room_category,included_days,coverage_start_rule,created_by) values(?,?,1,'Package','GENERAL_IPD',?,?,'Definition','GENERAL',1,'Legacy free text',?)",
+                definitionId, packageId, packageCategoryId, department, user);
         jdbc.update(
                 "insert into ipd_package_version_services(id,package_version_id,service_type,service_id,service_name,quantity) values(?,?,'LAB',?,'Included test',1)",
                 UUID.randomUUID(), definitionId, labId);
@@ -455,6 +461,31 @@ class IpdPricingPostgresTest {
         jdbc.update(
                 "insert into admissions(id,organization_id,branch_id,patient_id,admission_number,admitted_at,status) values(?,?,?,?,?,now()-interval '1 hour','ADMITTED')",
                 admission, org, branch, patient, admission.toString());
+    }
+
+    @Test
+    void createsPackageDefinitionLinkedToActiveBranchCategory() {
+        packageCatalog(false, false);
+        UUID department = jdbc.queryForObject(
+                "select id from departments where organization_id=? and branch_id=? and name='General'",
+                UUID.class, org, branch);
+        UUID categoryId = jdbc.queryForObject(
+                "select id from ipd_package_categories where organization_id=? and branch_id=? and name='GENERAL_IPD'",
+                UUID.class, org, branch);
+        authenticate("HOSPITAL_ADMIN", org, branch);
+
+        var created = packageCatalogService.create(new com.hms.modules.ipdpackage.dto.IpdPackageRequest(
+                "New Package", null, "GENERAL_IPD", department, "Definition", "GENERAL",
+                "STANDARD", 2, "AUTHORIZED_ACTIVATION", null, null, "", null, null,
+                List.of(new com.hms.modules.ipdpackage.dto.IpdPackageRequest.IncludedService(
+                        "LAB", labId, 1, null)), "DRAFT"));
+
+        assertThat(created.packageCategoryId()).isEqualTo(categoryId);
+        assertThat(jdbc.queryForObject(
+                "select package_category_id from ipd_package_versions where id=?",
+                UUID.class, jdbc.queryForObject(
+                        "select id from ipd_package_versions where package_id=? and version_number=1",
+                        UUID.class, created.id()))).isEqualTo(categoryId);
     }
 
     UUID clinical() {

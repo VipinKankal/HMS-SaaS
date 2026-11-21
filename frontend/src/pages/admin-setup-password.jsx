@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { AuthLayout } from 'src/layouts/auth';
 import { Mail, LockKeyhole } from 'lucide-react';
-import { apiFetch } from 'src/services/apiClient';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, Card, Stack, Alert, Button, TextField, CardHeader,
   Typography, CardContent, CircularProgress,
 } from '@mui/material';
+
+import { AuthLayout } from '../layouts/auth';
+import { apiFetch } from '../services/apiClient';
 
 export function AdminSetupPasswordPage() {
   const [searchParams] = useSearchParams();

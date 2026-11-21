@@ -1,4 +1,4 @@
-import { createClasses } from 'src/theme/create-classes';
+import { createClasses } from '../../theme/create-classes';
 
 const chartClasses = {
   root: createClasses('chart__root'),

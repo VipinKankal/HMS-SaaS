@@ -1,11 +1,12 @@
 import './branch-success.css';
 
 import { useState, useEffect } from 'react';
-import { apiFetch } from 'src/services/apiClient';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import { Box, Card, Chip, Alert, Stack, Button, Typography, CircularProgress } from '@mui/material';
+
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
 
 function BranchRegistrationSuccessPage({ branchId: branchIdProp, hospitalId: hospitalIdProp, embedded = false }) {
   const navigate = useNavigate();

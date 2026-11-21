@@ -1,10 +1,8 @@
 import './HospitalAdminsPage.css';
 
-import { Link, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import { DashboardContent } from 'src/layouts/dashboard';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
+import { useSearchParams } from 'react-router-dom';
+import { Link, useMemo, useState, useEffect } from 'react';
 import { Mail, Building2, RefreshCw, UserRoundX, ShieldCheck } from 'lucide-react';
 import {
   Box,
@@ -22,8 +20,10 @@ import {
 } from '@mui/material';
 
 import { OwnerKpiCards } from '../../components/OwnerKpiCards';
+import { DashboardContent } from '../../../../layouts/dashboard';
 import { ownerErrorMessage } from '../../services/ownerPortalClient';
 import { useHospitalOwnerAdmins } from '../../hooks/useHospitalOwnerAdmins';
+import { usePageSearch } from '../../../../components/search/PageSearchContext';
 import { OwnerModuleQueryProvider } from '../../components/OwnerModuleQueryProvider';
 import { adminMetrics, filterAdmins } from '../../services/hospitalOwnerAdminService';
 import { HospitalAdminDetails } from '../../components/hospital-admins/BranchAdminCard';
@@ -39,7 +39,7 @@ function HospitalAdminsDashboard() {
   const [adminEmail, setAdminEmail] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const records = query.data || [];
+  const records = useMemo(() => query.data || [], [query.data]);
   useEffect(() => {
     const target = records.find((record) => record.branchId === searchParams.get('inviteBranch'));
     if (!target || !target.invitationEligible || inviteBranch) return;

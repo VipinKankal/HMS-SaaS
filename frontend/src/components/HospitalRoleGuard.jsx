@@ -1,7 +1,8 @@
 import { Navigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { getSessionManager, loginPathForRole } from 'src/services/sessionManager';
-import { resolveHostname } from 'src/services/hostnameResolver';
+import { useState, useEffect } from 'react';
+
+import { resolveHostname } from '../services/hostnameResolver';
+import { loginPathForRole, getSessionManager } from '../services/sessionManager';
 
 export function HospitalRoleGuard({ role, children }) {
   const manager = getSessionManager(role);

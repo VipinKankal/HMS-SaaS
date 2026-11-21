@@ -16,11 +16,12 @@ public record BedRequest(
         @Size(max = 2000) String notes,
         Boolean active,
         Instant expectedUpdatedAt,
-        boolean customBedType
+        Boolean customBedType
 ) {
     public BedRequest {
         bedNumber = bedNumber == null ? null : bedNumber.trim();
         notes = notes == null ? null : notes.trim();
+        customBedType = Boolean.TRUE.equals(customBedType);
     }
     @AssertTrue(message = "Ward is required for direct Ward placement")
     public boolean isPlacementValid() { return wardId != null || roomId != null; }

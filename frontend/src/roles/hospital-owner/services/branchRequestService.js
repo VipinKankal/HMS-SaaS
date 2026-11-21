@@ -2,7 +2,6 @@
 import {
   defaultValues,
   validateDraft,
-  validStoredValues,
   branchRequestSchema,
 } from '../schemas/branchRequestSchema.js';
 
@@ -19,19 +18,6 @@ export function newDraft() {
     values: { ...defaultValues },
     updatedAt: null,
   };
-}
-function validDraft(draft) {
-  return (
-    draft &&
-    typeof draft.id === 'string' &&
-    ['Draft', 'Submitted'].includes(draft.status) &&
-    Number.isInteger(draft.step) &&
-    draft.step >= 0 &&
-    draft.step <= 2 &&
-    validStoredValues(draft.values) &&
-    (draft.updatedAt === null ||
-      (typeof draft.updatedAt === 'string' && Number.isFinite(Date.parse(draft.updatedAt))))
-  );
 }
 export async function readBranchRequests(context, api) {
   requireOwner(context);

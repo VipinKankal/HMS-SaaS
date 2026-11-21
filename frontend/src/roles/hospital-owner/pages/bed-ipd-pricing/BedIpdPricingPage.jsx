@@ -1,8 +1,9 @@
 ﻿import './BedIpdPricingPage.css';
 
-import { PricingWorkspace } from '../../components/pricing/PricingWorkspace';
 import { useState } from 'react';
 import { MenuItem, TextField } from '@mui/material';
+
+import { PricingWorkspace } from '../../components/pricing/PricingWorkspace';
 
 export function BedIpdPricingPage() {
   const [category, setCategory] = useState('bed');

@@ -1,7 +1,7 @@
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 
+import { SessionManager, getSessionManager } from './sessionManager';
 import { apiFetch, superAdminSession, clearSuperAdminAuth } from './apiClient';
-import { getSessionManager, SessionManager } from './sessionManager';
 
 function createStorage() {
   const values = new Map();

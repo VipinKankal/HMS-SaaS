@@ -1,7 +1,6 @@
 ﻿import { useState } from 'react';
 import { Bell, Search } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { Iconify } from 'src/components/iconify';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -25,6 +24,7 @@ import {
 } from '@mui/material';
 
 import { hospitalOwnerNavData } from '../../nav-config';
+import { Iconify } from '../../../../components/iconify';
 import { useOwnerRuntime } from '../OwnerRuntimeContext';
 import { ownerBackendApi } from '../../services/ownerBackendApi';
 import { ownerErrorMessage } from '../../services/ownerPortalClient';

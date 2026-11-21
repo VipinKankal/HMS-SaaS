@@ -1,18 +1,19 @@
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
-import Button from '@mui/material/Button';
 import Table from '@mui/material/Table';
+import Button from '@mui/material/Button';
+import { useState, useEffect } from 'react';
 import TableRow from '@mui/material/TableRow';
+import { useNavigate } from 'react-router-dom';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import TablePagination from '@mui/material/TablePagination';
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { apiFetch } from 'src/services/apiClient';
-import { DashboardContent } from 'src/layouts/dashboard';
+
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
 
 let branches = [];
 

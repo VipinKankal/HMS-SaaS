@@ -2,11 +2,11 @@ import { merge } from 'es-toolkit';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Alert from '@mui/material/Alert';
-import { Logo } from 'src/components/logo';
-import { RouterLink } from 'src/routes/components';
 
 import { AuthContent } from './content';
+import { Logo } from '../../components/logo';
 import { MainSection } from '../core/main-section';
+import { RouterLink } from '../../routes/components';
 import { LayoutSection } from '../core/layout-section';
 import { HeaderSection } from '../core/header-section';
 

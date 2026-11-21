@@ -1,10 +1,11 @@
-import { apiFetch } from 'src/services/apiClient';
 import { useState, useEffect, useCallback } from 'react';
-import { DashboardContent } from 'src/layouts/dashboard';
 import {
   Card, Alert, Stack, Button, Dialog, TextField, Typography,
   CardContent, DialogTitle, DialogActions, DialogContent,
 } from '@mui/material';
+
+import { apiFetch } from '../../../../../services/apiClient';
+import { DashboardContent } from '../../../../../layouts/dashboard';
 
 export function HospitalUrlControls({ hospitalId, showHistory = false }) {
   const [url, setUrl] = useState(null);

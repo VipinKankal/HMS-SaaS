@@ -1,11 +1,11 @@
-import { apiFetch } from 'src/services/apiClient';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 
 import { HospitalRecordPage } from './HospitalRecordPage';
+import { apiFetch } from '../../../../../services/apiClient';
 
-vi.mock('src/services/apiClient', () => ({ apiFetch: vi.fn() }));
-vi.mock('src/layouts/dashboard', () => ({ DashboardContent: ({ children }) => <main>{children}</main> }));
+vi.mock('../../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../../../../layouts/dashboard', () => ({ DashboardContent: ({ children }) => <main>{children}</main> }));
 
 const pendingInvitation = {
   id: 'invitation-1',

@@ -21,7 +21,7 @@ class CatalogTypeRequestValidationTest {
         WardRequest ward = new WardRequest(
                 "Pediatric Ward", null, "Private Ward", "ACTIVE", "Legacy", 0, "ANY", null, null);
         RoomRequest room = new RoomRequest(
-                UUID.randomUUID(), "R-1", "Isolation Room", "ACTIVE", "R-1", "Main", 4,
+                UUID.randomUUID(), "R-1", "ISOLATION", "ACTIVE", "R-1", "Main", 4,
                 "ANY", null, null);
         BedRequest bed = new BedRequest(
                 null, UUID.randomUUID(), "B-1", "Cardiac Bed", "AVAILABLE", "ANY", Set.of(),

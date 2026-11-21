@@ -12,6 +12,7 @@ public class IpdPackageVersion {
     @Column(name="version_number", nullable=false) private Integer versionNumber;
     @Column(nullable=false, length=150) private String name;
     @Column(nullable=false, length=50) private String category;
+    @Column(name="package_category_id", nullable=false) private UUID packageCategoryId;
     @Column(name="department_id", nullable=false) private UUID departmentId;
     @Column(nullable=false, length=2000) private String description;
     @Column(name="room_category", nullable=false, length=100) private String roomCategory;
@@ -31,6 +32,7 @@ public class IpdPackageVersion {
     public Integer getVersionNumber(){return versionNumber;} public void setVersionNumber(Integer v){versionNumber=v;}
     public String getName(){return name;} public void setName(String v){name=v;}
     public String getCategory(){return category;} public void setCategory(String v){category=v;}
+    public UUID getPackageCategoryId(){return packageCategoryId;} public void setPackageCategoryId(UUID v){packageCategoryId=v;}
     public UUID getDepartmentId(){return departmentId;} public void setDepartmentId(UUID v){departmentId=v;}
     public String getDescription(){return description;} public void setDescription(String v){description=v;}
     public String getRoomCategory(){return roomCategory;} public void setRoomCategory(String v){roomCategory=v;}

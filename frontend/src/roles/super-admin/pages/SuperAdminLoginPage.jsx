@@ -6,9 +6,10 @@ import Button from '@mui/material/Button';
 import { useState, useEffect } from 'react';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { apiFetch } from 'src/services/apiClient';
-import { setAuth } from 'src/services/sessionManager';
 import { useNavigate, Link as RouterLink } from 'react-router-dom';
+
+import { apiFetch } from '../../../services/apiClient';
+import { setAuth } from '../../../services/sessionManager';
 
 function SuperAdminLoginPage() {
   const navigate = useNavigate();

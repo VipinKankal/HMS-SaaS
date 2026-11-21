@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { Card, Alert, Stack, Button, TextField, Typography, Breadcrumbs, LinearProgress } from '@mui/material';
 
 import { clearOwnerAuth } from '../../services/ownerSession';
+import { DashboardContent } from '../../../../layouts/dashboard';
 import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';
 import { ownerErrorMessage, unwrapOwnerResponse } from '../../services/ownerPortalClient';
 

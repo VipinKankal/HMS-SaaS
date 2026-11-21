@@ -5,11 +5,12 @@ import Button from '@mui/material/Button';
 import { useState, useCallback } from 'react';
 import { varAlpha } from 'minimal-shared/utils';
 import { useTheme } from '@mui/material/styles';
-import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
+
+import { Iconify } from '../../components/iconify';
+import { usePageSearch } from '../../components/search/PageSearchContext';
 
 function Searchbar({ sx, ...other }) {
   const theme = useTheme();

@@ -20,6 +20,12 @@ class ServiceCodeServiceTest {
     }
 
     @Test
+    void formatsIpdPackageCategoryCodeFromItsSequence() {
+        when(jdbc.queryForObject("select nextval('ipd_package_category_code_seq')", Long.class)).thenReturn(1L);
+        assertThat(service.next("IPC")).isEqualTo("IPC001");
+    }
+
+    @Test
     void rejectsUnrecognizedCategoryBeforeQuery() {
         assertThatThrownBy(() -> service.next("OTHER")).isInstanceOf(IllegalArgumentException.class);
     }

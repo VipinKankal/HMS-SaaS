@@ -1,14 +1,14 @@
 import { MemoryRouter } from 'react-router-dom';
-import { apiFetch } from 'src/services/apiClient';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { screen, render, waitFor, fireEvent } from '@testing-library/react';
 
+import { apiFetch } from '../../../../services/apiClient';
 import { NotificationsCenterPage } from './NotificationsCenterPage';
 
-vi.mock('src/services/apiClient', () => ({ apiFetch: vi.fn() }));
-vi.mock('src/layouts/dashboard', () => ({ DashboardContent: ({ children }) => <main>{children}</main> }));
-vi.mock('src/components/search/PageSearchContext', () => ({ usePageSearch: () => ({ query: '' }) }));
-vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
+vi.mock('../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../../../layouts/dashboard', () => ({ DashboardContent: ({ children }) => <main>{children}</main> }));
+vi.mock('../../../../components/search/PageSearchContext', () => ({ usePageSearch: () => ({ query: '' }) }));
+vi.mock('../../../../components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
 
 const pageResponse = (content, totalPages = 1) => ({
   ok: true,

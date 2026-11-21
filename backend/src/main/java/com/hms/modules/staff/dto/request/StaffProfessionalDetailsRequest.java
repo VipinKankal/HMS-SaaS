@@ -22,7 +22,8 @@ public record StaffProfessionalDetailsRequest(
         @Size(max = 100) String assignedDesk,
         @Size(max = 100) String laboratorySection,
         @Size(max = 300) String imagingExpertise,
-        @Size(max = 100) String consultationModes
+        @Size(max = 100) String consultationModes,
+        @Size(max = 100) String doctorLevel
 ) {
     @Override public String toString() { return "StaffProfessionalDetailsRequest[redacted]"; }
 }

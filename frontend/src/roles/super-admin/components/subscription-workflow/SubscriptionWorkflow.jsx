@@ -17,12 +17,10 @@ import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import CloseIcon from '@mui/icons-material/Close';
-import { apiFetch } from 'src/services/apiClient';
 import DialogTitle from '@mui/material/DialogTitle';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { useParams, useNavigate } from 'react-router-dom';
 import TableContainer from '@mui/material/TableContainer';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -30,9 +28,12 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import DraftsOutlinedIcon from '@mui/icons-material/DraftsOutlined';
 import { useRef, useState, useEffect, useLayoutEffect } from 'react';
-import { MinimalsTable } from 'src/components/common/table/MinimalsTable';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
+import { MinimalsTable } from '../../../../components/common/table/MinimalsTable';
 
 const labelColor = (status) =>
   status === 'ACTIVE'

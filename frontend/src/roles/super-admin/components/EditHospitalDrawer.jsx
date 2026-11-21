@@ -1,5 +1,4 @@
 import CloseIcon from '@mui/icons-material/Close';
-import { apiFetch } from 'src/services/apiClient';
 import { useRef, useMemo, useState, useEffect } from 'react';
 import {
   Box,
@@ -16,6 +15,7 @@ import {
   Typography,
 } from '@mui/material';
 
+import { apiFetch } from '../../../services/apiClient';
 import { HospitalUrlControls } from '../pages/hospitals/hospital-url/HospitalUrlPage';
 
 const currentYear = new Date().getFullYear();

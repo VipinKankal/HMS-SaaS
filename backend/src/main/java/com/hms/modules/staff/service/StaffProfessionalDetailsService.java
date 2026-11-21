@@ -9,10 +9,12 @@ import com.hms.security.AuthorizationService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import com.hms.modules.staff.dto.request.StaffOnboardRequest;
 import com.hms.modules.staff.dto.response.StaffOnboardResponse;
+import com.hms.modules.user.entity.User;
 
 /** Stores only profile data. This service never assigns clinical or financial permissions. */
 @Service
@@ -32,7 +34,16 @@ public class StaffProfessionalDetailsService {
 
     public void validate(String role, StaffProfessionalDetailsRequest details) {
         if (details == null) return; // Existing API clients retain their pending/unverified onboarding flow.
+        if (details.dateOfBirth() != null && details.joiningDate() != null
+                && !details.joiningDate().isAfter(details.dateOfBirth())) {
+            throw new BusinessValidationException(
+                    "STAFF_JOINING_DATE_INVALID", "Joining date must be after the date of birth");
+        }
         boolean clinical = "DOCTOR".equals(role) || "RADIOLOGY_STAFF".equals(role);
+        if (!"DOCTOR".equals(role) && !blank(details.doctorLevel())) {
+            throw new BusinessValidationException(
+                    "STAFF_DOCTOR_LEVEL_DOCTOR_ONLY", "A doctor level can only be assigned to a doctor");
+        }
         if (clinical && (blank(details.registrationNumber()) || blank(details.medicalCouncil())
                 || blank(details.registrationJurisdiction()))) {
             throw new BusinessValidationException("MEDICAL_REGISTRATION_REQUIRED",
@@ -111,6 +122,91 @@ public class StaffProfessionalDetailsService {
                     ("DOCTOR".equals(role) || "RADIOLOGY_STAFF".equals(role)) ? "UNVERIFIED" : "NOT_APPLICABLE");
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Unable to serialize staff details", ex);
+        }
+    }
+
+    @Transactional
+    public void updateProfileDetails(UUID staffId, StaffProfessionalDetailsRequest details) {
+        authorization.requirePermission("USER_UPDATE");
+        User staff = scope.requireStaff(staffId);
+        String role = jdbc.query("select role_code from staff_professional_details where user_id = ?",
+                (rs, row) -> rs.getString(1), staffId).stream().findFirst().orElseThrow(() ->
+                new BusinessValidationException(
+                        "STAFF_DETAILS_NOT_FOUND", "Staff professional details are unavailable for editing"));
+        validate(role, details);
+
+        String registration = trim(details.registrationNumber());
+        String registrationAuthority = registration == null
+                ? null
+                : details.medicalCouncil().trim() + " / " + details.registrationJurisdiction().trim();
+        if (registration != null) {
+            jdbc.queryForObject("select id from organizations where id = ? for update",
+                    UUID.class, staff.getOrganizationId());
+            if (Boolean.TRUE.equals(jdbc.queryForObject(
+                    "select exists(select 1 from staff_professional_details where organization_id = ? "
+                            + "and user_id <> ? and lower(registration_authority) = lower(?) "
+                            + "and lower(registration_number) = lower(?))",
+                    Boolean.class, staff.getOrganizationId(), staffId, registrationAuthority, registration))) {
+                throw new ConflictException(
+                        "STAFF_REGISTRATION_EXISTS", "Registration is already assigned in this hospital");
+            }
+        }
+
+        Map<String, Object> patch = new LinkedHashMap<>();
+        patch.put("gender", details.gender());
+        patch.put("dateOfBirth", details.dateOfBirth());
+        patch.put("residentialAddress", trim(details.residentialAddress()));
+        patch.put("qualification", trim(details.qualification()));
+        patch.put("designation", trim(details.designation()));
+        patch.put("employmentType", details.employmentType());
+        patch.put("joiningDate", details.joiningDate());
+        if ("DOCTOR".equals(role)) {
+            patch.put("doctorLevel", trim(details.doctorLevel()));
+            patch.put("experienceYears", details.experienceYears());
+            patch.put("consultationModes", trim(details.consultationModes()));
+        }
+        if ("DOCTOR".equals(role) || "RADIOLOGY_STAFF".equals(role)) {
+            patch.put("registrationNumber", registration);
+            patch.put("medicalCouncil", trim(details.medicalCouncil()));
+            patch.put("registrationJurisdiction", trim(details.registrationJurisdiction()));
+            patch.put("specialization", trim(details.specialization()));
+        } else if ("LABORATORY_STAFF".equals(role)) {
+            patch.put("laboratorySection", trim(details.laboratorySection()));
+            patch.put("specialization", trim(details.specialization()));
+        } else if ("RECEPTIONIST".equals(role)) {
+            patch.put("assignedDesk", trim(details.assignedDesk()));
+        }
+
+        String detailsPatch;
+        try {
+            detailsPatch = mapper.writeValueAsString(patch);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Unable to serialize staff profile details", ex);
+        }
+        String nextCredentialStatus =
+                ("DOCTOR".equals(role) || "RADIOLOGY_STAFF".equals(role)) ? "UNVERIFIED" : "NOT_APPLICABLE";
+        int updated = jdbc.update(
+                "update staff_professional_details set details = details || cast(? as jsonb), "
+                        + "registration_number = ?, registration_authority = ?, "
+                        + "credential_status = case when registration_number is distinct from ? "
+                        + "or registration_authority is distinct from ? then ? else credential_status end, "
+                        + "updated_at = now() where user_id = ?",
+                detailsPatch, registration, registrationAuthority, registration, registrationAuthority,
+                nextCredentialStatus, staffId);
+        if (updated == 0) {
+            throw new BusinessValidationException(
+                    "STAFF_DETAILS_NOT_FOUND", "Staff professional details are unavailable for editing");
+        }
+        if ("DOCTOR".equals(role)) {
+            int doctorProfileUpdated = jdbc.update(
+                    "update doctor_profiles set medical_registration_number = ?, qualification = ?, "
+                            + "specialization = ?, experience_years = ?, updated_at = now() where user_id = ?",
+                    registration, trim(details.qualification()), trim(details.specialization()),
+                    details.experienceYears(), staffId);
+            if (doctorProfileUpdated == 0) {
+                throw new BusinessValidationException(
+                        "DOCTOR_PROFILE_NOT_FOUND", "Doctor profile is unavailable for editing");
+            }
         }
     }
 

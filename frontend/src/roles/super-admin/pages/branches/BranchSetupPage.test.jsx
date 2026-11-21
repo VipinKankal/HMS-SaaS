@@ -1,13 +1,13 @@
-import { apiFetch } from 'src/services/apiClient';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import { BranchSetupPage } from './BranchSetupPage';
+import { apiFetch } from '../../../../services/apiClient';
 
 const navigate = vi.fn();
-vi.mock('src/services/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
-vi.mock('src/layouts/dashboard', () => ({ DashboardContent: ({ children }) => <div>{children}</div> }));
+vi.mock('../../../../layouts/dashboard', () => ({ DashboardContent: ({ children }) => <div>{children}</div> }));
 
 beforeEach(() => { vi.clearAllMocks(); });
 afterEach(cleanup);

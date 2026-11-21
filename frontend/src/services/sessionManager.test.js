@@ -1,6 +1,6 @@
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
-import { SessionManager, loginPathForRole, setHospitalRoleAuth, getSessionRoleForPath, getSessionManager } from './sessionManager';
+import { SessionManager, loginPathForRole, getSessionManager, setHospitalRoleAuth, getSessionRoleForPath } from './sessionManager';
 
 function createStorage() {
   const values = new Map();

@@ -5,8 +5,8 @@ import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/re
 import { OwnerInvitationAcceptancePage } from './OwnerInvitationAcceptancePage';
 
 const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
-vi.mock('src/services/apiClient', () => ({ apiFetch, apiUrl: (path) => path }));
-vi.mock('src/layouts/auth', () => ({ AuthLayout: ({ children }) => <div>{children}</div> }));
+vi.mock('../../../../services/apiClient', () => ({ apiFetch, apiUrl: (path) => path }));
+vi.mock('../../../../layouts/auth', () => ({ AuthLayout: ({ children }) => <div>{children}</div> }));
 
 const result = (data, ok = true, message = '') => ({
   ok,

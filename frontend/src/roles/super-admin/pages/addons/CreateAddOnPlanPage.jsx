@@ -12,9 +12,10 @@ import { useNavigate } from 'react-router-dom';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import RadioGroup from '@mui/material/RadioGroup';
-import { apiFetch } from 'src/services/apiClient';
-import { DashboardContent } from 'src/layouts/dashboard';
 import FormControlLabel from '@mui/material/FormControlLabel';
+
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
 
 const Field = ({ children }) => <Grid size={{ xs: 12, md: 6 }}>{children}</Grid>;
 const Title = ({ children }) => <Typography variant="h6">{children}</Typography>;

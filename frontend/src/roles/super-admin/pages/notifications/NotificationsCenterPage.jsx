@@ -9,15 +9,16 @@ import Dialog from '@mui/material/Dialog';
 import Divider from '@mui/material/Divider';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import { apiFetch } from 'src/services/apiClient';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
-import { DashboardContent } from 'src/layouts/dashboard';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
+
+import { Iconify } from '../../../../components/iconify';
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
+import { usePageSearch } from '../../../../components/search/PageSearchContext';
 
 function NotificationsCenterPage() {
   const navigate = useNavigate();

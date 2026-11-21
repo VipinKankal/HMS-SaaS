@@ -13,10 +13,11 @@ import TextField from '@mui/material/TextField';
 import FormLabel from '@mui/material/FormLabel';
 import Typography from '@mui/material/Typography';
 import RadioGroup from '@mui/material/RadioGroup';
-import { apiFetch } from 'src/services/apiClient';
 import FormControl from '@mui/material/FormControl';
-import { DashboardContent } from 'src/layouts/dashboard';
 import FormControlLabel from '@mui/material/FormControlLabel';
+
+import { apiFetch } from '../../../../services/apiClient';
+import { DashboardContent } from '../../../../layouts/dashboard';
 
 const defaultModules = [
   'OPD',

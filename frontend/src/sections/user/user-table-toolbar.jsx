@@ -1,8 +1,9 @@
 import Tooltip from '@mui/material/Tooltip';
 import Toolbar from '@mui/material/Toolbar';
-import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
+
+import { Iconify } from '../../components/iconify';
 
 function UserTableToolbar({ numSelected, onDelete }) {
   if (!numSelected) return null;

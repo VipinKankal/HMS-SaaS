@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, Box, Button, CircularProgress, Stack, TextField, Typography } from '@mui/material';
-import { apiFetch } from 'src/services/apiClient';
+import { Box, Alert, Stack, Button, TextField, Typography, CircularProgress } from '@mui/material';
+
+import { apiFetch } from '../services/apiClient';
 
 export function OwnerSetupPasswordPage() {
   const [searchParams] = useSearchParams();

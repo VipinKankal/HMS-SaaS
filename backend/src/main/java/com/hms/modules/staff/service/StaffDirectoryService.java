@@ -216,6 +216,15 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
         staff.setUpdatedAt(Instant.now());
         userRepository.save(staff);
 
+        if (request.professionalDetails() != null) {
+            professionalDetailsService.updateProfileDetails(staffId, request.professionalDetails());
+            invitationRepository.findFirstByUserIdAndRoleCodeIgnoreCaseOrderByCreatedAtDesc(staffId, "DOCTOR")
+                    .ifPresent(invitation -> {
+                        invitation.setDoctorLevel(request.professionalDetails().doctorLevel());
+                        invitationRepository.save(invitation);
+                    });
+        }
+
         if (employmentStatusChanged && "INACTIVE".equals(employmentStatus)
                 && !StaffAccessService.STATUS_DISABLED.equals(staff.getAccountStatus())) {
             accessService.updateAccountStatus(staffId,

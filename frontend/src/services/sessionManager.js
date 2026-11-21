@@ -64,7 +64,7 @@ function getStoredAuth(storageKey) {
 }
 
 function setAuth(storageKey, auth) {
-  const { accessToken, refreshToken, ...metadata } = auth || {};
+  const { accessToken, ...metadata } = auth || {};
   localStorage.setItem(storageKey, JSON.stringify(metadata));
   const role = Object.keys(SESSION_KEYS).find((key) => SESSION_KEYS[key] === storageKey);
   if (role && sessionManagers[role]) sessionManagers[role].auth = { ...metadata, ...(accessToken ? { accessToken } : {}) };
@@ -292,6 +292,6 @@ function getSessionManager(role) {
 }
 
 export {
-  getStoredAuth as getAuth, setAuth, clearAuth, SESSION_KEYS, SessionManager, loginPathForRole,
-  getSessionManager, setHospitalRoleAuth, getSessionRoleForPath,
+  setAuth, clearAuth, SESSION_KEYS, SessionManager, loginPathForRole, getSessionManager,
+  setHospitalRoleAuth, getSessionRoleForPath, getStoredAuth as getAuth,
 };

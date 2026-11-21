@@ -1,1 +1,1 @@
-export { MinimalsTable as OwnerTable } from 'src/components/common/table/MinimalsTable';
+export { MinimalsTable as OwnerTable } from '../../../components/common/table/MinimalsTable';

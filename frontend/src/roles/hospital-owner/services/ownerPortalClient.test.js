@@ -1,7 +1,7 @@
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { createOwnerApiClient } from './ownerPortalClient';
-import { getSessionManager } from 'src/services/sessionManager';
+import { getSessionManager } from '../../../services/sessionManager';
 
 describe('owner API client transport', () => {
   const createStorage = () => {

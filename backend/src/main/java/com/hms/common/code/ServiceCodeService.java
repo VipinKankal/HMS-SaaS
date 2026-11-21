@@ -18,6 +18,7 @@ public class ServiceCodeService {
             case "WRD" -> "ward_service_code_seq";
             case "ROM" -> "room_service_code_seq";
             case "BED" -> "bed_service_code_seq";
+            case "IPC" -> "ipd_package_category_code_seq";
             case "SVC" -> "service_master_code_seq";
             default -> throw new IllegalArgumentException("Unsupported service category");
         };

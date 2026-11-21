@@ -2,14 +2,14 @@ import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Button from '@mui/material/Button';
 import { useState, useCallback } from 'react';
-import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
 import Pagination from '@mui/material/Pagination';
-import { DashboardContent } from 'src/layouts/dashboard';
 
 import { PostItem } from '../post-item';
 import { PostSort } from '../post-sort';
 import { PostSearch } from '../post-search';
+import { Iconify } from '../../../components/iconify';
+import { DashboardContent } from '../../../layouts/dashboard';
 
 function BlogView({ posts }) {
   const [sortBy, setSortBy] = useState('latest');

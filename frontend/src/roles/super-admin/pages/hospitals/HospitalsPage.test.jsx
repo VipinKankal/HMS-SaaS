@@ -1,16 +1,16 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { apiFetch } from 'src/services/apiClient';
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 import { screen, render, waitFor, cleanup, fireEvent, waitForElementToBeRemoved } from '@testing-library/react';
 
 import { HospitalsPage } from './HospitalsPage';
+import { apiFetch } from '../../../../services/apiClient';
 
-vi.mock('src/services/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
 // Decorative icon loading is unrelated to the delete workflow and outlives jsdom.
-vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
+vi.mock('../../../../components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
 
-vi.mock('src/sections/user/view', () => ({
+vi.mock('../../../../sections/user/view', () => ({
   UserView: ({ children, extraContent, data, onRemoveSelected }) => <>
     <button onClick={() => onRemoveSelected(data, () => {})}>Delete selected</button>
     {children}{extraContent}

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { Box, Card, Alert, Stack, Button, Drawer, MenuItem, TextField, Typography, Breadcrumbs, LinearProgress } from '@mui/material';
 
+import { DashboardContent } from '../../../../layouts/dashboard';
 import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';
 import { ownerErrorMessage, unwrapOwnerResponse } from '../../services/ownerPortalClient';
 

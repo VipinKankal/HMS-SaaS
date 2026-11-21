@@ -1,12 +1,12 @@
 import { Navigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { DashboardLayout } from 'src/layouts/dashboard';
+import { useState, useEffect } from 'react';
 
 import { hospitalOwnerNavData } from './nav-config';
+import { DashboardLayout } from '../../layouts/dashboard';
+import { getSessionManager } from '../../services/sessionManager';
 import { createOwnerApiClient } from './services/ownerPortalClient';
 import { OwnerRuntimeContext } from './components/OwnerRuntimeContext';
 import { ownerIdentity, readOwnerAuth } from './services/ownerSession';
-import { getSessionManager } from 'src/services/sessionManager';
 import { OwnerModuleQueryProvider } from './components/OwnerModuleQueryProvider';
 import { OwnerNotificationsBell } from './components/notifications/OwnerHeaderControls';
 

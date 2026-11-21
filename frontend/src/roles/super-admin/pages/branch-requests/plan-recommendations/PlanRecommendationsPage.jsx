@@ -1,6 +1,6 @@
 import './PlanRecommendationsPage.css';
 
-import { BranchWorkflowShell } from 'src/roles/super-admin/components/branch-workflow/BranchWorkflowShell';
+import { BranchWorkflowShell } from '../../../components/branch-workflow/BranchWorkflowShell';
 
 function PlanRecommendationsPage() {
   return (

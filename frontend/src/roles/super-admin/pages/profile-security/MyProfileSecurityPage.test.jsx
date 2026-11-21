@@ -1,13 +1,13 @@
 import { MemoryRouter } from 'react-router-dom';
-import { apiFetch } from 'src/services/apiClient';
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 import { screen, render, waitFor, fireEvent } from '@testing-library/react';
 
+import { apiFetch } from '../../../../services/apiClient';
 import { MyProfileSecurityPage } from './MyProfileSecurityPage';
 
-vi.mock('src/services/apiClient', () => ({ apiFetch: vi.fn() }));
-vi.mock('src/layouts/dashboard', () => ({ DashboardContent: ({ children }) => <main>{children}</main> }));
-vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
+vi.mock('../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../../../layouts/dashboard', () => ({ DashboardContent: ({ children }) => <main>{children}</main> }));
+vi.mock('../../../../components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
 
 const response = (data, ok = true) => ({ ok, json: async () => data });
 const createStorage = () => {

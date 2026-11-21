@@ -7,9 +7,10 @@ import Grid from '@mui/material/Grid';
 import Button from '@mui/material/Button';
 import { useState, useEffect } from 'react';
 import Typography from '@mui/material/Typography';
-import { apiFetch } from 'src/services/apiClient';
-import { DashboardContent } from 'src/layouts/dashboard';
 import { useParams, useNavigate } from 'react-router-dom';
+
+import { apiFetch } from '../../../../../services/apiClient';
+import { DashboardContent } from '../../../../../layouts/dashboard';
 
 function BranchDetailsPage() {
   const { hospitalId, branchId } = useParams();

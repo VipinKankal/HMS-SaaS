@@ -7,14 +7,15 @@ import { useState, useCallback } from 'react';
 import MenuList from '@mui/material/MenuList';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
-import { useRouter, usePathname } from 'src/routes/hooks';
-import { resolveHostname } from 'src/services/hostnameResolver';
 import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
+
+import { useRouter, usePathname } from '../../routes/hooks';
+import { resolveHostname } from '../../services/hostnameResolver';
 import {
   loginPathForRole,
   getSessionManager,
   getSessionRoleForPath,
-} from 'src/services/sessionManager';
+} from '../../services/sessionManager';
 
 function AccountPopover({ data = [], sx, ...other }) {
   const router = useRouter();

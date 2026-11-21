@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { DashboardContent } from 'src/layouts/dashboard';
-import { usePageSearch } from 'src/components/search/PageSearchContext';
 import {
   Box,
   Card,
@@ -22,9 +20,11 @@ import {
   DialogContent,
 } from '@mui/material';
 
+import { DashboardContent } from '../../../../layouts/dashboard';
 import { ownerBackendApi } from '../../services/ownerBackendApi';
 import { ownerErrorMessage } from '../../services/ownerPortalClient';
 import { useOwnerRuntime } from '../../components/OwnerRuntimeContext';
+import { usePageSearch } from '../../../../components/search/PageSearchContext';
 
 export function NotificationsPage() {
   const { api, identity } = useOwnerRuntime();

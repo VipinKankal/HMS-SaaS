@@ -325,7 +325,7 @@ class DatabaseFoundationIntegrationTests {
                 "doctor_follow_up_restrictions", "ipd_admission_deposit_requirements", "ipd_admission_pricing",
                 "ipd_package_activations", "ipd_package_adjustment_decisions", "ipd_package_adjustment_requests",
                 "ipd_package_clinical_confirmations", "ipd_package_consumption", "ipd_package_coverage_versions",
-                "ipd_package_service_deliveries", "ipd_package_versions",
+                "ipd_package_categories", "ipd_package_service_deliveries", "ipd_package_versions",
                 "ipd_packages", "ipd_payer_versions", "ipd_price_operation_rows", "ipd_price_operations",
                 "ipd_pricing_events", "ipd_tax_versions", "lab_billing_service_links", "lab_billing_units",
                 "lab_discounts", "lab_package_composition_items", "lab_package_composition_versions",
@@ -341,7 +341,10 @@ class DatabaseFoundationIntegrationTests {
                 "subscription_add_on_assignments", "user_mfa", "user_mfa_recovery_codes",
                 "branch_setup_steps", "email_delivery_attempts", "email_outbox",
                 "hospital_registration_steps", "hospital_url_history", "hospital_urls",
-                "notification_events", "subscription_activations", "unified_audit_events");
+                "notification_events", "subscription_activations", "unified_audit_events",
+                "bed_custom_option_selections", "branch_custom_options", "branch_service_assignments",
+                "room_custom_option_selections", "service_audit_logs", "service_custom_option_selections",
+                "service_custom_values", "ward_custom_option_selections");
         Set<String> allApplicationTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
@@ -603,7 +606,8 @@ class DatabaseFoundationIntegrationTests {
                        'ck_plans_monthly_visit_limit', 'ck_plans_user_limit', 'ck_ipd_assignment_tariff',
                        'rooms_capacity_check', 'chk_plans_duration_months_positive', 'ck_plans_category',
                        'ck_plans_discount_percent', 'ck_plans_grace_period_days', 'ck_plans_storage_limit_gb',
-                       'ck_plans_tax_percent', 'ck_plans_yearly_visit_limit')
+                       'ck_plans_tax_percent', 'ck_plans_yearly_visit_limit',
+                       'chk_service_master_category')
                 """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(unexpectedChecks).as("unexpected check constraints").isEmpty();
     }
@@ -648,7 +652,8 @@ class DatabaseFoundationIntegrationTests {
                        'ix_completed_consultation_follow_up', 'ix_opd_follow_up_patient',
                        'uq_patient_charge_lab_order_item', 'uq_patient_bill_item_lab_order_item',
                        'uq_radiology_order_charge', 'ix_ipd_assignments_timeline',
-                       'ix_ipd_charge_admission', 'uq_ipd_active_admission_assignment',
+                       'ix_ipd_charge_admission', 'ix_service_masters_org_category',
+                       'uq_ipd_active_admission_assignment',
                        'uq_ipd_active_bed_assignment')
                  """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(extraIndexes).isEmpty();
@@ -867,6 +872,10 @@ class DatabaseFoundationIntegrationTests {
                 "ipd_package_service_deliveries.actor_id->users.id",
                 "ipd_package_service_deliveries.admission_id->admissions.id",
                 "ipd_package_version_services.package_version_id->ipd_package_versions.id",
+                "ipd_package_categories.branch_id->branches.id",
+                "ipd_package_categories.created_by->users.id",
+                "ipd_package_categories.organization_id->organizations.id",
+                "ipd_package_versions.package_category_id->ipd_package_categories.id",
                 "ipd_package_versions.department_id->departments.id",
                 "ipd_package_versions.package_id->ipd_packages.id",
                 "ipd_payer_versions.actor_id->users.id",
@@ -950,7 +959,25 @@ class DatabaseFoundationIntegrationTests {
                 "staff_professional_details.branch_id->branches.id",
                 "staff_professional_details.organization_id->organizations.id",
                 "staff_professional_details.user_id->users.id",
-                "subscriptions.activation_requested_by->users.id");
+                "subscriptions.activation_requested_by->users.id",
+                // V127/V128 service catalog and branch configuration relationships.
+                "bed_custom_option_selections.bed_id->beds.id",
+                "bed_custom_option_selections.custom_option_id->branch_custom_options.id",
+                "branch_custom_options.branch_id->branches.id",
+                "branch_custom_options.created_by->users.id",
+                "branch_custom_options.organization_id->organizations.id",
+                "branch_service_assignments.assigned_by->users.id",
+                "branch_service_assignments.branch_id->branches.id",
+                "branch_service_assignments.organization_id->organizations.id",
+                "branch_service_assignments.service_id->service_masters.id",
+                "room_custom_option_selections.custom_option_id->branch_custom_options.id",
+                "room_custom_option_selections.room_id->rooms.id",
+                "service_audit_logs.service_id->service_masters.id",
+                "service_custom_option_selections.custom_option_id->branch_custom_options.id",
+                "service_custom_option_selections.service_id->service_masters.id",
+                "service_custom_values.service_id->service_masters.id",
+                "ward_custom_option_selections.custom_option_id->branch_custom_options.id",
+                "ward_custom_option_selections.ward_id->wards.id");
     }
 
     private void assertUniqueConstraint(String constraintName, String expectedDefinition) {

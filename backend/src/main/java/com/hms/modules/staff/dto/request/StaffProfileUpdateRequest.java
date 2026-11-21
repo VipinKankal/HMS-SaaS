@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.UUID;
 
-/** Safe employee-profile update. Employment-relevant fields only; login identity changes separate. */
+/** Editable staff profile fields; role and generated staff ID are intentionally immutable. */
 public record StaffProfileUpdateRequest(
         @NotBlank @Size(max = 100) String firstName,
         @Size(max = 100) String middleName,
@@ -16,7 +16,14 @@ public record StaffProfileUpdateRequest(
         @Size(max = 100) String employeeCode,
         UUID departmentId,
         @Size(max = 30) String employmentStatus,
-        @Size(max = 500) String reason
+        @Size(max = 500) String reason,
+        @jakarta.validation.Valid StaffProfessionalDetailsRequest professionalDetails
 ) {
+    public StaffProfileUpdateRequest(String firstName, String middleName, String lastName, String email,
+            String phone, String employeeCode, UUID departmentId, String employmentStatus, String reason) {
+        this(firstName, middleName, lastName, email, phone, employeeCode, departmentId, employmentStatus,
+                reason, null);
+    }
+
     @Override public String toString() { return "StaffProfileUpdateRequest[redacted]"; }
 }

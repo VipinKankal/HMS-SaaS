@@ -7,7 +7,6 @@ import {
   Dialog,
   Button,
   TableRow,
-  MenuItem,
   TextField,
   TableHead,
   TableCell,
@@ -25,6 +24,7 @@ import { Iconify } from '../../../../components/iconify';
 import { apiFetch } from '../../../../services/apiClient';
 import { UserView } from '../../../../sections/user/view';
 import { EditHospitalDrawer } from '../../components/EditHospitalDrawer';
+import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 
 const hospitalHeadLabel = [
   { id: 'name', label: 'Hospital Name' },
@@ -88,7 +88,9 @@ function HospitalsPage() {
               statusKey: String(
                 item.setupStatus || item.registrationStatus || item.status || 'PENDING'
               ).toLowerCase(),
-              isArchived: item.status?.includes('archived') || false,
+              isArchived: `${item.status || ''} ${item.setupStatus || ''} ${item.registrationStatus || ''}`
+                .toLowerCase()
+                .includes('archived'),
             }))
           );
         }
@@ -114,7 +116,9 @@ function HospitalsPage() {
         ? true
         : statusFilter === 'active'
           ? ['active', 'setup_complete', 'completed'].includes(item.statusKey)
-          : ['pending', 'pending_setup', 'setup_pending'].includes(item.statusKey);
+          : statusFilter === 'archived'
+            ? item.isArchived
+            : ['pending', 'pending_setup', 'setup_pending'].includes(item.statusKey);
     return matchesSearch && matchesStatus;
   });
 
@@ -122,10 +126,6 @@ function HospitalsPage() {
 
   const handleSearchChange = (e) => {
     setSearchTerm(e.target.value);
-  };
-
-  const handleStatusChange = (e) => {
-    setStatusFilter(e.target.value);
   };
 
   const openEditor = (hospital, event) => {
@@ -295,16 +295,19 @@ function HospitalsPage() {
               onChange={handleSearchChange}
               sx={{ flex: 1, mr: 2 }}
             />
-            <Select
+            <PopupFilterMenu
+              ariaLabel="Hospital status filter"
+              buttonSx={{ mr: 2, minWidth: 150, justifyContent: 'space-between' }}
+              label="Status"
+              onChange={setStatusFilter}
+              options={[
+                { value: 'all', label: 'All Hospitals' },
+                { value: 'active', label: 'Active' },
+                { value: 'pending', label: 'Pending Setup' },
+                { value: 'archived', label: 'Archived' },
+              ]}
               value={statusFilter}
-              onChange={handleStatusChange}
-              sx={{ mr: 2, minWidth: 150 }}
-            >
-              <MenuItem value="all">All Hospitals</MenuItem>
-              <MenuItem value="active">Active</MenuItem>
-              <MenuItem value="pending">Pending Setup</MenuItem>
-              <MenuItem value="archived">Archived</MenuItem>
-            </Select>
+            />
           </div>
 
           <TableContainer>
@@ -447,13 +450,6 @@ function Input({ placeholder, value, onChange }) {
   return <TextField fullWidth placeholder={placeholder} value={value} onChange={onChange} />;
 }
 
-function Select({ value, onChange, children }) {
-  return (
-    <TextField fullWidth select value={value} onChange={onChange}>
-      {children}
-    </TextField>
-  );
-}
 
 function Pagination({ count, page, onChange }) {
   const pages = Array.from({ length: count }, (_, i) => i + 1);

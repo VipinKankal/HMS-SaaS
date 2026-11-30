@@ -3,6 +3,7 @@ package com.hms.modules.ipdpackage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -100,15 +101,94 @@ class IpdPackageCategoryServiceTest {
         category.setStatus("ACTIVE");
         category.setCreatedAt(Instant.now());
         category.setUpdatedAt(Instant.now());
-        when(repository.findByIdAndOrganizationIdAndBranchIdAndDeletedAtIsNull(
-                id, organizationId, branchId)).thenReturn(Optional.of(category));
+        when(repository.findForUpdate(id, organizationId, branchId)).thenReturn(Optional.of(category));
         when(repository.save(category)).thenReturn(category);
 
-        var result = service.delete(id);
+        var result = service.delete(id, "Category retired");
 
-        assertThat(result.status()).isEqualTo("INACTIVE");
+        assertThat(result.status()).isEqualTo("ARCHIVED");
         assertThat(category.getDeletedAt()).isNotNull();
         verify(authorization).requireRole("HOSPITAL_ADMIN");
+    }
+
+    @Test
+    void statusChangeRejectsCategoryUsedByAnActivePackage() {
+        UUID id = UUID.randomUUID();
+        IpdPackageCategory category = new IpdPackageCategory();
+        category.setId(id);
+        category.setOrganizationId(organizationId);
+        category.setBranchId(branchId);
+        category.setStatus("ACTIVE");
+        when(repository.findForUpdate(id, organizationId, branchId)).thenReturn(Optional.of(category));
+        when(repository.hasActivePackages(id, organizationId, branchId)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.changeStatus(id,
+                new IpdPackageCategoryStatusRequest("INACTIVE", "Category retired")))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("IPD packages");
+
+        verify(repository, org.mockito.Mockito.never()).save(any(IpdPackageCategory.class));
+        verify(audit, org.mockito.Mockito.never()).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void archiveRejectsCategoryReferencedByAnyCurrentPackage() {
+        UUID id = UUID.randomUUID();
+        IpdPackageCategory category = new IpdPackageCategory();
+        category.setId(id);
+        category.setOrganizationId(organizationId);
+        category.setBranchId(branchId);
+        category.setStatus("ACTIVE");
+        when(repository.findForUpdate(id, organizationId, branchId)).thenReturn(Optional.of(category));
+        when(repository.hasPackages(id, organizationId, branchId)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.delete(id, "Category retired"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("IPD packages");
+
+        verify(repository, org.mockito.Mockito.never()).save(any(IpdPackageCategory.class));
+        verify(audit, org.mockito.Mockito.never()).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void hardDeleteBlocksArchivedCategoriesWithPackageHistory() {
+        UUID id = UUID.randomUUID();
+        IpdPackageCategory category = new IpdPackageCategory();
+        category.setId(id);
+        category.setOrganizationId(organizationId);
+        category.setBranchId(branchId);
+        category.setCode("IPC001");
+        category.setName("Surgical");
+        category.setStatus("ARCHIVED");
+        when(repository.findForUpdate(id, organizationId, branchId)).thenReturn(Optional.of(category));
+        when(repository.hasPackageHistory(id, organizationId, branchId)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.hardDelete(id))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Package definitions or history");
+
+        verify(repository, never()).delete(any(IpdPackageCategory.class));
+        verify(audit, never()).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void hardDeleteRemovesArchivedCategoriesWithoutPackageHistory() {
+        UUID id = UUID.randomUUID();
+        IpdPackageCategory category = new IpdPackageCategory();
+        category.setId(id);
+        category.setOrganizationId(organizationId);
+        category.setBranchId(branchId);
+        category.setCode("IPC001");
+        category.setName("Surgical");
+        category.setStatus("ARCHIVED");
+        when(repository.findForUpdate(id, organizationId, branchId)).thenReturn(Optional.of(category));
+        when(repository.hasPackageHistory(id, organizationId, branchId)).thenReturn(false);
+
+        service.hardDelete(id);
+
+        verify(repository).delete(category);
+        verify(repository).flush();
+        verify(audit).record(any(AuditService.AuditEntry.class));
     }
 
     @Test
@@ -118,10 +198,9 @@ class IpdPackageCategoryServiceTest {
         category.setId(id);
         category.setOrganizationId(organizationId);
         category.setBranchId(branchId);
-        when(repository.findByIdAndOrganizationIdAndBranchIdAndDeletedAtIsNull(
-                id, organizationId, branchId)).thenReturn(Optional.of(category));
+        when(repository.findForUpdate(id, organizationId, branchId)).thenReturn(Optional.of(category));
 
-        assertThatThrownBy(() -> service.changeStatus(id, new IpdPackageCategoryStatusRequest("DRAFT")))
-                .hasMessageContaining("Status must be ACTIVE or INACTIVE");
+        assertThatThrownBy(() -> service.changeStatus(id, new IpdPackageCategoryStatusRequest("DRAFT", "bad status")))
+                .hasMessageContaining("Status must be ACTIVE, INACTIVE or ARCHIVED");
     }
 }

@@ -61,6 +61,12 @@ public class Bed {
     @Column(name = "notes", columnDefinition = "VARCHAR(2000)")
     private String notes;
 
+    @Column(name = "created_by", columnDefinition = "UUID")
+    private UUID createdBy;
+
+    @Column(name = "facility_setup_id", columnDefinition = "UUID")
+    private UUID facilitySetupId;
+
     @PrePersist
     protected void assignId() {
         if (id == null) {
@@ -79,6 +85,10 @@ public class Bed {
     public void setEquipment(String value) { this.equipment = value; }
     public String getNotes() { return notes; }
     public void setNotes(String value) { this.notes = value; }
+    public UUID getCreatedBy() { return createdBy; }
+    public void setCreatedBy(UUID value) { this.createdBy = value; }
+    public UUID getFacilitySetupId() { return facilitySetupId; }
+    public void setFacilitySetupId(UUID value) { this.facilitySetupId = value; }
 
 
     public UUID getId() { return id; }

@@ -15,7 +15,6 @@ import { _workspaces } from '../nav-config-workspace';
 import { MenuButton } from '../components/menu-button';
 import { HeaderSection } from '../core/header-section';
 import { LayoutSection } from '../core/layout-section';
-import { ThemeToggle } from '../components/theme-toggle';
 import { AccountPopover } from '../components/account-popover';
 import { SessionWarning } from '../../components/SessionWarning';
 import { NotificationsPopover } from '../components/notifications-popover';
@@ -29,6 +28,7 @@ function DashboardLayout({
   layoutQuery = 'lg',
   navData: navigationData = navData,
   hideWorkspaces = false,
+ 
   navLogoGap = 0,
   notificationControl,
   searchControl,
@@ -72,8 +72,7 @@ function DashboardLayout({
 
           {/** @slot Notifications popover */}
           {notificationControl ?? <NotificationsPopover />}
-
-          <ThemeToggle />
+ 
 
           {/** @slot Account drawer */}
           {accountControl ?? <AccountPopover data={_account} />}

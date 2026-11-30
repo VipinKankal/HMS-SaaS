@@ -12,6 +12,9 @@ import java.time.Instant;
 @Table(name = "radiology_procedure_categories")
 public class RadiologyProcedureCategory {
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     @Column(name = "id", nullable = false, columnDefinition = "UUID")
     @Id
     private UUID id;
@@ -69,5 +72,7 @@ public class RadiologyProcedureCategory {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public Instant getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
 
 }

@@ -8,6 +8,7 @@ import {
   getIpdPackageOptions,
   changeIpdPackageStatus,
   createIpdPackageVersion,
+  permanentlyDeleteIpdPackage,
 } from './ipdPackageApi';
 
 vi.mock('../../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
@@ -66,7 +67,7 @@ describe('IPD package API', () => {
     const packages = await listIpdPackages();
 
     expect(apiFetch).toHaveBeenCalledWith(
-      '/api/v1/hospital-admin/ipd-packages?page=0&size=100',
+      '/api/v1/hospital-admin/ipd-packages?status=ALL&page=0&size=100',
       expect.objectContaining({ method: 'GET' })
     );
     expect(packages[0]).toMatchObject({
@@ -207,21 +208,35 @@ describe('IPD package API', () => {
         })
       );
 
-    await changeIpdPackageStatus('package-1', 'INACTIVE');
-    await archiveIpdPackage('package-1');
+    await changeIpdPackageStatus('package-1', 'INACTIVE', 'Temporarily closed');
+    await archiveIpdPackage('package-1', 'Package retired');
 
     expect(apiFetch).toHaveBeenNthCalledWith(
       1,
       '/api/v1/hospital-admin/ipd-packages/package-1/status',
       expect.objectContaining({
         method: 'PATCH',
-        body: JSON.stringify({ status: 'INACTIVE' }),
+        body: JSON.stringify({ status: 'INACTIVE', reason: 'Temporarily closed' }),
       })
     );
     expect(apiFetch).toHaveBeenNthCalledWith(
       2,
       '/api/v1/hospital-admin/ipd-packages/package-1',
-      expect.objectContaining({ method: 'DELETE' })
+      expect.objectContaining({
+        method: 'DELETE',
+        body: JSON.stringify({ status: 'ARCHIVED', reason: 'Package retired' }),
+      })
+    );
+  });
+
+  it('permanently deletes a package without a request body', async () => {
+    apiFetch.mockResolvedValue(response(null, 204));
+
+    await permanentlyDeleteIpdPackage('package-1');
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/hospital-admin/ipd-packages/package-1/permanent',
+      { method: 'DELETE' }
     );
   });
 });

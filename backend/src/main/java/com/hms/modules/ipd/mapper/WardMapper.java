@@ -3,6 +3,7 @@ package com.hms.modules.ipd.mapper;
 import com.hms.modules.ipd.dto.request.WardRequest;
 import com.hms.modules.ipd.dto.response.WardResponse;
 import com.hms.modules.ipd.entity.Ward;
+import com.hms.common.catalog.MasterRecordStatus;
 public final class WardMapper {
 
     private WardMapper() { }
@@ -15,7 +16,7 @@ public final class WardMapper {
                 entity.getName(),
                 entity.getCode(),
                 entity.getWardType(),
-                entity.getStatus(),
+                MasterRecordStatus.effective(entity.getStatus(), entity.getDeletedAt()),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(), entity.getBuilding(), entity.getFloorNumber(), entity.getGenderPolicy(),
                 entity.getDescription(), entity.getInternalNotes(), entity.getCreatedBy(), entity.getVersion());

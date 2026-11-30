@@ -7,20 +7,27 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
+import java.util.Optional;
 
 import com.hms.modules.ipd.entity.Admission;
 public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
 
+    Optional<Admission> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
     @Query("""
             select a from Admission a
-            where (:patientId is null or a.patientId = :patientId)
+            where a.organizationId = :organizationId
+              and (:branchId is null or a.branchId = :branchId)
+              and (:patientId is null or a.patientId = :patientId)
               and (:doctorId is null or a.admittingDoctorId = :doctorId)
               and (:status is null or a.status = :status)
             """)
-    Page<Admission> search(@Param("patientId") UUID patientId,
-                           @Param("doctorId") UUID doctorId,
-                           @Param("status") String status,
-                           Pageable pageable);
+    Page<Admission> searchForTenant(@Param("organizationId") UUID organizationId,
+                                    @Param("branchId") UUID branchId,
+                                    @Param("patientId") UUID patientId,
+                                    @Param("doctorId") UUID doctorId,
+                                    @Param("status") String status,
+                                    Pageable pageable);
 
     @Query("""
             select a from Admission a

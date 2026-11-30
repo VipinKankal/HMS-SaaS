@@ -1,0 +1,4 @@
+/* Global reset for the converted prototype. Page-specific styling is in ServicePricing.css. */
+* { box-sizing: border-box; }
+html, body, #root { min-height: 100%; margin: 0; }
+body { font-family: Arial, Helvetica, sans-serif; }

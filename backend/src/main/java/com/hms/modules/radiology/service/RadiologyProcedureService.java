@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.catalog.MasterRecordStatus;
 import com.hms.common.code.ServiceCodeService;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
@@ -31,6 +32,7 @@ import com.hms.modules.radiology.repository.RadiologyProcedureCategoryRepository
 import com.hms.modules.radiology.entity.RadiologyModality;
 import com.hms.modules.radiology.repository.RadiologyModalityRepository;
 import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 @Service
 public class RadiologyProcedureService {
 
@@ -53,6 +55,7 @@ public class RadiologyProcedureService {
     private final AuditService auditService;
     private final ServicePriceVersionRepository priceVersions;
     private final ServiceCodeService serviceCodes;
+    private final JdbcTemplate jdbc;
 
     public RadiologyProcedureService(RadiologyProcedureRepository repository,
                                      RadiologyProcedureCategoryRepository categoryRepository,
@@ -60,7 +63,8 @@ public class RadiologyProcedureService {
                                      AuthorizationService authorizationService,
                                      AuditService auditService,
                                      ServicePriceVersionRepository priceVersions,
-                                     ServiceCodeService serviceCodes) {
+                                     ServiceCodeService serviceCodes,
+                                     JdbcTemplate jdbc) {
         this.repository = repository;
         this.categoryRepository = categoryRepository;
         this.modalityRepository = modalityRepository;
@@ -68,6 +72,7 @@ public class RadiologyProcedureService {
         this.auditService = auditService;
         this.priceVersions = priceVersions;
         this.serviceCodes = serviceCodes;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -75,10 +80,9 @@ public class RadiologyProcedureService {
         authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER");
         UUID organizationId = authorizationService.requireOrganizationId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
-        String selectedStatus = status == null || status.isBlank() ? null : status;
+        String selectedStatus = normalizeFilter(status);
         Page<RadiologyProcedure> results = authorizationService.hasRole("HOSPITAL_OWNER")
-                ? (selectedStatus == null ? repository.findByOrganizationId(organizationId, pageRequest)
-                    : repository.findByOrganizationIdAndStatus(organizationId, selectedStatus, pageRequest))
+                ? repository.findForOwner(organizationId, selectedStatus, pageRequest)
                 : repository.findForBranch(organizationId, authorizationService.requireBranchId(), selectedStatus, pageRequest);
         return PageResponse.from(results, RadiologyProcedureMapper::toResponse);
     }
@@ -184,6 +188,10 @@ public class RadiologyProcedureService {
                 throw new BusinessValidationException("RADIOLOGY_BULK_UPDATE_INVALID", "Version is required for optimistic locking");
             }
             RadiologyProcedure entity = require(request.id());
+            if (entity.getDeletedAt() != null)
+                throw new ConflictException("RADIOLOGY_PROCEDURE_ARCHIVED", "Archived services cannot be edited");
+            if (request.status() != null && !request.status().equals(entity.getStatus()))
+                throw new ConflictException("RADIOLOGY_STATUS_WORKFLOW_REQUIRED", "Use the status workflow and provide a reason");
             if (!entity.getVersion().equals(request.version())) {
                 throw new BusinessValidationException("RADIOLOGY_BULK_UPDATE_CONFLICT", "Service " + request.id() + " has been modified by another user. Refresh and retry.");
             }
@@ -228,6 +236,10 @@ public class RadiologyProcedureService {
         rejectCatalogPrice(request);
         RadiologyProcedure entity = require(id);
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        if (entity.getDeletedAt() != null)
+            throw new ConflictException("RADIOLOGY_PROCEDURE_ARCHIVED", "Archived services cannot be edited");
+        if (request.status() != null && !request.status().equals(entity.getStatus()))
+            throw new ConflictException("RADIOLOGY_STATUS_WORKFLOW_REQUIRED", "Use the status workflow and provide a reason");
         if (request.code() != null && !entity.getCode().equalsIgnoreCase(request.code()))
             throw new ConflictException("RADIOLOGY_CODE_IMMUTABLE", "Radiology service code cannot be changed");
         if (request.categoryId() != null) {
@@ -248,33 +260,84 @@ public class RadiologyProcedureService {
     }
 
     @Transactional
-    public RadiologyProcedureResponse delete(UUID id) {
-        authorizationService.requireRole("HOSPITAL_ADMIN");
-        RadiologyProcedure entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
-        entity.setStatus(INACTIVE_STATUS);
-        entity.setDeletedAt(Instant.now());
-        entity.setUpdatedAt(Instant.now());
-        RadiologyProcedure saved = repository.save(entity);
-        auditService.record(AuditService.AuditEntry.of(
-                AUDIT_MODULE, "RADIOLOGY_PROCEDURE_DELETE", AUDIT_ENTITY_TYPE, saved.getId()));
-        return RadiologyProcedureMapper.toResponse(saved);
+    public RadiologyProcedureResponse delete(UUID id, String reason) {
+        return setStatus(id, "ARCHIVED", reason);
     }
 
     @Transactional
-    public RadiologyProcedureResponse setStatus(UUID id, String status) {
+    public void hardDelete(UUID id) {
         authorizationService.requireRole("HOSPITAL_ADMIN");
-        if (status == null || !("ACTIVE".equalsIgnoreCase(status) || "INACTIVE".equalsIgnoreCase(status))) {
-            throw new com.hms.common.exception.BusinessValidationException(
-                    "RADIOLOGY_PROCEDURE_STATUS_INVALID", "status must be ACTIVE or INACTIVE");
-        }
-        RadiologyProcedure entity = require(id);
+        RadiologyProcedure entity = repository.findForUpdate(id).orElseThrow(() ->
+                new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology procedure not found"));
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
-        entity.setStatus(status.toUpperCase(java.util.Locale.ROOT));
-        entity.setUpdatedAt(Instant.now());
+        if (!authorizationService.hasRole("HOSPITAL_OWNER") && entity.getBranchId() != null
+                && !entity.getBranchId().equals(authorizationService.requireBranchId())) {
+            throw new com.hms.common.exception.AuthorizationException(
+                    "RADIOLOGY_BRANCH_DENIED", "Imaging service belongs to another branch");
+        }
+        if (!"ARCHIVED".equals(MasterRecordStatus.effective(entity.getStatus(), entity.getDeletedAt()))) {
+            throw new ConflictException(
+                    "RADIOLOGY_PROCEDURE_HARD_DELETE_ARCHIVED_ONLY",
+                    "Only archived radiology services can be permanently deleted");
+        }
+        Boolean hasReferences = jdbc.queryForObject("""
+                select exists(select 1 from radiology_orders where procedure_id = ?)
+                    or exists(select 1 from radiology_studies where procedure_id = ?)
+                    or exists(select 1 from service_price_versions
+                              where service_kind = 'RADIOLOGY_PROCEDURE' and service_id = ?)
+                    or exists(select 1 from radiology_price_operation_rows where procedure_id = ?)
+                    or exists(select 1 from ipd_package_version_services
+                              where service_type = 'RADIOLOGY' and service_id = ?)
+                    or exists(select 1 from ipd_package_service_deliveries
+                              where service_type = 'RADIOLOGY' and service_id = ?)
+                    or exists(select 1 from ipd_package_consumption
+                              where service_type = 'RADIOLOGY' and service_id = ?)
+                """, Boolean.class, id, id, id, id, id, id, id);
+        if (Boolean.TRUE.equals(hasReferences)) {
+            throw new ConflictException(
+                    "RADIOLOGY_PROCEDURE_HARD_DELETE_HAS_DEPENDENCIES",
+                    "Radiology orders, studies, packages or pricing history reference this service");
+        }
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "RADIOLOGY_PROCEDURE_HARD_DELETED", AUDIT_ENTITY_TYPE, id)
+                .withSnapshot(Map.of("code", entity.getCode(), "name", entity.getName()),
+                        Map.of("permanentDeletion", true)));
+        repository.delete(entity);
+        repository.flush();
+    }
+
+    @Transactional
+    public RadiologyProcedureResponse setStatus(UUID id, String status, String reason) {
+        authorizationService.requireRole("HOSPITAL_ADMIN");
+        String normalizedReason = requireReason(reason);
+        String normalized = normalizeRequestedStatus(status);
+        RadiologyProcedure entity = repository.findForUpdate(id).orElseThrow(() ->
+                new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology procedure not found"));
+        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        if (!authorizationService.hasRole("HOSPITAL_OWNER") && entity.getBranchId() != null
+                && !entity.getBranchId().equals(authorizationService.requireBranchId()))
+            throw new com.hms.common.exception.AuthorizationException(
+                    "RADIOLOGY_BRANCH_DENIED", "Imaging service belongs to another branch");
+        String oldStatus = MasterRecordStatus.effective(entity.getStatus(), entity.getDeletedAt());
+        if (oldStatus.equals(normalized))
+            throw new ConflictException("RADIOLOGY_PROCEDURE_STATUS_UNCHANGED", "Service is already in the requested status");
+        if ("ACTIVE".equals(normalized)) {
+            if (entity.getCategoryId() != null) {
+                requireCategory(entity.getCategoryId(), entity.getOrganizationId());
+            }
+            if (entity.getModalityId() != null) {
+                requireModality(entity.getModalityId(), entity.getOrganizationId());
+            }
+        }
+        Instant now = Instant.now();
+        entity.setStatus(MasterRecordStatus.stored(normalized));
+        entity.setDeletedAt("ARCHIVED".equals(normalized) ? now : null);
+        entity.setUpdatedAt(now);
         RadiologyProcedure saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
-                AUDIT_MODULE, "RADIOLOGY_PROCEDURE_STATUS_CHANGE", AUDIT_ENTITY_TYPE, saved.getId()));
+                AUDIT_MODULE, "RADIOLOGY_PROCEDURE_STATUS_CHANGE", AUDIT_ENTITY_TYPE, saved.getId())
+                .withSnapshot(Map.of("status", oldStatus),
+                        Map.of("status", normalized, "reason", normalizedReason)));
         return RadiologyProcedureMapper.toResponse(saved);
     }
 
@@ -299,17 +362,25 @@ public class RadiologyProcedureService {
     }
 
     private void requireCategory(UUID categoryId, UUID organizationId) {
-        RadiologyProcedureCategory category = categoryRepository.findById(categoryId).orElseThrow(() ->
+        RadiologyProcedureCategory category = categoryRepository
+                .findForUpdateByIdAndOrganizationId(categoryId, organizationId).orElseThrow(() ->
                 new ResourceNotFoundException("RADIOLOGY_PROCEDURE_CATEGORY_NOT_FOUND",
                         "Radiology procedure category not found"));
         authorizationService.requireOrganizationMatch(category.getOrganizationId());
+        if (category.getDeletedAt() != null || !"ACTIVE".equals(category.getStatus()))
+            throw new BusinessValidationException("RADIOLOGY_CATEGORY_INACTIVE",
+                    "Select an active radiology procedure category");
     }
 
     private void requireModality(UUID modalityId, UUID organizationId) {
-        RadiologyModality modality = modalityRepository.findById(modalityId).orElseThrow(() ->
+        RadiologyModality modality = modalityRepository
+                .findForUpdateByIdAndOrganizationId(modalityId, organizationId).orElseThrow(() ->
                 new ResourceNotFoundException("RADIOLOGY_MODALITY_NOT_FOUND",
                         "Radiology modality not found"));
         authorizationService.requireOrganizationMatch(modality.getOrganizationId());
+        if (modality.getDeletedAt() != null || !"ACTIVE".equals(modality.getStatus()))
+            throw new BusinessValidationException("RADIOLOGY_MODALITY_INACTIVE",
+                    "Select an active radiology modality");
     }
 
     private static void applyDefaultStatus(RadiologyProcedure entity) {
@@ -321,13 +392,34 @@ public class RadiologyProcedureService {
     private RadiologyProcedure require(UUID id) {
         RadiologyProcedure entity = repository.findById(id).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology procedure not found"));
-        if (entity.getDeletedAt() != null)
-            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology procedure not found");
         authorizationService.requireOrganizationMatch(entity.getOrganizationId());
         if (!authorizationService.hasRole("HOSPITAL_OWNER") && entity.getBranchId() != null
                 && !entity.getBranchId().equals(authorizationService.requireBranchId()))
             throw new com.hms.common.exception.AuthorizationException("RADIOLOGY_BRANCH_DENIED", "Imaging service belongs to another branch");
         return entity;
+    }
+
+    private static String normalizeRequestedStatus(String status) {
+        String normalized = status == null ? "" : status.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of(DEFAULT_STATUS, INACTIVE_STATUS, "ARCHIVED").contains(normalized))
+            throw new BusinessValidationException("RADIOLOGY_PROCEDURE_STATUS_INVALID",
+                    "Status must be ACTIVE, INACTIVE or ARCHIVED");
+        return normalized;
+    }
+
+    private static String normalizeFilter(String status) {
+        String normalized = status == null || status.isBlank()
+                ? DEFAULT_STATUS : status.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of(DEFAULT_STATUS, INACTIVE_STATUS, "ARCHIVED", "ALL").contains(normalized))
+            throw new BusinessValidationException("RADIOLOGY_PROCEDURE_FILTER_INVALID",
+                    "Status filter must be ACTIVE, INACTIVE, ARCHIVED or ALL");
+        return normalized;
+    }
+
+    private static String requireReason(String reason) {
+        if (reason == null || reason.isBlank() || reason.trim().length() > 500)
+            throw new BusinessValidationException("REASON_REQUIRED", "A reason of 1 to 500 characters is required");
+        return reason.trim();
     }
 
 }

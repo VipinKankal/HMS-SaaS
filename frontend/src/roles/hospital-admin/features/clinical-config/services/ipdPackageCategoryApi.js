@@ -9,14 +9,14 @@ function normalizeCategory(category) {
     !category?.id ||
     !category?.code ||
     !category?.name ||
-    !['ACTIVE', 'INACTIVE'].includes(status)
+    !['ACTIVE', 'INACTIVE', 'ARCHIVED'].includes(status)
   ) {
     throw new Error('The IPD package category response is incomplete.');
   }
 
   return {
     ...category,
-    status: status === 'ACTIVE' ? 'Active' : 'Inactive',
+    status: status === 'ACTIVE' ? 'Active' : status === 'INACTIVE' ? 'Inactive' : 'Archived',
     isLive: true,
   };
 }
@@ -33,13 +33,13 @@ async function readApiResponse(response) {
   return body?.data ?? body;
 }
 
-export async function listIpdPackageCategories({ signal } = {}) {
+export async function listIpdPackageCategories({ signal, status = 'ALL' } = {}) {
   const categories = [];
   let page = 0;
   let totalPages = 1;
 
   while (page < totalPages) {
-    const response = await apiFetch(`${CATEGORY_ENDPOINT}?page=${page}&size=${PAGE_SIZE}`, {
+    const response = await apiFetch(`${CATEGORY_ENDPOINT}?status=${encodeURIComponent(status)}&page=${page}&size=${PAGE_SIZE}`, {
       method: 'GET',
       signal,
     });
@@ -88,17 +88,28 @@ export async function updateIpdPackageCategory(category) {
   return normalizeCategory(await readApiResponse(response));
 }
 
-export async function changeIpdPackageCategoryStatus(id, status) {
+export async function changeIpdPackageCategoryStatus(id, status, reason) {
   const response = await apiFetch(`${CATEGORY_ENDPOINT}/${id}/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: String(status).toUpperCase() }),
+    body: JSON.stringify({ status: String(status).toUpperCase(), reason: reason.trim() }),
   });
 
   return normalizeCategory(await readApiResponse(response));
 }
 
-export async function archiveIpdPackageCategory(id) {
-  const response = await apiFetch(`${CATEGORY_ENDPOINT}/${id}`, { method: 'DELETE' });
+export async function archiveIpdPackageCategory(id, reason) {
+  const response = await apiFetch(`${CATEGORY_ENDPOINT}/${id}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'ARCHIVED', reason: reason.trim() }),
+  });
   return normalizeCategory(await readApiResponse(response));
+}
+
+export async function permanentlyDeleteIpdPackageCategory(id) {
+  const response = await apiFetch(`${CATEGORY_ENDPOINT}/${encodeURIComponent(id)}/permanent`, {
+    method: 'DELETE',
+  });
+  return readApiResponse(response);
 }

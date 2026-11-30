@@ -1,4 +1,0 @@
-.doctor-patient-modal-backdrop{position:fixed;inset:0;z-index:1250;display:flex;align-items:flex-start;justify-content:flex-end;padding:88px 24px 24px;background:rgba(15,23,42,.28);backdrop-filter:blur(2px)}
-.doctor-patient-modal{width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 112px);overflow:auto;border-radius:14px;box-shadow:none}
-.doctor-patient-modal .doctor-details-panel{min-height:0;margin:0;border:0;border-radius:14px;box-shadow:none}
-@media(max-width:700px){.doctor-patient-modal-backdrop{padding:76px 12px 12px}.doctor-patient-modal{width:min(100%,380px);max-height:calc(100vh - 88px)}}

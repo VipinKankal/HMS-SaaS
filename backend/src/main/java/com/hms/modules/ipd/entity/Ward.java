@@ -50,6 +50,7 @@ public class Ward {
     @Column(name = "description", length = 500) private String description;
     @Column(name = "internal_notes", length = 1000) private String internalNotes;
     @Column(name = "created_by", columnDefinition = "UUID") private UUID createdBy;
+    @Column(name = "facility_setup_id", columnDefinition = "UUID") private UUID facilitySetupId;
     @Version @Column(name = "version", nullable = false) private long version;
 
     @PrePersist
@@ -99,6 +100,8 @@ public class Ward {
     public void setInternalNotes(String internalNotes) { this.internalNotes = internalNotes; }
     public UUID getCreatedBy() { return createdBy; }
     public void setCreatedBy(UUID createdBy) { this.createdBy = createdBy; }
+    public UUID getFacilitySetupId() { return facilitySetupId; }
+    public void setFacilitySetupId(UUID facilitySetupId) { this.facilitySetupId = facilitySetupId; }
     public long getVersion() { return version; }
 
 }

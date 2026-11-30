@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -47,12 +48,14 @@ public class BedAssignmentService {
     private final AuditService auditService;
     private final BedAllocationPolicy allocationPolicy;
     private final IpdTariffSnapshots tariffSnapshots;
+    private final FacilitySetupService facilitySetup;
 
     public BedAssignmentService(BedAssignmentRepository repository,
                                 BedRepository bedRepository,
                                 AdmissionRepository admissionRepository,
                                 AuthorizationService authorizationService,
-                                AuditService auditService, BedAllocationPolicy allocationPolicy, IpdTariffSnapshots tariffSnapshots) {
+                                AuditService auditService, BedAllocationPolicy allocationPolicy,
+                                IpdTariffSnapshots tariffSnapshots, FacilitySetupService facilitySetup) {
         this.repository = repository;
         this.bedRepository = bedRepository;
         this.admissionRepository = admissionRepository;
@@ -60,6 +63,7 @@ public class BedAssignmentService {
         this.auditService = auditService;
         this.allocationPolicy = allocationPolicy;
         this.tariffSnapshots = tariffSnapshots;
+        this.facilitySetup = facilitySetup;
     }
 
     @Transactional
@@ -84,6 +88,7 @@ public class BedAssignmentService {
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "BED_ASSIGN", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(admission.getPatientId()));
+        auditTariffMatch(saved, admission);
         return BedAssignmentMapper.toResponse(saved);
     }
 
@@ -113,7 +118,22 @@ public class BedAssignmentService {
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "BED_TRANSFER", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(admission.getPatientId()));
+        auditTariffMatch(saved, admission);
         return BedAssignmentMapper.toResponse(saved);
+    }
+
+    private void auditTariffMatch(BedAssignment assignment, Admission admission) {
+        if (assignment.getIpdTariffVersionId() == null) {
+            return;
+        }
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "IPD_TARIFF_MATCHED", AUDIT_ENTITY_TYPE, assignment.getId())
+                .withPatient(admission.getPatientId())
+                .withSnapshot(null, Map.of(
+                        "bedId", assignment.getBedId(),
+                        "priceVersionId", assignment.getIpdTariffVersionId(),
+                        "dailyPrice", assignment.getIpdDailyTariff(),
+                        "currencyCode", assignment.getIpdCurrencyCode())));
     }
 
     @Transactional
@@ -165,7 +185,7 @@ public class BedAssignmentService {
         entity.setAssignedBy(currentUserId());
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
-        tariffSnapshots.occupancy(entity, bed, now);
+        tariffSnapshots.occupancy(entity, bed, now, authorizationService.hasRole("RECEPTIONIST"));
         return repository.save(entity);
     }
 
@@ -215,6 +235,7 @@ public class BedAssignmentService {
             throw new com.hms.common.exception.AuthorizationException("BRANCH_ACCESS_DENIED",
                     "Bed belongs to a different branch");
         }
+        facilitySetup.requireRecordVisible(bed.getFacilitySetupId(), bed.getCreatedBy());
         if (!bed.getActive() || !BED_AVAILABLE.equals(bed.getStatus())
                 || repository.existsByBedIdAndStatus(bedId, ACTIVE)) {
             throw new ConflictException(BED_NOT_AVAILABLE_CODE, "Bed is not available for assignment");

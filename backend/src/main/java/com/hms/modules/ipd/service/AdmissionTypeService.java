@@ -44,10 +44,11 @@ public class AdmissionTypeService {
 
     @Transactional(readOnly = true)
     public PageResponse<AdmissionTypeResponse> list(String status, int page, int size) {
+        UUID organizationId = authorizationService.requireOrganizationId();
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<AdmissionType> results = status == null || status.isBlank()
-                ? repository.findAll(pageable)
-                : repository.findByStatus(status, pageable);
+                ? repository.findByOrganizationId(organizationId, pageable)
+                : repository.findByOrganizationIdAndStatus(organizationId, status, pageable);
         return PageResponse.from(results, AdmissionTypeMapper::toResponse);
     }
 
@@ -79,7 +80,6 @@ public class AdmissionTypeService {
     @Transactional
     public AdmissionTypeResponse update(UUID id, AdmissionTypeRequest request) {
         AdmissionType entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
         if (repository.existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(
                 entity.getOrganizationId(), request.code(), id)) {
             throw new ConflictException(DUPLICATE_CODE,
@@ -101,7 +101,7 @@ public class AdmissionTypeService {
     }
 
     private AdmissionType require(UUID id) {
-        return repository.findById(id).orElseThrow(() ->
+        return repository.findByIdAndOrganizationId(id, authorizationService.requireOrganizationId()).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Admission type not found"));
     }
 }

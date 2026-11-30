@@ -20,10 +20,11 @@ public record BedResponse(
         java.util.Set<String> equipment,
         String notes,
         String wardName,
-        String roomNumber
+        String roomNumber,
+        String configurationStatus
 ) {
     public BedResponse withPlacement(String wardName, String roomNumber) {
         return new BedResponse(id, organizationId, branchId, wardId, roomId, bedNumber, serviceCode, bedType, status,
-                createdAt, updatedAt, active, eligibility, equipment, notes, wardName, roomNumber);
+                createdAt, updatedAt, active, eligibility, equipment, notes, wardName, roomNumber, configurationStatus);
     }
 }

@@ -327,6 +327,7 @@ public class HospitalOwnerInvitationService {
         String raw = invitationTokenService.tokenFor(invitation);
         invitation.setTokenHash(hash(raw));
         HospitalOwnerInvitation saved = repository.save(invitation);
+        linkOwnerAdminInvitationToOnboarding(saved, ownerIssued, now);
 
         String inviteUrl = inviteUrlFor(organization, raw, roleCode);
         long expiresInDays = Math.max(1L, (long) Math.ceil(tokenLifetime.toHours() / 24.0));
@@ -472,9 +473,24 @@ public class HospitalOwnerInvitationService {
         invitation.setRevokedAt(Instant.now());
         invitation.setUpdatedAt(Instant.now());
         repository.save(invitation);
+        java.util.Map<String, Object> templateParams = new java.util.HashMap<>();
+        if (ROLE_HOSPITAL_OWNER.equals(effectiveRole(invitation))) {
+            Organization organization = organizationRepository.findById(invitation.getOrganizationId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "ORGANIZATION_NOT_FOUND", "Organization not found"));
+            String mainBranchName = branchRepository.findByOrganizationIdOrderByNameAsc(organization.getId())
+                    .stream()
+                    .filter(Branch::isMainBranch)
+                    .map(Branch::getName)
+                    .findFirst()
+                    .orElse("Main Branch");
+            templateParams.put("mainBranchName", mainBranchName);
+            String hospitalUrl = loginUrlFor(organization);
+            if (hospitalUrl != null) templateParams.put("hospitalUrl", hospitalUrl);
+        }
         HospitalOwnerInvitationResponse resent = create(new HospitalOwnerInvitationRequest(
                 invitation.getOrganizationId(), invitation.getEmail(), invitation.getRoleCode(),
-                invitation.getBranchId()));
+                invitation.getBranchId()), Instant.now(), templateParams);
         HospitalOwnerInvitation newInvitation = repository.findById(resent.id()).orElseThrow();
         newInvitation.setResendCount((invitation.getResendCount() == null ? 0 : invitation.getResendCount()) + 1);
         repository.save(newInvitation);
@@ -639,7 +655,20 @@ public class HospitalOwnerInvitationService {
                 .withOrganization(organization.getId()));
 
         if (ROLE_HOSPITAL_ADMIN.equals(roleCode) && invitationBranchId != null && onboardingRepository != null) {
-            onboardingRepository.findByBranchId(invitationBranchId).ifPresent(onboarding -> {
+            onboardingRepository.findFirstByBranchIdAndStatusNotOrderByCreatedAtDesc(
+                    invitationBranchId, BranchOnboarding.STATUS_CANCELLED).ifPresent(onboarding -> {
+                if (onboarding.isInvitationUnlocked()
+                        && (onboarding.getInvitationId() == null
+                        || invitation.getId().equals(onboarding.getInvitationId()))) {
+                    onboarding.setAdminEmail(normalizedEmail);
+                    onboarding.setInvitationId(invitation.getId());
+                    onboarding.setStatus(BranchOnboarding.STATUS_ACCEPTED);
+                    if (onboarding.getInvitedAt() == null) {
+                        onboarding.setInvitedAt(now);
+                    }
+                    onboarding.setUpdatedAt(now);
+                    onboardingRepository.save(onboarding);
+                }
                 if (onboarding.getCreatedBy() != null) {
                     notificationPublisher.publish(new NotificationEvent(
                             organization.getId(), invitationBranchId, onboarding.getCreatedBy(), null,
@@ -690,6 +719,25 @@ public class HospitalOwnerInvitationService {
         return branch;
     }
 
+    private void linkOwnerAdminInvitationToOnboarding(
+            HospitalOwnerInvitation invitation, boolean ownerIssued, Instant now) {
+        if (!ownerIssued || !ROLE_HOSPITAL_ADMIN.equals(invitation.getRoleCode())
+                || invitation.getBranchId() == null || onboardingRepository == null) {
+            return;
+        }
+        onboardingRepository.findFirstByBranchIdAndStatusNotOrderByCreatedAtDesc(
+                invitation.getBranchId(), BranchOnboarding.STATUS_CANCELLED)
+                .filter(BranchOnboarding::isInvitationUnlocked)
+                .ifPresent(onboarding -> {
+                    onboarding.setAdminEmail(invitation.getEmail());
+                    onboarding.setInvitationId(invitation.getId());
+                    onboarding.setStatus(BranchOnboarding.STATUS_INVITED);
+                    onboarding.setInvitedAt(now);
+                    onboarding.setUpdatedAt(now);
+                    onboardingRepository.save(onboarding);
+                });
+    }
+
     private Branch requireAcceptedAdminBranch(UUID organizationId, UUID branchId, UUID invitationId) {
         Branch branch = branchRepository.findByIdAndOrganizationId(branchId, organizationId)
                 .orElseThrow(() -> new ResourceNotFoundException("BRANCH_NOT_FOUND",
@@ -702,7 +750,8 @@ public class HospitalOwnerInvitationService {
                 && onboardingRepository.findFirstByBranchIdAndStatusNotOrderByCreatedAtDesc(
                         branchId, BranchOnboarding.STATUS_CANCELLED)
                         .filter(onboarding -> onboarding.isInvitationUnlocked())
-                        .filter(onboarding -> invitationId.equals(onboarding.getInvitationId()))
+                        .filter(onboarding -> onboarding.getInvitationId() == null
+                                || invitationId.equals(onboarding.getInvitationId()))
                         .isPresent();
         if (!approvedOnboardingInvitation) {
             throw new BusinessValidationException("BRANCH_INACTIVE", "The selected branch is not active");

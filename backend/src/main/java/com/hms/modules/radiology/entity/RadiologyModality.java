@@ -12,6 +12,9 @@ import java.time.Instant;
 @Table(name = "radiology_modalities")
 public class RadiologyModality {
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     @Column(name = "id", nullable = false, columnDefinition = "UUID")
     @Id
     private UUID id;
@@ -36,6 +39,9 @@ public class RadiologyModality {
 
     @Column(name = "location", nullable = true, columnDefinition = "VARCHAR(255)")
     private String location;
+
+    @Column(name = "description", nullable = true, columnDefinition = "VARCHAR(500)")
+    private String description;
 
     @Column(name = "status", nullable = true, columnDefinition = "VARCHAR(30)")
     private String status;
@@ -79,6 +85,9 @@ public class RadiologyModality {
     public String getLocation() { return location; }
     public void setLocation(String location) { this.location = location; }
 
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
@@ -87,5 +96,7 @@ public class RadiologyModality {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public Instant getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
 
 }

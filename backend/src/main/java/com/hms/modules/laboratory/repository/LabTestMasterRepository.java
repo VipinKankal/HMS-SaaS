@@ -8,21 +8,43 @@ import java.util.UUID;
 import com.hms.modules.laboratory.entity.LabTestMaster;
 public interface LabTestMasterRepository extends JpaRepository<LabTestMaster, UUID> {
 
-    @org.springframework.data.jpa.repository.Query("select t from LabTestMaster t where t.organizationId=:organizationId and t.deletedAt is null")
-    Page<LabTestMaster> findByOrganizationId(@org.springframework.data.repository.query.Param("organizationId") UUID organizationId, Pageable pageable);
-    @org.springframework.data.jpa.repository.Query("select t from LabTestMaster t where t.organizationId=:organizationId and t.status=:status and t.deletedAt is null")
-    Page<LabTestMaster> findByOrganizationIdAndStatus(@org.springframework.data.repository.query.Param("organizationId") UUID organizationId,
-            @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
-    @org.springframework.data.jpa.repository.Query("select t from LabTestMaster t where t.organizationId=:org and t.deletedAt is null and (t.branchId=:branch or t.branchId is null) and (:status is null or t.status=:status)")
+    @org.springframework.data.jpa.repository.Query("""
+            select t from LabTestMaster t
+            where t.organizationId = :org
+              and (t.branchId = :branch or t.branchId is null)
+              and (:status = 'ALL'
+                   or (:status = 'ARCHIVED' and t.deletedAt is not null)
+                   or (:status <> 'ARCHIVED' and t.deletedAt is null and t.status = :status))
+            """)
     Page<LabTestMaster> findForBranch(@org.springframework.data.repository.query.Param("org") UUID org,
             @org.springframework.data.repository.query.Param("branch") UUID branch,
             @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select t from LabTestMaster t
+            where t.organizationId = :org
+              and (:status = 'ALL'
+                   or (:status = 'ARCHIVED' and t.deletedAt is not null)
+                   or (:status <> 'ARCHIVED' and t.deletedAt is null and t.status = :status))
+            """)
+    Page<LabTestMaster> findForOwner(@org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select t from LabTestMaster t where t.id = :id")
+    java.util.Optional<LabTestMaster> findForUpdate(
+            @org.springframework.data.repository.query.Param("id") UUID id);
 
     Page<LabTestMaster> findByStatus(String status, Pageable pageable);
 
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);
 
     boolean existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(UUID organizationId, String code, UUID id);
+
+    boolean existsByOrganizationIdAndSampleTypeId(UUID organizationId, UUID sampleTypeId);
+
+    boolean existsByOrganizationIdAndSampleTypeIdAndStatusAndDeletedAtIsNull(
+            UUID organizationId, UUID sampleTypeId, String status);
 
     @org.springframework.data.jpa.repository.Query("""
             select t from LabTestMaster t

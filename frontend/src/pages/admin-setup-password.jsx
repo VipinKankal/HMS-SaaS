@@ -25,16 +25,24 @@ export function AdminSetupPasswordPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/api/v1/auth/admin/setup-password', {
+      const res = await apiFetch('/api/v1/invitations/accept', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, email, password, firstName, lastName }),
+        body: JSON.stringify({
+          token,
+          email,
+          password,
+          firstName,
+          lastName,
+          middleName: null,
+          phone: null,
+        }),
       });
       const data = await res.json();
       if (res.ok) {
         setSuccess(true);
       } else {
-        setError(data.message || 'Setup failed');
+        setError(data.error?.message || data.message || 'Setup failed');
       }
     } catch (err) {
       setError(err.message || 'Setup failed');

@@ -6,11 +6,9 @@ import Chip from '@mui/material/Chip';
 import Table from '@mui/material/Table';
 import Drawer from '@mui/material/Drawer';
 import Button from '@mui/material/Button';
-import Select from '@mui/material/Select';
 import Dialog from '@mui/material/Dialog';
 import { useState, useEffect } from 'react';
 import Divider from '@mui/material/Divider';
-import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import TableBody from '@mui/material/TableBody';
@@ -25,6 +23,7 @@ import DialogActions from '@mui/material/DialogActions';
 import { Iconify } from '../../../../components/iconify';
 import { apiFetch } from '../../../../services/apiClient';
 import { DashboardContent } from '../../../../layouts/dashboard';
+import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 
 function MyProfileSecurityPage() {
   const [drawer, setDrawer] = useState('');
@@ -307,12 +306,25 @@ function jwtClaim(token, claim) {
 function LoginHistoryPanel({ history, grouped, onFilter, onPage, onViewAll, onClear }) {
   const rows = history?.content || [];
   const [expanded, setExpanded] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('');
   return <Card className="profile-section security-activity">
     <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
       <Box><Typography variant="h6">Login History</Typography><Typography color="text.secondary">Review recent sign-in and security activity associated with your account.</Typography></Box><Box sx={{ display: 'flex', gap: 1 }}><Button variant="outlined" onClick={onViewAll}>{grouped ? 'View All' : 'Summary'}</Button><Button color="error" variant="outlined" onClick={onClear}>Clear History</Button></Box>
-      <Select size="small" defaultValue="" aria-label="Login history status filter" onChange={(event) => onFilter(event.target.value)}>
-        <MenuItem value="">All statuses</MenuItem><MenuItem value="SUCCESS">Success</MenuItem><MenuItem value="FAILURE">Failed</MenuItem>
-      </Select>
+      <PopupFilterMenu
+        ariaLabel="Login history status filter"
+        buttonSx={{ height: 40 }}
+        label="Status"
+        onChange={(status) => {
+          setStatusFilter(status);
+          onFilter(status);
+        }}
+        options={[
+          { value: '', label: 'All statuses' },
+          { value: 'SUCCESS', label: 'Success' },
+          { value: 'FAILURE', label: 'Failed' },
+        ]}
+        value={statusFilter}
+      />
     </Box>
     {history?.error && <Typography color="error">{typeof history.error === 'string' ? history.error : 'Unable to load login history. Refresh to retry.'}</Typography>}
     {!history?.error && rows.length === 0 && <Typography color="text.secondary">No login history available.</Typography>}

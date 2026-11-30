@@ -434,7 +434,9 @@ function InitialBranchOnboardingPage() {
         body: requestBody,
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || 'Unable to register branches.');
+      if (!response.ok) {
+        throw new Error(body.error?.message || body.message || 'Unable to register branches.');
+      }
       const selected = body.data?.branches?.find((item) => item.id === branchId) || body.data?.branches?.[0];
       if (!selected?.id && !selected?.branchId) throw new Error('Branch registration returned no persisted branch.');
       setSubmissionError('');

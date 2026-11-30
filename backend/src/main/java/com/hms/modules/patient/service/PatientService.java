@@ -9,9 +9,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Locale;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
@@ -19,10 +21,15 @@ import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.patient.entity.Patient;
+import com.hms.modules.patient.entity.PatientContact;
+import com.hms.modules.patient.entity.PatientIdentifier;
 import com.hms.modules.patient.mapper.PatientMapper;
 import com.hms.modules.patient.dto.request.PatientRequest;
 import com.hms.modules.patient.dto.response.PatientResponse;
 import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.modules.master.repository.BloodGroupMasterRepository;
+import com.hms.modules.master.repository.GenderMasterRepository;
+import com.hms.modules.patient.dto.request.PatientRegistrationRules;
 
 @Service
 public class PatientService {
@@ -31,6 +38,7 @@ public class PatientService {
     private static final String DUPLICATE_CODE = "PATIENT_DUPLICATE";
     private static final String DEFAULT_STATUS = "ACTIVE";
     private static final String INACTIVE_STATUS = "INACTIVE";
+    private static final String DEFAULT_REGISTRATION_PATH = "NON_ABHA";
     private static final String AUDIT_MODULE = "PATIENT";
     private static final String AUDIT_ENTITY_TYPE = "Patient";
     private static final String UHID_SEQUENCE_TYPE = "PATIENT";
@@ -40,15 +48,21 @@ public class PatientService {
     private final NumberingService numberingService;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final GenderMasterRepository genderMasterRepository;
+    private final BloodGroupMasterRepository bloodGroupMasterRepository;
 
     public PatientService(PatientRepository repository,
             NumberingService numberingService,
             AuthorizationService authorizationService,
-            AuditService auditService) {
+            AuditService auditService,
+            GenderMasterRepository genderMasterRepository,
+            BloodGroupMasterRepository bloodGroupMasterRepository) {
         this.repository = repository;
         this.numberingService = numberingService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.genderMasterRepository = genderMasterRepository;
+        this.bloodGroupMasterRepository = bloodGroupMasterRepository;
     }
 
     @Transactional(readOnly = true)
@@ -66,7 +80,7 @@ public class PatientService {
         String query = blankToNull(q);
         String patientUhid = blankToNull(uhid);
         String patientStatus = blankToNull(status);
-        Specification<Patient> criteria = (root, ignored, builder) -> {
+        Specification<Patient> criteria = (root, criteriaQuery, builder) -> {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
             predicates.add(builder.equal(root.get("organizationId"), organizationId));
             if (branchId != null)
@@ -78,26 +92,34 @@ public class PatientService {
             if (dateOfBirth != null)
                 predicates.add(builder.equal(root.get("dateOfBirth"), dateOfBirth));
             if (patientUhid != null)
-                predicates.add(builder.equal(builder.lower(root.get("uhid")), patientUhid.toLowerCase()));
+                predicates.add(builder.equal(builder.lower(root.get("uhid")), patientUhid.toLowerCase(Locale.ROOT)));
             if (query != null) {
-                String pattern = "%" + query.toLowerCase() + "%";
+                String pattern = "%" + query.toLowerCase(Locale.ROOT) + "%";
+                var contactMatch = criteriaQuery.subquery(UUID.class);
+                var contact = contactMatch.from(PatientContact.class);
+                contactMatch.select(contact.get("patientId"));
+                contactMatch.where(
+                        builder.equal(contact.get("patientId"), root.get("id")),
+                        builder.like(builder.lower(contact.<String>get("contactValue")), pattern));
+
+                var identifierMatch = criteriaQuery.subquery(UUID.class);
+                var identifier = identifierMatch.from(PatientIdentifier.class);
+                identifierMatch.select(identifier.get("patientId"));
+                identifierMatch.where(
+                        builder.equal(identifier.get("patientId"), root.get("id")),
+                        builder.like(builder.lower(identifier.<String>get("identifierValue")), pattern));
+
                 predicates.add(builder.or(
                         builder.like(builder.lower(root.get("uhid")), pattern),
                         builder.like(builder.lower(root.get("firstName")), pattern),
                         builder.like(builder.lower(builder.coalesce(root.get("middleName"), "")), pattern),
-                        builder.like(builder.lower(root.get("lastName")), pattern)));
+                        builder.like(builder.lower(root.get("lastName")), pattern),
+                        builder.exists(contactMatch),
+                        builder.exists(identifierMatch)));
             }
             return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
-        // Contacts and permitted identifiers are part of the existing patient-search
-        // contract.
-        // This allows authorized reception staff to find a possible shared-mobile match
-        // without
-        // treating that match as a duplicate or a relationship.
-        Page<Patient> results = query == null
-                ? repository.findAll(criteria, pageable)
-                : repository.searchWithContactsAndIdentifiers(organizationId, branchId, query, patientUhid,
-                        patientStatus, genderId, dateOfBirth, pageable);
+        Page<Patient> results = repository.findAll(criteria, pageable);
         return PageResponse.from(results, PatientMapper::toResponse);
     }
 
@@ -114,7 +136,19 @@ public class PatientService {
 
     @Transactional
     public PatientResponse create(PatientRequest request) {
+        validateRegistration(request);
         UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.hasRole("RECEPTIONIST")
+                ? authorizationService.requireBranchId()
+                : null;
+        if ("STANDARD".equalsIgnoreCase(request.registrationMode()) && branchId != null
+                && request.dateOfBirth() != null
+                && !repository.findByOrganizationIdAndBranchIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndDateOfBirth(
+                        organizationId, branchId, request.firstName().trim(), request.lastName().trim(),
+                        request.dateOfBirth()).isEmpty()) {
+            throw new ConflictException(DUPLICATE_CODE,
+                    "A patient with the same name and date of birth already exists in this branch");
+        }
         String uhid = numberingService.next(UHID_SEQUENCE_TYPE, organizationId, null, UHID_PREFIX);
         if (repository.existsByOrganizationIdAndUhid(organizationId, uhid)) {
             throw new ConflictException(DUPLICATE_CODE,
@@ -123,6 +157,8 @@ public class PatientService {
         Patient entity = new Patient();
         PatientMapper.apply(entity, request);
         entity.setOrganizationId(organizationId);
+        entity.setBranchId(branchId);
+        entity.setRegistrationPath(DEFAULT_REGISTRATION_PATH);
         entity.setUhid(uhid);
         entity.setStatus(DEFAULT_STATUS);
         Instant now = Instant.now();
@@ -165,5 +201,49 @@ public class PatientService {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
+    }
+
+    private void validateRegistration(PatientRequest request) {
+        if (!PatientRegistrationRules.isValidName(request.firstName())
+                || !PatientRegistrationRules.isValidName(request.lastName())
+                || request.middleName() != null && !request.middleName().isBlank()
+                        && !PatientRegistrationRules.isValidName(request.middleName())) {
+            throw new BusinessValidationException("PATIENT_NAME_INVALID",
+                    "Patient names must contain letters and valid name punctuation only");
+        }
+        if (request.dateOfBirth() != null && request.dateOfBirth().isAfter(LocalDate.now())) {
+            throw new BusinessValidationException("PATIENT_DOB_INVALID",
+                    "Date of birth cannot be in the future");
+        }
+        boolean standard = "STANDARD".equalsIgnoreCase(request.registrationMode());
+        if (standard && request.dateOfBirth() == null) {
+            throw new BusinessValidationException("PATIENT_DOB_REQUIRED",
+                    "Date of birth is required for standard registration");
+        }
+        if (standard && request.genderId() == null) {
+            throw new BusinessValidationException("PATIENT_GENDER_REQUIRED",
+                    "Gender is required for standard registration");
+        }
+        if (standard && (request.mobileNumber() == null || request.mobileNumber().isBlank())) {
+            throw new BusinessValidationException("PATIENT_MOBILE_REQUIRED",
+                    "Mobile number is required for standard registration");
+        }
+        if (standard && (!PatientRegistrationRules.isSupportedCountryCode(request.phoneCountryCode())
+                || !PatientRegistrationRules.isValidPhone(request.mobileNumber(), request.phoneCountryCode()))) {
+            throw new BusinessValidationException("PATIENT_MOBILE_INVALID",
+                    "Enter a valid mobile number for the selected country");
+        }
+        if (request.genderId() != null && genderMasterRepository != null
+                && genderMasterRepository.findById(request.genderId())
+                        .filter(master -> "ACTIVE".equalsIgnoreCase(master.getStatus())).isEmpty()) {
+            throw new BusinessValidationException("PATIENT_GENDER_INVALID",
+                    "Select an active gender option");
+        }
+        if (request.bloodGroupId() != null && bloodGroupMasterRepository != null
+                && bloodGroupMasterRepository.findById(request.bloodGroupId())
+                        .filter(master -> "ACTIVE".equalsIgnoreCase(master.getStatus())).isEmpty()) {
+            throw new BusinessValidationException("PATIENT_BLOOD_GROUP_INVALID",
+                    "Select an active blood group option");
+        }
     }
 }

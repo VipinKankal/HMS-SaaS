@@ -29,6 +29,7 @@ class BedServiceTest {
     @Mock AuditService audit;
     @Mock ServiceCodeService serviceCodes;
     @Mock ServicePriceVersionRepository prices;
+    @Mock FacilitySetupService facilitySetup;
     @Spy BedInventoryOptions options=new BedInventoryOptions(List.of("STANDARD","ICU"),List.of("OXYGEN"),List.of("ANY","MALE","FEMALE","PEDIATRIC","MATERNITY"));
     @InjectMocks BedService service;
     UUID org=UUID.randomUUID(), branch=UUID.randomUUID(), ward=UUID.randomUUID(), roomId=UUID.randomUUID();
@@ -85,12 +86,37 @@ class BedServiceTest {
     @Test void cleaningCompletionIsExplicitAndAudited() { Bed b=existing("CLEANING"); placement(); saving(); assertThat(service.completeCleaning(b.getId()).status()).isEqualTo("AVAILABLE"); verify(audit).record(any()); }
     @Test void inactiveCleaningBedCannotBeMadeAvailable() { Bed b=existing("CLEANING"); b.setActive(false); assertThatThrownBy(()->service.completeCleaning(b.getId())).isInstanceOf(ConflictException.class); }
     @Test void foreignBedViewRejected() { identity(); UUID id=UUID.randomUUID(); Bed b=new Bed(); b.setBranchId(UUID.randomUUID()); when(repository.findById(id)).thenReturn(Optional.of(b)); assertThatThrownBy(()->service.get(id)).isInstanceOf(AuthorizationException.class); }
-    @Test void availableListIsScopedAndActiveOnly() { identity(); when(auth.requireOrganizationId()).thenReturn(org); when(repository.searchInventory(eq(org),eq(branch),isNull(),isNull(),eq("AVAILABLE"),isNull(),eq(true),isNull(),any())).thenReturn(Page.empty()); service.listAvailable(null,null,0,20); verify(repository).searchInventory(eq(org),eq(branch),isNull(),isNull(),eq("AVAILABLE"),isNull(),eq(true),isNull(),any()); }
+    @Test void availableListUsesPriceReadyActiveBedsInTheAssignedBranch() {
+        identity();
+        when(auth.requireOrganizationId()).thenReturn(org);
+        when(repository.findAvailablePriceReady(eq(org),eq(branch),isNull(),isNull(),any(),any()))
+                .thenReturn(Page.empty());
+        service.listAvailable(null,null,0,20);
+        verify(repository).findAvailablePriceReady(eq(org),eq(branch),isNull(),isNull(),any(),any());
+    }
     @Test void missingBedIsNotFound() { assertThatThrownBy(()->service.get(UUID.randomUUID())).isInstanceOf(ResourceNotFoundException.class); }
     @Test void activeAdmissionBlocksBedDeletion() {
         Bed bed=existing("AVAILABLE");
         when(assignments.existsByBedIdAndStatus(bed.getId(),"ACTIVE")).thenReturn(true);
         assertThatThrownBy(()->service.delete(bed.getId(), "Bed is no longer needed")).isInstanceOf(ConflictException.class);
         verify(repository,never()).saveAndFlush(any());
+    }
+    @Test void hardDeleteBlocksBedsWithHistoricalAssignments() {
+        Bed bed=existing("AVAILABLE"); bed.setDeletedAt(java.time.Instant.now());
+        when(assignments.countByBedId(bed.getId())).thenReturn(1L);
+        assertThatThrownBy(() -> service.hardDelete(bed.getId()))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Historical bed assignments");
+        verify(repository,never()).delete(any(Bed.class));
+    }
+    @Test void hardDeleteRejectsBedThatIsNotArchived() {
+        Bed bed=existing("AVAILABLE");
+        assertThatThrownBy(() -> service.hardDelete(bed.getId()))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Only archived beds");
+        verify(repository,never()).delete(any(Bed.class));
+    }
+    @Test void hardDeleteRemovesUnreferencedArchivedBed() {
+        Bed bed=existing("AVAILABLE"); bed.setDeletedAt(java.time.Instant.now());
+        service.hardDelete(bed.getId());
+        verify(repository).delete(bed); verify(repository).flush(); verify(audit).record(any());
     }
 }

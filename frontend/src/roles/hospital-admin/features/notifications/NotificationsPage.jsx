@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { X, Bell, Check, Clock3, FileText, UserRound, ArrowRight, CheckCheck, ShieldCheck, FlaskConical, UserRoundCog } from 'lucide-react';
 
 import { hospitalAdminBranch } from '../../lib/hospital-admin-demo-data';
+import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 
 const filters = ['All', 'Unread', 'Read', 'Archived'];
 const destinations = {
@@ -134,11 +135,19 @@ export function HospitalAdminNotifications({ onNavigate, notifications, setNotif
         <span className="notification-total">{activeNotifications.length} total</span>
       </div>
 
-      <div className="notification-filters" role="group" aria-label="Filter notifications">
-        {filters.map((filter) => (<button key={filter} className={`notification-filter ${activeFilter === filter ? 'is-active' : ''}`} type="button" aria-pressed={activeFilter === filter} onClick={() => setActiveFilter(filter)}>
-          {filter}
-          <span>{counts[filter]}</span>
-        </button>))}
+      <div className="notification-filters">
+        <PopupFilterMenu
+          ariaLabel="Filter notifications"
+          className="notification-filter-menu"
+          label="Notifications"
+          onChange={setActiveFilter}
+          options={filters.map((filter) => ({
+            value: filter,
+            label: filter,
+            count: counts[filter],
+          }))}
+          value={activeFilter}
+        />
       </div>
 
       {visibleNotifications.length === 0 ? (<div className="notification-empty-state" role="status">

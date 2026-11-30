@@ -15,11 +15,19 @@ const labels = {
   'ipd-packages': 'IPD package',
   'ipd-categories': 'Package category',
 };
-export function ClinicalManagementForm({ type, existing, existingRecords, onCancel, onSave }) {
+export function ClinicalManagementForm({
+  type,
+  existing,
+  existingRecords,
+  optionsByField = {},
+  isLive,
+  onCancel,
+  onSave,
+}) {
   const fields = recordFields[type];
   const label = labels[type];
   const isEdit = Boolean(existing);
-  const isLive = type === 'ipd-categories';
+  const liveRecord = isLive ?? type === 'ipd-categories';
   const [step, setStep] = useState('form');
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -33,7 +41,8 @@ export function ClinicalManagementForm({ type, existing, existingRecords, onCanc
     for (const field of fields) {
       if (existing && existing[field.key] !== undefined) defaults[field.key] = existing[field.key];
       else if (field.type === 'multiselect') defaults[field.key] = [];
-      else if (field.type === 'select') defaults[field.key] = field.options?.[0] ?? '';
+      else if (field.type === 'select')
+        defaults[field.key] = (optionsByField[field.key] ?? field.options)?.[0] ?? '';
       else defaults[field.key] = '';
     }
     return defaults;
@@ -141,7 +150,7 @@ export function ClinicalManagementForm({ type, existing, existingRecords, onCanc
                 </span>
                 <strong>{existing?.code ?? 'Auto-generated on save'}</strong>
               </div>
-              <span className="code-tag">{isLive ? 'LIVE' : 'STATIC'}</span>
+              <span className="code-tag">{liveRecord ? 'LIVE' : 'STATIC'}</span>
             </div>
             <Field label={`${label} name`} required>
               <input
@@ -166,7 +175,7 @@ export function ClinicalManagementForm({ type, existing, existingRecords, onCanc
                     <SelectField
                       value={stringValue(draft[field.key])}
                       onChange={(value) => update(field.key, value)}
-                      options={field.options ?? []}
+                      options={optionsByField[field.key] ?? field.options ?? []}
                     />
                   ) : field.type === 'textarea' ? (
                     <textarea
@@ -178,7 +187,7 @@ export function ClinicalManagementForm({ type, existing, existingRecords, onCanc
                   ) : field.type === 'multiselect' ? (
                     <MultiSelectField
                       value={arrayValue(draft[field.key])}
-                      options={field.options ?? []}
+                      options={optionsByField[field.key] ?? field.options ?? []}
                       onChange={(value) => update(field.key, value)}
                     />
                   ) : (
@@ -254,8 +263,8 @@ export function ClinicalManagementForm({ type, existing, existingRecords, onCanc
             <div className="preserve-notice">
               <Info size={15} />
               <span>
-                {isLive
-                  ? 'This category will be saved to the active hospital branch.'
+                {liveRecord
+                  ? 'This configuration will be saved to the active hospital branch.'
                   : 'Saving changes only the in-memory static preview. No backend or live records are connected.'}
               </span>
             </div>

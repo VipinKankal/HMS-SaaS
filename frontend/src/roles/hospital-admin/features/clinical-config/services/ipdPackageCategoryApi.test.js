@@ -7,6 +7,7 @@ import {
   updateIpdPackageCategory,
   archiveIpdPackageCategory,
   changeIpdPackageCategoryStatus,
+  permanentlyDeleteIpdPackageCategory,
 } from './ipdPackageCategoryApi';
 
 vi.mock('../../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
@@ -43,12 +44,12 @@ describe('IPD package category API', () => {
 
     expect(apiFetch).toHaveBeenNthCalledWith(
       1,
-      '/api/v1/hospital-admin/ipd-package-categories?page=0&size=100',
+      '/api/v1/hospital-admin/ipd-package-categories?status=ALL&page=0&size=100',
       expect.objectContaining({ method: 'GET' })
     );
     expect(apiFetch).toHaveBeenNthCalledWith(
       2,
-      '/api/v1/hospital-admin/ipd-package-categories?page=1&size=100',
+      '/api/v1/hospital-admin/ipd-package-categories?status=ALL&page=1&size=100',
       expect.objectContaining({ method: 'GET' })
     );
     expect(categories).toMatchObject([
@@ -145,8 +146,8 @@ describe('IPD package category API', () => {
       description: 'Updated description.',
       status: 'Active',
     });
-    await changeIpdPackageCategoryStatus('category-1', 'Inactive');
-    await archiveIpdPackageCategory('category-1');
+    await changeIpdPackageCategoryStatus('category-1', 'Inactive', 'Temporarily closed');
+    await archiveIpdPackageCategory('category-1', 'Category retired');
 
     expect(apiFetch.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
       ['/api/v1/hospital-admin/ipd-package-categories/category-1', 'PUT'],
@@ -158,6 +159,25 @@ describe('IPD package category API', () => {
       description: 'Updated description.',
       status: 'ACTIVE',
     });
-    expect(JSON.parse(apiFetch.mock.calls[1][1].body)).toEqual({ status: 'INACTIVE' });
+    expect(JSON.parse(apiFetch.mock.calls[1][1].body)).toEqual({
+      status: 'INACTIVE',
+      reason: 'Temporarily closed',
+    });
+    expect(JSON.parse(apiFetch.mock.calls[2][1].body)).toEqual({
+      status: 'ARCHIVED',
+      reason: 'Category retired',
+    });
+
+  });
+
+  it('permanently deletes a category without a request body', async () => {
+    apiFetch.mockResolvedValue(response(null, 204));
+
+    await permanentlyDeleteIpdPackageCategory('category-1');
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/hospital-admin/ipd-package-categories/category-1/permanent',
+      { method: 'DELETE' }
+    );
   });
 });

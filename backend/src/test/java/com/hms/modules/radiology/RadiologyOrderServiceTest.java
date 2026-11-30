@@ -70,10 +70,11 @@ class RadiologyOrderServiceTest {
         RadiologyProcedure procedure = new RadiologyProcedure();
         procedure.setId(procedureId);
         procedure.setOrganizationId(organizationId);
+        procedure.setStatus("ACTIVE");
 
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
-        when(procedureRepository.findById(procedureId)).thenReturn(Optional.of(procedure));
+        when(procedureRepository.findForUpdate(procedureId)).thenReturn(Optional.of(procedure));
         when(numberingService.next("RADIOLOGY_ORDER", organizationId, branchId, "RAD-"))
                 .thenReturn("RAD-000001");
         when(repository.save(any(RadiologyOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));

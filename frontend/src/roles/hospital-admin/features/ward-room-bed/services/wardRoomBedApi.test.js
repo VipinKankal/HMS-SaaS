@@ -8,9 +8,11 @@ import {
   saveWard,
   listRooms,
   listWards,
+  getFacilitySetup,
   changeFacilityStatus,
   removeFacilityRecord,
   getBedInventoryOptions,
+  permanentlyDeleteFacilityRecord,
 } from './wardRoomBedApi';
 
 vi.mock('../../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
@@ -287,5 +289,94 @@ describe('Ward / Room / Bed API', () => {
         body: JSON.stringify({ reason: 'Ward reconfiguration' }),
       })
     );
+  });
+
+  it('permanently deletes archived records through the separate endpoint', async () => {
+    apiFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 204,
+      json: async () => null,
+    });
+
+    await permanentlyDeleteFacilityRecord('room', 'room-1');
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/rooms/room-1/permanent',
+      expect.objectContaining({
+        method: 'DELETE',
+      })
+    );
+  });
+
+  it('loads facility setup status for automatic completion tracking', async () => {
+    const setup = {
+      branchId: 'branch-1',
+      setupStatus: 'IN_PROGRESS',
+      requirements: [],
+      unmetRequirements: [],
+      canComplete: true,
+    };
+    apiFetch.mockResolvedValueOnce(response(setup));
+
+    expect(await getFacilitySetup()).toMatchObject({ setupStatus: 'IN_PROGRESS' });
+    expect(apiFetch).toHaveBeenCalledWith('/api/v1/facility-setup', { method: 'GET' });
+  });
+
+  it('creates exactly one Bed per Add Bed request', async () => {
+    apiFetch.mockResolvedValueOnce(response({
+      id: 'bed-one',
+      serviceCode: 'BED-ONE',
+      wardId: 'ward-1',
+      roomId: 'room-1',
+      bedNumber: 'N-201-C',
+      bedType: 'STANDARD',
+      status: 'AVAILABLE',
+      active: true,
+      eligibility: 'ANY',
+      equipment: [],
+    }, 201));
+
+    await saveBed({
+      name: 'N-201-C',
+      wardId: 'ward-1',
+      roomId: 'room-1',
+      type: 'STANDARD',
+      occupancy: 'Available',
+      eligibility: 'ANY',
+      equipment: [],
+    }, false, [{ code: 'STANDARD', label: 'General Bed' }]);
+
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/beds',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          roomId: 'room-1',
+          wardId: 'ward-1',
+          bedNumber: 'N-201-C',
+          bedType: 'STANDARD',
+          status: 'AVAILABLE',
+          eligibility: 'ANY',
+          equipment: [],
+          notes: null,
+          active: true,
+          expectedUpdatedAt: null,
+          customBedType: false,
+        }),
+      })
+    );
+  });
+  it('accepts a branch with no facility setup batch yet', async () => {
+    apiFetch.mockResolvedValueOnce(response({
+      branchId: 'branch-1',
+      setupStatus: 'NOT_STARTED',
+      setupId: null,
+      requirements: [],
+      unmetRequirements: [],
+      canComplete: false,
+    }));
+
+    expect(await getFacilitySetup()).toMatchObject({ setupStatus: 'NOT_STARTED', setupId: null });
   });
 });

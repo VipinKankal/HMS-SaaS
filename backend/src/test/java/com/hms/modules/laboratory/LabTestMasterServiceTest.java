@@ -17,8 +17,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.hms.modules.audit.service.AuditService;
@@ -113,17 +115,35 @@ class LabTestMasterServiceTest {
     }
 
     @Test
-    void deleteMarkseEntityInactive() {
+    void deleteArchivesEntityWithoutRemovingIt() {
         UUID organizationId = UUID.randomUUID();
         LabTestMaster entity = new LabTestMaster();
         entity.setId(UUID.randomUUID());
         entity.setOrganizationId(organizationId);
-        when(repository.findById(entity.getId())).thenReturn(Optional.of(entity));
+        when(repository.findForUpdate(entity.getId())).thenReturn(Optional.of(entity));
         when(repository.save(any(LabTestMaster.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        LabTestMasterResponse response = service.delete(entity.getId());
+        LabTestMasterResponse response = service.delete(entity.getId(), "Test retired");
 
-        assertThat(response.status()).isEqualTo("INACTIVE");
+        assertThat(response.status()).isEqualTo("ARCHIVED");
+    }
+
+    @Test
+    void hardDeleteBlocksArchivedTestsWithHistoricalReferences() {
+        UUID id = UUID.randomUUID();
+        LabTestMaster entity = new LabTestMaster();
+        entity.setId(id);
+        entity.setOrganizationId(UUID.randomUUID());
+        entity.setStatus("ARCHIVED");
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(entity));
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), any(Object[].class))).thenReturn(true);
+
+        assertThatThrownBy(() -> service.hardDelete(id))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Historical laboratory orders");
+
+        verify(repository, never()).delete(any(LabTestMaster.class));
+        verify(auditService, never()).record(any(AuditService.AuditEntry.class));
     }
 
     @Test
@@ -131,12 +151,12 @@ class LabTestMasterServiceTest {
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
-        when(repository.findByOrganizationIdAndStatus(eq(organizationId), eq("ACTIVE"), any(Pageable.class)))
+        when(repository.findForOwner(eq(organizationId), eq("ACTIVE"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         service.list("ACTIVE", 0, 20);
 
-        verify(repository).findByOrganizationIdAndStatus(eq(organizationId), eq("ACTIVE"), any(Pageable.class));
+        verify(repository).findForOwner(eq(organizationId), eq("ACTIVE"), any(Pageable.class));
     }
     @Test
     void getRejectsServiceFromAnotherBranch() {

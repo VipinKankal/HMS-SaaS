@@ -13,6 +13,9 @@ import BedDetails from '../features/ward-room-bed/components/BedDetails';
 import WardDetails from '../features/ward-room-bed/components/WardDetails';
 import RoomDetails from '../features/ward-room-bed/components/RoomDetails';
 import { HospitalAdminDashboard } from '../features/dashboard/DashboardPage';
+import {
+  initialAdminNotifications,
+} from '../lib/hospital-admin-demo-data';
 import { HospitalAdminAuxiliaryScreen } from '../features/shared/AuxiliaryPage';
 import { StaffManagement } from '../features/staff-management/StaffManagementPage';
 import WardRoomBedManagement from '../features/ward-room-bed/WardRoomBedManagement';
@@ -22,10 +25,9 @@ import { ClinicalConfigManagement } from '../features/clinical-config/ClinicalCo
 import { HospitalAdminNotificationsDrawer } from '../features/notifications/NotificationsDrawer';
 import RemoveConfirmationDialog from '../features/ward-room-bed/components/RemoveConfirmationDialog';
 import {
-  hospitalAdminProfileSeed,
-  profileCompletionPreview,
-  initialAdminNotifications,
-} from '../lib/hospital-admin-demo-data';
+  getHospitalAdminDashboard,
+} from '../features/dashboard/services/hospitalAdminDashboardApi';
+import HardDeleteConfirmationDialog from '../features/ward-room-bed/components/HardDeleteConfirmationDialog';
 import {
   bedTypeOptions,
   roomTypeOptions,
@@ -33,6 +35,13 @@ import {
   occupancyOptions,
   summarizeActiveBedOccupancy,
 } from '../lib/ward-room-bed-data';
+import {
+  getHospitalAdminProfile,
+  updateHospitalAdminProfile,
+  changeHospitalAdminPassword,
+  removeHospitalAdminProfilePhoto,
+  uploadHospitalAdminProfilePhoto,
+} from '../features/profile/services/hospitalAdminProfileApi';
 import {
   saveBed,
   listBeds,
@@ -43,6 +52,7 @@ import {
   changeFacilityStatus,
   removeFacilityRecord,
   getBedInventoryOptions,
+  permanentlyDeleteFacilityRecord,
 } from '../features/ward-room-bed/services/wardRoomBedApi';
 
 const getInitialRecord = (kind, code) => {
@@ -102,7 +112,7 @@ export default function HospitalAdminLayout() {
   const [inventoryReload, setInventoryReload] = useState(0);
   const [activeTab, setActiveTab] = useState('ward');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All statuses');
+  const [statusFilter, setStatusFilter] = useState('Active');
   const [occupancyFilter, setOccupancyFilter] = useState('All occupancy');
   const [selected, setSelected] = useState(null);
   const [formState, setFormState] = useState(null);
@@ -117,20 +127,22 @@ export default function HospitalAdminLayout() {
   const unreadNotificationCount = notifications.filter(
     (notification) => !notification.read && !notification.archived
   ).length;
-  const [adminProfile, setAdminProfile] = useState(() => ({ ...hospitalAdminProfileSeed }));
+  const [adminProfile, setAdminProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState('');
+  const [profileReload, setProfileReload] = useState(0);
+  const [dashboardData, setDashboardData] = useState(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState('');
+  const [dashboardReload, setDashboardReload] = useState(0);
   const [profileInitialSection, setProfileInitialSection] = useState('personal');
   const missingProfileFields = [
-    !adminProfile.residentialAddress?.trim() && 'Residential address',
-    !adminProfile.emergencyContact?.trim() && 'Emergency contact',
+    !adminProfile?.residentialAddress?.trim() && 'Residential address',
+    !adminProfile?.emergencyContact?.trim() && 'Emergency contact',
   ].filter(Boolean);
   const profileCompletion = {
-    isComplete: missingProfileFields.length === 0,
-    percentage:
-      missingProfileFields.length === 0
-        ? 100
-        : missingProfileFields.length === 1
-          ? 88
-          : profileCompletionPreview.percentage,
+    isComplete: Boolean(adminProfile) && missingProfileFields.length === 0,
+    percentage: adminProfile ? Math.round(((2 - missingProfileFields.length) / 2) * 100) : 0,
     missingFields: missingProfileFields,
   };
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -138,6 +150,64 @@ export default function HospitalAdminLayout() {
   const [activeModule, setActiveModule] = useState('dashboard');
   const [clinicalOpen, setClinicalOpen] = useState(true);
   const [facilitiesOpen, setFacilitiesOpen] = useState(true);
+  useEffect(() => {
+    let active = true;
+    setProfileLoading(true);
+    setProfileError('');
+    getHospitalAdminProfile()
+      .then((profile) => {
+        if (active) setAdminProfile(profile);
+      })
+      .catch((error) => {
+        if (active) setProfileError(error instanceof Error ? error.message : 'Unable to load your profile.');
+      })
+      .finally(() => {
+        if (active) setProfileLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [profileReload]);
+  useEffect(() => {
+    if (activeModule !== 'dashboard') return undefined;
+    let active = true;
+    setDashboardLoading(true);
+    setDashboardError('');
+    getHospitalAdminDashboard()
+      .then((data) => {
+        if (active) setDashboardData(data);
+      })
+      .catch((error) => {
+        if (active) setDashboardError(error instanceof Error ? error.message : 'Unable to load the dashboard.');
+      })
+      .finally(() => {
+        if (active) setDashboardLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeModule, dashboardReload]);
+  useEffect(
+    () => () => {
+      if (adminProfile?.photoUrl?.startsWith('blob:')) URL.revokeObjectURL(adminProfile.photoUrl);
+    },
+    [adminProfile?.photoUrl]
+  );
+  const saveAdminProfile = async (profile) => {
+    const savedProfile = await updateHospitalAdminProfile(profile);
+    setAdminProfile((current) => ({ ...savedProfile, photoUrl: current?.photoUrl ?? '' }));
+    return savedProfile;
+  };
+  const saveAdminPhoto = async (file) => {
+    const savedProfile = await uploadHospitalAdminProfilePhoto(file);
+    setAdminProfile(savedProfile);
+    return savedProfile;
+  };
+  const removeAdminPhoto = async () => {
+    const savedProfile = await removeHospitalAdminProfilePhoto();
+    setAdminProfile(savedProfile);
+    return savedProfile;
+  };
   useEffect(() => {
     let active = true;
     const loadInventory = async () => {
@@ -175,7 +245,7 @@ export default function HospitalAdminLayout() {
     const rows = selected.kind === 'ward' ? wards : selected.kind === 'room' ? rooms : beds;
     return rows.find((row) => row.id === selected.id) ?? null;
   }, [selected, wards, rooms, beds]);
-  const { occupancyCounts, percentages, totalBeds } = useMemo(
+  const { occupancyCounts, totalBeds } = useMemo(
     () => summarizeActiveBedOccupancy(beds, occupancyOptions),
     [beds]
   );
@@ -261,35 +331,7 @@ export default function HospitalAdminLayout() {
     window.setTimeout(() => setNotice(''), 3200);
   };
   const createRecord = (kind) => getInitialRecord(kind, '');
-  const getDependencyMessage = (kind, record, operation) => {
-    if (kind === 'ward') {
-      const ward = record;
-      const wardRooms = rooms.filter((room) => room.wardId === ward.id);
-      const wardBeds = beds.filter((bed) => bed.wardId === ward.id);
-      if (operation === 'remove' && wardRooms.length)
-        return `This ward contains ${wardRooms.length} room${wardRooms.length === 1 ? '' : 's'}. Remove or reassign those rooms first.`;
-      if (operation === 'status' && wardRooms.some((room) => room.status === 'Active'))
-        return 'This ward has active rooms. Deactivate its rooms before changing the ward status.';
-      if (operation === 'remove' && wardBeds.length)
-        return 'Beds are still linked to this ward. Historical links are preserved; this record cannot be removed.';
-    }
-    if (kind === 'room') {
-      const room = record;
-      const roomBeds = beds.filter((bed) => bed.roomId === room.id);
-      if (operation === 'remove' && roomBeds.length)
-        return `This room has ${roomBeds.length} configured bed${roomBeds.length === 1 ? '' : 's'}. Reassign or remove them first.`;
-      if (operation === 'status' && roomBeds.some((bed) => bed.status === 'Active'))
-        return 'This room has active beds. Deactivate its beds before changing the room status.';
-    }
-    if (kind === 'bed') {
-      const bed = record;
-      if (operation === 'remove' && bed.occupancy !== 'Available')
-        return `Bed is ${bed.occupancy.toLowerCase()}; operationally linked beds cannot be removed.`;
-      if (operation === 'status' && bed.occupancy !== 'Available')
-        return `Bed is ${bed.occupancy.toLowerCase()}; resolve the operational status before deactivation.`;
-    }
-    return '';
-  };
+  const getDependencyMessage = () => '';
   const applyWorkflow = async (action, kind, record, reason) => {
     if (action === 'status') {
       const status = record.status === 'Active' ? 'INACTIVE' : 'ACTIVE';
@@ -308,13 +350,20 @@ export default function HospitalAdminLayout() {
         setBeds((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setNotice(`${record.code} status updated in this branch.`);
       setSelected({ kind, id: record.id });
+    } else if (action === 'remove') {
+      const archived = await removeFacilityRecord(kind, record.id, reason, bedInventoryOptions?.bedTypes ?? []);
+      if (kind === 'ward') setWards((current) => current.map((item) => item.id === archived.id ? archived : item));
+      if (kind === 'room') setRooms((current) => current.map((item) => item.id === archived.id ? archived : item));
+      if (kind === 'bed') setBeds((current) => current.map((item) => item.id === archived.id ? archived : item));
+      setSelected({ kind, id: record.id });
+      setNotice(`${record.code} archived from this branch.`);
     } else {
-      await removeFacilityRecord(kind, record.id, reason, bedInventoryOptions?.bedTypes ?? []);
+      await permanentlyDeleteFacilityRecord(kind, record.id);
       if (kind === 'ward') setWards((current) => current.filter((item) => item.id !== record.id));
       if (kind === 'room') setRooms((current) => current.filter((item) => item.id !== record.id));
       if (kind === 'bed') setBeds((current) => current.filter((item) => item.id !== record.id));
       setSelected(null);
-      setNotice(`${record.code} removed from this branch.`);
+      setNotice(`${record.code} permanently deleted from this branch.`);
     }
     window.setTimeout(() => setNotice(''), 3200);
     setWorkflow(null);
@@ -350,14 +399,22 @@ export default function HospitalAdminLayout() {
                 ? openProfile(profileCompletion.isComplete ? 'personal' : 'contact')
                 : selectModule(module)
             }
-            onCompleteProfile={() => openProfile('contact')}
             profile={adminProfile}
-            profileCompletion={profileCompletion}
+            overview={dashboardData}
+            loading={dashboardLoading}
+            error={dashboardError}
+            onRetry={() => setDashboardReload((current) => current + 1)}
           />
         ) : activeModule === 'profile' ? (
           <HospitalAdminProfile
             profile={adminProfile}
-            onSave={setAdminProfile}
+            onSave={saveAdminProfile}
+            onPhotoUpload={saveAdminPhoto}
+            onPhotoRemove={removeAdminPhoto}
+            onChangePassword={changeHospitalAdminPassword}
+            loading={profileLoading}
+            loadError={profileError}
+            onRetry={() => setProfileReload((current) => current + 1)}
             completion={profileCompletion}
             initialSection={profileInitialSection}
           />
@@ -384,7 +441,6 @@ export default function HospitalAdminLayout() {
             totalBeds={totalBeds}
             occupancyCounts={occupancyCounts}
             occupancyOptions={occupancyOptions}
-            percentages={percentages}
             filteredRows={filteredRows}
             wardCounts={wardCounts}
             currentRows={currentRows}
@@ -443,6 +499,9 @@ export default function HospitalAdminLayout() {
             onRemove={() =>
               setWorkflow({ action: 'remove', kind: selected.kind, record: selectedRecord })
             }
+            onHardDelete={() =>
+              setWorkflow({ action: 'hard-delete', kind: selected.kind, record: selectedRecord })
+            }
           />
         ) : selected.kind === 'room' ? (
           <RoomDetails
@@ -458,6 +517,9 @@ export default function HospitalAdminLayout() {
             onRemove={() =>
               setWorkflow({ action: 'remove', kind: selected.kind, record: selectedRecord })
             }
+            onHardDelete={() =>
+              setWorkflow({ action: 'hard-delete', kind: selected.kind, record: selectedRecord })
+            }
           />
         ) : (
           <BedDetails
@@ -472,6 +534,9 @@ export default function HospitalAdminLayout() {
             }
             onRemove={() =>
               setWorkflow({ action: 'remove', kind: selected.kind, record: selectedRecord })
+            }
+            onHardDelete={() =>
+              setWorkflow({ action: 'hard-delete', kind: selected.kind, record: selectedRecord })
             }
           />
         ))}
@@ -517,13 +582,20 @@ export default function HospitalAdminLayout() {
             onCancel={() => setWorkflow(null)}
             onConfirm={(reason) => applyWorkflow('status', workflow.kind, workflow.record, reason)}
           />
-        ) : (
+        ) : workflow.action === 'remove' ? (
           <RemoveConfirmationDialog
             kind={workflow.kind}
             record={workflow.record}
             blocker={getDependencyMessage(workflow.kind, workflow.record, 'remove')}
             onCancel={() => setWorkflow(null)}
             onConfirm={(reason) => applyWorkflow('remove', workflow.kind, workflow.record, reason)}
+          />
+        ) : (
+          <HardDeleteConfirmationDialog
+            kind={workflow.kind}
+            record={workflow.record}
+            onCancel={() => setWorkflow(null)}
+            onConfirm={(reason) => applyWorkflow('hard-delete', workflow.kind, workflow.record, reason)}
           />
         ))}
     </div>

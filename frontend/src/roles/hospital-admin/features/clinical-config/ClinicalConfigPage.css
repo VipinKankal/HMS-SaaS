@@ -32,6 +32,9 @@
 .clinical-status-inactive {
   background: #d07a64;
 }
+.clinical-status-archived {
+  background: #8c6bb1;
+}
 .clinical-status-draft {
   background: #c9a65a;
 }
@@ -131,6 +134,35 @@
 .clinical-details-list .detail-row > strong {
   max-width: 60%;
   overflow-wrap: anywhere;
+}
+.clinical-retry-hint {
+  max-width: 440px;
+  color: #d7b36c;
+  text-align: center;
+  line-height: 1.5;
+}
+.clinical-retry-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 92px;
+  margin: 5px 0 0;
+  padding: 8px 14px;
+  border: 1px solid #395579;
+  border-radius: 7px;
+  background: #17263a;
+  color: #c8d9ec;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.clinical-retry-button:hover {
+  border-color: #6e9fdf;
+  background: #1d3049;
+}
+.clinical-retry-button:focus-visible {
+  outline: 2px solid #6e9fdf;
+  outline-offset: 2px;
 }
 .ipd-included-services {
   display: flex;

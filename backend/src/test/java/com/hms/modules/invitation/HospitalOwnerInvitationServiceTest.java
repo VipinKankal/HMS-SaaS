@@ -9,7 +9,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -129,6 +131,49 @@ class HospitalOwnerInvitationServiceTest {
     }
 
     @Test
+    void resendOwnerInvitationIncludesHospitalAndMainBranchTemplateVariables() {
+        UUID organizationId = UUID.randomUUID();
+        UUID createdBy = UUID.randomUUID();
+        HospitalOwnerInvitation existing = pendingInvitation(
+                organizationId, "owner@example.com", "HOSPITAL_OWNER", null);
+        existing.setCreatedAt(Instant.now().minusSeconds(600));
+        Organization organization = mock(Organization.class);
+        Map<UUID, HospitalOwnerInvitation> savedInvitations = new HashMap<>();
+        savedInvitations.put(existing.getId(), existing);
+        when(organization.getId()).thenReturn(organizationId);
+        when(organization.getName()).thenReturn("City General Hospital");
+        when(organization.getSlug()).thenReturn("city-general");
+        when(repository.findById(any())).thenAnswer(invocation ->
+                Optional.ofNullable(savedInvitations.get(invocation.getArgument(0))));
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
+        var onboarding = new com.hms.modules.onboarding.entity.BranchOnboarding();
+        onboarding.setRequestSource("SUPER_ADMIN_ONBOARDING");
+        when(onboardingRepository.findByOrganizationIdOrderByCreatedAtDesc(organizationId))
+                .thenReturn(List.of(onboarding));
+        Branch mainBranch = new Branch();
+        mainBranch.setMainBranch(true);
+        mainBranch.setName("City Main");
+        when(branchRepository.findByOrganizationIdOrderByNameAsc(organizationId)).thenReturn(List.of(mainBranch));
+        when(authorization.currentUserId()).thenReturn(createdBy);
+        when(repository.save(any(HospitalOwnerInvitation.class))).thenAnswer(invocation -> {
+            HospitalOwnerInvitation entity = invocation.getArgument(0);
+            if (entity.getId() == null) entity.setId(UUID.randomUUID());
+            savedInvitations.put(entity.getId(), entity);
+            return entity;
+        });
+        when(repository.existsByOrganizationIdAndEmailAndStatus(
+                organizationId, "owner@example.com", HospitalOwnerInvitation.STATUS_PENDING)).thenReturn(false);
+
+        service.resend(existing.getId());
+
+        ArgumentCaptor<NotificationEvent> event = ArgumentCaptor.forClass(NotificationEvent.class);
+        verify(notificationPublisher).publish(event.capture());
+        assertThat(event.getValue().templateParams())
+                .containsEntry("mainBranchName", "City Main")
+                .containsEntry("hospitalUrl", "http://city-general.vishukankal.com/login");
+    }
+
+    @Test
     void ownerInvitationIsDeniedWithoutAuthorizedBranchOrPlatformOnboarding() {
         UUID organizationId = UUID.randomUUID();
         Organization organization = mock(Organization.class);
@@ -171,6 +216,38 @@ class HospitalOwnerInvitationServiceTest {
         verify(access, never()).requireAdministrator();
         assertThat(response.roleCode()).isEqualTo("HOSPITAL_ADMIN");
         assertThat(response.branchId()).isEqualTo(branchId);
+    }
+
+    @Test
+    void ownerAdminInvitationLinksToUnlockedBranchOnboarding() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Organization organization = mock(Organization.class);
+        when(organization.getId()).thenReturn(organizationId);
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
+        when(authorization.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        when(authorization.currentUserId()).thenReturn(UUID.randomUUID());
+        Branch branch = mock(Branch.class);
+        when(branch.getStatus()).thenReturn("INACTIVE");
+        when(branchRepository.findByIdAndOrganizationId(branchId, organizationId)).thenReturn(Optional.of(branch));
+        var onboarding = approvedUnlockedOnboarding();
+        when(onboardingRepository.findFirstByBranchIdAndStatusNotOrderByCreatedAtDesc(
+                branchId, com.hms.modules.onboarding.entity.BranchOnboarding.STATUS_CANCELLED))
+                .thenReturn(Optional.of(onboarding));
+        when(repository.save(any(HospitalOwnerInvitation.class))).thenAnswer(invocation -> {
+            HospitalOwnerInvitation entity = invocation.getArgument(0);
+            entity.setId(UUID.randomUUID());
+            return entity;
+        });
+
+        HospitalOwnerInvitationResponse response = service.create(new HospitalOwnerInvitationRequest(
+                organizationId, "admin@example.com", "HOSPITAL_ADMIN", branchId));
+
+        assertThat(onboarding.getInvitationId()).isEqualTo(response.id());
+        assertThat(onboarding.getAdminEmail()).isEqualTo("admin@example.com");
+        assertThat(onboarding.getStatus())
+                .isEqualTo(com.hms.modules.onboarding.entity.BranchOnboarding.STATUS_INVITED);
+        verify(onboardingRepository).save(onboarding);
     }
 
     @Test
@@ -218,6 +295,50 @@ class HospitalOwnerInvitationServiceTest {
         verify(roleProvisioner).ensureRoleAssignment(eq(userId), eq(organizationId), any(), eq(null), eq(userId));
         verify(roleProvisioner, org.mockito.Mockito.times(2))
                 .ensureBranchAssignment(eq(userId), eq(organizationId), any(), eq(userId));
+    }
+
+    @Test
+    void acceptLinksAnExistingOwnerAdminInvitationToAnUnlockedBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID invitationId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        HospitalOwnerInvitation invitation = pendingInvitation(
+                organizationId, "admin@example.com", "HOSPITAL_ADMIN", branchId);
+        invitation.setId(invitationId);
+        when(repository.findByTokenHashForUpdate(any())).thenReturn(Optional.of(invitation));
+        Organization organization = mock(Organization.class);
+        when(organization.getId()).thenReturn(organizationId);
+        when(organization.getStatus()).thenReturn("ACTIVE");
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
+        when(userRepository.existsByOrganizationIdAndRoleCode(organizationId, "HOSPITAL_OWNER")).thenReturn(true);
+        Branch branch = mock(Branch.class);
+        when(branch.getId()).thenReturn(branchId);
+        when(branch.getStatus()).thenReturn("INACTIVE");
+        when(branchRepository.findByIdAndOrganizationId(branchId, organizationId)).thenReturn(Optional.of(branch));
+        var onboarding = approvedUnlockedOnboarding();
+        when(onboardingRepository.findFirstByBranchIdAndStatusNotOrderByCreatedAtDesc(
+                branchId, com.hms.modules.onboarding.entity.BranchOnboarding.STATUS_CANCELLED))
+                .thenReturn(Optional.of(onboarding));
+        User user = new User();
+        user.setId(userId);
+        when(userService.createUser(eq(organizationId), any(), any(), any(), eq("admin@example.com"),
+                any(), any(), eq("ACTIVE"), any(), eq(false))).thenReturn(user);
+        Role role = mock(Role.class);
+        when(role.getId()).thenReturn(UUID.randomUUID());
+        when(roleProvisioner.ensureRole(organizationId, "HOSPITAL_ADMIN")).thenReturn(role);
+
+        InvitationAcceptResponse response = tenantBoundService(organizationId).accept(new InvitationAcceptRequest(
+                "raw-token", "admin@example.com", "Admin", null, "User", null, "Secret123!"), HOSPITAL_HOST);
+
+        assertThat(response.userId()).isEqualTo(userId);
+        assertThat(response.roleCode()).isEqualTo("HOSPITAL_ADMIN");
+        assertThat(onboarding.getInvitationId()).isEqualTo(invitationId);
+        assertThat(onboarding.getAdminEmail()).isEqualTo("admin@example.com");
+        assertThat(onboarding.getStatus())
+                .isEqualTo(com.hms.modules.onboarding.entity.BranchOnboarding.STATUS_ACCEPTED);
+        assertThat(invitation.getStatus()).isEqualTo(HospitalOwnerInvitation.STATUS_ACCEPTED);
+        verify(onboardingRepository).save(onboarding);
     }
 
     @Test
@@ -402,5 +523,14 @@ class HospitalOwnerInvitationServiceTest {
         invitation.setStatus(HospitalOwnerInvitation.STATUS_PENDING);
         invitation.setExpiresAt(Instant.now().plusSeconds(3600));
         return invitation;
+    }
+
+    private static com.hms.modules.onboarding.entity.BranchOnboarding approvedUnlockedOnboarding() {
+        var onboarding = new com.hms.modules.onboarding.entity.BranchOnboarding();
+        onboarding.setStatus(com.hms.modules.onboarding.entity.BranchOnboarding.STATUS_APPROVED);
+        onboarding.setOnboardingStatus("IN_PROGRESS");
+        onboarding.setClientInterestStatus("INTERESTED");
+        onboarding.setReviewedAt(Instant.now());
+        return onboarding;
     }
 }

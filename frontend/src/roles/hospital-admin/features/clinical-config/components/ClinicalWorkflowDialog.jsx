@@ -3,6 +3,19 @@
 import { useState } from 'react';
 import { X, Info, Check, Trash2, ArrowLeft, ShieldAlert, AlertTriangle } from 'lucide-react';
 
+const recordLabels = {
+  'lab-tests': 'laboratory test',
+  'lab-categories': 'test category',
+  'lab-samples': 'sample type',
+  'lab-equipment': 'laboratory equipment',
+  'radiology-services': 'radiology service',
+  'radiology-categories': 'radiology category',
+  'radiology-modalities': 'radiology modality',
+  'radiology-equipment': 'radiology equipment',
+  'ipd-packages': 'package',
+  'ipd-categories': 'package category',
+};
+
 export function ClinicalWorkflowDialog({
   action,
   record,
@@ -12,17 +25,27 @@ export function ClinicalWorkflowDialog({
   onConfirm,
 }) {
   const [reason, setReason] = useState('');
+  const [confirmationName, setConfirmationName] = useState('');
   const [acknowledged, setAcknowledged] = useState(false);
   const [review, setReview] = useState(false);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const isLive = Boolean(record.isLive);
   const isRemove = action === 'remove';
-  const recordLabel = recordType === 'ipd-packages' ? 'package' : 'package category';
+  const isHardDelete = action === 'hard-delete';
+  const isDestructive = isRemove || isHardDelete;
+  const recordLabel = recordLabels[recordType] ?? 'configuration';
   const newStatus = record.status === 'Active' ? 'Inactive' : 'Active';
-  const canConfirm = isLive || (reason.trim().length >= 4 && (!isRemove || acknowledged));
+  const proposedStatus = isHardDelete ? 'Delete permanently' : isRemove ? 'Archived' : newStatus;
+  const canConfirm = isHardDelete
+    ? confirmationName === record.name
+    : reason.trim().length >= 4 && (!isRemove || isLive || acknowledged);
   const goToReview = () => {
-    if (!isLive && reason.trim().length < 4) {
+    if (isHardDelete && confirmationName !== record.name) {
+      setError('Type the record name exactly to confirm permanent deletion.');
+      return;
+    }
+    if (!isHardDelete && reason.trim().length < 4) {
       setError('Enter a reason with at least four characters.');
       return;
     }
@@ -37,7 +60,7 @@ export function ClinicalWorkflowDialog({
     setError('');
     setIsSaving(true);
     try {
-      await onConfirm();
+      await onConfirm(isHardDelete ? undefined : reason.trim());
     } catch (actionError) {
       setError(
         actionError instanceof Error ? actionError.message : `Unable to update this ${recordLabel}.`
@@ -61,12 +84,14 @@ export function ClinicalWorkflowDialog({
         aria-labelledby="clinical-workflow-title"
       >
         <div className="dialog-header">
-          <div className={`dialog-heading-icon ${isRemove ? 'danger-heading' : 'warning-heading'}`}>
-            {isRemove ? <Trash2 size={17} /> : <ShieldAlert size={18} />}
+          <div className={`dialog-heading-icon ${isDestructive ? 'danger-heading' : 'warning-heading'}`}>
+            {isDestructive ? <Trash2 size={17} /> : <ShieldAlert size={18} />}
           </div>
           <div>
             <span className="eyebrow">
-              {isRemove
+              {isHardDelete
+                ? 'PERMANENT DELETION'
+                : isRemove
                 ? isLive
                   ? `${recordLabel.toUpperCase()} ARCHIVE`
                   : 'RECORD REMOVAL'
@@ -77,7 +102,9 @@ export function ClinicalWorkflowDialog({
                 ? 'Action unavailable'
                 : review
                   ? 'Confirm your changes'
-                  : isRemove
+                  : isHardDelete
+                    ? `Delete ${recordLabel} permanently`
+                    : isRemove
                     ? isLive
                       ? `Archive ${recordLabel}`
                       : 'Remove configuration'
@@ -132,7 +159,7 @@ export function ClinicalWorkflowDialog({
                   <StatusPill status={record.status} />
                 </strong>
               </div>
-              {!isRemove && (
+              {!isRemove && !isHardDelete && (
                 <div>
                   <span>PROPOSED STATUS</span>
                   <strong>
@@ -141,10 +168,36 @@ export function ClinicalWorkflowDialog({
                 </div>
               )}
             </div>
-            {!isLive && (
+            {isHardDelete ? (
+              <>
+                <label className="form-field">
+                  <span>
+                    Type the record name to confirm
+                    <i>Required</i>
+                  </span>
+                  <input
+                    autoComplete="off"
+                    autoFocus
+                    value={confirmationName}
+                    onChange={(event) => {
+                      setConfirmationName(event.target.value);
+                      setError('');
+                    }}
+                    aria-label="Type the record name to confirm"
+                  />
+                </label>
+                <div className="workflow-info hard-delete-warning" role="alert">
+                  <AlertTriangle size={15} />
+                  <span>
+                    This permanently deletes the archived record. Linked records and history must
+                    be removed first; they will not be deleted automatically.
+                  </span>
+                </div>
+              </>
+            ) : (
               <label className="form-field">
                 <span>
-                  {isRemove ? 'Removal reason' : 'Reason for status change'}
+                  {isRemove ? 'Reason for archiving' : 'Reason for status change'}
                   <i>Required</i>
                 </span>
                 <textarea
@@ -154,11 +207,7 @@ export function ClinicalWorkflowDialog({
                     setReason(event.target.value);
                     setError('');
                   }}
-                  placeholder={
-                    isRemove
-                      ? 'Why should this preview record be removed?'
-                      : 'Enter a reason for this status change'
-                  }
+                  placeholder={isRemove ? 'Why should this record be archived?' : 'Enter a reason for this status change'}
                   rows={3}
                 />
               </label>
@@ -176,14 +225,12 @@ export function ClinicalWorkflowDialog({
                 </span>
               </label>
             )}
-            {isLive ? (
+            {isHardDelete ? null : isLive ? (
               <div className="workflow-info">
                 <Info size={15} />
                 <span>
                   {isRemove
-                    ? recordType === 'ipd-packages'
-                      ? 'Archiving hides this package from the branch list while preserving its historical record.'
-                      : 'Archiving hides this category from the branch list; existing package references are retained.'
+                    ? `Archiving hides this ${recordLabel} from the branch list while preserving its historical record.`
                     : 'This status change is saved for the active hospital branch.'}
                 </span>
               </div>
@@ -206,21 +253,29 @@ export function ClinicalWorkflowDialog({
                 Cancel
               </button>
               <button
-                className={`primary-button ${isRemove ? 'danger-button' : ''}`}
+                className={`primary-button ${isDestructive ? 'danger-button' : ''}`}
                 onClick={goToReview}
                 disabled={isSaving}
               >
-                {isRemove ? (isLive ? 'Review archive' : 'Review removal') : 'Review changes'}
+                {isHardDelete
+                  ? 'Review permanent deletion'
+                  : isRemove
+                    ? isLive
+                      ? 'Review archive'
+                      : 'Review removal'
+                    : 'Review changes'}
                 <ArrowLeft size={14} className="arrow-turn" />
               </button>
             </div>
           </div>
         ) : (
           <div className="dialog-body workflow-body">
-            <div className={`review-callout ${isRemove ? 'review-danger' : ''}`}>
+            <div className={`review-callout ${isDestructive ? 'review-danger' : ''}`}>
               <Check size={16} />
               <span>
-                {isRemove
+                {isHardDelete
+                  ? 'Verify this permanent deletion before confirming.'
+                  : isRemove
                   ? isLive
                     ? `Review the ${recordLabel} before archiving it from this branch.`
                     : 'Review the record and reason before removing it from this preview.'
@@ -239,16 +294,12 @@ export function ClinicalWorkflowDialog({
               <div>
                 <span>Configuration status</span>
                 <strong>
-                  {record.status} <b className="review-arrow">{'\u2192'}</b>{' '}
-                  {isRemove ? 'Remove' : newStatus}
+                  {record.status} <b className="review-arrow">{'\u2192'}</b> {proposedStatus}
                 </strong>
               </div>
-              {!isLive && (
+              {!isHardDelete && (
                 <div>
-                  <span>
-                    {isRemove ? 'Removal' : 'Change'}
-                    {' reason'}
-                  </span>
+                  <span>Change reason</span>
                   <strong className="reason-review">{reason.trim()}</strong>
                 </div>
               )}
@@ -258,14 +309,14 @@ export function ClinicalWorkflowDialog({
                 {error}
               </div>
             )}
-            <div className="preserve-notice">
+            <div className={`preserve-notice ${isHardDelete ? 'hard-delete-warning' : ''}`}>
               <Info size={15} />
               <span>
-                {isLive
+                {isHardDelete
+                  ? 'Only this archived record will be deleted. No related records will be cascade deleted.'
+                  : isLive
                   ? isRemove
-                    ? recordType === 'ipd-packages'
-                      ? 'The package is soft-archived; its historical definition is retained.'
-                      : 'Archiving does not remove existing package references.'
+                    ? `The ${recordLabel} is deactivated; its historical record is retained.`
                     : 'The change will persist to the active branch.'
                   : 'These changes affect preview-only sample data. They do not affect a live system or historical records.'}
               </span>
@@ -280,16 +331,18 @@ export function ClinicalWorkflowDialog({
                 {' Back'}
               </button>
               <button
-                className={`primary-button ${isRemove ? 'danger-button' : ''}`}
+                className={`primary-button ${isDestructive ? 'danger-button' : ''}`}
                 disabled={!canConfirm}
                 onClick={confirmAction}
               >
-                {isRemove ? <Trash2 size={15} /> : <Check size={15} />}
+                {isDestructive ? <Trash2 size={15} /> : <Check size={15} />}
                 {isSaving
                   ? 'Saving...'
-                  : isRemove
+                  : isHardDelete
+                    ? `Delete ${recordLabel} permanently`
+                    : isRemove
                     ? isLive
-                      ? `Archive ${recordType === 'ipd-packages' ? 'package' : 'category'}`
+                      ? `Archive ${recordLabel}`
                       : 'Confirm removal'
                     : isLive
                       ? 'Confirm status change'

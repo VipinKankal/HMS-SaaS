@@ -5,20 +5,27 @@ import { X, Info, Check, Trash2, ArrowLeft, ShieldAlert, AlertTriangle } from 'l
 
 export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConfirm }) {
   const [reason, setReason] = useState('');
+  const [confirmationName, setConfirmationName] = useState('');
   const [acknowledged, setAcknowledged] = useState(false);
   const [review, setReview] = useState(false);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const isRemove = action === 'remove';
+  const isHardDelete = action === 'hard-delete';
+  const isDestructive = isRemove || isHardDelete;
   const label = kind[0].toUpperCase() + kind.slice(1);
   const newStatus = record.status === 'Active' ? 'Inactive' : 'Active';
   const canConfirm =
-    !blocker && !isSaving && reason.trim().length >= 4 && (!isRemove || acknowledged);
+    !blocker &&
+    !isSaving &&
+    (isHardDelete || reason.trim().length >= 4) &&
+    (!isRemove || acknowledged) &&
+    (!isHardDelete || confirmationName === record.name);
   const confirmAction = async () => {
     setError('');
     setIsSaving(true);
     try {
-      await onConfirm(reason.trim());
+      await onConfirm(isHardDelete ? undefined : reason.trim());
     } catch (actionError) {
       setError(
         actionError instanceof Error ? actionError.message : `Unable to update this ${label}.`
@@ -29,12 +36,16 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
   };
   const goToReview = () => {
     if (blocker) return;
-    if (reason.trim().length < 4) {
+    if (!isHardDelete && reason.trim().length < 4) {
       setError('Enter a reason with at least four characters.');
       return;
     }
     if (isRemove && !acknowledged) {
       setError('Acknowledge the removal and preservation notice to continue.');
+      return;
+    }
+    if (isHardDelete && confirmationName !== record.name) {
+      setError('Type the record name exactly to confirm permanent deletion.');
       return;
     }
     setError('');
@@ -55,17 +66,23 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
         aria-labelledby="workflow-title"
       >
         <div className="dialog-header">
-          <div className={`dialog-heading-icon ${isRemove ? 'danger-heading' : 'warning-heading'}`}>
-            {isRemove ? <Trash2 size={17} /> : <ShieldAlert size={18} />}
+          <div
+            className={`dialog-heading-icon ${isDestructive ? 'danger-heading' : 'warning-heading'}`}
+          >
+            {isDestructive ? <Trash2 size={17} /> : <ShieldAlert size={18} />}
           </div>
           <div>
-            <span className="eyebrow">{isRemove ? 'RECORD REMOVAL' : 'STATUS CHANGE'}</span>
+            <span className="eyebrow">
+              {isHardDelete ? 'PERMANENT DELETION' : isRemove ? 'RECORD REMOVAL' : 'STATUS CHANGE'}
+            </span>
             <h2 id="workflow-title">
               {review
                 ? 'Confirm your changes'
-                : isRemove
-                  ? `Remove ${label.toLowerCase()}`
-                  : `Change ${label.toLowerCase()} status`}
+                : isHardDelete
+                  ? `Delete ${label.toLowerCase()} permanently`
+                  : isRemove
+                    ? `Remove ${label.toLowerCase()}`
+                    : `Change ${label.toLowerCase()} status`}
             </h2>
           </div>
           <button
@@ -130,7 +147,7 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                   </strong>
                 </div>
               )}
-              {!isRemove && (
+              {!isRemove && !isHardDelete && (
                 <div>
                   <span>NEW STATUS</span>
                   <strong>
@@ -139,27 +156,56 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                 </div>
               )}
             </div>
-            <label className="form-field">
-              <span>
-                {isRemove ? 'Removal reason' : 'Reason for status change'}
-                <i>Required</i>
-              </span>
-              <textarea
-                autoFocus
-                value={reason}
-                onChange={(event) => {
-                  setReason(event.target.value);
-                  setError('');
-                }}
-                placeholder={
-                  isRemove
-                    ? 'Why does this record need to be removed?'
-                    : 'Enter the reason for this status change'
-                }
-                rows={3}
-                maxLength={500}
-              />
-            </label>
+            {!isHardDelete && (
+              <label className="form-field">
+                <span>
+                  {isRemove ? 'Removal reason' : 'Reason for status change'}
+                  <i>Required</i>
+                </span>
+                <textarea
+                  autoFocus
+                  value={reason}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    setError('');
+                  }}
+                  placeholder={
+                    isRemove
+                      ? 'Why does this record need to be removed?'
+                      : 'Enter the reason for this status change'
+                  }
+                  rows={3}
+                  maxLength={500}
+                />
+              </label>
+            )}
+            {isHardDelete && (
+              <>
+                <label className="form-field">
+                  <span>
+                    Type the record name to confirm
+                    <i>Required</i>
+                  </span>
+                  <input
+                    autoComplete="off"
+                    autoFocus
+                    value={confirmationName}
+                    onChange={(event) => {
+                      setConfirmationName(event.target.value);
+                      setError('');
+                    }}
+                    aria-label="Type the record name to confirm"
+                  />
+                </label>
+                <div className="workflow-info hard-delete-warning" role="alert">
+                  <AlertTriangle size={15} />
+                  <span>
+                    This permanently deletes the archived record. Linked records and history must be
+                    removed first; they will not be deleted automatically.
+                  </span>
+                </div>
+              </>
+            )}
             {isRemove && (
               <label className="acknowledgement">
                 <input
@@ -173,7 +219,7 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                 </span>
               </label>
             )}
-            {!isRemove && (
+            {!isRemove && !isHardDelete && (
               <div className="workflow-info">
                 <Info size={15} />
                 <span>Occupancy status is separate and will not be changed by this action.</span>
@@ -189,23 +235,29 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                 Cancel
               </button>
               <button
-                className={`primary-button ${isRemove ? 'danger-button' : ''}`}
+                className={`primary-button ${isDestructive ? 'danger-button' : ''}`}
                 onClick={goToReview}
                 disabled={isSaving}
               >
-                {isRemove ? 'Review removal' : 'Review changes'}
+                {isHardDelete
+                  ? 'Review permanent deletion'
+                  : isRemove
+                    ? 'Review removal'
+                    : 'Review changes'}
                 <ArrowLeft size={14} className="arrow-turn" />
               </button>
             </div>
           </div>
         ) : (
           <div className="dialog-body workflow-body">
-            <div className={`review-callout ${isRemove ? 'review-danger' : ''}`}>
+            <div className={`review-callout ${isDestructive ? 'review-danger' : ''}`}>
               <Check size={16} />
               <span>
-                {isRemove
-                  ? 'Review the record and reason before final removal.'
-                  : 'Review the proposed status change before confirming.'}
+                {isHardDelete
+                  ? 'Verify this permanent deletion before confirming.'
+                  : isRemove
+                    ? 'Review the record and reason before final removal.'
+                    : 'Review the proposed status change before confirming.'}
               </span>
             </div>
             <div className="workflow-review-grid">
@@ -221,16 +273,15 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                 <span>Configuration status</span>
                 <strong>
                   {record.status} <b className="review-arrow">{'\u2192'}</b>{' '}
-                  {isRemove ? 'Remove' : newStatus}
+                  {isHardDelete ? 'Delete permanently' : isRemove ? 'Remove' : newStatus}
                 </strong>
               </div>
-              <div>
-                <span>
-                  {isRemove ? 'Removal' : 'Change'}
-                  {' reason'}
-                </span>
-                <strong className="reason-review">{reason.trim()}</strong>
-              </div>
+              {!isHardDelete && (
+                <div>
+                  <span>{isRemove ? 'Removal reason' : 'Change reason'}</span>
+                  <strong className="reason-review">{reason.trim()}</strong>
+                </div>
+              )}
               {kind === 'bed' && (
                 <div>
                   <span>Occupancy remains</span>
@@ -240,7 +291,15 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                 </div>
               )}
             </div>
-            {isRemove && (
+            {isHardDelete ? (
+              <div className="preserve-notice">
+                <AlertTriangle size={15} />
+                <span>
+                  Only this archived record will be deleted. No related records will be cascade
+                  deleted.
+                </span>
+              </div>
+            ) : isRemove ? (
               <div className="preserve-notice">
                 <Info size={15} />
                 <span>
@@ -248,7 +307,7 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                   records.
                 </span>
               </div>
-            )}
+            ) : null}
             {error && (
               <div className="form-error" role="alert">
                 {error}
@@ -264,12 +323,18 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                 {' Back'}
               </button>
               <button
-                className={`primary-button ${isRemove ? 'danger-button' : ''}`}
+                className={`primary-button ${isDestructive ? 'danger-button' : ''}`}
                 disabled={!canConfirm}
                 onClick={confirmAction}
               >
-                {isSaving ? null : isRemove ? <Trash2 size={15} /> : <Check size={15} />}
-                {isSaving ? 'Saving...' : isRemove ? 'Confirm removal' : 'Confirm status change'}
+                {isSaving ? null : isDestructive ? <Trash2 size={15} /> : <Check size={15} />}
+                {isSaving
+                  ? 'Saving...'
+                  : isHardDelete
+                    ? 'Delete permanently'
+                    : isRemove
+                      ? 'Confirm removal'
+                      : 'Confirm status change'}
               </button>
             </div>
           </div>

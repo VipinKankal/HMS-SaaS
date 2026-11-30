@@ -21,6 +21,7 @@ import {
 import { StaffFormDialog } from './components/StaffFormDialog';
 import { StaffProfilePanel } from './components/StaffProfilePanel';
 import { StaffWorkflowDialog } from './components/StaffWorkflowDialog';
+import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 import { fullName, staffRoles, rolePosition } from '../../lib/staff-management-data';
 import {
   createStaff,
@@ -302,34 +303,22 @@ export function StaffManagement() {
             {filteredStaff.length} {filteredStaff.length === 1 ? 'profile' : 'profiles'}
           </span>
         </div>
-        <div className="staff-role-filters" role="group" aria-label="Filter staff by role">
-          {['All roles', ...staffRoles].map((role) => {
-            const count =
-              role === 'All roles'
-                ? staff.length
-                : staff.filter((member) => member.role === role)
-                    .length;
-            return (
-              <button
-                type="button"
-                className={`staff-role-filter ${roleFilter === role ? 'is-active' : ''}`}
-                aria-pressed={roleFilter === role}
-                onClick={() => {
-                  setPage(0);
-                  setRoleFilter(role);
-                }}
-                key={role}
-              >
-                {role !== 'All roles' &&
-                  (() => {
-                    const Icon = roleIcons[role];
-                    return <Icon size={14} />;
-                  })()}
-                <span>{role}</span>
-                <small>{count}</small>
-              </button>
-            );
-          })}
+        <div className="staff-role-filters">
+          <PopupFilterMenu
+            ariaLabel="Filter staff by role"
+            className="staff-role-filter-menu"
+            label="Role"
+            onChange={(role) => {
+              setPage(0);
+              setRoleFilter(role);
+            }}
+            options={['All roles', ...staffRoles].map((role) => ({
+              value: role,
+              label: role,
+              count: role === 'All roles' ? staff.length : staff.filter((member) => member.role === role).length,
+            }))}
+            value={roleFilter}
+          />
         </div>
         <div className="filters-row staff-filters-row">
           <label className="search-field">
@@ -344,22 +333,21 @@ export function StaffManagement() {
               placeholder="Search by name, ID, or email..."
             />
           </label>
-          <label className="filter-select">
-            <Filter size={15} />
-            <span className="sr-only">Staff status</span>
-            <select
-              value={statusFilter}
-              onChange={(event) => {
-                setPage(0);
-                setStatusFilter(event.target.value);
-              }}
-            >
-              <option>Current staff</option>
-              <option>All statuses</option>
-              <option>Active</option>
-              <option>Inactive</option>
-            </select>
-          </label>
+          <PopupFilterMenu
+            ariaLabel="Staff status"
+            className="filter-menu-button"
+            label="Status"
+            onChange={(status) => {
+              setPage(0);
+              setStatusFilter(status);
+            }}
+            options={['Current staff', 'All statuses', 'Active', 'Inactive'].map((status) => ({
+              value: status,
+              label: status,
+            }))}
+            startIcon={<Filter size={15} />}
+            value={statusFilter}
+          />
           <button type="button" className="filter-reset" onClick={resetFilters}>
             Reset
           </button>

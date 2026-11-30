@@ -7,6 +7,7 @@ const PACKAGE_STATUSES = {
   DRAFT: 'Draft',
   ACTIVE: 'Active',
   INACTIVE: 'Inactive',
+  ARCHIVED: 'Archived',
 };
 
 function readOptionList(value, label) {
@@ -49,13 +50,13 @@ async function readApiResponse(response) {
   return body?.data ?? body;
 }
 
-export async function listIpdPackages({ signal } = {}) {
+export async function listIpdPackages({ signal, status = 'ALL' } = {}) {
   const packages = [];
   let page = 0;
   let totalPages = 1;
 
   while (page < totalPages) {
-    const response = await apiFetch(`${PACKAGE_ENDPOINT}?page=${page}&size=${PAGE_SIZE}`, {
+    const response = await apiFetch(`${PACKAGE_ENDPOINT}?status=${encodeURIComponent(status)}&page=${page}&size=${PAGE_SIZE}`, {
       method: 'GET',
       signal,
     });
@@ -135,18 +136,27 @@ export function createIpdPackageVersion(id, packageDraft) {
   );
 }
 
-export async function changeIpdPackageStatus(id, status) {
+export async function changeIpdPackageStatus(id, status, reason) {
   const response = await apiFetch(`${PACKAGE_ENDPOINT}/${encodeURIComponent(id)}/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: status.toUpperCase() }),
+    body: JSON.stringify({ status: status.toUpperCase(), reason: reason.trim() }),
   });
   return normalizePackage(await readApiResponse(response));
 }
 
-export async function archiveIpdPackage(id) {
+export async function archiveIpdPackage(id, reason) {
   const response = await apiFetch(`${PACKAGE_ENDPOINT}/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'ARCHIVED', reason: reason.trim() }),
   });
   return normalizePackage(await readApiResponse(response));
+}
+
+export async function permanentlyDeleteIpdPackage(id) {
+  const response = await apiFetch(`${PACKAGE_ENDPOINT}/${encodeURIComponent(id)}/permanent`, {
+    method: 'DELETE',
+  });
+  return readApiResponse(response);
 }

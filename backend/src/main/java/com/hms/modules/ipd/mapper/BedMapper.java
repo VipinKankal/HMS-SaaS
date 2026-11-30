@@ -3,6 +3,7 @@ package com.hms.modules.ipd.mapper;
 import com.hms.modules.ipd.dto.request.BedRequest;
 import com.hms.modules.ipd.dto.response.BedResponse;
 import com.hms.modules.ipd.entity.Bed;
+import com.hms.common.catalog.MasterRecordStatus;
 public final class BedMapper {
 
     private BedMapper() { }
@@ -22,7 +23,8 @@ public final class BedMapper {
                 entity.getUpdatedAt(), entity.getActive(), entity.getEligibility(),
                 entity.getEquipment() == null || entity.getEquipment().isBlank() ? java.util.Set.of()
                     : java.util.Set.copyOf(java.util.Arrays.asList(entity.getEquipment().split(","))),
-                entity.getNotes(), null, null);
+                entity.getNotes(), null, null,
+                MasterRecordStatus.effective(entity.getActive() ? "ACTIVE" : "INACTIVE", entity.getDeletedAt()));
     }
 
     public static void apply(Bed entity, BedRequest request) {

@@ -1,9 +1,0 @@
-.rx-queue-toolbar {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 20px;
-  flex-wrap: wrap;
-}
-.rx-queue-toolbar .MuiTextField-root {
-  min-width: 220px;
-}

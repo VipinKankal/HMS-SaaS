@@ -33,9 +33,11 @@ import com.hms.modules.radiology.controller.RadiologyProcedureCategoryController
 import com.hms.modules.radiology.controller.RadiologyProcedureController;
 import com.hms.modules.radiology.controller.RadiologyReportController;
 import com.hms.modules.radiology.controller.RadiologyStudyController;
+import com.hms.modules.radiology.dto.request.RadiologyModalityRequest;
 import com.hms.modules.radiology.dto.request.RadiologyOrderRequest;
 import com.hms.modules.radiology.dto.request.RadiologyProcedureRequest;
 import com.hms.modules.radiology.dto.request.RadiologyReportRequest;
+import com.hms.modules.radiology.dto.response.RadiologyModalityResponse;
 import com.hms.modules.radiology.dto.response.RadiologyOrderResponse;
 import com.hms.modules.radiology.dto.response.RadiologyReportResponse;
 import com.hms.modules.radiology.dto.response.RadiologyStudyResponse;
@@ -96,11 +98,19 @@ class RadiologyControllerWebTest {
     }
 
     @Test
-    void customModalityCreateEndpointIsNotExposed() throws Exception {
+    void customModalityCreateReturnsCreatedEnvelope() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(modalityService.create(any(RadiologyModalityRequest.class)))
+                .thenReturn(new RadiologyModalityResponse(id, UUID.randomUUID(), UUID.randomUUID(),
+                        null, "Custom CT", "RM001", null, null, null, "ACTIVE", Instant.now(), Instant.now()));
+
         mockMvc.perform(post("/api/v1/radiology/modalities")
                         .contentType("application/json")
-                        .content("{\"name\":\"   \",\"code\":\"CT-01\"}"))
-                .andExpect(status().isMethodNotAllowed());
+                        .content("{\"name\":\"Custom CT\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.name").value("Custom CT"))
+                .andExpect(jsonPath("$.data.code").value("RM001"));
     }
 
     @Test

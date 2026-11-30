@@ -28,12 +28,18 @@ public interface WardRepository extends JpaRepository<Ward, UUID> {
     @Query("""
             select w from Ward w
             where w.organizationId = :organizationId
-              and w.deletedAt is null
               and (:branchId is null or w.branchId = :branchId)
-              and (:status is null or w.status = :status)
+              and (:status = 'ALL'
+                   or (:status = 'ARCHIVED' and w.deletedAt is not null)
+                   or (:status <> 'ARCHIVED' and w.deletedAt is null and w.status = :status))
+              and (w.facilitySetupId is null
+                   or exists (select fs.id from FacilitySetupBatch fs
+                              where fs.id = w.facilitySetupId and fs.setupStatus = 'SETUP_COMPLETED')
+                   or (:createdBy is not null and w.createdBy = :createdBy))
             """)
     Page<Ward> searchByOrgAndBranch(@Param("organizationId") UUID organizationId,
                                     @Param("branchId") UUID branchId,
                                     @Param("status") String status,
+                                    @Param("createdBy") UUID createdBy,
                                     Pageable pageable);
 }

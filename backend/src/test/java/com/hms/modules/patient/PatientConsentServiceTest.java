@@ -114,6 +114,22 @@ class PatientConsentServiceTest {
                         .isEqualTo("PATIENT_NOT_FOUND"));
     }
 
+    @Test
+    void receptionistCannotAddConsentToPatientFromAnotherBranch() {
+        UUID patientId = UUID.randomUUID();
+        Patient patient = patient(patientId);
+        patient.setBranchId(UUID.randomUUID());
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
+        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
+        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
+
+        assertThatThrownBy(() -> service.create(patientId,
+                new PatientConsentRequest("PATIENT_REGISTRATION", "1", null)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
+                        .isEqualTo("PATIENT_NOT_FOUND"));
+    }
+
     private static Patient patient(UUID id) {
         Patient patient = new Patient();
         patient.setId(id);

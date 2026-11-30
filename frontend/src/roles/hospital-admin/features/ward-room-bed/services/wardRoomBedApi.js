@@ -4,6 +4,7 @@ const ENDPOINTS = {
   ward: '/api/v1/wards',
   room: '/api/v1/rooms',
   bed: '/api/v1/beds',
+  setup: '/api/v1/facility-setup',
 };
 const PAGE_SIZE = 100;
 const ROOM_TYPES_FROM_API = {
@@ -40,6 +41,7 @@ function normalizeStatus(value) {
   const status = String(value ?? '').toUpperCase();
   if (status === 'ACTIVE') return 'Active';
   if (status === 'INACTIVE') return 'Inactive';
+  if (status === 'ARCHIVED') return 'Archived';
   throw new Error('The facility record status is invalid.');
 }
 
@@ -113,7 +115,9 @@ function normalizeBed(record, bedTypes) {
     typeLabel: option?.label || BED_TYPE_LABELS[record.bedType] || record.bedType,
     customType: isConfiguredType ? '' : record.bedType,
     eligibility: record.eligibility || 'ANY',
-    status: record.active ? 'Active' : 'Inactive',
+    status: record.configurationStatus
+      ? normalizeStatus(record.configurationStatus)
+      : record.active ? 'Active' : 'Inactive',
     occupancy: titleCase(occupancy),
     equipment: Array.isArray(record.equipment) ? record.equipment : [],
     notes: record.notes || '',
@@ -132,14 +136,16 @@ async function readApiResponse(response, entity) {
   return body?.data ?? body;
 }
 
-async function listAll(kind, normalize) {
+async function listAll(kind, normalize, status = 'ALL') {
   const records = [];
   let page = 0;
   let totalPages = 1;
   while (page < totalPages) {
-    const response = await apiFetch(`${ENDPOINTS[kind]}?page=${page}&size=${PAGE_SIZE}`, {
+    const statusParameter = kind === 'bed' ? 'configurationStatus' : 'status';
+    const response = await apiFetch(
+      `${ENDPOINTS[kind]}?${statusParameter}=${encodeURIComponent(status)}&page=${page}&size=${PAGE_SIZE}`, {
       method: 'GET',
-    });
+      });
     const result = await readApiResponse(response, kind);
     const content = Array.isArray(result) ? result : result?.content;
     if (!Array.isArray(content)) throw new Error(`The ${kind} list response is invalid.`);
@@ -289,8 +295,30 @@ export async function removeFacilityRecord(kind, id, reason, bedTypes = []) {
   return normalizeBed(result, bedTypes);
 }
 
+export async function permanentlyDeleteFacilityRecord(kind, id) {
+  const response = await apiFetch(
+    `${ENDPOINTS[kind]}/${encodeURIComponent(id)}/permanent`,
+    {
+      method: 'DELETE',
+    }
+  );
+  await readApiResponse(response, kind);
+}
+
 export function normalizeFacilityRecord(kind, record, bedTypes = []) {
   if (kind === 'ward') return normalizeWard(record);
   if (kind === 'room') return normalizeRoom(record);
   return normalizeBed(record, bedTypes);
 }
+
+export async function getFacilitySetup() {
+  const response = await apiFetch(ENDPOINTS.setup, { method: 'GET' });
+  const result = await readApiResponse(response, 'facility setup');
+  if (!result?.branchId || !['NOT_STARTED', 'IN_PROGRESS', 'SETUP_COMPLETED'].includes(result.setupStatus)
+      || !Array.isArray(result.requirements) || !Array.isArray(result.unmetRequirements)) {
+    throw new Error('The facility setup response is invalid.');
+  }
+  return result;
+}
+
+

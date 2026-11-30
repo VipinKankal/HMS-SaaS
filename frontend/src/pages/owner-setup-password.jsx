@@ -50,13 +50,21 @@ export function OwnerSetupPasswordPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await apiFetch('/api/v1/auth/owner/setup-password', {
+      const response = await apiFetch('/api/v1/invitations/accept', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, email: invitation.email, password, firstName, lastName: remainingName.join(' ') }),
+        body: JSON.stringify({
+          token,
+          email: invitation.email,
+          password,
+          firstName,
+          middleName: null,
+          lastName: remainingName.join(' '),
+          phone: null,
+        }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || 'Password setup failed.');
+      if (!response.ok) throw new Error(body.message || body.error?.message || 'Password setup failed.');
       setSuccess(true);
     } catch (setupError) {
       setError(setupError.message || 'Password setup failed.');

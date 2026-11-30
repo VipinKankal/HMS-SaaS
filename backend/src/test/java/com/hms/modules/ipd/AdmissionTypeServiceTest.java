@@ -77,7 +77,9 @@ class AdmissionTypeServiceTest {
     @Test
     void getThrowsWhenMissing() {
         UUID id = UUID.randomUUID();
-        when(repository.findById(id)).thenReturn(Optional.empty());
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(repository.findByIdAndOrganizationId(id, organizationId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.get(id))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -87,10 +89,25 @@ class AdmissionTypeServiceTest {
 
     @Test
     void listUsesStatusFilterWhenProvided() {
-        when(repository.findByStatus(eq("ACTIVE"), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(repository.findByOrganizationIdAndStatus(eq(organizationId), eq("ACTIVE"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
 
         service.list("ACTIVE", 0, 20);
 
-        verify(repository).findByStatus(eq("ACTIVE"), any(Pageable.class));
+        verify(repository).findByOrganizationIdAndStatus(eq(organizationId), eq("ACTIVE"), any(Pageable.class));
+    }
+
+    @Test
+    void listWithoutStatusStillScopesToCurrentOrganization() {
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(repository.findByOrganizationId(eq(organizationId), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.list(null, 0, 20);
+
+        verify(repository).findByOrganizationId(eq(organizationId), any(Pageable.class));
     }
 }

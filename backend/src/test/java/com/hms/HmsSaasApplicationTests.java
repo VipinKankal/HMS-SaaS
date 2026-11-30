@@ -43,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.modules.ipd.service.FacilitySetupService;
 import com.hms.security.AuthenticatedUser;
 import com.hms.security.JwtAccessTokenClaims;
 import com.hms.security.JwtAccessTokenService;
@@ -65,6 +66,9 @@ class HmsSaasApplicationTests {
 
     @MockitoBean
     UserService userService;
+
+    @MockitoBean
+    FacilitySetupService facilitySetupService;
 
     @MockitoBean
     com.hms.modules.auth.service.TenantHostResolver tenantHosts;

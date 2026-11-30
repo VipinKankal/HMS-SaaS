@@ -3,6 +3,7 @@ package com.hms.modules.radiology.mapper;
 import com.hms.modules.radiology.dto.request.RadiologyProcedureRequest;
 import com.hms.modules.radiology.dto.response.RadiologyProcedureResponse;
 import com.hms.modules.radiology.entity.RadiologyProcedure;
+import com.hms.common.catalog.MasterRecordStatus;
 public final class RadiologyProcedureMapper {
 
     private RadiologyProcedureMapper() { }
@@ -29,7 +30,7 @@ public final class RadiologyProcedureMapper {
                 entity.getCode(),
                 entity.getPrice(),
                 entity.getDurationMinutes(),
-                entity.getStatus(),
+                MasterRecordStatus.effective(entity.getStatus(), entity.getDeletedAt()),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
                 entity.getVersion());

@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.catalog.MasterRecordStatus;
 import com.hms.common.code.ServiceCodeService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
@@ -42,13 +43,15 @@ public class WardService {
     private final com.hms.modules.ipd.repository.RoomRepository rooms;
     private final BedRepository beds;
     private final ServicePriceVersionRepository prices;
+    private final FacilitySetupService facilitySetup;
 
     public WardService(WardRepository repository,
                        AuthorizationService authorizationService,
                        AuditService auditService, ServiceCodeService serviceCodes,
                        com.hms.modules.ipd.repository.RoomRepository rooms,
                        BedRepository beds,
-                       ServicePriceVersionRepository prices) {
+                       ServicePriceVersionRepository prices,
+                       FacilitySetupService facilitySetup) {
         this.repository = repository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
@@ -56,6 +59,7 @@ public class WardService {
         this.rooms = rooms;
         this.beds = beds;
         this.prices = prices;
+        this.facilitySetup = facilitySetup;
     }
 
     @Transactional(readOnly = true)
@@ -66,22 +70,25 @@ public class WardService {
         UUID assigned = authorizationService.requireBranchId();
         if (branchId != null && !assigned.equals(branchId))
             throw new com.hms.common.exception.AuthorizationException("BRANCH_ACCESS_DENIED", "Ward belongs to another branch");
+        UUID visibleCreator = facilitySetup.visibleCreator(assigned, true);
+        String filter = normalizeFilter(status);
         return PageResponse.from(repository.searchByOrgAndBranch(
                 authorizationService.requireOrganizationId(), assigned,
-                status == null || status.isBlank() ? null : status, pageable), WardMapper::toResponse);
+                filter, visibleCreator, pageable), WardMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public WardResponse get(UUID id) {
         Ward entity = require(id);
         scope(entity);
-        if (entity.getDeletedAt() != null) throw new ResourceNotFoundException(NOT_FOUND_CODE, "Ward not found");
+        facilitySetup.requireRecordVisible(entity.getFacilitySetupId(), entity.getCreatedBy());
         return WardMapper.toResponse(entity);
     }
 
     @Transactional
     public WardResponse create(WardRequest request) {
         authorizationService.requireRole("HOSPITAL_ADMIN");
+        UUID setupId = facilitySetup.beginWrite();
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
         String code = serviceCodes.next("WRD");
@@ -94,6 +101,7 @@ public class WardService {
         entity.setOrganizationId(organizationId);
         entity.setBranchId(branchId);
         entity.setCreatedBy(authorizationService.currentUserId());
+        entity.setFacilitySetupId(setupId);
         applyDefaultStatus(entity);
         Instant now = Instant.now();
         entity.setCreatedAt(now);
@@ -101,6 +109,7 @@ public class WardService {
         Ward saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "WARD_CREATE", AUDIT_ENTITY_TYPE, saved.getId()));
+        facilitySetup.completeAutomaticallyIfReady(setupId);
         return WardMapper.toResponse(saved);
     }
 
@@ -110,6 +119,7 @@ public class WardService {
         Ward entity = repository.findForUpdate(id).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Ward not found"));
         scope(entity);
+        facilitySetup.requireRecordVisible(entity.getFacilitySetupId(), entity.getCreatedBy());
         if (entity.getDeletedAt() != null) throw new ResourceNotFoundException(NOT_FOUND_CODE, "Ward not found");
         if (!java.util.Objects.equals(entity.getStatus(), request.status()))
             throw new ConflictException("WARD_STATUS_WORKFLOW_REQUIRED", "Use the Change Status workflow and provide a reason");
@@ -121,6 +131,7 @@ public class WardService {
         Ward saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "WARD_UPDATE", AUDIT_ENTITY_TYPE, saved.getId()));
+        facilitySetup.completeAutomaticallyIfReady(entity.getFacilitySetupId());
         return WardMapper.toResponse(saved);
     }
 
@@ -128,27 +139,31 @@ public class WardService {
     public CatalogDependencyResponse dependencies(UUID id) {
         Ward ward = require(id);
         scope(ward);
-        if (ward.getDeletedAt() != null) throw new ResourceNotFoundException(NOT_FOUND_CODE, "Ward not found");
-        long roomCount = rooms.countByWardIdAndDeletedAtIsNull(id);
-        long bedCount = beds.countByWardIdAndDeletedAtIsNull(id);
+        facilitySetup.requireRecordVisible(ward.getFacilitySetupId(), ward.getCreatedBy());
+        long roomCount = rooms.countByWardIdAndStatusAndDeletedAtIsNull(id, "ACTIVE");
+        long occupiedBeds = beds.countByWardIdAndStatusAndDeletedAtIsNull(id, "OCCUPIED");
+        long reservedBeds = beds.countByWardIdAndStatusAndDeletedAtIsNull(id, "RESERVED");
         long priceCount = prices.countByOrganizationIdAndServiceKindAndServiceId(
                 ward.getOrganizationId(), "IPD_WARD", id);
         boolean hasRooms = roomCount > 0;
-        boolean hasBeds = bedCount > 0;
-        boolean hasDependents = hasRooms || hasBeds;
+        boolean hasOccupiedOrReservedBeds = occupiedBeds + reservedBeds > 0;
+        boolean hasDependents = hasRooms || hasOccupiedOrReservedBeds;
         var statusChecks = java.util.List.of(
-                new DependencyCheckResponse("Rooms", roomCount, hasRooms,
-                        hasRooms ? "Remove or relocate all rooms before deactivating this ward." : "No rooms block deactivation."),
-                new DependencyCheckResponse("Beds", bedCount, hasBeds,
-                        hasBeds ? "Remove or relocate all beds before deactivating this ward." : "No beds block deactivation."));
+                new DependencyCheckResponse("Active rooms", roomCount, hasRooms,
+                        hasRooms ? "Deactivate active rooms before changing this ward's status." : "No active rooms block this change."),
+                new DependencyCheckResponse("Occupied/reserved beds", occupiedBeds + reservedBeds,
+                        hasOccupiedOrReservedBeds,
+                        hasOccupiedOrReservedBeds ? "Resolve occupied or reserved beds before changing this ward's status." : "No occupied or reserved beds block this change."));
         var removalChecks = java.util.List.of(
-                new DependencyCheckResponse("Rooms", roomCount, hasRooms,
-                        hasRooms ? "Remove rooms before removing this ward." : "No rooms are linked."),
-                new DependencyCheckResponse("Beds", bedCount, hasBeds,
-                        hasBeds ? "Remove beds before removing this ward." : "No beds are linked."),
+                new DependencyCheckResponse("Active rooms", roomCount, hasRooms,
+                        hasRooms ? "Deactivate active rooms before archiving this ward." : "No active rooms block archiving."),
+                new DependencyCheckResponse("Occupied/reserved beds", occupiedBeds + reservedBeds,
+                        hasOccupiedOrReservedBeds,
+                        hasOccupiedOrReservedBeds ? "Resolve occupied or reserved beds before archiving this ward." : "No occupied or reserved beds block archiving."),
                 new DependencyCheckResponse("Historical pricing", priceCount, false,
                         "Historical pricing records are preserved."));
-        return new CatalogDependencyResponse("Ward", id, ward.getCode(), ward.getName(), ward.getStatus(), null,
+        return new CatalogDependencyResponse("Ward", id, ward.getCode(), ward.getName(),
+                MasterRecordStatus.effective(ward.getStatus(), ward.getDeletedAt()), null,
                 !hasDependents, !hasDependents, statusChecks, removalChecks);
     }
 
@@ -156,46 +171,85 @@ public class WardService {
     public WardResponse changeStatus(UUID id, String status, String reason) {
         authorizationService.requireRole("HOSPITAL_ADMIN");
         requireReason(reason);
-        if (!"ACTIVE".equals(status) && !"INACTIVE".equals(status))
-            throw new com.hms.common.exception.BusinessValidationException("WARD_STATUS_INVALID", "Select ACTIVE or INACTIVE");
+        String requestedStatus = normalizeRequestedStatus(status);
         Ward ward = repository.findForUpdate(id).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Ward not found"));
         scope(ward);
-        if (ward.getDeletedAt() != null) throw new ResourceNotFoundException(NOT_FOUND_CODE, "Ward not found");
-        if ("INACTIVE".equals(status)
-                && (rooms.existsByWardIdAndDeletedAtIsNull(id) || beds.countByWardIdAndDeletedAtIsNull(id) > 0))
-            throw new ConflictException("WARD_HAS_DEPENDENTS", "A ward with configured rooms or beds cannot be deactivated");
-        String oldStatus = ward.getStatus();
-        ward.setStatus(status);
-        ward.setUpdatedAt(Instant.now());
+        facilitySetup.requireRecordVisible(ward.getFacilitySetupId(), ward.getCreatedBy());
+        String oldStatus = MasterRecordStatus.effective(ward.getStatus(), ward.getDeletedAt());
+        if (oldStatus.equals(requestedStatus))
+            throw new ConflictException("WARD_STATUS_UNCHANGED", "Ward is already in the requested status");
+        if (!"ACTIVE".equals(requestedStatus)) {
+            long activeRooms = rooms.countByWardIdAndStatusAndDeletedAtIsNull(id, "ACTIVE");
+            long occupiedOrReservedBeds = beds.countByWardIdAndStatusAndDeletedAtIsNull(id, "OCCUPIED")
+                    + beds.countByWardIdAndStatusAndDeletedAtIsNull(id, "RESERVED");
+            if (activeRooms > 0 || occupiedOrReservedBeds > 0)
+                throw new ConflictException("WARD_HAS_ACTIVE_DEPENDENCIES",
+                        activeRooms > 0 ? "Deactivate active rooms before changing this ward's status."
+                                : "Resolve occupied or reserved beds before changing this ward's status.");
+        }
+        Instant now = Instant.now();
+        ward.setStatus(MasterRecordStatus.stored(requestedStatus));
+        ward.setDeletedAt("ARCHIVED".equals(requestedStatus) ? now : null);
+        ward.setUpdatedAt(now);
         Ward saved = repository.save(ward);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "WARD_STATUS_CHANGED", AUDIT_ENTITY_TYPE, id)
                 .withSnapshot(java.util.Map.of("status", oldStatus),
-                        java.util.Map.of("status", status, "reason", reason.trim())));
+                        java.util.Map.of("status", requestedStatus, "reason", reason.trim())));
+        facilitySetup.completeAutomaticallyIfReady(ward.getFacilitySetupId());
         return WardMapper.toResponse(saved);
     }
 
     @Transactional
     public WardResponse delete(UUID id, String reason) {
+        return changeStatus(id, "ARCHIVED", reason);
+    }
+
+    @Transactional
+    public void hardDelete(UUID id) {
         authorizationService.requireRole("HOSPITAL_ADMIN");
-        String removalReason = requireReason(reason);
         Ward ward = repository.findForUpdate(id).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Ward not found"));
         scope(ward);
-        if (ward.getDeletedAt() != null) throw new ResourceNotFoundException(NOT_FOUND_CODE, "Ward not found");
-        if (rooms.existsByWardIdAndDeletedAtIsNull(id) || beds.countByWardIdAndDeletedAtIsNull(id) > 0)
-            throw new ConflictException("WARD_HAS_DEPENDENTS", "A ward with configured rooms or beds cannot be removed");
-        Instant now = Instant.now();
-        String oldStatus = ward.getStatus();
-        ward.setStatus("INACTIVE");
-        ward.setDeletedAt(now);
-        ward.setUpdatedAt(now);
-        Ward saved = repository.save(ward);
-        auditService.record(AuditService.AuditEntry.of(AUDIT_MODULE, "WARD_DELETE", AUDIT_ENTITY_TYPE, id)
-                .withSnapshot(java.util.Map.of("status", oldStatus),
-                        java.util.Map.of("status", "INACTIVE", "reason", removalReason)));
-        return WardMapper.toResponse(saved);
+        facilitySetup.requireRecordVisible(ward.getFacilitySetupId(), ward.getCreatedBy());
+        if (!"ARCHIVED".equals(MasterRecordStatus.effective(ward.getStatus(), ward.getDeletedAt()))) {
+            throw new ConflictException("WARD_HARD_DELETE_ARCHIVED_ONLY", "Only archived wards can be permanently deleted");
+        }
+        if (rooms.countByWardId(id) > 0 || beds.countByWardId(id) > 0) {
+            throw new ConflictException("WARD_HARD_DELETE_HAS_DEPENDENCIES",
+                    "Remove all rooms and beds in this ward before permanently deleting it");
+        }
+        if (prices.countByOrganizationIdAndServiceKindAndServiceId(
+                    ward.getOrganizationId(), "IPD_WARD", id) > 0
+                || prices.countIpdCategoryPricingByWardId(ward.getOrganizationId(), id) > 0) {
+            throw new ConflictException("WARD_HARD_DELETE_HAS_HISTORY",
+                    "Historical pricing references prevent permanently deleting this ward");
+        }
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "WARD_HARD_DELETED", AUDIT_ENTITY_TYPE, id)
+                .withSnapshot(java.util.Map.of("recordId", id.toString()),
+                        java.util.Map.of("permanentDeletion", true)));
+        repository.delete(ward);
+        repository.flush();
+        facilitySetup.completeAutomaticallyIfReady(ward.getFacilitySetupId());
+    }
+
+    private static String normalizeRequestedStatus(String status) {
+        String normalized = status == null ? "" : status.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("ACTIVE", "INACTIVE", "ARCHIVED").contains(normalized))
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "WARD_STATUS_INVALID", "Select ACTIVE, INACTIVE or ARCHIVED");
+        return normalized;
+    }
+
+    private static String normalizeFilter(String status) {
+        String normalized = status == null || status.isBlank()
+                ? "ACTIVE" : status.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("ACTIVE", "INACTIVE", "ARCHIVED", "ALL").contains(normalized))
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "WARD_STATUS_FILTER_INVALID", "Status filter must be ACTIVE, INACTIVE, ARCHIVED or ALL");
+        return normalized;
     }
 
     private static String requireReason(String reason) {

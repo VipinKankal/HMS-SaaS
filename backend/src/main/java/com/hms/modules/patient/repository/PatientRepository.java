@@ -42,33 +42,6 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
                          Pageable pageable);
 
     @Query("""
-            select distinct p from Patient p
-            left join p.contacts c
-            left join p.identifiers i
-            where p.organizationId = :organizationId
-              and (:branchId is null or p.branchId = :branchId)
-              and (cast(:status as string) is null or p.status = :status)
-              and (:genderId is null or p.genderId = :genderId)
-              and (:dateOfBirth is null or p.dateOfBirth = :dateOfBirth)
-              and (cast(:uhid as string) is null or lower(p.uhid) = lower(:uhid))
-              and (cast(:q as string) is null or (
-                    lower(p.uhid) like lower(concat(concat('%', :q), '%'))
-                 or lower(p.firstName) like lower(concat(concat('%', :q), '%'))
-                 or lower(coalesce(p.middleName, '')) like lower(concat(concat('%', :q), '%'))
-                 or lower(p.lastName) like lower(concat(concat('%', :q), '%'))
-                 or lower(c.contactValue) like lower(concat(concat('%', :q), '%'))
-                 or lower(i.identifierValue) like lower(concat(concat('%', :q), '%'))))
-            """)
-    Page<Patient> searchWithContactsAndIdentifiers(@Param("organizationId") UUID organizationId,
-                                                    @Param("branchId") UUID branchId,
-                                                    @Param("q") String q,
-                                                    @Param("uhid") String uhid,
-                                                    @Param("status") String status,
-                                                    @Param("genderId") UUID genderId,
-                                                    @Param("dateOfBirth") LocalDate dateOfBirth,
-                                                    Pageable pageable);
-
-    @Query("""
             select distinct p from Patient p join p.identifiers i
             where p.organizationId = :organizationId
               and upper(i.identifierType) in ('AADHAAR', 'AADHAR')

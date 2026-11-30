@@ -79,8 +79,15 @@ public class IpdPackageCategoryController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<IpdPackageCategoryResponse>> delete(
             @PathVariable UUID id,
+            @Valid @RequestBody IpdPackageCategoryStatusRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.delete(id), "IPD package category archived", requestId));
+                service.delete(id, request.reason()), "IPD package category archived", requestId));
+    }
+
+    @DeleteMapping("/{id}/permanent")
+    public ResponseEntity<Void> hardDelete(@PathVariable UUID id) {
+        service.hardDelete(id);
+        return ResponseEntity.noContent().build();
     }
 }

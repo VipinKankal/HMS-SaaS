@@ -148,7 +148,7 @@ public class LabOrderService {
 
     private LabOrderItem buildItem(LabOrder order, LabOrderItemRequest itemRequest,
             String orderPriority, Instant now) {
-        LabTestMaster test = testMasterRepository.findById(itemRequest.labTestMasterId())
+        LabTestMaster test = testMasterRepository.findForUpdate(itemRequest.labTestMasterId())
                 .orElseThrow(() -> new ResourceNotFoundException(TEST_MASTER_NOT_FOUND_CODE,
                         "Lab test master not found"));
         if (!order.getOrganizationId().equals(test.getOrganizationId())) {
@@ -160,7 +160,7 @@ public class LabOrderService {
         item.setLabTestMasterId(test.getId());
         item.setTestCodeSnapshot(test.getCode());
         item.setTestNameSnapshot(test.getName());
-        if (!"ACTIVE".equals(test.getStatus()))
+        if (!"ACTIVE".equals(test.getStatus()) || test.getDeletedAt() != null)
             throw new BusinessValidationException(
                     "LAB_TEST_INACTIVE", "Inactive laboratory tests cannot be ordered");
         var effective = laboratoryPricing.resolve(order.getOrganizationId(), test.getId(), order.getBranchId(), now);

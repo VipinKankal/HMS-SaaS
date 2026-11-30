@@ -1,0 +1,1 @@
+export const doctorManagementModel = { mode: 'read-only prototype', dataSource: 'illustrative local records' }

@@ -18,6 +18,7 @@ import DialogContent from '@mui/material/DialogContent';
 import { Iconify } from '../../../../components/iconify';
 import { apiFetch } from '../../../../services/apiClient';
 import { DashboardContent } from '../../../../layouts/dashboard';
+import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 import { usePageSearch } from '../../../../components/search/PageSearchContext';
 
 function NotificationsCenterPage() {
@@ -118,12 +119,19 @@ function NotificationsCenterPage() {
       <Card>
         <Box className="notifications-toolbar">
           <Box className="notification-filter-buttons">
-            <Button variant={filter === 'all' ? 'contained' : 'text'} onClick={() => { setFilter('all'); setPage(0); }}>
-              All
-            </Button>
-            <Button variant={filter === 'unread' ? 'contained' : 'text'} onClick={() => { setFilter('unread'); setPage(0); }}>
-              Unread
-            </Button>
+            <PopupFilterMenu
+              ariaLabel="Filter notifications"
+              label="Notifications"
+              onChange={(nextFilter) => {
+                setFilter(nextFilter);
+                setPage(0);
+              }}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'unread', label: 'Unread' },
+              ]}
+              value={filter}
+            />
             <Button onClick={markAllRead}>Mark All Read</Button>
             <Button color="error" onClick={() => setClearOpen(true)}>
               Clear All

@@ -14,8 +14,19 @@ const recordLabels = {
   'ipd-packages': 'IPD package',
   'ipd-categories': 'Package category',
 };
-export function ClinicalManagementDetails({ type, record, onClose, onEdit, onStatus, onRemove }) {
+export function ClinicalManagementDetails({
+  type,
+  record,
+  onClose,
+  onEdit,
+  onStatus,
+  onRemove,
+  onHardDelete,
+}) {
   const isLive = Boolean(record.isLive);
+  const isArchived = record.status === 'Archived';
+  const canHardDelete = isLive && isArchived;
+  const availableActions = isArchived ? (canHardDelete ? 3 : 2) : 4;
   const entries = recordFields[type]
     .filter((field) => !field.showWhen || record[field.showWhen.key] === field.showWhen.value)
     .map((field) => ({ label: field.label, value: formatValue(record[field.key]) }))
@@ -76,26 +87,27 @@ export function ClinicalManagementDetails({ type, record, onClose, onEdit, onSta
           </span>
         </div>
         <div className="drawer-section-title">
-            <span>RECORD ACTIONS</span>
-            <span>4 available</span>
-          </div>
-          <div className="drawer-actions">
-            <button
-              onClick={() =>
-                document
-                  .querySelector('.clinical-details-list')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              }
-            >
-              <span className="drawer-action-icon view-action-icon">
-                <FileText size={16} />
-              </span>
-              <span>
-                <strong>View</strong>
-                <small>Review record details</small>
-              </span>
-              <ChevronRight size={15} />
-            </button>
+          <span>RECORD ACTIONS</span>
+          <span>{availableActions} available</span>
+        </div>
+        <div className="drawer-actions">
+          <button
+            onClick={() =>
+              document
+                .querySelector('.clinical-details-list')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+          >
+            <span className="drawer-action-icon view-action-icon">
+              <FileText size={16} />
+            </span>
+            <span>
+              <strong>View</strong>
+              <small>Review record details</small>
+            </span>
+            <ChevronRight size={15} />
+          </button>
+          {!isArchived && (
             <button onClick={onEdit}>
               <span className="drawer-action-icon edit-action-icon">
                 <Edit3 size={16} />
@@ -106,16 +118,22 @@ export function ClinicalManagementDetails({ type, record, onClose, onEdit, onSta
               </span>
               <ChevronRight size={15} />
             </button>
-            <button onClick={onStatus}>
-              <span className="drawer-action-icon status-action-icon">
-                <ShieldCheck size={16} />
-              </span>
-              <span>
-                <strong>Change status</strong>
-                <small>Activate or deactivate</small>
-              </span>
-              <ChevronRight size={15} />
-            </button>
+          )}
+          <button onClick={onStatus}>
+            <span className="drawer-action-icon status-action-icon">
+              <ShieldCheck size={16} />
+            </span>
+            <span>
+              <strong>{record.status === 'Active' ? 'Mark inactive' : 'Reactivate'}</strong>
+              <small>
+                {record.status === 'Active'
+                  ? 'Stop new operational use'
+                  : 'Restore operational use'}
+              </small>
+            </span>
+            <ChevronRight size={15} />
+          </button>
+          {!isArchived && (
             <button className="remove-action" onClick={onRemove}>
               <span className="drawer-action-icon remove-action-icon">
                 <Trash2 size={16} />
@@ -130,7 +148,20 @@ export function ClinicalManagementDetails({ type, record, onClose, onEdit, onSta
               </span>
               <ChevronRight size={15} />
             </button>
-          </div>
+          )}
+          {canHardDelete && (
+            <button className="remove-action" onClick={onHardDelete}>
+              <span className="drawer-action-icon remove-action-icon">
+                <Trash2 size={16} />
+              </span>
+              <span>
+                <strong>Delete permanently</strong>
+                <small>Permanently delete this record</small>
+              </span>
+              <ChevronRight size={15} />
+            </button>
+          )}
+        </div>
         <div className="drawer-divider" />
         <div className="drawer-section-title detail-section-title">
           <span>DETAILS</span>

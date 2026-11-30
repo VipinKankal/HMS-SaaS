@@ -95,7 +95,7 @@ class LabOrderServiceTest {
         when(numberingService.next("LAB_ORDER", organizationId, branchId, "LAB-"))
                 .thenReturn("LAB-000001");
         when(repository.save(any(LabOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(testMasterRepository.findById(testMasterId)).thenReturn(Optional.of(test));
+        when(testMasterRepository.findForUpdate(testMasterId)).thenReturn(Optional.of(test));
         when(itemRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
         when(itemRepository.findByLabOrderId(any())).thenReturn(List.of());
 

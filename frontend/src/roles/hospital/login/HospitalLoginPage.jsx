@@ -17,10 +17,10 @@ import { setAuth, setHospitalRoleAuth } from '../../../services/sessionManager';
 const ROLE_DASHBOARD_MAP = {
   HOSPITAL_OWNER: '/hospital-owner',
   HOSPITAL_ADMIN: '/hospital-admin',
-  DOCTOR: '/doctor/dashboard',
-  RECEPTIONIST: '/receptionist/dashboard',
+  DOCTOR: '/doctor',
+  RECEPTIONIST: '/receptionist',
   LABORATORY_STAFF: '/laboratory/worklist',
-  RADIOLOGY_STAFF: '/radiology/dashboard',
+  RADIOLOGY_STAFF: '/radiology',
 };
 
 function HospitalLoginPage() {

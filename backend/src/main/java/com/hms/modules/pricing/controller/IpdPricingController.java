@@ -40,8 +40,9 @@ public class IpdPricingController {
     @GetMapping("/history")
     public Object history(@RequestParam(required=false) String kind,@RequestParam(required=false) UUID serviceId,
                           @RequestParam(required=false) UUID branchId,@RequestParam(defaultValue="false") boolean upcoming,
+                          @RequestParam(defaultValue="false") boolean categoryPricing,
                           @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="25") int size) {
-        return ApiResponse.success(pricing.history(kind,serviceId,branchId,upcoming,page,size),"Price history",null);
+        return ApiResponse.success(pricing.history(kind,serviceId,branchId,upcoming,categoryPricing,page,size),"Price history",null);
     }
     @GetMapping("/packages")
     public Object packages(@RequestParam(required=false) UUID branchId,@RequestParam(required=false) String search,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="25") int size) {
@@ -53,7 +54,7 @@ public class IpdPricingController {
     }
     @GetMapping("/upcoming")
     public Object upcoming(@RequestParam(required=false) UUID branchId,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="25") int size) {
-        return history(null,null,branchId,true,page,size);
+        return history(null,null,branchId,true,false,page,size);
     }
     @GetMapping({"/overview","/analytics"})
     public Object analytics(@RequestParam(required=false) UUID branchId,@RequestParam(required=false) Instant from,@RequestParam(required=false) Instant to) {

@@ -3,6 +3,7 @@ package com.hms.modules.laboratory.mapper;
 import com.hms.modules.laboratory.dto.request.LabTestMasterRequest;
 import com.hms.modules.laboratory.dto.response.LabTestMasterResponse;
 import com.hms.modules.laboratory.entity.LabTestMaster;
+import com.hms.common.catalog.MasterRecordStatus;
 public final class LabTestMasterMapper {
 
     private LabTestMasterMapper() { }
@@ -24,10 +25,11 @@ public final class LabTestMasterMapper {
                 entity.getCreatedBy(), entity.getUpdatedBy(),
                 entity.getPrice() == null || entity.getPrice().signum() <= 0 ? "PRICING_PENDING" : "LEGACY_PRICE_REVIEW",
                 entity.getTurnaroundMinutes(),
-                entity.getStatus(),
+                MasterRecordStatus.effective(entity.getStatus(), entity.getDeletedAt()),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
-                entity.getVersion());
+                entity.getVersion(),
+                entity.getPriority());
     }
 
     public static void apply(LabTestMaster entity, LabTestMasterRequest request) {
@@ -51,5 +53,6 @@ public final class LabTestMasterMapper {
         entity.setCriticalValuePolicy(request.criticalValuePolicy());
         entity.setReportingDepartment(request.reportingDepartment());
         entity.setInternalNotes(request.internalNotes());
+        entity.setPriority(request.priority());
     }
 }

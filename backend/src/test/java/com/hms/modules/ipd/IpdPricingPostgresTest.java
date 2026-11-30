@@ -78,15 +78,19 @@ class IpdPricingPostgresTest {
         jdbc.update(
                 "insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'IPD','Owner',?,'ACTIVE','ACTIVE',now(),now())",
                 user, org, user + "@invalid.test");
+        jdbc.update("""
+                insert into facility_setup_batches(id,branch_id,setup_status,created_by,completed_at,completed_by)
+                values(?,?,'SETUP_COMPLETED',?,now(),?)
+                """, branch, branch, user, user);
         jdbc.update(
-                "insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,'IPD','Patient','ACTIVE',now(),now())",
-                patient, org, patient.toString());
+                "insert into patients(id,organization_id,branch_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,?,'IPD','Patient','ACTIVE',now(),now())",
+                patient, org, branch, patient.toString());
         jdbc.update(
-                "insert into wards(id,organization_id,branch_id,name,code,ward_type,status,created_at,updated_at) values(?,?,?,'General','GEN','GENERAL','ACTIVE',now(),now())",
-                ward, org, branch);
+                "insert into wards(id,organization_id,branch_id,name,code,ward_type,status,facility_setup_id,created_at,updated_at) values(?,?,?,'General','GEN','GENERAL','ACTIVE',?,now(),now())",
+                ward, org, branch, branch);
         jdbc.update(
-                "insert into beds(id,organization_id,branch_id,ward_id,bed_number,bed_type,status,active,created_at,updated_at) values(?,?,?,?,'B1','GENERAL','AVAILABLE',true,now(),now())",
-                bed, org, branch, ward);
+                "insert into beds(id,organization_id,branch_id,ward_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at) values(?,?,?,?,'B1','STANDARD','AVAILABLE',true,?,now(),now())",
+                bed, org, branch, ward, branch);
         authenticate("HOSPITAL_OWNER", org, branch);
     }
 
@@ -214,10 +218,71 @@ class IpdPricingPostgresTest {
 
     @Test
     void unpricedInventoryStaysVisibleAndWardFallbackIsExplicit() {
-        assertThat((List<?>) pricing.catalog("IPD_BED", branch, null, null, 0, 25).get("items")).hasSize(1);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) pricing
+                .catalog("IPD_BED", branch, null, null, 0, 25).get("items");
+        assertThat(items).hasSize(1);
+        assertThat(items.getFirst().get("setup_status")).isEqualTo("SETUP_COMPLETED");
+        assertThat(items.getFirst().get("pricing_readiness")).isEqualTo("PRICE_PENDING");
+        assertThat(items.getFirst().get("applicable_price")).isNull();
+        assertThat(items.getFirst().get("applicable_price_version_id")).isNull();
         assertThat(pricing.accommodation(org, branch, bed, Instant.now())).isNull();
         publish(row("IPD_WARD", ward, null, "1200", Instant.now().minusSeconds(1), null), "INITIAL");
         assertThat(pricing.accommodation(org, branch, bed, Instant.now()).amount()).isEqualByComparingTo("1200");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> readyItems = (List<Map<String, Object>>) pricing
+                .catalog("IPD_BED", branch, null, null, 0, 25).get("items");
+        assertThat(readyItems.getFirst().get("pricing_readiness")).isEqualTo("PRICE_READY");
+        assertThat((BigDecimal) readyItems.getFirst().get("applicable_price"))
+                .isEqualByComparingTo("1200");
+        assertThat(readyItems.getFirst().get("applicable_price_version_id")).isNotNull();
+        assertThat(readyItems.getFirst().get("applicable_price_kind")).isEqualTo("IPD_WARD");
+    }
+
+    @Test
+    void categoryBedTariffAutomaticallyCoversFutureBedsInTheSameWardOnly() {
+        String categoryKey = jdbc.queryForObject(
+                "select bed_category_key from ipd_pricing_inventory where kind='IPD_BED' and service_id=?",
+                String.class, bed);
+        var categoryRule = new IpdPricingService.Row("IPD_BED", bed, branch,
+                new BigDecimal("1250"), Instant.now().minusSeconds(1), "General bed category",
+                null, null, true, categoryKey);
+        publish(categoryRule, "INITIAL");
+
+        UUID sameCategoryBed = UUID.randomUUID();
+        jdbc.update("""
+                insert into beds(id,organization_id,branch_id,ward_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at)
+                values(?,?,?,?,'B2','STANDARD','AVAILABLE',true,?,now(),now())
+                """, sameCategoryBed, org, branch, ward, branch);
+        var inherited = pricing.accommodation(org, branch, sameCategoryBed, Instant.now());
+        assertThat(inherited).isNotNull();
+        assertThat(inherited.amount()).isEqualByComparingTo("1250");
+        UUID categoryVersionId = jdbc.queryForObject(
+                "select id from service_price_versions where ipd_category_pricing and ipd_pricing_category_key=?",
+                UUID.class, categoryKey);
+        assertThat(inherited.versionId()).isEqualTo(categoryVersionId);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> catalog = (List<Map<String, Object>>) pricing
+                .catalog("IPD_BED", branch, null, null, 0, 25).get("items");
+        assertThat(catalog).hasSize(2);
+        assertThat(catalog).extracting(item -> item.get("service_id"))
+                .containsExactlyInAnyOrder(bed, sameCategoryBed);
+        assertThat(catalog).allSatisfy(item -> {
+            assertThat(item.get("pricing_readiness")).isEqualTo("PRICE_READY");
+            assertThat(item.get("applicable_price_version_id")).isEqualTo(categoryVersionId);
+        });
+
+        UUID otherWard = UUID.randomUUID();
+        UUID otherWardBed = UUID.randomUUID();
+        jdbc.update("""
+                insert into wards(id,organization_id,branch_id,name,code,ward_type,status,facility_setup_id,created_at,updated_at)
+                values(?,?,?,'Private','PVT','PRIVATE','ACTIVE',?,now(),now())
+                """, otherWard, org, branch, branch);
+        jdbc.update("""
+                insert into beds(id,organization_id,branch_id,ward_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at)
+                values(?,?,?,?,'P1','STANDARD','AVAILABLE',true,?,now(),now())
+                """, otherWardBed, org, branch, otherWard, branch);
+        assertThat(pricing.accommodation(org, branch, otherWardBed, Instant.now())).isNull();
     }
 
     @Test
@@ -255,6 +320,29 @@ class IpdPricingPostgresTest {
                 admitted.id())).isZero();
         assertThat(jdbc.queryForObject("select ipd_daily_tariff from bed_assignments where admission_id=?",
                 BigDecimal.class, admitted.id())).isNull();
+    }
+
+    @Test
+    void receptionistCannotAdmitToAnEmergencyBedUntilItsPriceIsReady() {
+        UUID type = UUID.randomUUID();
+        jdbc.update(
+                "insert into admission_types(id,organization_id,name,code,status) values(?,?,'Emergency','EMERGENCY','ACTIVE')",
+                type, org);
+        authenticate("RECEPTIONIST", org, branch);
+        assertThatThrownBy(() -> admissions.create(
+                new com.hms.modules.ipd.dto.request.AdmissionRequest(patient, type, null, bed, "Emergency care")))
+                .isInstanceOf(BusinessValidationException.class)
+                .hasMessageContaining("require an effective published");
+        assertThat(jdbc.queryForObject("select count(*) from admissions where organization_id=?",
+                Integer.class, org)).isZero();
+
+        authenticate("HOSPITAL_OWNER", org, branch);
+        publish(row("IPD_BED", bed, branch, "2400", Instant.now().minusSeconds(1), null), "INITIAL");
+        authenticate("RECEPTIONIST", org, branch);
+        var admitted = admissions.create(
+                new com.hms.modules.ipd.dto.request.AdmissionRequest(patient, type, null, bed, "Emergency care"));
+        assertThat(jdbc.queryForObject("select ipd_daily_tariff from bed_assignments where admission_id=?",
+                BigDecimal.class, admitted.id())).isEqualByComparingTo("2400");
     }
 
     void closedAdmission() {
@@ -800,7 +888,10 @@ class IpdPricingPostgresTest {
         var available = (com.hms.modules.ipd.controller.IpdEffectivePricingController.Availability) response.data();
         assertThat(available.status()).isEqualTo("CONFIGURED");
         assertThat(available.price().amount()).isEqualByComparingTo("500");
-        assertThat(effectivePrices.bed(bed)).isNotNull();
+        var bedResponse = (com.hms.common.response.ApiResponse<?>) effectivePrices.bed(bed);
+        var bedAvailability = (com.hms.modules.ipd.controller.IpdEffectivePricingController.Availability) bedResponse.data();
+        assertThat(bedAvailability.status()).isEqualTo("PRICE_READY");
+        assertThat(bedAvailability.price().amount()).isEqualByComparingTo("2400");
         authenticate("RECEPTIONIST", org, UUID.randomUUID());
         assertThatThrownBy(() -> effectivePrices.bed(bed)).isInstanceOf(AuthorizationException.class);
     }

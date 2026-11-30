@@ -3,6 +3,7 @@ package com.hms.modules.ipd.mapper;
 import com.hms.modules.ipd.dto.request.RoomRequest;
 import com.hms.modules.ipd.dto.response.RoomResponse;
 import com.hms.modules.ipd.entity.Room;
+import com.hms.common.catalog.MasterRecordStatus;
 public final class RoomMapper {
 
     private RoomMapper() { }
@@ -16,7 +17,7 @@ public final class RoomMapper {
                 entity.getRoomNumber(),
                 entity.getServiceCode(),
                 entity.getRoomType(),
-                entity.getStatus(),
+                MasterRecordStatus.effective(entity.getStatus(), entity.getDeletedAt()),
                 entity.getCreatedAt(),
                 entity.getRoomName(),
                 entity.getLocation(),

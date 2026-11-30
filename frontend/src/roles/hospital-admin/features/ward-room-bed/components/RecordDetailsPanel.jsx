@@ -22,8 +22,10 @@ export function RecordDetailsPanel({
   onEdit,
   onStatus,
   onRemove,
+  onHardDelete,
 }) {
   const title = kind[0].toUpperCase() + kind.slice(1);
+  const isArchived = record.status === 'Archived';
   const Icon = kind === 'ward' ? Building2 : kind === 'room' ? ClipboardList : BedDouble;
   const ward = kind === 'ward' ? record : wards.find((item) => item.id === record.wardId);
   const room =
@@ -121,7 +123,7 @@ export function RecordDetailsPanel({
         </div>
         <div className="drawer-section-title">
           <span>RECORD ACTIONS</span>
-          <span>4 available</span>
+          <span>{isArchived ? '3 available' : '4 available'}</span>
         </div>
         <div className="drawer-actions">
           <button
@@ -140,40 +142,56 @@ export function RecordDetailsPanel({
             </span>
             <ChevronRight size={15} />
           </button>
-          <button onClick={onEdit}>
-            <span className="drawer-action-icon edit-action-icon">
-              <Edit3 size={16} />
-            </span>
-            <span>
-              <strong>Edit</strong>
-              <small>Update configuration</small>
-            </span>
-            <ChevronRight size={15} />
-          </button>
+          {!isArchived && (
+            <button onClick={onEdit}>
+              <span className="drawer-action-icon edit-action-icon">
+                <Edit3 size={16} />
+              </span>
+              <span>
+                <strong>Edit</strong>
+                <small>Update configuration</small>
+              </span>
+              <ChevronRight size={15} />
+            </button>
+          )}
           <button onClick={onStatus}>
             <span className="drawer-action-icon status-action-icon">
               <ShieldCheck size={16} />
             </span>
             <span>
-              <strong>Change status</strong>
-              <small>Activate or deactivate</small>
-            </span>
-            <ChevronRight size={15} />
-          </button>
-          <button className="remove-action" onClick={onRemove}>
-            <span className="drawer-action-icon remove-action-icon">
-              <Trash2 size={16} />
-            </span>
-            <span>
-              <strong>Remove</strong>
+              <strong>{record.status === 'Active' ? 'Mark inactive' : 'Reactivate'}</strong>
               <small>
-                {'Remove this '}
-                {kind}
-                {' record'}
+                {record.status === 'Active'
+                  ? 'Stop new operational use'
+                  : 'Restore operational use'}
               </small>
             </span>
             <ChevronRight size={15} />
           </button>
+          {!isArchived && (
+            <button className="remove-action" onClick={onRemove}>
+              <span className="drawer-action-icon remove-action-icon">
+                <Trash2 size={16} />
+              </span>
+              <span>
+                <strong>Archive</strong>
+                <small>Archive this {kind} record</small>
+              </span>
+              <ChevronRight size={15} />
+            </button>
+          )}
+          {isArchived && (
+            <button className="remove-action hard-delete-action" onClick={onHardDelete}>
+              <span className="drawer-action-icon remove-action-icon">
+                <Trash2 size={16} />
+              </span>
+              <span>
+                <strong>Delete permanently</strong>
+                <small>Permanently delete this {kind}</small>
+              </span>
+              <ChevronRight size={15} />
+            </button>
+          )}
         </div>
         <div className="drawer-divider" />
         <div className="drawer-section-title detail-section-title">

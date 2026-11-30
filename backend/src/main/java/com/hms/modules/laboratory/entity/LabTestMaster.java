@@ -59,6 +59,7 @@ public class LabTestMaster {
     @Column(name="critical_value_policy") private String criticalValuePolicy;
     @Column(name="reporting_department") private String reportingDepartment;
     @Column(name="internal_notes") private String internalNotes;
+    @Column(name="priority", length = 30) private String priority;
     @Column(name="created_by") private UUID createdBy;
     @Column(name="updated_by") private UUID updatedBy;
 
@@ -138,6 +139,8 @@ public class LabTestMaster {
     public void setReportingDepartment(String value) { reportingDepartment=value; }
     public String getInternalNotes() { return internalNotes; }
     public void setInternalNotes(String value) { internalNotes=value; }
+    public String getPriority() { return priority; }
+    public void setPriority(String value) { priority=value; }
     public UUID getCreatedBy() { return createdBy; }
     public void setCreatedBy(UUID value) { createdBy=value; }
     public UUID getUpdatedBy() { return updatedBy; }

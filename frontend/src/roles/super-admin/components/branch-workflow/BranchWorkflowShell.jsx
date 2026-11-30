@@ -5,10 +5,8 @@ import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
 import Button from '@mui/material/Button';
-import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
 import { useNavigate } from 'react-router-dom';
-import TextField from '@mui/material/TextField';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
@@ -19,6 +17,7 @@ import TableContainer from '@mui/material/TableContainer';
 import { Iconify } from '../../../../components/iconify';
 import { apiFetch } from '../../../../services/apiClient';
 import { DashboardContent } from '../../../../layouts/dashboard';
+import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 import { usePageSearch } from '../../../../components/search/PageSearchContext';
 import { MinimalsTable } from '../../../../components/common/table/MinimalsTable';
 
@@ -240,13 +239,21 @@ function BranchWorkflowShell({ active, title, description }) {
         </Box>
       </Box>
       {requestError && <Typography color="error" sx={{ mb: 2 }}>{requestError}</Typography>}
-      {active === 'requests' && <TextField select size="small" label="Request status" value={filter}
-        onChange={(event) => setFilter(event.target.value)} sx={{ mb: 2, minWidth: 220 }}>
-        <MenuItem value="ALL">All requests</MenuItem>
-        <MenuItem value="PENDING_APPROVAL">Pending approval</MenuItem>
-        <MenuItem value="APPROVED">Approved requests</MenuItem>
-        <MenuItem value="REJECTED">Rejected requests</MenuItem>
-      </TextField>}
+      {active === 'requests' && (
+        <PopupFilterMenu
+          ariaLabel="Request status"
+          buttonSx={{ mb: 2, minWidth: 220, justifyContent: 'space-between' }}
+          label="Request status"
+          onChange={setFilter}
+          options={[
+            { value: 'ALL', label: 'All requests' },
+            { value: 'PENDING_APPROVAL', label: 'Pending approval' },
+            { value: 'APPROVED', label: 'Approved requests' },
+            { value: 'REJECTED', label: 'Rejected requests' },
+          ]}
+          value={filter}
+        />
+      )}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {totals.map(([name, value, icon]) => (
           <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={name}>

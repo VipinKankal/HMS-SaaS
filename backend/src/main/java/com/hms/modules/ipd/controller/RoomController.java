@@ -99,4 +99,10 @@ public class RoomController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.delete(id, request.reason()), "Room removed", requestId));
     }
+    @DeleteMapping("/{id}/permanent")
+    public ResponseEntity<Void> hardDelete(
+            @PathVariable UUID id) {
+        service.hardDelete(id);
+        return ResponseEntity.noContent().build();
+    }
 }

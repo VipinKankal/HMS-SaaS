@@ -26,6 +26,22 @@ class ServiceCodeServiceTest {
     }
 
     @Test
+    void formatsClinicalCatalogCodesFromTheirSequences() {
+        when(jdbc.queryForObject("select nextval('sample_type_code_seq')", Long.class)).thenReturn(2L);
+        when(jdbc.queryForObject("select nextval('radiology_modality_code_seq')", Long.class)).thenReturn(3L);
+        when(jdbc.queryForObject("select nextval('radiology_procedure_category_code_seq')", Long.class))
+                .thenReturn(4L);
+        when(jdbc.queryForObject("select nextval('clinical_equipment_code_seq')", Long.class))
+                .thenReturn(5L, 6L);
+
+        assertThat(service.next("LS")).isEqualTo("LS002");
+        assertThat(service.next("RM")).isEqualTo("RM003");
+        assertThat(service.next("RC")).isEqualTo("RC004");
+        assertThat(service.next("LE")).isEqualTo("LE005");
+        assertThat(service.next("RE")).isEqualTo("RE006");
+    }
+
+    @Test
     void rejectsUnrecognizedCategoryBeforeQuery() {
         assertThatThrownBy(() -> service.next("OTHER")).isInstanceOf(IllegalArgumentException.class);
     }

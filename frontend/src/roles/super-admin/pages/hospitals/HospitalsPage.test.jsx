@@ -75,4 +75,23 @@ describe('HospitalsPage permanent deletion', () => {
     expect(apiFetch).toHaveBeenCalledWith('/api/v1/organizations/hospital-1', expect.objectContaining({ method: 'DELETE' }));
     expect(apiFetch).toHaveBeenCalledWith('/api/v1/organizations/hospital-2', expect.objectContaining({ method: 'DELETE' }));
   });
+
+  it('filters archived hospitals through the popup menu', async () => {
+    vi.mocked(apiFetch).mockReset();
+    vi.mocked(apiFetch).mockResolvedValueOnce(response({
+      data: { content: [
+        { id: 'hospital-1', name: 'Active Hospital', city: 'Pune', status: 'ACTIVE' },
+        { id: 'hospital-2', name: 'Archived Hospital', city: 'Pune', status: 'ARCHIVED' },
+      ] },
+      meta: { totalItems: 2 },
+    }));
+    render(<HospitalsPage />, { wrapper: MemoryRouter });
+
+    await screen.findByText('Active Hospital');
+    fireEvent.click(screen.getByRole('button', { name: 'Hospital status filter' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archived' }));
+
+    expect(screen.getByText('Archived Hospital')).toBeTruthy();
+    expect(screen.queryByText('Active Hospital')).toBeNull();
+  });
 });

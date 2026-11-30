@@ -370,10 +370,16 @@ export function RecordFormDialog({
                   />
                 </Field>
                 <Field label="Facilities">
-                  <input
+                  <SelectField
                     value={record.facilities || ''}
-                    onChange={(event) => update('facilities', event.target.value)}
-                    maxLength={250}
+                    onChange={(value) => update('facilities', value)}
+                    options={[
+                      'OXYGEN',
+                      'AIR_CONDITIONING',
+                      'ATTACHED_BATHROOM',
+                      'PATIENT_MONITOR',
+                      'ISOLATION',
+                    ]}
                   />
                 </Field>
               </>

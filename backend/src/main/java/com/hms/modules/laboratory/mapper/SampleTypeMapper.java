@@ -3,6 +3,7 @@ package com.hms.modules.laboratory.mapper;
 import com.hms.modules.laboratory.dto.request.SampleTypeRequest;
 import com.hms.modules.laboratory.dto.response.SampleTypeResponse;
 import com.hms.modules.laboratory.entity.SampleType;
+import com.hms.common.catalog.MasterRecordStatus;
 public final class SampleTypeMapper {
 
     private SampleTypeMapper() { }
@@ -14,7 +15,8 @@ public final class SampleTypeMapper {
                 entity.getName(),
                 entity.getCode(),
                 entity.getContainerType(),
-                entity.getStatus(),
+                entity.getDescription(),
+                MasterRecordStatus.effective(entity.getStatus(), entity.getDeletedAt()),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt());
     }
@@ -23,6 +25,7 @@ public final class SampleTypeMapper {
         entity.setName(request.name());
         entity.setCode(request.code());
         entity.setContainerType(request.containerType());
+        entity.setDescription(request.description());
         entity.setStatus(request.status());
     }
 }

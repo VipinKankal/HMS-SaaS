@@ -24,6 +24,6 @@ public class IpdEffectivePricingController {
     @GetMapping("/beds/{bedId}")
     public Object bed(@PathVariable UUID bedId) {
         authorize();var price=pricing.accommodation(auth.requireOrganizationId(),auth.requireBranchId(),bedId,Instant.now());
-        return ApiResponse.success(new Availability(price==null?"PRICING_REQUIRED":"CONFIGURED",price),"Effective accommodation pricing",null);
+        return ApiResponse.success(new Availability(price==null?"PRICE_PENDING":"PRICE_READY",price),"Effective accommodation pricing",null);
     }
 }

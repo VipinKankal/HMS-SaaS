@@ -26,7 +26,7 @@ public final class AppointmentMapper {
                 entity.getBookedBy(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
-                null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null);
     }
 
     public static AppointmentResponse withDisplay(Appointment entity, java.util.Map<String, Object> display) {
@@ -34,9 +34,15 @@ public final class AppointmentMapper {
         return new AppointmentResponse(base.id(), base.organizationId(), base.branchId(), base.patientId(), base.doctorId(),
                 base.departmentId(), base.appointmentTypeId(), base.appointmentNumber(), base.scheduledStartAt(),
                 base.scheduledEndAt(), base.status(), base.reason(), base.notes(), base.bookedBy(), base.createdAt(),
-                base.updatedAt(), text(display, "patient_name"), text(display, "patient_mrn"), text(display, "doctor_name"),
+                base.updatedAt(), text(display, "patient_name"), text(display, "patient_mrn"),
+                integer(display, "patient_age"), text(display, "patient_gender"), text(display, "doctor_name"),
                 text(display, "department_name"), text(display, "appointment_type_name"),
                 (java.math.BigDecimal) display.get("booking_fee"), null, text(display, "opd_token"), text(display, "queue_status"));
+    }
+
+    private static Integer integer(java.util.Map<String, Object> values, String key) {
+        Object value = values.get(key);
+        return value instanceof Number ? ((Number) value).intValue() : null;
     }
 
     private static String text(java.util.Map<String, Object> values, String key) {

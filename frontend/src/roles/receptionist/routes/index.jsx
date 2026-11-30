@@ -2,18 +2,12 @@ import { lazy, Suspense } from 'react';
 import { Navigate } from 'react-router-dom';
 import { LinearProgress } from '@mui/material';
 
-const Dashboard = lazy(() => import('../pages/Dashboard/Dashboard'));
-const Patients = lazy(() => import('../pages/Patients/Patients'));
-const PatientRegistration = lazy(() => import('../pages/PatientRegistration/PatientRegistration'));
-const Appointments = lazy(() => import('../pages/Appointments/Appointments'));
-const DoctorAutoSchedule = lazy(() => import('../pages/DoctorAutoSchedule/DoctorAutoSchedule'));
-const LiveQueue = lazy(() => import('../pages/LiveQueue/LiveQueue'));
-const BillingPayments = lazy(() => import('../pages/BillingPayments/BillingPayments'));
-const IPDAdmissionDischarge = lazy(
-  () => import('../pages/IPDAdmissionDischarge/IPDAdmissionDischarge')
+const ReceptionWorkspace = lazy(() =>
+  import('../features/reception/pages/ReceptionWorkspace').then((module) => ({
+    default: module.ReceptionWorkspace,
+  }))
 );
-const TasksHandover = lazy(() => import('../pages/TasksHandover/TasksHandover'));
-const ProfileSecurity = lazy(() => import('../pages/ProfileSecurity/ProfileSecurity'));
+
 const loading = (page) => (
   <Suspense
     fallback={
@@ -29,15 +23,10 @@ const loading = (page) => (
 
 export const receptionistRoutes = [
   { index: true, element: <Navigate to="dashboard" replace /> },
-  { path: 'dashboard', element: loading(<Dashboard />) },
-  { path: 'patients', element: loading(<Patients />) },
-  { path: 'patient-registration', element: loading(<PatientRegistration />) },
-  { path: 'appointments', element: loading(<Appointments />) },
-  { path: 'doctor-auto-schedule', element: loading(<DoctorAutoSchedule />) },
-  { path: 'live-queue', element: loading(<LiveQueue />) },
-  { path: 'billing-payments', element: loading(<BillingPayments />) },
-  { path: 'ipd-admission-discharge', element: loading(<IPDAdmissionDischarge />) },
-  { path: 'tasks-handover', element: loading(<TasksHandover />) },
-  { path: 'profile-security', element: loading(<ProfileSecurity />) },
+  { path: 'dashboard', element: loading(<ReceptionWorkspace />) },
+  { path: 'appointments', element: loading(<ReceptionWorkspace initialNav="Appointments" />) },
+  { path: 'patients', element: loading(<ReceptionWorkspace initialNav="Patients" />) },
+  { path: 'billing', element: loading(<ReceptionWorkspace initialNav="Billing & Payments" />) },
+  { path: 'ipd', element: loading(<ReceptionWorkspace initialNav="IPD Management" />) },
   { path: '*', element: <Navigate to="/receptionist/dashboard" replace /> },
 ];

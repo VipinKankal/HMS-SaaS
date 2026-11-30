@@ -40,6 +40,11 @@ public class IpdPricingAnalytics {
         var versions=jdbc.queryForList("""
             select service_kind,currency_code,count(*) as published_versions,min(price) as minimum_price,max(price) as maximum_price
             from service_price_versions where organization_id=? and ipd_pricing and (?::uuid is null or branch_id=? or branch_id is null)
+            and (service_kind not in ('IPD_WARD','IPD_ROOM','IPD_BED') or exists (
+                 select 1 from ipd_pricing_inventory i where i.kind=service_price_versions.service_kind
+                   and i.service_id=service_price_versions.service_id and i.branch_id=service_price_versions.branch_id
+                   and (i.facility_setup_id is null or exists (select 1 from facility_setup_batches fs
+                        where fs.id=i.facility_setup_id and fs.setup_status='SETUP_COMPLETED'))))
             and created_at>=? and created_at<? group by service_kind,currency_code order by service_kind
             """,scope);
         var allocations=jdbc.queryForList("""
@@ -85,6 +90,8 @@ public class IpdPricingAnalytics {
             from admissions a where a.organization_id=? and (?::uuid is null or a.branch_id=?)
             order by a.admitted_at desc,a.id limit ? offset ?
             """,org,branch,branch,limit,Math.max(0,page)*limit);
-        return Map.of("items",rows,"totalElements",jdbc.queryForObject("select count(*) from admissions where organization_id=? and (?::uuid is null or branch_id=?)",Long.class,org,branch,branch));
+        return Map.of("items",rows,"totalElements",jdbc.queryForObject("""
+            select count(*) from admissions a where a.organization_id=? and (?::uuid is null or a.branch_id=?)
+            """,Long.class,org,branch,branch));
     }
 }

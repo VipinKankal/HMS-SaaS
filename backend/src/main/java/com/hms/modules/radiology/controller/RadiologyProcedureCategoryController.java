@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -65,8 +66,24 @@ public class RadiologyProcedureCategoryController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<RadiologyProcedureCategoryResponse>> delete(
             @PathVariable UUID id,
+            @Valid @RequestBody StatusRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.delete(id), "Radiology procedure category deactivated", requestId));
+                service.delete(id, request.reason()), "Radiology procedure category archived", requestId));
     }
+    @DeleteMapping("/{id}/permanent")
+    public ResponseEntity<Void> hardDelete(@PathVariable UUID id) {
+        service.hardDelete(id);
+        return ResponseEntity.noContent().build();
+    }
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ApiResponse<RadiologyProcedureCategoryResponse>> changeStatus(
+            @PathVariable UUID id, @Valid @RequestBody StatusRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(service.changeStatus(id, request.status(), request.reason()),
+                "Radiology category status updated", requestId));
+    }
+    public record StatusRequest(
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp = "(?i)ACTIVE|INACTIVE|ARCHIVED") String status,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 500) String reason) { }
 }

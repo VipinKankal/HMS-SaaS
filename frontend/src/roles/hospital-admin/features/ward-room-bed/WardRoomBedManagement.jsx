@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import {
   Filter,
   Search,
@@ -5,8 +6,8 @@ import {
   BedDouble,
   Building2,
   FilePlus2,
-  RefreshCw,
   ShieldCheck,
+  LockKeyhole,
   ChevronRight,
   ClipboardList,
   SlidersHorizontal,
@@ -15,6 +16,8 @@ import {
 import BedList from './components/BedList';
 import WardList from './components/WardList';
 import RoomList from './components/RoomList';
+import { getFacilitySetup } from './services/wardRoomBedApi';
+import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 
 const tabs = [
   { id: 'ward', label: 'Wards', icon: Building2 },
@@ -32,7 +35,6 @@ export default function WardRoomBedManagement({
   totalBeds,
   occupancyCounts,
   occupancyOptions,
-  percentages,
   filteredRows,
   wardCounts,
   currentRows,
@@ -47,6 +49,38 @@ export default function WardRoomBedManagement({
   error,
   onRetry,
 }) {
+  const [facilitySetup, setFacilitySetup] = useState(null);
+  const [setupLoading, setSetupLoading] = useState(true);
+  const [setupError, setSetupError] = useState('');
+  useEffect(() => {
+    let active = true;
+    getFacilitySetup()
+      .then((setup) => {
+        if (active) setFacilitySetup(setup);
+      })
+      .catch((error) => {
+        if (active) setSetupError(error instanceof Error ? error.message : 'Unable to load setup status.');
+      })
+      .finally(() => {
+        if (active) setSetupLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [wards, rooms, beds]);
+
+  const retryFacilitySetup = async () => {
+    setSetupError('');
+    setSetupLoading(true);
+    try {
+      setFacilitySetup(await getFacilitySetup());
+    } catch (error) {
+      setSetupError(error instanceof Error ? error.message : 'Unable to load setup status.');
+    } finally {
+      setSetupLoading(false);
+    }
+  };
+
   return (
     <div className="page-content">
       <div className="breadcrumbs">
@@ -85,6 +119,23 @@ export default function WardRoomBedManagement({
           {' Wards, rooms, and beds are loaded from the active hospital branch.'}
         </span>
       </div>
+      {setupLoading ? (
+        <div className="facility-setup-panel" role="status">Loading facility setup status...</div>
+      ) : setupError && !facilitySetup ? (
+        <div className="facility-setup-panel facility-setup-error" role="alert">
+          <strong>Facility setup status unavailable</strong>
+          <span>{setupError}</span>
+          <button type="button" className="secondary-button" onClick={retryFacilitySetup}>Retry</button>
+        </div>
+      ) : facilitySetup?.setupStatus === 'NOT_STARTED' ? (
+        <div className="facility-setup-panel" role="status">
+          <LockKeyhole size={18} />
+          <div>
+            <strong>No facility addition in progress</strong>
+            <span>New records stay private until the required ward, room, and available bed are added.</span>
+          </div>
+        </div>
+      ) : null}
       <section className="summary-grid" aria-label="Facility summary">
         <SummaryCard
           icon={<Building2 size={17} />}
@@ -108,65 +159,6 @@ export default function WardRoomBedManagement({
           tint="teal"
         />
       </section>
-      <section className="occupancy-panel">
-        <div className="occupancy-head">
-          <div>
-            <span className="eyebrow">CAPACITY SNAPSHOT</span>
-            <h2>Bed occupancy overview</h2>
-          </div>
-          <button
-            type="button"
-            className="updated-label occupancy-refresh"
-            onClick={onRetry}
-            disabled={loading}
-            aria-label="Refresh bed occupancy"
-          >
-            <RefreshCw size={12} className={loading ? 'is-spinning' : ''} />
-            <span className="live-dot" />
-            {loading ? 'Refreshing...' : 'Refresh live status'}
-          </button>
-        </div>
-        <div className="occupancy-content">
-          <div
-            className="occupancy-track"
-            role="img"
-            aria-label={occupancyOptions
-              .map((status) => `${status}: ${occupancyCounts[status]}`)
-              .join(', ')}
-          >
-            {occupancyOptions.map((status) => (
-              <span
-                className={`occupancy-segment segment-${status.toLowerCase()}`}
-                style={{ width: `${totalBeds ? (occupancyCounts[status] / totalBeds) * 100 : 0}%` }}
-                key={status}
-              />
-            ))}
-          </div>
-          <div className="occupancy-legend">
-            {occupancyOptions.map((status) => (
-              <button
-                type="button"
-                className={`occupancy-stat ${
-                  activeTab === 'bed' && occupancyFilter === status ? 'is-selected' : ''
-                }`}
-                aria-pressed={activeTab === 'bed' && occupancyFilter === status}
-                onClick={() => {
-                  setActiveTab('bed');
-                  setSearch('');
-                  setStatusFilter('All statuses');
-                  setOccupancyFilter(occupancyFilter === status ? 'All occupancy' : status);
-                }}
-                key={status}
-              >
-                <span className={`legend-dot dot-${status.toLowerCase()}`} />
-                <span className="legend-name">{status}</span>
-                <strong>{occupancyCounts[status]}</strong>
-                <span className="legend-percent">{percentages[status]}%</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
       <section className="records-panel">
         <div className="records-topline">
           <div>
@@ -186,7 +178,7 @@ export default function WardRoomBedManagement({
               onClick={() => {
                 setActiveTab(id);
                 setSearch('');
-                setStatusFilter('All statuses');
+                setStatusFilter('Active');
                 setOccupancyFilter('All occupancy');
               }}
               key={id}
@@ -218,35 +210,37 @@ export default function WardRoomBedManagement({
               }
             />
           </label>
-          <label className="filter-select">
-            <Filter size={15} />
-            <span className="sr-only">Configuration status</span>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-              <option>All statuses</option>
-              <option>Active</option>
-              <option>Inactive</option>
-            </select>
-          </label>
+          <PopupFilterMenu
+            ariaLabel="Configuration status"
+            className="filter-menu-button"
+            label="Status"
+            onChange={setStatusFilter}
+            options={['All statuses', 'Active', 'Inactive', 'Archived'].map((status) => ({
+              value: status,
+              label: status,
+            }))}
+            startIcon={<Filter size={15} />}
+            value={statusFilter}
+          />
           {activeTab === 'bed' && (
-            <label className="filter-select occupancy-filter">
-              <SlidersHorizontal size={15} />
-              <span className="sr-only">Occupancy status</span>
-              <select
-                value={occupancyFilter}
-                onChange={(event) => setOccupancyFilter(event.target.value)}
-              >
-                <option>All occupancy</option>
-                {occupancyOptions.map((status) => (
-                  <option key={status}>{status}</option>
-                ))}
-              </select>
-            </label>
+            <PopupFilterMenu
+              ariaLabel="Occupancy status"
+              className="filter-menu-button occupancy-filter"
+              label="Occupancy"
+              onChange={setOccupancyFilter}
+              options={['All occupancy', ...occupancyOptions].map((status) => ({
+                value: status,
+                label: status,
+              }))}
+              startIcon={<SlidersHorizontal size={15} />}
+              value={occupancyFilter}
+            />
           )}
           <button
             className="filter-reset"
             onClick={() => {
               setSearch('');
-              setStatusFilter('All statuses');
+              setStatusFilter('Active');
               setOccupancyFilter('All occupancy');
             }}
           >

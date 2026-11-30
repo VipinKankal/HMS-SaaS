@@ -22,7 +22,6 @@ import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.ipd.dto.request.BedRequest;
-import com.hms.modules.ipd.dto.request.BulkBedRequest;
 import com.hms.modules.ipd.dto.request.ConfigurationStatusRequest;
 import com.hms.modules.ipd.dto.request.CatalogRemovalRequest;
 import com.hms.modules.ipd.dto.request.BedMaintenanceRequest;
@@ -45,12 +44,14 @@ public class BedController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String bedType,
             @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) String configurationStatus,
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.list(roomId, wardId, status, bedType, active, search, page, size), "Beds retrieved", requestId));
+                service.list(roomId, wardId, status, bedType, active, configurationStatus, search, page, size),
+                "Beds retrieved", requestId));
     }
     @GetMapping("/available")
     public ResponseEntity<ApiResponse<PageResponse<BedResponse>>> available(
@@ -82,12 +83,6 @@ public class BedController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Bed created", requestId));
     }
-    @PostMapping("/bulk")
-    public ResponseEntity<ApiResponse<java.util.List<BedResponse>>> createBulk(
-            @Valid @RequestBody BulkBedRequest request,
-            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(service.createBulk(request), "Beds created", requestId));
-    }
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<BedResponse>> update(
             @PathVariable UUID id,
@@ -118,6 +113,12 @@ public class BedController {
             @Valid @RequestBody CatalogRemovalRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(service.delete(id, request.reason()), "Bed removed", requestId));
+    }
+    @DeleteMapping("/{id}/permanent")
+    public ResponseEntity<Void> hardDelete(
+            @PathVariable UUID id) {
+        service.hardDelete(id);
+        return ResponseEntity.noContent().build();
     }
     @GetMapping("/options")
     public ResponseEntity<ApiResponse<com.hms.modules.ipd.service.BedInventoryOptions.Options>> options(

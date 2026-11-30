@@ -30,13 +30,20 @@ class RoomConfigurationIntegrationTest {
     @Autowired BedRepository beds;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     UUID organization = UUID.randomUUID(), branch = UUID.randomUUID(), user = UUID.randomUUID();
-    @BeforeEach void authenticate() { authenticate("HOSPITAL_ADMIN", branch); }
+    @BeforeEach void authenticate() { persistBranch(branch); authenticate("HOSPITAL_ADMIN", branch); }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
     void authenticate(String role, UUID assigned) {
         var principal = new AuthenticatedUser(user,organization,assigned,Set.of(role),Set.of(),0);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of()));
     }
+    void persistBranch(UUID id) {
+        jdbc.update("insert into organizations(id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) values (?, 'Room integration', ?, ?, ?, 'Asia/Kolkata','INR','ACTIVE',now(),now()) on conflict (id) do nothing",
+                organization, organization.toString(), organization.toString().replace("-", ""), organization + "@room-integration.invalid");
+        jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values (?,?,'Room integration',?,'Asia/Kolkata','ACTIVE',now(),now()) on conflict (id) do nothing",
+                id, organization, id.toString());
+    }
     UUID ward(UUID assigned, String status) {
+        persistBranch(assigned);
         Ward w=new Ward(); w.setOrganizationId(organization); w.setBranchId(assigned); w.setName("Room integration ward"); w.setStatus(status);
         return wards.saveAndFlush(w).getId();
     }

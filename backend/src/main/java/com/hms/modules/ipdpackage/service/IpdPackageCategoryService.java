@@ -12,5 +12,6 @@ public interface IpdPackageCategoryService {
     IpdPackageCategoryResponse create(IpdPackageCategoryRequest request);
     IpdPackageCategoryResponse update(UUID id, IpdPackageCategoryRequest request);
     IpdPackageCategoryResponse changeStatus(UUID id, IpdPackageCategoryStatusRequest request);
-    IpdPackageCategoryResponse delete(UUID id);
+    IpdPackageCategoryResponse delete(UUID id, String reason);
+    void hardDelete(UUID id);
 }

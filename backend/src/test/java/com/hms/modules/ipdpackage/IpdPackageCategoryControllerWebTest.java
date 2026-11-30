@@ -106,10 +106,10 @@ class IpdPackageCategoryControllerWebTest {
         UUID id = UUID.randomUUID();
         IpdPackageCategoryResponse response = new IpdPackageCategoryResponse(
                 id, UUID.randomUUID(), UUID.randomUUID(), "IPC001", "Surgical",
-                "Updated", "INACTIVE", Instant.now(), Instant.now());
+                "Updated", "ARCHIVED", Instant.now(), Instant.now());
         when(service.update(eq(id), any(IpdPackageCategoryRequest.class))).thenReturn(response);
         when(service.changeStatus(eq(id), any(IpdPackageCategoryStatusRequest.class))).thenReturn(response);
-        when(service.delete(id)).thenReturn(response);
+        when(service.delete(id, "Retired")).thenReturn(response);
 
         mockMvc.perform(put("/api/v1/hospital-admin/ipd-package-categories/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -120,11 +120,15 @@ class IpdPackageCategoryControllerWebTest {
         mockMvc.perform(patch("/api/v1/hospital-admin/ipd-package-categories/{id}/status", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"status":"INACTIVE"}
+                                {"status":"INACTIVE","reason":"Temporary closure"}
                                 """))
                 .andExpect(status().isOk());
-        mockMvc.perform(delete("/api/v1/hospital-admin/ipd-package-categories/{id}", id))
+        mockMvc.perform(delete("/api/v1/hospital-admin/ipd-package-categories/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"ARCHIVED","reason":"Retired"}
+                                """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("INACTIVE"));
+                .andExpect(jsonPath("$.data.status").value("ARCHIVED"));
     }
 }

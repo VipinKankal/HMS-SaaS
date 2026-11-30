@@ -19,6 +19,11 @@ public class ServiceCodeService {
             case "ROM" -> "room_service_code_seq";
             case "BED" -> "bed_service_code_seq";
             case "IPC" -> "ipd_package_category_code_seq";
+            case "LC" -> "lab_test_category_code_seq";
+            case "LS" -> "sample_type_code_seq";
+            case "RM" -> "radiology_modality_code_seq";
+            case "RC" -> "radiology_procedure_category_code_seq";
+            case "LE", "RE" -> "clinical_equipment_code_seq";
             case "SVC" -> "service_master_code_seq";
             default -> throw new IllegalArgumentException("Unsupported service category");
         };

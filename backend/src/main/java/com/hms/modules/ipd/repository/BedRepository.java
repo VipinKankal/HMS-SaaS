@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 import com.hms.modules.ipd.entity.Bed;
 public interface BedRepository extends JpaRepository<Bed, UUID> {
@@ -17,6 +18,7 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
     long countByRoomIdAndStatus(UUID roomId, String status);
     long countByRoomIdAndDeletedAtIsNull(UUID roomId);
     long countByRoomIdAndStatusAndDeletedAtIsNull(UUID roomId, String status);
+    long countByWardId(UUID wardId);
     long countByWardIdAndDeletedAtIsNull(UUID wardId);
     long countByWardIdAndStatusAndDeletedAtIsNull(UUID wardId, String status);
     boolean existsByRoomId(UUID roomId);
@@ -47,18 +49,110 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
     @Query("""
             select b from Bed b
             where b.organizationId = :org and b.branchId = :branch
-              and b.deletedAt is null
               and (:ward is null or b.wardId = :ward)
               and (:room is null or b.roomId = :room)
+              and (b.facilitySetupId is null
+                   or exists (select fs.id from FacilitySetupBatch fs
+                              where fs.id = b.facilitySetupId and fs.setupStatus = 'SETUP_COMPLETED')
+                   or (:createdBy is not null and b.createdBy = :createdBy))
               and (:status is null or b.status = :status)
               and (:type is null or b.bedType = :type)
               and (:active is null or b.active = :active)
+              and (:configurationStatus = 'ALL'
+                   or (:configurationStatus = 'ARCHIVED' and b.deletedAt is not null)
+                   or (:configurationStatus = 'ACTIVE' and b.deletedAt is null and b.active = true)
+                   or (:configurationStatus = 'INACTIVE' and b.deletedAt is null and b.active = false))
               and (cast(:search as string) is null
                    or locate(lower(cast(:search as string)), lower(b.bedNumber)) > 0)
             """)
     Page<Bed> searchInventory(@Param("org") UUID org, @Param("branch") UUID branch,
             @Param("ward") UUID ward, @Param("room") UUID room, @Param("status") String status,
-            @Param("type") String type, @Param("active") Boolean active, @Param("search") String search, Pageable pageable);
+            @Param("type") String type, @Param("active") Boolean active,
+            @Param("configurationStatus") String configurationStatus,
+            @Param("search") String search, @Param("createdBy") UUID createdBy, Pageable pageable);
+
+    @Query(value = """
+            select d.* from beds d
+            left join rooms r on r.id = d.room_id and r.branch_id = d.branch_id
+            left join wards w on w.id = d.ward_id and w.branch_id = d.branch_id
+            where d.organization_id = :org and d.branch_id = :branch
+              and d.deleted_at is null and d.active = true and d.status = 'AVAILABLE'
+              and w.id is not null and w.deleted_at is null and w.status = 'ACTIVE'
+              and (d.room_id is null or (r.id is not null and r.deleted_at is null and r.status = 'ACTIVE'))
+              and (:room is null or d.room_id = :room)
+              and (:ward is null or d.ward_id = :ward)
+              and (d.facility_setup_id is null or exists (
+                  select 1 from facility_setup_batches fs
+                  where fs.id = d.facility_setup_id and fs.setup_status = 'SETUP_COMPLETED'))
+              and (
+                  exists (select 1 from service_price_versions p
+                          where p.organization_id = d.organization_id and p.service_kind = 'IPD_BED'
+                            and p.service_id = d.id and p.ipd_pricing and p.effective_from <= :at
+                            and (p.branch_id = d.branch_id or p.branch_id is null))
+                  or exists (select 1 from service_price_versions p
+                             where p.organization_id = d.organization_id and p.service_kind = 'IPD_BED'
+                               and p.ipd_pricing and p.ipd_category_pricing
+                               and p.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(d.bed_type)
+                               and p.effective_from <= :at and (p.branch_id = d.branch_id or p.branch_id is null))
+                  or exists (select 1 from service_price_versions p
+                             where p.organization_id = d.organization_id and p.service_kind = 'IPD_ROOM'
+                               and p.service_id = r.id and p.ipd_pricing and p.effective_from <= :at
+                               and (p.branch_id = d.branch_id or p.branch_id is null))
+                  or exists (select 1 from service_price_versions p
+                             where p.organization_id = d.organization_id and p.service_kind = 'IPD_ROOM'
+                               and p.ipd_pricing and p.ipd_category_pricing
+                               and p.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(r.room_type)
+                               and p.effective_from <= :at and (p.branch_id = d.branch_id or p.branch_id is null))
+                  or exists (select 1 from service_price_versions p
+                             where p.organization_id = d.organization_id and p.service_kind = 'IPD_WARD'
+                               and p.service_id = w.id and p.ipd_pricing and p.effective_from <= :at
+                               and (p.branch_id = d.branch_id or p.branch_id is null))
+              )
+            order by d.bed_number asc
+            """, countQuery = """
+            select count(*) from beds d
+            left join rooms r on r.id = d.room_id and r.branch_id = d.branch_id
+            left join wards w on w.id = d.ward_id and w.branch_id = d.branch_id
+            where d.organization_id = :org and d.branch_id = :branch
+              and d.deleted_at is null and d.active = true and d.status = 'AVAILABLE'
+              and w.id is not null and w.deleted_at is null and w.status = 'ACTIVE'
+              and (d.room_id is null or (r.id is not null and r.deleted_at is null and r.status = 'ACTIVE'))
+              and (:room is null or d.room_id = :room)
+              and (:ward is null or d.ward_id = :ward)
+              and (d.facility_setup_id is null or exists (
+                  select 1 from facility_setup_batches fs
+                  where fs.id = d.facility_setup_id and fs.setup_status = 'SETUP_COMPLETED'))
+              and (
+                  exists (select 1 from service_price_versions p
+                          where p.organization_id = d.organization_id and p.service_kind = 'IPD_BED'
+                            and p.service_id = d.id and p.ipd_pricing and p.effective_from <= :at
+                            and (p.branch_id = d.branch_id or p.branch_id is null))
+                  or exists (select 1 from service_price_versions p
+                             where p.organization_id = d.organization_id and p.service_kind = 'IPD_BED'
+                               and p.ipd_pricing and p.ipd_category_pricing
+                               and p.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(d.bed_type)
+                               and p.effective_from <= :at and (p.branch_id = d.branch_id or p.branch_id is null))
+                  or exists (select 1 from service_price_versions p
+                             where p.organization_id = d.organization_id and p.service_kind = 'IPD_ROOM'
+                               and p.service_id = r.id and p.ipd_pricing and p.effective_from <= :at
+                               and (p.branch_id = d.branch_id or p.branch_id is null))
+                  or exists (select 1 from service_price_versions p
+                             where p.organization_id = d.organization_id and p.service_kind = 'IPD_ROOM'
+                               and p.ipd_pricing and p.ipd_category_pricing
+                               and p.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(r.room_type)
+                               and p.effective_from <= :at and (p.branch_id = d.branch_id or p.branch_id is null))
+                  or exists (select 1 from service_price_versions p
+                             where p.organization_id = d.organization_id and p.service_kind = 'IPD_WARD'
+                               and p.service_id = w.id and p.ipd_pricing and p.effective_from <= :at
+                               and (p.branch_id = d.branch_id or p.branch_id is null))
+              )
+            """, nativeQuery = true)
+    Page<Bed> findAvailablePriceReady(@Param("org") UUID organizationId,
+                                     @Param("branch") UUID branchId,
+                                     @Param("room") UUID roomId,
+                                     @Param("ward") UUID wardId,
+                                     @Param("at") Instant at,
+                                     Pageable pageable);
 
     @Query("""
             select b from Bed b
@@ -67,6 +161,9 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
               and (:branchId is null or b.branchId = :branchId)
               and (:wardId is null or b.wardId = :wardId)
               and (:roomId is null or b.roomId = :roomId)
+              and (b.facilitySetupId is null or exists (
+                  select fs.id from FacilitySetupBatch fs
+                  where fs.id = b.facilitySetupId and fs.setupStatus = 'SETUP_COMPLETED'))
               and (:status is null or b.status = :status)
             """)
     Page<Bed> searchByOrgAndBranch(@Param("organizationId") UUID organizationId,
@@ -80,6 +177,9 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
             select b.status, count(b) from Bed b
             where b.organizationId = :organizationId
               and (:branchId is null or b.branchId = :branchId)
+              and (b.facilitySetupId is null or exists (
+                  select fs.id from FacilitySetupBatch fs
+                  where fs.id = b.facilitySetupId and fs.setupStatus = 'SETUP_COMPLETED'))
             group by b.status
             """)
     java.util.List<Object[]> countStatusForOwner(@Param("organizationId") UUID organizationId,

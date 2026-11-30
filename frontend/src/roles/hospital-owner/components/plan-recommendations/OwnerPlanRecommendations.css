@@ -1,0 +1,22 @@
+.owner-plan-recommendations { margin-bottom:18px; }
+.owner-plan-recommendations__eyebrow { display:flex;align-items:center;gap:7px;color:#8da4c2;font-size:11px;font-weight:700;letter-spacing:.08em; }
+.owner-plan-recommendations__header h2 { margin:8px 0 4px; }
+.owner-plan-recommendations__header p { margin:0;color:#9aa8bb;font-size:13px; }
+.owner-plan-recommendations__message { margin-top:12px;padding:10px 12px;border-radius:7px;font-size:13px; }
+.owner-plan-recommendations__message--error { color:#ffd5d5;background:#40212a; }
+.owner-plan-recommendations__message--success { color:#c8f4dc;background:#17392c; }
+.owner-plan-recommendations__list { display:grid;gap:15px;margin-top:18px; }
+.owner-plan-recommendations__item { border-top:1px solid #253143;padding-top:15px; }
+.owner-plan-recommendations__summary { display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px; }
+.owner-plan-recommendations__summary > div { display:grid;gap:5px; }
+.owner-plan-recommendations__summary strong { color:#e7edf5;font-size:14px; }
+.owner-plan-recommendations__label { color:#9aa8bb;font-size:11px;text-transform:uppercase;letter-spacing:.05em; }
+.owner-plan-recommendations__visit { display:flex!important;align-items:center;gap:5px;color:#9aa8bb;font-size:12px; }
+.owner-plan-recommendations__report { margin-top:14px;padding:12px;border-radius:7px;background:#0d1420; }
+.owner-plan-recommendations__report p { margin:6px 0 0;color:#d4deeb;font-size:13px;white-space:pre-wrap; }
+.owner-plan-recommendations__reason { display:grid;gap:7px;margin-top:14px;color:#c7d2e1;font-size:12px;font-weight:600; }
+.owner-plan-recommendations__reason textarea { width:100%;resize:vertical;border:1px solid #344256;border-radius:7px;padding:10px 12px;background:#0d1420;color:#f2f5fa;font:inherit; }
+.owner-plan-recommendations__reason textarea:focus { outline:2px solid #638be8;outline-offset:1px; }
+.owner-plan-recommendations__actions { display:flex;flex-wrap:wrap;gap:10px;margin-top:12px; }
+.owner-plan-recommendations__actions button { display:inline-flex;align-items:center;gap:7px; }
+.owner-plan-recommendations__empty { margin:14px 0 0;color:#9aa8bb;font-size:13px; }

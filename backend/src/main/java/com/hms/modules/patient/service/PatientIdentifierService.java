@@ -83,6 +83,10 @@ public class PatientIdentifierService {
         Patient patient = patientRepository.findById(patientId)
                 .orElseThrow(() -> new ResourceNotFoundException(PATIENT_NOT_FOUND_CODE, "Patient not found"));
         authorizationService.requireOrganizationMatch(patient.getOrganizationId());
+        if (authorizationService.hasRole("RECEPTIONIST")
+                && !authorizationService.requireBranchId().equals(patient.getBranchId())) {
+            throw new ResourceNotFoundException(PATIENT_NOT_FOUND_CODE, "Patient not found");
+        }
         return patient;
     }
 }

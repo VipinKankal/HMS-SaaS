@@ -10,7 +10,6 @@ public record RadiologyModalityRequest(
         @Size(max = 150, message = "must be at most 150 characters")
         String name,
 
-        @NotBlank(message = "must not be blank")
         @Size(max = 100, message = "must be at most 100 characters")
         String code,
 
@@ -22,6 +21,14 @@ public record RadiologyModalityRequest(
         @Size(max = 255, message = "must be at most 255 characters")
         String location,
 
+        @Size(max = 500, message = "must be at most 500 characters")
+        String description,
+
         @Size(max = 30, message = "must be at most 30 characters")
         String status
-) { }
+) {
+    public RadiologyModalityRequest(String name, String code, UUID modalityTypeId, String aeTitle,
+                                    String location, String status) {
+        this(name, code, modalityTypeId, aeTitle, location, null, status);
+    }
+}

@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
@@ -80,9 +81,14 @@ public class RadiologyOrderService {
         authorizationService.requirePermission(PERMISSION_ORDER_CREATE);
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
-        RadiologyProcedure procedure = procedureRepository.findById(request.procedureId()).orElseThrow(() ->
+        RadiologyProcedure procedure = procedureRepository.findForUpdate(request.procedureId()).orElseThrow(() ->
                 new ResourceNotFoundException("RADIOLOGY_PROCEDURE_NOT_FOUND", "Radiology procedure not found"));
         authorizationService.requireOrganizationMatch(procedure.getOrganizationId());
+        if (!"ACTIVE".equals(procedure.getStatus()) || procedure.getDeletedAt() != null)
+            throw new BusinessValidationException("RADIOLOGY_PROCEDURE_INACTIVE",
+                    "Inactive or archived radiology services cannot be ordered");
+        if (procedure.getBranchId() != null && !branchId.equals(procedure.getBranchId()))
+            throw new ResourceNotFoundException("RADIOLOGY_PROCEDURE_NOT_FOUND", "Radiology procedure not found");
 
         RadiologyOrder entity = new RadiologyOrder();
         RadiologyOrderMapper.apply(entity, request);

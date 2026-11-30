@@ -1,9 +1,0 @@
-.pricing-history-drawer .MuiPaper-root {
-  overflow: hidden;
-}
-
-.pricing-history-drawer .MuiDrawer-paper {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}

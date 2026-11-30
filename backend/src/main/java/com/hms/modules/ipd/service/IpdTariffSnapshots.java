@@ -34,9 +34,11 @@ public class IpdTariffSnapshots {
         billing.postAdmission(admission,jdbc.queryForMap("select * from ipd_admission_pricing where admission_id=?",admission.getId()));
     }
     @Transactional
-    public void occupancy(BedAssignment assignment,Bed bed,Instant at) {
+    public void occupancy(BedAssignment assignment,Bed bed,Instant at,boolean requirePrice) {
         var price=pricing.accommodation(bed.getOrganizationId(),bed.getBranchId(),bed.getId(),at);
         if(price==null) {
+            if(requirePrice) throw new BusinessValidationException("IPD_ACCOMMODATION_PRICING_REQUIRED",
+                    "Receptionist admissions require an effective published bed, room, or ward tariff");
             if(emergency(assignment.getAdmissionId())) {review(assignment.getAdmissionId(),"EMERGENCY_OCCUPANCY_TARIFF_MISSING",assignment.getId());return;}
             throw new BusinessValidationException("IPD_ACCOMMODATION_PRICING_REQUIRED","No applicable bed, room or ward tariff; Owner pricing or an approved financial exception is required");
         }

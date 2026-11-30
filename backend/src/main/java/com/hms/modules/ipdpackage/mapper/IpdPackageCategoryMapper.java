@@ -3,6 +3,7 @@ package com.hms.modules.ipdpackage.mapper;
 import com.hms.modules.ipdpackage.dto.IpdPackageCategoryRequest;
 import com.hms.modules.ipdpackage.dto.IpdPackageCategoryResponse;
 import com.hms.modules.ipdpackage.entity.IpdPackageCategory;
+import com.hms.common.catalog.MasterRecordStatus;
 import java.util.Locale;
 
 public final class IpdPackageCategoryMapper {
@@ -16,7 +17,7 @@ public final class IpdPackageCategoryMapper {
                 entity.getCode(),
                 entity.getName(),
                 entity.getDescription(),
-                entity.getStatus(),
+                MasterRecordStatus.effective(entity.getStatus(), entity.getDeletedAt()),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt());
     }

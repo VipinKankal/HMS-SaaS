@@ -8,24 +8,9 @@ import { typography } from './core/typography';
 import { customShadows } from './core/custom-shadows';
 
 const baseTheme = {
-  colorSchemes: {
-    light: {
-      palette: palette.light,
-      shadows: shadows.light,
-      customShadows: customShadows.light,
-    },
-    dark: {
-      palette: {
-        ...palette.light,
-        mode: 'dark',
-        background: { default: '#141a21', paper: '#1d252d', neutral: '#26313b' },
-        text: { primary: '#f4f6f8', secondary: '#aeb9c4', disabled: '#71808d' },
-        divider: 'rgba(255,255,255,0.12)',
-      },
-      shadows: shadows.dark,
-      customShadows: customShadows.dark,
-    },
-  },
+  palette: { ...palette.light, mode: 'light' },
+  shadows: shadows.light,
+  customShadows: customShadows.light,
   components,
   typography,
   shape: { borderRadius: 8 },

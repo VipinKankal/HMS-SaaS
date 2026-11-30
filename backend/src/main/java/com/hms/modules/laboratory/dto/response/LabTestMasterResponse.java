@@ -33,5 +33,6 @@ public record LabTestMasterResponse(
         String status,
         Instant createdAt,
         Instant updatedAt,
-        Integer version
+        Integer version,
+        String priority
 ) { }

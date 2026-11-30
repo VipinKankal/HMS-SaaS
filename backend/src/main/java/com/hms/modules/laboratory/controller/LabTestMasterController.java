@@ -80,14 +80,20 @@ public class LabTestMasterController {
             @Valid @RequestBody LabTestMasterStatusUpdateRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.setStatus(id, request.status()), "Lab test master status updated", requestId));
+                service.setStatus(id, request.status(), request.reason()), "Lab test master status updated", requestId));
     }
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<LabTestMasterResponse>> delete(
             @PathVariable UUID id,
+            @Valid @RequestBody LabTestMasterStatusUpdateRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.delete(id), "Lab test master deactivated", requestId));
+                service.delete(id, request.reason()), "Lab test master archived", requestId));
+    }
+    @DeleteMapping("/{id}/permanent")
+    public ResponseEntity<Void> hardDelete(@PathVariable UUID id) {
+        service.hardDelete(id);
+        return ResponseEntity.noContent().build();
     }
     @PatchMapping("/bulk")
     public ResponseEntity<ApiResponse<List<LabTestMasterResponse>>> updateBulk(

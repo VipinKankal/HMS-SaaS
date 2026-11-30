@@ -8,7 +8,6 @@ public record RadiologyProcedureCategoryRequest(
         @Size(max = 150, message = "must be at most 150 characters")
         String name,
 
-        @NotBlank(message = "must not be blank")
         @Size(max = 100, message = "must be at most 100 characters")
         String code,
 

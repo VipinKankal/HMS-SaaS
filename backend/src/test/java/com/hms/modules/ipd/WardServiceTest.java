@@ -16,8 +16,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.code.ServiceCodeService;
@@ -32,6 +34,7 @@ import com.hms.modules.ipd.repository.RoomRepository;
 import com.hms.modules.ipd.repository.BedRepository;
 import com.hms.modules.pricing.repository.ServicePriceVersionRepository;
 import com.hms.modules.ipd.service.WardService;
+import com.hms.modules.ipd.service.FacilitySetupService;
 @ExtendWith(MockitoExtension.class)
 class WardServiceTest {
 
@@ -52,6 +55,8 @@ class WardServiceTest {
     private BedRepository beds;
     @Mock
     private ServicePriceVersionRepository prices;
+    @Mock
+    private FacilitySetupService facilitySetup;
 
     @InjectMocks
     private WardService service;
@@ -112,22 +117,102 @@ class WardServiceTest {
         UUID branchId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
-        when(repository.searchByOrgAndBranch(eq(organizationId), eq(branchId), eq("ACTIVE"), any(Pageable.class)))
+        when(repository.searchByOrgAndBranch(eq(organizationId), eq(branchId), eq("ACTIVE"), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         service.list(null, "ACTIVE", 0, 20);
 
-        verify(repository).searchByOrgAndBranch(eq(organizationId), eq(branchId), eq("ACTIVE"), any(Pageable.class));
+        verify(repository).searchByOrgAndBranch(eq(organizationId), eq(branchId), eq("ACTIVE"), isNull(), any(Pageable.class));
     }
 
     @Test
     void deleteRejectsWardWithRooms() {
         UUID id = UUID.randomUUID();
         UUID branchId = UUID.randomUUID();
-        Ward ward = new Ward(); ward.setId(id); ward.setBranchId(branchId);
+        Ward ward = new Ward(); ward.setId(id); ward.setBranchId(branchId); ward.setStatus("ACTIVE");
         when(repository.findForUpdate(id)).thenReturn(Optional.of(ward));
         when(authorizationService.requireBranchId()).thenReturn(branchId);
-        when(rooms.existsByWardIdAndDeletedAtIsNull(id)).thenReturn(true);
+        when(rooms.countByWardIdAndStatusAndDeletedAtIsNull(id, "ACTIVE")).thenReturn(1L);
         assertThatThrownBy(() -> service.delete(id, "No longer needed")).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void hardDeleteRequiresArchivedWardAndNoChildren() {
+        UUID id = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Ward ward = new Ward();
+        ward.setId(id);
+        ward.setOrganizationId(UUID.randomUUID());
+        ward.setBranchId(branchId);
+        ward.setStatus("ARCHIVED");
+        ward.setDeletedAt(java.time.Instant.now());
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(ward));
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(rooms.countByWardId(id)).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.hardDelete(id))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Remove all rooms and beds");
+        verify(repository, never()).delete(any(Ward.class));
+    }
+
+    @Test
+    void hardDeleteRejectsWardThatIsNotArchived() {
+        UUID id = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Ward ward = new Ward();
+        ward.setId(id);
+        ward.setOrganizationId(UUID.randomUUID());
+        ward.setBranchId(branchId);
+        ward.setStatus("INACTIVE");
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(ward));
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+
+        assertThatThrownBy(() -> service.hardDelete(id))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Only archived wards");
+        verify(repository, never()).delete(any(Ward.class));
+    }
+
+    @Test
+    void hardDeleteRemovesArchivedWardAndAuditsTheReason() {
+        UUID id = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Ward ward = new Ward();
+        ward.setId(id);
+        ward.setOrganizationId(organizationId);
+        ward.setBranchId(branchId);
+        ward.setStatus("ARCHIVED");
+        ward.setDeletedAt(java.time.Instant.now());
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(ward));
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+
+        service.hardDelete(id);
+
+        verify(repository).delete(ward);
+        verify(repository).flush();
+        verify(auditService).record(any());
+    }
+
+    @Test
+    void hardDeleteRejectsWardReferencedByCategoryPricing() {
+        UUID id = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Ward ward = new Ward();
+        ward.setId(id);
+        ward.setOrganizationId(organizationId);
+        ward.setBranchId(branchId);
+        ward.setStatus("ARCHIVED");
+        ward.setDeletedAt(java.time.Instant.now());
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(ward));
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(prices.countIpdCategoryPricingByWardId(organizationId, id)).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.hardDelete(id))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Historical pricing references");
+        verify(repository, never()).delete(any(Ward.class));
     }
 }

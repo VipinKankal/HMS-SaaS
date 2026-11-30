@@ -15,6 +15,16 @@ public interface ServicePriceVersionRepository extends JpaRepository<ServicePric
 
     long countByOrganizationIdAndServiceKindAndServiceId(UUID organizationId, String serviceKind, UUID serviceId);
 
+    @Query(value = """
+            select count(*) from service_price_versions
+            where organization_id = :organizationId
+              and service_kind in ('IPD_ROOM', 'IPD_BED')
+              and ipd_category_pricing = true
+              and ipd_pricing_category_key like concat('%:', cast(:wardId as varchar), ':%')
+            """, nativeQuery = true)
+    long countIpdCategoryPricingByWardId(@Param("organizationId") UUID organizationId,
+                                         @Param("wardId") UUID wardId);
+
     @Query("""
             select v from ServicePriceVersion v
             where v.organizationId = :org

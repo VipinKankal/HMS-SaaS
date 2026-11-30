@@ -24,17 +24,20 @@ import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.ipd.dto.request.AdmissionRequest;
 import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
 import com.hms.modules.ipd.dto.response.AdmissionResponse;
 import com.hms.modules.ipd.entity.Admission;
+import com.hms.modules.patient.entity.Patient;
 import com.hms.modules.ipd.repository.AdmissionRepository;
 import com.hms.modules.ipd.repository.AdmissionTypeRepository;
 import com.hms.modules.ipd.service.AdmissionService;
 import com.hms.modules.ipd.service.BedAssignmentService;
 import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.patient.repository.PatientRepository;
 @ExtendWith(MockitoExtension.class)
 class AdmissionServiceTest {
 
@@ -43,6 +46,9 @@ class AdmissionServiceTest {
 
     @Mock
     private AdmissionTypeRepository admissionTypeRepository;
+
+    @Mock
+    private PatientRepository patientRepository;
 
     @Mock
     private BedAssignmentService bedAssignmentService;
@@ -60,7 +66,7 @@ class AdmissionServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AdmissionService(repository, admissionTypeRepository, bedAssignmentService,
+        service = new AdmissionService(repository, admissionTypeRepository, patientRepository, bedAssignmentService,
                 new AdmissionStateTransitionPolicy(), authorizationService, auditService, numberingService,
                 org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdTariffSnapshots.class),
                 org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdDischargeGate.class));
@@ -73,6 +79,7 @@ class AdmissionServiceTest {
         UUID patientId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient(patientId, organizationId, branchId)));
         when(numberingService.next("ADMISSION", organizationId, branchId, "ADM-")).thenReturn("ADM-000001");
         when(repository.save(any(Admission.class))).thenAnswer(invocation -> {
             Admission entity = invocation.getArgument(0);
@@ -96,8 +103,10 @@ class AdmissionServiceTest {
         UUID organizationId = UUID.randomUUID();
         UUID branchId = UUID.randomUUID();
         UUID bedId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient(patientId, organizationId, branchId)));
         when(numberingService.next("ADMISSION", organizationId, branchId, "ADM-")).thenReturn("ADM-000002");
         when(repository.save(any(Admission.class))).thenAnswer(invocation -> {
             Admission entity = invocation.getArgument(0);
@@ -105,17 +114,31 @@ class AdmissionServiceTest {
             return entity;
         });
 
-        service.create(new AdmissionRequest(UUID.randomUUID(), null, null, bedId, null));
+        service.create(new AdmissionRequest(patientId, null, null, bedId, null));
 
         verify(bedAssignmentService).assignBedAt(any(UUID.class), any(BedAssignmentRequest.class), any(java.time.Instant.class));
     }
 
     @Test
-    void createThrowsWhenAdmissionTypeMissing() {
-        UUID admissionTypeId = UUID.randomUUID();
+    void receptionistAdmissionRequiresBedSelection() {
         when(authorizationService.requireOrganizationId()).thenReturn(UUID.randomUUID());
         when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
-        when(admissionTypeRepository.existsById(admissionTypeId)).thenReturn(false);
+        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(new AdmissionRequest(
+                UUID.randomUUID(), null, null, null, "Observation")))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(exception -> assertThat(((BusinessValidationException) exception).getCode())
+                        .isEqualTo("BED_ID_REQUIRED"));
+    }
+
+    @Test
+    void createThrowsWhenAdmissionTypeMissing() {
+        UUID admissionTypeId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
+        when(admissionTypeRepository.existsByIdAndOrganizationId(admissionTypeId, organizationId)).thenReturn(false);
 
         assertThatThrownBy(() -> service.create(new AdmissionRequest(
                 UUID.randomUUID(), admissionTypeId, null, null, null)))
@@ -129,9 +152,14 @@ class AdmissionServiceTest {
         UUID id = UUID.randomUUID();
         Admission admission = new Admission();
         admission.setId(id);
-        admission.setOrganizationId(UUID.randomUUID());
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        admission.setOrganizationId(organizationId);
+        admission.setBranchId(branchId);
         admission.setStatus("ADMITTED");
-        when(repository.findById(id)).thenReturn(Optional.of(admission));
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.findByIdAndOrganizationId(id, organizationId)).thenReturn(Optional.of(admission));
         when(repository.save(any(Admission.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         AdmissionResponse response = service.changeStatus(id, "DISCHARGED");
@@ -146,9 +174,14 @@ class AdmissionServiceTest {
         UUID id = UUID.randomUUID();
         Admission admission = new Admission();
         admission.setId(id);
-        admission.setOrganizationId(UUID.randomUUID());
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        admission.setOrganizationId(organizationId);
+        admission.setBranchId(branchId);
         admission.setStatus("DISCHARGED");
-        when(repository.findById(id)).thenReturn(Optional.of(admission));
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.findByIdAndOrganizationId(id, organizationId)).thenReturn(Optional.of(admission));
 
         assertThatThrownBy(() -> service.changeStatus(id, "ADMITTED"))
                 .isInstanceOf(InvalidStateTransitionException.class);
@@ -157,7 +190,9 @@ class AdmissionServiceTest {
     @Test
     void getThrowsWhenMissing() {
         UUID id = UUID.randomUUID();
-        when(repository.findById(id)).thenReturn(Optional.empty());
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(repository.findByIdAndOrganizationId(id, organizationId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.get(id))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -167,12 +202,84 @@ class AdmissionServiceTest {
 
     @Test
     void listDelegatesToSearch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
         UUID patientId = UUID.randomUUID();
-        when(repository.search(eq(patientId), isNull(), isNull(), any(Pageable.class)))
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.searchForTenant(eq(organizationId), eq(branchId), eq(patientId), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         service.list(patientId, null, null, 0, 20);
 
-        verify(repository).search(eq(patientId), isNull(), isNull(), any(Pageable.class));
+        verify(repository).searchForTenant(eq(organizationId), eq(branchId), eq(patientId), isNull(), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    void ownerAdmissionListIsOrganizationScopedAcrossBranches() {
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        when(repository.searchForTenant(eq(organizationId), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.list(null, null, null, 0, 20);
+
+        verify(repository).searchForTenant(eq(organizationId), isNull(), isNull(), isNull(), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    void createRejectsPatientFromAnotherOrganization() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient(patientId, UUID.randomUUID(), branchId)));
+
+        assertThatThrownBy(() -> service.create(new AdmissionRequest(patientId, null, null, null, null)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode()).isEqualTo("PATIENT_NOT_FOUND"));
+    }
+
+    @Test
+    void receptionistCannotAdmitPatientFromAnotherBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient(patientId, organizationId, UUID.randomUUID())));
+
+        assertThatThrownBy(() -> service.create(new AdmissionRequest(patientId, null, null, UUID.randomUUID(), null)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode()).isEqualTo("PATIENT_NOT_FOUND"));
+    }
+
+    @Test
+    void getRejectsAdmissionFromAnotherBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        Admission admission = new Admission();
+        admission.setId(id);
+        admission.setOrganizationId(organizationId);
+        admission.setBranchId(UUID.randomUUID());
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.findByIdAndOrganizationId(id, organizationId)).thenReturn(Optional.of(admission));
+
+        assertThatThrownBy(() -> service.get(id))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode()).isEqualTo("ADMISSION_NOT_FOUND"));
+    }
+
+    private static Patient patient(UUID id, UUID organizationId, UUID branchId) {
+        Patient patient = new Patient();
+        patient.setId(id);
+        patient.setOrganizationId(organizationId);
+        patient.setBranchId(branchId);
+        return patient;
     }
 }

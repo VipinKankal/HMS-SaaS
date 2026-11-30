@@ -125,9 +125,11 @@ class RadiologyProcedureServiceTest {
         RadiologyProcedureCategory category = new RadiologyProcedureCategory();
         category.setId(categoryId);
         category.setOrganizationId(organizationId);
+        category.setStatus("ACTIVE");
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(serviceCodes.next("RAD")).thenReturn("RAD001");
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.findForUpdateByIdAndOrganizationId(categoryId, organizationId))
+                .thenReturn(Optional.of(category));
         when(repository.save(any(RadiologyProcedure.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         RadiologyProcedureRequest request = new RadiologyProcedureRequest(
@@ -146,6 +148,7 @@ class RadiologyProcedureServiceTest {
         entity.setId(id);
         entity.setOrganizationId(organizationId);
         entity.setCode("XRCP");
+        entity.setStatus("ACTIVE");
         when(repository.findById(id)).thenReturn(Optional.of(entity));
         when(repository.save(any(RadiologyProcedure.class))).thenAnswer(invocation -> invocation.getArgument(0));
 

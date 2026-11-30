@@ -10,19 +10,44 @@ import com.hms.modules.radiology.entity.RadiologyProcedure;
 public interface RadiologyProcedureRepository extends JpaRepository<RadiologyProcedure, UUID> {
 
     Page<RadiologyProcedure> findByStatus(String status, Pageable pageable);
-    @org.springframework.data.jpa.repository.Query("select t from RadiologyProcedure t where t.organizationId=:organizationId and t.deletedAt is null")
-    Page<RadiologyProcedure> findByOrganizationId(@org.springframework.data.repository.query.Param("organizationId") UUID organizationId, Pageable pageable);
-    @org.springframework.data.jpa.repository.Query("select t from RadiologyProcedure t where t.organizationId=:organizationId and t.status=:status and t.deletedAt is null")
-    Page<RadiologyProcedure> findByOrganizationIdAndStatus(@org.springframework.data.repository.query.Param("organizationId") UUID organizationId,
-            @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
-    @org.springframework.data.jpa.repository.Query("select t from RadiologyProcedure t where t.organizationId=:org and t.deletedAt is null and (t.branchId=:branch or t.branchId is null) and (:status is null or t.status=:status)")
+    @org.springframework.data.jpa.repository.Query("""
+            select t from RadiologyProcedure t
+            where t.organizationId = :org and (t.branchId = :branch or t.branchId is null)
+              and (:status = 'ALL'
+                   or (:status = 'ARCHIVED' and t.deletedAt is not null)
+                   or (:status <> 'ARCHIVED' and t.deletedAt is null and t.status = :status))
+            """)
     Page<RadiologyProcedure> findForBranch(@org.springframework.data.repository.query.Param("org") UUID org,
             @org.springframework.data.repository.query.Param("branch") UUID branch,
             @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
 
+    @org.springframework.data.jpa.repository.Query("""
+            select t from RadiologyProcedure t where t.organizationId = :org
+              and (:status = 'ALL'
+                   or (:status = 'ARCHIVED' and t.deletedAt is not null)
+                   or (:status <> 'ARCHIVED' and t.deletedAt is null and t.status = :status))
+            """)
+    Page<RadiologyProcedure> findForOwner(@org.springframework.data.repository.query.Param("org") UUID org,
+            @org.springframework.data.repository.query.Param("status") String status, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select p from RadiologyProcedure p where p.id = :id")
+    java.util.Optional<RadiologyProcedure> findForUpdate(
+            @org.springframework.data.repository.query.Param("id") UUID id);
+
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);
 
     boolean existsByOrganizationIdAndCodeIgnoreCaseAndIdNot(UUID organizationId, String code, UUID id);
+
+    boolean existsByOrganizationIdAndCategoryId(UUID organizationId, UUID categoryId);
+
+    boolean existsByOrganizationIdAndCategoryIdAndStatusAndDeletedAtIsNull(
+            UUID organizationId, UUID categoryId, String status);
+
+    boolean existsByOrganizationIdAndModalityId(UUID organizationId, UUID modalityId);
+
+    boolean existsByOrganizationIdAndModalityIdAndStatusAndDeletedAtIsNull(
+            UUID organizationId, UUID modalityId, String status);
 
     @org.springframework.data.jpa.repository.Query("""
             select p from RadiologyProcedure p

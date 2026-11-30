@@ -70,18 +70,24 @@ public class RadiologyProcedureController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<RadiologyProcedureResponse>> delete(
             @PathVariable UUID id,
+            @Valid @RequestBody StatusRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.delete(id), "Radiology procedure deactivated", requestId));
+                service.delete(id, request.reason()), "Radiology procedure archived", requestId));
+    }
+    @DeleteMapping("/{id}/permanent")
+    public ResponseEntity<Void> hardDelete(@PathVariable UUID id) {
+        service.hardDelete(id);
+        return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{id}/status")
     public ResponseEntity<ApiResponse<RadiologyProcedureResponse>> setStatus(
             @PathVariable UUID id,
-            @RequestParam String status,
+            @Valid @RequestBody StatusRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.setStatus(id, status), "Radiology procedure status updated", requestId));
+                service.setStatus(id, request.status(), request.reason()), "Radiology procedure status updated", requestId));
     }
     @PostMapping("/bulk")
     public ResponseEntity<ApiResponse<List<RadiologyProcedureResponse>>> createBulk(
@@ -108,4 +114,9 @@ public class RadiologyProcedureController {
                                                 @Valid List<@Valid RadiologyProcedureRequest> items) { }
     public record BulkRadiologyProcedureUpdateRequest(@NotEmpty(message = "at least one service is required")
                                                       @Valid List<@Valid RadiologyProcedureBulkUpdateRequest> items) { }
+    public record StatusRequest(
+            @jakarta.validation.constraints.NotBlank
+            @jakarta.validation.constraints.Pattern(regexp = "(?i)ACTIVE|INACTIVE|ARCHIVED") String status,
+            @jakarta.validation.constraints.NotBlank
+            @jakarta.validation.constraints.Size(max = 500) String reason) { }
 }

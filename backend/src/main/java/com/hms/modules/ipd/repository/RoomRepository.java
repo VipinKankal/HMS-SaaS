@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.hms.modules.ipd.entity.Room;
 public interface RoomRepository extends JpaRepository<Room, UUID> {
     boolean existsByWardIdAndDeletedAtIsNull(UUID wardId);
+    long countByWardId(UUID wardId);
     long countByWardIdAndDeletedAtIsNull(UUID wardId);
     long countByWardIdAndStatusAndDeletedAtIsNull(UUID wardId, String status);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
@@ -31,10 +32,15 @@ public interface RoomRepository extends JpaRepository<Room, UUID> {
     @Query("""
             select r from Room r
             where r.organizationId = :organizationId
-              and r.deletedAt is null
               and (:branchId is null or r.branchId = :branchId)
               and (:wardId is null or r.wardId = :wardId)
-              and (:status is null or r.status = :status)
+              and (:status = 'ALL'
+                   or (:status = 'ARCHIVED' and r.deletedAt is not null)
+                   or (:status <> 'ARCHIVED' and r.deletedAt is null and r.status = :status))
+              and (r.facilitySetupId is null
+                   or exists (select fs.id from FacilitySetupBatch fs
+                              where fs.id = r.facilitySetupId and fs.setupStatus = 'SETUP_COMPLETED')
+                   or (:createdBy is not null and r.createdBy = :createdBy))
               and (:roomType is null or r.roomType = :roomType)
               and (cast(:search as string) is null or locate(lower(cast(:search as string)), lower(r.roomNumber)) > 0
                    or locate(lower(cast(:search as string)), lower(coalesce(r.roomName, ''))) > 0)
@@ -45,10 +51,11 @@ public interface RoomRepository extends JpaRepository<Room, UUID> {
                                     @Param("status") String status,
                                     @Param("roomType") String roomType,
                                     @Param("search") String search,
+                                    @Param("createdBy") UUID createdBy,
                                     Pageable pageable);
 
     default Page<Room> searchByOrgAndBranch(UUID organizationId, UUID branchId, UUID wardId,
                                              String status, Pageable pageable) {
-        return searchByOrgAndBranch(organizationId, branchId, wardId, status, null, null, pageable);
+        return searchByOrgAndBranch(organizationId, branchId, wardId, status, null, null, null, pageable);
     }
 }

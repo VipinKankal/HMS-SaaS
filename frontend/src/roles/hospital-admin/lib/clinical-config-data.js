@@ -58,7 +58,7 @@ export const recordFields = {
     'lab-categories': [{ key: 'description', label: 'Description', type: 'textarea', placeholder: 'Add a short description' }],
     'lab-samples': [{ key: 'description', label: 'Description', type: 'textarea', placeholder: 'Add a short description' }],
     'lab-equipment': [
-        { key: 'equipmentType', label: 'Equipment type', placeholder: 'e.g. Analyzer' },
+        { key: 'equipmentType', label: 'Equipment type', required: true, placeholder: 'e.g. Analyzer' },
         { key: 'description', label: 'Description', type: 'textarea', placeholder: 'Add a short description' },
     ],
     'radiology-services': [
@@ -75,7 +75,7 @@ export const recordFields = {
     'radiology-categories': [{ key: 'description', label: 'Description', type: 'textarea', placeholder: 'Add a short description' }],
     'radiology-modalities': [{ key: 'description', label: 'Description', type: 'textarea', placeholder: 'Add a short description' }],
     'radiology-equipment': [
-        { key: 'equipmentType', label: 'Equipment type', placeholder: 'e.g. Imaging system' },
+        { key: 'equipmentType', label: 'Equipment type', required: true, placeholder: 'e.g. Imaging system' },
         { key: 'description', label: 'Description', type: 'textarea', placeholder: 'Add a short description' },
     ],
     'ipd-packages': [

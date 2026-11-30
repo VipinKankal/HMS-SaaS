@@ -1,0 +1,28 @@
+.owner-admin-invitations { margin-bottom: 18px; }
+.owner-admin-invitations__header { display:flex;align-items:flex-start;justify-content:space-between;gap:16px; }
+.owner-admin-invitations__eyebrow { display:flex;align-items:center;gap:7px;color:#8da4c2;font-size:11px;font-weight:700;letter-spacing:.08em; }
+.owner-admin-invitations__header h2 { margin:8px 0 4px; }
+.owner-admin-invitations__header p { margin:0;color:#9aa8bb;font-size:13px; }
+.owner-admin-invitations__branch { display:grid;gap:4px;text-align:right;color:#9aa8bb;font-size:12px; }
+.owner-admin-invitations__branch strong { color:#e7edf5;font-size:13px; }
+.owner-admin-invitations__form { display:flex;align-items:flex-end;gap:12px;margin-top:18px; }
+.owner-admin-invitations__form label { display:grid;flex:1;gap:7px;color:#c7d2e1;font-size:12px;font-weight:600; }
+.owner-admin-invitations__form input { width:100%;min-height:40px;border:1px solid #344256;border-radius:7px;padding:0 12px;background:#0d1420;color:#f2f5fa;font:inherit; }
+.owner-admin-invitations__form input:focus { outline:2px solid #638be8;outline-offset:1px; }
+.owner-admin-invitations__form .primary-button { display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;white-space:nowrap; }
+.owner-admin-invitations__message { margin-top:12px;padding:10px 12px;border-radius:7px;font-size:13px; }
+.owner-admin-invitations__message--error { color:#ffd5d5;background:#40212a; }
+.owner-admin-invitations__message--success { color:#c8f4dc;background:#17392c; }
+.owner-admin-invitations__list { margin-top:20px; }
+.owner-admin-invitations__list h3 { margin:0 0 10px;font-size:14px; }
+.owner-admin-invitations__list ul { display:grid;gap:8px;margin:0;padding:0;list-style:none; }
+.owner-admin-invitations__list li { display:flex;align-items:center;gap:12px;border-top:1px solid #253143;padding:11px 0 2px;font-size:13px; }
+.owner-admin-invitations__email { flex:1;color:#e7edf5;overflow-wrap:anywhere; }
+.owner-admin-invitations__status { color:#f0c77a;font-size:11px;font-weight:700; }
+.owner-admin-invitations__expiry { display:inline-flex;align-items:center;gap:5px;color:#9aa8bb;font-size:11px; }
+.owner-admin-invitations__empty { margin:0;color:#9aa8bb;font-size:13px; }
+@media (max-width:640px) {
+  .owner-admin-invitations__header { flex-direction:column; }
+  .owner-admin-invitations__branch { text-align:left; }
+  .owner-admin-invitations__form { align-items:stretch;flex-direction:column; }
+}

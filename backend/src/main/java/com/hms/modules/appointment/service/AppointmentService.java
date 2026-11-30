@@ -373,9 +373,12 @@ public class AppointmentService {
         UUID[] ids = appointments.stream().map(appointment -> appointment.getId()).toArray(UUID[]::new);
         return jdbc.query(
                 "select a.id, p.uhid patient_mrn, concat_ws(' ', p.first_name, p.middle_name, p.last_name) patient_name, "
+                        + "coalesce(date_part('year', age(current_date, p.date_of_birth))::int, p.estimated_age_years) patient_age, "
+                        + "coalesce(gm.name, gm.code) patient_gender, "
                         + "concat_ws(' ', u.first_name, u.last_name) doctor_name, d.name department_name, at.name appointment_type_name, "
                         + "a.consultation_fee_snapshot booking_fee, ov.visit_number opd_token, ov.status queue_status "
                         + "from appointments a join patients p on p.id=a.patient_id "
+                        + "left join gender_masters gm on gm.id=p.gender_id "
                         + "join doctor_profiles dp on dp.id=a.doctor_id join users u on u.id=dp.user_id "
                         + "join departments d on d.id=a.department_id join appointment_types at on at.id=a.appointment_type_id "
                         + "left join opd_visits ov on ov.appointment_id=a.id where a.id = any (?::uuid[])",
@@ -384,7 +387,8 @@ public class AppointmentService {
                     Map<UUID, Map<String, Object>> result = new HashMap<>();
                     while (resultSet.next()) {
                         Map<String, Object> row = new HashMap<>();
-                        for (String column : List.of("patient_mrn", "patient_name", "doctor_name", "department_name",
+                        for (String column : List.of("patient_mrn", "patient_name", "patient_age", "patient_gender",
+                                "doctor_name", "department_name",
                                 "appointment_type_name", "booking_fee", "opd_token", "queue_status"))
                             row.put(column, resultSet.getObject(column));
                         result.put(resultSet.getObject("id", UUID.class), row);

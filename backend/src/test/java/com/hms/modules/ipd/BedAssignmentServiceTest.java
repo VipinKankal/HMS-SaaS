@@ -29,6 +29,7 @@ import com.hms.modules.ipd.repository.AdmissionRepository;
 import com.hms.modules.ipd.repository.BedAssignmentRepository;
 import com.hms.modules.ipd.repository.BedRepository;
 import com.hms.modules.ipd.service.BedAssignmentService;
+import com.hms.modules.ipd.service.FacilitySetupService;
 @ExtendWith(MockitoExtension.class)
 class BedAssignmentServiceTest {
 
@@ -55,7 +56,8 @@ class BedAssignmentServiceTest {
     void setUp() {
         service = new BedAssignmentService(repository, bedRepository, admissionRepository,
                 authorizationService, auditService, org.mockito.Mockito.mock(com.hms.modules.ipd.service.BedAllocationPolicy.class),
-                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdTariffSnapshots.class));
+                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdTariffSnapshots.class),
+                org.mockito.Mockito.mock(FacilitySetupService.class));
         lenient().when(authorizationService.requireBranchId()).thenReturn(branchId);
     }
 

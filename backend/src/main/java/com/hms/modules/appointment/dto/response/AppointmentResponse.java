@@ -23,6 +23,8 @@ public record AppointmentResponse(
         Instant updatedAt,
         String patientName,
         String patientMrn,
+        Integer patientAge,
+        String patientGender,
         String doctorDisplayName,
         String departmentName,
         String appointmentTypeName,

@@ -1,1 +1,0 @@
-export { HospitalOwnerLayout } from './HospitalOwnerLayout';

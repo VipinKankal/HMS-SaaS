@@ -1,0 +1,62 @@
+import { getSessionManager } from '../../../../../services/sessionManager';
+
+async function request(path, options = {}) {
+  const response = await getSessionManager('RECEPTIONIST').apiFetch(path, {
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...options.headers,
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || body?.success === false) {
+    throw new Error(body?.message || body?.error?.message || `Request failed (${response.status}).`);
+  }
+  return body?.data ?? body;
+}
+
+async function fetchPage(path) {
+  const result = await request(path);
+  return result?.content ?? [];
+}
+
+export function fetchPatientCharges(patientId) {
+  const params = new URLSearchParams({ patientId, page: '0', size: '100' });
+  return fetchPage(`/api/v1/patient-charges?${params}`);
+}
+
+export function fetchPatientBills(patientId) {
+  const params = new URLSearchParams({ patientId, page: '0', size: '100' });
+  return fetchPage(`/api/v1/patient-bills?${params}`);
+}
+
+export function fetchPaymentMethods() {
+  const params = new URLSearchParams({ status: 'ACTIVE', page: '0', size: '100' });
+  return fetchPage(`/api/v1/payment-methods?${params}`);
+}
+
+export function fetchServiceCatalog() {
+  const params = new URLSearchParams({ status: 'ACTIVE', page: '0', size: '100' });
+  return fetchPage(`/api/v1/service-masters?${params}`);
+}
+
+export function createPatientCharge(payload) {
+  return request('/api/v1/patient-charges', { method: 'POST', body: payload });
+}
+
+export function createPatientBill(payload) {
+  return request('/api/v1/patient-bills', { method: 'POST', body: payload });
+}
+
+export function issuePatientBill(billId) {
+  return request(`/api/v1/patient-bills/${encodeURIComponent(billId)}/issue`, { method: 'POST' });
+}
+
+export function recordPatientPayment(billId, payload, idempotencyKey) {
+  return request(`/api/v1/patient-bills/${encodeURIComponent(billId)}/payments`, {
+    method: 'POST',
+    body: payload,
+    headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+  });
+}

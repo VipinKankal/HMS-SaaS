@@ -4,7 +4,10 @@ import { useState } from 'react';
 import { X, Bell, Check, Clock3, FileText, UserRound, ArrowRight, CheckCheck, ShieldCheck, FlaskConical, UserRoundCog } from 'lucide-react';
 
 import { hospitalAdminBranch } from '../../lib/hospital-admin-demo-data';
+<<<<<<< HEAD
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
+=======
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
 
 const filters = ['All', 'Unread', 'Read', 'Archived'];
 const destinations = {
@@ -135,6 +138,7 @@ export function HospitalAdminNotifications({ onNavigate, notifications, setNotif
         <span className="notification-total">{activeNotifications.length} total</span>
       </div>
 
+<<<<<<< HEAD
       <div className="notification-filters">
         <PopupFilterMenu
           ariaLabel="Filter notifications"
@@ -148,6 +152,13 @@ export function HospitalAdminNotifications({ onNavigate, notifications, setNotif
           }))}
           value={activeFilter}
         />
+=======
+      <div className="notification-filters" role="group" aria-label="Filter notifications">
+        {filters.map((filter) => (<button key={filter} className={`notification-filter ${activeFilter === filter ? 'is-active' : ''}`} type="button" aria-pressed={activeFilter === filter} onClick={() => setActiveFilter(filter)}>
+          {filter}
+          <span>{counts[filter]}</span>
+        </button>))}
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
       </div>
 
       {visibleNotifications.length === 0 ? (<div className="notification-empty-state" role="status">

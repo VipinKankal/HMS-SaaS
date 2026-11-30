@@ -15,6 +15,7 @@ const labels = {
   'ipd-packages': 'IPD package',
   'ipd-categories': 'Package category',
 };
+<<<<<<< HEAD
 export function ClinicalManagementForm({
   type,
   existing,
@@ -31,6 +32,14 @@ export function ClinicalManagementForm({
   const [step, setStep] = useState('form');
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+=======
+export function ClinicalManagementForm({ type, existing, existingRecords, onCancel, onSave }) {
+  const fields = recordFields[type];
+  const label = labels[type];
+  const isEdit = Boolean(existing);
+  const [step, setStep] = useState('form');
+  const [error, setError] = useState('');
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
   const [draft, setDraft] = useState(() => {
     const defaults = {
       id: existing?.id ?? '',
@@ -41,8 +50,12 @@ export function ClinicalManagementForm({
     for (const field of fields) {
       if (existing && existing[field.key] !== undefined) defaults[field.key] = existing[field.key];
       else if (field.type === 'multiselect') defaults[field.key] = [];
+<<<<<<< HEAD
       else if (field.type === 'select')
         defaults[field.key] = (optionsByField[field.key] ?? field.options)?.[0] ?? '';
+=======
+      else if (field.type === 'select') defaults[field.key] = field.options?.[0] ?? '';
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
       else defaults[field.key] = '';
     }
     return defaults;
@@ -86,6 +99,7 @@ export function ClinicalManagementForm({
     }
     setStep('review');
   };
+<<<<<<< HEAD
   const confirmSave = async () => {
     setError('');
     setIsSaving(true);
@@ -99,6 +113,8 @@ export function ClinicalManagementForm({
       setIsSaving(false);
     }
   };
+=======
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
   return (
     <div
       className="modal-backdrop"
@@ -150,7 +166,11 @@ export function ClinicalManagementForm({
                 </span>
                 <strong>{existing?.code ?? 'Auto-generated on save'}</strong>
               </div>
+<<<<<<< HEAD
               <span className="code-tag">{liveRecord ? 'LIVE' : 'STATIC'}</span>
+=======
+              <span className="code-tag">STATIC</span>
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
             </div>
             <Field label={`${label} name`} required>
               <input
@@ -175,7 +195,11 @@ export function ClinicalManagementForm({
                     <SelectField
                       value={stringValue(draft[field.key])}
                       onChange={(value) => update(field.key, value)}
+<<<<<<< HEAD
                       options={optionsByField[field.key] ?? field.options ?? []}
+=======
+                      options={field.options ?? []}
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
                     />
                   ) : field.type === 'textarea' ? (
                     <textarea
@@ -187,7 +211,11 @@ export function ClinicalManagementForm({
                   ) : field.type === 'multiselect' ? (
                     <MultiSelectField
                       value={arrayValue(draft[field.key])}
+<<<<<<< HEAD
                       options={optionsByField[field.key] ?? field.options ?? []}
+=======
+                      options={field.options ?? []}
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
                       onChange={(value) => update(field.key, value)}
                     />
                   ) : (
@@ -238,7 +266,12 @@ export function ClinicalManagementForm({
               <Check size={16} />
               <span>
                 {'Review the information before saving this '}
+<<<<<<< HEAD
                 {label.toLowerCase()}.
+=======
+                {label.toLowerCase()}
+                .
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
               </span>
             </div>
             <div className="review-grid">
@@ -263,6 +296,7 @@ export function ClinicalManagementForm({
             <div className="preserve-notice">
               <Info size={15} />
               <span>
+<<<<<<< HEAD
                 {liveRecord
                   ? 'This configuration will be saved to the active hospital branch.'
                   : 'Saving changes only the in-memory static preview. No backend or live records are connected.'}
@@ -285,6 +319,19 @@ export function ClinicalManagementForm({
               <button className="primary-button" onClick={confirmSave} disabled={isSaving}>
                 <Check size={15} />
                 {isSaving ? 'Saving...' : isEdit ? `Save ${label}` : 'Confirm & Save'}
+=======
+                Saving changes only the in-memory static preview. No backend or live records are connected.
+              </span>
+            </div>
+            <div className="dialog-actions">
+              <button className="secondary-button" onClick={() => setStep('form')}>
+                <ArrowLeft size={15} />
+                {' Back to edit'}
+              </button>
+              <button className="primary-button" onClick={() => onSave(draft, isEdit)}>
+                <Check size={15} />
+                {isEdit ? `Save ${label}` : 'Confirm & Save'}
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
               </button>
             </div>
           </div>

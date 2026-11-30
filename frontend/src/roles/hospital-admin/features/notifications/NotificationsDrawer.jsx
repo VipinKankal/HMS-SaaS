@@ -3,8 +3,11 @@ import './NotificationsDrawer.css';
 import { useRef, useState, useEffect } from 'react';
 import { X, Bell, Check, Archive, Settings2, UserRound, ShieldCheck, FlaskConical, UserRoundCog } from 'lucide-react';
 
+<<<<<<< HEAD
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 
+=======
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
 const filters = ['All', 'Unread', 'Archived'];
 const categoryIcons = {
   Staff: UserRoundCog,
@@ -96,6 +99,7 @@ export function HospitalAdminNotificationsDrawer({ open, onClose, onNavigate, on
         </div>
       </header>
 
+<<<<<<< HEAD
       <div className="notifications-drawer-tabs">
         <PopupFilterMenu
           ariaLabel="Notification filters"
@@ -109,6 +113,13 @@ export function HospitalAdminNotificationsDrawer({ open, onClose, onNavigate, on
           }))}
           value={activeFilter}
         />
+=======
+      <div className="notifications-drawer-tabs" role="group" aria-label="Notification filters">
+        {filters.map((filter) => (<button key={filter} className={`notifications-drawer-tab ${activeFilter === filter ? 'is-active' : ''}`} type="button" aria-pressed={activeFilter === filter} onClick={() => setActiveFilter(filter)}>
+          <span>{filter}</span>
+          <span className={`notifications-drawer-count count-${filter.toLowerCase()}`}>{counts[filter]}</span>
+        </button>))}
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
       </div>
 
       <div id="notifications-drawer-list" className="notifications-drawer-list" role="region" aria-label={`${activeFilter} notifications`} aria-live="polite">

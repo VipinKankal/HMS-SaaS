@@ -60,11 +60,19 @@ export function roleDescription(role) {
 }
 export function rolePosition(member) {
     switch (member.role) {
+<<<<<<< HEAD
         case 'Doctor': return member.specialization || member.designation || member.departmentNames || '';
         case 'Receptionist': return member.deskAssignment || member.designation || member.departmentNames || '';
         case 'Lab staff': return member.labSection || member.designation || member.departmentNames || '';
         case 'Radiology staff': return member.modalityExpertise || member.designation || member.departmentNames || '';
         default: return member.designation || member.departmentNames || '';
+=======
+        case 'Doctor': return member.specialization || member.designation;
+        case 'Receptionist': return member.deskAssignment || member.designation;
+        case 'Lab staff': return member.labSection || member.designation;
+        case 'Radiology staff': return member.modalityExpertise || member.designation;
+        default: return member.designation || '';
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
     }
 }
 export function fullName(member) {

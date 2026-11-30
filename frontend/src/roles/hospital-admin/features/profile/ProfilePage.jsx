@@ -3,6 +3,11 @@ import './ProfilePage.css';
 import { useRef, useState, useEffect } from 'react';
 import { X, Mail, Check, MapPin, Pencil, Upload, FileText, KeyRound, Building2, Languages, UserRound, ArrowRight, BadgeCheck, ChevronDown, LockKeyhole, ShieldCheck, CalendarDays, ContactRound, UserRoundCheck, CircleUserRound, } from 'lucide-react';
 
+<<<<<<< HEAD
+=======
+import { hospitalAdminBranch, hospitalAdminProfileSeed } from '../../lib/hospital-admin-demo-data';
+
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
 const sections = [
   { id: 'personal', label: 'Personal Information', icon: UserRound },
   { id: 'contact', label: 'Contact Information', icon: ContactRound },
@@ -12,6 +17,7 @@ const sections = [
   { id: 'security', label: 'Security', icon: LockKeyhole },
   { id: 'preferences', label: 'Preferences', icon: Languages },
 ];
+<<<<<<< HEAD
 const profileDefaults = {
   fullName: '',
   gender: '',
@@ -63,11 +69,24 @@ export function HospitalAdminProfile({
   initialSection = 'personal',
 }) {
   const profile = profileInput ?? profileDefaults;
+=======
+const profileDefaults = hospitalAdminProfileSeed;
+const editableKeysBySection = {
+  personal: ['fullName', 'gender', 'dateOfBirth', 'photoUrl'],
+  contact: ['mobile', 'alternateMobile', 'alternateEmail', 'residentialAddress', 'emergencyContact'],
+  preferences: ['preferredLanguage', 'timeZone', 'dateFormat'],
+};
+export function HospitalAdminProfile({ profile = profileDefaults, onSave, completion = { isComplete: false, percentage: 76, missingFields: ['Residential address', 'Emergency contact'] }, initialSection = 'personal', }) {
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
   const [activeSection, setActiveSection] = useState(initialSection);
   const [editingSection, setEditingSection] = useState(null);
   const [draft, setDraft] = useState(profile);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+<<<<<<< HEAD
+=======
+  const [pendingEmail, setPendingEmail] = useState('');
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
   const [passwordDraft, setPasswordDraft] = useState({ current: '', next: '', confirm: '' });
   const [passwordMessage, setPasswordMessage] = useState('');
   const photoInput = useRef(null);
@@ -92,7 +111,11 @@ export function HospitalAdminProfile({
     setError('');
     setNotice('');
   };
+<<<<<<< HEAD
   const saveSection = async () => {
+=======
+  const saveSection = () => {
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
     setError('');
     if (activeSection === 'contact') {
       if (!isValidEmail(draft.email)) {
@@ -118,6 +141,7 @@ export function HospitalAdminProfile({
     }
     const keys = editableKeysBySection[activeSection] ?? [];
     const updates = Object.fromEntries(keys.map((key) => [key, draft[key]]));
+<<<<<<< HEAD
     try {
       if (!onSave) throw new Error('Profile updates are not available.');
       const savedProfile = await onSave?.({ ...profile, ...updates });
@@ -173,12 +197,57 @@ export function HospitalAdminProfile({
     setPasswordMessage('');
     if (!passwordDraft.current || !passwordDraft.next || !passwordDraft.confirm) {
       setPasswordMessage('Complete all three fields.');
+=======
+    const emailChanged = activeSection === 'contact' && draft.email.trim().toLowerCase() !== profile.email.toLowerCase();
+    const nextProfile = { ...profile, ...updates };
+    if (emailChanged) {
+      setPendingEmail(draft.email.trim());
+      nextProfile.email = profile.email;
+    }
+    onSave?.(nextProfile);
+    setDraft(nextProfile);
+    setEditingSection(null);
+    setNotice(emailChanged
+      ? 'Your other contact details were saved. The current email stays verified until the replacement address is verified.'
+      : 'Changes saved in this prototype.');
+  };
+  const handlePhotoSelect = (event) => {
+    const file = event.target.files?.[0];
+    if (!file)
+      return;
+    if (!file.type.startsWith('image/')) {
+      setError('Choose an image file for your profile photo.');
+      event.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setDraft((current) => ({ ...current, photoUrl: String(reader.result) }));
+    reader.readAsDataURL(file);
+    event.target.value = '';
+    setError('');
+  };
+  const previewEmailVerification = () => {
+    if (!pendingEmail)
+      return;
+    const nextProfile = { ...profile, email: pendingEmail };
+    onSave?.(nextProfile);
+    setDraft(nextProfile);
+    setPendingEmail('');
+    setNotice('Email verification preview completed. No verification email was sent.');
+  };
+  const savePasswordPreview = (event) => {
+    event.preventDefault();
+    setPasswordMessage('');
+    if (!passwordDraft.current || !passwordDraft.next || !passwordDraft.confirm) {
+      setPasswordMessage('Complete all three fields to preview this workflow.');
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
       return;
     }
     if (passwordDraft.next !== passwordDraft.confirm) {
       setPasswordMessage('The new password and confirmation do not match.');
       return;
     }
+<<<<<<< HEAD
     if (passwordDraft.next.length < 8) {
       setPasswordMessage('The new password must be at least 8 characters.');
       return;
@@ -217,22 +286,40 @@ export function HospitalAdminProfile({
       </main>
     );
   }
+=======
+    setPasswordMessage('Validation preview complete. No password was changed in this static prototype.');
+    setPasswordDraft({ current: '', next: '', confirm: '' });
+  };
+  const updateDraft = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
   return (<main className="page-content profile-page">
     <div className="breadcrumbs"><span>Hospital Admin</span><ArrowRight size={13} aria-hidden="true" /><strong>My Profile</strong></div>
     <header className="profile-page-heading">
       <div><span className="eyebrow">ACCOUNT</span><h1>My Profile</h1><p>View and manage your Hospital Admin profile.</p></div>
+<<<<<<< HEAD
       <span className="profile-role-chip"><ShieldCheck size={14} aria-hidden="true" /> {profile.role || 'Hospital Admin'}</span>
+=======
+      <span className="profile-role-chip"><ShieldCheck size={14} aria-hidden="true" /> Hospital Admin</span>
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
     </header>
 
     <div className="prototype-note profile-prototype-note">
       <FileText size={14} aria-hidden="true" />
+<<<<<<< HEAD
       <span><strong>Live profile</strong><span className="note-divider">·</span>Profile and security changes are saved to your HMS account.</span>
+=======
+      <span><strong>Static UI prototype</strong><span className="note-divider">·</span>Changes stay in this page session; profile, email, photo, and password actions are not connected to HMS services.</span>
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
     </div>
 
     <section className={`profile-completion-summary ${completion.isComplete ? 'is-complete' : ''}`} aria-label="Profile completion">
       <span className="profile-completion-icon">{completion.isComplete ? <UserRoundCheck size={18} /> : <UserRound size={18} />}</span>
       <div className="profile-completion-copy">
+<<<<<<< HEAD
         <div><strong>{completion.isComplete ? 'Profile details complete' : 'Profile completion'}</strong><span>{completion.isComplete ? 'All required profile fields are filled.' : `Missing: ${completion.missingFields.join(', ')}`}</span></div>
+=======
+        <div><strong>{completion.isComplete ? 'Profile details complete' : 'Profile completion'}</strong><span>{completion.isComplete ? 'All required preview fields are filled.' : `Missing: ${completion.missingFields.join(', ')}`}</span></div>
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
         <strong className="profile-completion-percent">{completion.percentage}%</strong>
         <div className="profile-progress-track" role="progressbar" aria-label="Profile completion preview" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completion.percentage}><span style={{ width: `${completion.percentage}%` }} /></div>
       </div>
@@ -250,7 +337,11 @@ export function HospitalAdminProfile({
       <section className="profile-section-card" aria-labelledby="profile-section-title">
         <div className="profile-section-header">
           <div><span className="eyebrow">{activeSection === 'security' ? 'ACCOUNT PROTECTION' : 'PROFILE DETAILS'}</span><h2 id="profile-section-title">{activeItem.label}</h2></div>
+<<<<<<< HEAD
           {['personal', 'contact', 'employment', 'preferences'].includes(activeSection) && (isEditing ? (<div className="profile-header-actions">
+=======
+          {['personal', 'contact', 'preferences'].includes(activeSection) && (isEditing ? (<div className="profile-header-actions">
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
             <button type="button" className="secondary-button" onClick={cancelEditing}><X size={13} aria-hidden="true" /> Cancel</button>
             <button type="button" className="primary-button" onClick={saveSection}><Check size={14} aria-hidden="true" /> Save Changes</button>
           </div>) : (<button type="button" className="secondary-button" onClick={beginEditing}><Pencil size={13} aria-hidden="true" /> Edit</button>))}
@@ -264,11 +355,19 @@ export function HospitalAdminProfile({
             <div className="profile-photo" role="img" aria-label={`${profile.fullName} profile photo`}>
               {draft.photoUrl ? <img src={draft.photoUrl} alt="" aria-hidden="true" /> : <span aria-hidden="true">{getInitials(profile.fullName)}</span>}
             </div>
+<<<<<<< HEAD
             <div className="profile-photo-copy"><strong>Profile photo</strong><span>Upload a photo for your account.</span>
               <div className="profile-photo-actions">
                 <input ref={photoInput} className="sr-only" type="file" accept="image/*" onChange={handlePhotoSelect} aria-label="Upload profile photo" />
                 <button type="button" className="secondary-button" disabled={!isEditing} onClick={() => photoInput.current?.click()}><Upload size={13} aria-hidden="true" /> Change Photo</button>
                 <button type="button" className="profile-remove-photo" disabled={!isEditing || !draft.photoUrl} onClick={handlePhotoRemove}>Remove</button>
+=======
+            <div className="profile-photo-copy"><strong>Profile photo</strong><span>Choose an image to preview your profile photo.</span>
+              <div className="profile-photo-actions">
+                <input ref={photoInput} className="sr-only" type="file" accept="image/*" onChange={handlePhotoSelect} aria-label="Upload profile photo" />
+                <button type="button" className="secondary-button" disabled={!isEditing} onClick={() => photoInput.current?.click()}><Upload size={13} aria-hidden="true" /> Change Photo</button>
+                <button type="button" className="profile-remove-photo" disabled={!isEditing || !draft.photoUrl} onClick={() => updateDraft('photoUrl', '')}>Remove</button>
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
               </div>
             </div>
           </div>
@@ -280,7 +379,11 @@ export function HospitalAdminProfile({
         </div>)}
 
         {activeSection === 'contact' && (<div className="profile-section-body">
+<<<<<<< HEAD
           <div className="profile-contact-note"><Mail size={15} aria-hidden="true" /><span>Changes to your email and contact information update your HMS account.</span></div>
+=======
+          <div className="profile-contact-note"><Mail size={15} aria-hidden="true" /><span>Changing your email requires verification. Your current verified address remains active until then.</span></div>
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
           <div className="profile-field-grid">
             <ProfileField label="Email Address" value={draft.email} editing={isEditing} type="email" badge={isEditing ? '' : 'Verified'} onChange={(value) => updateDraft('email', value)} />
             <ProfileField label="Mobile Number" value={draft.mobile} editing={isEditing} type="tel" onChange={(value) => updateDraft('mobile', value)} />
@@ -289,6 +392,7 @@ export function HospitalAdminProfile({
             <ProfileField label="Residential Address" value={draft.residentialAddress} editing={isEditing} placeholder="Add your residential address" onChange={(value) => updateDraft('residentialAddress', value)} />
             <ProfileField label="Emergency Contact" value={draft.emergencyContact} editing={isEditing} placeholder="Add an emergency contact" onChange={(value) => updateDraft('emergencyContact', value)} />
           </div>
+<<<<<<< HEAD
         </div>)}
 
         {activeSection === 'employment' && (<div className="profile-section-body">
@@ -297,12 +401,27 @@ export function HospitalAdminProfile({
             <ProfileField label="Designation" value={draft.designation} editing={isEditing} onChange={(value) => updateDraft('designation', value)} />
             <ProfileSelect label="Employment Type" value={draft.employmentType} editing={isEditing} onChange={(value) => updateDraft('employmentType', value)} options={['Full-time', 'Part-time', 'Contract', 'Visiting']} />
             <ProfileField label="Joining Date" value={isEditing ? draft.joiningDate : formatDate(draft.joiningDate)} editing={isEditing} type="date" onChange={(value) => updateDraft('joiningDate', value)} />
+=======
+          {pendingEmail && (<div className="pending-email-card">
+            <div><Mail size={15} aria-hidden="true" /><span><strong>Verification preview</strong><small>{pendingEmail} is awaiting verification. Current address: {profile.email}</small></span></div>
+            <button type="button" className="secondary-button" onClick={previewEmailVerification}>Preview verification</button>
+          </div>)}
+        </div>)}
+
+        {activeSection === 'employment' && (<div className="profile-section-body">
+          <div className="profile-readonly-notice"><BadgeCheck size={15} aria-hidden="true" /><span>Employment details are displayed as read-only in this prototype.</span></div>
+          <div className="profile-field-grid">
+            <ProfileField label="Designation" value={profile.designation} />
+            <ProfileField label="Employment Type" value={profile.employmentType} />
+            <ProfileField label="Joining Date" value={formatDate(profile.joiningDate)} />
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
           </div>
         </div>)}
 
         {activeSection === 'hospital' && (<div className="profile-section-body">
           <div className="profile-readonly-notice"><MapPin size={15} aria-hidden="true" /><span>Hospital and branch assignment are managed by the system and cannot be changed here.</span></div>
           <div className="profile-field-grid">
+<<<<<<< HEAD
             <ProfileField label="Hospital Name" value={profile.hospitalName} />
             <ProfileField label="Hospital ID" value={profile.hospitalId} />
             <ProfileField label="Branch Name" value={profile.branchName} />
@@ -312,6 +431,15 @@ export function HospitalAdminProfile({
             <ProfileField label="Department" value={profile.department} />
             <ProfileField label="Work Unit" value={profile.workUnit} />
             <ProfileField label="Reporting Manager" value={profile.reportingManager} />
+=======
+            <ProfileField label="Hospital Name" value={hospitalAdminBranch.hospitalName} />
+            <ProfileField label="Hospital ID" value={hospitalAdminBranch.hospitalId} />
+            <ProfileField label="Branch Name" value={hospitalAdminBranch.name} />
+            <ProfileField label="Branch ID" value={hospitalAdminBranch.code} />
+            <ProfileField label="Department" value={hospitalAdminBranch.department} />
+            <ProfileField label="Work Unit" value={hospitalAdminBranch.workUnit} />
+            <ProfileField label="Reporting Manager" value={hospitalAdminBranch.reportingManager} />
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
           </div>
         </div>)}
 
@@ -319,26 +447,45 @@ export function HospitalAdminProfile({
           <div className="profile-readonly-notice"><ShieldCheck size={15} aria-hidden="true" /><span>Account information is system-generated and read-only.</span></div>
           <div className="profile-field-grid">
             <ProfileField label="Account ID" value={profile.accountId} />
+<<<<<<< HEAD
             <ProfileField label="Account Created" value={formatDate(profile.accountCreated)} />
             <ProfileField label="Last Login" value={formatDateTime(profile.lastLogin)} />
+=======
+            <ProfileField label="Account Created" value={profile.accountCreated} />
+            <ProfileField label="Last Login" value={profile.lastLogin} />
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
             <ProfileField label="Account Status" value={profile.accountStatus} badge={profile.accountStatus} />
             <ProfileField label="Assigned Role" value={profile.role} />
           </div>
         </div>)}
 
+<<<<<<< HEAD
         {activeSection === 'security' && (<form className="profile-section-body" onSubmit={savePassword}>
           <div className="profile-security-note"><LockKeyhole size={16} aria-hidden="true" /><div><strong>Change Password</strong><span>Enter your current password and choose a new password.</span></div></div>
+=======
+        {activeSection === 'security' && (<form className="profile-section-body" onSubmit={savePasswordPreview}>
+          <div className="profile-security-note"><LockKeyhole size={16} aria-hidden="true" /><div><strong>Change Password</strong><span>Use your current password to preview the password update flow. Password values are not saved.</span></div></div>
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
           <div className="profile-password-fields">
             <ProfileField label="Current Password" value={passwordDraft.current} editing type="password" onChange={(value) => setPasswordDraft((current) => ({ ...current, current: value }))} />
             <ProfileField label="New Password" value={passwordDraft.next} editing type="password" onChange={(value) => setPasswordDraft((current) => ({ ...current, next: value }))} />
             <ProfileField label="Confirm New Password" value={passwordDraft.confirm} editing type="password" onChange={(value) => setPasswordDraft((current) => ({ ...current, confirm: value }))} />
           </div>
+<<<<<<< HEAD
           {passwordMessage && <div className={`profile-feedback ${passwordMessage.startsWith('Password changed') ? 'is-success' : 'is-error'}`} role="status">{passwordMessage}</div>}
           <div className="profile-form-actions"><button type="submit" className="primary-button"><KeyRound size={14} aria-hidden="true" /> Change Password</button></div>
         </form>)}
 
         {activeSection === 'preferences' && (<div className="profile-section-body">
           <div className="profile-readonly-notice"><Languages size={15} aria-hidden="true" /><span>Preferences are saved to your profile.</span></div>
+=======
+          {passwordMessage && <div className={`profile-feedback ${passwordMessage.startsWith('Validation preview') ? 'is-success' : 'is-error'}`} role="status">{passwordMessage}</div>}
+          <div className="profile-form-actions"><button type="submit" className="primary-button"><KeyRound size={14} aria-hidden="true" /> Preview Password Change</button></div>
+        </form>)}
+
+        {activeSection === 'preferences' && (<div className="profile-section-body">
+          <div className="profile-readonly-notice"><Languages size={15} aria-hidden="true" /><span>Preferences are optional and only update this local UI preview.</span></div>
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
           <div className="profile-field-grid">
             <ProfileSelect label="Preferred Language" value={draft.preferredLanguage} editing={isEditing} onChange={(value) => updateDraft('preferredLanguage', value)} options={['English', 'Hindi', 'Marathi']} />
             <ProfileSelect label="Time Zone" value={draft.timeZone} editing={isEditing} onChange={(value) => updateDraft('timeZone', value)} options={['Asia/Kolkata', 'UTC']} />
@@ -346,7 +493,11 @@ export function HospitalAdminProfile({
           </div>
         </div>)}
 
+<<<<<<< HEAD
         <div className="profile-section-footer"><span><CalendarDays size={13} aria-hidden="true" /> Profile details for {profile.accountId}</span><span>Managed by your HMS account</span></div>
+=======
+        <div className="profile-section-footer"><span><CalendarDays size={13} aria-hidden="true" /> Profile details for {profile.accountId}</span><span>Last updated in this preview</span></div>
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
       </section>
     </div>
   </main>);
@@ -360,7 +511,11 @@ function ProfileField({ label, value, editing = false, onChange, type = 'text', 
 function ProfileSelect({ label, value, editing, onChange, options }) {
   return (<label className="profile-field">
     <span className="profile-field-label">{label}</span>
+<<<<<<< HEAD
     {editing ? (<span className="profile-select-wrap"><select value={value ?? ''} onChange={(event) => onChange(event.target.value)}><option value="">Select</option>{options.map((option) => <option key={option}>{option}</option>)}</select><ChevronDown size={14} aria-hidden="true" /></span>) : (<span className="profile-field-value">{value || 'Not provided'}</span>)}
+=======
+    {editing ? (<span className="profile-select-wrap"><select value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option) => <option key={option}>{option}</option>)}</select><ChevronDown size={14} aria-hidden="true" /></span>) : (<span className="profile-field-value">{value || 'Not provided'}</span>)}
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
   </label>);
 }
 function getInitials(name = '') {
@@ -376,6 +531,7 @@ function isValidPhone(value = '') {
 function formatDate(value = '') {
   if (!value)
     return 'Not provided';
+<<<<<<< HEAD
   const date = new Date(`${value.slice(0, 10)}T00:00:00`);
   return Number.isNaN(date.getTime())
     ? 'Not provided'
@@ -394,4 +550,7 @@ function formatDateTime(value = '') {
       hour: '2-digit',
       minute: '2-digit',
     }).format(date);
+=======
+  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`));
+>>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
 }

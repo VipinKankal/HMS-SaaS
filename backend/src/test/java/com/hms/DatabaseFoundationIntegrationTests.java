@@ -818,6 +818,11 @@ class DatabaseFoundationIntegrationTests {
                 // V37 discharge clearances.
                 "discharge_clearances.organization_id->organizations.id",
                 "discharge_clearances.admission_id->admissions.id",
+                // V137 facility setup visibility.
+                "facility_setup_batches.branch_id->branches.id",
+                "beds.facility_setup_id->facility_setup_batches.id",
+                "rooms.facility_setup_id->facility_setup_batches.id",
+                "wards.facility_setup_id->facility_setup_batches.id",
                 "consultations.previous_consultation_id->consultations.id",
                 "bed_assignments.ipd_tariff_version_id->service_price_versions.id",
                 "branch_onboarding.recommended_plan_id->plans.id",

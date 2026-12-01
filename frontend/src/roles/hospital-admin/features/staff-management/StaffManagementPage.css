@@ -80,10 +80,7 @@
 .staff-workflow-body { gap: 13px; }
 .staff-workflow-body .staff-form-field textarea { min-height: 68px; }
 .staff-removed-text { color: #d39184 !important; font-size: 10px !important; }
-<<<<<<< HEAD
 .table-pagination { display: flex; gap: 6px; }
-=======
->>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
 
 @media (max-width: 1000px) {
   .staff-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

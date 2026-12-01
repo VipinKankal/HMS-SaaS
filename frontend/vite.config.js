@@ -5,6 +5,27 @@ const PORT = 5173;
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    // ApexCharts is lazy-loaded; its standalone minified chunk is about 580 kB.
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('/node_modules/')) return;
+          if (
+            id.includes('/node_modules/react/') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('/node_modules/scheduler/')
+          ) {
+            return 'react-vendor';
+          }
+          if (id.includes('/node_modules/@mui/') || id.includes('/node_modules/@emotion/')) {
+            return 'mui-vendor';
+          }
+        },
+      },
+    },
+  },
   server: {
     port: PORT,
     host: true,

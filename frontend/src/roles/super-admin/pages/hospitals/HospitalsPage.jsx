@@ -24,10 +24,7 @@ import { Iconify } from '../../../../components/iconify';
 import { apiFetch } from '../../../../services/apiClient';
 import { UserView } from '../../../../sections/user/view';
 import { EditHospitalDrawer } from '../../components/EditHospitalDrawer';
-<<<<<<< HEAD
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
-=======
->>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
 
 const hospitalHeadLabel = [
   { id: 'name', label: 'Hospital Name' },

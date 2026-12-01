@@ -5,13 +5,8 @@ import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
 import Button from '@mui/material/Button';
-<<<<<<< HEAD
-=======
-import MenuItem from '@mui/material/MenuItem';
->>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
 import TableRow from '@mui/material/TableRow';
 import { useNavigate } from 'react-router-dom';
-import TextField from '@mui/material/TextField';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
@@ -22,10 +17,7 @@ import TableContainer from '@mui/material/TableContainer';
 import { Iconify } from '../../../../components/iconify';
 import { apiFetch } from '../../../../services/apiClient';
 import { DashboardContent } from '../../../../layouts/dashboard';
-<<<<<<< HEAD
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
-=======
->>>>>>> dfea62df4fa3d3e08cc08be8b57db84846522548
 import { usePageSearch } from '../../../../components/search/PageSearchContext';
 import { MinimalsTable } from '../../../../components/common/table/MinimalsTable';
 

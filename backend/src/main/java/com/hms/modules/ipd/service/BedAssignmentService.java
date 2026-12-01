@@ -24,6 +24,7 @@ import com.hms.modules.ipd.mapper.BedAssignmentMapper;
 import com.hms.modules.ipd.repository.AdmissionRepository;
 import com.hms.modules.ipd.repository.BedAssignmentRepository;
 import com.hms.modules.ipd.repository.BedRepository;
+import com.hms.modules.ipd.repository.DischargeRepository;
 @Service
 public class BedAssignmentService {
 
@@ -44,6 +45,7 @@ public class BedAssignmentService {
     private final BedAssignmentRepository repository;
     private final BedRepository bedRepository;
     private final AdmissionRepository admissionRepository;
+    private final DischargeRepository dischargeRepository;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final BedAllocationPolicy allocationPolicy;
@@ -53,12 +55,14 @@ public class BedAssignmentService {
     public BedAssignmentService(BedAssignmentRepository repository,
                                 BedRepository bedRepository,
                                 AdmissionRepository admissionRepository,
+                                DischargeRepository dischargeRepository,
                                 AuthorizationService authorizationService,
                                 AuditService auditService, BedAllocationPolicy allocationPolicy,
                                 IpdTariffSnapshots tariffSnapshots, FacilitySetupService facilitySetup) {
         this.repository = repository;
         this.bedRepository = bedRepository;
         this.admissionRepository = admissionRepository;
+        this.dischargeRepository = dischargeRepository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.allocationPolicy = allocationPolicy;
@@ -98,6 +102,7 @@ public class BedAssignmentService {
         requireTenantScope(admission);
         requireAssignable(admission);
         authorizationService.requirePermission("IPD_BED_TRANSFER");
+        requireNoDischargeDraft(admissionId);
         BedAssignment current = repository
                 .findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, ACTIVE)
                 .orElseThrow(() -> new ConflictException(NO_ACTIVE_ASSIGNMENT_CODE,
@@ -145,14 +150,66 @@ public class BedAssignmentService {
                 .orElseThrow(() -> new ConflictException(NO_ACTIVE_ASSIGNMENT_CODE,
                         "Admission has no active bed assignment to release"));
         authorizationService.requirePermission("IPD_BED_RELEASE");
+        requireNoDischargeDraft(admissionId);
         String reason = (request == null || request.reason() == null || request.reason().isBlank())
                 ? "BED_RELEASE" : request.reason();
+        if (isDischargeReason(reason)) {
+            throw new BusinessValidationException("DISCHARGE_FINALIZATION_REQUIRED",
+                    "Discharge bed release is permitted only during finalized discharge");
+        }
         release(current, reason);
-        releaseBedResource(current.getBedId(), isDischargeReason(reason));
+        releaseBedResource(current.getBedId());
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "BED_RELEASE", AUDIT_ENTITY_TYPE, current.getId())
                 .withPatient(admission.getPatientId()));
         return BedAssignmentMapper.toResponse(current);
+    }
+
+    @Transactional(readOnly = true)
+    public BedAssignmentResponse activeAssignment(UUID admissionId) {
+        Admission admission = admissionRepository.findByIdAndOrganizationId(
+                        admissionId, authorizationService.requireOrganizationId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ADMISSION_NOT_FOUND_CODE, "Admission not found"));
+        if (!authorizationService.hasRole("HOSPITAL_OWNER")
+                && !authorizationService.requireBranchId().equals(admission.getBranchId())) {
+            throw new ResourceNotFoundException(ADMISSION_NOT_FOUND_CODE, "Admission not found");
+        }
+        if (!authorizationService.hasRole("HOSPITAL_OWNER")) {
+            authorizationService.requireAnyPermission(
+                    "RECEP_ADMISSION_VIEW", "IPD_ADMISSION_VIEW", "IPD_BED_ASSIGN", "IPD_BED_TRANSFER");
+        }
+        return repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, ACTIVE)
+                .map(BedAssignmentMapper::toResponse)
+                .orElse(null);
+    }
+
+    @Transactional
+    public BedAssignmentResponse requireActiveAssignmentForDischarge(Admission admission) {
+        requireTenantScope(admission);
+        BedAssignment assignment = repository.findActiveForUpdate(admission.getId(), ACTIVE)
+                .orElseThrow(() -> new ConflictException(
+                        NO_ACTIVE_ASSIGNMENT_CODE, "Discharge requires an active bed assignment"));
+        if (assignment.getBedId() == null) {
+            throw new ConflictException(NO_ACTIVE_ASSIGNMENT_CODE,
+                    "Discharge requires an active bed assignment");
+        }
+        Bed bed = bedRepository.findForUpdate(assignment.getBedId()).orElseThrow(() ->
+                new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Bed not found"));
+        authorizationService.requireOrganizationMatch(bed.getOrganizationId());
+        if (!admission.getBranchId().equals(bed.getBranchId())) {
+            throw new com.hms.common.exception.AuthorizationException(
+                    "BRANCH_ACCESS_DENIED", "Assigned bed belongs to a different branch");
+        }
+        if (!bed.getActive() || !BED_OCCUPIED.equals(bed.getStatus())) {
+            throw new ConflictException(BED_NOT_AVAILABLE_CODE,
+                    "Discharge requires the assigned bed to remain occupied");
+        }
+        return BedAssignmentMapper.toResponse(assignment);
+    }
+
+    public void lockAdmissionForLifecycle(UUID admissionId) {
+        tariffSnapshots.lockAdmission(admissionId);
     }
 
     @Transactional
@@ -162,8 +219,7 @@ public class BedAssignmentService {
 
     @Transactional
     public Optional<BedAssignmentResponse> releaseActiveBedAt(UUID admissionId, String reason, Instant releasedAt) {
-        Optional<BedAssignment> active = repository
-                .findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, ACTIVE);
+        Optional<BedAssignment> active = repository.findActiveForUpdate(admissionId, ACTIVE);
         if (active.isEmpty()) {
             return Optional.empty();
         }
@@ -202,7 +258,15 @@ public class BedAssignmentService {
     }
 
     private static boolean isDischargeReason(String reason) {
-        return "DISCHARGE".equals(reason) || "ADMISSION_DISCHARGED".equals(reason);
+        return reason != null && Set.of("DISCHARGE", "ADMISSION_DISCHARGED")
+                .contains(reason.trim().toUpperCase());
+    }
+
+    private void requireNoDischargeDraft(UUID admissionId) {
+        if (dischargeRepository.existsByAdmissionIdAndStatus(admissionId, "DRAFT")) {
+            throw new ConflictException("DISCHARGE_DRAFT_IN_PROGRESS",
+                    "Bed release and transfer are blocked while a discharge draft is pending");
+        }
     }
 
     private void releaseBedResource(UUID bedId) { releaseBedResource(bedId, false); }

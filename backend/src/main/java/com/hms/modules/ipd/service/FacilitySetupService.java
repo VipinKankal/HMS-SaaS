@@ -80,6 +80,41 @@ public class FacilitySetupService {
     }
 
     @Transactional
+    public Setup complete() {
+        auth.requireRole("HOSPITAL_ADMIN");
+        UUID branchId = auth.requireBranchId();
+        UUID userId = auth.currentUserId();
+        Batch open = findOpen(branchId, userId, true);
+        if (open == null) {
+            Batch completed = findLatestCompleted(branchId);
+            return completed == null ? notStarted(branchId) : evaluate(completed);
+        }
+        entityManager.flush();
+        Setup current = evaluate(open);
+        if (!current.canComplete()) {
+            return current;
+        }
+        Instant now = Instant.now();
+        int updated = jdbc.update("""
+                update facility_setup_batches
+                set setup_status = ?, completed_at = ?, completed_by = ?, updated_at = ?
+                where id = ? and branch_id = ? and created_by = ? and setup_status = ?
+                """, FacilitySetupBatch.SETUP_COMPLETED, Timestamp.from(now), userId,
+                Timestamp.from(now), open.id(), branchId,
+                userId, FacilitySetupBatch.IN_PROGRESS);
+        if (updated != 1) {
+            throw new ConflictException("FACILITY_SETUP_CHANGED", "Facility setup changed; refresh and try again");
+        }
+        audit.record(AuditService.AuditEntry.of("IPD", "FACILITY_SETUP_COMPLETED",
+                        "FacilitySetupBatch", open.id())
+                .withSnapshot(Map.of("setupStatus", FacilitySetupBatch.IN_PROGRESS),
+                        Map.of("setupStatus", FacilitySetupBatch.SETUP_COMPLETED,
+                                "completedAt", now, "completedBy", userId)));
+        return evaluate(new Batch(open.id(), branchId, FacilitySetupBatch.SETUP_COMPLETED,
+                userId, now, userId));
+    }
+
+    @Transactional
     public UUID beginWrite() {
         auth.requireRole("HOSPITAL_ADMIN");
         UUID branchId = auth.requireBranchId();

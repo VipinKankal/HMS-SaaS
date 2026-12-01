@@ -28,11 +28,18 @@ import com.hms.modules.ipd.dto.request.AdmissionRequest;
 import com.hms.modules.ipd.dto.request.AdmissionStatusRequest;
 import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
 import com.hms.modules.ipd.dto.request.BedReleaseRequest;
+import com.hms.modules.ipd.dto.request.CoveringDoctorAuthorizationRequest;
+import com.hms.modules.ipd.dto.request.CoveringDoctorRevocationRequest;
 import com.hms.modules.ipd.dto.request.DischargeRequest;
+import com.hms.modules.ipd.dto.request.DischargeClearanceDecisionRequest;
+import com.hms.modules.ipd.dto.request.MedicalClearanceReviewRequest;
 import com.hms.modules.ipd.dto.response.AdmissionDoctorResponse;
 import com.hms.modules.ipd.dto.response.AdmissionResponse;
 import com.hms.modules.ipd.dto.response.BedAssignmentResponse;
+import com.hms.modules.ipd.dto.response.CoveringDoctorAuthorizationResponse;
 import com.hms.modules.ipd.dto.response.DischargeResponse;
+import com.hms.modules.ipd.dto.response.DischargeWorkflowResponse;
+import com.hms.modules.ipd.dto.response.MedicalClearanceDetailsResponse;
 import com.hms.modules.ipd.service.AdmissionDoctorService;
 import com.hms.modules.ipd.service.AdmissionService;
 import com.hms.modules.ipd.service.BedAssignmentService;
@@ -105,6 +112,13 @@ public class AdmissionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 bedAssignmentService.assignBed(id, request), "Bed assigned", requestId));
     }
+    @GetMapping("/{id}/bed-assignment")
+    public ResponseEntity<ApiResponse<BedAssignmentResponse>> activeBedAssignment(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                bedAssignmentService.activeAssignment(id), "Active bed assignment retrieved", requestId));
+    }
     @PostMapping("/{id}/bed-transfer")
     public ResponseEntity<ApiResponse<BedAssignmentResponse>> transferBed(
             @PathVariable UUID id,
@@ -158,5 +172,82 @@ public class AdmissionController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 dischargeService.get(id), "Discharge retrieved", requestId));
+    }
+
+    @GetMapping("/{id}/discharge/workflow")
+    public ResponseEntity<ApiResponse<DischargeWorkflowResponse>> dischargeWorkflow(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dischargeService.workflow(id), "Discharge workflow retrieved", requestId));
+    }
+
+    @PostMapping("/{id}/discharge/clearances/{clearanceType}")
+    public ResponseEntity<ApiResponse<DischargeWorkflowResponse>> decideDischargeClearance(
+            @PathVariable UUID id,
+            @PathVariable String clearanceType,
+            @Valid @RequestBody DischargeClearanceDecisionRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dischargeService.decideClearance(id, clearanceType, request),
+                "Discharge clearance recorded", requestId));
+    }
+
+    @GetMapping("/{id}/discharge/medical-clearance")
+    public ResponseEntity<ApiResponse<MedicalClearanceDetailsResponse>> medicalClearanceDetails(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dischargeService.medicalClearanceDetails(id), "Medical clearance retrieved", requestId));
+    }
+
+    @PostMapping("/{id}/discharge/medical-clearance/decision")
+    public ResponseEntity<ApiResponse<DischargeWorkflowResponse>> decideMedicalClearance(
+            @PathVariable UUID id,
+            @Valid @RequestBody DischargeClearanceDecisionRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dischargeService.decideClearance(id, "MEDICAL", request),
+                "Medical clearance decision recorded", requestId));
+    }
+
+    @PostMapping("/{id}/discharge/medical-clearance/re-review")
+    public ResponseEntity<ApiResponse<DischargeWorkflowResponse>> requestMedicalReReview(
+            @PathVariable UUID id,
+            @Valid @RequestBody MedicalClearanceReviewRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dischargeService.requestMedicalReReview(id, request),
+                "Medical re-review requested", requestId));
+    }
+
+    @GetMapping("/{id}/discharge/medical-clearance/covering-doctors")
+    public ResponseEntity<ApiResponse<List<CoveringDoctorAuthorizationResponse>>> coveringDoctors(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dischargeService.coveringDoctorAuthorizations(id),
+                "Covering doctor authorizations retrieved", requestId));
+    }
+
+    @PostMapping("/{id}/discharge/medical-clearance/covering-doctors")
+    public ResponseEntity<ApiResponse<CoveringDoctorAuthorizationResponse>> authorizeCoveringDoctor(
+            @PathVariable UUID id,
+            @Valid @RequestBody CoveringDoctorAuthorizationRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                dischargeService.authorizeCoveringDoctor(id, request),
+                "Covering doctor authorized", requestId));
+    }
+
+    @DeleteMapping("/{id}/discharge/medical-clearance/covering-doctors/{authorizationId}")
+    public ResponseEntity<ApiResponse<CoveringDoctorAuthorizationResponse>> revokeCoveringDoctor(
+            @PathVariable UUID id,
+            @PathVariable UUID authorizationId,
+            @Valid @RequestBody CoveringDoctorRevocationRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dischargeService.revokeCoveringDoctorAuthorization(id, authorizationId, request),
+                "Covering doctor authorization revoked", requestId));
     }
 }

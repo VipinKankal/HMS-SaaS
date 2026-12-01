@@ -13,6 +13,9 @@ import {
   removeFacilityRecord,
   getBedInventoryOptions,
   permanentlyDeleteFacilityRecord,
+  changeBedReservation,
+  changeBedMaintenance,
+  completeBedCleaning,
 } from './wardRoomBedApi';
 
 vi.mock('../../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
@@ -378,5 +381,96 @@ describe('Ward / Room / Bed API', () => {
     }));
 
     expect(await getFacilitySetup()).toMatchObject({ setupStatus: 'NOT_STARTED', setupId: null });
+  });
+
+  it('reserves and releases an individual bed through the reservation endpoint', async () => {
+    apiFetch.mockResolvedValueOnce(response({
+      id: 'bed-1',
+      serviceCode: 'BED-001',
+      wardId: 'ward-1',
+      roomId: 'room-1',
+      bedNumber: '101-A',
+      bedType: 'STANDARD',
+      status: 'RESERVED',
+      active: true,
+      eligibility: 'ANY',
+      equipment: [],
+    }));
+    const reserved = await changeBedReservation(
+      'bed-1',
+      'RESERVED',
+      'Reserved for scheduled admission',
+      [{ code: 'STANDARD', label: 'General Bed' }]
+    );
+    expect(reserved.occupancy).toBe('Reserved');
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/beds/bed-1/reservation',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'RESERVED',
+          reason: 'Reserved for scheduled admission',
+        }),
+      })
+    );
+  });
+
+  it('calls maintenance endpoints with the required reason', async () => {
+    apiFetch.mockResolvedValueOnce(response({
+      id: 'bed-1',
+      serviceCode: 'BED-001',
+      wardId: 'ward-1',
+      roomId: 'room-1',
+      bedNumber: '101-A',
+      bedType: 'STANDARD',
+      status: 'MAINTENANCE',
+      active: true,
+      eligibility: 'ANY',
+      equipment: [],
+    }));
+    const bed = await changeBedMaintenance(
+      'bed-1',
+      'MAINTENANCE',
+      'Electrical equipment inspection',
+      [{ code: 'STANDARD', label: 'General Bed' }]
+    );
+    expect(bed.occupancy).toBe('Maintenance');
+  });
+
+  it('completes cleaning through the existing cleaning endpoint', async () => {
+    apiFetch.mockResolvedValueOnce(response({
+      id: 'bed-1',
+      serviceCode: 'BED-001',
+      wardId: 'ward-1',
+      roomId: 'room-1',
+      bedNumber: '101-A',
+      bedType: 'STANDARD',
+      status: 'AVAILABLE',
+      active: true,
+      eligibility: 'ANY',
+      equipment: [],
+    }));
+    const bed = await completeBedCleaning('bed-1', [
+      { code: 'STANDARD', label: 'General Bed' },
+    ]);
+    expect(bed.occupancy).toBe('Available');
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/beds/bed-1/cleaning-complete',
+      expect.objectContaining({ method: 'POST' })
+    );
+  });
+
+  it('propagates backend errors for invalid bed transitions', async () => {
+    apiFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        success: false,
+        message: 'Assigned beds cannot change reservation state',
+      }),
+    });
+    await expect(
+      changeBedReservation('bed-1', 'RESERVED', 'Scheduled admission')
+    ).rejects.toThrow('Assigned beds cannot change reservation state');
   });
 });

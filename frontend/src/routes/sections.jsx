@@ -20,6 +20,7 @@ const SuperAdminLayout = lazyNamed(() => import('../roles/super-admin'), 'SuperA
 const RadiologyLayout = lazyNamed(() => import('../roles/radiology/RadiologyLayout'), 'RadiologyLayout');
 const LaboratoryLayout = lazyNamed(() => import('../roles/laboratory/LaboratoryLayout'), 'LaboratoryLayout');
 const ReceptionistLayout = lazyNamed(() => import('../roles/receptionist/ReceptionistLayout'), 'ReceptionistLayout');
+const DoctorLayout = lazyNamed(() => import('../roles/doctor/DoctorLayout'), 'DoctorLayout');
  
 const RadiologyStudyQc = lazy(() => import('../roles/radiology/pages/StudyQc'));
 const LaboratorySamples = lazy(() => import('../roles/laboratory/pages/Samples'));
@@ -36,6 +37,7 @@ const LaboratoryNotifications = lazy(() => import('../roles/laboratory/pages/Not
 const LaboratoryReportsHistory = lazy(() => import('../roles/laboratory/pages/ReportsHistory'));
 const LaboratoryProfileSettings = lazy(() => import('../roles/laboratory/pages/ProfileSettings'));
 const RadiologyCompletedStudies = lazy(() => import('../roles/radiology/pages/CompletedStudies'));
+const DoctorMedicalClearance = lazy(() => import('../roles/doctor/pages/IpdMedicalClearancePage'));
 const AddOnPlansPage = lazyNamed(() => import('../roles/super-admin/pages/addons/AddOnPlansPage'), 'AddOnPlansPage');
 const HospitalsPage = lazyNamed(() => import('../roles/super-admin/pages/hospitals/HospitalsPage'), 'HospitalsPage');
 const EmailOutboxPage = lazyNamed(() => import('../roles/super-admin/pages/emails/EmailOutboxPage'), 'EmailOutboxPage');
@@ -127,21 +129,20 @@ const renderFallback = () => (
     />
   </Box>
 );
-const doctorNavData = [
-  { title: 'Dashboard', path: '/doctor/dashboard', icon: <Iconify icon="solar:widget-5-bold-duotone" /> },
-  { title: 'Appointments', path: '/doctor/appointments', icon: <Iconify icon="solar:calendar-bold-duotone" /> },
-  { title: 'My Patients', path: '/doctor/patients', icon: <Iconify icon="solar:users-group-rounded-bold-duotone" /> },
-  { title: 'Clinical Consultations', path: '/doctor/consultations', icon: <Iconify icon="solar:stethoscope-bold-duotone" /> },
-  { title: 'Lab & Radiology', path: '/doctor/lab-radiology', icon: <Iconify icon="solar:test-tube-bold-duotone" /> },
-  { title: 'My Templates', path: '/doctor/templates', icon: <Iconify icon="solar:document-text-bold-duotone" /> },
-  { title: 'Patient History', path: '/doctor/history', icon: <Iconify icon="solar:clipboard-list-bold-duotone" /> },
-  { title: 'Profile & Settings', path: '/doctor/profile', icon: <Iconify icon="solar:settings-bold-duotone" /> },
-];
 const routesSection = [
   {
     path: 'receptionist',
     element: <ReceptionistLayout />,
     children: receptionistRoutes,
+  },
+  {
+    path: 'doctor',
+    element: <DoctorLayout />,
+    children: [
+      { index: true, element: <DoctorMedicalClearance /> },
+      { path: 'dashboard', element: <DoctorMedicalClearance /> },
+      { path: 'ipd-medical-clearance', element: <DoctorMedicalClearance /> },
+    ],
   },
   {
     path: 'laboratory',

@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
@@ -28,6 +29,7 @@ import com.hms.modules.ipd.entity.BedAssignment;
 import com.hms.modules.ipd.repository.AdmissionRepository;
 import com.hms.modules.ipd.repository.BedAssignmentRepository;
 import com.hms.modules.ipd.repository.BedRepository;
+import com.hms.modules.ipd.repository.DischargeRepository;
 import com.hms.modules.ipd.service.BedAssignmentService;
 import com.hms.modules.ipd.service.FacilitySetupService;
 @ExtendWith(MockitoExtension.class)
@@ -43,6 +45,9 @@ class BedAssignmentServiceTest {
     private AdmissionRepository admissionRepository;
 
     @Mock
+    private DischargeRepository dischargeRepository;
+
+    @Mock
     private AuthorizationService authorizationService;
 
     @Mock
@@ -54,7 +59,7 @@ class BedAssignmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new BedAssignmentService(repository, bedRepository, admissionRepository,
+        service = new BedAssignmentService(repository, bedRepository, admissionRepository, dischargeRepository,
                 authorizationService, auditService, org.mockito.Mockito.mock(com.hms.modules.ipd.service.BedAllocationPolicy.class),
                 org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdTariffSnapshots.class),
                 org.mockito.Mockito.mock(FacilitySetupService.class));
@@ -152,6 +157,61 @@ class BedAssignmentServiceTest {
     }
 
     @Test
+    void activeAssignmentReturnsCurrentAssignmentWithinBranchScope() {
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        BedAssignment assignment = new BedAssignment();
+        assignment.setId(UUID.randomUUID());
+        assignment.setAdmissionId(admissionId);
+        assignment.setBedId(UUID.randomUUID());
+        assignment.setStatus("ACTIVE");
+        when(authorizationService.requireOrganizationId()).thenReturn(admission.getOrganizationId());
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(false);
+        when(admissionRepository.findByIdAndOrganizationId(admissionId, admission.getOrganizationId()))
+                .thenReturn(Optional.of(admission));
+        when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE"))
+                .thenReturn(Optional.of(assignment));
+
+        BedAssignmentResponse response = service.activeAssignment(admissionId);
+
+        assertThat(response.id()).isEqualTo(assignment.getId());
+        assertThat(response.bedId()).isEqualTo(assignment.getBedId());
+        verify(authorizationService).requireAnyPermission(
+                "RECEP_ADMISSION_VIEW", "IPD_ADMISSION_VIEW", "IPD_BED_ASSIGN", "IPD_BED_TRANSFER");
+    }
+
+    @Test
+    void activeAssignmentReturnsNullWhenAdmissionHasNoCurrentBed() {
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "DISCHARGED");
+        when(authorizationService.requireOrganizationId()).thenReturn(admission.getOrganizationId());
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(false);
+        when(admissionRepository.findByIdAndOrganizationId(admissionId, admission.getOrganizationId()))
+                .thenReturn(Optional.of(admission));
+        when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE"))
+                .thenReturn(Optional.empty());
+
+        assertThat(service.activeAssignment(admissionId)).isNull();
+    }
+
+    @Test
+    void activeAssignmentHidesAdmissionOutsideCurrentBranch() {
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        admission.setBranchId(UUID.randomUUID());
+        when(authorizationService.requireOrganizationId()).thenReturn(admission.getOrganizationId());
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(false);
+        when(admissionRepository.findByIdAndOrganizationId(admissionId, admission.getOrganizationId()))
+                .thenReturn(Optional.of(admission));
+
+        assertThatThrownBy(() -> service.activeAssignment(admissionId))
+                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(
+                        ((com.hms.common.exception.ResourceNotFoundException) exception).getCode())
+                        .isEqualTo("ADMISSION_NOT_FOUND"));
+    }
+
+    @Test
     void dischargeReleaseMakesBedCleaning() {
         UUID admissionId = UUID.randomUUID();
         UUID bedId = UUID.randomUUID();
@@ -164,14 +224,52 @@ class BedAssignmentServiceTest {
         when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
         when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE"))
                 .thenReturn(Optional.of(current));
-        when(repository.save(any(BedAssignment.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(bedRepository.findById(bedId)).thenReturn(Optional.of(bed));
-        when(bedRepository.save(any(Bed.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        BedAssignmentResponse response = service.releaseBed(admissionId, new BedReleaseRequest("DISCHARGE"));
+        assertThatThrownBy(() -> service.releaseBed(admissionId, new BedReleaseRequest("DISCHARGE")))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .satisfies(exception -> assertThat(
+                        ((com.hms.common.exception.BusinessValidationException) exception).getCode())
+                        .isEqualTo("DISCHARGE_FINALIZATION_REQUIRED"));
+        assertThat(current.getStatus()).isEqualTo("ACTIVE");
+        assertThat(bed.getStatus()).isEqualTo("OCCUPIED");
+    }
 
-        assertThat(response.status()).isEqualTo("RELEASED");
-        assertThat(bed.getStatus()).isEqualTo("CLEANING");
+    @Test
+    void transferIsBlockedWhileDischargeDraftIsPending() {
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission));
+        when(dischargeRepository.existsByAdmissionIdAndStatus(admissionId, "DRAFT")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(UUID.randomUUID(), "transfer")))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
+                        .isEqualTo("DISCHARGE_DRAFT_IN_PROGRESS"));
+
+        verify(repository, org.mockito.Mockito.never()).save(any(BedAssignment.class));
+    }
+
+    @Test
+    void directBedReleaseIsBlockedWhileDischargeDraftIsPending() {
+        UUID admissionId = UUID.randomUUID();
+        BedAssignment active = new BedAssignment();
+        active.setId(UUID.randomUUID());
+        active.setAdmissionId(admissionId);
+        active.setStatus("ACTIVE");
+        when(admissionRepository.findById(admissionId))
+                .thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
+        when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE"))
+                .thenReturn(Optional.of(active));
+        when(dischargeRepository.existsByAdmissionIdAndStatus(admissionId, "DRAFT")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.releaseBed(admissionId, new BedReleaseRequest("MANUAL")))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
+                        .isEqualTo("DISCHARGE_DRAFT_IN_PROGRESS"));
+
+        assertThat(active.getStatus()).isEqualTo("ACTIVE");
+        verify(repository, org.mockito.Mockito.never()).save(any(BedAssignment.class));
     }
 
     @Test
@@ -181,7 +279,7 @@ class BedAssignmentServiceTest {
             BedAssignment assignment = new BedAssignment(); assignment.setId(UUID.randomUUID());
             assignment.setAdmissionId(admissionId); assignment.setBedId(bedId); assignment.setStatus("ACTIVE");
             Bed bed = bed(bedId, "OCCUPIED");
-            when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE")).thenReturn(Optional.of(assignment));
+            when(repository.findActiveForUpdate(admissionId, "ACTIVE")).thenReturn(Optional.of(assignment));
             when(repository.save(any(BedAssignment.class))).thenAnswer(invocation -> invocation.getArgument(0));
             when(bedRepository.findById(bedId)).thenReturn(Optional.of(bed));
             service.releaseActiveBed(admissionId, reason);

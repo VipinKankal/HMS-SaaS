@@ -63,4 +63,63 @@ describe('RecordDetailsPanel', () => {
 
     expect(screen.queryByRole('button', { name: /Delete permanently/ })).toBeNull();
   });
+
+  it.each([
+    ['Available', 'Reserve Bed'],
+    ['Reserved', 'Release Reservation'],
+    ['Maintenance', 'Complete Maintenance'],
+    ['Cleaning', 'Complete Cleaning'],
+  ])('shows the valid occupancy action for %s beds', (occupancy, actionName) => {
+    render(
+      <RecordDetailsPanel
+        kind="bed"
+        record={{
+          id: 'bed-1',
+          code: 'BED-001',
+          name: 'Bed 1',
+          type: 'STANDARD',
+          status: 'Active',
+          occupancy,
+        }}
+        wards={[]}
+        rooms={[]}
+        beds={[]}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onStatus={vi.fn()}
+        onRemove={vi.fn()}
+        onHardDelete={vi.fn()}
+        onOccupancyAction={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('button', { name: new RegExp(actionName) })).toBeTruthy();
+  });
+
+  it('does not offer reservation or maintenance actions for occupied or inactive beds', () => {
+    const onOccupancyAction = vi.fn();
+    render(
+      <RecordDetailsPanel
+        kind="bed"
+        record={{
+          id: 'bed-1',
+          code: 'BED-001',
+          name: 'Bed 1',
+          type: 'STANDARD',
+          status: 'Inactive',
+          occupancy: 'Occupied',
+        }}
+        wards={[]}
+        rooms={[]}
+        beds={[]}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onStatus={vi.fn()}
+        onRemove={vi.fn()}
+        onHardDelete={vi.fn()}
+        onOccupancyAction={onOccupancyAction}
+      />
+    );
+    expect(screen.queryByRole('button', { name: /Reserve Bed/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Maintenance/ })).toBeNull();
+  });
 });

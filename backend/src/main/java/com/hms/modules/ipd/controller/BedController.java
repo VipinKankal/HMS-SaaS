@@ -25,6 +25,7 @@ import com.hms.modules.ipd.dto.request.BedRequest;
 import com.hms.modules.ipd.dto.request.ConfigurationStatusRequest;
 import com.hms.modules.ipd.dto.request.CatalogRemovalRequest;
 import com.hms.modules.ipd.dto.request.BedMaintenanceRequest;
+import com.hms.modules.ipd.dto.request.BedReservationRequest;
 import com.hms.modules.ipd.dto.response.CatalogDependencyResponse;
 import com.hms.modules.ipd.dto.response.BedResponse;
 import com.hms.modules.ipd.service.BedService;
@@ -106,6 +107,15 @@ public class BedController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.changeMaintenanceStatus(id, request.status(), request.reason()), "Bed maintenance status updated", requestId));
+    }
+    @PatchMapping("/{id}/reservation")
+    public ResponseEntity<ApiResponse<BedResponse>> changeReservationStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody BedReservationRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.changeReservationStatus(id, request.status(), request.reason()),
+                "Bed reservation status updated", requestId));
     }
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<BedResponse>> delete(

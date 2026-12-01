@@ -10,6 +10,9 @@ import {
   ShieldCheck,
   ChevronRight,
   ClipboardList,
+  CalendarCheck,
+  Wrench,
+  Sparkles,
 } from 'lucide-react';
 
 export function RecordDetailsPanel({
@@ -23,6 +26,7 @@ export function RecordDetailsPanel({
   onStatus,
   onRemove,
   onHardDelete,
+  onOccupancyAction,
 }) {
   const title = kind[0].toUpperCase() + kind.slice(1);
   const isArchived = record.status === 'Archived';
@@ -191,6 +195,45 @@ export function RecordDetailsPanel({
               </span>
               <ChevronRight size={15} />
             </button>
+          )}
+          {kind === 'bed' && !isArchived && onOccupancyAction && (
+            <>
+              {record.status === 'Active' && record.occupancy === 'Available' && (
+                <button onClick={() => onOccupancyAction('reserve')}>
+                  <span className="drawer-action-icon status-action-icon"><CalendarCheck size={16} /></span>
+                  <span><strong>Reserve Bed</strong><small>Move to Reserved</small></span>
+                  <ChevronRight size={15} />
+                </button>
+              )}
+              {record.status === 'Active' && record.occupancy === 'Reserved' && (
+                <button onClick={() => onOccupancyAction('release-reservation')}>
+                  <span className="drawer-action-icon status-action-icon"><CalendarCheck size={16} /></span>
+                  <span><strong>Release Reservation</strong><small>Return to Available</small></span>
+                  <ChevronRight size={15} />
+                </button>
+              )}
+              {record.status === 'Active' && record.occupancy === 'Available' && (
+                <button onClick={() => onOccupancyAction('maintenance')}>
+                  <span className="drawer-action-icon status-action-icon"><Wrench size={16} /></span>
+                  <span><strong>Mark for Maintenance</strong><small>Move to Maintenance</small></span>
+                  <ChevronRight size={15} />
+                </button>
+              )}
+              {record.status === 'Active' && record.occupancy === 'Maintenance' && (
+                <button onClick={() => onOccupancyAction('release-maintenance')}>
+                  <span className="drawer-action-icon status-action-icon"><Wrench size={16} /></span>
+                  <span><strong>Complete Maintenance</strong><small>Return to Available</small></span>
+                  <ChevronRight size={15} />
+                </button>
+              )}
+              {record.status === 'Active' && record.occupancy === 'Cleaning' && (
+                <button onClick={() => onOccupancyAction('complete-cleaning')}>
+                  <span className="drawer-action-icon status-action-icon"><Sparkles size={16} /></span>
+                  <span><strong>Complete Cleaning</strong><small>Return to Available</small></span>
+                  <ChevronRight size={15} />
+                </button>
+              )}
+            </>
           )}
         </div>
         <div className="drawer-divider" />

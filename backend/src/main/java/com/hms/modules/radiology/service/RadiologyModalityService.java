@@ -35,7 +35,6 @@ public class RadiologyModalityService {
     private static final String INACTIVE_STATUS = "INACTIVE";
     private static final String AUDIT_MODULE = "RADIOLOGY";
     private static final String AUDIT_ENTITY_TYPE = "RadiologyModality";
-    private static final String[] DEFAULT_MODALITIES = {"X-Ray", "CT Scan", "MRI", "Ultrasound", "Mammography", "Doppler", "PET Scan"};
 
     private final RadiologyModalityRepository repository;
     private final RadiologyProcedureRepository procedures;
@@ -99,23 +98,7 @@ public class RadiologyModalityService {
 
     @Transactional
     public void ensureDefaultModalities() {
-        ensureDefaultModalities(authorizationService.requireOrganizationId(), authorizationService.requireBranchId());
-    }
-
-    private void ensureDefaultModalities(UUID organizationId, UUID branchId) {
-        Instant now = Instant.now();
-        for (String name : DEFAULT_MODALITIES) {
-            if (repository.existsByOrganizationIdAndBranchIdAndNameIgnoreCase(organizationId, branchId, name)) continue;
-            RadiologyModality entity = new RadiologyModality();
-            entity.setOrganizationId(organizationId);
-            entity.setBranchId(branchId);
-            entity.setName(name);
-            entity.setCode("MOD_" + name.toUpperCase().replaceAll("[^A-Z0-9]+", "_"));
-            entity.setStatus(DEFAULT_STATUS);
-            entity.setCreatedAt(now);
-            entity.setUpdatedAt(now);
-            repository.save(entity);
-        }
+        // Modalities are hospital-configured records; do not auto-seed defaults.
     }
 
     @Transactional(readOnly = true)

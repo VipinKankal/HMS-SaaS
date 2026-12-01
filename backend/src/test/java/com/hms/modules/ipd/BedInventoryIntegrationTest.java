@@ -30,6 +30,7 @@ class BedInventoryIntegrationTest {
     @Autowired WardRepository wards;
     @Autowired BedRepository beds;
     @Autowired BedAssignmentService allocation;
+    @Autowired DischargeService dischargeService;
     @Autowired AdmissionRepository admissions;
     @Autowired BedAssignmentRepository assignments;
     @Autowired JdbcTemplate jdbc;
@@ -240,9 +241,40 @@ class BedInventoryIntegrationTest {
         assertThatThrownBy(()->allocation.assignBed(admissionId,new BedAssignmentRequest(bed.id(),null))).isInstanceOf(ConflictException.class);
         admin();service.changeStatus(bed.id(),"ACTIVE","Ready for assignment");identity("DOCTOR",branch,Set.of("IPD_BED_ASSIGN","IPD_BED_RELEASE"));allocation.assignBed(admissionId,new BedAssignmentRequest(bed.id(),null));
         admin();assertThatThrownBy(()->service.update(bed.id(),new BedRequest(null,ward,"B1","STANDARD","OCCUPIED","ANY",Set.of(),null,false,null))).isInstanceOf(ConflictException.class);
-        identity("DOCTOR",branch,Set.of("IPD_BED_RELEASE"));allocation.releaseBed(admissionId,new BedReleaseRequest("DISCHARGE"));
-        admin();assertThat(service.get(bed.id()).status()).isEqualTo("CLEANING");service.completeCleaning(bed.id());assertThat(service.get(bed.id()).status()).isEqualTo("AVAILABLE");assertThat(assignments.existsByBedId(bed.id())).isTrue();
+        identity("DOCTOR",branch,Set.of("IPD_BED_RELEASE"));
+        assertThatThrownBy(()->allocation.releaseBed(admissionId,new BedReleaseRequest("DISCHARGE"))).isInstanceOf(BusinessValidationException.class);
+        admin();
+        assertThat(service.get(bed.id()).status()).isEqualTo("OCCUPIED");
+        allocation.releaseActiveBedAt(admissionId,"DISCHARGE",java.time.Instant.now());
+        assertThat(service.get(bed.id()).status()).isEqualTo("CLEANING");service.completeCleaning(bed.id());assertThat(service.get(bed.id()).status()).isEqualTo("AVAILABLE");assertThat(assignments.existsByBedId(bed.id())).isTrue();
         assertThatThrownBy(()->service.update(bed.id(),new BedRequest(null,ward,"RENAMED","STANDARD","AVAILABLE"))).isInstanceOf(ConflictException.class);
+    }
+    @Test void creatingDischargeDraftKeepsAdmissionAndBedOccupied(){
+        jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Inventory','Owner',?,'ACTIVE','ACTIVE',now(),now()) on conflict (id) do nothing",user,org,user+"@inventory.invalid");
+        UUID ward=ward(branch,"ACTIVE"),room=room(ward,1);var bed=service.create(request(ward,room,"DRAFT-B1"));
+        identity("HOSPITAL_OWNER",branch,Set.of());
+        var preview=pricing.preview(new com.hms.modules.pricing.service.IpdPricingService.Batch("INITIAL",
+                List.of(new com.hms.modules.pricing.service.IpdPricingService.Row("IPD_BED",bed.id(),branch,
+                        new java.math.BigDecimal("2400"),java.time.Instant.now().minusSeconds(1),
+                        "Discharge lifecycle integration tariff",null,null))));
+        assertThat(preview.valid()).isTrue();pricing.publish(preview.operationId());
+
+        Admission admission=new Admission();admission.setOrganizationId(org);admission.setBranchId(branch);
+        admission.setAdmittedAt(java.time.Instant.now().minusSeconds(3600));admission.setStatus("ADMITTED");
+        admission=admissions.saveAndFlush(admission);UUID admissionId=admission.getId();
+        identity("DOCTOR",branch,Set.of("IPD_BED_ASSIGN","IPD_DISCHARGE"));
+        allocation.assignBed(admissionId,new BedAssignmentRequest(bed.id(),null));
+        var draft=dischargeService.create(admissionId,new DischargeRequest("NORMAL","Stable",null,
+                "STABLE",null,null,java.time.Instant.now()));
+
+        assertThat(draft.status()).isEqualTo("DRAFT");
+        assertThat(admissions.findById(admissionId).orElseThrow().getStatus()).isEqualTo("ADMITTED");
+        assertThat(assignments.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId,"ACTIVE"))
+                .isPresent();
+        admin();
+        assertThat(service.get(bed.id()).status()).isEqualTo("OCCUPIED");
+        assertThat(jdbc.queryForObject("select count(*) from discharge_clearances where admission_id=? and status='PENDING'",
+                Integer.class,admissionId)).isEqualTo(1);
     }
     @Test void receptionistOptionsExcludeBedsUnderInactiveRoomsAndWards(){
         UUID wardId=ward(branch,"ACTIVE");

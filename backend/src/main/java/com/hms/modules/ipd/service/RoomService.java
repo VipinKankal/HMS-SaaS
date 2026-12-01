@@ -108,7 +108,8 @@ public class RoomService {
         UUID organization = auth.requireOrganizationId();
         UUID branch = auth.requireBranchId();
         // Every room-number writer locks the parent ward before checking uniqueness.
-        activeWard(request.wardId());
+        Ward ward = activeWard(request.wardId());
+        validateLocationConsistency(ward, request.location());
         if (repository.existsByWardIdAndRoomNumberIgnoreCase(request.wardId(), request.roomNumber())) duplicate();
         Room room = new Room();
         RoomMapper.apply(room, request);
@@ -179,7 +180,8 @@ public class RoomService {
         boolean wardChanged = !room.getWardId().equals(request.wardId());
         if (wardChanged && beds.countByRoomIdAndDeletedAtIsNull(id) > 0)
             throw new ConflictException("ROOM_HAS_BEDS", "A room with configured beds cannot be moved to another ward");
-        activeWard(request.wardId());
+        Ward ward = activeWard(request.wardId());
+        validateLocationConsistency(ward, request.location());
         if (repository.existsByWardIdAndRoomNumberIgnoreCaseAndIdNot(request.wardId(), request.roomNumber(), id)) duplicate();
         if (request.capacity() < beds.countByRoomIdAndDeletedAtIsNull(id))
             throw new ConflictException("ROOM_CAPACITY_EXCEEDED", "Capacity cannot be below the configured bed count");
@@ -280,6 +282,28 @@ public class RoomService {
             var allowed = java.util.Set.of("OXYGEN", "AIR_CONDITIONING", "ATTACHED_BATHROOM", "PATIENT_MONITOR", "ISOLATION");
             if (!java.util.Arrays.stream(request.facilities().split(",", -1)).allMatch(allowed::contains))
                 throw new ConflictException("INVALID_ROOM_FACILITY", "Unknown room facility");
+        }
+    }
+    private static void validateLocationConsistency(Ward ward, String location) {
+        if (ward == null || location == null) return;
+        String normalized = location.toLowerCase(java.util.Locale.ROOT);
+        java.util.regex.Matcher floor = java.util.regex.Pattern
+                .compile("(?:floor\\s*[-:]?\\s*|first floor|second floor|third floor)")
+                .matcher(normalized);
+        if (!floor.find()) return;
+        String matched = floor.group();
+        Integer wardFloor = ward.getFloorNumber();
+        if (wardFloor == null) return;
+        if (matched.contains("first") && wardFloor != 1
+                || matched.contains("second") && wardFloor != 2
+                || matched.contains("third") && wardFloor != 3) {
+            throw new ConflictException("ROOM_LOCATION_FLOOR_MISMATCH",
+                    "Room location floor must match the selected ward floor");
+        }
+        java.util.regex.Matcher numeric = java.util.regex.Pattern.compile("floor\\s*[-:]?\\s*(\\d+)").matcher(normalized);
+        if (numeric.find() && wardFloor != Integer.parseInt(numeric.group(1))) {
+            throw new ConflictException("ROOM_LOCATION_FLOOR_MISMATCH",
+                    "Room location floor must match the selected ward floor");
         }
     }
     private RoomResponse response(Room room) {

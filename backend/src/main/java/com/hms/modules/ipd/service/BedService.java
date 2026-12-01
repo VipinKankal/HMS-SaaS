@@ -215,6 +215,37 @@ public class BedService {
         return response(saved);
     }
     @Transactional
+    public BedResponse changeReservationStatus(UUID id, String status, String reason) {
+        auth.requireRole("HOSPITAL_ADMIN");
+        String normalizedReason = requireReason(reason);
+        if (!Set.of("AVAILABLE", "RESERVED").contains(status)) {
+            invalid("BED_RESERVATION_STATUS_INVALID", "Reservation workflow supports AVAILABLE or RESERVED");
+        }
+        Bed bed = require(id, true);
+        if (!bed.getActive()) conflict("BED_INACTIVE", "An inactive Bed cannot be reserved");
+        if (assignments.existsByBedIdAndStatus(id, "ACTIVE")) {
+            conflict("BED_IN_USE", "Assigned beds cannot change reservation state");
+        }
+        if (!Set.of("AVAILABLE", "RESERVED").contains(Objects.toString(bed.getStatus(), ""))) {
+            conflict("BED_RESERVATION_TRANSITION_INVALID",
+                    "Only an Available or Reserved bed can change reservation state");
+        }
+        if (status.equals(bed.getStatus())) {
+            conflict("BED_RESERVATION_TRANSITION_INVALID", "Bed is already in the requested reservation state");
+        }
+        String oldStatus = bed.getStatus();
+        BedRequest current = new BedRequest(bed.getRoomId(), bed.getWardId(), bed.getBedNumber(), bed.getBedType(),
+                null, bed.getEligibility(), equipment(bed.getEquipment()), bed.getNotes(), true, null);
+        place(bed, current, bed.getRoomId());
+        bed.setStatus(status);
+        Bed saved = repository.saveAndFlush(bed);
+        audit.record(AuditService.AuditEntry.of("IPD", "BED_RESERVATION_STATUS_CHANGED", "Bed", id)
+                .withSnapshot(Map.of("status", oldStatus),
+                        Map.of("status", status, "reason", normalizedReason)));
+        facilitySetup.completeAutomaticallyIfReady(bed.getFacilitySetupId());
+        return response(saved);
+    }
+    @Transactional
     public BedResponse delete(UUID id, String reason) {
         return changeStatus(id, "ARCHIVED", reason);
     }

@@ -1,7 +1,9 @@
-import { it, vi, expect, describe } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { it, vi, expect, describe, afterEach } from 'vitest';
+import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
 
 import { WorkflowDialog } from './WorkflowDialog';
+
+afterEach(cleanup);
 
 describe('WorkflowDialog permanent deletion', () => {
   it('requires the exact record name before confirming', async () => {
@@ -29,5 +31,53 @@ describe('WorkflowDialog permanent deletion', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
 
     await waitFor(() => expect(onConfirm).toHaveBeenCalledOnce());
+  });
+
+  it('requires a reason for reservation and maintenance changes', () => {
+    render(
+      <WorkflowDialog
+        action="reserve"
+        kind="bed"
+        record={{ code: 'BED-001', name: 'Bed 1', status: 'Active', occupancy: 'Available' }}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Reason for occupancy change')).toBeTruthy();
+  });
+
+  it('confirms cleaning completion without a reason', async () => {
+    const onConfirm = vi.fn();
+    render(
+      <WorkflowDialog
+        action="complete-cleaning"
+        kind="bed"
+        record={{ code: 'BED-001', name: 'Bed 1', status: 'Active', occupancy: 'Cleaning' }}
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm status change' }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledOnce());
+  });
+
+  it('shows an API error and keeps the dialog open', async () => {
+    const onConfirm = vi.fn().mockRejectedValue(new Error('Bed is not available for assignment'));
+    render(
+      <WorkflowDialog
+        action="reserve"
+        kind="bed"
+        record={{ code: 'BED-001', name: 'Bed 1', status: 'Active', occupancy: 'Available' }}
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />
+    );
+    fireEvent.change(screen.getAllByRole('textbox')[0], {
+      target: { value: 'Scheduled admission' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm status change' }));
+    expect(await screen.findByText('Bed is not available for assignment')).toBeTruthy();
   });
 });

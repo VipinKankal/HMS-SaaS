@@ -1,6 +1,8 @@
 package com.hms.modules.ipd.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +16,15 @@ public interface BedAssignmentRepository extends JpaRepository<BedAssignment, UU
     long countByBedId(UUID bedId);
 
     Optional<BedAssignment> findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(UUID admissionId, String status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a from BedAssignment a
+            where a.admissionId = :admissionId and a.status = :status
+            order by a.assignedAt desc
+            """)
+    Optional<BedAssignment> findActiveForUpdate(
+            @Param("admissionId") UUID admissionId, @Param("status") String status);
 
     Optional<BedAssignment> findFirstByBedIdAndStatusOrderByAssignedAtDesc(UUID bedId, String status);
 

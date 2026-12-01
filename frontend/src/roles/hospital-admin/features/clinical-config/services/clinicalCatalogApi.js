@@ -156,10 +156,6 @@ export async function loadClinicalCatalog(module) {
     };
   }
   if (module === 'radiology') {
-    const ensureDefaults = await apiFetch(`${ENDPOINTS.radiologyModalities}/ensure-defaults`, {
-      method: 'POST',
-    });
-    await readApiResponse(ensureDefaults, 'Radiology modality defaults');
     const [categoriesRaw, modalities, servicesRaw, equipmentRaw] = await Promise.all([
       listPages(ENDPOINTS.radiologyCategories, 'Radiology categories', { status: 'ALL' }),
       listRadiologyModalities(),

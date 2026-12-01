@@ -133,7 +133,7 @@ class IpdControllerWebTest {
     void finalizeDischargeReturnsOk() throws Exception {
         UUID dischargeId = UUID.randomUUID();
         DischargeResponse response = new DischargeResponse(dischargeId, UUID.randomUUID(), "DIS-000001",
-                null, null, null, null, null, null, "FINALIZED", UUID.randomUUID(), Instant.now(),
+                null, null, null, null, null, null, "FINALIZED", Instant.now(), UUID.randomUUID(), Instant.now(),
                 Instant.now(), Instant.now());
         when(dischargeService.finalize(dischargeId)).thenReturn(response);
 
@@ -141,5 +141,16 @@ class IpdControllerWebTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.status").value("FINALIZED"));
+    }
+
+    @Test
+    void activeBedAssignmentReturnsStandardEnvelope() throws Exception {
+        UUID admissionId = UUID.randomUUID();
+        when(bedAssignmentService.activeAssignment(admissionId)).thenReturn(null);
+
+        mockMvc.perform(get("/api/v1/admissions/{id}/bed-assignment", admissionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data").doesNotExist());
     }
 }

@@ -1,12 +1,7 @@
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, cleanup } from '@testing-library/react';
 
 import WardRoomBedManagement from './WardRoomBedManagement';
-import { getFacilitySetup } from './services/wardRoomBedApi';
-
-vi.mock('./services/wardRoomBedApi', () => ({
-  getFacilitySetup: vi.fn(),
-}));
 
 describe('WardRoomBedManagement', () => {
   afterEach(cleanup);
@@ -16,11 +11,6 @@ describe('WardRoomBedManagement', () => {
   });
 
   it('hides the private facility addition card while setup is in progress', async () => {
-    getFacilitySetup.mockResolvedValue({
-      setupStatus: 'IN_PROGRESS',
-      requirements: [],
-    });
-
     render(
       <WardRoomBedManagement
         activeTab="ward"
@@ -48,7 +38,6 @@ describe('WardRoomBedManagement', () => {
       />
     );
 
-    await waitFor(() => expect(getFacilitySetup).toHaveBeenCalledOnce());
     expect(await screen.findByText('Live facility inventory')).toBeTruthy();
     expect(screen.queryByText('PRIVATE FACILITY ADDITION')).toBeNull();
     expect(screen.queryByText('Facility setup in progress')).toBeNull();

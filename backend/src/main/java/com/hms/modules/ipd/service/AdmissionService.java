@@ -52,7 +52,6 @@ public class AdmissionService {
     private final AuditService auditService;
     private final NumberingService numberingService;
     private final IpdTariffSnapshots tariffSnapshots;
-    private final IpdDischargeGate dischargeGate;
 
     public AdmissionService(AdmissionRepository repository,
                             AdmissionTypeRepository admissionTypeRepository,
@@ -61,7 +60,7 @@ public class AdmissionService {
                             AdmissionStateTransitionPolicy transitionPolicy,
                             AuthorizationService authorizationService,
                             AuditService auditService,
-                            NumberingService numberingService, IpdTariffSnapshots tariffSnapshots, IpdDischargeGate dischargeGate) {
+                            NumberingService numberingService, IpdTariffSnapshots tariffSnapshots) {
         this.repository = repository;
         this.admissionTypeRepository = admissionTypeRepository;
         this.patientRepository = patientRepository;
@@ -71,7 +70,6 @@ public class AdmissionService {
         this.auditService = auditService;
         this.numberingService = numberingService;
         this.tariffSnapshots = tariffSnapshots;
-        this.dischargeGate = dischargeGate;
     }
 
     @Transactional(readOnly = true)
@@ -156,15 +154,16 @@ public class AdmissionService {
     @Transactional
     public AdmissionResponse changeStatus(UUID id, String requestedStatus) {
         Admission entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        if (DISCHARGED_STATUS.equals(requestedStatus)) {
+            authorizationService.requirePermission("IPD_DISCHARGE");
+            throw new ConflictException("DISCHARGE_WORKFLOW_REQUIRED",
+                    "Use the discharge workflow to close an admission");
+        }
+        authorizationService.requirePermission("IPD_ADMISSION_UPDATE");
         transitionPolicy.validate(entity.getStatus(), requestedStatus);
-        if(DISCHARGED_STATUS.equals(requestedStatus)) dischargeGate.medical(id);
         Instant now = Instant.now();
         entity.setStatus(requestedStatus);
         if (CLOSING_STATUSES.contains(requestedStatus)) {
-            if (DISCHARGED_STATUS.equals(requestedStatus) && entity.getDischargeAt() == null) {
-                entity.setDischargeAt(now);
-            }
             bedAssignmentService.releaseActiveBedAt(id, "ADMISSION_" + requestedStatus, now);
         }
         entity.setUpdatedAt(now);

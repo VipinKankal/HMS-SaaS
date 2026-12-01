@@ -37,7 +37,7 @@ public class IpdFinancialService {
     }
     @Transactional(readOnly=true)
     public Map<String,Object> ledger(UUID admission) {
-        if(!auth.hasRole("HOSPITAL_OWNER")) auth.requireAnyPermission("PATIENT_BILL_VIEW","PATIENT_PAYMENT_VIEW","IPD_BILLING_CLEARANCE_APPROVE");
+        if(!auth.hasRole("HOSPITAL_OWNER")) auth.requireAnyPermission("PATIENT_BILL_VIEW","PATIENT_PAYMENT_VIEW");
         billing.admission(admission,false);
         var result=new LinkedHashMap<String,Object>();
         result.put("items",jdbc.queryForList("select * from ipd_financial_entries where admission_id=? order by created_at,id",admission));

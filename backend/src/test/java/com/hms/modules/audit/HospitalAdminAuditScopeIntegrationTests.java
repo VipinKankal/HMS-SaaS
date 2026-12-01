@@ -70,8 +70,9 @@ class HospitalAdminAuditScopeIntegrationTests {
         assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_OWNER"))
                 .contains("AUDIT_VIEW", "STAFF_AUDIT_VIEW");
         assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
-                .contains("IPD_ADMISSION_CREATE", "IPD_BED_ASSIGN")
-                .doesNotContain("IPD_ADMISSION_UPDATE", "IPD_BED_TRANSFER", "IPD_BED_RELEASE");
+                .contains("IPD_ADMISSION_CREATE", "IPD_BED_ASSIGN", "IPD_DISCHARGE")
+                .doesNotContain("IPD_ADMISSION_UPDATE", "IPD_BED_TRANSFER", "IPD_BED_RELEASE",
+                        "IPD_MEDICAL_CLEARANCE_APPROVE", "IPD_BILLING_CLEARANCE_APPROVE");
     }
 
     /**

@@ -20,9 +20,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
@@ -68,8 +72,7 @@ class AdmissionServiceTest {
     void setUp() {
         service = new AdmissionService(repository, admissionTypeRepository, patientRepository, bedAssignmentService,
                 new AdmissionStateTransitionPolicy(), authorizationService, auditService, numberingService,
-                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdTariffSnapshots.class),
-                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdDischargeGate.class));
+                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdTariffSnapshots.class));
     }
 
     @Test
@@ -148,7 +151,7 @@ class AdmissionServiceTest {
     }
 
     @Test
-    void changeStatusClosesAdmissionAndReleasesBed() {
+    void changeStatusCancelsAdmissionAndReleasesBed() {
         UUID id = UUID.randomUUID();
         Admission admission = new Admission();
         admission.setId(id);
@@ -162,11 +165,58 @@ class AdmissionServiceTest {
         when(repository.findByIdAndOrganizationId(id, organizationId)).thenReturn(Optional.of(admission));
         when(repository.save(any(Admission.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        AdmissionResponse response = service.changeStatus(id, "DISCHARGED");
+        AdmissionResponse response = service.changeStatus(id, "CANCELLED");
 
-        assertThat(response.status()).isEqualTo("DISCHARGED");
-        assertThat(response.dischargeAt()).isNotNull();
+        assertThat(response.status()).isEqualTo("CANCELLED");
+        assertThat(response.dischargeAt()).isNull();
         verify(bedAssignmentService).releaseActiveBedAt(eq(id), any(String.class), any(java.time.Instant.class));
+        verify(authorizationService).requirePermission("IPD_ADMISSION_UPDATE");
+    }
+
+    @Test
+    void changeStatusRequiresDischargeWorkflowForDischargedState() {
+        UUID id = UUID.randomUUID();
+        Admission admission = new Admission();
+        admission.setId(id);
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        admission.setOrganizationId(organizationId);
+        admission.setBranchId(branchId);
+        admission.setStatus("ADMITTED");
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.findByIdAndOrganizationId(id, organizationId)).thenReturn(Optional.of(admission));
+
+        assertThatThrownBy(() -> service.changeStatus(id, "DISCHARGED"))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
+                        .isEqualTo("DISCHARGE_WORKFLOW_REQUIRED"));
+
+        verify(authorizationService).requirePermission("IPD_DISCHARGE");
+        org.mockito.Mockito.verifyNoInteractions(bedAssignmentService);
+    }
+
+    @Test
+    void changeStatusRequiresAdmissionUpdatePermission() {
+        UUID id = UUID.randomUUID();
+        Admission admission = new Admission();
+        admission.setId(id);
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        admission.setOrganizationId(organizationId);
+        admission.setBranchId(branchId);
+        admission.setStatus("ADMITTED");
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.findByIdAndOrganizationId(id, organizationId)).thenReturn(Optional.of(admission));
+        doThrow(new AuthorizationException("ACCESS_DENIED", "Missing permission"))
+                .when(authorizationService).requirePermission("IPD_ADMISSION_UPDATE");
+
+        assertThatThrownBy(() -> service.changeStatus(id, "CANCELLED"))
+                .isInstanceOf(AuthorizationException.class);
+
+        verify(repository, never()).save(any(Admission.class));
+        org.mockito.Mockito.verifyNoInteractions(bedAssignmentService);
     }
 
     @Test

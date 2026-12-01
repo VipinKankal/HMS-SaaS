@@ -1,11 +1,12 @@
 import '../styles/IPDManagement.css';
 
 import { useMemo, useState, useEffect } from 'react';
-import { Plus, LogOut, DoorOpen, BedDouble, Building2, AlertCircle } from 'lucide-react';
+import { Plus, LogOut, DoorOpen, BedDouble, Building2, AlertCircle, ArrowRightLeft } from 'lucide-react';
 
+import { IPDTransferForm } from '../forms/IPDTransferForm';
 import { IPDAdmissionForm } from '../forms/IPDAdmissionForm';
 import { IPDDischargeForm } from '../forms/IPDDischargeForm';
-import { fetchBeds, fetchPatient, fetchAdmissions } from '../services/ipdApi';
+import { fetchBeds, fetchPatient, fetchAdmissions, fetchActiveBedAssignment } from '../services/ipdApi';
 
 const nameOf = (patient) =>
   [patient?.firstName, patient?.middleName, patient?.lastName].filter(Boolean).join(' ') || 'Patient';
@@ -13,13 +14,15 @@ const bedStatus = (bed) => String(bed.status || '').toUpperCase();
 const admissionDate = (admission) =>
   admission.admittedAt ? new Date(admission.admittedAt).toLocaleString() : '—';
 
-export function IPDManagement({ onToast, section, onSectionChange }) {
+export function IPDManagement({ onToast, section, onSectionChange, canTransfer = false }) {
   const [beds, setBeds] = useState([]);
   const [admissions, setAdmissions] = useState([]);
   const [discharges, setDischarges] = useState([]);
   const [patientsById, setPatientsById] = useState({});
+  const [assignmentsByAdmission, setAssignmentsByAdmission] = useState({});
   const [view, setView] = useState('Wards');
   const [action, setAction] = useState(null);
+  const [selectedAdmission, setSelectedAdmission] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -36,12 +39,19 @@ export function IPDManagement({ onToast, section, onSectionChange }) {
       .then(async ([bedRows, admissionRows, dischargeRows]) => {
         if (!active) return;
         const patientIds = [...new Set([...admissionRows, ...dischargeRows].map((row) => row.patientId))];
-        const patientRows = await Promise.all(patientIds.map((id) => fetchPatient(id)));
+        const [patientRows, assignmentRows] = await Promise.all([
+          Promise.all(patientIds.map((id) => fetchPatient(id))),
+          Promise.all(admissionRows.map(async (admission) => [
+            admission.id,
+            await fetchActiveBedAssignment(admission.id),
+          ])),
+        ]);
         if (!active) return;
         setBeds(bedRows);
         setAdmissions(admissionRows);
         setDischarges(dischargeRows);
         setPatientsById(Object.fromEntries(patientRows.map((patient) => [patient.id, patient])));
+        setAssignmentsByAdmission(Object.fromEntries(assignmentRows));
       })
       .catch((failure) => {
         if (active) setError(failure.message || 'IPD records could not be loaded.');
@@ -99,6 +109,17 @@ export function IPDManagement({ onToast, section, onSectionChange }) {
   if (action === 'discharge') {
     return <IPDDischargeForm onCancel={() => setAction(null)} onSubmit={completeAction} onToast={onToast} />;
   }
+  if (action === 'transfer' && selectedAdmission) {
+    return (
+      <IPDTransferForm
+        admission={selectedAdmission}
+        patient={patientsById[selectedAdmission.patientId]}
+        onCancel={() => setAction(null)}
+        onSubmit={completeAction}
+        onToast={onToast}
+      />
+    );
+  }
 
   return (
     <section className="ipd-page" aria-labelledby="ipd-title">
@@ -152,9 +173,26 @@ export function IPDManagement({ onToast, section, onSectionChange }) {
       {section === 'admissions' && (
         <section className="appointments-panel ipd-inventory-panel">
           <div className="panel-heading"><div><div className="heading-title"><h2>Active admissions</h2><span className="today-pill">{admissions.length} records</span></div><p>Current admissions returned by the hospital system.</p></div></div>
-          <div className="ipd-table-wrap"><table><thead><tr><th>ADMISSION</th><th>PATIENT</th><th>ADMITTED</th><th>STATUS</th></tr></thead><tbody>
-            {admissions.map((admission) => <tr key={admission.id}><td><strong>{admission.admissionNumber || admission.id}</strong></td><td>{nameOf(patientsById[admission.patientId])} · {patientsById[admission.patientId]?.uhid || admission.patientId}</td><td>{admissionDate(admission)}</td><td><span className="ipd-status occupied"><i />{admission.status}</span></td></tr>)}
-            {!loading && !admissions.length && <tr><td colSpan="4" className="ipd-empty-state">No active admissions.</td></tr>}
+          {!canTransfer && <p className="ipd-discharge-note">Bed transfers are restricted for the current Receptionist role.</p>}
+          <div className="ipd-table-wrap"><table><thead><tr><th>ADMISSION</th><th>PATIENT</th><th>ADMITTED</th><th>WARD / ROOM / BED</th><th>STATUS</th>{canTransfer && <th>ACTIONS</th>}</tr></thead><tbody>
+            {admissions.map((admission) => {
+              const bedId = assignmentsByAdmission[admission.id]?.bedId;
+              const bed = beds.find((row) => row.id === bedId);
+              const currentPlacement = bed
+                ? `${bed.wardName || bed.wardId || 'Ward'} · ${bed.roomNumber || bed.roomId || '—'} · ${bed.bedNumber}`
+                : '—';
+              return (
+                <tr key={admission.id}>
+                  <td><strong>{admission.admissionNumber || admission.id}</strong></td>
+                  <td>{nameOf(patientsById[admission.patientId])} · {patientsById[admission.patientId]?.uhid || admission.patientId}</td>
+                  <td>{admissionDate(admission)}</td>
+                  <td>{currentPlacement}</td>
+                  <td><span className="ipd-status occupied"><i />{admission.status}</span></td>
+                  {canTransfer && <td><button className="ipd-transfer-action" type="button" disabled={admission.status !== 'ADMITTED'} onClick={() => { setSelectedAdmission(admission); setAction('transfer'); }}><ArrowRightLeft size={14} />Transfer</button></td>}
+                </tr>
+              );
+            })}
+            {!loading && !admissions.length && <tr><td colSpan={canTransfer ? 6 : 5} className="ipd-empty-state">No active admissions.</td></tr>}
           </tbody></table></div>
           <div className="ipd-table-footer"><span>Showing <strong>{admissions.length}</strong> active admissions</span></div>
         </section>

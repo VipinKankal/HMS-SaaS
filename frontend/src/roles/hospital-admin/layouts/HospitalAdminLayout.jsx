@@ -53,6 +53,9 @@ import {
   removeFacilityRecord,
   getBedInventoryOptions,
   permanentlyDeleteFacilityRecord,
+  changeBedReservation,
+  changeBedMaintenance,
+  completeBedCleaning,
 } from '../features/ward-room-bed/services/wardRoomBedApi';
 
 const getInitialRecord = (kind, code) => {
@@ -333,6 +336,20 @@ export default function HospitalAdminLayout() {
   const createRecord = (kind) => getInitialRecord(kind, '');
   const getDependencyMessage = () => '';
   const applyWorkflow = async (action, kind, record, reason) => {
+    if (kind === 'bed' && ['reserve', 'release-reservation', 'maintenance', 'release-maintenance', 'complete-cleaning'].includes(action)) {
+      let updated;
+      if (action === 'reserve') updated = await changeBedReservation(record.id, 'RESERVED', reason, bedInventoryOptions?.bedTypes ?? []);
+      if (action === 'release-reservation') updated = await changeBedReservation(record.id, 'AVAILABLE', reason, bedInventoryOptions?.bedTypes ?? []);
+      if (action === 'maintenance') updated = await changeBedMaintenance(record.id, 'MAINTENANCE', reason, bedInventoryOptions?.bedTypes ?? []);
+      if (action === 'release-maintenance') updated = await changeBedMaintenance(record.id, 'AVAILABLE', reason, bedInventoryOptions?.bedTypes ?? []);
+      if (action === 'complete-cleaning') updated = await completeBedCleaning(record.id, bedInventoryOptions?.bedTypes ?? []);
+      setBeds((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setSelected({ kind: 'bed', id: updated.id });
+      setNotice(`${updated.code} occupancy changed to ${updated.occupancy}.`);
+      window.setTimeout(() => setNotice(''), 3200);
+      setWorkflow(null);
+      return;
+    }
     if (action === 'status') {
       const status = record.status === 'Active' ? 'INACTIVE' : 'ACTIVE';
       const updated = await changeFacilityStatus(
@@ -538,6 +555,9 @@ export default function HospitalAdminLayout() {
             onHardDelete={() =>
               setWorkflow({ action: 'hard-delete', kind: selected.kind, record: selectedRecord })
             }
+            onOccupancyAction={(action) =>
+              setWorkflow({ action, kind: 'bed', record: selectedRecord })
+            }
           />
         ))}
       {formState &&
@@ -574,7 +594,15 @@ export default function HospitalAdminLayout() {
           />
         ))}
       {workflow &&
-        (workflow.action === 'status' ? (
+        (['reserve', 'release-reservation', 'maintenance', 'release-maintenance', 'complete-cleaning'].includes(workflow.action) ? (
+          <WorkflowDialog
+            action={workflow.action}
+            kind="bed"
+            record={workflow.record}
+            onCancel={() => setWorkflow(null)}
+            onConfirm={(reason) => applyWorkflow(workflow.action, 'bed', workflow.record, reason)}
+          />
+        ) : workflow.action === 'status' ? (
           <ChangeStatusDialog
             kind={workflow.kind}
             record={workflow.record}

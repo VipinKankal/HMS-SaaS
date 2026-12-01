@@ -14,6 +14,7 @@ public record DischargeResponse(
         String instructions,
         String followUpInstructions,
         String status,
+        Instant effectiveDischargeAt,
         UUID finalizedBy,
         Instant finalizedAt,
         Instant createdAt,

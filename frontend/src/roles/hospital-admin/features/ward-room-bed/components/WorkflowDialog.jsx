@@ -12,13 +12,15 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
   const [isSaving, setIsSaving] = useState(false);
   const isRemove = action === 'remove';
   const isHardDelete = action === 'hard-delete';
+  const isOccupancy = ['reserve', 'release-reservation', 'maintenance', 'release-maintenance', 'complete-cleaning'].includes(action);
+  const needsReason = isOccupancy && action !== 'complete-cleaning';
   const isDestructive = isRemove || isHardDelete;
   const label = kind[0].toUpperCase() + kind.slice(1);
   const newStatus = record.status === 'Active' ? 'Inactive' : 'Active';
   const canConfirm =
     !blocker &&
     !isSaving &&
-    (isHardDelete || reason.trim().length >= 4) &&
+    (isHardDelete || (needsReason ? reason.trim().length >= 4 : isOccupancy)) &&
     (!isRemove || acknowledged) &&
     (!isHardDelete || confirmationName === record.name);
   const confirmAction = async () => {
@@ -34,9 +36,27 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
       setIsSaving(false);
     }
   };
+  const occupancyTitles = {
+    reserve: 'Reserve bed',
+    'release-reservation': 'Release reservation',
+    maintenance: 'Mark bed for maintenance',
+    'release-maintenance': 'Complete maintenance',
+    'complete-cleaning': 'Complete cleaning',
+  };
+  const occupancyTargets = {
+    reserve: 'Reserved',
+    'release-reservation': 'Available',
+    maintenance: 'Maintenance',
+    'release-maintenance': 'Available',
+    'complete-cleaning': 'Available',
+  };
   const goToReview = () => {
     if (blocker) return;
-    if (!isHardDelete && reason.trim().length < 4) {
+    if (!isHardDelete && !isOccupancy && reason.trim().length < 4) {
+      setError('Enter a reason with at least four characters.');
+      return;
+    }
+    if (needsReason && reason.trim().length < 4) {
       setError('Enter a reason with at least four characters.');
       return;
     }
@@ -78,7 +98,9 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
             <h2 id="workflow-title">
               {review
                 ? 'Confirm your changes'
-                : isHardDelete
+                : isOccupancy
+                  ? occupancyTitles[action]
+                  : isHardDelete
                   ? `Delete ${label.toLowerCase()} permanently`
                   : isRemove
                     ? `Remove ${label.toLowerCase()}`
@@ -151,12 +173,12 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                 <div>
                   <span>NEW STATUS</span>
                   <strong>
-                    <StatusPill status={newStatus} />
+                    <StatusPill status={isOccupancy ? occupancyTargets[action] : newStatus} />
                   </strong>
                 </div>
               )}
             </div>
-            {!isHardDelete && (
+            {!isHardDelete && !isOccupancy && (
               <label className="form-field">
                 <span>
                   {isRemove ? 'Removal reason' : 'Reason for status change'}
@@ -174,6 +196,25 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                       ? 'Why does this record need to be removed?'
                       : 'Enter the reason for this status change'
                   }
+                  rows={3}
+                  maxLength={500}
+                />
+              </label>
+            )}
+            {needsReason && (
+              <label className="form-field">
+                <span>
+                  Reason for occupancy change
+                  <i>Required</i>
+                </span>
+                <textarea
+                  autoFocus
+                  value={reason}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    setError('');
+                  }}
+                  placeholder="Enter the reason for this bed status change"
                   rows={3}
                   maxLength={500}
                 />
@@ -276,7 +317,17 @@ export function WorkflowDialog({ action, kind, record, blocker, onCancel, onConf
                   {isHardDelete ? 'Delete permanently' : isRemove ? 'Remove' : newStatus}
                 </strong>
               </div>
-              {!isHardDelete && (
+              {!isHardDelete && isOccupancy && (
+                <div>
+                  <span>Occupancy status</span>
+                  <strong>
+                    <StatusPill status={record.occupancy} />
+                    {' \u2192 '}
+                    <StatusPill status={occupancyTargets[action]} />
+                  </strong>
+                </div>
+              )}
+              {!isHardDelete && !isOccupancy && (
                 <div>
                   <span>{isRemove ? 'Removal reason' : 'Change reason'}</span>
                   <strong className="reason-review">{reason.trim()}</strong>

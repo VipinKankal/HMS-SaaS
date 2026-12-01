@@ -19,6 +19,7 @@ public final class DischargeMapper {
                 entity.getInstructions(),
                 entity.getFollowUpInstructions(),
                 entity.getStatus(),
+                entity.getEffectiveDischargeAt(),
                 entity.getFinalizedBy(),
                 entity.getFinalizedAt(),
                 entity.getCreatedAt(),
@@ -32,5 +33,6 @@ public final class DischargeMapper {
         entity.setDischargeCondition(request.dischargeCondition());
         entity.setInstructions(request.instructions());
         entity.setFollowUpInstructions(request.followUpInstructions());
+        entity.setEffectiveDischargeAt(request.effectiveDischargeAt());
     }
 }

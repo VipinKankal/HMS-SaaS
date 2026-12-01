@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Filter,
   Search,
@@ -7,17 +7,18 @@ import {
   Building2,
   FilePlus2,
   ShieldCheck,
-  LockKeyhole,
   ChevronRight,
   ClipboardList,
   SlidersHorizontal,
+  CircleCheck,
+  CircleAlert,
 } from 'lucide-react';
 
 import BedList from './components/BedList';
 import WardList from './components/WardList';
 import RoomList from './components/RoomList';
-import { getFacilitySetup } from './services/wardRoomBedApi';
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
+import { completeFacilitySetup, getFacilitySetup } from './services/wardRoomBedApi';
 
 const tabs = [
   { id: 'ward', label: 'Wards', icon: Building2 },
@@ -50,34 +51,34 @@ export default function WardRoomBedManagement({
   onRetry,
 }) {
   const [facilitySetup, setFacilitySetup] = useState(null);
-  const [setupLoading, setSetupLoading] = useState(true);
-  const [setupError, setSetupError] = useState('');
-  useEffect(() => {
-    let active = true;
-    getFacilitySetup()
-      .then((setup) => {
-        if (active) setFacilitySetup(setup);
-      })
-      .catch((error) => {
-        if (active) setSetupError(error instanceof Error ? error.message : 'Unable to load setup status.');
-      })
-      .finally(() => {
-        if (active) setSetupLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [wards, rooms, beds]);
+  const [facilitySetupLoading, setFacilitySetupLoading] = useState(true);
+  const [facilitySetupError, setFacilitySetupError] = useState('');
 
-  const retryFacilitySetup = async () => {
-    setSetupError('');
-    setSetupLoading(true);
+  const reloadFacilitySetup = async () => {
+    setFacilitySetupLoading(true);
+    setFacilitySetupError('');
     try {
       setFacilitySetup(await getFacilitySetup());
-    } catch (error) {
-      setSetupError(error instanceof Error ? error.message : 'Unable to load setup status.');
+    } catch (setupError) {
+      setFacilitySetupError(setupError instanceof Error ? setupError.message : 'Unable to load setup status.');
     } finally {
-      setSetupLoading(false);
+      setFacilitySetupLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    reloadFacilitySetup();
+  }, [wards.length, rooms.length, beds.length]);
+
+  const finishFacilitySetup = async () => {
+    setFacilitySetupLoading(true);
+    setFacilitySetupError('');
+    try {
+      setFacilitySetup(await completeFacilitySetup());
+    } catch (setupError) {
+      setFacilitySetupError(setupError instanceof Error ? setupError.message : 'Unable to complete facility setup.');
+    } finally {
+      setFacilitySetupLoading(false);
     }
   };
 
@@ -119,23 +120,53 @@ export default function WardRoomBedManagement({
           {' Wards, rooms, and beds are loaded from the active hospital branch.'}
         </span>
       </div>
-      {setupLoading ? (
-        <div className="facility-setup-panel" role="status">Loading facility setup status...</div>
-      ) : setupError && !facilitySetup ? (
+      {!facilitySetupLoading && !facilitySetupError && facilitySetup && (
+        facilitySetup.setupStatus === 'SETUP_COMPLETED' ? (
+          <div className="facility-setup-complete" role="status">
+            <CircleCheck size={18} />
+            <div>
+              <strong>Facility setup completed</strong>
+              <span>Ward, room, and bed configuration is ready for completed-setup users.</span>
+            </div>
+          </div>
+        ) : (
+          <section className="facility-setup-panel" aria-label="Facility setup progress">
+            <div className="facility-setup-header">
+              <div className="facility-setup-title">
+                <CircleAlert size={18} />
+                <div>
+                  <span className="eyebrow">FACILITY SETUP</span>
+                  <h2>Complete branch setup</h2>
+                  <p>All requirements must be active and complete.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="primary-button"
+                disabled={!facilitySetup.canComplete}
+                onClick={finishFacilitySetup}
+              >
+                Complete Setup
+              </button>
+            </div>
+            <ul className="facility-setup-checklist">
+              {facilitySetup.requirements.map((requirement) => (
+                <li key={requirement.key} className={requirement.complete ? 'is-ready' : ''}>
+                  {requirement.complete ? <CircleCheck size={14} /> : <CircleAlert size={14} />}
+                  <span>{requirement.label} ({requirement.count})</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      )}
+      {facilitySetupError && (
         <div className="facility-setup-panel facility-setup-error" role="alert">
           <strong>Facility setup status unavailable</strong>
-          <span>{setupError}</span>
-          <button type="button" className="secondary-button" onClick={retryFacilitySetup}>Retry</button>
+          <span className="facility-setup-error-text">{facilitySetupError}</span>
+          <button type="button" className="secondary-button" onClick={reloadFacilitySetup}>Retry</button>
         </div>
-      ) : facilitySetup?.setupStatus === 'NOT_STARTED' ? (
-        <div className="facility-setup-panel" role="status">
-          <LockKeyhole size={18} />
-          <div>
-            <strong>No facility addition in progress</strong>
-            <span>New records stay private until the required ward, room, and available bed are added.</span>
-          </div>
-        </div>
-      ) : null}
+      )}
       <section className="summary-grid" aria-label="Facility summary">
         <SummaryCard
           icon={<Building2 size={17} />}

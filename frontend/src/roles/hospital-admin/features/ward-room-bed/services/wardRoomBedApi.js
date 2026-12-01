@@ -283,6 +283,35 @@ export async function changeFacilityStatus(kind, id, status, reason, bedTypes = 
   return normalizeBed(result, bedTypes);
 }
 
+export async function changeBedReservation(id, status, reason, bedTypes = []) {
+  const response = await apiFetch(`${ENDPOINTS.bed}/${encodeURIComponent(id)}/reservation`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, reason: reason.trim() }),
+  });
+  const result = await readApiResponse(response, 'bed reservation');
+  return normalizeBed(result, bedTypes);
+}
+
+export async function changeBedMaintenance(id, status, reason, bedTypes = []) {
+  const response = await apiFetch(`${ENDPOINTS.bed}/${encodeURIComponent(id)}/maintenance`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, reason: reason.trim() }),
+  });
+  const result = await readApiResponse(response, 'bed maintenance');
+  return normalizeBed(result, bedTypes);
+}
+
+export async function completeBedCleaning(id, bedTypes = []) {
+  const response = await apiFetch(
+    `${ENDPOINTS.bed}/${encodeURIComponent(id)}/cleaning-complete`,
+    { method: 'POST' }
+  );
+  const result = await readApiResponse(response, 'bed cleaning');
+  return normalizeBed(result, bedTypes);
+}
+
 export async function removeFacilityRecord(kind, id, reason, bedTypes = []) {
   const response = await apiFetch(`${ENDPOINTS[kind]}/${encodeURIComponent(id)}`, {
     method: 'DELETE',
@@ -317,6 +346,16 @@ export async function getFacilitySetup() {
   if (!result?.branchId || !['NOT_STARTED', 'IN_PROGRESS', 'SETUP_COMPLETED'].includes(result.setupStatus)
       || !Array.isArray(result.requirements) || !Array.isArray(result.unmetRequirements)) {
     throw new Error('The facility setup response is invalid.');
+  }
+  return result;
+}
+
+export async function completeFacilitySetup() {
+  const response = await apiFetch('/api/v1/facility-setup/complete', { method: 'POST' });
+  const result = await readApiResponse(response, 'facility setup');
+  if (!result?.branchId || !['NOT_STARTED', 'IN_PROGRESS', 'SETUP_COMPLETED'].includes(result.setupStatus)
+      || !Array.isArray(result.requirements) || !Array.isArray(result.unmetRequirements)) {
+    throw new Error('The facility setup completion response is invalid.');
   }
   return result;
 }

@@ -98,6 +98,7 @@ export function RecordTable({ kind, rows, wards, rooms, beds, onOpen }) {
               const room = record;
               const ward = wards.find((item) => item.id === room.wardId);
               const roomBeds = beds.filter((bed) => bed.roomId === room.id);
+              const createdBedCount = roomBeds.filter((bed) => bed.status !== 'Archived').length;
               const stats = roomBeds.reduce(
                 (acc, bed) => {
                   acc[bed.occupancy] += 1;
@@ -126,8 +127,7 @@ export function RecordTable({ kind, rows, wards, rooms, beds, onOpen }) {
                   </td>
                   <td>
                     <strong className="numeric-strong">
-                      {room.capacity}
-                      {' beds'}
+                      {createdBedCount}/{room.capacity} beds
                     </strong>
                   </td>
                   <td>

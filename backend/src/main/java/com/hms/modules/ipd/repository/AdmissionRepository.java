@@ -1,7 +1,9 @@
 package com.hms.modules.ipd.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,6 +15,11 @@ import com.hms.modules.ipd.entity.Admission;
 public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
 
     Optional<Admission> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Admission a where a.id = :id and a.organizationId = :organizationId")
+    Optional<Admission> findForUpdateByIdAndOrganizationId(
+            @Param("id") UUID id, @Param("organizationId") UUID organizationId);
 
     @Query("""
             select a from Admission a

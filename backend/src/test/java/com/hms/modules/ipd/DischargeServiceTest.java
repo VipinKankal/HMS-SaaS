@@ -1,26 +1,13 @@
 package com.hms.modules.ipd;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import com.hms.modules.audit.service.AuditService;
+import com.hms.common.exception.AuthorizationException;
+import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
-import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.exception.ResourceNotFoundException;
-import com.hms.security.AuthorizationService;
+import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.ipd.dto.request.DischargeClearanceDecisionRequest;
 import com.hms.modules.ipd.dto.request.DischargeRequest;
+import com.hms.modules.ipd.dto.response.BedAssignmentResponse;
 import com.hms.modules.ipd.dto.response.DischargeResponse;
 import com.hms.modules.ipd.entity.Admission;
 import com.hms.modules.ipd.entity.Discharge;
@@ -28,140 +15,335 @@ import com.hms.modules.ipd.repository.AdmissionRepository;
 import com.hms.modules.ipd.repository.DischargeRepository;
 import com.hms.modules.ipd.service.BedAssignmentService;
 import com.hms.modules.ipd.service.DischargeService;
+import com.hms.modules.ipd.service.IpdBillingService;
+import com.hms.modules.ipd.service.IpdDischargeGate;
+import com.hms.modules.ipd.service.IpdMedicalClearanceAuthorizationService;
 import com.hms.modules.opd.service.NumberingService;
+import com.hms.security.AuthorizationService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 @ExtendWith(MockitoExtension.class)
 class DischargeServiceTest {
 
-    @Mock
-    private DischargeRepository repository;
-
-    @Mock
-    private AdmissionRepository admissionRepository;
-
-    @Mock
-    private BedAssignmentService bedAssignmentService;
-
-    @Mock
-    private AuthorizationService authorizationService;
-
-    @Mock
-    private AuditService auditService;
-
-    @Mock
-    private NumberingService numberingService;
+    @Mock private DischargeRepository repository;
+    @Mock private AdmissionRepository admissionRepository;
+    @Mock private BedAssignmentService bedAssignmentService;
+    @Mock private AuthorizationService authorizationService;
+    @Mock private AuditService auditService;
+    @Mock private NumberingService numberingService;
+    @Mock private IpdDischargeGate dischargeGate;
+    @Mock private IpdBillingService billingService;
+    @Mock private IpdMedicalClearanceAuthorizationService medicalClearanceAuthorization;
+    @Mock private JdbcTemplate jdbc;
 
     private DischargeService service;
 
     @BeforeEach
     void setUp() {
         service = new DischargeService(repository, admissionRepository, bedAssignmentService,
-                authorizationService, auditService, numberingService,
-                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdDischargeGate.class));
+                authorizationService, auditService, numberingService, dischargeGate, billingService,
+                medicalClearanceAuthorization, jdbc);
     }
 
     @Test
-    void createDraftsDischargeClosesAdmissionAndReleasesBed() {
+    void draftCreationKeepsAdmissionAndBedAssignmentActive() {
         UUID admissionId = UUID.randomUUID();
         Admission admission = admission(admissionId, "ADMITTED");
-        UUID organizationId = admission.getOrganizationId();
-        UUID branchId = admission.getBranchId();
-        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission));
-        when(repository.existsByAdmissionId(admissionId)).thenReturn(false);
-        when(numberingService.next("DISCHARGE", organizationId, branchId, "DIS-")).thenReturn("DIS-000001");
+        Instant cutoff = Instant.now().minusSeconds(60);
+        stubAdmissionAccess(admission);
+        when(repository.findActiveWorkflowForUpdate(admissionId)).thenReturn(Optional.empty());
+        when(bedAssignmentService.requireActiveAssignmentForDischarge(admission))
+                .thenReturn(assignment(admissionId, cutoff.minusSeconds(60)));
+        when(numberingService.next("DISCHARGE", admission.getOrganizationId(),
+                admission.getBranchId(), "DIS-")).thenReturn("DIS-000001");
         when(repository.save(any(Discharge.class))).thenAnswer(invocation -> {
             Discharge entity = invocation.getArgument(0);
             entity.setId(UUID.randomUUID());
             return entity;
         });
+        when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
 
-        DischargeResponse response = service.create(admissionId,
-                new DischargeRequest("NORMAL", "Recovered", null, "STABLE", null, null));
+        DischargeResponse response = service.create(admissionId, request(cutoff));
 
-        assertThat(response.id()).isNotNull();
-        assertThat(response.dischargeNumber()).isEqualTo("DIS-000001");
         assertThat(response.status()).isEqualTo("DRAFT");
-        assertThat(admission.getStatus()).isEqualTo("DISCHARGED");
-        verify(bedAssignmentService).releaseActiveBedAt(org.mockito.ArgumentMatchers.eq(admissionId), org.mockito.ArgumentMatchers.eq("DISCHARGE"), any(java.time.Instant.class));
+        assertThat(response.effectiveDischargeAt()).isEqualTo(cutoff);
+        assertThat(admission.getStatus()).isEqualTo("ADMITTED");
+        assertThat(admission.getDischargeAt()).isNull();
+        verify(bedAssignmentService).requireActiveAssignmentForDischarge(admission);
+        verify(bedAssignmentService, never()).releaseActiveBedAt(
+                eq(admissionId), eq("DISCHARGE"), any(Instant.class));
+        verify(dischargeGate, never()).finalization(admissionId);
+        ArgumentCaptor<Object[]> clearanceArguments = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbc).update(contains("insert into discharge_clearances"), clearanceArguments.capture());
+        assertThat(clearanceArguments.getValue()).contains("MEDICAL").doesNotContain("BILLING");
+    }
+
+    @Test
+    void retryWithSameCutoffReturnsExistingDraftWithoutCreatingAnother() {
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        Instant cutoff = Instant.now().minusSeconds(60);
+        Discharge existing = discharge(admissionId, "DRAFT", cutoff);
+        stubAdmissionAccess(admission);
+        when(repository.findActiveWorkflowForUpdate(admissionId)).thenReturn(Optional.of(existing));
+
+        DischargeResponse response = service.create(admissionId, request(cutoff));
+
+        assertThat(response.id()).isEqualTo(existing.getId());
+        verify(repository, never()).save(any(Discharge.class));
+        verify(bedAssignmentService, never()).releaseActiveBedAt(
+                eq(admissionId), eq("DISCHARGE"), any(Instant.class));
     }
 
     @Test
     void createRejectsClosedAdmission() {
         UUID admissionId = UUID.randomUUID();
-        when(admissionRepository.findById(admissionId))
-                .thenReturn(Optional.of(admission(admissionId, "DISCHARGED")));
+        Admission admission = admission(admissionId, "DISCHARGED");
+        stubAdmissionAccess(admission);
 
-        assertThatThrownBy(() -> service.create(admissionId, new DischargeRequest(null, null, null, null, null, null)))
+        assertThatThrownBy(() -> service.create(admissionId, request(Instant.now().minusSeconds(30))))
                 .isInstanceOf(ConflictException.class)
                 .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
                         .isEqualTo("INVALID_ADMISSION_STATE"));
     }
 
     @Test
-    void createRejectsDuplicateDischarge() {
+    void createRejectsExistingDischargeWorkflow() {
         UUID admissionId = UUID.randomUUID();
-        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
-        when(repository.existsByAdmissionId(admissionId)).thenReturn(true);
+        Admission admission = admission(admissionId, "ADMITTED");
+        stubAdmissionAccess(admission);
+        when(repository.findActiveWorkflowForUpdate(admissionId))
+                .thenReturn(Optional.of(discharge(admissionId, "DRAFT", Instant.now().minusSeconds(60))));
 
-        assertThatThrownBy(() -> service.create(admissionId, new DischargeRequest(null, null, null, null, null, null)))
+        assertThatThrownBy(() -> service.create(admissionId, request(Instant.now().minusSeconds(30))))
                 .isInstanceOf(ConflictException.class)
                 .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
                         .isEqualTo("DISCHARGE_ALREADY_EXISTS"));
     }
 
     @Test
-    void getThrowsWhenAdmissionMissing() {
+    void createRejectsAdmissionFromAnotherBranch() {
         UUID admissionId = UUID.randomUUID();
-        when(admissionRepository.findById(admissionId)).thenReturn(Optional.empty());
+        Admission admission = admission(admissionId, "ADMITTED");
+        when(authorizationService.requireOrganizationId()).thenReturn(admission.getOrganizationId());
+        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
+        when(admissionRepository.findForUpdateByIdAndOrganizationId(admissionId, admission.getOrganizationId()))
+                .thenReturn(Optional.of(admission));
 
-        assertThatThrownBy(() -> service.get(admissionId))
+        assertThatThrownBy(() -> service.create(admissionId, request(Instant.now().minusSeconds(30))))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
                         .isEqualTo("ADMISSION_NOT_FOUND"));
+
+        verify(repository, never()).save(any(Discharge.class));
+        verifyNoInteractions(jdbc);
     }
 
     @Test
-    void finalizeMarksDischargeFinalized() {
+    void unauthorizedMedicalClearanceApprovalIsRejected() {
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        stubAdmissionAccess(admission);
+        doThrow(new AuthorizationException("IPD_MEDICAL_CLEARANCE_ACCESS_DENIED", "Not assigned"))
+                .when(medicalClearanceAuthorization).requireAuthorizedDoctor(admission);
+
+        assertThatThrownBy(() -> service.decideClearance(admissionId, "MEDICAL",
+                new DischargeClearanceDecisionRequest("APPROVED", "Reviewed")))
+                .isInstanceOf(AuthorizationException.class);
+
+        verify(repository, never()).findActiveWorkflowForUpdate(admissionId);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void manualBillingClearanceApprovalIsRejectedBecauseItIsAutomatic() {
+        UUID admissionId = UUID.randomUUID();
+        assertThatThrownBy(() -> service.decideClearance(admissionId, "BILLING",
+                new DischargeClearanceDecisionRequest("APPROVED", "Reviewed")))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(exception -> assertThat(((BusinessValidationException) exception).getCode())
+                        .isEqualTo("IPD_BILLING_CLEARANCE_AUTOMATIC"));
+
+        verifyNoInteractions(admissionRepository, repository, jdbc, billingService);
+    }
+
+    @Test
+    void medicalClearanceDecisionRequiresRemarks() {
+        assertThatThrownBy(() -> service.decideClearance(UUID.randomUUID(), "MEDICAL",
+                new DischargeClearanceDecisionRequest("APPROVED", "  ")))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(exception -> assertThat(((BusinessValidationException) exception).getCode())
+                        .isEqualTo("MEDICAL_CLEARANCE_REMARKS_REQUIRED"));
+
+        verifyNoInteractions(admissionRepository, repository, jdbc, billingService,
+                medicalClearanceAuthorization);
+    }
+
+    @Test
+    void clearanceDecisionRejectsCrossTenantAdmission() {
+        UUID admissionId = UUID.randomUUID();
+        UUID currentOrganization = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(currentOrganization);
+        when(admissionRepository.findForUpdateByIdAndOrganizationId(admissionId, currentOrganization))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.decideClearance(admissionId, "MEDICAL",
+                new DischargeClearanceDecisionRequest("APPROVED", "Reviewed")))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
+                        .isEqualTo("ADMISSION_NOT_FOUND"));
+
+        verifyNoInteractions(repository, jdbc);
+    }
+
+    @Test
+    void clearanceDecisionRejectsCrossBranchAdmission() {
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        when(authorizationService.requireOrganizationId()).thenReturn(admission.getOrganizationId());
+        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
+        when(admissionRepository.findForUpdateByIdAndOrganizationId(admissionId, admission.getOrganizationId()))
+                .thenReturn(Optional.of(admission));
+
+        assertThatThrownBy(() -> service.decideClearance(admissionId, "MEDICAL",
+                new DischargeClearanceDecisionRequest("APPROVED", "Reviewed")))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
+                        .isEqualTo("ADMISSION_NOT_FOUND"));
+
+        verifyNoInteractions(repository, jdbc, billingService);
+    }
+
+    @Test
+    void platformAdministratorCannotApproveClearance() {
+        doThrow(new AuthorizationException("IPD_MEDICAL_CLEARANCE_ACCESS_DENIED", "Platform administrators denied"))
+                .when(medicalClearanceAuthorization).requireActiveDoctor();
+
+        assertThatThrownBy(() -> service.pendingClearances("MEDICAL"))
+                .isInstanceOf(AuthorizationException.class);
+
+        verify(medicalClearanceAuthorization).requireActiveDoctor();
+    }
+
+    @Test
+    void finalizeRequiresValidClearanceAndSettlementGateBeforeStateChanges() {
         UUID dischargeId = UUID.randomUUID();
-        Discharge discharge = new Discharge();
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        Discharge discharge = discharge(admissionId, "DRAFT", Instant.now().minusSeconds(60));
         discharge.setId(dischargeId);
-        discharge.setAdmissionId(UUID.randomUUID());
-        discharge.setStatus("DRAFT");
+        stubAdmissionAccess(admission);
         when(repository.findById(dischargeId)).thenReturn(Optional.of(discharge));
+        when(repository.findActiveWorkflowForUpdate(admissionId)).thenReturn(Optional.of(discharge));
+        when(bedAssignmentService.requireActiveAssignmentForDischarge(admission))
+                .thenReturn(assignment(admissionId, discharge.getEffectiveDischargeAt().minusSeconds(30)));
+        org.mockito.Mockito.doThrow(new com.hms.common.exception.BusinessValidationException(
+                "IPD_BILLING_REVIEW_REQUIRED", "Billing settlement is required"))
+                .when(dischargeGate).finalization(admissionId);
+
+        assertThatThrownBy(() -> service.finalize(dischargeId))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class);
+
+        assertThat(admission.getStatus()).isEqualTo("ADMITTED");
+        assertThat(admission.getDischargeAt()).isNull();
+        assertThat(discharge.getStatus()).isEqualTo("DRAFT");
+        verify(bedAssignmentService, never()).releaseActiveBedAt(
+                eq(admissionId), eq("DISCHARGE"), any(Instant.class));
+    }
+
+    @Test
+    void finalizeClosesAdmissionAndReleasesBedAtLockedCutoff() {
+        UUID dischargeId = UUID.randomUUID();
+        UUID admissionId = UUID.randomUUID();
+        Instant cutoff = Instant.now().minusSeconds(60);
+        Admission admission = admission(admissionId, "ADMITTED");
+        Discharge discharge = discharge(admissionId, "DRAFT", cutoff);
+        discharge.setId(dischargeId);
+        stubAdmissionAccess(admission);
+        when(repository.findById(dischargeId)).thenReturn(Optional.of(discharge));
+        when(repository.findActiveWorkflowForUpdate(admissionId)).thenReturn(Optional.of(discharge));
+        when(bedAssignmentService.requireActiveAssignmentForDischarge(admission))
+                .thenReturn(assignment(admissionId, cutoff.minusSeconds(30)));
         when(repository.save(any(Discharge.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(bedAssignmentService.releaseActiveBedAt(admissionId, "DISCHARGE", cutoff))
+                .thenReturn(Optional.of(assignment(admissionId, cutoff)));
 
         DischargeResponse response = service.finalize(dischargeId);
 
         assertThat(response.status()).isEqualTo("FINALIZED");
         assertThat(response.finalizedAt()).isNotNull();
+        assertThat(admission.getStatus()).isEqualTo("DISCHARGED");
+        assertThat(admission.getDischargeAt()).isEqualTo(cutoff);
+        verify(admissionRepository).save(admission);
+        verify(bedAssignmentService).releaseActiveBedAt(admissionId, "DISCHARGE", cutoff);
+        verify(dischargeGate).finalization(admissionId);
     }
 
     @Test
-    void finalizeIsIdempotentForFinalizedDischarge() {
+    void finalizeIsIdempotentForAlreadyFinalizedDischarge() {
         UUID dischargeId = UUID.randomUUID();
-        Discharge discharge = new Discharge();
+        UUID admissionId = UUID.randomUUID();
+        Discharge discharge = discharge(admissionId, "FINALIZED", Instant.now().minusSeconds(60));
         discharge.setId(dischargeId);
-        discharge.setStatus("FINALIZED");
+        stubAdmissionAccess(admission(admissionId, "DISCHARGED"));
         when(repository.findById(dischargeId)).thenReturn(Optional.of(discharge));
+        when(repository.findActiveWorkflowForUpdate(admissionId)).thenReturn(Optional.of(discharge));
 
         DischargeResponse response = service.finalize(dischargeId);
 
         assertThat(response.status()).isEqualTo("FINALIZED");
+        verify(dischargeGate, never()).finalization(admissionId);
+        verify(bedAssignmentService, never()).releaseActiveBedAt(
+                eq(admissionId), eq("DISCHARGE"), any(Instant.class));
     }
 
     @Test
-    void finalizeRejectsInvalidStatus() {
+    void finalizeRejectsDischargeFromAnotherBranch() {
         UUID dischargeId = UUID.randomUUID();
-        Discharge discharge = new Discharge();
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        when(authorizationService.requireOrganizationId()).thenReturn(admission.getOrganizationId());
+        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
+        when(admissionRepository.findForUpdateByIdAndOrganizationId(admissionId, admission.getOrganizationId()))
+                .thenReturn(Optional.of(admission));
+        Discharge discharge = discharge(admissionId, "DRAFT", Instant.now().minusSeconds(60));
         discharge.setId(dischargeId);
-        discharge.setStatus("CANCELLED");
         when(repository.findById(dischargeId)).thenReturn(Optional.of(discharge));
 
         assertThatThrownBy(() -> service.finalize(dischargeId))
-                .isInstanceOf(InvalidStateTransitionException.class);
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
+                        .isEqualTo("ADMISSION_NOT_FOUND"));
+
+        verify(dischargeGate, never()).finalization(admissionId);
+        verify(repository, never()).save(any(Discharge.class));
     }
 
     @Test
-    void finalizeThrowsWhenMissing() {
+    void finalizeThrowsWhenDischargeMissing() {
         UUID dischargeId = UUID.randomUUID();
         when(repository.findById(dischargeId)).thenReturn(Optional.empty());
 
@@ -177,7 +359,33 @@ class DischargeServiceTest {
         admission.setPatientId(UUID.randomUUID());
         admission.setOrganizationId(UUID.randomUUID());
         admission.setBranchId(UUID.randomUUID());
+        admission.setAdmittedAt(Instant.now().minusSeconds(3600));
         admission.setStatus(status);
         return admission;
+    }
+
+    private static DischargeRequest request(Instant cutoff) {
+        return new DischargeRequest("NORMAL", "Recovered", null, "STABLE", null, null, cutoff);
+    }
+
+    private static Discharge discharge(UUID admissionId, String status, Instant cutoff) {
+        Discharge discharge = new Discharge();
+        discharge.setId(UUID.randomUUID());
+        discharge.setAdmissionId(admissionId);
+        discharge.setStatus(status);
+        discharge.setEffectiveDischargeAt(cutoff);
+        return discharge;
+    }
+
+    private static BedAssignmentResponse assignment(UUID admissionId, Instant assignedAt) {
+        return new BedAssignmentResponse(UUID.randomUUID(), admissionId, UUID.randomUUID(),
+                assignedAt, null, "ACTIVE", null, null, assignedAt, assignedAt);
+    }
+
+    private void stubAdmissionAccess(Admission admission) {
+        when(authorizationService.requireOrganizationId()).thenReturn(admission.getOrganizationId());
+        when(authorizationService.requireBranchId()).thenReturn(admission.getBranchId());
+        when(admissionRepository.findForUpdateByIdAndOrganizationId(
+                admission.getId(), admission.getOrganizationId())).thenReturn(Optional.of(admission));
     }
 }

@@ -43,6 +43,9 @@ public class Discharge {
     @Column(name = "status", nullable = true, columnDefinition = "VARCHAR(30)")
     private String status;
 
+    @Column(name = "effective_discharge_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant effectiveDischargeAt;
+
     @Column(name = "finalized_by", nullable = true, columnDefinition = "UUID")
     private UUID finalizedBy;
 
@@ -93,6 +96,9 @@ public class Discharge {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public Instant getEffectiveDischargeAt() { return effectiveDischargeAt; }
+    public void setEffectiveDischargeAt(Instant effectiveDischargeAt) { this.effectiveDischargeAt = effectiveDischargeAt; }
 
     public UUID getFinalizedBy() { return finalizedBy; }
     public void setFinalizedBy(UUID finalizedBy) { this.finalizedBy = finalizedBy; }

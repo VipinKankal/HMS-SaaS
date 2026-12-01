@@ -50,7 +50,7 @@ describe('IPDTransferForm', () => {
 
   it('loads the current placement, reviews the destination, and confirms the transfer', async () => {
     const onSubmit = vi.fn();
-    renderTransfer({ onSubmit });
+    renderTransfer({ onSubmit, sessionRole: 'HOSPITAL_ADMIN' });
 
     expect(await screen.findByText(/North Ward · Room 101 · Bed 101-A/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Available destination bed'), { target: { value: targetBed.id } });
@@ -62,7 +62,7 @@ describe('IPDTransferForm', () => {
     await waitFor(() => expect(transferBed).toHaveBeenCalledWith(admission.id, {
       bedId: targetBed.id,
       reason: null,
-    }));
+    }, 'HOSPITAL_ADMIN'));
     expect(onSubmit).toHaveBeenCalledWith({ id: 'assignment-next', bedId: targetBed.id, status: 'ACTIVE' });
   });
 
@@ -89,6 +89,20 @@ describe('IPDTransferForm', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm transfer' }));
 
     expect((await screen.findByRole('alert')).textContent).toMatch(/no longer available/i);
+    expect(transferBed).not.toHaveBeenCalled();
+  });
+
+  it('rejects a stale active assignment before submitting the transfer', async () => {
+    fetchActiveBedAssignment
+      .mockResolvedValueOnce(assignment)
+      .mockResolvedValueOnce({ ...assignment, id: 'assignment-replaced' });
+    renderTransfer();
+    fireEvent.change(await screen.findByLabelText('Available destination bed'), { target: { value: targetBed.id } });
+    await screen.findByText(/2400 INR \/ day/);
+    fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm transfer' }));
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/assignment changed/i);
     expect(transferBed).not.toHaveBeenCalled();
   });
 

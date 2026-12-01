@@ -9,6 +9,7 @@ import BedForm from '../features/ward-room-bed/components/BedForm';
 import WardForm from '../features/ward-room-bed/components/WardForm';
 import RoomForm from '../features/ward-room-bed/components/RoomForm';
 import { HospitalAdminProfile } from '../features/profile/ProfilePage';
+import { hasSessionPermission } from '../../../services/sessionManager';
 import BedDetails from '../features/ward-room-bed/components/BedDetails';
 import WardDetails from '../features/ward-room-bed/components/WardDetails';
 import RoomDetails from '../features/ward-room-bed/components/RoomDetails';
@@ -18,6 +19,7 @@ import {
   initialAdminNotifications,
 } from '../lib/hospital-admin-demo-data';
 import { StaffManagement } from '../features/staff-management/StaffManagementPage';
+import { IPDManagement } from '../../receptionist/features/ipd/pages/IPDManagement';
 import WardRoomBedManagement from '../features/ward-room-bed/WardRoomBedManagement';
 import ChangeStatusDialog from '../features/ward-room-bed/components/ChangeStatusDialog';
 import { HospitalAdminNotifications } from '../features/notifications/NotificationsPage';
@@ -49,13 +51,13 @@ import {
   saveWard,
   listRooms,
   listWards,
+  completeBedCleaning,
   changeFacilityStatus,
   removeFacilityRecord,
-  getBedInventoryOptions,
-  permanentlyDeleteFacilityRecord,
   changeBedReservation,
   changeBedMaintenance,
-  completeBedCleaning,
+  getBedInventoryOptions,
+  permanentlyDeleteFacilityRecord,
 } from '../features/ward-room-bed/services/wardRoomBedApi';
 
 const getInitialRecord = (kind, code) => {
@@ -151,8 +153,18 @@ export default function HospitalAdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [activeModule, setActiveModule] = useState('dashboard');
+  const [ipdSection, setIpdSection] = useState('admissions');
   const [clinicalOpen, setClinicalOpen] = useState(true);
   const [facilitiesOpen, setFacilitiesOpen] = useState(true);
+  const canTransfer = hasSessionPermission('HOSPITAL_ADMIN', 'IPD_BED_TRANSFER');
+  const canAdmit = hasSessionPermission('HOSPITAL_ADMIN', 'IPD_ADMISSION_CREATE');
+  const canDischarge = hasSessionPermission('HOSPITAL_ADMIN', 'IPD_DISCHARGE');
+  const canViewDischarges = canDischarge
+    || hasSessionPermission('HOSPITAL_ADMIN', 'RECEP_ADMISSION_VIEW')
+    || hasSessionPermission('HOSPITAL_ADMIN', 'IPD_ADMISSION_VIEW');
+  const canViewPatientIdentifiers = hasSessionPermission('HOSPITAL_ADMIN', 'PATIENT_IDENTIFIER_VIEW')
+    || hasSessionPermission('HOSPITAL_ADMIN', 'RECEP_ADMISSION_VIEW')
+    || hasSessionPermission('HOSPITAL_ADMIN', 'IPD_ADMISSION_VIEW');
   useEffect(() => {
     let active = true;
     setProfileLoading(true);
@@ -401,6 +413,7 @@ export default function HospitalAdminLayout() {
         setClinicalOpen={setClinicalOpen}
         facilitiesOpen={facilitiesOpen}
         setFacilitiesOpen={setFacilitiesOpen}
+        canTransfer={canTransfer}
       />
       <main className="hms-main">
         <HospitalAdminTopbar
@@ -447,6 +460,18 @@ export default function HospitalAdminLayout() {
           <HospitalAdminAuxiliaryScreen module={activeModule} />
         ) : activeModule === 'staff' ? (
           <StaffManagement />
+        ) : activeModule === 'ipd-management' ? (
+          <IPDManagement
+            onToast={setNotice}
+            section={ipdSection}
+            onSectionChange={setIpdSection}
+            sessionRole="HOSPITAL_ADMIN"
+            canTransfer={canTransfer}
+            canAdmit={canAdmit}
+            canDischarge={canDischarge}
+            canViewDischarges={canViewDischarges}
+            canViewPatientIdentifiers={canViewPatientIdentifiers}
+          />
         ) : activeModule === 'facilities' ? (
           <WardRoomBedManagement
             activeTab={activeTab}

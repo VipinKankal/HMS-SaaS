@@ -1,6 +1,13 @@
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
-import { SessionManager, loginPathForRole, getSessionManager, setHospitalRoleAuth, getSessionRoleForPath } from './sessionManager';
+import {
+  SessionManager,
+  loginPathForRole,
+  getSessionManager,
+  setHospitalRoleAuth,
+  hasSessionPermission,
+  getSessionRoleForPath,
+} from './sessionManager';
 
 function createStorage() {
   const values = new Map();
@@ -58,6 +65,16 @@ describe('tenant-origin session transport', () => {
 
   it('fails closed for an unknown role instead of using super admin storage', () => {
     expect(() => getSessionManager('UNKNOWN')).toThrow(/Unsupported session role/);
+  });
+
+  it('checks permissions from the selected authenticated role session', () => {
+    const manager = getSessionManager('HOSPITAL_ADMIN');
+    manager.setAuth({ permissions: ['IPD_BED_TRANSFER'] });
+
+    expect(hasSessionPermission('HOSPITAL_ADMIN', 'IPD_BED_TRANSFER')).toBe(true);
+    expect(hasSessionPermission('RECEPTIONIST', 'IPD_BED_TRANSFER')).toBe(false);
+
+    manager.clearAuth();
   });
 
   it('stores a hospital login in the selected role session used by clinical API clients', () => {

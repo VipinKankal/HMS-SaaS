@@ -4,6 +4,7 @@ import {
   Package,
   Activity,
   ScanLine,
+  BedDouble,
   Building2,
   Settings2,
   UserRound,
@@ -24,6 +25,7 @@ export default function HospitalAdminSidebar({
   setClinicalOpen,
   facilitiesOpen,
   setFacilitiesOpen,
+  canTransfer,
 }) {
   return (
     <aside className={`hms-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
@@ -85,7 +87,7 @@ export default function HospitalAdminSidebar({
           </div>
         )}
         <button
-          className={`nav-item ${activeModule === 'facilities' || activeModule === 'ipd-packages' ? 'nav-item-active' : ''}`}
+          className={`nav-item ${activeModule === 'facilities' || activeModule === 'ipd-packages' || activeModule === 'ipd-management' ? 'nav-item-active' : ''}`}
           aria-expanded={facilitiesOpen}
           onClick={() => setFacilitiesOpen((open) => !open)}
         >
@@ -110,6 +112,16 @@ export default function HospitalAdminSidebar({
               <Package size={14} />
               IPD Packages
             </button>
+            {canTransfer && (
+              <button
+                className={`nav-subitem ${activeModule === 'ipd-management' ? 'nav-subitem-active' : ''}`}
+                aria-current={activeModule === 'ipd-management' ? 'page' : undefined}
+                onClick={() => selectModule('ipd-management')}
+              >
+                <BedDouble size={14} />
+                IPD Management
+              </button>
+            )}
           </div>
         )}
         <button

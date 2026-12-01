@@ -255,6 +255,7 @@ class AdmissionServiceTest {
         UUID organizationId = UUID.randomUUID();
         UUID branchId = UUID.randomUUID();
         UUID patientId = UUID.randomUUID();
+        when(authorizationService.hasPermission("RECEP_ADMISSION_VIEW")).thenReturn(true);
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
         when(repository.searchForTenant(eq(organizationId), eq(branchId), eq(patientId), isNull(), isNull(), any(Pageable.class)))
@@ -263,6 +264,34 @@ class AdmissionServiceTest {
         service.list(patientId, null, null, 0, 20);
 
         verify(repository).searchForTenant(eq(organizationId), eq(branchId), eq(patientId), isNull(), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    void transferPermissionCanListOnlyAdmittedAdmissionsWithinBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        when(authorizationService.hasPermission("RECEP_ADMISSION_VIEW")).thenReturn(false);
+        when(authorizationService.hasPermission("IPD_ADMISSION_VIEW")).thenReturn(false);
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.searchForTenant(eq(organizationId), eq(branchId), isNull(), isNull(),
+                eq("ADMITTED"), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        service.list(null, null, "ADMITTED", 0, 20);
+
+        verify(repository).searchForTenant(eq(organizationId), eq(branchId), isNull(), isNull(),
+                eq("ADMITTED"), any(Pageable.class));
+    }
+
+    @Test
+    void transferPermissionCannotListNonAdmittedOrUnfilteredAdmissions() {
+        when(authorizationService.hasPermission("RECEP_ADMISSION_VIEW")).thenReturn(false);
+        when(authorizationService.hasPermission("IPD_ADMISSION_VIEW")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.list(null, null, "DISCHARGED", 0, 20))
+                .isInstanceOf(AuthorizationException.class);
+        assertThatThrownBy(() -> service.list(null, null, null, 0, 20))
+                .isInstanceOf(AuthorizationException.class);
     }
 
     @Test

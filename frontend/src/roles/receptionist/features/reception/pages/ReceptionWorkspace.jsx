@@ -17,6 +17,7 @@ import {
 import { IPDManagement } from '../../ipd/pages/IPDManagement';
 import { BillingPayments } from '../../billing/pages/BillingPayments';
 import { PatientManagement } from '../../patients/pages/PatientManagement';
+import { hasSessionPermission } from '../../../../../services/sessionManager';
 import { todayInputValue } from '../../appointments/services/appointmentMappers';
 import { fetchAppointmentList } from '../../appointments/services/appointmentApi';
 import { HospitalLogoutDialog } from '../../../../../components/HospitalLogoutDialog';
@@ -118,6 +119,12 @@ function ReceptionOverview({ onNavigate, onBook }) {
 
 export function ReceptionWorkspace({ initialNav = 'Overview' }) {
   const [activeNav, setActiveNav] = useState(initialNav);
+  const canTransfer = hasSessionPermission('RECEPTIONIST', 'IPD_BED_TRANSFER');
+  const canAdmit = hasSessionPermission('RECEPTIONIST', 'IPD_ADMISSION_CREATE');
+  const canDischarge = hasSessionPermission('RECEPTIONIST', 'IPD_DISCHARGE');
+  const canViewDischarges = canDischarge;
+  const canViewPatientIdentifiers = hasSessionPermission('RECEPTIONIST', 'PATIENT_IDENTIFIER_VIEW')
+    || hasSessionPermission('RECEPTIONIST', 'RECEP_ADMISSION_VIEW');
   const [activeIPDSection, setActiveIPDSection] = useState('availability');
   const [isBookingAppointmentPage, setIsBookingAppointmentPage] = useState(false);
   const [patientRegistrationType, setPatientRegistrationType] = useState(null);
@@ -225,7 +232,17 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
           ) : activeNav === 'Billing & Payments' ? (
             <BillingPayments onToast={showToast} />
           ) : activeNav === 'IPD Management' ? (
-            <IPDManagement onToast={showToast} section={activeIPDSection} onSectionChange={setActiveIPDSection} />
+            <IPDManagement
+              onToast={showToast}
+              section={activeIPDSection}
+              onSectionChange={setActiveIPDSection}
+              sessionRole="RECEPTIONIST"
+              canTransfer={canTransfer}
+              canAdmit={canAdmit}
+              canDischarge={canDischarge}
+              canViewDischarges={canViewDischarges}
+              canViewPatientIdentifiers={canViewPatientIdentifiers}
+            />
           ) : (
             <ReceptionOverview onNavigate={navigate} onBook={bookAppointment} />
           )}

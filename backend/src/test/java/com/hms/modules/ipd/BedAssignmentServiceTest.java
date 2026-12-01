@@ -15,8 +15,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
@@ -32,6 +35,7 @@ import com.hms.modules.ipd.repository.BedRepository;
 import com.hms.modules.ipd.repository.DischargeRepository;
 import com.hms.modules.ipd.service.BedAssignmentService;
 import com.hms.modules.ipd.service.FacilitySetupService;
+import com.hms.modules.ipd.service.IpdTariffSnapshots;
 @ExtendWith(MockitoExtension.class)
 class BedAssignmentServiceTest {
 
@@ -53,6 +57,9 @@ class BedAssignmentServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock
+    private IpdTariffSnapshots tariffSnapshots;
+
     private BedAssignmentService service;
 
     private final UUID branchId = UUID.randomUUID();
@@ -61,7 +68,7 @@ class BedAssignmentServiceTest {
     void setUp() {
         service = new BedAssignmentService(repository, bedRepository, admissionRepository, dischargeRepository,
                 authorizationService, auditService, org.mockito.Mockito.mock(com.hms.modules.ipd.service.BedAllocationPolicy.class),
-                org.mockito.Mockito.mock(com.hms.modules.ipd.service.IpdTariffSnapshots.class),
+                tariffSnapshots,
                 org.mockito.Mockito.mock(FacilitySetupService.class));
         lenient().when(authorizationService.requireBranchId()).thenReturn(branchId);
     }
@@ -133,8 +140,9 @@ class BedAssignmentServiceTest {
         Bed oldBed = bed(oldBedId, "OCCUPIED");
         Bed newBed = bed(newBedId, "AVAILABLE");
         when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission));
-        when(repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, "ACTIVE"))
+        when(repository.findActiveForUpdate(admissionId, "ACTIVE"))
                 .thenReturn(Optional.of(current));
+        when(bedRepository.findForUpdate(oldBedId)).thenReturn(Optional.of(oldBed));
         when(bedRepository.findForUpdate(newBedId)).thenReturn(Optional.of(newBed));
         when(repository.existsByBedIdAndStatus(newBedId, "ACTIVE")).thenReturn(false);
         when(repository.save(any(BedAssignment.class))).thenAnswer(invocation -> {
@@ -144,7 +152,6 @@ class BedAssignmentServiceTest {
             }
             return entity;
         });
-        when(bedRepository.findById(oldBedId)).thenReturn(Optional.of(oldBed));
         when(bedRepository.save(any(Bed.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         BedAssignmentResponse response = service.transferBed(admissionId, new BedAssignmentRequest(newBedId, null));
@@ -154,6 +161,108 @@ class BedAssignmentServiceTest {
         assertThat(current.getStatus()).isEqualTo("RELEASED");
         assertThat(oldBed.getStatus()).isEqualTo("AVAILABLE");
         assertThat(newBed.getStatus()).isEqualTo("OCCUPIED");
+        verify(tariffSnapshots).lockAdmission(admissionId);
+        verify(authorizationService).requirePermission("IPD_BED_TRANSFER");
+        verify(repository).flush();
+    }
+
+    @Test
+    void transferRejectsDestinationThatBecameUnavailable() {
+        UUID admissionId = UUID.randomUUID();
+        UUID oldBedId = UUID.randomUUID();
+        UUID targetBedId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        BedAssignment current = activeAssignment(admissionId, oldBedId);
+        Bed oldBed = bed(oldBedId, "OCCUPIED");
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission));
+        when(repository.findActiveForUpdate(admissionId, "ACTIVE")).thenReturn(Optional.of(current));
+        when(bedRepository.findForUpdate(oldBedId)).thenReturn(Optional.of(oldBed));
+        when(bedRepository.findForUpdate(targetBedId)).thenReturn(Optional.of(bed(targetBedId, "OCCUPIED")));
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(targetBedId, "transfer")))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
+                        .isEqualTo("BED_NOT_AVAILABLE"));
+        verify(repository, never()).save(any(BedAssignment.class));
+        verify(bedRepository, never()).save(any(Bed.class));
+    }
+
+    @Test
+    void transferRejectsCurrentAssignmentWhoseBedIsNotOccupied() {
+        UUID admissionId = UUID.randomUUID();
+        UUID oldBedId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        BedAssignment current = activeAssignment(admissionId, oldBedId);
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission));
+        when(repository.findActiveForUpdate(admissionId, "ACTIVE")).thenReturn(Optional.of(current));
+        when(bedRepository.findForUpdate(oldBedId)).thenReturn(Optional.of(bed(oldBedId, "AVAILABLE")));
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(UUID.randomUUID(), "transfer")))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
+                        .isEqualTo("ACTIVE_ASSIGNMENT_INCONSISTENT"));
+        verify(repository, never()).save(any(BedAssignment.class));
+        verify(bedRepository, never()).save(any(Bed.class));
+    }
+
+    @Test
+    void transferRejectsDestinationFromAnotherBranch() {
+        UUID admissionId = UUID.randomUUID();
+        UUID oldBedId = UUID.randomUUID();
+        UUID targetBedId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        BedAssignment current = activeAssignment(admissionId, oldBedId);
+        Bed oldBed = bed(oldBedId, "OCCUPIED");
+        Bed foreignBed = bed(targetBedId, "AVAILABLE");
+        foreignBed.setBranchId(UUID.randomUUID());
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission));
+        when(repository.findActiveForUpdate(admissionId, "ACTIVE")).thenReturn(Optional.of(current));
+        when(bedRepository.findForUpdate(oldBedId)).thenReturn(Optional.of(oldBed));
+        when(bedRepository.findForUpdate(targetBedId)).thenReturn(Optional.of(foreignBed));
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(targetBedId, "transfer")))
+                .isInstanceOf(AuthorizationException.class);
+        verify(repository, never()).save(any(BedAssignment.class));
+        verify(bedRepository, never()).save(any(Bed.class));
+    }
+
+    @Test
+    void transferRejectsAdmissionFromAnotherOrganization() {
+        UUID admissionId = UUID.randomUUID();
+        UUID foreignOrganizationId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        admission.setOrganizationId(foreignOrganizationId);
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission));
+        doThrow(new AuthorizationException("ORGANIZATION_ACCESS_DENIED", "Admission belongs to another tenant"))
+                .when(authorizationService).requireOrganizationMatch(foreignOrganizationId);
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(UUID.randomUUID(), "transfer")))
+                .isInstanceOf(AuthorizationException.class);
+        verify(authorizationService, never()).requirePermission("IPD_BED_TRANSFER");
+        verify(repository, never()).save(any(BedAssignment.class));
+        verify(bedRepository, never()).save(any(Bed.class));
+    }
+
+    @Test
+    void transferRejectsUserWithoutPermissionBeforeChangingBedsOrAssignments() {
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission));
+        doThrow(new AuthorizationException("ACCESS_DENIED", "Missing required permission"))
+                .when(authorizationService).requirePermission("IPD_BED_TRANSFER");
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(UUID.randomUUID(), "transfer")))
+                .isInstanceOf(AuthorizationException.class);
+
+        verify(authorizationService).requirePermission("IPD_BED_TRANSFER");
+        verify(repository, never()).save(any(BedAssignment.class));
+        verify(bedRepository, never()).save(any(Bed.class));
+        verify(auditService, never()).record(any());
     }
 
     @Test
@@ -327,5 +436,14 @@ class BedAssignmentServiceTest {
         bed.setStatus(status);
         bed.setBranchId(branchId);
         return bed;
+    }
+
+    private BedAssignment activeAssignment(UUID admissionId, UUID bedId) {
+        BedAssignment assignment = new BedAssignment();
+        assignment.setId(UUID.randomUUID());
+        assignment.setAdmissionId(admissionId);
+        assignment.setBedId(bedId);
+        assignment.setStatus("ACTIVE");
+        return assignment;
     }
 }

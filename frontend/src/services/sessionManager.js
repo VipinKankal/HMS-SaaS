@@ -291,7 +291,11 @@ function getSessionManager(role) {
   return sessionManagers[role];
 }
 
+function hasSessionPermission(role, permission) {
+  return getSessionManager(role).getAuth()?.permissions?.includes(permission) === true;
+}
+
 export {
   setAuth, clearAuth, SESSION_KEYS, SessionManager, loginPathForRole, getSessionManager,
-  setHospitalRoleAuth, getSessionRoleForPath, getStoredAuth as getAuth,
+  setHospitalRoleAuth, hasSessionPermission, getSessionRoleForPath, getStoredAuth as getAuth,
 };

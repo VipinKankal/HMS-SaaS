@@ -1,7 +1,7 @@
 import { getSessionManager } from '../../../../../services/sessionManager';
 
-async function request(path, options = {}) {
-  const response = await getSessionManager('RECEPTIONIST').apiFetch(path, {
+async function request(path, options = {}, sessionRole = 'RECEPTIONIST') {
+  const response = await getSessionManager(sessionRole).apiFetch(path, {
     ...options,
     headers: {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -16,15 +16,15 @@ async function request(path, options = {}) {
   return body && Object.prototype.hasOwnProperty.call(body, 'data') ? body.data : body;
 }
 
-export async function fetchBeds() {
+export async function fetchBeds(sessionRole = 'RECEPTIONIST') {
   const params = new URLSearchParams({ page: '0', size: '200' });
-  const result = await request(`/api/v1/beds?${params}`);
+  const result = await request(`/api/v1/beds?${params}`, {}, sessionRole);
   return result?.content ?? [];
 }
 
-export async function fetchAvailableBeds() {
+export async function fetchAvailableBeds(sessionRole = 'RECEPTIONIST') {
   const params = new URLSearchParams({ page: '0', size: '200' });
-  const result = await request(`/api/v1/beds/available?${params}`);
+  const result = await request(`/api/v1/beds/available?${params}`, {}, sessionRole);
   return result?.content ?? [];
 }
 
@@ -40,38 +40,38 @@ export async function searchPatients(query) {
   return result?.content ?? [];
 }
 
-export function fetchPatient(patientId) {
-  return request(`/api/v1/patients/${encodeURIComponent(patientId)}`);
+export function fetchPatient(patientId, sessionRole = 'RECEPTIONIST') {
+  return request(`/api/v1/patients/${encodeURIComponent(patientId)}`, {}, sessionRole);
 }
 
-export function fetchBed(bedId) {
-  return request(`/api/v1/beds/${encodeURIComponent(bedId)}`);
+export function fetchBed(bedId, sessionRole = 'RECEPTIONIST') {
+  return request(`/api/v1/beds/${encodeURIComponent(bedId)}`, {}, sessionRole);
 }
 
-export function fetchActiveBedAssignment(admissionId) {
-  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/bed-assignment`);
+export function fetchActiveBedAssignment(admissionId, sessionRole = 'RECEPTIONIST') {
+  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/bed-assignment`, {}, sessionRole);
 }
 
-export function transferBed(admissionId, payload) {
+export function transferBed(admissionId, payload, sessionRole = 'RECEPTIONIST') {
   return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/bed-transfer`, {
     method: 'POST',
     body: payload,
-  });
+  }, sessionRole);
 }
 
 export function fetchEffectiveAdmissionPricing() {
   return request('/api/v1/ipd-pricing/admission');
 }
 
-export function fetchEffectiveBedPricing(bedId) {
-  return request(`/api/v1/ipd-pricing/beds/${encodeURIComponent(bedId)}`);
+export function fetchEffectiveBedPricing(bedId, sessionRole = 'RECEPTIONIST') {
+  return request(`/api/v1/ipd-pricing/beds/${encodeURIComponent(bedId)}`, {}, sessionRole);
 }
 
-export async function fetchAdmissions({ patientId, status, page = 0, size = 100 } = {}) {
+export async function fetchAdmissions({ patientId, status, page = 0, size = 100 } = {}, sessionRole = 'RECEPTIONIST') {
   const params = new URLSearchParams({ page: String(page), size: String(size) });
   if (patientId) params.set('patientId', patientId);
   if (status) params.set('status', status);
-  const result = await request(`/api/v1/admissions?${params}`);
+  const result = await request(`/api/v1/admissions?${params}`, {}, sessionRole);
   return result?.content ?? [];
 }
 

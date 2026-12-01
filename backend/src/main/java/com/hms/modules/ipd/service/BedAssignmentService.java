@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Objects;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
@@ -104,20 +105,23 @@ public class BedAssignmentService {
         authorizationService.requirePermission("IPD_BED_TRANSFER");
         requireNoDischargeDraft(admissionId);
         BedAssignment current = repository
-                .findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, ACTIVE)
+                .findActiveForUpdate(admissionId, ACTIVE)
                 .orElseThrow(() -> new ConflictException(NO_ACTIVE_ASSIGNMENT_CODE,
                         "Admission has no active bed assignment to transfer"));
         if (current.getBedId() != null && current.getBedId().equals(request.bedId())) {
             throw new BusinessValidationException("SAME_BED_TRANSFER",
                     "The transfer target bed must differ from the current bed");
         }
+        Bed currentBed = requireOccupiedBed(admission, current);
         Bed newBed = requireAvailableBed(request.bedId());
         allocationPolicy.requireEligible(admission, newBed);
         String reason = (request.reason() == null || request.reason().isBlank())
                 ? "BED_TRANSFER" : request.reason();
         Instant transferredAt = Instant.now();
         release(current, reason, transferredAt);
-        releaseBedResource(current.getBedId());
+        // Free the unique active-admission slot before inserting its replacement.
+        repository.flush();
+        releaseBedResource(currentBed, false);
         BedAssignment saved = createAssignment(admissionId, newBed, transferredAt);
         markOccupied(newBed);
         auditService.record(AuditService.AuditEntry.of(
@@ -275,11 +279,13 @@ public class BedAssignmentService {
         if (bedId == null) {
             return;
         }
-        bedRepository.findById(bedId).ifPresent(bed -> {
-            bed.setStatus(discharged ? "CLEANING" : BED_AVAILABLE);
-            bed.setUpdatedAt(Instant.now());
-            bedRepository.save(bed);
-        });
+        bedRepository.findById(bedId).ifPresent(bed -> releaseBedResource(bed, discharged));
+    }
+
+    private void releaseBedResource(Bed bed, boolean discharged) {
+        bed.setStatus(discharged ? "CLEANING" : BED_AVAILABLE);
+        bed.setUpdatedAt(Instant.now());
+        bedRepository.save(bed);
     }
 
     private void markOccupied(Bed bed) {
@@ -303,6 +309,29 @@ public class BedAssignmentService {
         if (!bed.getActive() || !BED_AVAILABLE.equals(bed.getStatus())
                 || repository.existsByBedIdAndStatus(bedId, ACTIVE)) {
             throw new ConflictException(BED_NOT_AVAILABLE_CODE, "Bed is not available for assignment");
+        }
+        return bed;
+    }
+
+    private Bed requireOccupiedBed(Admission admission, BedAssignment assignment) {
+        if (assignment.getBedId() == null) {
+            throw new ConflictException(NO_ACTIVE_ASSIGNMENT_CODE,
+                    "Admission has no active bed assignment to transfer");
+        }
+        Bed bed = bedRepository.findForUpdate(assignment.getBedId()).orElseThrow(() ->
+                new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Assigned bed not found"));
+        authorizationService.requireOrganizationMatch(bed.getOrganizationId());
+        if (!Objects.equals(admission.getOrganizationId(), bed.getOrganizationId())) {
+            throw new com.hms.common.exception.AuthorizationException(
+                    "ORGANIZATION_ACCESS_DENIED", "Assigned bed belongs to a different organization");
+        }
+        if (!Objects.equals(admission.getBranchId(), bed.getBranchId())) {
+            throw new com.hms.common.exception.AuthorizationException(
+                    "BRANCH_ACCESS_DENIED", "Assigned bed belongs to a different branch");
+        }
+        if (!bed.getActive() || bed.getDeletedAt() != null || !BED_OCCUPIED.equals(bed.getStatus())) {
+            throw new ConflictException("ACTIVE_ASSIGNMENT_INCONSISTENT",
+                    "The active bed assignment is inconsistent with the current bed status");
         }
         return bed;
     }

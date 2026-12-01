@@ -17,7 +17,14 @@ const placement = (bed) =>
     ? `${bed.wardName || bed.wardId || 'Ward'} · Room ${bed.roomNumber || bed.roomId || '—'} · Bed ${bed.bedNumber || bed.id}`
     : 'No active bed assignment';
 
-export function IPDTransferForm({ admission, patient, onCancel, onSubmit, onToast }) {
+export function IPDTransferForm({
+  admission,
+  patient,
+  onCancel,
+  onSubmit,
+  onToast,
+  sessionRole = 'RECEPTIONIST',
+}) {
   const [assignment, setAssignment] = useState(null);
   const [currentBed, setCurrentBed] = useState(null);
   const [beds, setBeds] = useState([]);
@@ -39,13 +46,13 @@ export function IPDTransferForm({ admission, patient, onCancel, onSubmit, onToas
       setError('');
       try {
         const [currentAssignment, availableBeds] = await Promise.all([
-          fetchActiveBedAssignment(admission.id),
-          fetchAvailableBeds(),
+          fetchActiveBedAssignment(admission.id, sessionRole),
+          fetchAvailableBeds(sessionRole),
         ]);
         if (!currentAssignment) {
           throw new Error('This admission has no active bed assignment to transfer.');
         }
-        const bed = await fetchBed(currentAssignment.bedId);
+        const bed = await fetchBed(currentAssignment.bedId, sessionRole);
         if (!active) return;
         setAssignment(currentAssignment);
         setCurrentBed(bed);
@@ -60,7 +67,7 @@ export function IPDTransferForm({ admission, patient, onCancel, onSubmit, onToas
     return () => {
       active = false;
     };
-  }, [admission.id]);
+  }, [admission.id, sessionRole]);
 
   useEffect(() => {
     if (!bedId) {
@@ -70,7 +77,7 @@ export function IPDTransferForm({ admission, patient, onCancel, onSubmit, onToas
     let active = true;
     setPricingLoading(true);
     setPricing(null);
-    fetchEffectiveBedPricing(bedId)
+    fetchEffectiveBedPricing(bedId, sessionRole)
       .then((result) => {
         if (active) setPricing(result);
       })
@@ -83,7 +90,7 @@ export function IPDTransferForm({ admission, patient, onCancel, onSubmit, onToas
     return () => {
       active = false;
     };
-  }, [bedId]);
+  }, [bedId, sessionRole]);
 
   const destinationBeds = beds.filter((bed) => bed.id !== assignment?.bedId);
   const wards = useMemo(
@@ -120,8 +127,8 @@ export function IPDTransferForm({ admission, patient, onCancel, onSubmit, onToas
     setError('');
     try {
       const [currentAssignment, availableBeds] = await Promise.all([
-        fetchActiveBedAssignment(admission.id),
-        fetchAvailableBeds(),
+        fetchActiveBedAssignment(admission.id, sessionRole),
+        fetchAvailableBeds(sessionRole),
       ]);
       if (!currentAssignment || currentAssignment.id !== assignment.id) {
         throw new Error('The active bed assignment changed. Reload the admission before transferring.');
@@ -135,7 +142,7 @@ export function IPDTransferForm({ admission, patient, onCancel, onSubmit, onToas
       const result = await transferBed(admission.id, {
         bedId,
         reason: reason.trim() || null,
-      });
+      }, sessionRole);
       onToast?.(`Transfer completed to ${placement(selectedBed)}.`);
       onSubmit(result);
     } catch (failure) {

@@ -14,7 +14,17 @@ const bedStatus = (bed) => String(bed.status || '').toUpperCase();
 const admissionDate = (admission) =>
   admission.admittedAt ? new Date(admission.admittedAt).toLocaleString() : '—';
 
-export function IPDManagement({ onToast, section, onSectionChange, canTransfer = false }) {
+export function IPDManagement({
+  onToast,
+  section,
+  onSectionChange,
+  canTransfer = false,
+  canAdmit = false,
+  canDischarge = false,
+  canViewDischarges = false,
+  canViewPatientIdentifiers = false,
+  sessionRole = 'RECEPTIONIST',
+}) {
   const [beds, setBeds] = useState([]);
   const [admissions, setAdmissions] = useState([]);
   const [discharges, setDischarges] = useState([]);
@@ -32,18 +42,22 @@ export function IPDManagement({ onToast, section, onSectionChange, canTransfer =
     setLoading(true);
     setError('');
     Promise.all([
-      fetchBeds(),
-      fetchAdmissions({ status: 'ADMITTED' }),
-      fetchAdmissions({ status: 'DISCHARGED' }),
+      fetchBeds(sessionRole),
+      fetchAdmissions({ status: 'ADMITTED' }, sessionRole),
+      canViewDischarges
+        ? fetchAdmissions({ status: 'DISCHARGED' }, sessionRole)
+        : Promise.resolve([]),
     ])
       .then(async ([bedRows, admissionRows, dischargeRows]) => {
         if (!active) return;
-        const patientIds = [...new Set([...admissionRows, ...dischargeRows].map((row) => row.patientId))];
+        const patientIds = canViewPatientIdentifiers
+          ? [...new Set([...admissionRows, ...dischargeRows].map((row) => row.patientId))]
+          : [];
         const [patientRows, assignmentRows] = await Promise.all([
-          Promise.all(patientIds.map((id) => fetchPatient(id))),
+          Promise.all(patientIds.map((id) => fetchPatient(id, sessionRole))),
           Promise.all(admissionRows.map(async (admission) => [
             admission.id,
-            await fetchActiveBedAssignment(admission.id),
+            await fetchActiveBedAssignment(admission.id, sessionRole),
           ])),
         ]);
         if (!active) return;
@@ -62,7 +76,7 @@ export function IPDManagement({ onToast, section, onSectionChange, canTransfer =
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, canViewDischarges, canViewPatientIdentifiers, sessionRole]);
 
   const availableBeds = beds.filter((bed) => bedStatus(bed) === 'AVAILABLE');
   const occupiedBeds = beds.filter((bed) => bedStatus(bed) === 'OCCUPIED');
@@ -109,11 +123,12 @@ export function IPDManagement({ onToast, section, onSectionChange, canTransfer =
   if (action === 'discharge') {
     return <IPDDischargeForm onCancel={() => setAction(null)} onSubmit={completeAction} onToast={onToast} />;
   }
-  if (action === 'transfer' && selectedAdmission) {
+  if (action === 'transfer' && selectedAdmission && canTransfer) {
     return (
       <IPDTransferForm
         admission={selectedAdmission}
         patient={patientsById[selectedAdmission.patientId]}
+        sessionRole={sessionRole}
         onCancel={() => setAction(null)}
         onSubmit={completeAction}
         onToast={onToast}
@@ -130,15 +145,15 @@ export function IPDManagement({ onToast, section, onSectionChange, canTransfer =
           <p className="welcome-sub">Ward, bed, admission, and discharge records from the hospital.</p>
         </div>
         <div className="ipd-actions">
-          <button className="ipd-discharge-button" onClick={() => setAction('discharge')} disabled={!admissions.length}><LogOut size={15} /> Discharge</button>
-          <button className="primary-action" onClick={() => setAction('admit')} disabled={!availableBeds.length}><Plus size={16} /> Add admission</button>
+          {canDischarge && <button className="ipd-discharge-button" onClick={() => setAction('discharge')} disabled={!admissions.length}><LogOut size={15} /> Discharge</button>}
+          {canAdmit && <button className="primary-action" onClick={() => setAction('admit')} disabled={!availableBeds.length}><Plus size={16} /> Add admission</button>}
         </div>
       </div>
 
       <div className="ipd-section-tabs" role="tablist" aria-label="IPD management sections">
         <button role="tab" aria-selected={section === 'availability'} className={section === 'availability' ? 'selected' : ''} onClick={() => onSectionChange('availability')}>Ward &amp; bed availability</button>
         <button role="tab" aria-selected={section === 'admissions'} className={section === 'admissions' ? 'selected' : ''} onClick={() => onSectionChange('admissions')}>Admissions <span>{admissions.length}</span></button>
-        <button role="tab" aria-selected={section === 'discharges'} className={section === 'discharges' ? 'selected' : ''} onClick={() => onSectionChange('discharges')}>Discharges <span>{discharges.length}</span></button>
+        {canViewDischarges && <button role="tab" aria-selected={section === 'discharges'} className={section === 'discharges' ? 'selected' : ''} onClick={() => onSectionChange('discharges')}>Discharges <span>{discharges.length}</span></button>}
       </div>
 
       {error && <div className="ipd-discharge-error" role="alert"><AlertCircle size={15} />{error}<button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></div>}
@@ -173,7 +188,7 @@ export function IPDManagement({ onToast, section, onSectionChange, canTransfer =
       {section === 'admissions' && (
         <section className="appointments-panel ipd-inventory-panel">
           <div className="panel-heading"><div><div className="heading-title"><h2>Active admissions</h2><span className="today-pill">{admissions.length} records</span></div><p>Current admissions returned by the hospital system.</p></div></div>
-          {!canTransfer && <p className="ipd-discharge-note">Bed transfers are restricted for the current Receptionist role.</p>}
+          {!canTransfer && <p className="ipd-discharge-note">Bed transfers are restricted for your account.</p>}
           <div className="ipd-table-wrap"><table><thead><tr><th>ADMISSION</th><th>PATIENT</th><th>ADMITTED</th><th>WARD / ROOM / BED</th><th>STATUS</th>{canTransfer && <th>ACTIONS</th>}</tr></thead><tbody>
             {admissions.map((admission) => {
               const bedId = assignmentsByAdmission[admission.id]?.bedId;

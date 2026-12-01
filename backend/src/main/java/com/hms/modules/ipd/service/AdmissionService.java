@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
@@ -74,13 +75,13 @@ public class AdmissionService {
 
     @Transactional(readOnly = true)
     public PageResponse<AdmissionResponse> list(UUID patientId, UUID doctorId, String status, int page, int size) {
-        requireViewAccess();
+        String statusFilter = status == null || status.isBlank() ? null : status;
+        requireListViewAccess(statusFilter);
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.hasRole("HOSPITAL_OWNER")
                 ? null
                 : authorizationService.requireBranchId();
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "admittedAt"));
-        String statusFilter = status == null || status.isBlank() ? null : status;
         Page<Admission> results = repository.searchForTenant(
                 organizationId, branchId, patientId, doctorId, statusFilter, pageable);
         return PageResponse.from(results, AdmissionMapper::toResponse);
@@ -194,6 +195,19 @@ public class AdmissionService {
     private void requireViewAccess() {
         if (!authorizationService.hasRole("HOSPITAL_OWNER")) {
             authorizationService.requireAnyPermission("RECEP_ADMISSION_VIEW", "IPD_ADMISSION_VIEW");
+        }
+    }
+
+    private void requireListViewAccess(String status) {
+        if (authorizationService.hasRole("HOSPITAL_OWNER")
+                || authorizationService.hasPermission("RECEP_ADMISSION_VIEW")
+                || authorizationService.hasPermission("IPD_ADMISSION_VIEW")) {
+            return;
+        }
+        authorizationService.requirePermission("IPD_BED_TRANSFER");
+        if (!"ADMITTED".equalsIgnoreCase(status == null ? "" : status.trim())) {
+            throw new AuthorizationException("ACCESS_DENIED",
+                    "Bed transfer permission only allows viewing active admissions");
         }
     }
 

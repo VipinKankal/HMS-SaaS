@@ -22,6 +22,7 @@ import com.hms.security.rbac.repository.RolePermissionRepository;
 import com.hms.security.rbac.repository.RoleRepository;
 import com.hms.security.rbac.repository.UserRoleRepository;
 import com.hms.security.rbac.service.RoleService;
+import com.hms.security.rbac.service.TenantRoleProvisioner;
 import com.hms.security.rbac.service.UserRoleService;
 class RbacSecurityTest {
     final AuthorizationService auth = new AuthorizationService();
@@ -35,6 +36,10 @@ class RbacSecurityTest {
     final UUID organization = UUID.randomUUID();
     void authenticate(Set<String> grants) {
         var user = new AuthenticatedUser(UUID.randomUUID(), organization, UUID.randomUUID(), Set.of("HOSPITAL_ADMIN"), grants, 0L);
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
+    }
+    void authenticate(String role, Set<String> grants) {
+        var user = new AuthenticatedUser(UUID.randomUUID(), organization, UUID.randomUUID(), Set.of(role), grants, 0L);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
     }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
@@ -65,6 +70,33 @@ class RbacSecurityTest {
         authenticate(Set.of("ROLE_VIEW")); UUID id = UUID.randomUUID(); Role role = new Role(); role.setOrganizationId(UUID.randomUUID());
         when(roles.findById(id)).thenReturn(Optional.of(role));
         assertThatThrownBy(() -> service.get(id)).isInstanceOf(AuthorizationException.class);
+    }
+
+    @Test void bedTransferPermissionIsProvisionedOnlyForApprovedHospitalRoles() {
+        assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_ADMIN"))
+                .contains("IPD_BED_TRANSFER");
+        assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
+                .contains("IPD_BED_TRANSFER");
+        assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_OWNER"))
+                .doesNotContain("IPD_BED_TRANSFER");
+        assertThat(TenantRoleProvisioner.permissionCodesFor("DOCTOR"))
+                .doesNotContain("IPD_BED_TRANSFER");
+    }
+
+    @Test void ownerAndDoctorWithoutTransferPermissionAreDeniedButSuperAdminBypassRemains() {
+        for (String role : List.of("HOSPITAL_OWNER", "DOCTOR")) {
+            authenticate(role, Set.of());
+            assertThatThrownBy(() -> auth.requirePermission("IPD_BED_TRANSFER"))
+                    .isInstanceOf(AuthorizationException.class);
+        }
+
+        for (String role : List.of("HOSPITAL_ADMIN", "RECEPTIONIST")) {
+            authenticate(role, Set.of("IPD_BED_TRANSFER"));
+            assertThatCode(() -> auth.requirePermission("IPD_BED_TRANSFER")).doesNotThrowAnyException();
+        }
+
+        authenticate("SUPER_ADMIN", Set.of());
+        assertThatCode(() -> auth.requirePermission("IPD_BED_TRANSFER")).doesNotThrowAnyException();
     }
 
     @Test void assigningExistingRoleCannotGrantPermissionsCallerDoesNotHold() {

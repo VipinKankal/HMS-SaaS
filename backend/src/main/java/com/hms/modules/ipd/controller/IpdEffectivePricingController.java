@@ -13,17 +13,22 @@ public class IpdEffectivePricingController {
     private final IpdPricingService pricing;private final AuthorizationService auth;
     public IpdEffectivePricingController(IpdPricingService pricing,AuthorizationService auth) {this.pricing=pricing;this.auth=auth;}
     public record Availability(String status,IpdPricingService.Effective price) {}
-    private void authorize() {
-        if(!auth.hasRole("HOSPITAL_OWNER")) auth.requireAnyPermission("RECEP_ADMISSION_VIEW","RECEP_BED_VIEW","IPD_VIEW");
+    private void authorize(boolean bedTransfer) {
+        if (auth.hasRole("HOSPITAL_OWNER")) return;
+        if (bedTransfer) {
+            auth.requireAnyPermission("RECEP_ADMISSION_VIEW", "RECEP_BED_VIEW", "IPD_VIEW", "IPD_BED_TRANSFER");
+        } else {
+            auth.requireAnyPermission("RECEP_ADMISSION_VIEW", "RECEP_BED_VIEW", "IPD_VIEW");
+        }
     }
     @GetMapping("/admission")
     public Object admission() {
-        authorize();var org=auth.requireOrganizationId();var price=pricing.resolve(org,"IPD_ADMISSION",org,auth.requireBranchId(),Instant.now());
+        authorize(false);var org=auth.requireOrganizationId();var price=pricing.resolve(org,"IPD_ADMISSION",org,auth.requireBranchId(),Instant.now());
         return ApiResponse.success(new Availability(price==null?"PRICING_REQUIRED":"CONFIGURED",price),"Effective admission pricing",null);
     }
     @GetMapping("/beds/{bedId}")
     public Object bed(@PathVariable UUID bedId) {
-        authorize();var price=pricing.accommodation(auth.requireOrganizationId(),auth.requireBranchId(),bedId,Instant.now());
+        authorize(true);var price=pricing.accommodation(auth.requireOrganizationId(),auth.requireBranchId(),bedId,Instant.now());
         return ApiResponse.success(new Availability(price==null?"PRICE_PENDING":"PRICE_READY",price),"Effective accommodation pricing",null);
     }
 }

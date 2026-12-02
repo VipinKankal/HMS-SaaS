@@ -18,7 +18,7 @@ import BedList from './components/BedList';
 import WardList from './components/WardList';
 import RoomList from './components/RoomList';
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
-import { completeFacilitySetup, getFacilitySetup } from './services/wardRoomBedApi';
+import { getFacilitySetup } from './services/wardRoomBedApi';
 
 const tabs = [
   { id: 'ward', label: 'Wards', icon: Building2 },
@@ -69,18 +69,6 @@ export default function WardRoomBedManagement({
   useEffect(() => {
     reloadFacilitySetup();
   }, [wards.length, rooms.length, beds.length]);
-
-  const finishFacilitySetup = async () => {
-    setFacilitySetupLoading(true);
-    setFacilitySetupError('');
-    try {
-      setFacilitySetup(await completeFacilitySetup());
-    } catch (setupError) {
-      setFacilitySetupError(setupError instanceof Error ? setupError.message : 'Unable to complete facility setup.');
-    } finally {
-      setFacilitySetupLoading(false);
-    }
-  };
 
   return (
     <div className="page-content">
@@ -136,18 +124,10 @@ export default function WardRoomBedManagement({
                 <CircleAlert size={18} />
                 <div>
                   <span className="eyebrow">FACILITY SETUP</span>
-                  <h2>Complete branch setup</h2>
-                  <p>All requirements must be active and complete.</p>
+                  <h2>Branch setup in progress</h2>
+                  <p>Setup completes automatically when all requirements are met.</p>
                 </div>
               </div>
-              <button
-                type="button"
-                className="primary-button"
-                disabled={!facilitySetup.canComplete}
-                onClick={finishFacilitySetup}
-              >
-                Complete Setup
-              </button>
             </div>
             <ul className="facility-setup-checklist">
               {facilitySetup.requirements.map((requirement) => (

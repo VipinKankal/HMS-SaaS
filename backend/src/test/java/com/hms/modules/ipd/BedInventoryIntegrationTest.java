@@ -97,8 +97,20 @@ class BedInventoryIntegrationTest {
         assertThat(beds.countByRoomId(room)).isEqualTo(1);
     }
     @Test void incompleteSetupRemainsInProgress() {
-        UUID ward = ward(branch, "ACTIVE");
+        UUID ward = wardService.create(new WardRequest("Pending setup Ward", null, "GENERAL", "ACTIVE")).id();
+        assertThat(facilitySetup.get().setupStatus()).isEqualTo("IN_PROGRESS");
         room(ward, 4);
+        assertThat(facilitySetup.get().setupStatus()).isEqualTo("IN_PROGRESS");
+    }
+
+    @Test void failedBedCreationDoesNotCompleteSetup() {
+        UUID ward = wardService.create(new WardRequest("Pending setup Ward", null, "GENERAL", "ACTIVE")).id();
+        UUID room = room(ward, 4);
+
+        assertThatThrownBy(() -> service.create(new BedRequest(
+                room, ward, "INVALID-BED", "UNKNOWN", "AVAILABLE")))
+                .isInstanceOf(BusinessValidationException.class);
+
         assertThat(facilitySetup.get().setupStatus()).isEqualTo("IN_PROGRESS");
     }
 

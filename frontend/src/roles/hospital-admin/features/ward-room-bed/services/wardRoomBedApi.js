@@ -350,14 +350,4 @@ export async function getFacilitySetup() {
   return result;
 }
 
-export async function completeFacilitySetup() {
-  const response = await apiFetch('/api/v1/facility-setup/complete', { method: 'POST' });
-  const result = await readApiResponse(response, 'facility setup');
-  if (!result?.branchId || !['NOT_STARTED', 'IN_PROGRESS', 'SETUP_COMPLETED'].includes(result.setupStatus)
-      || !Array.isArray(result.requirements) || !Array.isArray(result.unmetRequirements)) {
-    throw new Error('The facility setup completion response is invalid.');
-  }
-  return result;
-}
-
 

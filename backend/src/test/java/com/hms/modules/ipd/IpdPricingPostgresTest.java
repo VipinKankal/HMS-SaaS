@@ -583,6 +583,21 @@ class IpdPricingPostgresTest {
         return confirmation;
     }
 
+    void awaitDatabaseTimeAtOrAfter(Instant instant) {
+        Instant deadline = Instant.now().plusSeconds(5);
+        while (Instant.now().isBefore(deadline)) {
+            Timestamp databaseNow = jdbc.queryForObject("select now()", Timestamp.class);
+            if (!databaseNow.toInstant().isBefore(instant)) return;
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while awaiting the activation timestamp", interrupted);
+            }
+        }
+        throw new AssertionError("Database clock did not reach the activation timestamp");
+    }
+
     @Test
     void rejectsAmbiguousFreeTextAndRequiresStructuredCoverage() {
         packageCatalog(false, false);
@@ -789,6 +804,11 @@ class IpdPricingPostgresTest {
                 new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Activation(packageId, firstClinical,
                         "Activate", UUID.randomUUID()));
         UUID bill = packageInvoice();
+        assertThatThrownBy(() -> packages.requestAdjustment(admission, (UUID) activation.get("id"),
+                new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Adjustment("CANCELLATION", null,
+                        firstClinical, "Stale confirmation")))
+                .isInstanceOf(BusinessValidationException.class);
+        awaitDatabaseTimeAtOrAfter(((Timestamp) activation.get("activated_at")).toInstant());
         UUID changedClinical = clinical();
         var request = packages.requestAdjustment(admission, (UUID) activation.get("id"),
                 new com.hms.modules.ipdpackage.service.IpdPackageActivationService.Adjustment("CANCELLATION", null,

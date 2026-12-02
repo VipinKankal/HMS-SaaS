@@ -11,6 +11,7 @@ import {
   Layers3,
   Package,
   ScanLine,
+  Building2,
   FilePlus2,
   Microscope,
   ShieldCheck,
@@ -29,6 +30,12 @@ import {
   moduleDefinitions,
   initialClinicalRecords,
 } from '../../lib/clinical-config-data';
+import {
+  listIpdDepartments,
+  createIpdDepartment,
+  updateIpdDepartment,
+  changeIpdDepartmentStatus,
+} from './services/ipdDepartmentApi';
 import {
   saveClinicalRecord,
   loadClinicalCatalog,
@@ -65,12 +72,18 @@ const typeIcon = {
   'radiology-equipment': Microscope,
   'ipd-packages': Package,
   'ipd-categories': Tags,
+  'ipd-departments': Building2,
 };
 export function ClinicalConfigManagement({ module }) {
   const definition = moduleDefinitions[module];
   const [records, setRecords] = useState(() =>
     module === 'ipd-packages'
-      ? { ...initialClinicalRecords, 'ipd-categories': [], 'ipd-packages': [] }
+      ? {
+          ...initialClinicalRecords,
+          'ipd-categories': [],
+          'ipd-departments': [],
+          'ipd-packages': [],
+        }
       : {
           ...initialClinicalRecords,
           ...Object.fromEntries(definition.tabs.map((tab) => [tab.id, []])),
@@ -82,6 +95,9 @@ export function ClinicalConfigManagement({ module }) {
   const [packageLoading, setPackageLoading] = useState(module === 'ipd-packages');
   const [packageError, setPackageError] = useState('');
   const [packageReloadToken, setPackageReloadToken] = useState(0);
+  const [departmentLoading, setDepartmentLoading] = useState(module === 'ipd-packages');
+  const [departmentError, setDepartmentError] = useState('');
+  const [departmentReloadToken, setDepartmentReloadToken] = useState(0);
   const [catalogOptions, setCatalogOptions] = useState({});
   const [catalogLoading, setCatalogLoading] = useState(module !== 'ipd-packages');
   const [catalogError, setCatalogError] = useState('');
@@ -96,8 +112,11 @@ export function ClinicalConfigManagement({ module }) {
   const activeType = activeTabs[module];
   const currentRows = records[activeType] ?? emptyRecords;
   const isLiveCategoryTab = module === 'ipd-packages' && activeType === 'ipd-categories';
+  const isLiveDepartmentTab = module === 'ipd-packages' && activeType === 'ipd-departments';
   const isLivePackageTab = module === 'ipd-packages' && activeType === 'ipd-packages';
   const isLiveClinicalTab = module !== 'ipd-packages';
+  const isLiveConfigurationTab =
+    isLiveClinicalTab || isLiveCategoryTab || isLiveDepartmentTab || isLivePackageTab;
   const isLegacyEquipmentStatusError = catalogError.includes(
     'Clinical equipment status must be ACTIVE or INACTIVE'
   );
@@ -179,6 +198,32 @@ export function ClinicalConfigManagement({ module }) {
   useEffect(() => {
     if (module !== 'ipd-packages') return undefined;
     let active = true;
+    setDepartmentLoading(true);
+    setDepartmentError('');
+    listIpdDepartments()
+    .then((departments) => {
+      if (active) {
+        setRecords((current) => ({ ...current, 'ipd-departments': departments }));
+      }
+    })
+    .catch((error) => {
+      if (active) {
+        setRecords((current) => ({ ...current, 'ipd-departments': [] }));
+        setDepartmentError(
+          error instanceof Error ? error.message : 'Unable to load hospital departments.'
+        );
+      }
+    })
+    .finally(() => {
+      if (active) setDepartmentLoading(false);
+    });
+    return () => {
+    active = false;
+    };
+  }, [module, departmentReloadToken]);
+  useEffect(() => {
+    if (module !== 'ipd-packages') return undefined;
+    let active = true;
     setPackageLoading(true);
     setPackageError('');
     listIpdPackages()
@@ -254,15 +299,22 @@ export function ClinicalConfigManagement({ module }) {
         label: 'radiology service',
       },
       'ipd-categories': { type: 'ipd-packages', key: 'category', label: 'IPD package' },
+      'ipd-departments': {
+        type: 'ipd-packages',
+        key: 'departmentId',
+        recordKey: 'id',
+        label: 'IPD package',
+      },
     };
     const dependency = dependencyMap[type];
     if (!dependency || (action === 'status' && record.status === 'Inactive')) return '';
     const isHardDelete = action === 'hard-delete';
     const archiveKeepsHistory =
       action === 'remove' && record.isLive && (type === 'lab-categories' || type === 'lab-samples');
+    const referenceValue = dependency.recordKey ? record[dependency.recordKey] : record.name;
     const references = records[dependency.type].filter(
       (item) =>
-        item[dependency.key] === record.name &&
+        item[dependency.key] === referenceValue &&
         (isHardDelete
           ? true
           : archiveKeepsHistory
@@ -314,6 +366,18 @@ export function ClinicalConfigManagement({ module }) {
       const saved = isEdit
         ? await updateIpdPackageCategory(record)
         : await createIpdPackageCategory(record);
+      setRecords((current) => ({
+        ...current,
+        [type]: isEdit
+          ? (current[type] ?? []).map((item) => (item.id === saved.id ? saved : item))
+          : [...(current[type] ?? []), saved],
+      }));
+      setFormState(null);
+      showNotice(`${saved.code} ${isEdit ? 'updated' : 'added'} in this branch.`);
+      return;
+    }
+    if (module === 'ipd-packages' && type === 'ipd-departments') {
+      const saved = isEdit ? await updateIpdDepartment(record) : await createIpdDepartment(record);
       setRecords((current) => ({
         ...current,
         [type]: isEdit
@@ -387,6 +451,20 @@ export function ClinicalConfigManagement({ module }) {
         showNotice(`${workflow.record.code} archived from this branch.`);
       }
       setWorkflow(null);
+      return;
+    }
+    if (module === 'ipd-packages' && target.type === 'ipd-departments') {
+      const status = workflow.record.status === 'Active' ? 'INACTIVE' : 'ACTIVE';
+      const saved = await changeIpdDepartmentStatus(target.id, status);
+      setRecords((current) => ({
+        ...current,
+        [target.type]: (current[target.type] ?? []).map((record) =>
+          record.id === saved.id ? saved : record
+        ),
+      }));
+      setWorkflow(null);
+      setSelected(target);
+      showNotice(`${saved.code} status updated.`);
       return;
     }
     if (module === 'ipd-packages' && target.type === 'ipd-categories') {
@@ -497,6 +575,7 @@ export function ClinicalConfigManagement({ module }) {
           onClick={() => setFormState({ type: activeType })}
           disabled={
             (isLiveCategoryTab && categoryLoading) ||
+            (isLiveDepartmentTab && (departmentLoading || Boolean(departmentError))) ||
             (isLivePackageTab && (packageLoading || Boolean(packageError)))
           }
         >
@@ -513,6 +592,8 @@ export function ClinicalConfigManagement({ module }) {
               ? `Live ${definition.title.toLowerCase()}`
               : isLiveCategoryTab
               ? 'Live IPD package categories'
+              : isLiveDepartmentTab
+                ? 'Live hospital departments'
               : isLivePackageTab
                 ? 'Live IPD packages'
                 : 'Static-data prototype'}
@@ -522,6 +603,8 @@ export function ClinicalConfigManagement({ module }) {
             ? ' Records are loaded from and saved to the active hospital branch.'
             : isLiveCategoryTab
             ? ' Categories are saved to this branch; package records remain a preview.'
+            : isLiveDepartmentTab
+              ? ' Departments are saved to the active branch and can be assigned to IPD packages.'
             : isLivePackageTab
               ? ' Package definitions are saved to this branch; pricing is configured separately.'
               : ' Sample records only; edits stay in this preview and reset when you leave.'}
@@ -613,7 +696,13 @@ export function ClinicalConfigManagement({ module }) {
             className="filter-menu-button"
             label="Status"
             onChange={setStatusFilter}
-            options={['All statuses', 'Active', 'Inactive', 'Archived', ...(isLivePackageTab ? ['Draft'] : [])].map((status) => ({
+            options={[
+              'All statuses',
+              'Active',
+              'Inactive',
+              ...(isLiveClinicalTab || isLiveCategoryTab || isLivePackageTab ? ['Archived'] : []),
+              ...(isLivePackageTab ? ['Draft'] : []),
+            ].map((status) => ({
               value: status,
               label: status,
             }))}
@@ -665,6 +754,22 @@ export function ClinicalConfigManagement({ module }) {
               <button
                 className="filter-reset"
                 onClick={() => setCategoryReloadToken((current) => current + 1)}
+              >
+                Retry
+              </button>
+            </div>
+          ) : isLiveDepartmentTab && departmentLoading ? (
+            <div className="empty-state" role="status">
+              <strong>Loading departments</strong>
+              <span>Retrieving departments for this hospital branch.</span>
+            </div>
+          ) : isLiveDepartmentTab && departmentError ? (
+            <div className="empty-state" role="alert">
+              <strong>Departments could not be loaded</strong>
+              <span>{departmentError}</span>
+              <button
+                className="filter-reset"
+                onClick={() => setDepartmentReloadToken((current) => current + 1)}
               >
                 Retry
               </button>
@@ -770,7 +875,7 @@ export function ClinicalConfigManagement({ module }) {
             <strong>{currentRows.length}</strong> {currentTab.label.toLowerCase()}
           </span>
           <span className="static-caption">
-            {isLiveClinicalTab || isLiveCategoryTab || isLivePackageTab
+            {isLiveConfigurationTab
               ? 'Live data \u00B7 scoped to the active branch'
               : 'Static data \u00B7 not connected to a live system'}
           </span>
@@ -780,7 +885,7 @@ export function ClinicalConfigManagement({ module }) {
         <span>Careflow Hospital Administration</span>
         <span>
           {definition.title} <i>{'\u00B7'}</i>
-          {isLiveClinicalTab || isLiveCategoryTab || isLivePackageTab
+          {isLiveConfigurationTab
             ? ' Live branch data'
             : ' Static prototype'}
         </span>
@@ -822,7 +927,11 @@ export function ClinicalConfigManagement({ module }) {
           existing={formState.record}
           existingRecords={records[formState.type]}
           optionsByField={optionsByField}
-          isLive={isLiveClinicalTab || formState.type === 'ipd-categories'}
+          isLive={
+            isLiveClinicalTab ||
+            formState.type === 'ipd-categories' ||
+            formState.type === 'ipd-departments'
+          }
           onCancel={() => setFormState(null)}
           onSave={saveRecord}
           key={`${formState.type}-${formState.record?.id ?? 'new'}`}
@@ -834,6 +943,7 @@ export function ClinicalConfigManagement({ module }) {
           record={workflow.record}
           recordType={workflow.selected.type}
           blocker={workflow.blocker}
+          reasonRequired={workflow.selected.type !== 'ipd-departments'}
           onCancel={() => setWorkflow(null)}
           onConfirm={applyWorkflow}
         />

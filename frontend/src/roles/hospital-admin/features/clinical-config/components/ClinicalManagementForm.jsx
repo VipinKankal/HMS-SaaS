@@ -14,6 +14,7 @@ const labels = {
   'radiology-equipment': 'Radiology equipment',
   'ipd-packages': 'IPD package',
   'ipd-categories': 'Package category',
+  'ipd-departments': 'Department',
 };
 export function ClinicalManagementForm({
   type,
@@ -148,13 +149,19 @@ export function ClinicalManagementForm({
                   {label}
                   {' code'}
                 </span>
-                <strong>{existing?.code ?? 'Auto-generated on save'}</strong>
+                <strong>
+                  {existing?.code ??
+                    (type === 'ipd-departments'
+                      ? 'Enter a unique department code'
+                      : 'Auto-generated on save')}
+                </strong>
               </div>
               <span className="code-tag">{liveRecord ? 'LIVE' : 'STATIC'}</span>
             </div>
             <Field label={`${label} name`} required>
               <input
                 autoFocus
+                maxLength={type === 'ipd-departments' ? 150 : undefined}
                 value={draft.name}
                 onChange={(event) => update('name', event.target.value)}
                 placeholder={`Enter ${label.toLowerCase()} name`}
@@ -193,6 +200,7 @@ export function ClinicalManagementForm({
                   ) : (
                     <input
                       type={field.type === 'number' ? 'number' : 'text'}
+                      maxLength={field.maxLength}
                       min={field.type === 'number' ? 1 : undefined}
                       step={field.type === 'number' ? 1 : undefined}
                       value={stringValue(draft[field.key])}

@@ -14,6 +14,7 @@ const recordLabels = {
   'radiology-equipment': 'radiology equipment',
   'ipd-packages': 'package',
   'ipd-categories': 'package category',
+  'ipd-departments': 'department',
 };
 
 export function ClinicalWorkflowDialog({
@@ -21,6 +22,7 @@ export function ClinicalWorkflowDialog({
   record,
   recordType,
   blocker,
+  reasonRequired = true,
   onCancel,
   onConfirm,
 }) {
@@ -39,13 +41,13 @@ export function ClinicalWorkflowDialog({
   const proposedStatus = isHardDelete ? 'Delete permanently' : isRemove ? 'Archived' : newStatus;
   const canConfirm = isHardDelete
     ? confirmationName === record.name
-    : reason.trim().length >= 4 && (!isRemove || isLive || acknowledged);
+    : (!reasonRequired || reason.trim().length >= 4) && (!isRemove || isLive || acknowledged);
   const goToReview = () => {
     if (isHardDelete && confirmationName !== record.name) {
       setError('Type the record name exactly to confirm permanent deletion.');
       return;
     }
-    if (!isHardDelete && reason.trim().length < 4) {
+    if (!isHardDelete && reasonRequired && reason.trim().length < 4) {
       setError('Enter a reason with at least four characters.');
       return;
     }
@@ -194,7 +196,7 @@ export function ClinicalWorkflowDialog({
                   </span>
                 </div>
               </>
-            ) : (
+            ) : reasonRequired ? (
               <label className="form-field">
                 <span>
                   {isRemove ? 'Reason for archiving' : 'Reason for status change'}
@@ -211,7 +213,7 @@ export function ClinicalWorkflowDialog({
                   rows={3}
                 />
               </label>
-            )}
+            ) : null}
             {isRemove && !isLive && (
               <label className="acknowledgement">
                 <input
@@ -297,7 +299,7 @@ export function ClinicalWorkflowDialog({
                   {record.status} <b className="review-arrow">{'\u2192'}</b> {proposedStatus}
                 </strong>
               </div>
-              {!isHardDelete && (
+              {!isHardDelete && reasonRequired && (
                 <div>
                   <span>Change reason</span>
                   <strong className="reason-review">{reason.trim()}</strong>

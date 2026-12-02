@@ -13,6 +13,7 @@ const recordLabels = {
   'radiology-equipment': 'Radiology equipment',
   'ipd-packages': 'IPD package',
   'ipd-categories': 'Package category',
+  'ipd-departments': 'Department',
 };
 export function ClinicalManagementDetails({
   type,
@@ -26,7 +27,14 @@ export function ClinicalManagementDetails({
   const isLive = Boolean(record.isLive);
   const isArchived = record.status === 'Archived';
   const canHardDelete = isLive && isArchived;
-  const availableActions = isArchived ? (canHardDelete ? 3 : 2) : 4;
+  const canRemove = type !== 'ipd-departments';
+  const availableActions = isArchived
+    ? canHardDelete
+      ? 3
+      : 2
+    : canRemove
+      ? 4
+      : 3;
   const entries = recordFields[type]
     .filter((field) => !field.showWhen || record[field.showWhen.key] === field.showWhen.value)
     .map((field) => ({ label: field.label, value: formatValue(record[field.key]) }))
@@ -38,11 +46,6 @@ export function ClinicalManagementDetails({
           ['Room category', record.roomCategory],
           ['Bed category', record.bedCategory],
           ['Coverage start rule', record.coverageStartRule],
-          ['Accommodation notes', record.accommodationNotes],
-          ['Clinical eligibility notes', record.clinicalEligibilityNotes],
-          ['Exclusions', record.exclusions],
-          ['Additional charges notes', record.additionalChargesNotes],
-          ['Internal notes', record.internalNotes],
         ]
           .map(([label, value]) => ({ label, value: formatValue(value) }))
           .filter((entry) => entry.value !== '—')
@@ -133,7 +136,7 @@ export function ClinicalManagementDetails({
             </span>
             <ChevronRight size={15} />
           </button>
-          {!isArchived && (
+          {!isArchived && canRemove && (
             <button className="remove-action" onClick={onRemove}>
               <span className="drawer-action-icon remove-action-icon">
                 <Trash2 size={16} />
@@ -181,7 +184,7 @@ export function ClinicalManagementDetails({
           <ShieldCheck size={15} />
           <span>
             {isLive
-              ? `This ${type === 'ipd-packages' ? 'package' : 'category'} is saved for the active hospital branch.`
+              ? `This ${type === 'ipd-packages' ? 'package' : type === 'ipd-departments' ? 'department' : 'category'} is saved for the active hospital branch.`
               : 'This is static preview data. Changes are not saved to a live hospital system.'}
           </span>
         </div>

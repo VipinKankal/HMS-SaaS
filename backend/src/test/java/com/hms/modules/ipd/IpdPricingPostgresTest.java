@@ -645,12 +645,14 @@ class IpdPricingPostgresTest {
         authenticate("HOSPITAL_ADMIN", org, branch);
 
         var created = packageCatalogService.create(new com.hms.modules.ipdpackage.dto.IpdPackageRequest(
-                "New Package", null, "GENERAL_IPD", department, "Definition", "GENERAL",
-                "STANDARD", 2, "AUTHORIZED_ACTIVATION", null, null, "", null, null,
-                List.of(new com.hms.modules.ipdpackage.dto.IpdPackageRequest.IncludedService(
-                        "LAB", labId, 1, null)), "DRAFT"));
+                "New Package", null, "GENERAL_IPD", department, "Definition", null,
+                null, null, null, List.of(), "DRAFT"));
 
         assertThat(created.packageCategoryId()).isEqualTo(categoryId);
+        assertThat(created.roomCategory()).isNull();
+        assertThat(created.includedDays()).isNull();
+        assertThat(created.coverageStartRule()).isNull();
+        assertThat(created.includedServices()).isEmpty();
         assertThat(jdbc.queryForObject(
                 "select package_category_id from ipd_package_versions where id=?",
                 UUID.class, jdbc.queryForObject(

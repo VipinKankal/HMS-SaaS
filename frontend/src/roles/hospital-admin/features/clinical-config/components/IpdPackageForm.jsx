@@ -12,12 +12,7 @@ const initialDraft = {
   bedCategory: '',
   includedDays: '',
   coverageStartRule: '',
-  accommodationNotes: '',
-  clinicalEligibilityNotes: '',
-  exclusions: '',
-  additionalChargesNotes: '',
-  internalNotes: '',
-  includedServices: [{ serviceType: '', serviceId: '', quantity: 1, coverageNotes: '' }],
+  includedServices: [],
   status: 'DRAFT',
 };
 
@@ -41,6 +36,10 @@ export function IpdPackageForm({
       ...initialDraft,
       ...existing,
       category: category?.name ?? existing.category ?? '',
+      roomCategory: existing.roomCategory ?? '',
+      bedCategory: existing.bedCategory ?? '',
+      includedDays: existing.includedDays ?? '',
+      coverageStartRule: existing.coverageStartRule ?? '',
       includedServices:
         existing.includedServices?.map((service) => ({
           serviceType: service.serviceType,
@@ -118,16 +117,21 @@ export function IpdPackageForm({
     if (!draft.description.trim() || draft.description.length > 2000) {
       return 'Package description is required and must be 2000 characters or fewer.';
     }
-    if (!draft.roomCategory.trim() || draft.roomCategory.trim().length > 100) {
-      return 'Room category is required and must be 100 characters or fewer.';
+    if (draft.roomCategory.trim().length > 100) {
+      return 'Room category must be 100 characters or fewer.';
     }
-    if (!Number.isInteger(Number(draft.includedDays)) || Number(draft.includedDays) <= 0) {
+    if (
+      draft.includedDays !== '' &&
+      (!Number.isInteger(Number(draft.includedDays)) || Number(draft.includedDays) <= 0)
+    ) {
       return 'Included days must be a positive whole number.';
     }
-    if (!draft.coverageStartRule.trim() || draft.coverageStartRule.trim().length > 100) {
-      return 'Coverage start rule is required and must be 100 characters or fewer.';
+    if (draft.status === 'ACTIVE' && !draft.includedDays) {
+      return 'Included days are required before activating this package.';
     }
-    if (!draft.includedServices.length) return 'Add at least one included service.';
+    if (draft.coverageStartRule.trim().length > 100) {
+      return 'Coverage start rule must be 100 characters or fewer.';
+    }
 
     const seenServices = new Set();
     for (const service of draft.includedServices) {
@@ -310,7 +314,7 @@ export function IpdPackageForm({
               />
             </Field>
             <div className="review-grid">
-              <Field label="Room category" required>
+              <Field label="Room category" optional>
                 <input
                   maxLength={100}
                   value={draft.roomCategory}
@@ -318,7 +322,7 @@ export function IpdPackageForm({
                   placeholder="e.g. General"
                 />
               </Field>
-              <Field label="Bed category">
+              <Field label="Bed category" optional>
                 <input
                   maxLength={100}
                   value={draft.bedCategory}
@@ -326,7 +330,7 @@ export function IpdPackageForm({
                   placeholder="Optional"
                 />
               </Field>
-              <Field label="Included days" required>
+              <Field label="Included days" optional>
                 <input
                   type="number"
                   min={1}
@@ -336,7 +340,7 @@ export function IpdPackageForm({
                   placeholder="e.g. 3"
                 />
               </Field>
-              <Field label="Coverage start rule" required>
+              <Field label="Coverage start rule" optional>
                 <input
                   maxLength={100}
                   value={draft.coverageStartRule}
@@ -347,7 +351,7 @@ export function IpdPackageForm({
             </div>
             <div className="form-field">
               <span>
-                Included services <i>Required</i>
+                Included services <i>Optional</i>
               </span>
               <div className="ipd-included-services">
                 {draft.includedServices.map((service, index) => {
@@ -402,7 +406,6 @@ export function IpdPackageForm({
                         type="button"
                         className="icon-button"
                         aria-label={`Remove service ${index + 1}`}
-                        disabled={draft.includedServices.length === 1}
                         onClick={() =>
                           setDraft((current) => ({
                             ...current,
@@ -435,47 +438,7 @@ export function IpdPackageForm({
                 </button>
               </div>
             </div>
-            <Field label="Accommodation notes">
-              <textarea
-                maxLength={2000}
-                value={draft.accommodationNotes}
-                onChange={(event) => update('accommodationNotes', event.target.value)}
-                rows={2}
-              />
-            </Field>
-            <Field label="Clinical eligibility notes">
-              <textarea
-                maxLength={2000}
-                value={draft.clinicalEligibilityNotes}
-                onChange={(event) => update('clinicalEligibilityNotes', event.target.value)}
-                rows={2}
-              />
-            </Field>
-            <Field label="Exclusions">
-              <textarea
-                maxLength={4000}
-                value={draft.exclusions}
-                onChange={(event) => update('exclusions', event.target.value)}
-                rows={2}
-              />
-            </Field>
-            <Field label="Additional charges notes">
-              <textarea
-                maxLength={2000}
-                value={draft.additionalChargesNotes}
-                onChange={(event) => update('additionalChargesNotes', event.target.value)}
-                rows={2}
-              />
-            </Field>
-            <Field label="Internal notes">
-              <textarea
-                maxLength={2000}
-                value={draft.internalNotes}
-                onChange={(event) => update('internalNotes', event.target.value)}
-                rows={2}
-              />
-            </Field>
-            <Field label="Package status" required>
+            <Field label="Package status" optional>
               <SelectField
                 value={draft.status}
                 onChange={(value) => update('status', value)}
@@ -544,11 +507,6 @@ export function IpdPackageForm({
                   .join(', ')}
               />
               <ReviewItem label="Package status" value={draft.status} />
-              <ReviewItem label="Accommodation notes" value={draft.accommodationNotes} />
-              <ReviewItem label="Clinical eligibility" value={draft.clinicalEligibilityNotes} />
-              <ReviewItem label="Exclusions" value={draft.exclusions} />
-              <ReviewItem label="Additional charges" value={draft.additionalChargesNotes} />
-              <ReviewItem label="Internal notes" value={draft.internalNotes} />
             </div>
             <div className="preserve-notice">
               <Info size={15} />
@@ -580,12 +538,12 @@ export function IpdPackageForm({
   );
 }
 
-function Field({ label, required, children }) {
+function Field({ label, required, optional, children }) {
   return (
     <label className="form-field">
       <span>
         {label}
-        {required && <i>Required</i>}
+        {required ? <i>Required</i> : optional && <i>Optional</i>}
       </span>
       {children}
     </label>

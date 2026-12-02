@@ -37,6 +37,7 @@ export const moduleDefinitions = {
         tabs: [
             { id: 'ipd-packages', label: 'Packages', columns: [{ key: 'category', label: 'Category' }, { key: 'inclusions', label: 'Inclusions' }, { key: 'description', label: 'Description' }] },
             { id: 'ipd-categories', label: 'Categories', columns: [{ key: 'description', label: 'Description' }] },
+            { id: 'ipd-departments', label: 'Departments', columns: [{ key: 'description', label: 'Description' }] },
         ],
     },
 };
@@ -86,6 +87,10 @@ export const recordFields = {
         { key: 'inclusions', label: 'Included services', type: 'multiselect', options: ['Standard room', 'Nursing care', 'Doctor rounds', 'Laboratory panel', 'Radiology imaging'], helper: 'Demo-only options. No prices or billing are configured.' },
     ],
     'ipd-categories': [{ key: 'description', label: 'Description', type: 'textarea', placeholder: 'Add a short description' }],
+    'ipd-departments': [
+        { key: 'code', label: 'Department code', required: true, maxLength: 50, placeholder: 'e.g. MED' },
+        { key: 'description', label: 'Description', type: 'textarea', placeholder: 'Add a short description' },
+    ],
 };
 export const initialClinicalRecords = {
     'lab-tests': [
@@ -146,6 +151,7 @@ export const initialClinicalRecords = {
         { id: 'ipd-category-3', code: 'IPC-003', name: 'Maternity Package', description: 'Maternity inpatient packages.', status: 'Active' },
         { id: 'ipd-category-4', code: 'IPC-004', name: 'ICU Package', description: 'Intensive care packages.', status: 'Inactive' },
     ],
+    'ipd-departments': [],
 };
 export const initialTabs = {
     laboratory: 'lab-tests',

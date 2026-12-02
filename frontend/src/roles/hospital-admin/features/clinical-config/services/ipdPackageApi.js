@@ -94,22 +94,20 @@ function toPackageRequest(packageDraft, code = null) {
     category: packageDraft.category,
     departmentId: packageDraft.departmentId,
     description: packageDraft.description.trim(),
-    roomCategory: packageDraft.roomCategory.trim(),
-    bedCategory: packageDraft.bedCategory.trim() || null,
-    includedDays: Number(packageDraft.includedDays),
-    coverageStartRule: packageDraft.coverageStartRule.trim(),
-    accommodationNotes: packageDraft.accommodationNotes.trim() || null,
-    clinicalEligibilityNotes: packageDraft.clinicalEligibilityNotes.trim() || null,
-    exclusions: packageDraft.exclusions.trim() || '',
-    additionalChargesNotes: packageDraft.additionalChargesNotes.trim() || null,
-    internalNotes: packageDraft.internalNotes.trim() || null,
-    includedServices: packageDraft.includedServices.map((service) => ({
+    roomCategory: packageDraft.roomCategory?.trim() || null,
+    bedCategory: packageDraft.bedCategory?.trim() || null,
+    includedDays:
+      packageDraft.includedDays === '' || packageDraft.includedDays == null
+        ? null
+        : Number(packageDraft.includedDays),
+    coverageStartRule: packageDraft.coverageStartRule?.trim() || null,
+    includedServices: (packageDraft.includedServices ?? []).map((service) => ({
       serviceType: service.serviceType,
       serviceId: service.serviceId,
       quantity: Number(service.quantity),
       coverageNotes: service.coverageNotes.trim() || null,
     })),
-    status: packageDraft.status.toUpperCase(),
+    status: packageDraft.status?.toUpperCase() ?? 'DRAFT',
   };
 }
 

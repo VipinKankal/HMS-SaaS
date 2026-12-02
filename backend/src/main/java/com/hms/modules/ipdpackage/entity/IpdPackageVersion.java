@@ -15,15 +15,10 @@ public class IpdPackageVersion {
     @Column(name="package_category_id", nullable=false) private UUID packageCategoryId;
     @Column(name="department_id", nullable=false) private UUID departmentId;
     @Column(nullable=false, length=2000) private String description;
-    @Column(name="room_category", nullable=false, length=100) private String roomCategory;
+    @Column(name="room_category", length=100) private String roomCategory;
     @Column(name="bed_category", length=100) private String bedCategory;
-    @Column(name="included_days", nullable=false) private Integer includedDays;
-    @Column(name="coverage_start_rule", nullable=false, length=100) private String coverageStartRule;
-    @Column(name="accommodation_notes", length=2000) private String accommodationNotes;
-    @Column(name="clinical_eligibility_notes", length=2000) private String clinicalEligibilityNotes;
-    @Column(nullable=false, columnDefinition="text") private String exclusions="";
-    @Column(name="additional_charges_notes", length=2000) private String additionalChargesNotes;
-    @Column(name="internal_notes", length=2000) private String internalNotes;
+    @Column(name="included_days") private Integer includedDays;
+    @Column(name="coverage_start_rule", length=100) private String coverageStartRule;
     @Column(name="created_by", nullable=false) private UUID createdBy;
     @Column(name="created_at", nullable=false) private Instant createdAt;
     @PrePersist void init(){if(id==null)id=UUID.randomUUID();}
@@ -39,11 +34,6 @@ public class IpdPackageVersion {
     public String getBedCategory(){return bedCategory;} public void setBedCategory(String v){bedCategory=v;}
     public Integer getIncludedDays(){return includedDays;} public void setIncludedDays(Integer v){includedDays=v;}
     public String getCoverageStartRule(){return coverageStartRule;} public void setCoverageStartRule(String v){coverageStartRule=v;}
-    public String getAccommodationNotes(){return accommodationNotes;} public void setAccommodationNotes(String v){accommodationNotes=v;}
-    public String getClinicalEligibilityNotes(){return clinicalEligibilityNotes;} public void setClinicalEligibilityNotes(String v){clinicalEligibilityNotes=v;}
-    public String getExclusions(){return exclusions;} public void setExclusions(String v){exclusions=v;}
-    public String getAdditionalChargesNotes(){return additionalChargesNotes;} public void setAdditionalChargesNotes(String v){additionalChargesNotes=v;}
-    public String getInternalNotes(){return internalNotes;} public void setInternalNotes(String v){internalNotes=v;}
     public UUID getCreatedBy(){return createdBy;} public void setCreatedBy(UUID v){createdBy=v;}
     public Instant getCreatedAt(){return createdAt;} public void setCreatedAt(Instant v){createdAt=v;}
 }

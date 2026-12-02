@@ -61,9 +61,14 @@ public class IpdPackageActivationService {
         var packages=jdbc.queryForList("select branch_id from ipd_packages where id=? and organization_id=?",request.packageId(),auth.requireOrganizationId());
         if(packages.isEmpty()) throw invalid("Package is unavailable");
         UUID branch=(UUID)packages.getFirst().get("branch_id");var p=catalog(request.packageId(),branch);
+        Object includedDays=p.get("included_days");
+        if(!(includedDays instanceof Number days)||days.intValue()<1)
+            throw invalid("Included days must be set on the package before coverage can be authorized");
         if(!Objects.equals(p.get("definition_version_id"),request.definitionVersionId())) throw invalid("Catalog definition changed; review the current version");
         if(request.includesAdmissionFee()==null || request.includesAccommodation()==null || request.upgradesAllowed()==null) throw invalid("Admission, accommodation and upgrade flags must be explicitly validated");
         if(request.includesAccommodation()) {
+            if(p.get("room_category")==null || String.valueOf(p.get("room_category")).isBlank())
+                throw invalid("Room category must be set when package coverage includes accommodation");
             if(!Set.of("IPD_WARD","IPD_ROOM").contains(request.accommodationKind()==null?"":request.accommodationKind())) throw invalid("Select a defined ward or room accommodation category");
             var items=jdbc.queryForList("select * from ipd_pricing_inventory where organization_id=? and branch_id=? and kind=? and service_id=?",auth.requireOrganizationId(),branch,request.accommodationKind(),request.accommodationServiceId());
             if(items.isEmpty() || !String.valueOf(p.get("room_category")).equalsIgnoreCase(String.valueOf(items.getFirst().get("category"))))

@@ -425,7 +425,7 @@ class CatalogDependencyLockingIntegrationTest {
     private void createIpdPackage(UUID procedureId) {
         ipdPackages.create(new IpdPackageRequest(
                 "Surgical package", null, "Surgical", departmentId, "Description", "GENERAL",
-                null, 1, "ADMISSION", null, null, null, null, null,
+                null, 1, "ADMISSION",
                 List.of(new IpdPackageRequest.IncludedService("RADIOLOGY", procedureId, 1, null)),
                 "ACTIVE"));
     }

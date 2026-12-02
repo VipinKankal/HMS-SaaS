@@ -4,6 +4,11 @@ import { act, render, screen, within, cleanup, waitFor } from '@testing-library/
 
 import { ClinicalConfigManagement } from './ClinicalConfigPage';
 import {
+  listIpdDepartments,
+  createIpdDepartment,
+  changeIpdDepartmentStatus,
+} from './services/ipdDepartmentApi';
+import {
   loadClinicalCatalog,
   changeClinicalRecordStatus,
   permanentlyDeleteClinicalRecord,
@@ -24,6 +29,17 @@ import {
   permanentlyDeleteIpdPackageCategory,
 } from './services/ipdPackageCategoryApi';
 
+vi.mock('../../../../components/RichTextEditor', () => ({
+  RichTextEditor: ({ value, onChange, ariaLabel, label, placeholder }) => (
+    <textarea
+      aria-label={ariaLabel || label}
+      placeholder={placeholder}
+      value={value ?? ''}
+      onChange={(event) => onChange?.(event.target.value)}
+    />
+  ),
+}));
+
 vi.mock('./services/clinicalCatalogApi', () => ({
   changeClinicalRecordStatus: vi.fn(),
   loadClinicalCatalog: vi.fn(),
@@ -38,6 +54,12 @@ vi.mock('./services/ipdPackageCategoryApi', () => ({
   listIpdPackageCategories: vi.fn(),
   permanentlyDeleteIpdPackageCategory: vi.fn(),
   updateIpdPackageCategory: vi.fn(),
+}));
+vi.mock('./services/ipdDepartmentApi', () => ({
+  changeIpdDepartmentStatus: vi.fn(),
+  createIpdDepartment: vi.fn(),
+  listIpdDepartments: vi.fn(),
+  updateIpdDepartment: vi.fn(),
 }));
 vi.mock('./services/ipdPackageApi', () => ({
   archiveIpdPackage: vi.fn(),
@@ -67,6 +89,7 @@ describe('IPD package category integration', () => {
         isLive: true,
       },
     ]);
+    listIpdDepartments.mockResolvedValue([]);
     listIpdPackages.mockResolvedValue([]);
     getIpdPackageOptions.mockResolvedValue({
       departments: [{ id: 'department-1', name: 'General', code: 'GEN' }],
@@ -427,6 +450,115 @@ describe('IPD package category integration', () => {
     expect(within(screen.getByRole('tabpanel')).getByText('Inactive')).toBeTruthy();
   });
 
+  it('creates a live department from the IPD Departments tab', async () => {
+    const user = userEvent.setup();
+    const savedDepartment = {
+      id: 'department-2',
+      code: 'MAT',
+      name: 'Maternity',
+      description: 'Maternity and newborn care.',
+      status: 'Active',
+      isLive: true,
+    };
+    createIpdDepartment.mockResolvedValue(savedDepartment);
+
+    render(<ClinicalConfigManagement module="ipd-packages" />);
+
+    await user.click(await screen.findByRole('tab', { name: /Departments/ }));
+    await user.click(await screen.findByRole('button', { name: 'Add Department' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add Department' });
+    await user.type(within(dialog).getByPlaceholderText('Enter department name'), 'Maternity');
+    await user.type(within(dialog).getByPlaceholderText('e.g. MED'), 'MAT');
+    await user.type(
+      within(dialog).getByPlaceholderText('Add a short description'),
+      'Maternity and newborn care.'
+    );
+    await user.click(screen.getByRole('button', { name: 'Review Department' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm & Save' }));
+
+    await waitFor(() => {
+      expect(createIpdDepartment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Maternity',
+          code: 'MAT',
+          description: 'Maternity and newborn care.',
+          status: 'Active',
+        })
+      );
+    });
+    expect(await screen.findByText('MAT')).toBeTruthy();
+    expect(screen.getByText('Maternity')).toBeTruthy();
+  });
+
+  it('allows activating and deactivating a department without requiring an unsaved reason', async () => {
+    const user = userEvent.setup();
+    listIpdDepartments.mockResolvedValue([
+      {
+        id: 'department-1',
+        code: 'MED',
+        name: 'General Medicine',
+        status: 'Inactive',
+        isLive: true,
+      },
+    ]);
+    changeIpdDepartmentStatus.mockResolvedValue({
+      id: 'department-1',
+      code: 'MED',
+      name: 'General Medicine',
+      status: 'Active',
+      isLive: true,
+    });
+
+    render(<ClinicalConfigManagement module="ipd-packages" />);
+
+    await user.click(await screen.findByRole('tab', { name: /Departments/ }));
+    await user.click(await screen.findByRole('button', { name: 'Configuration status' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Inactive' }));
+    await user.click(await screen.findByRole('button', { name: 'View details' }));
+    await user.click(screen.getByRole('button', { name: /Reactivate/ }));
+
+    expect(screen.queryByPlaceholderText('Enter a reason for this status change')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Review changes' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm status change' }));
+
+    await waitFor(() => {
+      expect(changeIpdDepartmentStatus).toHaveBeenCalledWith('department-1', 'ACTIVE');
+    });
+  });
+
+  it('prevents deactivating a department used by an active IPD package', async () => {
+    const user = userEvent.setup();
+    listIpdDepartments.mockResolvedValue([
+      {
+        id: 'department-1',
+        code: 'MED',
+        name: 'General Medicine',
+        status: 'Active',
+        isLive: true,
+      },
+    ]);
+    listIpdPackages.mockResolvedValue([
+      {
+        id: 'package-1',
+        code: 'IPD-001',
+        name: 'General Admission',
+        departmentId: 'department-1',
+        status: 'Active',
+        isLive: true,
+      },
+    ]);
+
+    render(<ClinicalConfigManagement module="ipd-packages" />);
+
+    await user.click(await screen.findByRole('tab', { name: /Departments/ }));
+    await user.click(await screen.findByRole('button', { name: 'View details' }));
+    await user.click(screen.getByRole('button', { name: /Mark inactive/ }));
+
+    expect(await screen.findByText('Action blocked by dependencies')).toBeTruthy();
+    expect(screen.getByText(/used by 1 active IPD package/)).toBeTruthy();
+    expect(changeIpdDepartmentStatus).not.toHaveBeenCalled();
+  });
+
   it('shows a live API error instead of demo category records when loading fails', async () => {
     listIpdPackageCategories.mockRejectedValue(new Error('Branch session is unavailable.'));
     const user = userEvent.setup();
@@ -554,6 +686,12 @@ describe('IPD package category integration', () => {
     await screen.findByText('Live IPD packages');
     await user.click(screen.getByRole('button', { name: 'Add IPD Package' }));
     const dialog = screen.getByRole('dialog', { name: 'Add IPD package' });
+    expect(within(dialog).getAllByText('Required', { exact: true })).toHaveLength(4);
+    expect(within(dialog).queryByLabelText('Accommodation notes')).toBeNull();
+    expect(within(dialog).queryByLabelText('Clinical eligibility notes')).toBeNull();
+    expect(within(dialog).queryByLabelText('Exclusions')).toBeNull();
+    expect(within(dialog).queryByLabelText('Additional charges notes')).toBeNull();
+    expect(within(dialog).queryByLabelText('Internal notes')).toBeNull();
     await screen.findByRole('option', { name: 'General' });
     await screen.findByRole('option', { name: 'General (GEN)' });
 
@@ -561,17 +699,9 @@ describe('IPD package category integration', () => {
     await user.selectOptions(within(dialog).getAllByRole('combobox')[0], 'General');
     await user.selectOptions(within(dialog).getAllByRole('combobox')[1], 'department-1');
     await user.type(
-      within(dialog).getByPlaceholderText('Describe what this package covers'),
+      within(dialog).getByRole('textbox', { name: 'Description' }),
       'General inpatient care.'
     );
-    await user.type(within(dialog).getByPlaceholderText('e.g. General'), 'General');
-    await user.type(within(dialog).getByPlaceholderText('e.g. 3'), '3');
-    await user.type(
-      within(dialog).getByPlaceholderText('e.g. From admission date'),
-      'From admission'
-    );
-    await user.selectOptions(within(dialog).getAllByRole('combobox')[2], 'LAB');
-    await user.selectOptions(within(dialog).getAllByRole('combobox')[3], 'lab-1');
     await user.click(within(dialog).getByRole('button', { name: 'Review package' }));
     await user.click(within(dialog).getByRole('button', { name: 'Confirm & Save' }));
     await user.click(screen.getByRole('button', { name: 'Configuration status' }));
@@ -583,10 +713,10 @@ describe('IPD package category integration', () => {
           name: 'General Admission',
           category: 'General',
           departmentId: 'department-1',
-          includedDays: '3',
-          includedServices: [
-            expect.objectContaining({ serviceType: 'LAB', serviceId: 'lab-1', quantity: 1 }),
-          ],
+          roomCategory: '',
+          includedDays: '',
+          coverageStartRule: '',
+          includedServices: [],
         })
       );
     });
@@ -610,11 +740,6 @@ describe('IPD package category integration', () => {
       bedCategory: '',
       includedDays: 3,
       coverageStartRule: 'From admission',
-      accommodationNotes: '',
-      clinicalEligibilityNotes: '',
-      exclusions: '',
-      additionalChargesNotes: '',
-      internalNotes: '',
       includedServices: [
         { serviceType: 'LAB', serviceId: 'lab-1', serviceName: 'CBC', quantity: 1 },
       ],

@@ -58,7 +58,7 @@ class IpdPricingPostgresTest {
     com.hms.modules.ipdpackage.service.IpdPackageAccommodation packageAccommodation;
     @Autowired
     com.hms.modules.ipd.controller.IpdEffectivePricingController effectivePrices;
-    UUID org, branch, user, patient, ward, bed, admission;
+    UUID org, branch, user, patient, ward, room, bed, admission;
 
     @BeforeEach
     void setup() {
@@ -67,6 +67,7 @@ class IpdPricingPostgresTest {
         user = UUID.randomUUID();
         patient = UUID.randomUUID();
         ward = UUID.randomUUID();
+        room = UUID.randomUUID();
         bed = UUID.randomUUID();
         admission = UUID.randomUUID();
         jdbc.update(
@@ -89,8 +90,11 @@ class IpdPricingPostgresTest {
                 "insert into wards(id,organization_id,branch_id,name,code,ward_type,status,facility_setup_id,created_at,updated_at) values(?,?,?,'General','GEN','GENERAL','ACTIVE',?,now(),now())",
                 ward, org, branch, branch);
         jdbc.update(
-                "insert into beds(id,organization_id,branch_id,ward_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at) values(?,?,?,?,'B1','STANDARD','AVAILABLE',true,?,now(),now())",
-                bed, org, branch, ward, branch);
+                "insert into rooms(id,organization_id,branch_id,ward_id,room_number,room_type,status,capacity,facility_setup_id,created_at,updated_at) values(?,?,?,?,?,'GENERAL','ACTIVE',1,?,now(),now())",
+                room, org, branch, ward, "G-101", branch);
+        jdbc.update(
+                "insert into beds(id,organization_id,branch_id,ward_id,room_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at) values(?,?,?,?,?,?,'STANDARD','AVAILABLE',true,?,now(),now())",
+                bed, org, branch, ward, room, "B1", branch);
         authenticate("HOSPITAL_OWNER", org, branch);
     }
 
@@ -244,6 +248,7 @@ class IpdPricingPostgresTest {
         String categoryKey = jdbc.queryForObject(
                 "select bed_category_key from ipd_pricing_inventory where kind='IPD_BED' and service_id=?",
                 String.class, bed);
+        assertThat(categoryKey).isEqualTo(branch + ":" + ward + ":GENERAL:STANDARD");
         var categoryRule = new IpdPricingService.Row("IPD_BED", bed, branch,
                 new BigDecimal("1250"), Instant.now().minusSeconds(1), "General bed category",
                 null, null, true, categoryKey);
@@ -251,9 +256,9 @@ class IpdPricingPostgresTest {
 
         UUID sameCategoryBed = UUID.randomUUID();
         jdbc.update("""
-                insert into beds(id,organization_id,branch_id,ward_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at)
-                values(?,?,?,?,'B2','STANDARD','AVAILABLE',true,?,now(),now())
-                """, sameCategoryBed, org, branch, ward, branch);
+                insert into beds(id,organization_id,branch_id,ward_id,room_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at)
+                values(?,?,?,?,?,'B2','STANDARD','AVAILABLE',true,?,now(),now())
+                """, sameCategoryBed, org, branch, ward, room, branch);
         var inherited = pricing.accommodation(org, branch, sameCategoryBed, Instant.now());
         assertThat(inherited).isNotNull();
         assertThat(inherited.amount()).isEqualByComparingTo("1250");
@@ -283,6 +288,83 @@ class IpdPricingPostgresTest {
                 values(?,?,?,?,'P1','STANDARD','AVAILABLE',true,?,now(),now())
                 """, otherWardBed, org, branch, otherWard, branch);
         assertThat(pricing.accommodation(org, branch, otherWardBed, Instant.now())).isNull();
+    }
+
+    @Test
+    void generalAndDeluxeStandardBedsUseSeparateCategoryTariffsAndFutureInheritance() {
+        UUID deluxeRoom = UUID.randomUUID();
+        UUID generalFutureBed = UUID.randomUUID();
+        UUID deluxeBed = UUID.randomUUID();
+        UUID deluxeFutureBed = UUID.randomUUID();
+        jdbc.update("""
+                insert into rooms(id,organization_id,branch_id,ward_id,room_number,room_name,room_type,status,capacity,facility_setup_id,created_at,updated_at)
+                values(?,?,?,?,?,'Deluxe','DELUXE','ACTIVE',1,?,now(),now())
+                """, deluxeRoom, org, branch, ward, "D-101", branch);
+        jdbc.update("""
+                insert into beds(id,organization_id,branch_id,ward_id,room_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at)
+                values(?,?,?,?,?,'D1','STANDARD','AVAILABLE',true,?,now(),now())
+                """, deluxeBed, org, branch, ward, deluxeRoom, branch);
+
+        String generalKey = jdbc.queryForObject(
+                "select bed_category_key from ipd_pricing_inventory where kind='IPD_BED' and service_id=?",
+                String.class, bed);
+        String deluxeKey = jdbc.queryForObject(
+                "select bed_category_key from ipd_pricing_inventory where kind='IPD_BED' and service_id=?",
+                String.class, deluxeBed);
+        assertThat(generalKey).isEqualTo(branch + ":" + ward + ":GENERAL:STANDARD");
+        assertThat(deluxeKey).isEqualTo(branch + ":" + ward + ":DELUXE:STANDARD");
+        assertThat(generalKey).isNotEqualTo(deluxeKey);
+
+        Instant effective = Instant.now().minusSeconds(1);
+        publish(new IpdPricingService.Row("IPD_BED", bed, branch, new BigDecimal("300"),
+                effective, "General STANDARD tariff", null, null, true, generalKey), "INITIAL");
+        publish(new IpdPricingService.Row("IPD_BED", deluxeBed, branch, new BigDecimal("800"),
+                effective, "Deluxe STANDARD tariff", null, null, true, deluxeKey), "INITIAL");
+
+        assertThat(pricing.accommodation(org, branch, bed, Instant.now()).amount()).isEqualByComparingTo("300");
+        assertThat(pricing.accommodation(org, branch, deluxeBed, Instant.now()).amount()).isEqualByComparingTo("800");
+
+        jdbc.update("""
+                insert into beds(id,organization_id,branch_id,ward_id,room_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at)
+                values(?,?,?,?,?,'G2','STANDARD','AVAILABLE',true,?,now(),now())
+                """, generalFutureBed, org, branch, ward, room, branch);
+        jdbc.update("""
+                insert into beds(id,organization_id,branch_id,ward_id,room_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at)
+                values(?,?,?,?,?,'D2','STANDARD','AVAILABLE',true,?,now(),now())
+                """, deluxeFutureBed, org, branch, ward, deluxeRoom, branch);
+        assertThat(pricing.accommodation(org, branch, generalFutureBed, Instant.now()).amount()).isEqualByComparingTo("300");
+        assertThat(pricing.accommodation(org, branch, deluxeFutureBed, Instant.now()).amount()).isEqualByComparingTo("800");
+
+        UUID generalVersion = jdbc.queryForObject(
+                "select id from service_price_versions where ipd_pricing_category_key=?", UUID.class, generalKey);
+        UUID deluxeVersion = jdbc.queryForObject(
+                "select id from service_price_versions where ipd_pricing_category_key=?", UUID.class, deluxeKey);
+        assertThat(generalVersion).isNotEqualTo(deluxeVersion);
+
+        Instant revisionAt = Instant.now();
+        publish(new IpdPricingService.Row("IPD_BED", generalFutureBed, branch, new BigDecimal("350"),
+                revisionAt.plusSeconds(60), "General STANDARD revised tariff",
+                generalVersion, null, true, generalKey), "REVISION");
+        assertThat(pricing.accommodation(org, branch, generalFutureBed, revisionAt.plusSeconds(30)).amount())
+                .isEqualByComparingTo("300");
+        assertThat(pricing.accommodation(org, branch, generalFutureBed, revisionAt.plusSeconds(120)).amount())
+                .isEqualByComparingTo("350");
+        assertThat(pricing.accommodation(org, branch, deluxeFutureBed, revisionAt.plusSeconds(120).plusSeconds(1)).amount())
+                .isEqualByComparingTo("800");
+    }
+
+    @Test
+    void roomFallbackIsSelectedOnceAndNotDuplicatedPerOccupiedBed() {
+        UUID roomBedTwo = UUID.randomUUID();
+        jdbc.update("""
+                insert into beds(id,organization_id,branch_id,ward_id,room_id,bed_number,bed_type,status,active,facility_setup_id,created_at,updated_at)
+                values(?,?,?,?,?,'B2','STANDARD','AVAILABLE',true,?,now(),now())
+                """, roomBedTwo, org, branch, ward, room, branch);
+        publish(row("IPD_ROOM", room, branch, "450", Instant.now().minusSeconds(1), null), "INITIAL");
+
+        assertThat(pricing.accommodation(org, branch, bed, Instant.now()).amount()).isEqualByComparingTo("450");
+        assertThat(pricing.accommodation(org, branch, roomBedTwo, Instant.now()).amount()).isEqualByComparingTo("450");
+        assertThat(pricing.resolve(org, "IPD_ROOM", room, branch, Instant.now()).amount()).isEqualByComparingTo("450");
     }
 
     @Test

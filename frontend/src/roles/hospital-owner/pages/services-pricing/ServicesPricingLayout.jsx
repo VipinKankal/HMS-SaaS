@@ -49,7 +49,9 @@ import OwnerAdminInvitations from '../../components/admin-invitations/OwnerAdmin
 import { pricingComponentsByModule } from '../../components/services-pricing/moduleComponents';
 import PricingConfirmDialog from '../../components/services-pricing/common/PricingConfirmDialog';
 import DoctorMonitoring from '../../components/doctor-management/doctor-overview/DoctorMonitoring';
+import CarePointIpdPricing from '../../components/services-pricing/ipd-pricing/CarePointIpdPricing';
 import OwnerPlanRecommendations from '../../components/plan-recommendations/OwnerPlanRecommendations';
+import CarePointWardPricing from '../../components/services-pricing/ward-room-bed/CarePointWardPricing';
 import {
   titles,
   modules,
@@ -201,21 +203,7 @@ export default function ServicesPricingLayout() {
                   ? doctorFees.data
                   : localRecords[active]
     ),
-    [
-      isDoctor,
-      isStaff,
-      isWardRoomBed,
-      isIpdPricing,
-      isRadiologyPricing,
-      isLaboratoryPricing,
-      active,
-      localRecords,
-      wardPricing.data,
-      ipdPricing.data,
-      radiologyPricing.data,
-      laboratoryPricing.data,
-      doctorFees.data,
-    ]
+    [isDoctor, isStaff, isWardRoomBed, wardPricing.data, isIpdPricing, ipdPricing.data, isRadiologyPricing, radiologyPricing.data, isLaboratoryPricing, laboratoryPricing.data, isDoctorFees, doctorFees.data, localRecords, active]
   );
   const moduleComponents = pricingComponentsByModule[active];
   const filtered = useMemo(
@@ -971,16 +959,22 @@ export default function ServicesPricingLayout() {
             />
           ) : (
             <>
-              {(requestError || (isWardRoomBed && wardPricing.error)) && (
+              {(requestError ||
+                (isWardRoomBed && wardPricing.error) ||
+                (isIpdPricing && ipdPricing.error)) && (
                 <div className="warning-callout" role="alert">
-                  {requestError || wardPricing.error.message}
-                  {isWardRoomBed && (
+                  {requestError || wardPricing.error?.message || ipdPricing.error?.message}
+                  {(isWardRoomBed || isIpdPricing) && (
                     <button
                       className="secondary-button"
                       onClick={async () => {
                         try {
-                          if (wardPricing.branches.length) await wardPricing.refresh();
-                          else await wardPricing.refreshBranches();
+                          if (isWardRoomBed) {
+                            if (wardPricing.branches.length) await wardPricing.refresh();
+                            else await wardPricing.refreshBranches();
+                          } else {
+                            await ipdPricing.refresh();
+                          }
                           setRequestError('');
                         } catch (refreshError) {
                           setRequestError(refreshError.message);
@@ -1001,45 +995,43 @@ export default function ServicesPricingLayout() {
                   </button>
                 </div>
               )}
-              <PricingStats
-                cards={[
-                  {
-                    icon: Icon,
-                    label: isWardRoomBed
-                      ? 'Inventory records'
-                      : active === 'Doctor fees'
+              {!isWardRoomBed && !isIpdPricing && (
+                <PricingStats
+                  cards={[
+                    {
+                      icon: Icon,
+                      label: active === 'Doctor fees'
                         ? 'Total Doctors'
                         : active === 'IPD pricing'
                           ? 'Total Packages'
                           : active === 'Radiology pricing'
                             ? 'Total Procedures'
                             : 'Total Tests',
-                    value: String(records.length).padStart(2, '0'),
-                    note: isWardRoomBed
-                      ? `Across ${branchLabel} · ${wardRoomBedCounts.wards} Wards · ${wardRoomBedCounts.rooms} Rooms · ${wardRoomBedCounts.beds} Beds`
-                      : `Across ${branchLabel}`,
-                    tone: 'blue',
-                  },
-                  {
-                    icon: Check,
-                    label: isWardRoomBed ? 'Price-ready Beds' : 'Priced',
-                    value: String(priced).padStart(2, '0'),
-                    note: isWardRoomBed
-                      ? `Applicable published pricing for ${priced} of ${wardRoomBedCounts.beds} Beds`
-                      : `${Math.round((priced / Math.max(records.length, 1)) * 100)}% of active records`,
-                    tone: 'green',
-                    trend: true,
-                  },
-                  {
-                    icon: Clock3,
-                    label: isWardRoomBed ? 'Beds pending price' : 'Unpriced',
-                    value: String(unpriced).padStart(2, '0'),
-                    note: isWardRoomBed ? 'Needs an applicable published tariff' : 'Needs price configuration',
-                    tone: 'orange',
-                  },
-                ]}
-              />
-              <section className="panel records-panel">
+                      value: String(records.length).padStart(2, '0'),
+                      note: `Across ${branchLabel}`,
+                      tone: 'blue',
+                    },
+                    {
+                      icon: Check,
+                      label: 'Priced',
+                      value: String(priced).padStart(2, '0'),
+                      note: `${Math.round((priced / Math.max(records.length, 1)) * 100)}% of active records`,
+                      tone: 'green',
+                      trend: true,
+                    },
+                    {
+                      icon: Clock3,
+                      label: 'Unpriced',
+                      value: String(unpriced).padStart(2, '0'),
+                      note: 'Needs price configuration',
+                      tone: 'orange',
+                    },
+                  ]}
+                />
+              )}
+              {!isWardRoomBed && !isIpdPricing && (
+                <>
+                  <section className="panel records-panel">
                 <div className="panel-header">
                   <div>
                     <h2>
@@ -1150,17 +1142,53 @@ export default function ServicesPricingLayout() {
                     </button>
                   </div>
                 </div>
-              </section>
-              <div className="bottom-note">
-                <ShieldCheck size={15} />
-                <span>
-                  Pricing changes create a new version. Previous history and historical bills remain
-                  unchanged.
-                </span>
-                <button>
-                  Learn more <ChevronRight size={14} />
-                </button>
-              </div>
+                  </section>
+                  <div className="bottom-note">
+                    <ShieldCheck size={15} />
+                    <span>
+                      Pricing changes create a new version. Previous history and historical bills remain
+                      unchanged.
+                    </span>
+                    <button>
+                      Learn more <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </>
+              )}
+              {isWardRoomBed && (
+                <>
+                  {!wardPricing.branches.length && !wardCatalogLoading ? (
+                    <div className="empty-state" role="status">
+                      No branches are available for this hospital.
+                    </div>
+                  ) : (
+                    <CarePointWardPricing
+                      data={wardPricing.data}
+                      loading={wardCatalogLoading}
+                      branchName={branchLabel}
+                      onDetails={(record) => {
+                        setSelected(record);
+                        setModal('details');
+                      }}
+                      onHistory={openHistory}
+                      onManage={openManage}
+                    />
+                  )}
+                </>
+              )}
+              {isIpdPricing && (
+                <CarePointIpdPricing
+                  data={ipdPricing.data}
+                  loading={pricingBranchesLoading || ipdPricing.loading}
+                  branchName={branchLabel}
+                  onDetails={(record) => {
+                    setSelected(record);
+                    setModal('details');
+                  }}
+                  onHistory={openHistory}
+                  onManage={openManage}
+                />
+              )}
             </>
           )}
         </div>
@@ -1208,11 +1236,18 @@ export default function ServicesPricingLayout() {
       )}
       {modal && modal !== 'review' && modal !== 'details' && selected && (
         <div className="modal-backdrop" onClick={closeDialog}>
-          <section className="dialog" onClick={(event) => event.stopPropagation()}>
+          <section
+            className={`dialog${(isWardRoomBed || isIpdPricing) && modal === 'history' ? ' pricing-history-dialog' : ''}`}
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="dialog-head">
               <div>
                 <span className="eyebrow">
-                  {modal === 'history' ? 'VERSION TIMELINE' : 'PRICE CONFIGURATION'}
+                  {modal === 'history'
+                    ? isWardRoomBed || isIpdPricing
+                      ? 'PRICING HISTORY'
+                      : 'VERSION TIMELINE'
+                    : 'PRICE CONFIGURATION'}
                 </span>
                 <h2>{modal === 'history' ? 'Price history' : 'Manage price'}</h2>
                 <p>
@@ -1223,6 +1258,49 @@ export default function ServicesPricingLayout() {
                 <X size={18} />
               </button>
             </div>
+            {modal === 'history' && (isWardRoomBed || isIpdPricing) && (
+              <div className="pricing-history-content">
+                <h3>RECORD DETAILS</h3>
+                <div className="pricing-history-record">
+                  <div>
+                    <span>
+                      {isIpdPricing
+                        ? 'IPD package'
+                        : selected.kind === 'IPD_BED'
+                          ? 'Bed'
+                          : selected.kind === 'IPD_ROOM'
+                            ? 'Room'
+                            : 'Ward'}
+                    </span>
+                    <b>{selected.name} · {selected.code}</b>
+                  </div>
+                  <div>
+                    <span>{isIpdPricing ? 'Category' : 'Ward / room'}</span>
+                    <b>
+                      {isIpdPricing
+                        ? selected.category || '—'
+                        : [selected.wardName, selected.roomNumber ? `Room ${selected.roomNumber}` : null]
+                            .filter(Boolean)
+                            .join(' / ') || '—'}
+                    </b>
+                  </div>
+                  <div>
+                    <span>Status</span>
+                    <b>
+                      {(selected.operationalStatus || selected.status || '—')
+                        .toLowerCase()
+                        .replace(/(^|[\s_])\S/g, (letter) => letter.toUpperCase())
+                        .replace(/_/g, ' ')}
+                    </b>
+                  </div>
+                  <div>
+                    <span>Current price</span>
+                    <b>{formatPrice(selected.price, selected)}</b>
+                  </div>
+                </div>
+                <h3 className="pricing-history-timeline-title">VERSION TIMELINE</h3>
+              </div>
+            )}
             {modal === 'history' ? (
               isWardRoomBed || isLiveServicePricing ? (
                 <>
@@ -1234,9 +1312,35 @@ export default function ServicesPricingLayout() {
                   {historyLoading ? (
                     <div role="status">Loading price history…</div>
                   ) : historyEntries.length ? (
-                    <PricingHistory entries={historyEntries} />
+                    isWardRoomBed || isIpdPricing ? (
+                      <div className="pricing-history-timeline">
+                        {historyEntries.map((entry, index) => (
+                          <article className="pricing-history-entry" key={entry.id}>
+                            <span className={entry.current ? 'timeline-dot current' : 'timeline-dot'} />
+                            <div>
+                              <div className="pricing-history-entry-heading">
+                                <b>
+                                  Version {entry.version?.replace(/^V/, '') || index + 1}
+                                  {entry.current ? ' · Latest' : ''}
+                                  {entry.status === 'Scheduled' ? ' · Scheduled' : ''}
+                                </b>
+                                <strong>{entry.price}</strong>
+                              </div>
+                              <span>{entry.effectiveDate}</span>
+                              <p>Reason: {entry.reason}</p>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <PricingHistory entries={historyEntries} />
+                    )
                   ) : (
-                    !requestError && <div className="empty-state">No published prices yet.</div>
+                    !requestError && (
+                      <div className={isWardRoomBed || isIpdPricing ? 'pricing-history-empty' : 'empty-state'}>
+                        No published prices yet.
+                      </div>
+                    )
                   )}
                 </>
               ) : (
@@ -1321,7 +1425,7 @@ export default function ServicesPricingLayout() {
                       />
                       <span>
                         {selected.kind === 'IPD_BED'
-                          ? `Apply to matching ${selected.category} beds in all rooms in ${selected.wardName || 'this ward'}, including future beds`
+                          ? `Apply to matching ${selected.category} beds in ${selected.roomCategory || 'the selected'} Room Category in ${selected.wardName || 'this ward'}, including future beds`
                           : `Apply to matching ${selected.category} rooms in ${selected.wardName || 'this ward'}`}
                       </span>
                     </label>
@@ -1344,6 +1448,11 @@ export default function ServicesPricingLayout() {
                   </button>
                 </div>
               </>
+            )}
+            {modal === 'history' && (isWardRoomBed || isIpdPricing) && (
+              <div className="pricing-history-footer">
+                <button className="secondary-button" onClick={closeDialog}>Close</button>
+              </div>
             )}
           </section>
         </div>
@@ -1398,7 +1507,7 @@ export default function ServicesPricingLayout() {
               <Detail
                 label="Pricing scope"
                 value={selected.kind === 'IPD_BED'
-                  ? `All ${selected.category} beds in ${selected.wardName || 'this ward'}`
+                  ? `Branch: ${branchLabel} · Ward: ${selected.wardName || 'this ward'} · Room Category: ${selected.roomCategory || 'Unknown'} · Bed Type: ${selected.category}`
                   : `All ${selected.category} rooms in ${selected.wardName || 'this ward'}`}
               />
             )}

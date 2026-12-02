@@ -133,7 +133,7 @@ describe('wardRoomBedApi', () => {
         applicable_category_pricing: kind === 'IPD_BED',
         applicable_price_version_id: kind === 'IPD_BED' ? 'category-version' : null,
         category_base_version_id: kind === 'IPD_BED' ? 'category-version' : null,
-        bed_category_key: kind === 'IPD_BED' ? 'branch-1:ward-1:STANDARD' : null,
+        bed_category_key: kind === 'IPD_BED' ? 'branch-1:ward-1:GENERAL:STANDARD' : null,
       };
       return { success: true, data: { items: [item], totalElements: 1 } };
     });
@@ -145,7 +145,8 @@ describe('wardRoomBedApi', () => {
       status: 'Priced',
       categoryPricing: true,
       categoryBaseVersionId: 'category-version',
-      categoryKey: 'branch-1:ward-1:STANDARD',
+      categoryKey: 'branch-1:ward-1:GENERAL:STANDARD',
+      roomCategory: 'GENERAL',
       currentVersionId: 'category-version',
       pricingReadiness: 'PRICE_READY',
       setupStatus: 'SETUP_COMPLETED',

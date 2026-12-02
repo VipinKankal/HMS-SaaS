@@ -13,6 +13,7 @@ describe('WardRoomBedDetails', () => {
           setupStatus: 'SETUP_COMPLETED',
           wardName: 'Demo Ward 1',
           roomNumber: '101',
+          roomCategory: 'GENERAL',
           operationalStatus: 'AVAILABLE',
           inventoryStatus: 'AVAILABLE',
           pricingReadiness: 'PRICE_READY',
@@ -36,6 +37,8 @@ describe('WardRoomBedDetails', () => {
     expect(screen.getByText('Bed configuration')).toBeTruthy();
     expect(screen.getByText('Room', { selector: 'span' })).toBeTruthy();
     expect(screen.getByText('101')).toBeTruthy();
+    expect(screen.getByText('Room category', { selector: 'span' })).toBeTruthy();
+    expect(screen.getByText('GENERAL')).toBeTruthy();
     expect(screen.getByText('Bed availability')).toBeTruthy();
     expect(screen.queryByText('Not configured')).toBeNull();
   });

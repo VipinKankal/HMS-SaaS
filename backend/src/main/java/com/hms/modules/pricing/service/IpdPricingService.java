@@ -256,7 +256,7 @@ public class IpdPricingService {
         String categoryKey = "IPD_BED".equals(kind) ? (String)item.get("bed_category_key")
                 : "IPD_ROOM".equals(kind) ? (String)item.get("room_category_key") : null;
         if (categoryKey == null) return null;
-        return jdbc.query("""
+        Effective category = jdbc.query("""
             select id,price,currency_code,branch_id,effective_from,service_kind,service_id,ipd_definition_version_id
             from service_price_versions where organization_id=? and service_kind=? and ipd_pricing
               and ipd_category_pricing and ipd_pricing_category_key=? and effective_from<=?
@@ -265,6 +265,28 @@ public class IpdPricingService {
             """,(rs,n)->new Effective(rs.getObject(1,UUID.class),rs.getBigDecimal(2),rs.getString(3).trim(),rs.getObject(4,UUID.class),
                 rs.getTimestamp(5).toInstant(),rs.getString(6),rs.getObject(7,UUID.class),rs.getObject(8,UUID.class)),
                 org,kind,categoryKey,Timestamp.from(at),branch).stream().findFirst().orElse(null);
+        if (category != null) return category;
+        if (!"IPD_BED".equals(kind)) return null;
+        Integer distinctRoomCategories = jdbc.queryForObject("""
+            select count(distinct upper(r.room_type))
+            from beds d
+            join rooms r on r.id=d.room_id
+            where d.organization_id=? and d.branch_id=? and d.ward_id=? and d.deleted_at is null
+              and d.bed_type is not null and upper(d.bed_type)=?
+              and r.deleted_at is null
+            """,Integer.class,org,branch,(UUID)item.get("ward_id"),String.valueOf(item.get("category")).toUpperCase(Locale.ROOT));
+        if (!Integer.valueOf(1).equals(distinctRoomCategories)) return null;
+        String legacyKey = String.valueOf(item.get("branch_id")) + ":" + String.valueOf(item.get("ward_id")) + ":" +
+                String.valueOf(item.get("category")).toUpperCase(Locale.ROOT);
+        return jdbc.query("""
+            select id,price,currency_code,branch_id,effective_from,service_kind,service_id,ipd_definition_version_id
+            from service_price_versions where organization_id=? and service_kind='IPD_BED' and ipd_pricing
+              and ipd_category_pricing and ipd_pricing_category_key=? and effective_from<=?
+              and (branch_id=? or branch_id is null)
+            order by case when branch_id is null then 1 else 0 end,effective_from desc,version_number desc limit 1
+            """,(rs,n)->new Effective(rs.getObject(1,UUID.class),rs.getBigDecimal(2),rs.getString(3).trim(),rs.getObject(4,UUID.class),
+                rs.getTimestamp(5).toInstant(),rs.getString(6),rs.getObject(7,UUID.class),rs.getObject(8,UUID.class)),
+                org,legacyKey,Timestamp.from(at),branch).stream().findFirst().orElse(null);
     }
     @Transactional(readOnly=true)
     public Effective accommodation(UUID org,UUID branch,UUID bed,Instant at) {

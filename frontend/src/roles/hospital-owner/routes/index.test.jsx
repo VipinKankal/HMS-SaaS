@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import userEvent from '@testing-library/user-event';
-import { it, expect, describe, afterEach, beforeEach, vi } from 'vitest';
+import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, within, cleanup, waitFor } from '@testing-library/react';
 import { Outlet, useLocation, RouterProvider, createMemoryRouter } from 'react-router-dom';
 
@@ -427,7 +427,7 @@ describe('hospital owner routes', () => {
     expect(within(profile).queryByRole('button', { name: /edit|remove/i })).toBeNull();
   });
 
-  it('connects each pricing module to its table, details, history, and form components', async () => {
+  it('connects pricing modules to their views, details, history, and forms', async () => {
     const user = userEvent.setup();
     renderOwnerRoute(`${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.doctorFees}`);
     expect(
@@ -457,13 +457,33 @@ describe('hospital owner routes', () => {
     for (const module of pricingModules) {
       await user.click(sidebar.getByRole('button', { name: module.name }));
       expect(await screen.findByRole('heading', { name: module.title })).toBeTruthy();
+      if (module.name === 'IPD pricing' || module.name === 'Ward / room / bed') {
+        expect(screen.queryByRole('table')).toBeNull();
+        if (module.name === 'Ward / room / bed') {
+          await user.click(screen.getByRole('button', { name: /General Ward/ }));
+          expect(await screen.findByText('Room 102')).toBeTruthy();
+          expect(screen.getByText('Bed 102-A')).toBeTruthy();
+        } else {
+          expect(await screen.findByText(module.record)).toBeTruthy();
+        }
+
+        await user.click(screen.getByRole('button', { name: 'Details', exact: true }));
+        expect(await screen.findByText('Current price')).toBeTruthy();
+        await user.click(screen.getByRole('button', { name: 'View price history' }));
+        expect(await screen.findByRole('heading', { name: 'Price history' })).toBeTruthy();
+        const closeButtons = screen.getAllByRole('button', { name: 'Close', exact: true });
+        await user.click(closeButtons[closeButtons.length - 1]);
+
+        await user.click(screen.getByRole('button', { name: 'Details', exact: true }));
+        await user.click(screen.getByRole('button', { name: 'Close details' }));
+        await user.click(screen.getByRole('button', { name: /^(Edit price|Set price)$/ }));
+        expect(screen.getByPlaceholderText('Enter amount')).toBeTruthy();
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        continue;
+      }
+
       const table = screen.getByRole('table');
       expect(await within(table).findByText(module.record)).toBeTruthy();
-      if (module.name === 'Ward / room / bed') {
-        await user.click(screen.getByRole('button', { name: 'Expand rooms and beds for General Ward' }));
-        expect(within(table).getByText('Room 102')).toBeTruthy();
-        expect(within(table).getByText('Bed 102-A')).toBeTruthy();
-      }
 
       await user.click(within(table).getAllByRole('button', { name: /^Actions for / })[0]);
       await user.click(screen.getByRole('menuitem', { name: 'Details' }));

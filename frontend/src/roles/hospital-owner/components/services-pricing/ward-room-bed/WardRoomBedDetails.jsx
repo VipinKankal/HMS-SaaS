@@ -34,7 +34,12 @@ export default function WardRoomBedDetails({ record, branch, formatPrice }) {
           <Detail label="Room number" value={record.roomNumber} />
         )}
         {record.kind === 'IPD_BED' && record.roomNumber && (
-          <Detail label="Room" value={record.roomNumber} />
+          <>
+            <Detail label="Room" value={record.roomNumber} />
+            {record.roomCategory && (
+              <Detail label="Room category" value={record.roomCategory} />
+            )}
+          </>
         )}
       </RoomDetails>
       {record.kind === 'IPD_BED' && (

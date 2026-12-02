@@ -1,0 +1,98 @@
+.carepoint-package-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.carepoint-package-card {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #263a54;
+  border-radius: 10px;
+  background: #142238;
+}
+
+.carepoint-package-header,
+.carepoint-package-icon {
+  display: flex;
+  align-items: center;
+}
+
+.carepoint-package-header { gap: 9px; }
+.carepoint-package-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  justify-content: center;
+  border-radius: 8px;
+  background: #203f72;
+  color: #8fc1ff;
+}
+
+.carepoint-package-name { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.carepoint-package-name strong {
+  overflow: hidden;
+  color: #edf4ff;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.carepoint-package-name small { margin-top: 3px; color: #829ab9; font-size: 9px; }
+
+.carepoint-package-status {
+  padding: 5px 8px;
+  border-radius: 20px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.carepoint-package-status.priced { background: #124238; color: #6de3b4; }
+.carepoint-package-status.pending { background: #523d20; color: #ffc37d; }
+.carepoint-package-status.inactive { background: #4a292f; color: #f09aa0; }
+
+.carepoint-package-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #273a54;
+}
+.carepoint-package-footer > div:first-child { min-width: 0; }
+.carepoint-package-footer small,
+.carepoint-package-footer strong { display: block; }
+.carepoint-package-footer small { margin-bottom: 4px; color: #8299b8; font-size: 8px; }
+.carepoint-package-footer strong { color: #f0f5fc; font-size: 12px; }
+.carepoint-package-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.carepoint-package-actions button {
+  min-height: 28px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #aac7f3;
+  font: inherit;
+  font-size: 9px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.carepoint-package-actions button:hover { color: #fff; background: #203756; }
+.carepoint-package-actions .carepoint-primary-action {
+  border-color: #315d9b;
+  background: #193760;
+  color: #afd0ff;
+}
+.carepoint-package-actions .carepoint-primary-action:hover { background: #244b80; }
+.carepoint-package-actions button:focus-visible {
+  outline: 2px solid #75a8ff;
+  outline-offset: -2px;
+}
+
+@media (max-width: 900px) {
+  .carepoint-package-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+  .carepoint-package-footer { align-items: flex-start; flex-direction: column; }
+  .carepoint-package-actions { width: 100%; justify-content: space-between; }
+}

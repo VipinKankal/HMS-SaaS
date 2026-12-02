@@ -31,6 +31,18 @@ function mapCatalogItem(item) {
   const hasPublishedPrice = price != null && applicablePriceVersionId != null;
   const applicableSource =
     applicablePriceKind === 'IPD_ROOM' ? 'Room' : applicablePriceKind === 'IPD_WARD' ? 'Ward' : 'Bed';
+  const categoryKey =
+    item.kind === 'IPD_BED'
+      ? item.bed_category_key ?? null
+      : item.kind === 'IPD_ROOM'
+        ? item.room_category_key ?? null
+        : null;
+  const roomCategory =
+    item.kind === 'IPD_BED' && categoryKey
+      ? categoryKey.split(':').at(-2)
+      : item.kind === 'IPD_ROOM' && categoryKey
+        ? categoryKey.split(':').at(-1)
+        : null;
   const unit =
     item.kind === 'IPD_WARD'
       ? hasPublishedPrice
@@ -77,6 +89,7 @@ function mapCatalogItem(item) {
     roomId: item.room_id ?? null,
     wardName: item.ward_name ?? null,
     roomNumber: item.room_number ?? null,
+    roomCategory,
     name: item.name,
     code: item.code,
     category: item.category || item.kind.replace('IPD_', ''),

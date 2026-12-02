@@ -92,8 +92,23 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
                   or exists (select 1 from service_price_versions p
                              where p.organization_id = d.organization_id and p.service_kind = 'IPD_BED'
                                and p.ipd_pricing and p.ipd_category_pricing
-                               and p.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(d.bed_type)
+                               and p.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(r.room_type) || ':' || upper(d.bed_type)
                                and p.effective_from <= :at and (p.branch_id = d.branch_id or p.branch_id is null))
+                  or (not exists (select 1 from service_price_versions exact
+                                  where exact.organization_id = d.organization_id and exact.service_kind = 'IPD_BED'
+                                    and exact.ipd_pricing and exact.ipd_category_pricing
+                                    and exact.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(r.room_type) || ':' || upper(d.bed_type)
+                                    and exact.effective_from <= :at and (exact.branch_id = d.branch_id or exact.branch_id is null))
+                      and exists (select 1 from service_price_versions legacy
+                                  where legacy.organization_id = d.organization_id and legacy.service_kind = 'IPD_BED'
+                                    and legacy.ipd_pricing and legacy.ipd_category_pricing
+                                    and legacy.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(d.bed_type)
+                                    and legacy.effective_from <= :at and (legacy.branch_id = d.branch_id or legacy.branch_id is null)
+                                    and (select count(distinct upper(rlegacy.room_type))
+                                         from beds dlegacy join rooms rlegacy on rlegacy.id=dlegacy.room_id
+                                         where dlegacy.organization_id=d.organization_id and dlegacy.branch_id=d.branch_id
+                                           and dlegacy.ward_id=d.ward_id and dlegacy.deleted_at is null
+                                           and rlegacy.deleted_at is null and upper(dlegacy.bed_type)=upper(d.bed_type))=1))
                   or exists (select 1 from service_price_versions p
                              where p.organization_id = d.organization_id and p.service_kind = 'IPD_ROOM'
                                and p.service_id = r.id and p.ipd_pricing and p.effective_from <= :at
@@ -130,8 +145,23 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
                   or exists (select 1 from service_price_versions p
                              where p.organization_id = d.organization_id and p.service_kind = 'IPD_BED'
                                and p.ipd_pricing and p.ipd_category_pricing
-                               and p.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(d.bed_type)
+                               and p.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(r.room_type) || ':' || upper(d.bed_type)
                                and p.effective_from <= :at and (p.branch_id = d.branch_id or p.branch_id is null))
+                  or (not exists (select 1 from service_price_versions exact
+                                  where exact.organization_id = d.organization_id and exact.service_kind = 'IPD_BED'
+                                    and exact.ipd_pricing and exact.ipd_category_pricing
+                                    and exact.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(r.room_type) || ':' || upper(d.bed_type)
+                                    and exact.effective_from <= :at and (exact.branch_id = d.branch_id or exact.branch_id is null))
+                      and exists (select 1 from service_price_versions legacy
+                                  where legacy.organization_id = d.organization_id and legacy.service_kind = 'IPD_BED'
+                                    and legacy.ipd_pricing and legacy.ipd_category_pricing
+                                    and legacy.ipd_pricing_category_key = d.branch_id::varchar || ':' || d.ward_id::varchar || ':' || upper(d.bed_type)
+                                    and legacy.effective_from <= :at and (legacy.branch_id = d.branch_id or legacy.branch_id is null)
+                                    and (select count(distinct upper(rlegacy.room_type))
+                                         from beds dlegacy join rooms rlegacy on rlegacy.id=dlegacy.room_id
+                                         where dlegacy.organization_id=d.organization_id and dlegacy.branch_id=d.branch_id
+                                           and dlegacy.ward_id=d.ward_id and dlegacy.deleted_at is null
+                                           and rlegacy.deleted_at is null and upper(dlegacy.bed_type)=upper(d.bed_type))=1))
                   or exists (select 1 from service_price_versions p
                              where p.organization_id = d.organization_id and p.service_kind = 'IPD_ROOM'
                                and p.service_id = r.id and p.ipd_pricing and p.effective_from <= :at

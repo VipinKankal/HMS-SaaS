@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
+
 import { ProfileField } from '../../components/ProfileField';
 
 export function formatDate(value = '') {

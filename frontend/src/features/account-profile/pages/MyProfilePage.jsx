@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 
 import { AccountProfileLayout } from '../layouts/AccountProfileLayout';
-import { getProfileFieldPermissions } from '../utils/profileFieldPermissions';
 import { getProfileRoleConfig } from '../permissions/profileRoleConfig';
+import { getProfileFieldPermissions } from '../utils/profileFieldPermissions';
 import {
   getAccountProfile,
   updateAccountProfile,
@@ -77,16 +77,6 @@ export function MyProfilePage({
     return saved;
   };
 
-  const completion = {
-    isComplete: Boolean(profile?.residentialAddress?.trim() && profile?.emergencyContact?.trim()),
-    percentage: profile
-      ? Math.round((Number(Boolean(profile.residentialAddress?.trim())) + Number(Boolean(profile.emergencyContact?.trim()))) * 50)
-      : 0,
-    missingFields: [
-      !profile?.residentialAddress?.trim() && 'Residential address',
-      !profile?.emergencyContact?.trim() && 'Emergency contact',
-    ].filter(Boolean),
-  };
   const changePassword = profileApi?.changePassword ?? changeAccountPassword;
 
   return (
@@ -100,7 +90,6 @@ export function MyProfilePage({
       loading={loading}
       loadError={loadError}
       onRetry={() => setReload((value) => value + 1)}
-      completion={completion}
       initialSection={initialSection}
       roleName={effectiveRoleName}
       editableFieldsBySection={permissions.editableFieldsBySection}

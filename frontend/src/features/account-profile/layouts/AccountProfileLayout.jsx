@@ -1,21 +1,32 @@
 import '../styles/account-profile.css';
 
-import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Building2, Languages, UserRound, BadgeCheck, LockKeyhole, ShieldCheck, ContactRound, CircleUserRound, CalendarDays } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import {
+  Check,
+  Building2,
+  Languages,
+  UserRound,
+  ArrowRight,
+  BadgeCheck,
+  LockKeyhole,
+  ShieldCheck,
+  ContactRound,
+  CalendarDays,
+  CircleUserRound,
+} from 'lucide-react';
 
 import { ProfileHeader } from '../components/ProfileHeader';
 import { ProfileSidebar } from '../components/ProfileSidebar';
 import { ProfileSection } from '../components/ProfileSection';
 import { ProfileContent } from '../components/ProfileContent';
-import { ProfileCompletion } from '../components/ProfileCompletion';
-import { PersonalInformation } from '../sections/personal/PersonalInformation';
+import { SecuritySettings } from '../sections/security/SecuritySettings';
 import { ContactInformation } from '../sections/contact/ContactInformation';
+import { AccountInformation } from '../sections/account/AccountInformation';
+import { PersonalInformation } from '../sections/personal/PersonalInformation';
+import { ProfilePreferences } from '../sections/preferences/ProfilePreferences';
+import { OwnershipInformation } from '../sections/ownership/OwnershipInformation';
 import { EmploymentInformation } from '../sections/employment/EmploymentInformation';
 import { HospitalBranchInformation } from '../sections/hospital-branch/HospitalBranchInformation';
-import { OwnershipInformation } from '../sections/ownership/OwnershipInformation';
-import { AccountInformation } from '../sections/account/AccountInformation';
-import { SecuritySettings } from '../sections/security/SecuritySettings';
-import { ProfilePreferences } from '../sections/preferences/ProfilePreferences';
 
 const sections = [
   { id: 'personal', label: 'Personal Information', icon: UserRound },
@@ -29,19 +40,52 @@ const sections = [
 ];
 
 const profileDefaults = {
-  fullName: '', gender: '', dateOfBirth: '', email: '', mobile: '',
-  alternateMobile: '', alternateEmail: '', residentialAddress: '', emergencyContact: '',
-  designation: '', employmentType: '', joiningDate: '', preferredLanguage: '',
-  timeZone: '', dateFormat: '', accountId: '', accountCreated: '', lastLogin: '',
-  accountStatus: '', role: '', hospitalName: '', hospitalId: '', branchName: '',
-  branchCode: '', branchStatus: '', branchAddress: '', department: '',
-  workUnit: '', reportingManager: '', organizationStatus: '', ownerName: '',
-  ownerEmail: '', ownerMobile: '', photoUrl: '',
+  fullName: '',
+  gender: '',
+  dateOfBirth: '',
+  email: '',
+  mobile: '',
+  alternateMobile: '',
+  alternateEmail: '',
+  residentialAddress: '',
+  emergencyContact: '',
+  designation: '',
+  employmentType: '',
+  joiningDate: '',
+  preferredLanguage: '',
+  timeZone: '',
+  dateFormat: '',
+  accountId: '',
+  accountCreated: '',
+  lastLogin: '',
+  accountStatus: '',
+  role: '',
+  hospitalName: '',
+  hospitalId: '',
+  branchName: '',
+  branchCode: '',
+  branchStatus: '',
+  branchAddress: '',
+  department: '',
+  workUnit: '',
+  reportingManager: '',
+  organizationStatus: '',
+  ownerName: '',
+  ownerEmail: '',
+  ownerMobile: '',
+  photoUrl: '',
 };
 
 const editableKeysBySection = {
   personal: ['fullName', 'gender', 'dateOfBirth'],
-  contact: ['email', 'mobile', 'alternateMobile', 'alternateEmail', 'residentialAddress', 'emergencyContact'],
+  contact: [
+    'email',
+    'mobile',
+    'alternateMobile',
+    'alternateEmail',
+    'residentialAddress',
+    'emergencyContact',
+  ],
   employment: ['designation', 'employmentType', 'joiningDate'],
   preferences: ['preferredLanguage', 'timeZone', 'dateFormat'],
 };
@@ -64,7 +108,6 @@ export function AccountProfileLayout({
   loading = false,
   loadError = '',
   onRetry,
-  completion,
   initialSection = 'personal',
   roleName = 'Hospital Admin',
   role = 'HOSPITAL_ADMIN',
@@ -86,10 +129,14 @@ export function AccountProfileLayout({
   const visibleSections = allowedSections
     ? sections.filter((section) => allowedSections.includes(section.id))
     : sections;
-  const activeItem = visibleSections.find((section) => section.id === activeSection) ?? visibleSections[0];
+  const activeItem =
+    visibleSections.find((section) => section.id === activeSection) ?? visibleSections[0];
 
   useEffect(() => {
-    if (visibleSections.length && !visibleSections.some((section) => section.id === activeSection)) {
+    if (
+      visibleSections.length &&
+      !visibleSections.some((section) => section.id === activeSection)
+    ) {
       setActiveSection(visibleSections[0].id);
     }
   }, [allowedSections, activeSection, visibleSections]);
@@ -116,13 +163,31 @@ export function AccountProfileLayout({
   const saveSection = async () => {
     setError('');
     if (activeSection === 'contact') {
-      if (!isValidEmail(draft.email)) return setError('Enter a valid email address.');
-      if (!isValidPhone(draft.mobile)) return setError('Enter a valid mobile number.');
-      if (draft.alternateMobile && !isValidPhone(draft.alternateMobile)) return setError('Enter a valid alternate mobile number or leave it blank.');
-      if (draft.alternateEmail && !isValidEmail(draft.alternateEmail)) return setError('Enter a valid alternate email address or leave it blank.');
+      if (!isValidEmail(draft.email)) {
+        setError('Enter a valid email address.');
+        return;
+      }
+      if (!isValidPhone(draft.mobile)) {
+        setError('Enter a valid mobile number.');
+        return;
+      }
+      if (draft.alternateMobile && !isValidPhone(draft.alternateMobile)) {
+        setError('Enter a valid alternate mobile number or leave it blank.');
+        return;
+      }
+      if (draft.alternateEmail && !isValidEmail(draft.alternateEmail)) {
+        setError('Enter a valid alternate email address or leave it blank.');
+        return;
+      }
     }
-    if (activeSection === 'personal' && !draft.fullName?.trim()) return setError('Full name is required.');
-    if (activeSection === 'employment' && role !== 'HOSPITAL_ADMIN') return setError('Employment information is read-only for this role.');
+    if (activeSection === 'personal' && !draft.fullName?.trim()) {
+      setError('Full name is required.');
+      return;
+    }
+    if (activeSection === 'employment' && role !== 'HOSPITAL_ADMIN') {
+      setError('Employment information is read-only for this role.');
+      return;
+    }
 
     const updates = Object.fromEntries(editableFields.map((key) => [key, draft[key]]));
     try {
@@ -153,7 +218,9 @@ export function AccountProfileLayout({
       if (savedProfile) setDraft(savedProfile);
       setNotice('Profile photo updated.');
     } catch (photoError) {
-      setError(photoError instanceof Error ? photoError.message : 'Unable to update profile photo.');
+      setError(
+        photoError instanceof Error ? photoError.message : 'Unable to update profile photo.'
+      );
     }
   };
 
@@ -166,16 +233,23 @@ export function AccountProfileLayout({
       if (savedProfile) setDraft(savedProfile);
       setNotice('Profile photo removed.');
     } catch (photoError) {
-      setError(photoError instanceof Error ? photoError.message : 'Unable to remove profile photo.');
+      setError(
+        photoError instanceof Error ? photoError.message : 'Unable to remove profile photo.'
+      );
     }
   };
 
-  const pageClassName = embedded ? 'profile-page profile-page-embedded' : 'page-content profile-page';
+  const pageClassName = embedded
+    ? 'profile-page profile-page-embedded'
+    : 'page-content profile-page';
   if (loading && !profileInput) {
     return (
       <main className={pageClassName}>
-        <div className="profile-load-state" role="status">
-          <strong>Loading your profile</strong><span>Retrieving account and branch details.</span>
+        <div className="profile-page-inner">
+          <div className="profile-load-state" role="status">
+            <strong>Loading your profile</strong>
+            <span>Retrieving account and branch details.</span>
+          </div>
         </div>
       </main>
     );
@@ -183,9 +257,14 @@ export function AccountProfileLayout({
   if (loadError && !profileInput) {
     return (
       <main className={pageClassName}>
-        <div className="profile-load-state" role="alert">
-          <strong>Your profile could not be loaded</strong><span>{loadError}</span>
-          <button type="button" className="filter-reset" onClick={onRetry}>Retry</button>
+        <div className="profile-page-inner">
+          <div className="profile-load-state" role="alert">
+            <strong>Your profile could not be loaded</strong>
+            <span>{loadError}</span>
+            <button type="button" className="filter-reset" onClick={onRetry}>
+              Retry
+            </button>
+          </div>
         </div>
       </main>
     );
@@ -206,9 +285,23 @@ export function AccountProfileLayout({
       />
     );
   } else if (activeSection === 'contact') {
-    sectionContent = <ContactInformation draft={draft} editing={editing} editableFields={editableFields} onChange={updateDraft} />;
+    sectionContent = (
+      <ContactInformation
+        draft={draft}
+        editing={editing}
+        editableFields={editableFields}
+        onChange={updateDraft}
+      />
+    );
   } else if (activeSection === 'employment') {
-    sectionContent = <EmploymentInformation draft={draft} editing={editing} editableFields={editableFields} onChange={updateDraft} />;
+    sectionContent = (
+      <EmploymentInformation
+        draft={draft}
+        editing={editing}
+        editableFields={editableFields}
+        onChange={updateDraft}
+      />
+    );
   } else if (activeSection === 'hospital') {
     sectionContent = <HospitalBranchInformation profile={profile} role={role} />;
   } else if (activeSection === 'ownership') {
@@ -218,42 +311,66 @@ export function AccountProfileLayout({
   } else if (activeSection === 'security') {
     sectionContent = <SecuritySettings onChangePassword={onChangePassword} />;
   } else if (activeSection === 'preferences') {
-    sectionContent = <ProfilePreferences draft={draft} editing={editing} editableFields={editableFields} onChange={updateDraft} />;
+    sectionContent = (
+      <ProfilePreferences
+        draft={draft}
+        editing={editing}
+        editableFields={editableFields}
+        onChange={updateDraft}
+      />
+    );
   }
 
   return (
     <main className={pageClassName}>
-      <div className="breadcrumbs"><span>{roleName}</span><ArrowRight size={13} aria-hidden="true" /><strong>My Profile</strong></div>
-      <ProfileHeader roleName={roleName} roleBadge={profile.role || roleName} />
-      <ProfileCompletion completion={completion} />
-      <div className="profile-layout">
-        <ProfileSidebar
-          sections={visibleSections}
-          activeSection={activeSection}
-          onSectionChange={(section) => {
-            setActiveSection(section);
-            setEditingSection(null);
-            setError('');
-            setNotice('');
-          }}
-        />
-        <ProfileSection
-          title={activeItem?.label}
-          activeSection={activeSection}
-          canEdit={editableFields.length > 0 && activeSection !== 'security'}
-          editing={editing}
-          onEdit={beginEditing}
-          onSave={saveSection}
-          onCancel={cancelEditing}
-        >
-          {error && <div className="profile-feedback is-error" role="alert">{error}</div>}
-          {notice && <div className="profile-feedback is-success" role="status"><Check size={14} aria-hidden="true" />{notice}</div>}
-          <ProfileContent>{sectionContent}</ProfileContent>
-          <div className="profile-section-footer">
-            <span><CalendarDays size={13} aria-hidden="true" /> Profile details for {profile.accountId}</span>
-            <span>Managed by your HMS account</span>
-          </div>
-        </ProfileSection>
+      <div className="profile-page-inner">
+        <div className="breadcrumbs">
+          <span>{roleName}</span>
+          <ArrowRight size={13} aria-hidden="true" />
+          <strong>My Profile</strong>
+        </div>
+        <ProfileHeader roleName={roleName} roleBadge={profile.role || roleName} />
+        <div className="profile-layout">
+          <ProfileSidebar
+            sections={visibleSections}
+            activeSection={activeSection}
+            onSectionChange={(section) => {
+              setActiveSection(section);
+              setEditingSection(null);
+              setError('');
+              setNotice('');
+            }}
+          />
+          <ProfileSection
+            title={activeItem?.label}
+            activeSection={activeSection}
+            canEdit={editableFields.length > 0 && activeSection !== 'security'}
+            editing={editing}
+            onEdit={beginEditing}
+            onSave={saveSection}
+            onCancel={cancelEditing}
+          >
+            {error && (
+              <div className="profile-feedback is-error" role="alert">
+                {error}
+              </div>
+            )}
+            {notice && (
+              <div className="profile-feedback is-success" role="status">
+                <Check size={14} aria-hidden="true" />
+                {notice}
+              </div>
+            )}
+            <ProfileContent>{sectionContent}</ProfileContent>
+            <div className="profile-section-footer">
+              <span>
+                <CalendarDays size={13} aria-hidden="true" /> Profile details for{' '}
+                {profile.accountId}
+              </span>
+              <span>Managed by your HMS account</span>
+            </div>
+          </ProfileSection>
+        </div>
       </div>
     </main>
   );

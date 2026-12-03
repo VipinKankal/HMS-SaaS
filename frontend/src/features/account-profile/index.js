@@ -8,4 +8,3 @@ export { ProfileAvatar } from './components/ProfileAvatar';
 export { ProfileSection } from './components/ProfileSection';
 export { ProfileField, ProfileSelect } from './components/ProfileField';
 export { ProfileEditActions } from './components/ProfileEditActions';
-export { ProfileCompletion } from './components/ProfileCompletion';

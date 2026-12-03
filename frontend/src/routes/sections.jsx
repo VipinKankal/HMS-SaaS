@@ -111,7 +111,7 @@ function InvitationSetupPasswordRoute() {
 const CustomerSubscriptions = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/customer-subscriptions/CustomerSubscriptions'), 'CustomerSubscriptions');
 const BranchRequestDetailsPage = lazyNamed(() => import('../roles/super-admin/pages/branch-requests/branch-request-details/BranchRequestDetailsPage'), 'BranchRequestDetailsPage');
 const ExpiredSubscriptionsPage = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/expired-subscriptions/ExpiredSubscriptionsPage'), 'ExpiredSubscriptionsPage');
-const HospitalAdminLayout = lazyNamed(() => import('../roles/hospital-admin/HospitalAdminLayout'), 'HospitalAdminLayout');
+const HospitalAdminLayout = lazy(() => import('../roles/hospital-admin/HospitalAdminLayout'));
 
 function HospitalRecordRoute() {
   const { hospitalId } = useParams();
@@ -186,7 +186,17 @@ const routesSection = [
       { path: 'profile', element: <RadiologyMyProfile /> },
     ],
   },
-  { path: 'hospital-admin', element: <HospitalAdminLayout />, children: hospitalAdminRoutes },
+  {
+    path: 'hospital-admin',
+    element: (
+      <HospitalRoleGuard role="HOSPITAL_ADMIN">
+        <Suspense fallback={renderFallback()}>
+          <HospitalAdminLayout />
+        </Suspense>
+      </HospitalRoleGuard>
+    ),
+    children: hospitalAdminRoutes,
+  },
   {
     path: 'hospital-owner',
     element: (

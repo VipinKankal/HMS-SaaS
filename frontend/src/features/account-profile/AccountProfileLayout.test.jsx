@@ -38,6 +38,7 @@ describe('Hospital Admin profile', () => {
     const onSave = vi.fn(async (changes) => ({ ...profile, ...changes }));
 
     render(<AccountProfileLayout profile={profile} onSave={onSave} role="HOSPITAL_ADMIN" />);
+    expect(screen.queryByText('Profile completion')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.clear(screen.getByLabelText('Full Name'));

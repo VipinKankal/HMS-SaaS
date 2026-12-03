@@ -44,6 +44,8 @@ describe('tenant-origin session transport', () => {
     expect(getSessionRoleForPath('TENANT', '/laboratory/worklist')).toBe('LABORATORY');
     expect(getSessionRoleForPath('TENANT', '/hospital/login')).toBe('HOSPITAL');
     expect(loginPathForRole('DOCTOR', 'TENANT')).toBe('/login');
+    expect(loginPathForRole('HOSPITAL_OWNER', 'PLATFORM')).toBe('/login');
+    expect(loginPathForRole('HOSPITAL_ADMIN', 'PLATFORM')).toBe('/login');
     expect(loginPathForRole('SUPER_ADMIN', 'TENANT')).toBe('/login');
     expect(loginPathForRole('SUPER_ADMIN', 'PLATFORM')).toBe('/super-admin/login');
   });
@@ -82,6 +84,20 @@ describe('tenant-origin session transport', () => {
 
     expect(JSON.parse(storage.getItem('hms-doctor-auth'))).toMatchObject({ selectedRole: 'DOCTOR' });
     expect(getSessionManager('DOCTOR').getAuth()).toMatchObject({ accessToken: 'doctor-fixture', selectedRole: 'DOCTOR' });
+  });
+
+  it('restores a stored access token while a refresh is unavailable', async () => {
+    storage.setItem('hms-super-admin-auth', JSON.stringify({
+      accessToken: 'fixture-super-admin',
+      roles: ['SUPER_ADMIN'],
+    }));
+    const manager = new SessionManager('hms-super-admin-auth', 'SUPER_ADMIN');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })));
+
+    await expect(manager.bootstrap()).resolves.toMatchObject({
+      accessToken: 'fixture-super-admin',
+      roles: ['SUPER_ADMIN'],
+    });
   });
 
   it('persists only the refreshed access token while refresh stays in an HttpOnly cookie', async () => {

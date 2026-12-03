@@ -36,6 +36,8 @@ function getSessionRoleForPath(hostType, pathname) {
 }
 
 function loginPathForRole(role, hostType) {
+  if (role !== 'SUPER_ADMIN' && role !== 'HOSPITAL') return '/login';
+  if (role === 'HOSPITAL') return '/login';
   if (hostType === 'PLATFORM') return '/super-admin/login';
   if (hostType !== 'TENANT') return null;
   return '/login';
@@ -141,12 +143,13 @@ class SessionManager {
     if (this.auth?.accessToken) return this.auth;
     if (this.bootstrapPromise) return this.bootstrapPromise;
     const stored = getStoredAuth(this.storageKey);
+    if (stored?.accessToken) this.setAuth(stored);
     this.bootstrapPromise = (async () => {
       try {
         const response = await fetch('/api/v1/auth/refresh', {
           method: 'POST', headers: csrfHeaders(new Headers({ 'Content-Type': 'application/json' })), credentials: 'include',
         });
-        if (!response.ok) return null;
+        if (!response.ok) return this.auth?.accessToken ? this.auth : null;
         const body = await response.json().catch(() => null);
         const auth = body?.data;
         if (!auth?.accessToken) return null;

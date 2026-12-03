@@ -63,6 +63,9 @@
 .carepoint-package-footer strong { display: block; }
 .carepoint-package-footer small { margin-bottom: 4px; color: #8299b8; font-size: 8px; }
 .carepoint-package-footer strong { color: #f0f5fc; font-size: 12px; }
+.carepoint-package-price-details { display: flex; align-items: flex-end; gap: 18px; min-width: 0; }
+.carepoint-package-footer .carepoint-version-tag { font-size: 9px; }
+.carepoint-package-footer .carepoint-version-empty { color: #8299b8; font-size: 9px; }
 .carepoint-package-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .carepoint-package-actions button {
   min-height: 28px;

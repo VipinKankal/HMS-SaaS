@@ -242,7 +242,14 @@ public class MeProfileService {
     }
 
     private User currentUser() {
-        authorization.requireRole("HOSPITAL_ADMIN");
+        authorization.requireAnyRole(
+                "HOSPITAL_OWNER",
+                "HOSPITAL_ADMIN",
+                "DOCTOR",
+                "RECEPTIONIST",
+                "LABORATORY_STAFF",
+                "RADIOLOGY_STAFF",
+                "NURSE");
         return userRepository.findById(authorization.currentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException(PROFILE_NOT_FOUND_CODE, "Current account not found"));
     }

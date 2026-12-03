@@ -1,7 +1,7 @@
 import './ProfilePage.css';
 
 import { useRef, useState, useEffect } from 'react';
-import { X, Mail, Check, MapPin, Pencil, Upload, FileText, KeyRound, Building2, Languages, UserRound, ArrowRight, BadgeCheck, ChevronDown, LockKeyhole, ShieldCheck, CalendarDays, ContactRound, UserRoundCheck, CircleUserRound, } from 'lucide-react';
+import { X, Mail, Check, MapPin, Pencil, Upload, KeyRound, Building2, Languages, UserRound, ArrowRight, BadgeCheck, ChevronDown, LockKeyhole, ShieldCheck, CalendarDays, ContactRound, CircleUserRound, } from 'lucide-react';
 
 const sections = [
   { id: 'personal', label: 'Personal Information', icon: UserRound },
@@ -61,6 +61,10 @@ export function HospitalAdminProfile({
   onRetry,
   completion = { isComplete: false, percentage: 0, missingFields: [] },
   initialSection = 'personal',
+  roleName = 'Hospital Admin',
+  editableFieldsBySection = editableKeysBySection,
+  showPhotoActions = true,
+  embedded = false,
 }) {
   const profile = profileInput ?? profileDefaults;
   const [activeSection, setActiveSection] = useState(initialSection);
@@ -116,7 +120,7 @@ export function HospitalAdminProfile({
       setError('Full name is required.');
       return;
     }
-    const keys = editableKeysBySection[activeSection] ?? [];
+    const keys = editableFieldsBySection[activeSection] ?? [];
     const updates = Object.fromEntries(keys.map((key) => [key, draft[key]]));
     try {
       if (!onSave) throw new Error('Profile updates are not available.');
@@ -196,9 +200,12 @@ export function HospitalAdminProfile({
     }
   };
   const updateDraft = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+  const canEditSection = (section) => (editableFieldsBySection[section] ?? []).length > 0;
+  const canEditField = (field) => (editableFieldsBySection[activeSection] ?? []).includes(field);
+  const pageClassName = embedded ? 'profile-page profile-page-embedded' : 'page-content profile-page';
   if (loading && !profileInput) {
     return (
-      <main className="page-content profile-page">
+      <main className={pageClassName}>
         <div className="profile-load-state" role="status">
           <strong>Loading your profile</strong>
           <span>Retrieving account and branch details.</span>
@@ -208,7 +215,7 @@ export function HospitalAdminProfile({
   }
   if (loadError && !profileInput) {
     return (
-      <main className="page-content profile-page">
+      <main className={pageClassName}>
         <div className="profile-load-state" role="alert">
           <strong>Your profile could not be loaded</strong>
           <span>{loadError}</span>
@@ -217,27 +224,13 @@ export function HospitalAdminProfile({
       </main>
     );
   }
-  return (<main className="page-content profile-page">
-    <div className="breadcrumbs"><span>Hospital Admin</span><ArrowRight size={13} aria-hidden="true" /><strong>My Profile</strong></div>
+  return (<main className={pageClassName}>
+    <div className="breadcrumbs"><span>{roleName}</span><ArrowRight size={13} aria-hidden="true" /><strong>My Profile</strong></div>
     <header className="profile-page-heading">
-      <div><span className="eyebrow">ACCOUNT</span><h1>My Profile</h1><p>View and manage your Hospital Admin profile.</p></div>
-      <span className="profile-role-chip"><ShieldCheck size={14} aria-hidden="true" /> {profile.role || 'Hospital Admin'}</span>
+      <div><span className="eyebrow">ACCOUNT</span><h1>My Profile</h1><p>View and manage your {roleName} profile.</p></div>
+      <span className="profile-role-chip"><ShieldCheck size={14} aria-hidden="true" /> {profile.role || roleName}</span>
     </header>
-
-    <div className="prototype-note profile-prototype-note">
-      <FileText size={14} aria-hidden="true" />
-      <span><strong>Live profile</strong><span className="note-divider">·</span>Profile and security changes are saved to your HMS account.</span>
-    </div>
-
-    <section className={`profile-completion-summary ${completion.isComplete ? 'is-complete' : ''}`} aria-label="Profile completion">
-      <span className="profile-completion-icon">{completion.isComplete ? <UserRoundCheck size={18} /> : <UserRound size={18} />}</span>
-      <div className="profile-completion-copy">
-        <div><strong>{completion.isComplete ? 'Profile details complete' : 'Profile completion'}</strong><span>{completion.isComplete ? 'All required profile fields are filled.' : `Missing: ${completion.missingFields.join(', ')}`}</span></div>
-        <strong className="profile-completion-percent">{completion.percentage}%</strong>
-        <div className="profile-progress-track" role="progressbar" aria-label="Profile completion preview" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completion.percentage}><span style={{ width: `${completion.percentage}%` }} /></div>
-      </div>
-    </section>
-
+ 
     <div className="profile-layout">
       <nav className="profile-section-nav" aria-label="Profile sections">
         <span className="profile-nav-label">PROFILE SETTINGS</span>
@@ -250,7 +243,7 @@ export function HospitalAdminProfile({
       <section className="profile-section-card" aria-labelledby="profile-section-title">
         <div className="profile-section-header">
           <div><span className="eyebrow">{activeSection === 'security' ? 'ACCOUNT PROTECTION' : 'PROFILE DETAILS'}</span><h2 id="profile-section-title">{activeItem.label}</h2></div>
-          {['personal', 'contact', 'employment', 'preferences'].includes(activeSection) && (isEditing ? (<div className="profile-header-actions">
+          {canEditSection(activeSection) && (isEditing ? (<div className="profile-header-actions">
             <button type="button" className="secondary-button" onClick={cancelEditing}><X size={13} aria-hidden="true" /> Cancel</button>
             <button type="button" className="primary-button" onClick={saveSection}><Check size={14} aria-hidden="true" /> Save Changes</button>
           </div>) : (<button type="button" className="secondary-button" onClick={beginEditing}><Pencil size={13} aria-hidden="true" /> Edit</button>))}
@@ -264,39 +257,41 @@ export function HospitalAdminProfile({
             <div className="profile-photo" role="img" aria-label={`${profile.fullName} profile photo`}>
               {draft.photoUrl ? <img src={draft.photoUrl} alt="" aria-hidden="true" /> : <span aria-hidden="true">{getInitials(profile.fullName)}</span>}
             </div>
-            <div className="profile-photo-copy"><strong>Profile photo</strong><span>Upload a photo for your account.</span>
+            <div className="profile-photo-copy"><strong>{profile.fullName}</strong><span>{showPhotoActions ? 'Upload a photo for your account.' : 'Profile photo uploads are not available for owner accounts.'}</span>
+              {showPhotoActions && (
               <div className="profile-photo-actions">
                 <input ref={photoInput} className="sr-only" type="file" accept="image/*" onChange={handlePhotoSelect} aria-label="Upload profile photo" />
                 <button type="button" className="secondary-button" disabled={!isEditing} onClick={() => photoInput.current?.click()}><Upload size={13} aria-hidden="true" /> Change Photo</button>
                 <button type="button" className="profile-remove-photo" disabled={!isEditing || !draft.photoUrl} onClick={handlePhotoRemove}>Remove</button>
               </div>
+              )}
             </div>
           </div>
           <div className="profile-field-grid">
-            <ProfileField label="Full Name" value={draft.fullName} editing={isEditing} onChange={(value) => updateDraft('fullName', value)} />
-            <ProfileSelect label="Gender" value={draft.gender} editing={isEditing} onChange={(value) => updateDraft('gender', value)} options={['Female', 'Male', 'Non-binary', 'Prefer not to say']} />
-            <ProfileField label="Date of Birth" value={isEditing ? draft.dateOfBirth : formatDate(draft.dateOfBirth)} editing={isEditing} type="date" onChange={(value) => updateDraft('dateOfBirth', value)} />
+            <ProfileField label="Full Name" value={draft.fullName} editing={isEditing && canEditField('fullName')} onChange={(value) => updateDraft('fullName', value)} />
+            <ProfileSelect label="Gender" value={draft.gender} editing={isEditing && canEditField('gender')} onChange={(value) => updateDraft('gender', value)} options={['Female', 'Male', 'Non-binary', 'Prefer not to say']} />
+            <ProfileField label="Date of Birth" value={isEditing ? draft.dateOfBirth : formatDate(draft.dateOfBirth)} editing={isEditing && canEditField('dateOfBirth')} type="date" onChange={(value) => updateDraft('dateOfBirth', value)} />
           </div>
         </div>)}
 
         {activeSection === 'contact' && (<div className="profile-section-body">
           <div className="profile-contact-note"><Mail size={15} aria-hidden="true" /><span>Changes to your email and contact information update your HMS account.</span></div>
           <div className="profile-field-grid">
-            <ProfileField label="Email Address" value={draft.email} editing={isEditing} type="email" badge={isEditing ? '' : 'Verified'} onChange={(value) => updateDraft('email', value)} />
-            <ProfileField label="Mobile Number" value={draft.mobile} editing={isEditing} type="tel" onChange={(value) => updateDraft('mobile', value)} />
-            <ProfileField label="Alternate Mobile Number" value={draft.alternateMobile} editing={isEditing} optional onChange={(value) => updateDraft('alternateMobile', value)} />
-            <ProfileField label="Alternate Email" value={draft.alternateEmail} editing={isEditing} optional type="email" onChange={(value) => updateDraft('alternateEmail', value)} />
-            <ProfileField label="Residential Address" value={draft.residentialAddress} editing={isEditing} placeholder="Add your residential address" onChange={(value) => updateDraft('residentialAddress', value)} />
-            <ProfileField label="Emergency Contact" value={draft.emergencyContact} editing={isEditing} placeholder="Add an emergency contact" onChange={(value) => updateDraft('emergencyContact', value)} />
+            <ProfileField label="Email Address" value={draft.email} editing={isEditing && canEditField('email')} type="email" badge={isEditing ? '' : 'Verified'} onChange={(value) => updateDraft('email', value)} />
+            <ProfileField label="Mobile Number" value={draft.mobile} editing={isEditing && canEditField('mobile')} type="tel" onChange={(value) => updateDraft('mobile', value)} />
+            <ProfileField label="Alternate Mobile Number" value={draft.alternateMobile} editing={isEditing && canEditField('alternateMobile')} optional onChange={(value) => updateDraft('alternateMobile', value)} />
+            <ProfileField label="Alternate Email" value={draft.alternateEmail} editing={isEditing && canEditField('alternateEmail')} optional type="email" onChange={(value) => updateDraft('alternateEmail', value)} />
+            <ProfileField label="Residential Address" value={draft.residentialAddress} editing={isEditing && canEditField('residentialAddress')} placeholder="Add your residential address" onChange={(value) => updateDraft('residentialAddress', value)} />
+            <ProfileField label="Emergency Contact" value={draft.emergencyContact} editing={isEditing && canEditField('emergencyContact')} placeholder="Add an emergency contact" onChange={(value) => updateDraft('emergencyContact', value)} />
           </div>
         </div>)}
 
         {activeSection === 'employment' && (<div className="profile-section-body">
           <div className="profile-readonly-notice"><BadgeCheck size={15} aria-hidden="true" /><span>Employment information is saved to your profile.</span></div>
           <div className="profile-field-grid">
-            <ProfileField label="Designation" value={draft.designation} editing={isEditing} onChange={(value) => updateDraft('designation', value)} />
-            <ProfileSelect label="Employment Type" value={draft.employmentType} editing={isEditing} onChange={(value) => updateDraft('employmentType', value)} options={['Full-time', 'Part-time', 'Contract', 'Visiting']} />
-            <ProfileField label="Joining Date" value={isEditing ? draft.joiningDate : formatDate(draft.joiningDate)} editing={isEditing} type="date" onChange={(value) => updateDraft('joiningDate', value)} />
+            <ProfileField label="Designation" value={draft.designation} editing={isEditing && canEditField('designation')} onChange={(value) => updateDraft('designation', value)} />
+            <ProfileSelect label="Employment Type" value={draft.employmentType} editing={isEditing && canEditField('employmentType')} onChange={(value) => updateDraft('employmentType', value)} options={['Full-time', 'Part-time', 'Contract', 'Visiting']} />
+            <ProfileField label="Joining Date" value={isEditing ? draft.joiningDate : formatDate(draft.joiningDate)} editing={isEditing && canEditField('joiningDate')} type="date" onChange={(value) => updateDraft('joiningDate', value)} />
           </div>
         </div>)}
 
@@ -340,9 +335,9 @@ export function HospitalAdminProfile({
         {activeSection === 'preferences' && (<div className="profile-section-body">
           <div className="profile-readonly-notice"><Languages size={15} aria-hidden="true" /><span>Preferences are saved to your profile.</span></div>
           <div className="profile-field-grid">
-            <ProfileSelect label="Preferred Language" value={draft.preferredLanguage} editing={isEditing} onChange={(value) => updateDraft('preferredLanguage', value)} options={['English', 'Hindi', 'Marathi']} />
-            <ProfileSelect label="Time Zone" value={draft.timeZone} editing={isEditing} onChange={(value) => updateDraft('timeZone', value)} options={['Asia/Kolkata', 'UTC']} />
-            <ProfileSelect label="Date Format" value={draft.dateFormat} editing={isEditing} onChange={(value) => updateDraft('dateFormat', value)} options={['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD']} />
+            <ProfileSelect label="Preferred Language" value={draft.preferredLanguage} editing={isEditing && canEditField('preferredLanguage')} onChange={(value) => updateDraft('preferredLanguage', value)} options={['English', 'Hindi', 'Marathi']} />
+            <ProfileSelect label="Time Zone" value={draft.timeZone} editing={isEditing && canEditField('timeZone')} onChange={(value) => updateDraft('timeZone', value)} options={['Asia/Kolkata', 'UTC']} />
+            <ProfileSelect label="Date Format" value={draft.dateFormat} editing={isEditing && canEditField('dateFormat')} onChange={(value) => updateDraft('dateFormat', value)} options={['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD']} />
           </div>
         </div>)}
 

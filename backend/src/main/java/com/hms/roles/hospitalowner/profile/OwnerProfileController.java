@@ -5,6 +5,7 @@ import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.response.ApiResponse;
 import com.hms.modules.auth.dto.response.MeResponse;
 import com.hms.modules.auth.service.MeService;
+import com.hms.modules.user.entity.User;
 import com.hms.modules.user.repository.UserRepository;
 import com.hms.modules.user.service.UserService;
 import com.hms.security.AuthorizationService;

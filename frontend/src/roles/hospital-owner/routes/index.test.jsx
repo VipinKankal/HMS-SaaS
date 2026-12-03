@@ -489,19 +489,19 @@ describe('hospital owner routes', () => {
           await user.click(screen.getByRole('button', { name: /General Ward/ }));
           expect(await screen.findByText('Room 102')).toBeTruthy();
           expect(screen.getByText('Bed 102-A')).toBeTruthy();
+          expect(screen.queryByRole('button', { name: 'Details', exact: true })).toBeNull();
+          await user.click(screen.getByRole('button', { name: 'Price history' }));
+          expect(await screen.findByRole('heading', { name: 'Price history' })).toBeTruthy();
+          const closeButtons = screen.getAllByRole('button', { name: 'Close', exact: true });
+          await user.click(closeButtons[closeButtons.length - 1]);
         } else {
           expect(await screen.findByText(module.record)).toBeTruthy();
+          expect(screen.queryByRole('button', { name: 'Details', exact: true })).toBeNull();
+          await user.click(screen.getByRole('button', { name: 'Price history' }));
+          expect(await screen.findByRole('heading', { name: 'Price history' })).toBeTruthy();
+          const closeButtons = screen.getAllByRole('button', { name: 'Close', exact: true });
+          await user.click(closeButtons[closeButtons.length - 1]);
         }
-
-        await user.click(screen.getByRole('button', { name: 'Details', exact: true }));
-        expect(await screen.findByText('Current price')).toBeTruthy();
-        await user.click(screen.getByRole('button', { name: 'View price history' }));
-        expect(await screen.findByRole('heading', { name: 'Price history' })).toBeTruthy();
-        const closeButtons = screen.getAllByRole('button', { name: 'Close', exact: true });
-        await user.click(closeButtons[closeButtons.length - 1]);
-
-        await user.click(screen.getByRole('button', { name: 'Details', exact: true }));
-        await user.click(screen.getByRole('button', { name: 'Close details' }));
         await user.click(screen.getByRole('button', { name: /^(Edit price|Set price)$/ }));
         expect(screen.getByPlaceholderText('Enter amount')).toBeTruthy();
         await user.click(screen.getByRole('button', { name: 'Cancel' }));

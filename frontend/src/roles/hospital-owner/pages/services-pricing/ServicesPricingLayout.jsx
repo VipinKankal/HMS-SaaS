@@ -29,7 +29,11 @@ import {
   LayoutDashboard,
 } from 'lucide-react';
 
-import { HospitalOwnerProfile } from '../profile/ProfilePage';
+import { MyProfilePage } from '../../../../features/account-profile';
+import {
+  getHospitalOwnerProfile,
+  updateHospitalOwnerProfile,
+} from '../../services/api/hospitalOwnerProfileApi';
 import { useIpdPricing } from '../../hooks/services-pricing/useIpdPricing';
 import { useDoctorFees } from '../../hooks/services-pricing/useDoctorFees';
 import { ownerManagementApi } from '../../services/api/ownerManagementApi';
@@ -61,6 +65,10 @@ import {
 import { HOSPITAL_OWNER_BASE_PATH, HOSPITAL_OWNER_ROUTE_PATHS, HOSPITAL_OWNER_MODULE_PATHS } from '../../routes/paths';
 
 export default function ServicesPricingLayout() {
+  const ownerProfileApi = useMemo(() => ({
+    getProfile: getHospitalOwnerProfile,
+    updateProfile: updateHospitalOwnerProfile,
+  }), []);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const active =
@@ -1003,7 +1011,12 @@ export default function ServicesPricingLayout() {
           )}
 
           {isProfile ? (
-            <HospitalOwnerProfile embedded />
+            <MyProfilePage
+              role="HOSPITAL_OWNER"
+              roleName="Hospital Owner"
+              embedded
+              profileApi={ownerProfileApi}
+            />
           ) : isDoctor ? (
             <>
               <OwnerPlanRecommendations />
@@ -1251,10 +1264,6 @@ export default function ServicesPricingLayout() {
                   data={ipdPricing.data}
                   loading={pricingBranchesLoading || ipdPricing.loading}
                   branchName={branchLabel}
-                  onDetails={(record) => {
-                    setSelected(record);
-                    setModal('details');
-                  }}
                   onHistory={openHistory}
                   onManage={openManage}
                 />
@@ -1633,17 +1642,19 @@ export default function ServicesPricingLayout() {
       >
         {rowMenuRecord &&
           [
-            <MenuItem
-              key="details"
-              onClick={() => {
-                const record = rowMenuRecord;
-                closeRecordMenu();
-                setSelected(record);
-                setModal('details');
-              }}
-            >
-              Details
-            </MenuItem>,
+            !isIpdPricing ? (
+              <MenuItem
+                key="details"
+                onClick={() => {
+                  const record = rowMenuRecord;
+                  closeRecordMenu();
+                  setSelected(record);
+                  setModal('details');
+                }}
+              >
+                Details
+              </MenuItem>
+            ) : null,
             rowMenuRecord.status !== 'Inactive' ? (
               <MenuItem
                 key="manage"

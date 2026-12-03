@@ -35,9 +35,23 @@ const LaboratoryResultEntry = lazy(() => import('../roles/laboratory/pages/Resul
 const RadiologyNotifications = lazy(() => import('../roles/radiology/pages/Notifications'));
 const LaboratoryNotifications = lazy(() => import('../roles/laboratory/pages/Notifications'));
 const LaboratoryReportsHistory = lazy(() => import('../roles/laboratory/pages/ReportsHistory'));
-const LaboratoryProfileSettings = lazy(() => import('../roles/laboratory/pages/ProfileSettings'));
+const LaboratoryProfileSettings = lazy(() => import('../features/account-profile/pages/MyProfilePage').then((module) => ({
+  default: function LaboratoryProfileSettings() {
+    return <module.MyProfilePage role="LABORATORY_STAFF" roleName="Laboratory Staff" embedded />;
+  },
+})));
 const RadiologyCompletedStudies = lazy(() => import('../roles/radiology/pages/CompletedStudies'));
 const DoctorMedicalClearance = lazy(() => import('../roles/doctor/pages/IpdMedicalClearancePage'));
+const DoctorMyProfile = lazy(() => import('../features/account-profile/pages/MyProfilePage').then((module) => ({
+  default: function DoctorMyProfile() {
+    return <module.MyProfilePage role="DOCTOR" roleName="Doctor" embedded />;
+  },
+})));
+const RadiologyMyProfile = lazy(() => import('../features/account-profile/pages/MyProfilePage').then((module) => ({
+  default: function RadiologyMyProfile() {
+    return <module.MyProfilePage role="RADIOLOGY_STAFF" roleName="Radiology Staff" embedded />;
+  },
+})));
 const AddOnPlansPage = lazyNamed(() => import('../roles/super-admin/pages/addons/AddOnPlansPage'), 'AddOnPlansPage');
 const HospitalsPage = lazyNamed(() => import('../roles/super-admin/pages/hospitals/HospitalsPage'), 'HospitalsPage');
 const EmailOutboxPage = lazyNamed(() => import('../roles/super-admin/pages/emails/EmailOutboxPage'), 'EmailOutboxPage');
@@ -142,6 +156,7 @@ const routesSection = [
       { index: true, element: <DoctorMedicalClearance /> },
       { path: 'dashboard', element: <DoctorMedicalClearance /> },
       { path: 'ipd-medical-clearance', element: <DoctorMedicalClearance /> },
+      { path: 'profile', element: <DoctorMyProfile /> },
     ],
   },
   {
@@ -168,6 +183,7 @@ const routesSection = [
       { path: 'study-qc', element: <RadiologyStudyQc /> },
       { path: 'completed-studies', element: <RadiologyCompletedStudies /> },
       { path: 'notifications', element: <RadiologyNotifications /> },
+      { path: 'profile', element: <RadiologyMyProfile /> },
     ],
   },
   { path: 'hospital-admin', element: <HospitalAdminLayout />, children: hospitalAdminRoutes },

@@ -25,14 +25,7 @@ import { HospitalLogoutDialog } from '../../../../../components/HospitalLogoutDi
 import { AppointmentManagement } from '../../appointments/pages/AppointmentManagement';
 import { PatientRegistrationPage } from '../../patients/forms/PatientRegistrationPage';
 import { AppointmentBookingPage } from '../../appointments/forms/AppointmentBookingPage';
-import { HospitalAdminProfile } from '../../../../hospital-admin/features/profile/ProfilePage';
-import {
-  getHospitalAdminProfile,
-  updateHospitalAdminProfile,
-  changeHospitalAdminPassword,
-  removeHospitalAdminProfilePhoto,
-  uploadHospitalAdminProfilePhoto,
-} from '../../../../hospital-admin/features/profile/services/hospitalAdminProfileApi';
+import { MyProfilePage } from '../../../../../features/account-profile/pages/MyProfilePage';
 
 const navItems = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -141,63 +134,11 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
   const [patientProfileId, setPatientProfileId] = useState(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [toast, setToast] = useState('');
-  const [receptionistProfile, setReceptionistProfile] = useState(null);
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [profileError, setProfileError] = useState('');
-  const [profileReload, setProfileReload] = useState(0);
 
   useEffect(() => {
     setActiveNav(initialNav);
   }, [initialNav]);
 
-  useEffect(() => {
-    if (activeNav !== 'My Profile') return undefined;
-    let active = true;
-    setProfileLoading(true);
-    setProfileError('');
-    getHospitalAdminProfile()
-      .then((profile) => {
-        if (active) setReceptionistProfile(profile);
-      })
-      .catch((error) => {
-        if (active) {
-          setProfileError(error instanceof Error ? error.message : 'Unable to load your profile.');
-        }
-      })
-      .finally(() => {
-        if (active) setProfileLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [activeNav, profileReload]);
-
-  useEffect(
-    () => () => {
-      if (receptionistProfile?.photoUrl?.startsWith('blob:')) {
-        URL.revokeObjectURL(receptionistProfile.photoUrl);
-      }
-    },
-    [receptionistProfile?.photoUrl]
-  );
-
-  const saveReceptionistProfile = async (profile) => {
-    const savedProfile = await updateHospitalAdminProfile(profile);
-    setReceptionistProfile((current) => ({ ...savedProfile, photoUrl: current?.photoUrl ?? '' }));
-    return savedProfile;
-  };
-
-  const saveReceptionistPhoto = async (file) => {
-    const savedProfile = await uploadHospitalAdminProfilePhoto(file);
-    setReceptionistProfile(savedProfile);
-    return savedProfile;
-  };
-
-  const removeReceptionistPhoto = async () => {
-    const savedProfile = await removeHospitalAdminProfilePhoto();
-    setReceptionistProfile(savedProfile);
-    return savedProfile;
-  };
 
   function navigate(label) {
     setActiveNav(label);
@@ -307,22 +248,9 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
               canViewPatientIdentifiers={canViewPatientIdentifiers}
             />
           ) : activeNav === 'My Profile' ? (
-            <HospitalAdminProfile
-              profile={receptionistProfile}
-              onSave={saveReceptionistProfile}
-              onPhotoUpload={saveReceptionistPhoto}
-              onPhotoRemove={removeReceptionistPhoto}
-              onChangePassword={changeHospitalAdminPassword}
-              loading={profileLoading}
-              loadError={profileError}
-              onRetry={() => setProfileReload((current) => current + 1)}
+            <MyProfilePage
+              role="RECEPTIONIST"
               roleName="Receptionist"
-              editableFieldsBySection={{
-                personal: ['fullName', 'gender', 'dateOfBirth'],
-                contact: ['email', 'mobile', 'alternateMobile', 'alternateEmail', 'residentialAddress', 'emergencyContact'],
-                preferences: ['preferredLanguage', 'timeZone', 'dateFormat'],
-              }}
-              showPhotoActions
               embedded
             />
           ) : (

@@ -8,7 +8,7 @@ import HospitalAdminSidebar from '../navigation/Sidebar';
 import BedForm from '../features/ward-room-bed/components/BedForm';
 import WardForm from '../features/ward-room-bed/components/WardForm';
 import RoomForm from '../features/ward-room-bed/components/RoomForm';
-import { HospitalAdminProfile } from '../features/profile/ProfilePage';
+import { MyProfilePage } from '../../../features/account-profile/pages/MyProfilePage';
 import { hasSessionPermission } from '../../../services/sessionManager';
 import BedDetails from '../features/ward-room-bed/components/BedDetails';
 import WardDetails from '../features/ward-room-bed/components/WardDetails';
@@ -37,13 +37,7 @@ import {
   occupancyOptions,
   summarizeActiveBedOccupancy,
 } from '../lib/ward-room-bed-data';
-import {
-  getHospitalAdminProfile,
-  updateHospitalAdminProfile,
-  changeHospitalAdminPassword,
-  removeHospitalAdminProfilePhoto,
-  uploadHospitalAdminProfilePhoto,
-} from '../features/profile/services/hospitalAdminProfileApi';
+import { getAccountProfile as getHospitalAdminProfile } from '../../../features/account-profile/services/profileService';
 import {
   saveBed,
   listBeds,
@@ -133,9 +127,6 @@ export default function HospitalAdminLayout() {
     (notification) => !notification.read && !notification.archived
   ).length;
   const [adminProfile, setAdminProfile] = useState(null);
-  const [profileLoading, setProfileLoading] = useState(true);
-  const [profileError, setProfileError] = useState('');
-  const [profileReload, setProfileReload] = useState(0);
   const [dashboardData, setDashboardData] = useState(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState('');
@@ -167,22 +158,15 @@ export default function HospitalAdminLayout() {
     || hasSessionPermission('HOSPITAL_ADMIN', 'IPD_ADMISSION_VIEW');
   useEffect(() => {
     let active = true;
-    setProfileLoading(true);
-    setProfileError('');
     getHospitalAdminProfile()
       .then((profile) => {
         if (active) setAdminProfile(profile);
       })
-      .catch((error) => {
-        if (active) setProfileError(error instanceof Error ? error.message : 'Unable to load your profile.');
-      })
-      .finally(() => {
-        if (active) setProfileLoading(false);
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
-  }, [profileReload]);
+  }, []);
   useEffect(() => {
     if (activeModule !== 'dashboard') return undefined;
     let active = true;
@@ -208,21 +192,6 @@ export default function HospitalAdminLayout() {
     },
     [adminProfile?.photoUrl]
   );
-  const saveAdminProfile = async (profile) => {
-    const savedProfile = await updateHospitalAdminProfile(profile);
-    setAdminProfile((current) => ({ ...savedProfile, photoUrl: current?.photoUrl ?? '' }));
-    return savedProfile;
-  };
-  const saveAdminPhoto = async (file) => {
-    const savedProfile = await uploadHospitalAdminProfilePhoto(file);
-    setAdminProfile(savedProfile);
-    return savedProfile;
-  };
-  const removeAdminPhoto = async () => {
-    const savedProfile = await removeHospitalAdminProfilePhoto();
-    setAdminProfile(savedProfile);
-    return savedProfile;
-  };
   useEffect(() => {
     let active = true;
     const loadInventory = async () => {
@@ -436,16 +405,10 @@ export default function HospitalAdminLayout() {
             onRetry={() => setDashboardReload((current) => current + 1)}
           />
         ) : activeModule === 'profile' ? (
-          <HospitalAdminProfile
-            profile={adminProfile}
-            onSave={saveAdminProfile}
-            onPhotoUpload={saveAdminPhoto}
-            onPhotoRemove={removeAdminPhoto}
-            onChangePassword={changeHospitalAdminPassword}
-            loading={profileLoading}
-            loadError={profileError}
-            onRetry={() => setProfileReload((current) => current + 1)}
-            completion={profileCompletion}
+          <MyProfilePage
+            role="HOSPITAL_ADMIN"
+            roleName="Hospital Admin"
+            embedded
             initialSection={profileInitialSection}
           />
         ) : activeModule === 'notifications' ? (

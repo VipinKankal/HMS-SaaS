@@ -306,6 +306,7 @@ export function IpdPackageForm({
             </Field>
             <Field label="Description" required>
               <textarea
+                aria-label="Description"
                 maxLength={2000}
                 value={draft.description}
                 onChange={(event) => update('description', event.target.value)}

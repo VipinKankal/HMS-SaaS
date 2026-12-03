@@ -1,8 +1,6 @@
-import { lazy } from 'react';
-
 import { HOSPITAL_OWNER_ROUTE_PATHS } from './paths';
+import OwnerWorkspacePage from '../pages/services-pricing/ServicesPricingLayout';
 
-const OwnerWorkspacePage = lazy(() => import('../pages/services-pricing/ServicesPricingLayout'));
 const ownerWorkspaceElement = <OwnerWorkspacePage />;
 
 export const hospitalOwnerRoutes = [

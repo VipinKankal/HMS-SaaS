@@ -76,6 +76,7 @@ class TenantHostResolverTest {
         TenantHostResolver local = new TenantHostResolver(organizations, hospitalUrls, "localhost", "admin,api,www");
         stubActive("citycare");
         assertThat(local.classify("localhost:5173").type()).isEqualTo(TenantHostResolver.HostType.PLATFORM);
+        assertThat(local.classify("127.0.0.1:8080").type()).isEqualTo(TenantHostResolver.HostType.PLATFORM);
         assertThat(local.classify("citycare.localhost:5173").organizationId()).isEqualTo(organizationId);
     }
 

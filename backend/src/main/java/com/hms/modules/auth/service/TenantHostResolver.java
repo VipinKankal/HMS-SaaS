@@ -33,6 +33,9 @@ public class TenantHostResolver {
     public HostResolution classify(String host) {
         String normalized = normalizeHost(host);
         if (normalized == null) return new HostResolution(HostType.UNKNOWN, null, null);
+        if ("localhost".equals(normalized) || "127.0.0.1".equals(normalized)) {
+            return new HostResolution(HostType.PLATFORM, normalized, null);
+        }
         if (normalized.equals(baseDomain)) return new HostResolution(HostType.PLATFORM, normalized, null);
 
         String suffix = "." + baseDomain;

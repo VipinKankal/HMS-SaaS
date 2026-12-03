@@ -112,7 +112,7 @@ function HospitalRecordPage({ hospitalId }) {
       {!loading && !error && hospital && (
         <Stack spacing={2} sx={{ maxWidth: 820 }}>
           <Card sx={{ p: 3 }}>
-            <Typography variant="h6">{hospital.name}</Typography>
+            <Typography component="h2" variant="h5">{hospital.name}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
               Hospital Code: {hospital.code || '—'}
             </Typography>

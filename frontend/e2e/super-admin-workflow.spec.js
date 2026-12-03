@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const BASE = 'http://localhost:8080';
+const BASE = process.env.E2E_BACKEND_URL || 'http://127.0.0.1:8080';
 
 test('Super Admin registers a hospital and opens its details', async ({ page, request }) => {
   const login = await request.post(`${BASE}/api/v1/auth/login`, {

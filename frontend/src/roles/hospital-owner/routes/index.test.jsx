@@ -502,7 +502,9 @@ describe('hospital owner routes', () => {
   }, 30000);
 
   it('declares valid nested paths without hash fragments or absolute child paths', () => {
-    const childPaths = hospitalOwnerRoutes.filter((route) => route.path).map((route) => route.path);
+    const childPaths = hospitalOwnerRoutes
+      .filter((route) => route.path && route.path !== '*')
+      .map((route) => route.path);
 
     expect(childPaths).toEqual(Object.values(HOSPITAL_OWNER_ROUTE_PATHS));
     expect(childPaths.every((path) => !path.startsWith('/') && !path.includes('#'))).toBe(true);

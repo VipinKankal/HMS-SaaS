@@ -140,7 +140,8 @@ public class BranchRegistrationService {
         var reservedHospitalUrl = hospitalUrls.getUrlByOrganization(organization.getId());
         String mainBranchName = request.branches().stream()
                 .filter(branch -> Boolean.TRUE.equals(branch.mainBranch()))
-                .map(BranchRegistrationRequest.BranchEntry::name)
+                .filter(branchEntry -> branchEntry != null)
+                .map(branchEntry -> branchEntry.name())
                 .findFirst().orElse("Main Branch");
         HospitalOwnerInvitationResponse ownerInvitation = invitations.create(
                 new HospitalOwnerInvitationRequest(organization.getId(), ownerEmail, ROLE_HOSPITAL_OWNER, null),

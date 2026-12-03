@@ -92,9 +92,11 @@ public class SubscriptionActivationRequestService {
                     || "INCOMPLETE".equals(onboarding.getOnboardingStatus()))) continue;
 
             Instant startedAt = Instant.now();
-            Plan plan = plans.findById(locked.getPlanId()).orElse(null);
+            Plan plan = plans.findById(locked.getPlanId()).orElseThrow(() ->
+                    new com.hms.common.exception.ResourceNotFoundException("PLAN_NOT_FOUND",
+                            "Subscription plan not found: " + locked.getPlanId()));
             ZonedDateTime end = startedAt.atZone(java.time.ZoneOffset.UTC);
-            String cycle = plan == null || plan.getBillingCycle() == null ? "MONTHLY" : plan.getBillingCycle().toUpperCase();
+            String cycle = plan.getBillingCycle() == null ? "MONTHLY" : plan.getBillingCycle().toUpperCase();
             if ("CUSTOM".equals(cycle) && plan.getDurationMonths() != null) end = end.plusMonths(plan.getDurationMonths());
             else if (cycle.contains("YEAR") || cycle.contains("ANNUAL")) end = end.plusYears(1);
             else if (cycle.contains("QUARTER")) end = end.plusMonths(3);
@@ -189,9 +191,11 @@ public class SubscriptionActivationRequestService {
                 if (onboarding == null || onboarding.getPaymentVerifiedAt() == null
                         || onboarding.getInvitationId() == null || "INCOMPLETE".equals(onboarding.getOnboardingStatus())) continue;
                 Instant startedAt = Instant.now();
-                Plan plan = plans.findById(locked.getPlanId()).orElse(null);
+                Plan plan = plans.findById(locked.getPlanId()).orElseThrow(() ->
+                        new com.hms.common.exception.ResourceNotFoundException("PLAN_NOT_FOUND",
+                                "Subscription plan not found: " + locked.getPlanId()));
                 ZonedDateTime end = startedAt.atZone(java.time.ZoneOffset.UTC);
-                String cycle = plan == null || plan.getBillingCycle() == null ? "MONTHLY" : plan.getBillingCycle().toUpperCase();
+                String cycle = plan.getBillingCycle() == null ? "MONTHLY" : plan.getBillingCycle().toUpperCase();
                 if (cycle.contains("YEAR") || cycle.contains("ANNUAL")) end = end.plusYears(1);
                 else if (cycle.contains("QUARTER")) end = end.plusMonths(3);
                 else if (cycle.contains("WEEK")) end = end.plusWeeks(1);

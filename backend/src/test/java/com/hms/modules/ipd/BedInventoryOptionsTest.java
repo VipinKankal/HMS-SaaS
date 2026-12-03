@@ -22,7 +22,7 @@ class BedInventoryOptionsTest {
         assertThat(options.validType("Cardiac Bed", true)).isTrue();
         assertThat(options.validType("<Cardiac Bed>", true)).isFalse();
         assertThat(options.validType("")).isFalse();
-        assertThat(options.response().bedTypes()).extracting(BedInventoryOptions.Option::code)
+        assertThat(options.response().bedTypes()).extracting(option -> option.code())
                 .contains("SEMI_PRIVATE", "PRIVATE");
     }
 }

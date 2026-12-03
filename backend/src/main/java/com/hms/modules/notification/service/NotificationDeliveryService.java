@@ -53,18 +53,20 @@ public class NotificationDeliveryService {
             NotificationProvider provider = providerRegistry.resolve(channel);
             providerName = provider.name();
             String body = notification.getBody();
+            String markerSource = body == null ? "" : body;
             java.util.regex.Matcher invitationMarker = java.util.regex.Pattern
-                    .compile("__HMS_INVITATION_URL_([0-9a-fA-F-]{36})__").matcher(body == null ? "" : body);
+                    .compile("__HMS_INVITATION_URL_([0-9a-fA-F-]{36})__").matcher(markerSource);
             if (invitationMarker.find()) {
                 String marker = invitationMarker.group();
                 UUID invitationId = UUID.fromString(invitationMarker.group(1));
                 while (invitationMarker.find()) {
                     if (!marker.equals(invitationMarker.group())) throw new IllegalArgumentException("Inconsistent invitation markers");
                 }
-                if (body.replace(marker, "").contains("__HMS_INVITATION_URL_")) throw new IllegalArgumentException("Invalid invitation marker");
+                if (markerSource.replace(marker, "").contains("__HMS_INVITATION_URL_"))
+                    throw new IllegalArgumentException("Invalid invitation marker");
                 String url = invitationService.transientInviteUrl(invitationId);
                 tenantUrls.validateInvitationUrl(url);
-                body = body.replace(marker, "EMAIL".equalsIgnoreCase(channel)
+                body = markerSource.replace(marker, "EMAIL".equalsIgnoreCase(channel)
                         ? NotificationTemplateRenderer.escapeHtml(url) : url);
             } else if (body != null && body.contains("__HMS_INVITATION_URL_")) {
                 throw new IllegalArgumentException("Invalid invitation marker");

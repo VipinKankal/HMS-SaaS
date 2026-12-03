@@ -765,7 +765,7 @@ class Flow03HospitalOwnerBackendIntegrationTests {
         assertThat(report.path("organizationId").asText()).isEqualTo(env.organization().toString());
         assertThat(report.path("branchId").asText()).isEqualTo(onboarding.path("branchId").asText());
 
-        JsonNode accepted = okData(mvc.perform(post("/api/v1/owner/onboarding/" + id + "/plan-recommendation/confirm")
+        okData(mvc.perform(post("/api/v1/owner/onboarding/" + id + "/plan-recommendation/confirm")
                 .header(HttpHeaders.AUTHORIZATION, bearer(ownerToken)).with(tenantHost(ownerToken))
                 .param("accepted", "true")));
         assertThat(jdbc.queryForObject("SELECT owner_plan_decision FROM branch_onboarding WHERE id = ?",

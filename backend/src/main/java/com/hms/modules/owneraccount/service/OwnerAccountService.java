@@ -8,7 +8,6 @@ import com.hms.modules.user.entity.UserCredential;
 import com.hms.modules.user.repository.UserCredentialRepository;
 import com.hms.modules.invitation.entity.HospitalOwnerInvitation;
 import com.hms.modules.invitation.repository.HospitalOwnerInvitationRepository;
-import com.hms.security.AuthorizationService;
 import com.hms.modules.audit.service.AuditService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,19 +20,16 @@ public class OwnerAccountService {
     private final UserRepository userRepository;
     private final UserCredentialRepository credentialRepository;
     private final HospitalOwnerInvitationRepository invitationRepository;
-    private final AuthorizationService authorization;
     private final AuditService audit;
     private final PasswordEncoder passwordEncoder;
 
     public OwnerAccountService(UserRepository userRepository,
                                UserCredentialRepository credentialRepository,
                                HospitalOwnerInvitationRepository invitationRepository,
-                               AuthorizationService authorization, AuditService audit,
-                               PasswordEncoder passwordEncoder) {
+                               AuditService audit, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.credentialRepository = credentialRepository;
         this.invitationRepository = invitationRepository;
-        this.authorization = authorization;
         this.audit = audit;
         this.passwordEncoder = passwordEncoder;
     }
@@ -69,6 +65,8 @@ public class OwnerAccountService {
         invitation.setStatus("ACCEPTED");
         invitation.setAcceptedAt(Instant.now());
         invitationRepository.save(invitation);
+        audit.record(AuditService.AuditEntry.of("OWNER_ACCOUNT", "OWNER_PASSWORD_SETUP",
+                "User", saved.getId()).withOrganization(invitation.getOrganizationId()));
         return saved;
     }
 

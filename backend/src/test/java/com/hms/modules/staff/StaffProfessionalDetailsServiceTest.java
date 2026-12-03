@@ -55,7 +55,6 @@ class StaffProfessionalDetailsServiceTest {
         ArgumentCaptor<Object[]> parameters = ArgumentCaptor.forClass(Object[].class);
         verify(jdbc).update(sql.capture(), parameters.capture());
         assertTrue(sql.getValue().contains("details = details || cast(? as jsonb)"));
-        @SuppressWarnings("unchecked")
         var detailsPatch = new ObjectMapper().readValue((String) parameters.getValue()[0], java.util.Map.class);
         assertEquals("10 Main Street, Northfield", detailsPatch.get("residentialAddress"));
         assertEquals("Front Desk", detailsPatch.get("designation"));
@@ -118,7 +117,6 @@ class StaffProfessionalDetailsServiceTest {
         verify(jdbc, times(2)).update(sql.capture(), parameters.capture());
 
         assertTrue(sql.getAllValues().get(0).contains("details = details || cast(? as jsonb)"));
-        @SuppressWarnings("unchecked")
         var detailsPatch = new ObjectMapper().readValue((String) parameters.getAllValues().get(0)[0],
                 java.util.Map.class);
         assertEquals("Consultant", detailsPatch.get("doctorLevel"));

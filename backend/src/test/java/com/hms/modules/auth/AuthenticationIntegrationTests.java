@@ -159,7 +159,7 @@ class AuthenticationIntegrationTests {
             var second = pool.submit(rotate);
             start.countDown();
             List<RefreshAttempt> attempts = List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
-            assertThat(attempts).filteredOn(RefreshAttempt::succeeded).hasSize(1);
+            assertThat(attempts).filteredOn(attempt -> attempt.succeeded()).hasSize(1);
             assertThat(attempts).filteredOn(attempt -> !attempt.succeeded()).hasSize(1);
             assertThat(attempts.stream().filter(attempt -> !attempt.succeeded()).findFirst().orElseThrow().errorCode())
                     .isEqualTo("AUTH_REFRESH_TOKEN_INVALID");

@@ -8,7 +8,6 @@ import com.hms.modules.user.entity.UserCredential;
 import com.hms.modules.user.repository.UserCredentialRepository;
 import com.hms.modules.invitation.entity.HospitalOwnerInvitation;
 import com.hms.modules.invitation.repository.HospitalOwnerInvitationRepository;
-import com.hms.security.AuthorizationService;
 import com.hms.modules.audit.service.AuditService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,26 +20,23 @@ public class AdminInvitationSetupService {
     private final UserRepository userRepository;
     private final UserCredentialRepository credentialRepository;
     private final HospitalOwnerInvitationRepository invitationRepository;
-    private final AuthorizationService authorization;
     private final AuditService audit;
     private final PasswordEncoder passwordEncoder;
 
     public AdminInvitationSetupService(UserRepository userRepository,
                                        UserCredentialRepository credentialRepository,
                                        HospitalOwnerInvitationRepository invitationRepository,
-                                       AuthorizationService authorization, AuditService audit,
-                                       PasswordEncoder passwordEncoder) {
+                                       AuditService audit, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.credentialRepository = credentialRepository;
         this.invitationRepository = invitationRepository;
-        this.authorization = authorization;
         this.audit = audit;
         this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
     public User setupPassword(String token, String email, String password, String firstName, String lastName) {
-        HospitalOwnerInvitation invitation = invitationRepository.findByTokenHash(hashToken(token))
+        HospitalOwnerInvitation invitation = invitationRepository.findByTokenHashForUpdate(hashToken(token))
                 .orElseThrow(() -> new ResourceNotFoundException("INVITATION_TOKEN_INVALID", "Invalid or expired invitation token"));
         if (!invitation.getEmail().equalsIgnoreCase(email)) {
             throw new ConflictException("EMAIL_MISMATCH", "Email does not match invitation recipient");
@@ -48,12 +44,19 @@ public class AdminInvitationSetupService {
         if (Instant.now().isAfter(invitation.getExpiresAt())) {
             throw new ConflictException("INVITATION_EXPIRED", "Invitation token has expired");
         }
-        if ("ACCEPTED".equals(invitation.getStatus())) {
-            throw new ConflictException("INVITATION_ALREADY_ACCEPTED", "Invitation has already been accepted");
+        if (!HospitalOwnerInvitation.STATUS_PENDING.equals(invitation.getStatus())) {
+            throw new ConflictException("INVITATION_NOT_PENDING",
+                    "Invitation is not available for password setup");
+        }
+        String normalizedEmail = email.trim();
+        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(normalizedEmail,
+                invitation.getOrganizationId())) {
+            throw new ConflictException("INVITATION_ACCOUNT_EXISTS",
+                    "An account already exists for this invitation");
         }
         User user = new User();
         user.setOrganizationId(invitation.getOrganizationId());
-        user.setEmail(email);
+        user.setEmail(normalizedEmail);
         user.setFirstName(firstName);
         user.setLastName(lastName);
         user.setStatus("ACTIVE");
@@ -68,6 +71,8 @@ public class AdminInvitationSetupService {
         invitation.setStatus("ACCEPTED");
         invitation.setAcceptedAt(Instant.now());
         invitationRepository.save(invitation);
+        audit.record(AuditService.AuditEntry.of("ADMIN_SETUP", "ADMIN_PASSWORD_SETUP",
+                "User", saved.getId()).withOrganization(invitation.getOrganizationId()));
         return saved;
     }
 

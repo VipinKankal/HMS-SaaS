@@ -98,7 +98,6 @@ class ServiceMasterServiceTest {
 
     @Test
     void createRejectsUnknownServiceCategory() {
-        UUID organizationId = UUID.randomUUID();
         assertThatThrownBy(() -> service.create(new ServiceMasterRequest(
                 "LAB001", "CBC", null, "LAB", "UNKNOWN", null, null, null, null, null)))
                 .isInstanceOf(BusinessValidationException.class)

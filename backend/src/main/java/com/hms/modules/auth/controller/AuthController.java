@@ -127,10 +127,6 @@ public class AuthController {
                 .body(ApiResponse.success(null, "Logged out successfully", requestId));
     }
 
-    private ResponseEntity<ApiResponse<AuthResponse>> authResponse(AuthResponse auth, String message, String requestId) {
-        return authResponse(auth, message, requestId, false);
-    }
-
     private ResponseEntity<ApiResponse<AuthResponse>> authResponse(AuthResponse auth, String message, String requestId, boolean secure) {
         String refreshToken = auth.refreshToken();
         AuthResponse clientAuth = new AuthResponse(auth.accessToken(), null, auth.tokenType(), auth.expiresIn(),

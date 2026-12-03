@@ -1,7 +1,6 @@
 package com.hms.modules.hospitalurl.service;
 
 import com.hms.common.exception.ConflictException;
-import com.hms.modules.audit.service.AuditService;
 import com.hms.modules.auth.service.TenantUrlBuilder;
 import com.hms.modules.branch.entity.Branch;
 import com.hms.modules.branch.repository.BranchRepository;
@@ -32,7 +31,7 @@ class HospitalUrlServiceTest {
     final OrganizationRepository organizations = mock(OrganizationRepository.class);
     final TenantUrlBuilder builder = mock(TenantUrlBuilder.class);
     final HospitalUrlService service = new HospitalUrlService(urls, history, authorization,
-            mock(AuditService.class), branches, builder, organizations);
+            branches, builder, organizations);
     HospitalUrl url;
 
     @BeforeEach void setup() {

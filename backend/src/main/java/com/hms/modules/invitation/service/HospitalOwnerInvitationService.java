@@ -480,8 +480,8 @@ public class HospitalOwnerInvitationService {
                             "ORGANIZATION_NOT_FOUND", "Organization not found"));
             String mainBranchName = branchRepository.findByOrganizationIdOrderByNameAsc(organization.getId())
                     .stream()
-                    .filter(Branch::isMainBranch)
-                    .map(Branch::getName)
+                    .filter(branch -> branch.isMainBranch())
+                    .map(branch -> branch.getName())
                     .findFirst()
                     .orElse("Main Branch");
             templateParams.put("mainBranchName", mainBranchName);
@@ -727,7 +727,7 @@ public class HospitalOwnerInvitationService {
         }
         onboardingRepository.findFirstByBranchIdAndStatusNotOrderByCreatedAtDesc(
                 invitation.getBranchId(), BranchOnboarding.STATUS_CANCELLED)
-                .filter(BranchOnboarding::isInvitationUnlocked)
+                .filter(onboarding -> onboarding.isInvitationUnlocked())
                 .ifPresent(onboarding -> {
                     onboarding.setAdminEmail(invitation.getEmail());
                     onboarding.setInvitationId(invitation.getId());

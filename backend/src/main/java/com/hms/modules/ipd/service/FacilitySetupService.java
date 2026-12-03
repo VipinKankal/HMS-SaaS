@@ -211,7 +211,7 @@ public class FacilitySetupService {
                 new Requirement("room", "At least one room", 0, false),
                 new Requirement("bed", "At least one available bed", 0, false));
         return new Setup(null, branchId, "NOT_STARTED", null, null, requirements,
-                requirements.stream().map(Requirement::label).toList(), false);
+                requirements.stream().map(requirement -> requirement.label()).toList(), false);
     }
 
     private Setup evaluate(Batch batch) {
@@ -289,7 +289,8 @@ public class FacilitySetupService {
                         overCapacity == 0),
                 new Requirement("bed_numbers", "Bed numbers are unique", duplicateBedNumbers,
                         duplicateBedNumbers == 0));
-        List<String> unmet = requirements.stream().filter(r -> !r.complete()).map(Requirement::label).toList();
+        List<String> unmet = requirements.stream().filter(r -> !r.complete())
+                .map(requirement -> requirement.label()).toList();
         boolean canComplete = FacilitySetupBatch.IN_PROGRESS.equals(batch.status()) && unmet.isEmpty();
         return new Setup(setupId, branchId, batch.status(), batch.completedAt(), batch.completedBy(),
                 requirements, unmet, canComplete);

@@ -64,7 +64,10 @@ public class EmailOutboxService {
         email.setOrganizationId(organizationId);
         email.setBranchId(branchId);
         email.setActorId(actorId);
-        return outboxRepository.save(email);
+        EmailOutbox saved = outboxRepository.save(email);
+        audit.record(AuditService.AuditEntry.of("EMAIL", "EMAIL_QUEUED", "EmailOutbox", saved.getId())
+                .withOrganization(organizationId));
+        return saved;
     }
 
     @Transactional
@@ -117,6 +120,6 @@ public class EmailOutboxService {
 
     private int nextAttempt(UUID emailId) {
         return attemptRepository.findByEmailOutboxIdOrderByAttemptNumberAsc(emailId).stream()
-                .mapToInt(EmailDeliveryAttempt::getAttemptNumber).max().orElse(0) + 1;
+                .mapToInt(attempt -> attempt.getAttemptNumber()).max().orElse(0) + 1;
     }
 }

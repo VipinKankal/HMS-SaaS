@@ -40,7 +40,7 @@ class EmailOutboxServiceTest {
         service.markFailed(id, 99, "SMTP", "failed");
         service.markSent(id, "message", "ok");
         service.markFailed(id, 100, "SMTP", "late failure");
-        assertThat(history).extracting(EmailDeliveryAttempt::getAttemptNumber).containsExactly(1,2);
+        assertThat(history).extracting(attempt -> attempt.getAttemptNumber()).containsExactly(1,2);
         assertThat(e.getStatus()).isEqualTo(EmailOutbox.STATUS_SENT);
     }
 

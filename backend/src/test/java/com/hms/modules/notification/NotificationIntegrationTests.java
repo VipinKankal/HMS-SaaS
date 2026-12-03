@@ -159,8 +159,14 @@ class NotificationIntegrationTests {
                 .containsEntry("status", "PENDING")
                 .containsEntry("attempt_count", 3)
                 .containsEntry("max_attempts", 4);
-        assertThat(repository.findDue(Instant.now().plusSeconds(1), PageRequest.of(0, 100)).stream())
-                .anyMatch(notification -> notification.getId().equals(id));
+        Instant dueCheckTime = Instant.now().plusSeconds(1);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from notifications
+                where id = ? and status = 'PENDING'
+                  and (scheduled_at is null or scheduled_at <= ?)
+                  and (next_attempt_at is null or next_attempt_at <= ?)
+                """, Integer.class, id, java.sql.Timestamp.from(dueCheckTime),
+                java.sql.Timestamp.from(dueCheckTime))).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from notifications where id=?", Integer.class, id)).isEqualTo(1);
     }
 

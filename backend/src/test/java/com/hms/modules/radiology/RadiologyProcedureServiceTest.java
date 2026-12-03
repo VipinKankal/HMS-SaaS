@@ -243,7 +243,7 @@ class RadiologyProcedureServiceTest {
         var created = service.createBulk(List.of(
                 new RadiologyProcedureRequest("Chest X-Ray", "XRC", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null),
                 new RadiologyProcedureRequest("Chest X-Ray Duplicate", "XRC", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
-        assertThat(created).extracting(RadiologyProcedureResponse::code).containsExactly("RAD001", "RAD002");
+        assertThat(created).extracting(procedure -> procedure.code()).containsExactly("RAD001", "RAD002");
     }
 
     @Test

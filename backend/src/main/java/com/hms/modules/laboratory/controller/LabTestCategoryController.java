@@ -208,17 +208,6 @@ public class LabTestCategoryController {
         return ResponseEntity.noContent().build();
     }
 
-    private LabTestCategoryResponse require(UUID id, UUID organizationId) {
-        return jdbc.query("select id, code, name, description, status, deleted_at, created_at, updated_at "
-                        + "from lab_test_categories where id = ? and organization_id = ?",
-                (rs, row) -> new LabTestCategoryResponse(
-                        rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
-                        rs.getString("description"), effectiveStatus(rs.getString("status"), rs.getTimestamp("deleted_at")),
-                        rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant()),
-                id, organizationId).stream().findFirst().orElseThrow(() ->
-                new ResourceNotFoundException("LAB_TEST_CATEGORY_NOT_FOUND", "Laboratory test category not found"));
-    }
-
     private LabTestCategoryResponse requireForUpdate(UUID id, UUID organizationId) {
         return jdbc.query("select id, code, name, description, status, deleted_at, created_at, updated_at "
                         + "from lab_test_categories where id = ? and organization_id = ? for update",

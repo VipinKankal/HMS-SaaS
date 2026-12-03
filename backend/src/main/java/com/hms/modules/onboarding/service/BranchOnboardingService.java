@@ -856,16 +856,15 @@ public class BranchOnboardingService {
         Instant now = Instant.now();
         boolean superAdminVisit = "SUPER_ADMIN_ONBOARDING".equals(onboarding.getRequestSource())
                 && onboarding.isVisitRequired();
-        if (superAdminVisit && "REJECT".equals(decision)
-                && (reason == null || reason.isBlank() || reason.trim().length() > 500))
-            throw new BusinessValidationException("REJECTION_REASON_REQUIRED",
-                    "Enter a rejection reason of at most 500 characters");
         onboarding.setOwnerPlanDecision(decision);
         onboarding.setOwnerPlanDecisionReason(reason == null || reason.isBlank() ? null : reason.trim());
         onboarding.setOwnerPlanDecisionBy(authorization.currentUserId());
         onboarding.setOwnerPlanDecisionAt(now);
         onboarding.setPlanRecommendationStatus("ACCEPT".equals(decision) ? "ACCEPTED" : "DECLINED");
         if (superAdminVisit && "REJECT".equals(decision)) {
+            if (reason == null || reason.isBlank() || reason.trim().length() > 500)
+                throw new BusinessValidationException("REJECTION_REASON_REQUIRED",
+                        "Enter a rejection reason of at most 500 characters");
             onboarding.setStatus(BranchOnboarding.STATUS_REJECTED);
             onboarding.setRejectionSource("HOSPITAL_OWNER");
             onboarding.setRejectionReason(reason.trim());
@@ -1980,11 +1979,6 @@ public class BranchOnboardingService {
             return true;
         return exceedsLimit(monthlyVisitsEstimate, plan.getMonthlyVisitLimit())
                 || exceedsLimit(systemUsersEstimate, plan.getUserLimit());
-    }
-
-    private boolean exceedsUsageLimits(BranchOnboarding onboarding, Plan plan) {
-        return exceedsLimit(onboarding.getMonthlyVisitsEstimate(), plan.getMonthlyVisitLimit())
-                || exceedsLimit(onboarding.getSystemUsersEstimate(), plan.getUserLimit());
     }
 
     private boolean exceedsLimit(Integer estimate, Integer limit) {

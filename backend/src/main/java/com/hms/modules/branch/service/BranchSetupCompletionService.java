@@ -76,7 +76,8 @@ public class BranchSetupCompletionService {
             throw new BusinessValidationException("BRANCH_SETUP_STATUS_INVALID", "Persisted branch setup status is invalid");
         UUID org = branch.getOrganization().getId();
         boolean organizationValid = organizations.findById(org).filter(o -> "ACTIVE".equals(o.getStatus())).isPresent();
-        long mains = branches.findByOrganizationIdOrderByNameAsc(org).stream().filter(Branch::isMainBranch).count();
+        long mains = branches.findByOrganizationIdOrderByNameAsc(org).stream()
+                .filter(candidate -> candidate.isMainBranch()).count();
         boolean structure = organizationValid && mains == 1 && text(branch.getName()) && text(branch.getAddressLine1())
                 && text(branch.getCity()) && text(branch.getState()) && text(branch.getPostalCode());
         boolean registration = text(branch.getCode()) && text(branch.getPhone()) && text(branch.getEmail())
@@ -97,7 +98,7 @@ public class BranchSetupCompletionService {
                     .digest(input.getBytes(StandardCharsets.UTF_8)));
             return new Setup(branch.getId(), branch.getSetupStatus(), revision, "NOT_VERIFIED",
                     branch.isMainBranch() ? "HOSPITAL_OWNER" : "HOSPITAL_ADMIN", steps,
-                    steps.stream().map(Step::requirement).filter(Objects::nonNull).toList());
+                    steps.stream().map(step -> step.requirement()).filter(Objects::nonNull).toList());
         } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
     private static boolean text(String s) { return s != null && !s.isBlank(); }

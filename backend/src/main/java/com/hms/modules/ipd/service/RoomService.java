@@ -70,7 +70,6 @@ public class RoomService {
         Room room = repository.findById(id).orElseThrow(() -> missing());
         scope(room.getOrganizationId(), room.getBranchId());
         facilitySetup.requireRecordVisible(room.getFacilitySetupId(), room.getCreatedBy());
-        long bedCount = beds.countByRoomIdAndDeletedAtIsNull(id);
         long activeAssignments = assignments.countByRoomIdAndStatus(id, "ACTIVE");
         long reservedBeds = beds.countByRoomIdAndStatusAndDeletedAtIsNull(id, "RESERVED");
         long maintenanceBeds = beds.countByRoomIdAndStatusAndDeletedAtIsNull(id, "MAINTENANCE")

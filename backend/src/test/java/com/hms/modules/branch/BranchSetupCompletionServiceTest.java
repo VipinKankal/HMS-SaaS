@@ -42,7 +42,8 @@ class BranchSetupCompletionServiceTest {
     }
     @Test void returnsFiveCanonicalStepsAndFailsClosedWithoutProviderEvidence() {
         var s=service.get(id);
-        assertThat(s.steps()).extracting(BranchSetupCompletionService.Step::label).containsExactlyElementsOf(BranchSetupCompletionService.LABELS);
+        assertThat(s.steps()).extracting(step -> step.label())
+                .containsExactlyElementsOf(BranchSetupCompletionService.LABELS);
         assertThat(s.unmetRequirements()).contains("EXACT_INVITATION_PROVIDER_EVIDENCE_UNAVAILABLE");
         assertThat(s.deliveryState()).isEqualTo("NOT_VERIFIED");
         assertThat(service.complete(id,s.expectedRevision(),"key").setupStatus()).isEqualTo("SETUP_PENDING");

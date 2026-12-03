@@ -13,7 +13,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerMapping;
 import java.io.IOException;
 import java.util.Map;
-import java.util.UUID;
 
 import com.hms.security.AuthenticatedUser;
 import com.hms.modules.auth.service.TenantHostResolver;

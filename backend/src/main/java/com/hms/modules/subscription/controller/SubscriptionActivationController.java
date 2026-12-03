@@ -2,7 +2,6 @@ package com.hms.modules.subscription.controller;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
-import com.hms.modules.subscription.entity.Subscription;
 import com.hms.modules.subscription.entity.SubscriptionActivation;
 import com.hms.modules.subscription.repository.SubscriptionRepository;
 import com.hms.modules.subscription.repository.SubscriptionActivationRepository;

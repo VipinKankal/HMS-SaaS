@@ -385,14 +385,15 @@ public class BedService {
     private static String blank(String value) { return value==null || value.isBlank() ? null : value.trim(); }
     private static Set<String> equipment(String value) {
         return value == null || value.isBlank() ? Set.of()
-                : Arrays.stream(value.split(",")).map(String::trim).filter(item -> !item.isEmpty())
+                : Arrays.stream(value.split(",")).map(item -> item.trim()).filter(item -> !item.isEmpty())
                         .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
     private static void invalid(String code,String message) { throw new BusinessValidationException(code,message); }
     private static void conflict(String code,String message) { throw new ConflictException(code,message); }
     private static String requireReason(String reason) {
-        if (reason == null || reason.isBlank() || reason.trim().length() > 500)
+        String normalized = reason == null ? "" : reason.trim();
+        if (normalized.isEmpty() || normalized.length() > 500)
             invalid("REASON_REQUIRED", "A reason of 1 to 500 characters is required");
-        return reason.trim();
+        return normalized;
     }
 }

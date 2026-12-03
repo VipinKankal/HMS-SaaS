@@ -6,7 +6,6 @@ import com.hms.modules.onboarding.entity.BranchOnboarding;
 import com.hms.modules.onboarding.repository.BranchOnboardingRepository;
 import com.hms.modules.subscription.entity.SubscriptionActivation;
 import com.hms.modules.subscription.repository.SubscriptionActivationRepository;
-import com.hms.modules.subscription.repository.SubscriptionRepository;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.modules.notification.entity.Notification;
 import com.hms.modules.notification.entity.NotificationLog;
@@ -40,7 +39,6 @@ public class TimelineService {
     private final HospitalUrlRepository urlRepository;
     private final BranchOnboardingRepository branchOnboarding;
     private final SubscriptionActivationRepository subscriptionActivations;
-    private final SubscriptionRepository subscriptions;
     private final AuditLogRepository auditLogs;
     private final AuthorizationService authorization;
     private final BranchRepository branches;
@@ -53,7 +51,6 @@ public class TimelineService {
                            HospitalUrlRepository urlRepository,
                            BranchOnboardingRepository branchOnboarding,
                            SubscriptionActivationRepository subscriptionActivations,
-                           SubscriptionRepository subscriptions,
                            AuditLogRepository auditLogs,
                            AuthorizationService authorization, BranchRepository branches,
                            NotificationRepository notifications, NotificationLogRepository notificationLogs) {
@@ -63,7 +60,6 @@ public class TimelineService {
         this.urlRepository = urlRepository;
         this.branchOnboarding = branchOnboarding;
         this.subscriptionActivations = subscriptionActivations;
-        this.subscriptions = subscriptions;
         this.auditLogs = auditLogs;
         this.authorization = authorization;
         this.branches = branches;

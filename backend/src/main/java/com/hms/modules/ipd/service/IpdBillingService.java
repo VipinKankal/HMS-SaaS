@@ -247,10 +247,10 @@ public class IpdBillingService {
         }
         String paymentStatus=paymentStatus(paymentRecords,expectedCurrency);
         BigDecimal totalIpdBill=bills.stream().map(bill -> (BigDecimal)bill.get("grand_total"))
-            .filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add);
+            .filter(Objects::nonNull).reduce(BigDecimal.ZERO, (left, right) -> left.add(right));
         BigDecimal totalPaid=bills.stream().map(bill ->
             ((BigDecimal)bill.get("ledger_paid")).subtract((BigDecimal)bill.get("ledger_refunded")))
-            .reduce(BigDecimal.ZERO,BigDecimal::add).max(BigDecimal.ZERO);
+            .reduce(BigDecimal.ZERO, (left, right) -> left.add(right)).max(BigDecimal.ZERO);
         DischargeSettlement summary=summarizeSettlement(totalIpdBill,totalPaid,outstanding,
             paymentStatus,!bills.isEmpty(),discrepancies.isEmpty(),discrepancies);
         boolean ledgerSettled=!bills.isEmpty() && outstanding.signum()==0 && discrepancies.isEmpty();

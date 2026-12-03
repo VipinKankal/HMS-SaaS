@@ -1,6 +1,5 @@
 package com.hms.modules.ipd.service;
 
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import com.hms.common.pagination.PropertyPaths;
 import org.springframework.data.domain.Sort;

@@ -12,7 +12,6 @@ import com.hms.modules.hospitalurl.entity.HospitalUrlHistory;
 import com.hms.modules.hospitalurl.repository.HospitalUrlRepository;
 import com.hms.modules.hospitalurl.repository.HospitalUrlHistoryRepository;
 import com.hms.security.AuthorizationService;
-import com.hms.modules.audit.service.AuditService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -25,19 +24,17 @@ public class HospitalUrlService {
     private final HospitalUrlRepository urlRepository;
     private final HospitalUrlHistoryRepository historyRepository;
     private final AuthorizationService authorization;
-    private final AuditService audit;
     private final BranchRepository branches;
     private final TenantUrlBuilder tenantUrls;
     private final OrganizationRepository organizations;
 
     public HospitalUrlService(HospitalUrlRepository urlRepository,
                               HospitalUrlHistoryRepository historyRepository,
-                              AuthorizationService authorization, AuditService audit, BranchRepository branches,
+                              AuthorizationService authorization, BranchRepository branches,
                               TenantUrlBuilder tenantUrls, OrganizationRepository organizations) {
         this.urlRepository = urlRepository;
         this.historyRepository = historyRepository;
         this.authorization = authorization;
-        this.audit = audit;
         this.branches = branches;
         this.tenantUrls = tenantUrls;
         this.organizations = organizations;
@@ -139,7 +136,7 @@ public class HospitalUrlService {
 
     private void requireMainBranchSetup(UUID organizationId) {
         var mainBranches = branches.findByOrganizationIdOrderByNameAsc(organizationId).stream()
-                .filter(Branch::isMainBranch).toList();
+                .filter(branch -> branch.isMainBranch()).toList();
         if (mainBranches.size() != 1 || !Branch.SETUP_COMPLETED.equals(mainBranches.getFirst().getSetupStatus())) {
             throw new ConflictException("MAIN_BRANCH_SETUP_REQUIRED",
                     "Exactly one Main Branch with completed setup is required to activate or unlock the hospital URL.");

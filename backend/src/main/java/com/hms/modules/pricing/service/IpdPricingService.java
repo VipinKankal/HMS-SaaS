@@ -396,9 +396,9 @@ public class IpdPricingService {
                     && applicable.amount() != null;
             item.put("pricing_status",priceReady?"CONFIGURED":"PRICING_REQUIRED");
             item.put("pricing_readiness",priceReady?"PRICE_READY":"PRICE_PENDING");
-            item.put("applicable_price",priceReady?applicable.amount():null);
+            item.put("applicable_price",applicable != null && priceReady ? applicable.amount() : null);
             item.put("applicable_price_kind",applicable==null?null:applicable.kind());
-            item.put("applicable_price_version_id",priceReady?applicable.versionId():null);
+            item.put("applicable_price_version_id",applicable != null && priceReady ? applicable.versionId() : null);
             if (!priceReady) item.put("applicable_category_pricing",false);
         }
         Long total=jdbc.queryForObject("select count(*) "+query,Long.class,params);

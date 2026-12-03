@@ -11,7 +11,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.LoginAuditService;
-import com.hms.modules.auth.service.TenantHostResolver;
 import com.hms.modules.auth.dto.request.ChangePasswordRequest;
 import com.hms.modules.auth.dto.request.ForgotPasswordRequest;
 import com.hms.modules.auth.dto.request.LoginRequest;

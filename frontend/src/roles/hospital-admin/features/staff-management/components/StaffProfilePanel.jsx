@@ -4,17 +4,24 @@ import { useEffect } from 'react';
 import {
   X,
   Edit3,
-  UserRound,
   UserRoundX,
   ShieldCheck,
   ChevronRight,
-  ClipboardList,
-  BriefcaseMedical,
+  MailPlus,
 } from 'lucide-react';
 
+import { getStaffRoleIcon } from '../staffRoleIcons';
 import { fullName, formatStaffDate, roleDescription } from '../../../lib/staff-management-data';
 
-export function StaffProfilePanel({ member, error, onClose, onEdit, onStatus, onRemove }) {
+export function StaffProfilePanel({
+  member,
+  error,
+  onClose,
+  onEdit,
+  onStatus,
+  onRemove,
+  onResendInvitation,
+}) {
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
@@ -64,6 +71,7 @@ export function StaffProfilePanel({ member, error, onClose, onEdit, onStatus, on
       .filter(Boolean)
       .join(', ');
   const status = member.status || 'Unknown';
+  const RoleIcon = getStaffRoleIcon(member.role);
 
   return (
     <div
@@ -86,9 +94,6 @@ export function StaffProfilePanel({ member, error, onClose, onEdit, onStatus, on
           </button>
         </div>
         <div className="drawer-title staff-profile-title">
-          <span className="drawer-title-icon">
-            <BriefcaseMedical size={19} />
-          </span>
           <div>
             <h2 id="staff-profile-title">{fullName(member)}</h2>
             <span>
@@ -132,6 +137,18 @@ export function StaffProfilePanel({ member, error, onClose, onEdit, onStatus, on
             </span>
             <ChevronRight size={15} />
           </button>
+          {member.accountStatus === 'Pending Activation' && onResendInvitation && (
+            <button onClick={onResendInvitation}>
+              <span className="drawer-action-icon status-action-icon">
+                <MailPlus size={15} />
+              </span>
+              <span>
+                <strong>Resend activation email</strong>
+                <small>Send a new staff account invitation</small>
+              </span>
+              <ChevronRight size={15} />
+            </button>
+          )}
           <button className="remove-action" onClick={onRemove}>
             <span className="drawer-action-icon remove-action-icon">
               <UserRoundX size={15} />
@@ -144,7 +161,7 @@ export function StaffProfilePanel({ member, error, onClose, onEdit, onStatus, on
           </button>
         </div>
         <div className="drawer-divider" />
-        <ProfileSection title="PERSONAL INFORMATION" icon={<UserRound size={13} />}>
+        <ProfileSection title="PERSONAL INFORMATION">
           <Detail label="First name" value={member.firstName} />
           <Detail label="Middle name" value={member.middleName} />
           <Detail label="Last name" value={member.lastName} />
@@ -154,7 +171,7 @@ export function StaffProfilePanel({ member, error, onClose, onEdit, onStatus, on
           <Detail label="Mobile" value={member.mobile} />
           <Detail label="Address" value={address} />
         </ProfileSection>
-        <ProfileSection title="EMPLOYMENT" icon={<ClipboardList size={13} />}>
+        <ProfileSection title="EMPLOYMENT">
           <Detail label="Employment type" value={member.employmentType} />
           <Detail label="Joining date" value={formatStaffDate(member.joiningDate)} />
           <Detail label="Invitation status" value={member.invitationStatus} />
@@ -163,16 +180,11 @@ export function StaffProfilePanel({ member, error, onClose, onEdit, onStatus, on
         </ProfileSection>
         <ProfileSection
           title={`${(member.role || 'Staff').toUpperCase()} INFORMATION`}
-          icon={<BriefcaseMedical size={13} />}
-        >
+         >
           {roleDetails.map(([label, value]) => (
             <Detail label={label} value={value} key={label} />
           ))}
         </ProfileSection>
-        <div className="staff-profile-footer">
-          <ShieldCheck size={13} />
-          <span>Information loaded from the hospital staff API.</span>
-        </div>
       </aside>
     </div>
   );

@@ -3,26 +3,21 @@
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import {
   X,
-  Filter,
   Search,
-  ScanLine,
-  Sparkles,
   Building2,
   FilePlus2,
   UserRound,
   UsersRound,
   ShieldCheck,
-  Stethoscope,
   ChevronRight,
-  FlaskConical,
-  ClipboardList,
 } from 'lucide-react';
 
+import { getStaffRoleIcon } from './staffRoleIcons';
 import { StaffFormDialog } from './components/StaffFormDialog';
 import { StaffProfilePanel } from './components/StaffProfilePanel';
 import { StaffWorkflowDialog } from './components/StaffWorkflowDialog';
+import { fullName, staffRoles } from '../../lib/staff-management-data';
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
-import { fullName, staffRoles, rolePosition } from '../../lib/staff-management-data';
 import {
   createStaff,
   removeStaff,
@@ -30,14 +25,9 @@ import {
   getStaffProfile,
   getStaffDirectory,
   changeStaffEmploymentStatus,
+  resendStaffInvitation,
 } from './services/staffApi';
 
-const roleIcons = {
-  Doctor: Stethoscope,
-  Receptionist: ClipboardList,
-  'Lab staff': FlaskConical,
-  'Radiology staff': ScanLine,
-};
 export function StaffManagement() {
   const [staff, setStaff] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -71,7 +61,9 @@ export function StaffManagement() {
         page,
         size: 20,
         query: search.trim(),
-        status: ['Active', 'Inactive'].includes(statusFilter) ? statusFilter.toUpperCase() : undefined,
+        status: ['Active', 'Inactive'].includes(statusFilter)
+          ? statusFilter.toUpperCase()
+          : undefined,
         roleCode:
           roleFilter !== 'All roles'
             ? {
@@ -83,7 +75,7 @@ export function StaffManagement() {
             : undefined,
       });
       if (sequence === loadSequence.current) {
-        setStaff(Array.isArray(result) ? result : result?.content ?? []);
+        setStaff(Array.isArray(result) ? result : (result?.content ?? []));
         setPageCount(result?.totalPages ?? 0);
         setTotalElements(result?.totalElements ?? result?.content?.length ?? 0);
       }
@@ -127,14 +119,7 @@ export function StaffManagement() {
     return staff.filter((member) => {
       const matchesQuery =
         !query ||
-        [
-          member.staffId,
-          fullName(member),
-          member.email,
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(query);
+        [member.staffId, fullName(member), member.email].join(' ').toLowerCase().includes(query);
       const matchesRole = roleFilter === 'All roles' || member.role === roleFilter;
       const matchesStatus =
         statusFilter === 'All statuses' ||
@@ -221,6 +206,16 @@ export function StaffManagement() {
     }
     setWorkflow(null);
   };
+  const resendInvitation = async () => {
+    if (!selectedId) return;
+    try {
+      await resendStaffInvitation(selectedId);
+      await refreshProfile(selectedId);
+      showNotice('Staff activation email resent.');
+    } catch (error) {
+      showNotice(error.message || 'Unable to resend the staff activation email.');
+    }
+  };
   const resetFilters = () => {
     setSearch('');
     setRoleFilter('All roles');
@@ -229,20 +224,12 @@ export function StaffManagement() {
   };
   return (
     <div className="page-content staff-page">
-      <div className="breadcrumbs">
-        <span>Hospital Admin</span>
-        <ChevronRight size={13} />
-        <span>Staff & teams</span>
-        <ChevronRight size={13} />
-        <strong>Staff Management</strong>
-      </div>
       <section className="page-heading">
         <div>
           <div className="title-line">
-            <h1>Staff Management</h1>
             <span className="management-badge">
               <ShieldCheck size={12} />
-              {' Management'}
+              Staff Management
             </span>
           </div>
           <p>Manage staff profiles and role-specific information for this branch.</p>
@@ -252,15 +239,8 @@ export function StaffManagement() {
           {' Add staff'}
         </button>
       </section>
-      <div className="prototype-note">
-        <Sparkles size={14} />
-        <span>
-          <strong>Connected staff directory</strong>
-          <span className="note-divider">{'\u00B7'}</span>
-          {' Changes are saved to the hospital staff API.'}
-        </span>
-      </div>
-      <section className="summary-grid staff-summary-grid" aria-label="Staff summary">
+
+      <section className="summary-grid-ward" aria-label="Staff summary">
         <SummaryCard
           icon={<UsersRound size={17} />}
           label="Total staff"
@@ -303,23 +283,7 @@ export function StaffManagement() {
             {filteredStaff.length} {filteredStaff.length === 1 ? 'profile' : 'profiles'}
           </span>
         </div>
-        <div className="staff-role-filters">
-          <PopupFilterMenu
-            ariaLabel="Filter staff by role"
-            className="staff-role-filter-menu"
-            label="Role"
-            onChange={(role) => {
-              setPage(0);
-              setRoleFilter(role);
-            }}
-            options={['All roles', ...staffRoles].map((role) => ({
-              value: role,
-              label: role,
-              count: role === 'All roles' ? staff.length : staff.filter((member) => member.role === role).length,
-            }))}
-            value={roleFilter}
-          />
-        </div>
+
         <div className="filters-row staff-filters-row">
           <label className="search-field">
             <Search size={16} />
@@ -335,7 +299,7 @@ export function StaffManagement() {
           </label>
           <PopupFilterMenu
             ariaLabel="Staff status"
-            className="filter-menu-button"
+            className="staff-role-filter-menu"
             label="Status"
             onChange={(status) => {
               setPage(0);
@@ -345,15 +309,34 @@ export function StaffManagement() {
               value: status,
               label: status,
             }))}
-            startIcon={<Filter size={15} />}
             value={statusFilter}
+          />
+          <PopupFilterMenu
+            ariaLabel="Filter staff by role"
+            className="staff-role-filter-menu"
+            label="Role"
+            onChange={(role) => {
+              setPage(0);
+              setRoleFilter(role);
+            }}
+            options={['All roles', ...staffRoles].map((role) => ({
+              value: role,
+              label: role,
+              count:
+                role === 'All roles'
+                  ? staff.length
+                  : staff.filter((member) => member.role === role).length,
+            }))}
+            value={roleFilter}
           />
           <button type="button" className="filter-reset" onClick={resetFilters}>
             Reset
           </button>
         </div>
         {loading ? (
-          <div className="empty-state" role="status">Loading staff directory…</div>
+          <div className="empty-state" role="status">
+            Loading staff directory…
+          </div>
         ) : loadError ? (
           <div className="empty-state" role="alert">
             <strong>Staff directory could not be loaded</strong>
@@ -368,10 +351,10 @@ export function StaffManagement() {
               <thead>
                 <tr>
                   <th>Staff member</th>
-                  <th>Role</th>
+                    <th>Role</th>
+                  <th>Email</th>
                   <th>Contact</th>
-                  <th>Assignment</th>
-                  <th>Status</th>
+                   <th>Status</th>
                   <th>
                     <span className="sr-only">Actions</span>
                   </th>
@@ -379,22 +362,19 @@ export function StaffManagement() {
               </thead>
               <tbody>
                 {filteredStaff.map((member) => {
-                 const role = member.role || member.roleCode || '';
-                 const Icon = roleIcons[role] || UsersRound;
-                 const roleClass = role.toLowerCase().replaceAll('_', '-').replaceAll(' ', '-');
+                  const role = member.role || member.roleCode || '';
+                  const Icon = getStaffRoleIcon(role, UsersRound);
+                  const roleClass = role.toLowerCase().replaceAll('_', '-').replaceAll(' ', '-');
                   return (
                     <tr key={member.id}>
                       <td>
                         <div className="record-primary">
-                          <span
-                            className={`row-icon staff-row-icon staff-icon-${roleClass}`}
-                          >
+                          <span className={`row-icon staff-row-icon staff-icon-${roleClass}`}>
                             <Icon size={16} />
                           </span>
                           <span>
                             <strong>{fullName(member)}</strong>
-                            <small>{member.staffId}</small>
-                          </span>
+                           </span>
                         </div>
                       </td>
                       <td>
@@ -403,13 +383,12 @@ export function StaffManagement() {
                       <td>
                         <div className="staff-contact">
                           <strong>{member.email}</strong>
-                          <small>{member.mobile}</small>
-                        </div>
+                         </div>
                       </td>
                       <td>
-                        <span className="staff-assignment" title={rolePosition(member)}>
-                          {rolePosition(member) || '—'}
-                        </span>
+                        <div className="staff-contact">
+                          <strong>{member.mobile}</strong>
+                         </div>
                       </td>
                       <td>
                         <StatusPill status={member.status} />
@@ -454,10 +433,11 @@ export function StaffManagement() {
             <strong>{totalElements}</strong>
             {' profiles'}
           </span>
-          <span className="static-caption">
+       
+          <div className="table-pagination">
+               <span className="static-caption">
             {pageCount ? `Page ${page + 1} of ${pageCount}` : 'Page 0 of 0'}
           </span>
-          <div className="table-pagination">
             <button
               type="button"
               className="filter-reset"
@@ -502,6 +482,7 @@ export function StaffManagement() {
           onEdit={openEdit}
           onStatus={() => setWorkflow({ action: 'status', member: displayedMember })}
           onRemove={() => setWorkflow({ action: 'remove', member: displayedMember })}
+          onResendInvitation={resendInvitation}
         />
       )}
       {formRecord !== undefined && (
@@ -544,10 +525,7 @@ function SummaryCard({ icon, label, value, supporting, tint }) {
 }
 function StatusPill({ status }) {
   const normalizedStatus = status || 'Pending';
-  const statusClass = normalizedStatus
-    .toLowerCase()
-    .replaceAll('_', '-')
-    .replaceAll(' ', '-');
+  const statusClass = normalizedStatus.toLowerCase().replaceAll('_', '-').replaceAll(' ', '-');
 
   return (
     <span className={`status-pill status-${statusClass}`}>

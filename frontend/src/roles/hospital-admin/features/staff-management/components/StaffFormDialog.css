@@ -1,0 +1,385 @@
+.staff-dialog-subtitle {
+  padding-top: 5px;
+  color: #8394aa;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.form-dialog.staff-form-dialog {
+  width: min(100%, 760px);
+  max-height: min(80dvh, 760px);
+}
+
+.staff-form-dialog > .dialog-header,
+.staff-form-dialog > .dialog-progress {
+  flex: 0 0 auto;
+}
+
+.staff-form-shell,
+.staff-review-shell {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.staff-form-dialog .dialog-header {
+  padding: 15px 20px 13px;
+}
+
+.staff-form-dialog .dialog-header h2 {
+  font-size: 19px;
+}
+
+.staff-form-dialog .dialog-progress {
+  padding: 10px 20px;
+}
+
+.staff-form-dialog .progress-step {
+  font-size: 11px;
+}
+
+.staff-form-dialog .staff-form-body,
+.staff-form-dialog .staff-review-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  gap: 12px;
+  padding: 14px 20px 20px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.staff-form-dialog .staff-form-body,
+.staff-form-dialog .staff-review-body,
+.details-drawer {
+  scrollbar-width: thin;
+  scrollbar-color: #526981 #101927;
+}
+
+.staff-form-dialog .staff-form-body::-webkit-scrollbar,
+.staff-form-dialog .staff-review-body::-webkit-scrollbar,
+.details-drawer::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.staff-form-dialog .staff-form-body::-webkit-scrollbar-track,
+.staff-form-dialog .staff-review-body::-webkit-scrollbar-track,
+.details-drawer::-webkit-scrollbar-track {
+  background: #101927;
+}
+
+.staff-form-dialog .staff-form-body::-webkit-scrollbar-thumb,
+.staff-form-dialog .staff-review-body::-webkit-scrollbar-thumb,
+.details-drawer::-webkit-scrollbar-thumb {
+  border: 2px solid #101927;
+  border-radius: 8px;
+  background: #526981;
+}
+
+.staff-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.staff-form-section+.staff-form-section {
+  padding-top: 12px;
+  border-top: 1px solid #223044;
+}
+
+.staff-form-section-heading {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  color: #8eafd4;
+}
+
+.staff-form-section-icon {
+  display: flex;
+  justify-content: center;
+  padding-top: 1px;
+}
+
+.staff-form-section-icon svg {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.staff-form-section-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.staff-form-section-copy>strong {
+  display: block;
+  color: #d2deeb;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.staff-form-section-copy>span {
+  display: block;
+  color: #788ba2;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.staff-form-field {
+  gap: 6px;
+  font-size: 12px;
+}
+
+.staff-form-field>span {
+  align-items: center;
+}
+
+.staff-form-field input,
+.staff-form-field textarea {
+  min-height: 40px;
+  font-size: 13px;
+}
+
+.staff-form-field i {
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.staff-form-field .form-helper {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.staff-form-field textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.staff-form-field input:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.staff-form-field .select-wrap select {
+  min-height: 40px;
+  font-size: 13px;
+}
+
+.staff-form-body .field-grid {
+  column-gap: 12px;
+  row-gap: 10px;
+}
+
+.staff-form-dialog .staff-dialog-footer {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 12px 20px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid #202d3e;
+  background: #101927f2;
+  backdrop-filter: blur(8px);
+}
+
+.staff-form-dialog .staff-dialog-footer>button {
+  min-height: 40px;
+}
+
+.staff-invite-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid #2a3a50;
+  border-radius: 6px;
+  background: #111d2c;
+  cursor: pointer;
+}
+
+.staff-invite-option input {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin: 2px 0 0;
+  accent-color: #739fce;
+}
+
+.staff-invite-option>span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.staff-invite-option strong {
+  color: #c4d2e1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.staff-invite-option small {
+  color: #8092a8;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.staff-form-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid #2c435c;
+  border-radius: 6px;
+  background: #122031;
+  color: #9ab0c8;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.staff-form-note svg {
+  flex: 0 0 auto;
+  color: #86a9d0;
+}
+
+.staff-review-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #293a50;
+  border-radius: 7px;
+  background: #111c2b;
+}
+
+.staff-review-avatar {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #344d6b;
+  border-radius: 8px;
+  background: #1c3048;
+  color: #a6c3e5;
+}
+
+.staff-review-header>div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.staff-review-header strong {
+  color: #dbe5ef;
+  font-family: var(--hms-display);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.staff-review-header>div>span {
+  color: #8699b0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.staff-review-grid {
+  min-height: 0;
+}
+
+.staff-review-body .review-callout {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.staff-review-grid .review-item span {
+  font-size: 10px;
+}
+
+.staff-review-grid .review-item strong {
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.staff-invitation-review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid #29394d;
+  border-radius: 6px;
+  background: #0d1623;
+}
+
+.staff-invitation-review span {
+  color: #8192a8;
+  font-size: 11px;
+}
+
+.staff-invitation-review strong {
+  color: #c3d4e7;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .staff-form-dialog .dialog-header,
+  .staff-form-dialog .dialog-progress {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .staff-form-dialog .staff-form-body,
+  .staff-form-dialog .staff-review-body {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .staff-form-dialog .staff-dialog-footer {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .staff-form-dialog .dialog-header {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .staff-form-dialog .staff-form-body,
+  .staff-form-dialog .staff-review-body,
+  .staff-form-dialog .staff-dialog-footer {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .staff-form-dialog .staff-form-body .field-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-review-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-review-grid .review-item:nth-child(odd) {
+    border-right: 0;
+  }
+
+  .staff-review-grid .review-item:nth-last-child(2) {
+    border-bottom: 1px solid #223044;
+  }
+
+  .staff-review-grid .review-item:last-child {
+    border-bottom: 0;
+  }
+
+  .staff-invitation-review {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

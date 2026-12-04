@@ -3,14 +3,6 @@
   flex-direction: column;
   gap: 0;
 }
-.nav-subitem {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.nav-subitem svg {
-  flex: 0 0 auto;
-}
 .clinical-page {
   max-width: 1270px;
 }

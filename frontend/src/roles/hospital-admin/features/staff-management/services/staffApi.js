@@ -269,6 +269,14 @@ export async function removeStaff(staffId, reason) {
     return readApiResponse(response);
 }
 
+export async function resendStaffInvitation(staffId) {
+    const response = await apiFetch(`/api/v1/staff/${staffId}/access/password-reset`, {
+        method: 'POST',
+    });
+
+    return readApiResponse(response);
+}
+
 export async function getStaffProfile(staffId) {
     const [profileResponse, detailsResponse] = await Promise.all([
         apiFetch(`/api/v1/staff/${staffId}/profile`, { method: 'GET' }),

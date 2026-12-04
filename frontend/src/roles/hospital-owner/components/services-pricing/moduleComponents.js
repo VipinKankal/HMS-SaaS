@@ -5,7 +5,6 @@ import WardRoomTable from './ward-room-bed/WardRoomTable';
 import IpdPackageTable from './ipd-pricing/IpdPackageTable';
 import DoctorFeeDetails from './doctor-fees/DoctorFeeDetails';
 import WardRoomBedForm from './ward-room-bed/WardRoomBedForm';
-import IpdPackageDetails from './ipd-pricing/IpdPackageDetails';
 import WardRoomBedDetails from './ward-room-bed/WardRoomBedDetails';
 import RadiologyPriceForm from './radiology-pricing/RadiologyPriceForm';
 import RadiologyPriceTable from './radiology-pricing/RadiologyPriceTable';
@@ -34,7 +33,6 @@ export const pricingComponentsByModule = {
     recordLabel: 'PROCEDURE',
   },
   'IPD pricing': {
-    Details: IpdPackageDetails,
     Form: IpdPackageForm,
     Table: IpdPackageTable,
     recordLabel: 'PACKAGE',

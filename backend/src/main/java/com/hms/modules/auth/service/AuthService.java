@@ -290,11 +290,28 @@ public class AuthService {
 
     @Transactional
     public void logout(UUID userId, LogoutRequest request) {
-        RefreshToken token = refreshTokenService.requireActive(request.refreshToken());
-        if (!userId.equals(token.getUserId()))
+        logout(userId, request, null);
+    }
+
+    @Transactional
+    public void logout(UUID authenticatedUserId, LogoutRequest request, String requestHost) {
+        if (request == null || request.refreshToken() == null || request.refreshToken().isBlank()) {
+            return;
+        }
+        RefreshToken token = refreshTokenService.findForLogout(request.refreshToken()).orElse(null);
+        if (token == null) {
+            return;
+        }
+        if (authenticatedUserId != null && !authenticatedUserId.equals(token.getUserId())) {
             throw invalidCredentials();
+        }
+        User user = userRepository.findById(token.getUserId()).orElse(null);
+        if (user != null && requestHost != null && !requestHost.isBlank()) {
+            requireRefreshHostMatches(user, requestHost);
+        }
         refreshTokenService.revoke(request.refreshToken());
-        loginAuditService.record(userId, null, null, "LOGOUT", true, null);
+        loginAuditService.record(token.getUserId(), user == null ? null : user.getOrganizationId(),
+                user == null ? null : user.getEmail(), "LOGOUT", true, null);
     }
 
     @Transactional

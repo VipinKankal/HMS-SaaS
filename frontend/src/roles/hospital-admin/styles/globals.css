@@ -1,8 +1,10 @@
+@config "../tailwind.config.js";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
- :root {
+:root {
   color-scheme: light;
   --background: 0 0% 100%;
   --foreground: 222 47% 11%;

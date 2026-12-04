@@ -11,6 +11,11 @@ const navData = [
     path: '/doctor/ipd-medical-clearance',
     icon: <Iconify icon="solar:health-bold-duotone" />,
   },
+  {
+    title: 'My Profile',
+    path: '/doctor/profile',
+    icon: <Iconify icon="solar:user-circle-bold-duotone" />,
+  },
 ];
 
 export function DoctorLayout() {

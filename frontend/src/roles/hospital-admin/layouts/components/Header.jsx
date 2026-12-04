@@ -30,8 +30,7 @@ export default function HospitalAdminTopbar({ setSidebarOpen, unreadNotification
           )}
         </button>
         <HospitalLogoutControl role="HOSPITAL_ADMIN" />
-        <div className="top-avatar">HA</div>
-      </div>
+       </div>
     </header>
   );
 }

@@ -28,4 +28,9 @@ if ($SkipBootstrap) {
 }
 
 Write-Host "Starting HMS SaaS backend (bootstrap enabled: $env:HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED)..."
-mvn spring-boot:run
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    mvn spring-boot:run
+} finally {
+    Pop-Location
+}

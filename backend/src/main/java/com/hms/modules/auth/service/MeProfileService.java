@@ -99,6 +99,10 @@ public class MeProfileService {
                 organizationId,
                 organization == null ? null : organization.getName(),
                 organization == null ? null : organization.getCode(),
+                organization == null ? null : organization.getStatus(),
+                organization == null ? null : organization.getOwnerName(),
+                organization == null ? null : organization.getOwnerEmail(),
+                organization == null ? null : organization.getOwnerMobile(),
                 branch == null ? null : branch.getId(),
                 branch == null ? null : branch.getName(),
                 branch == null ? null : branch.getCode(),
@@ -126,8 +130,21 @@ public class MeProfileService {
             throw new BusinessValidationException("PROFILE_NAME_INVALID",
                     "Enter both a first and last name");
         }
-        if (request.dateOfBirth() != null && request.joiningDate() != null
-                && !request.joiningDate().isAfter(request.dateOfBirth())) {
+        ProfileSettings existing = settings(user);
+        boolean hospitalAdmin = authorization.hasRole("HOSPITAL_ADMIN");
+        if (!hospitalAdmin
+                && (request.designation() != null
+                    || request.employmentType() != null
+                    || request.joiningDate() != null)) {
+            throw new BusinessValidationException("PROFILE_EMPLOYMENT_READ_ONLY",
+                    "Employment profile fields are managed for this role");
+        }
+        String designation = hospitalAdmin ? trim(request.designation()) : existing.designation();
+        String employmentType = hospitalAdmin
+                ? normalizeEmploymentType(request.employmentType()) : existing.employmentType();
+        java.time.LocalDate joiningDate = hospitalAdmin ? request.joiningDate() : existing.joiningDate();
+        if (request.dateOfBirth() != null && joiningDate != null
+                && !joiningDate.isAfter(request.dateOfBirth())) {
             throw new BusinessValidationException("PROFILE_JOINING_DATE_INVALID",
                     "Joining date must be after date of birth");
         }
@@ -168,8 +185,8 @@ public class MeProfileService {
                 """,
                 user.getId(), organizationId, branchId, normalizeGender(request.gender()), request.dateOfBirth(),
                 trim(request.alternateMobile()), normalizeEmail(request.alternateEmail()),
-                trim(request.residentialAddress()), trim(request.emergencyContact()), trim(request.designation()),
-                normalizeEmploymentType(request.employmentType()), request.joiningDate(),
+                trim(request.residentialAddress()), trim(request.emergencyContact()), designation,
+                employmentType, joiningDate,
                 trim(request.preferredLanguage()), trim(request.timeZone()), trim(request.dateFormat()));
         auditService.record(AuditService.AuditEntry.of("USER", "USER_PROFILE_UPDATED", "User", user.getId()));
         return getProfile();
@@ -242,7 +259,13 @@ public class MeProfileService {
     }
 
     private User currentUser() {
-        authorization.requireRole("HOSPITAL_ADMIN");
+        authorization.requireAnyRole(
+                "HOSPITAL_OWNER",
+                "HOSPITAL_ADMIN",
+                "DOCTOR",
+                "RECEPTIONIST",
+                "LABORATORY_STAFF",
+                "RADIOLOGY_STAFF");
         return userRepository.findById(authorization.currentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException(PROFILE_NOT_FOUND_CODE, "Current account not found"));
     }

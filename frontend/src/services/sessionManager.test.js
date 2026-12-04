@@ -172,19 +172,19 @@ describe('tenant-origin session transport', () => {
     expect(manager.getAuth()).toBeNull();
   });
 
-  it('retains credentials and allows retry after a server logout error', async () => {
+  it('clears local credentials and rejects retry when a server logout error occurs', async () => {
     const manager = new SessionManager('doctor-session', 'DOCTOR');
     manager.setAuth({ accessToken: 'doctor-access', refreshToken: 'refresh-fixture' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
     await expect(manager.logout()).rejects.toThrow('Logout failed');
-    expect(manager.getAuth().accessToken).toBe('doctor-access');
+    expect(manager.getAuth()).toBeNull();
   });
 
-  it('clears expired local credentials after a logout 401', async () => {
+  it('clears expired local credentials and reports an unconfirmed logout 401', async () => {
     const manager = new SessionManager('doctor-session', 'DOCTOR');
     manager.setAuth({ accessToken: 'expired-access', refreshToken: 'refresh-fixture' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
-    await manager.logout();
+    await expect(manager.logout()).rejects.toThrow('Logout could not be confirmed');
     expect(manager.getAuth()).toBeNull();
   });
 

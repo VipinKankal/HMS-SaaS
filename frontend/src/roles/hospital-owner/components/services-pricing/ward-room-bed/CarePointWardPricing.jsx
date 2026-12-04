@@ -19,7 +19,6 @@ export default function CarePointWardPricing({
   data,
   loading,
   branchName,
-  onDetails,
   onHistory,
   onManage,
 }) {
@@ -290,17 +289,22 @@ export default function CarePointWardPricing({
                                     </span>
                                   </div>
                                   <div className="carepoint-bed-bottom">
-                                    <div className="carepoint-rate">
-                                      <small>DAILY RATE</small>
-                                      <strong>
-                                        {formatPrice(bed.price, bed.currencyCode)}
-                                        {bed.price != null && <em> / day</em>}
-                                      </strong>
+                                    <div className="carepoint-price-details">
+                                      <div className="carepoint-rate">
+                                        <small>DAILY RATE</small>
+                                        <strong>
+                                          {formatPrice(bed.price, bed.currencyCode)}
+                                          {bed.price != null && <em> / day</em>}
+                                        </strong>
+                                      </div>
+                                      <div className="carepoint-version">
+                                        <small>PRICE VERSION</small>
+                                        <strong className={bed.version ? 'carepoint-version-tag' : 'carepoint-version-empty'}>
+                                          {bed.version || 'No version'}
+                                        </strong>
+                                      </div>
                                     </div>
                                     <div className="carepoint-actions">
-                                      <button type="button" onClick={() => onDetails(bed)}>
-                                        Details
-                                      </button>
                                       <button type="button" onClick={() => onHistory(bed)}>
                                         Price history
                                       </button>

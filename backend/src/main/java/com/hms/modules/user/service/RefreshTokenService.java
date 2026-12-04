@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.Optional;
 
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.web.ClientRequestContext;
@@ -133,6 +134,14 @@ public class RefreshTokenService {
     @Transactional
     public void revoke(String rawToken) {
         repository.findByTokenHash(hash(rawToken)).ifPresent(this::revokeEntity);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<RefreshToken> findForLogout(String rawToken) {
+        if (rawToken == null || rawToken.isBlank() || rawToken.length() > 1024) {
+            return Optional.empty();
+        }
+        return repository.findByTokenHash(hash(rawToken));
     }
 
     @Transactional

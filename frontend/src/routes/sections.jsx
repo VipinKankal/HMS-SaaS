@@ -19,6 +19,7 @@ const SuperAdminLayout = lazyNamed(() => import('../roles/super-admin'), 'SuperA
 const RadiologyLayout = lazyNamed(() => import('../roles/radiology/RadiologyLayout'), 'RadiologyLayout');
 const LaboratoryLayout = lazyNamed(() => import('../roles/laboratory/LaboratoryLayout'), 'LaboratoryLayout');
 const ReceptionistLayout = lazyNamed(() => import('../roles/receptionist/ReceptionistLayout'), 'ReceptionistLayout');
+const DoctorPortal = lazy(() => import('../roles/doctor-portal/components/doctor-portal'));
   
 const RadiologyStudyQc = lazy(() => import('../roles/radiology/pages/StudyQc'));
 const LaboratorySamples = lazy(() => import('../roles/laboratory/pages/Samples'));
@@ -141,6 +142,16 @@ const renderFallback = () => (
   </Box>
 );
 const routesSection = [
+  {
+    path: 'doctor',
+    element: (
+      <HospitalRoleGuard role="DOCTOR">
+        <Suspense fallback={renderFallback()}>
+          <DoctorPortal />
+        </Suspense>
+      </HospitalRoleGuard>
+    ),
+  },
   {
     path: 'receptionist',
     element: <ReceptionistLayout />,

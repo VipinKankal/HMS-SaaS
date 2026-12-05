@@ -4,7 +4,6 @@ import { varAlpha } from 'minimal-shared/utils';
 import { Outlet, useParams, useSearchParams } from 'react-router-dom';
 import LinearProgress, { linearProgressClasses } from '@mui/material/LinearProgress';
 
-import { Iconify } from '../components/iconify';
 import { receptionistRoutes } from '../roles/receptionist/routes';
 import { HospitalRoleGuard } from '../components/HospitalRoleGuard';
 import { hospitalAdminRoutes } from '../roles/hospital-admin/routes';
@@ -20,8 +19,7 @@ const SuperAdminLayout = lazyNamed(() => import('../roles/super-admin'), 'SuperA
 const RadiologyLayout = lazyNamed(() => import('../roles/radiology/RadiologyLayout'), 'RadiologyLayout');
 const LaboratoryLayout = lazyNamed(() => import('../roles/laboratory/LaboratoryLayout'), 'LaboratoryLayout');
 const ReceptionistLayout = lazyNamed(() => import('../roles/receptionist/ReceptionistLayout'), 'ReceptionistLayout');
-const DoctorLayout = lazyNamed(() => import('../roles/doctor/DoctorLayout'), 'DoctorLayout');
- 
+  
 const RadiologyStudyQc = lazy(() => import('../roles/radiology/pages/StudyQc'));
 const LaboratorySamples = lazy(() => import('../roles/laboratory/pages/Samples'));
 const RadiologyRequests = lazy(() => import('../roles/radiology/pages/Requests'));
@@ -40,8 +38,7 @@ const LaboratoryProfileSettings = lazy(() => import('../features/account-profile
     return <module.MyProfilePage role="LABORATORY_STAFF" roleName="Laboratory Staff" embedded />;
   },
 })));
-const RadiologyCompletedStudies = lazy(() => import('../roles/radiology/pages/CompletedStudies'));
-const DoctorMedicalClearance = lazy(() => import('../roles/doctor/pages/IpdMedicalClearancePage'));
+const RadiologyCompletedStudies = lazy(() => import('../roles/radiology/pages/CompletedStudies')); 
 const DoctorMyProfile = lazy(() => import('../features/account-profile/pages/MyProfilePage').then((module) => ({
   default: function DoctorMyProfile() {
     return <module.MyProfilePage role="DOCTOR" roleName="Doctor" embedded />;
@@ -148,16 +145,6 @@ const routesSection = [
     path: 'receptionist',
     element: <ReceptionistLayout />,
     children: receptionistRoutes,
-  },
-  {
-    path: 'doctor',
-    element: <DoctorLayout />,
-    children: [
-      { index: true, element: <DoctorMedicalClearance /> },
-      { path: 'dashboard', element: <DoctorMedicalClearance /> },
-      { path: 'ipd-medical-clearance', element: <DoctorMedicalClearance /> },
-      { path: 'profile', element: <DoctorMyProfile /> },
-    ],
   },
   {
     path: 'laboratory',

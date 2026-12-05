@@ -95,6 +95,7 @@ export function buildProfessionalDetails(draft) {
         dateOfBirth: draft.dateOfBirth || null,
         residentialAddress: draft.residentialAddress?.trim() || null,
         qualification: draft.professionalQualification || null,
+        doctorLevel: draft.role === 'Doctor' ? draft.doctorLevel?.trim() || null : null,
         registrationNumber: draft.registrationNumber || null,
         medicalCouncil: draft.registrationAuthority || null,
         registrationJurisdiction: draft.registrationJurisdiction || null,

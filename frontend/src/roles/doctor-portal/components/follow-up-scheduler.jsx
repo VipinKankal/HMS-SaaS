@@ -1,7 +1,10 @@
 'use client'
-import { useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+
 import './follow-up-scheduler.css'
+
+import { useState } from 'react'
+import { ChevronLeft, CalendarDays, ChevronRight } from 'lucide-react'
+
 const demoToday = new Date(Date.UTC(2026, 9, 20))
 const intervals = [
   { label: '2 weeks', days: 14 },

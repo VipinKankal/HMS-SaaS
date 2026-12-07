@@ -1,31 +1,35 @@
 'use client'
-import { useCallback, useMemo, useState } from 'react'
+
 import './doctor-portal.css'
+
+import { useMemo, useState, useCallback } from 'react'
 import {
-  Activity,
-  CalendarDays,
-  Check,
-  ChevronRight,
-  ClipboardList,
-  FileText,
-  FlaskConical,
-  HeartPulse,
-  LayoutDashboard,
-  Menu,
-  MoreHorizontal,
-  Plus,
-  Search,
-  ShieldCheck,
-  Stethoscope,
-  Users,
   X,
-  ArrowUpRight,
+  Eye,
+  Menu,
+  Plus,
   Bell,
   Star,
-  Eye,
+  Check,
+  Users,
+  Search,
+  Activity,
+  FileText,
+  HeartPulse,
+  ShieldCheck,
+  Stethoscope,
+  CalendarDays,
+  ChevronRight,
+  FlaskConical,
+  ArrowUpRight,
+  ClipboardList,
+  MoreHorizontal,
+  LayoutDashboard,
 } from 'lucide-react'
-import ConsultationWorkspace from './consultation-workspace'
+
 import PatientProfile from './patient-profile'
+import ConsultationWorkspace from './consultation-workspace'
+
 const initialPatients = [
   {
     id: 'UID-2025-0012',
@@ -502,10 +506,7 @@ export default function DoctorPortal() {
         <div className="portal-content">
           {section === 'Dashboard' && (
             <>
-              <PageHeading
-                title="Good morning, Dr. Rajesh"
-                subtitle="Here’s your clinical overview for today."
-              />
+              <PageHeading/>
               <div className="portal-stat-grid">
                 {[
                   { label: 'Patients today', value: '48', icon: Users, note: '+8 from yesterday' },
@@ -531,10 +532,12 @@ export default function DoctorPortal() {
                   },
                 ].map(({ label, value, icon: Icon, note }) => (
                   <article className="portal-stat-card" key={label}>
-                    <span className="portal-stat-icon">
-                      <Icon size={19} />
-                    </span>
-                    <span className="portal-stat-label">{label}</span>
+                    <div className="portal-stat-header">
+                      <span className="portal-stat-icon">
+                        <Icon size={19} />
+                      </span>
+                      <span className="portal-stat-label">{label}</span>
+                    </div>
                     <strong>{value}</strong>
                     <small>{note}</small>
                   </article>
@@ -558,6 +561,7 @@ export default function DoctorPortal() {
                       appointments={appointments.slice(0, 5)}
                       patientById={patientById}
                       onSelect={setSelectedPatient}
+                      onStartConsultation={startConsultation}
                       compact
                     />
                   </Panel>
@@ -603,13 +607,7 @@ export default function DoctorPortal() {
                       ))}
                     </div>
                   </Panel>
-                  <div className="portal-safety-card">
-                    <ShieldCheck size={18} />
-                    <span>
-                      <b>Clinical safety reminder</b>
-                      <small>Confirm allergy status before prescribing.</small>
-                    </span>
-                  </div>
+               
                 </div>
               </div>
             </>
@@ -620,29 +618,7 @@ export default function DoctorPortal() {
                 title="Appointments"
                 subtitle="View and manage your assigned patient appointments."
               />
-              <div className="portal-appointment-summary">
-                <div>
-                  <CalendarDays size={18} />
-                  <b>Tuesday, 20 October 2026</b>
-                  <span>6 appointments scheduled</span>
-                </div>
-                <div className="portal-mini-stats">
-                  <span>
-                    <b>{appointments.length}</b> Total
-                  </span>
-                  <span>
-                    <b>{appointments.filter((item) => item.status === 'Completed').length}</b>{' '}
-                    Completed
-                  </span>
-                  <span>
-                    <b>{appointments.filter((item) => item.status === 'Waiting').length}</b> Waiting
-                  </span>
-                  <span>
-                    <b>{appointments.filter((item) => item.status === 'Cancelled').length}</b>{' '}
-                    Cancelled
-                  </span>
-                </div>
-              </div>
+              
               <Panel kicker="TODAY · 27 SEP" title="Appointment list">
                 <div className="portal-toolbar">
                   <div className="portal-filter-pills">
@@ -726,7 +702,6 @@ export default function DoctorPortal() {
             <PatientProfile
               patient={patients[0]}
               onStartConsultation={() => navigate('Consultations')}
-              onViewDocument={setReport}
             />
           )}
           {section === 'Lab & Radiology' && (
@@ -880,136 +855,6 @@ export default function DoctorPortal() {
           <span>Careflow demo workspace · v1.2</span>
         </footer>
       </main>
-      {selectedPatient && (
-        <div
-          className="portal-overlay"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelectedPatient(null)
-          }}
-        >
-          <section
-            className="portal-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="patient-details-title"
-          >
-            <div className="portal-drawer-head">
-              <div>
-                <p className="portal-kicker">SELECTED PATIENT</p>
-                <h2 id="patient-details-title">Patient details</h2>
-              </div>
-              <button
-                className="portal-icon-button"
-                onClick={() => setSelectedPatient(null)}
-                aria-label="Close patient details"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="portal-drawer-patient">
-              <span className="portal-patient-avatar">
-                {selectedPatient.name
-                  .split(' ')
-                  .map((part) => part[0])
-                  .join('')}
-              </span>
-              <div>
-                <b>{selectedPatient.name}</b>
-                <Status>{selectedPatient.status}</Status>
-                <small>{selectedPatient.id}</small>
-                <small>
-                  {selectedPatient.age} years · {selectedPatient.gender}
-                </small>
-                <small>{selectedPatient.phone}</small>
-              </div>
-            </div>
-            <div className="portal-detail-grid">
-              <span>
-                Department<b>{selectedPatient.department}</b>
-              </span>
-              <span>
-                Last visit<b>{selectedPatient.lastVisit}</b>
-              </span>
-              <span>
-                Allergy<b>{selectedPatient.allergy}</b>
-              </span>
-              <span>
-                Latest vitals<b>{selectedPatient.vitals}</b>
-              </span>
-            </div>
-            <div className="portal-allergy-note">
-              <Activity size={16} />
-              <span>
-                <b>Confirm allergy information</b>
-                <small>Review patient-reported allergies before prescribing.</small>
-              </span>
-            </div>
-            <div className="portal-record-section">
-              <div className="portal-record-heading">
-                <h3>Visit history</h3>
-                <span>3 visits</span>
-              </div>
-              <div className="portal-visit-list">
-                <article>
-                  <div>
-                    <b>Follow-up · Fever &amp; cold</b>
-                    <small>26 Apr 2025 · 10:30 AM</small>
-                  </div>
-                  <span>Paracetamol 500 mg</span>
-                </article>
-                <article>
-                  <div>
-                    <b>General check-up</b>
-                    <small>15 Apr 2025 · 09:15 AM</small>
-                  </div>
-                  <span>Dr. Rahul Sharma</span>
-                </article>
-                <article>
-                  <div>
-                    <b>Consultation · Skin allergy</b>
-                    <small>08 Apr 2025 · 11:00 AM</small>
-                  </div>
-                  <span>Cetirizine 10 mg</span>
-                </article>
-              </div>
-            </div>
-            <div className="portal-record-section">
-              <div className="portal-record-heading">
-                <h3>Visit documents</h3>
-                <span>2 files</span>
-              </div>
-              <div className="portal-document-list">
-                <div>
-                  <FileText size={16} />
-                  <span>
-                    <b>Prescription · 26 Apr</b>
-                    <small>PDF document · 5 KB</small>
-                  </span>
-                  <Status>Ready</Status>
-                </div>
-                <div>
-                  <FileText size={16} />
-                  <span>
-                    <b>Blood test results</b>
-                    <small>PDF document · 128 KB</small>
-                  </span>
-                  <Status>Ready</Status>
-                </div>
-              </div>
-            </div>
-            <button
-              className="portal-primary-button"
-              onClick={() => {
-                setSelectedPatient(null)
-                navigate('Consultations')
-              }}
-            >
-              <Stethoscope size={16} /> Start consultation
-            </button>
-          </section>
-        </div>
-      )}
       {report && (
         <div
           className="portal-overlay"
@@ -1019,7 +864,7 @@ export default function DoctorPortal() {
           }}
         >
           <section
-            className="portal-report-modal"
+            className="portal-report-modal portal-document-viewer"
             role="dialog"
             aria-modal="true"
             aria-labelledby="report-title"
@@ -1031,19 +876,61 @@ export default function DoctorPortal() {
               </div>
               <button
                 className="portal-icon-button"
+                type="button"
                 onClick={() => setReport(null)}
                 aria-label="Close report"
               >
                 <X size={18} />
               </button>
             </div>
-            <p>Patient: Priya Sharma · UID-2025-0012</p>
-            <div className="portal-report-result">
-              <span>Result</span>
-              <strong>{report.result}</strong>
-              <small>{report.date} · Released for clinician review</small>
-            </div>
-            <button className="portal-primary-button" onClick={() => setReport(null)}>
+            <article className="portal-document-page" aria-label={`${report.name} A4 preview`}>
+              <header className="portal-document-page-brand">
+                <strong>CAREFLOW</strong>
+                <span>{report.department}</span>
+              </header>
+              <div className="portal-document-page-heading">
+                <p className="portal-kicker">CLINICAL DOCUMENT</p>
+                <h3>{report.name}</h3>
+                <p>{report.date}</p>
+              </div>
+              <div className="portal-document-patient">
+                <div>
+                  <small>PATIENT</small>
+                  <strong>{report.patient?.name ?? 'Priya Sharma'}</strong>
+                </div>
+                <div>
+                  <small>PATIENT ID</small>
+                  <strong>{report.patient?.id ?? 'UID-2025-0012'}</strong>
+                </div>
+                <div>
+                  <small>AGE / GENDER</small>
+                  <strong>
+                    {report.patient
+                      ? `${report.patient.age} years · ${report.patient.gender}`
+                      : '—'}
+                  </strong>
+                </div>
+                {report.size && (
+                  <div>
+                    <small>FILE SIZE</small>
+                    <strong>{report.size}</strong>
+                  </div>
+                )}
+              </div>
+              <section className="portal-document-page-result">
+                <h4>Result / Instructions</h4>
+                <p>{report.result}</p>
+              </section>
+              <footer className="portal-document-page-footer">
+                <span>{report.status ?? 'Released for clinician review'}</span>
+                <span>Generated from the Careflow clinical record</span>
+              </footer>
+            </article>
+            <button
+              className="portal-primary-button"
+              type="button"
+              onClick={() => setReport(null)}
+            >
               Done
             </button>
           </section>
@@ -1097,12 +984,13 @@ function AppointmentTable({
         <thead>
           <tr>
             <th>Time</th>
+            <th>Patient id</th>
             <th>Patient</th>
             {!compact && <th>Type</th>}
-            <th>Reason</th>
-            <th>Room</th>
-            <th>Status</th>
-            {onStartConsultation && <th>Action</th>}
+              <th>Status</th>
+            {onStartConsultation && (
+              <th className="portal-appointment-action">Action</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -1111,20 +999,19 @@ function AppointmentTable({
             return (
               <tr key={item.id}>
                 <td>{item.time}</td>
+                <td>{current.id}</td>
                 <td>
                   <button className="portal-patient-link" onClick={() => onSelect(current)}>
                     <b>{current.name}</b>
-                    <small>{current.id}</small>
+                    <small>{current.age} years · {current.gender}</small>
                   </button>
                 </td>
                 {!compact && <td>{item.type}</td>}
-                <td>{item.reason}</td>
-                <td>{item.room}</td>
-                <td>
+                  <td>
                   <Status>{item.status}</Status>
                 </td>
                 {onStartConsultation && (
-                  <td>
+                  <td className="portal-appointment-action">
                     {!['Completed', 'Cancelled'].includes(item.status) && (
                       <button
                         className="portal-row-button"

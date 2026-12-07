@@ -1,33 +1,37 @@
 'use client'
-import { useMemo, useState } from 'react'
+
 import '../app/globals.css'
+
+import { useMemo, useState } from 'react'
 import {
+  X,
+  Bell,
+  Menu,
+  Plus,
+  Check,
+  Users,
+  Clock3,
+  Search,
   Activity,
-  AlertCircle,
+  FileText,
   ArrowLeft,
   ArrowRight,
-  Bell,
-  CalendarDays,
-  Check,
-  ChevronDown,
-  ClipboardList,
-  Clock3,
-  FileText,
-  FlaskConical,
   HeartPulse,
-  LayoutDashboard,
-  Menu,
-  MoreHorizontal,
-  Plus,
-  Search,
+  AlertCircle,
+  ChevronDown,
   ShieldCheck,
   Stethoscope,
-  Users,
-  X,
+  CalendarDays,
+  FlaskConical,
+  ClipboardList,
+  MoreHorizontal,
+  LayoutDashboard,
 } from 'lucide-react'
-import FollowUpScheduler from './follow-up-scheduler'
+
 import MedicineForm from './medicine-form'
 import SearchSuggestions from './search-suggestions'
+import FollowUpScheduler from './follow-up-scheduler'
+
 const steps = ['Assessment', 'Medicines', 'Investigations', 'Advice & follow-up', 'Review']
 const templates = [
   {

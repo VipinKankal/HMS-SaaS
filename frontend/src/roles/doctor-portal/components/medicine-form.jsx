@@ -1,8 +1,12 @@
 'use client'
-import { useState } from 'react'
-import { Pencil, Pill, Plus, ShieldCheck, Trash2 } from 'lucide-react'
-import SearchSuggestions from './search-suggestions'
+
 import './medicine-form.css'
+
+import { useState } from 'react'
+import { Pill, Plus, Pencil, Trash2, ShieldCheck } from 'lucide-react'
+
+import SearchSuggestions from './search-suggestions'
+
 const emptyDraft = { name: '', dose: '', frequency: '', duration: '', unit: 'Days', foodTiming: '' }
 const medicineSuggestions = [
   'Paracetamol',

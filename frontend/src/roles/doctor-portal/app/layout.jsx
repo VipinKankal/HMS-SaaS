@@ -1,8 +1,5 @@
-import { Analytics } from '@vercel/analytics/next'
-import { Geist, Geist_Mono } from 'next/font/google'
-import './globals.css'
-const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
-const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
+import './globals.css';
+
 export const metadata = {
   title: 'Careflow | Doctor Portal',
   description:
@@ -25,18 +22,17 @@ export const metadata = {
     ],
     apple: '/apple-icon.png',
   },
-}
+};
 export const viewport = {
   colorScheme: 'light',
   themeColor: '#e9eef1',
-}
+};
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className="bg-background">
-      <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}>
+      <body className="font-sans antialiased">
         {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
-  )
+  );
 }

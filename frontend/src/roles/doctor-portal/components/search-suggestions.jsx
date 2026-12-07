@@ -1,6 +1,9 @@
 'use client'
-import { useState } from 'react'
+
 import './search-suggestions.css'
+
+import { useState } from 'react'
+
 export default function SearchSuggestions({
   id,
   label,

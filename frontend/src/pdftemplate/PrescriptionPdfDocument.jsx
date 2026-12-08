@@ -1,9 +1,9 @@
-import './pdf-template.css';
+import './prescription-pdf-template.css';
 
 import React, { useRef, useMemo, useState, useEffect, useLayoutEffect } from 'react';
 
-import PdfHeader from './PdfHeader';
-import PdfFooter from './PdfFooter';
+import PdfHeader from './PrescriptionPdfHeader';
+import PdfFooter from './PrescriptionPdfFooter';
 
 const defaultHospital = {
   name: 'Gajanan Hospital',

@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest';
 
-import { buildPages, splitPageAt } from './PdfDocument';
+import { buildPages, splitPageAt } from './PrescriptionPdfDocument';
 
 const makeMedications = (count) =>
   Array.from({ length: count }, (_, index) => ({ name: `Medicine ${index + 1}` }));

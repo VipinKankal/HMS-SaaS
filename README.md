@@ -1,4 +1,4 @@
-hi# HMS SaaS
+# HMS SaaS
 
 HMS SaaS is a multi-tenant hospital-management platform with a Spring Boot backend, a React frontend, PostgreSQL persistence, and Flyway-managed database migrations.
 

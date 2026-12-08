@@ -4,10 +4,10 @@ import { useEffect } from 'react';
 import {
   X,
   Edit3,
+  MailPlus,
   UserRoundX,
   ShieldCheck,
   ChevronRight,
-  MailPlus,
 } from 'lucide-react';
 
 import { getStaffRoleIcon } from '../staffRoleIcons';
@@ -94,6 +94,9 @@ export function StaffProfilePanel({
           </button>
         </div>
         <div className="drawer-title staff-profile-title">
+          <span className="drawer-title-icon" aria-hidden="true">
+            <RoleIcon size={20} />
+          </span>
           <div>
             <h2 id="staff-profile-title">{fullName(member)}</h2>
             <span>

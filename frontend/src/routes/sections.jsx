@@ -121,6 +121,7 @@ const DashboardPage = lazy(() => import('../pages/dashboard'));
 const BlogPage = lazy(() => import('../pages/blog'));
 const UserPage = lazy(() => import('../pages/user'));
 const ProductsPage = lazy(() => import('../pages/products'));
+const PdfTemplatePage = lazy(() => import('../pdftemplate/PdfDocument'));
 const Page404 = lazy(() => import('../pages/page-not-found'));
 const renderFallback = () => (
   <Box
@@ -612,6 +613,7 @@ const routesSection = [
       { path: 'user', element: <UserPage /> },
       { path: 'products', element: <ProductsPage /> },
       { path: 'blog', element: <BlogPage /> },
+      { path: 'pdf-template', element: <PdfTemplatePage /> },
     ],
   },
   {

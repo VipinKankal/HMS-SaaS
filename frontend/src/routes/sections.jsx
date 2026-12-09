@@ -307,7 +307,7 @@ const renderFallback = () => (
 );
 const routesSection = [
   {
-    path: 'doctor',
+    path: 'doctor/*',
     element: (
       <HospitalRoleGuard role="DOCTOR">
         <Suspense fallback={renderFallback()}>

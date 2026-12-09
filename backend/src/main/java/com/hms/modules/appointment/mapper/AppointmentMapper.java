@@ -26,7 +26,10 @@ public final class AppointmentMapper {
                 entity.getBookedBy(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
-                null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null,
+                entity.getConsultationFeeVersionId(), entity.getConsultationFeeType(), entity.getConsultationFee(),
+                entity.getConsultationCurrency(), entity.getFollowUpValidityDaysSnapshot(),
+                entity.getFollowUpEligibleUntil(), true);
     }
 
     public static AppointmentResponse withDisplay(Appointment entity, java.util.Map<String, Object> display) {
@@ -37,7 +40,10 @@ public final class AppointmentMapper {
                 base.updatedAt(), text(display, "patient_name"), text(display, "patient_mrn"),
                 integer(display, "patient_age"), text(display, "patient_gender"), text(display, "doctor_name"),
                 text(display, "department_name"), text(display, "appointment_type_name"),
-                (java.math.BigDecimal) display.get("booking_fee"), null, text(display, "opd_token"), text(display, "queue_status"));
+                entity.getConsultationFee(), null, text(display, "opd_token"), text(display, "queue_status"),
+                entity.getConsultationFeeVersionId(), entity.getConsultationFeeType(), entity.getConsultationFee(),
+                entity.getConsultationCurrency(), entity.getFollowUpValidityDaysSnapshot(),
+                entity.getFollowUpEligibleUntil(), true);
     }
 
     private static Integer integer(java.util.Map<String, Object> values, String key) {

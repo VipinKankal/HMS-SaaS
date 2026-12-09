@@ -27,6 +27,7 @@ describe('hostname resolution', () => {
 
   it('allows only the portal route family belonging to the host class', () => {
     expect(isPathAllowedForHost('PLATFORM', '/super-admin/hospitals')).toBe(true);
+    expect(isPathAllowedForHost('PLATFORM', '/lab-report-pdf')).toBe(true);
     expect(isPathAllowedForHost('PLATFORM', '/hospital-owner')).toBe(false);
     expect(isPathAllowedForHost('TENANT', '/hospital-admin/branches')).toBe(true);
     expect(isPathAllowedForHost('TENANT', '/super-admin/login')).toBe(false);

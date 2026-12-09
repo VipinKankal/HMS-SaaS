@@ -33,5 +33,15 @@ const navData = [
     path: '/404',
     icon: icon('ic-disabled'),
   },
+  {
+    title: 'PDF Template',
+    path: '/pdf-template',
+    icon: icon('ic-pdf'),
+  },
+  {
+    title: 'Lab Report',
+    path: '/lab-report-pdf',
+    icon: icon('ic-pdf'),
+  },
 ];
 export { navData };

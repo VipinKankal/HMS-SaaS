@@ -46,7 +46,7 @@ class OwnerProfileControllerTest {
                 new AuthenticatedUser(userId, organizationId, null,
                         Set.of("HOSPITAL_OWNER"), Set.of(), 1));
         lenient().doAnswer(invocation -> List.of())
-                .when(jdbc).query(anyString(), any(RowMapper.class), eq(userId));
+                .when(jdbc).query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<Object>>any(), eq(userId));
     }
 
     @Test

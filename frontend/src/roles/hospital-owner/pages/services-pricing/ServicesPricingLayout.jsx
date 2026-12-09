@@ -30,10 +30,6 @@ import {
 } from 'lucide-react';
 
 import { MyProfilePage } from '../../../../features/account-profile';
-import {
-  getHospitalOwnerProfile,
-  updateHospitalOwnerProfile,
-} from '../../services/api/hospitalOwnerProfileApi';
 import { useIpdPricing } from '../../hooks/services-pricing/useIpdPricing';
 import { useDoctorFees } from '../../hooks/services-pricing/useDoctorFees';
 import { ownerManagementApi } from '../../services/api/ownerManagementApi';
@@ -63,6 +59,10 @@ import {
   recordsByModule,
 } from '../../models/services-pricing/pricingData';
 import { HOSPITAL_OWNER_BASE_PATH, HOSPITAL_OWNER_ROUTE_PATHS, HOSPITAL_OWNER_MODULE_PATHS } from '../../routes/paths';
+import {
+  getHospitalOwnerProfile,
+  updateHospitalOwnerProfile,
+} from '../../services/api/hospitalOwnerProfileApi';
 
 export default function ServicesPricingLayout() {
   const ownerProfileApi = useMemo(() => ({
@@ -94,6 +94,7 @@ export default function ServicesPricingLayout() {
     managementBranches.find((item) => item.mainBranch) || managementBranches[0] || null;
   const [managementLoading, setManagementLoading] = useState(false);
   const [staffRows, setStaffRows] = useState([]);
+  const [staffError, setStaffError] = useState('');
   const isIpdPricing = active === 'IPD pricing';
   const isRadiologyPricing = active === 'Radiology pricing';
   const isLaboratoryPricing = active === 'Laboratory pricing';
@@ -110,7 +111,11 @@ export default function ServicesPricingLayout() {
   const [modal, setModal] = useState(null);
   const [price, setPrice] = useState('');
   const [followUpPrice, setFollowUpPrice] = useState('');
+  const [followUpValidityDays, setFollowUpValidityDays] = useState('7');
   const [effective, setEffective] = useState('2026-11-20');
+  const [effectiveTo, setEffectiveTo] = useState('');
+  const [followUpEffective, setFollowUpEffective] = useState('2026-11-20');
+  const [followUpEffectiveTo, setFollowUpEffectiveTo] = useState('');
   const [reason, setReason] = useState('');
   const [categoryPricing, setCategoryPricing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -118,11 +123,13 @@ export default function ServicesPricingLayout() {
   const [requestError, setRequestError] = useState('');
   const [requestLoading, setRequestLoading] = useState(false);
   const [previewOperationId, setPreviewOperationId] = useState('');
+  const [draftOperationId, setDraftOperationId] = useState('');
+  const [savedDraftsOpen, setSavedDraftsOpen] = useState(false);
+  const [savedDraftsLoading, setSavedDraftsLoading] = useState(false);
   const [historyEntries, setHistoryEntries] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [profileTab, setProfileTab] = useState('Professional Information');
-  const [subTab, setSubTab] = useState('Doctor Overview');
   const [localRecords, setLocalRecords] = useState(recordsByModule);
   const [rowMenuAnchor, setRowMenuAnchor] = useState(null);
   const [rowMenuRecord, setRowMenuRecord] = useState(null);
@@ -185,20 +192,26 @@ export default function ServicesPricingLayout() {
 
   useEffect(() => {
     if (!isStaff || !managementBranchId) {
-      if (!isStaff) setStaffRows([]);
+      if (!isStaff) {
+        setStaffRows([]);
+        setStaffError('');
+      }
       return undefined;
     }
     let activeRequest = true;
     setManagementLoading(true);
+    setStaffError('');
     ownerManagementApi
-      .staff()
+      .staff(managementBranchId)
       .then((data) => {
-        if (activeRequest)
-          setStaffRows(
-            Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : []
-          );
+        if (!activeRequest) return;
+        setStaffRows(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : []);
       })
-      .catch((error) => setRequestError(error.message || 'Staff directory could not be loaded.'))
+      .catch((error) => {
+        if (!activeRequest) return;
+        setStaffRows([]);
+        setStaffError(error.message || 'Staff directory could not be loaded.');
+      })
       .finally(() => {
         if (activeRequest) setManagementLoading(false);
       });
@@ -317,7 +330,12 @@ export default function ServicesPricingLayout() {
     (!isDoctorFees ||
       (followUpPrice !== '' &&
         Number.isFinite(Number(followUpPrice)) &&
-        Number(followUpPrice) > 0));
+        Number(followUpPrice) > 0 &&
+        followUpValidityDays !== '' &&
+        Number.isInteger(Number(followUpValidityDays)) &&
+        Number(followUpValidityDays) >= 0 &&
+        Number(followUpValidityDays) <= 3650 &&
+        followUpEffective !== ''));
   const formatPrice = (value, record) => {
     if (isWardRoomBed && record?.currencyCode && value != null) {
       return new Intl.NumberFormat('en-IN', {
@@ -332,6 +350,7 @@ export default function ServicesPricingLayout() {
     setSelected(record);
     setPrice(record.price?.toString() ?? '');
     setFollowUpPrice(record.followUpFee?.toString() ?? '');
+    setFollowUpValidityDays(String(record.followUpValidityDays ?? 7));
     setCategoryPricing(Boolean(record.categoryPricing));
     const nowPlusBuffer = Date.now() + 5 * 60 * 1000;
     const afterScheduledPrice = record.scheduledFrom
@@ -344,15 +363,32 @@ export default function ServicesPricingLayout() {
           ? getLocalDateTimeValue(nowPlusBuffer)
           : '2026-11-20'
     );
+    setFollowUpEffective(
+      isLiveServicePricing
+        ? getLocalDateTimeValue(
+            Math.max(nowPlusBuffer, record.followUpEffectiveFrom
+              ? new Date(record.followUpEffectiveFrom).getTime() + 5 * 60 * 1000
+              : nowPlusBuffer)
+          )
+        : getLocalDateTimeValue(nowPlusBuffer)
+    );
+    setEffectiveTo(record.newEffectiveTo
+      ? getLocalDateTimeValue(new Date(record.newEffectiveTo).getTime())
+      : '');
+    setFollowUpEffectiveTo(record.followUpEffectiveTo
+      ? getLocalDateTimeValue(new Date(record.followUpEffectiveTo).getTime())
+      : '');
     setReason('');
     setConfirmed(false);
     setRequestError('');
     setPreviewOperationId('');
+    setDraftOperationId('');
     setModal('manage');
   };
   const closeDialog = () => {
     setModal(null);
     setSelected(null);
+    setDraftOperationId('');
   };
   const closeRecordMenu = () => {
     setRowMenuAnchor(null);
@@ -361,6 +397,86 @@ export default function ServicesPricingLayout() {
   const openRecordMenu = (event, record) => {
     setRowMenuAnchor(event.currentTarget);
     setRowMenuRecord(record);
+  };
+  const openSavedDrafts = async () => {
+    setSavedDraftsOpen(true);
+    setSavedDraftsLoading(true);
+    setRequestError('');
+    try {
+      await doctorFees.loadDrafts();
+    } catch (draftError) {
+      setRequestError(draftError.message || 'Saved drafts could not be loaded.');
+    } finally {
+      setSavedDraftsLoading(false);
+    }
+  };
+  const resumeDraft = async (operationId) => {
+    setRequestError('');
+    try {
+      const draft = await doctorFees.getDraft(operationId);
+      if (draft.rows?.length !== 1) {
+        throw new Error('This draft contains multiple doctors and cannot be edited in this form.');
+      }
+      const row = draft.rows[0];
+      const doctor = doctorFees.data.find((item) =>
+        item.doctorId === row.doctorId && item.branchId === row.branchId
+      );
+      if (!doctor) throw new Error('The draft doctor is not assigned to the selected branch.');
+      setSelected({ ...doctor, baseVersionId: row.baseVersionId });
+      setPrice(String(row.newFee));
+      setFollowUpPrice(String(row.followUpFee));
+      setFollowUpValidityDays(String(row.followUpValidityDays));
+      setEffective(getLocalDateTimeValue(new Date(row.effectiveFrom).getTime()));
+      setEffectiveTo(row.newEffectiveTo
+        ? getLocalDateTimeValue(new Date(row.newEffectiveTo).getTime())
+        : '');
+      setFollowUpEffective(getLocalDateTimeValue(new Date(row.followUpEffectiveFrom).getTime()));
+      setFollowUpEffectiveTo(row.followUpEffectiveTo
+        ? getLocalDateTimeValue(new Date(row.followUpEffectiveTo).getTime())
+        : '');
+      setReason(row.reason || '');
+      setPreviewOperationId('');
+      setDraftOperationId(draft.operationId);
+      setConfirmed(false);
+      setSavedDraftsOpen(false);
+      setModal('manage');
+    } catch (draftError) {
+      setRequestError(draftError.message || 'The draft could not be reopened.');
+    }
+  };
+  const saveAsDraft = async () => {
+    if (!previewOperationId) return;
+    setRequestLoading(true);
+    setRequestError('');
+    try {
+      await doctorFees.getDraft(previewOperationId);
+      await doctorFees.loadDrafts();
+      setSavedDraftsOpen(true);
+      setModal(null);
+      setSelected(null);
+      setDraftOperationId('');
+      setSavedMessage(`${selected?.name || 'Doctor fee'} draft saved.`);
+      setTimeout(() => setSavedMessage(''), 4000);
+    } catch (draftError) {
+      setRequestError(draftError.message || 'The draft could not be saved.');
+    } finally {
+      setRequestLoading(false);
+    }
+  };
+  const deactivateFuturePrice = async (versionId) => {
+    setRequestLoading(true);
+    setRequestError('');
+    try {
+      await doctorFees.deactivate(versionId);
+      await doctorFees.refresh();
+      if (selected) await openHistory(selected);
+      setSavedMessage('Future consultation pricing deactivated.');
+      setTimeout(() => setSavedMessage(''), 4000);
+    } catch (deactivationError) {
+      setRequestError(deactivationError.message || 'Future pricing could not be deactivated.');
+    } finally {
+      setRequestLoading(false);
+    }
   };
   const savePrice = async () => {
     if (!selected || !validPrice || !confirmed) return;
@@ -382,9 +498,11 @@ export default function ServicesPricingLayout() {
         await livePricing.publish(previewOperationId);
         setModal(null);
         setSelected(null);
+        setDraftOperationId('');
         setSavedMessage(`${selected.name} pricing published successfully.`);
         setTimeout(() => setSavedMessage(''), 4000);
         await livePricing.refresh();
+        if (isDoctorFees) await doctorFees.loadDrafts();
       } catch (saveError) {
         setRequestError(saveError.message || 'Price publication failed.');
       } finally {
@@ -438,7 +556,7 @@ export default function ServicesPricingLayout() {
     setTimeout(() => setSavedMessage(''), 4000);
   };
   const reviewPrice = async () => {
-    if (!selected || !validPrice || !effective) return;
+    if (!selected || !validPrice || !effective || (isDoctorFees && !followUpEffective)) return;
     if (isLiveServicePricing) {
       if (!reason.trim()) {
         setRequestError('Enter a reason for this price change.');
@@ -495,7 +613,7 @@ export default function ServicesPricingLayout() {
             },
           ]);
         } else {
-          preview = await doctorFees.preview({
+          const batch = {
             mode: selected.baseVersionId ? 'REVISION' : 'INITIAL',
             rows: [
               {
@@ -503,12 +621,25 @@ export default function ServicesPricingLayout() {
                 branchId: pricingBranchId,
                 newFee: Number(price),
                 followUpFee: Number(followUpPrice),
+                followUpValidityDays: Number(followUpValidityDays),
+                followUpEffectiveFrom: new Date(followUpEffective).toISOString(),
+                followUpEffectiveTo: followUpEffectiveTo
+                  ? new Date(followUpEffectiveTo).toISOString()
+                  : null,
                 effectiveFrom,
+                newEffectiveTo: effectiveTo ? new Date(effectiveTo).toISOString() : null,
                 reason: reason.trim(),
                 baseVersionId: selected.baseVersionId,
               },
             ],
-          });
+          };
+          preview = draftOperationId
+            ? await doctorFees.updateDraft(draftOperationId, batch)
+            : await doctorFees.preview(batch);
+          if (!preview.valid) {
+            throw new Error(preview.rows?.flatMap((row) => row.errors || []).join(' ')
+              || 'The doctor fee draft was not valid.');
+          }
         }
         setPreviewOperationId(preview.operationId);
         setModal('review');
@@ -579,19 +710,30 @@ export default function ServicesPricingLayout() {
             id: entry.id,
             version: entry.version_number == null ? null : `V${entry.version_number}`,
             status:
-              entry.temporal_status === 'SCHEDULED'
+              (entry.derived_status || entry.temporal_status) === 'SCHEDULED'
                 ? 'Scheduled'
-                : entry.temporal_status === 'ACTIVE'
+                : (entry.derived_status || entry.temporal_status) === 'ACTIVE'
                   ? 'Current'
-                  : 'Published',
+                  : (entry.derived_status || entry.temporal_status) === 'INACTIVE'
+                    ? 'Inactive'
+                    : 'Published',
+            consultationType: entry.consultation_type,
+            newEffectiveFrom: entry.new_effective_from || entry.effective_from,
+            followUpEffectiveFrom: entry.follow_up_effective_from || entry.effective_from,
+            newEffectiveTo: entry.new_effective_to,
+            followUpEffectiveTo: entry.follow_up_effective_to,
             price: formatPrice(Number(entry.price ?? entry.selling_price ?? entry.amount), {
               currencyCode: entry.currency_code,
             }),
             effectiveDate: entry.effective_from
-              ? `Effective ${new Date(entry.effective_from).toLocaleString('en-IN')}`
+              ? `New: ${entry.new_effective_from ? new Date(entry.new_effective_from).toLocaleString('en-IN') : new Date(entry.effective_from).toLocaleString('en-IN')} · Follow-up: ${entry.follow_up_effective_from ? new Date(entry.follow_up_effective_from).toLocaleString('en-IN') : new Date(entry.effective_from).toLocaleString('en-IN')}`
               : 'Effective date unavailable',
-            reason: entry.change_reason || 'No reason provided.',
-            current: entry.temporal_status === 'ACTIVE',
+            reason: `${entry.change_reason || 'No reason provided.'}${
+              entry.follow_up_validity_days == null
+                ? ''
+                : ` · Follow-up validity: ${entry.follow_up_validity_days} calendar days`
+            }`,
+            current: (entry.derived_status || entry.temporal_status) === 'ACTIVE',
           }))
         );
       } catch (historyError) {
@@ -640,7 +782,6 @@ export default function ServicesPricingLayout() {
     setRequestError('');
     setPreviewOperationId('');
     setMobileNav(false);
-    setSubTab('Doctor Overview');
     navigate(HOSPITAL_OWNER_MODULE_PATHS[key]);
   };
   const renderRecordRow = (
@@ -889,7 +1030,7 @@ export default function ServicesPricingLayout() {
                 <ChevronRight />
                 <span>
                   {active === 'Doctor monitoring'
-                    ? 'Doctor Management & Monitoring'
+                    ? 'Doctor Management'
                     : isStaff
                       ? 'Staff & teams'
                       : 'Services Price Management'}
@@ -914,10 +1055,6 @@ export default function ServicesPricingLayout() {
               </div>
             </div>
             <div className="heading-actions">
-              <span className="access-badge">
-                <ShieldCheck size={14} />
-                {isDoctor || isStaff ? 'View only' : 'Owner access'}
-              </span>
               <label className="branch-picker">
                 <Building2 size={15} />
                 {isWardRoomBed ? (
@@ -1025,8 +1162,6 @@ export default function ServicesPricingLayout() {
                 branch={branch}
                 liveDoctors={doctorManagement.data?.doctors || []}
                 liveLoading={doctorManagement.loading}
-                subTab={subTab}
-                setSubTab={setSubTab}
                 profileTab={profileTab}
                 setProfileTab={setProfileTab}
               />
@@ -1037,6 +1172,7 @@ export default function ServicesPricingLayout() {
               branches={managementBranches}
               liveStaff={staffRows}
               liveLoading={managementLoading}
+              error={staffError}
             />
           ) : (
             <>
@@ -1130,6 +1266,15 @@ export default function ServicesPricingLayout() {
                         <p>Records and current prices for {branchLabel}</p>
                       </div>
                       <div className="panel-tools">
+                        {isDoctorFees && (
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            onClick={openSavedDrafts}
+                          >
+                            Saved drafts
+                          </button>
+                        )}
                         <div className="table-search">
                           <Search size={16} />
                           <PricingSearch
@@ -1418,6 +1563,38 @@ export default function ServicesPricingLayout() {
                           </article>
                         ))}
                       </div>
+                    ) : isDoctorFees ? (
+                      <div className="pricing-history-timeline">
+                        {historyEntries.map((entry, index) => {
+                          const hasFuturePrice = [
+                            entry.newEffectiveFrom,
+                            entry.followUpEffectiveFrom,
+                          ].some((value) => value && new Date(value).getTime() > Date.now());
+                          return (
+                            <article className="pricing-history-entry" key={entry.id}>
+                              <span className={entry.current ? 'timeline-dot current' : 'timeline-dot'} />
+                              <div>
+                                <div className="pricing-history-entry-heading">
+                                  <b>Version {entry.version?.replace(/^V/, '') || index + 1} · {entry.status}</b>
+                                  <strong>{entry.price}</strong>
+                                </div>
+                                <span>{entry.effectiveDate}</span>
+                                <p>Reason: {entry.reason}</p>
+                                {hasFuturePrice && entry.status !== 'Inactive' && (
+                                  <button
+                                    type="button"
+                                    className="secondary-button"
+                                    disabled={requestLoading}
+                                    onClick={() => deactivateFuturePrice(entry.id)}
+                                  >
+                                    Deactivate future pricing
+                                  </button>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
                     ) : (
                       <PricingHistory entries={historyEntries} />
                     )
@@ -1473,7 +1650,11 @@ export default function ServicesPricingLayout() {
                 <PricingForm
                   price={price}
                   followUpPrice={isDoctorFees ? followUpPrice : undefined}
+                  followUpValidityDays={isDoctorFees ? followUpValidityDays : undefined}
                   effective={effective}
+                  effectiveTo={isDoctorFees ? effectiveTo : undefined}
+                  followUpEffective={isDoctorFees ? followUpEffective : undefined}
+                  followUpEffectiveTo={isDoctorFees ? followUpEffectiveTo : undefined}
                   reason={reason}
                   unit={selected.unit}
                   requiredReason={isWardRoomBed || isLiveServicePricing}
@@ -1489,8 +1670,28 @@ export default function ServicesPricingLayout() {
                     setPreviewOperationId('');
                     setRequestError('');
                   }}
+                  onFollowUpValidityDaysChange={(value) => {
+                    setFollowUpValidityDays(value);
+                    setPreviewOperationId('');
+                    setRequestError('');
+                  }}
                   onEffectiveChange={(value) => {
                     setEffective(value);
+                    setPreviewOperationId('');
+                    setRequestError('');
+                  }}
+                  onEffectiveToChange={(value) => {
+                    setEffectiveTo(value);
+                    setPreviewOperationId('');
+                    setRequestError('');
+                  }}
+                  onFollowUpEffectiveChange={(value) => {
+                    setFollowUpEffective(value);
+                    setPreviewOperationId('');
+                    setRequestError('');
+                  }}
+                  onFollowUpEffectiveToChange={(value) => {
+                    setFollowUpEffectiveTo(value);
                     setPreviewOperationId('');
                     setRequestError('');
                   }}
@@ -1557,6 +1758,7 @@ export default function ServicesPricingLayout() {
           subtitle={`${selected.name} · ${selected.code} · ${branchLabel}`}
           onCancel={() => setModal('manage')}
           onConfirm={savePrice}
+          onSaveDraft={isDoctorFees ? saveAsDraft : undefined}
           confirmIcon={<Check size={15} />}
           confirmLabel="Confirm & save"
           cancelLabel="Back to edit"
@@ -1588,6 +1790,24 @@ export default function ServicesPricingLayout() {
                 }
               )}
             />
+            {isDoctorFees && (
+              <Detail
+                label="Follow-up effective from"
+                value={new Date(followUpEffective).toLocaleString('en-IN')}
+              />
+            )}
+            {isDoctorFees && effectiveTo && (
+              <Detail
+                label="New consultation effective to"
+                value={new Date(effectiveTo).toLocaleString('en-IN')}
+              />
+            )}
+            {isDoctorFees && followUpEffectiveTo && (
+              <Detail
+                label="Follow-up effective to"
+                value={new Date(followUpEffectiveTo).toLocaleString('en-IN')}
+              />
+            )}
             <Detail
               label="Price difference"
               value={
@@ -1597,6 +1817,9 @@ export default function ServicesPricingLayout() {
               }
             />
             <Detail label="Reason" value={reason || 'Not provided'} />
+            {isDoctorFees && (
+              <Detail label="Follow-up validity" value={`${followUpValidityDays} calendar days`} />
+            )}
             {categoryPricing && (
               <Detail
                 label="Pricing scope"
@@ -1622,6 +1845,65 @@ export default function ServicesPricingLayout() {
             </div>
           )}
         </PricingConfirmDialog>
+      )}
+      {savedDraftsOpen && (
+        <div className="modal-backdrop" onClick={() => setSavedDraftsOpen(false)}>
+          <section
+            className="dialog saved-drafts-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Saved doctor fee drafts"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="dialog-head">
+              <div>
+                <span className="eyebrow">DOCTOR CONSULTATION FEES</span>
+                <h2>Saved drafts</h2>
+                <p>Resume an unpublished pricing change for an authorized branch.</p>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Close saved drafts"
+                onClick={() => setSavedDraftsOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            {requestError && <div className="warning-callout" role="alert">{requestError}</div>}
+            {savedDraftsLoading ? (
+              <div role="status">Loading saved drafts…</div>
+            ) : doctorFees.drafts.length ? (
+              <div className="saved-draft-list">
+                {doctorFees.drafts.map((draft) => {
+                  const row = draft.rows?.[0];
+                  const doctor = doctorFees.data.find((item) =>
+                    item.doctorId === row?.doctorId && item.branchId === row?.branchId
+                  );
+                  const draftBranch = pricingBranches.find((item) => item.id === row?.branchId);
+                  return (
+                    <article className="saved-draft-row" key={draft.operationId}>
+                      <div>
+                        <b>{doctor?.name || 'Doctor pricing'}</b>
+                        <span>{draftBranch?.name || 'Branch'} · {draft.rows?.length || 0} doctor(s)</span>
+                        <small>Saved {new Date(draft.createdAt).toLocaleString('en-IN')}</small>
+                      </div>
+                      <button
+                        type="button"
+                        className="primary-button"
+                        onClick={() => resumeDraft(draft.operationId)}
+                      >
+                        Resume
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="empty-state">No unpublished doctor pricing drafts.</div>
+            )}
+          </section>
+        </div>
       )}
       <MuiMenu
         anchorEl={rowMenuAnchor}

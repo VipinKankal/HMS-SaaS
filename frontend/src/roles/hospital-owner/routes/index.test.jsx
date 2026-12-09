@@ -11,6 +11,11 @@ const routeMocks = vi.hoisted(() => ({
   doctorFeeApi: {
     branches: vi.fn(),
     list: vi.fn(),
+    drafts: vi.fn(),
+    draft: vi.fn(),
+    saveDraft: vi.fn(),
+    updateDraft: vi.fn(),
+    deactivate: vi.fn(),
     preview: vi.fn(),
     publish: vi.fn(),
     history: vi.fn(),
@@ -169,6 +174,7 @@ function resetRouteApiMocks() {
 
   routeMocks.doctorFeeApi.branches.mockResolvedValue(branches);
   routeMocks.doctorFeeApi.list.mockImplementation(async () => doctorFeeRecords);
+  routeMocks.doctorFeeApi.drafts.mockResolvedValue([]);
   routeMocks.doctorFeeApi.preview.mockResolvedValue({
     valid: true,
     operationId: 'doctor-fee-preview-1',

@@ -12,6 +12,8 @@ import java.util.*;
 
 @Service
 public class FollowUpEligibilityService {
+    private static final ZoneId HOSPITAL_ZONE = ZoneId.of("Asia/Kolkata");
+
     public record Eligibility(boolean eligible,String consultationType,String reason,UUID originalConsultationId,
                               LocalDate eligibilityExpiresOn,String feeType) {}
     public record Restriction(UUID patientId,int allowedDays,boolean blocked,String reason) {}
@@ -21,7 +23,7 @@ public class FollowUpEligibilityService {
     public FollowUpEligibilityService(JdbcTemplate jdbc,AuthorizationService auth,com.hms.modules.audit.service.AuditService audit) { this.jdbc=jdbc; this.auth=auth;this.audit=audit; }
     public static boolean withinWindow(Instant completion,Instant appointment,ZoneId zone,int days) {
         LocalDate original=completion.atZone(zone).toLocalDate(), target=appointment.atZone(zone).toLocalDate();
-        return !appointment.isBefore(completion) && !target.isBefore(original) && !target.isAfter(original.plusDays(days));
+        return !target.isBefore(original) && !target.isAfter(original.plusDays(days));
     }
     @Transactional(readOnly=true)
     public Eligibility evaluate(UUID patient,UUID doctor,Instant appointment) {
@@ -29,33 +31,49 @@ public class FollowUpEligibilityService {
         if(patient==null) return no("PATIENT_REQUIRED",null,null);
         if(!Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from patients where id=? and organization_id=?",Integer.class,patient,org)))
             throw new AuthorizationException("PATIENT_ACCESS_DENIED","Patient not found in this hospital");
-        String timezone=jdbc.queryForObject("select timezone from organizations where id=?",String.class,org);
-        ZoneId zone=ZoneId.of(timezone==null || timezone.isBlank()?"Asia/Kolkata":timezone);
+        LocalDate appointmentDate=(appointment==null?Instant.now():appointment).atZone(HOSPITAL_ZONE).toLocalDate();
         var restrictions=jdbc.queryForList("select * from doctor_follow_up_restrictions where organization_id=? and branch_id=? and doctor_id=? and patient_id=?",org,branch,doctor,patient);
-        int days=7;
-        if(!restrictions.isEmpty()) {
-            if(Boolean.TRUE.equals(restrictions.getFirst().get("blocked"))) return no("DOCTOR_RESTRICTION",null,null);
-            days=((Number)restrictions.getFirst().get("allowed_days")).intValue();
-        }
-        // Only real completed original consultations qualify. Follow-ups and amendment copies never restart the clock.
-        var originals=jdbc.queryForList("""
-            select c.id,c.completed_at from consultations c join opd_visits v on v.id=c.opd_visit_id
+        boolean blocked=!restrictions.isEmpty() && Boolean.TRUE.equals(restrictions.getFirst().get("blocked"));
+        Integer restrictionDays=restrictions.isEmpty()?null:((Number)restrictions.getFirst().get("allowed_days")).intValue();
+        String scopeQuery="""
+            select c.id,c.completed_at,c.applied_follow_up_validity_days,c.follow_up_eligible_until
+            from consultations c join opd_visits v on v.id=c.opd_visit_id
             join doctor_profiles d on (c.doctor_id=d.user_id or c.doctor_id=d.id)
             left join appointments a on a.id=v.appointment_id
-            left join visit_types t on t.id=v.visit_type_id
             where d.id=? and v.patient_id=? and v.organization_id=? and v.branch_id=?
-             and c.status='COMPLETED' and c.completed_at is not null and c.completed_at<=?
-             and c.previous_consultation_id is null and v.status not in ('CANCELLED','NO_SHOW')
-             and coalesce(a.consultation_fee_type,'NEW')<>'FOLLOW_UP'
-             and upper(coalesce(t.code,'')) not in ('FOLLOW_UP','FOLLOWUP','FOLLOW-UP')
-            order by c.completed_at desc,c.id desc limit 1
-            """,doctor,patient,org,branch,Timestamp.from(Instant.now().isBefore(appointment)?Instant.now():appointment));
-        if(originals.isEmpty()) return no("NO_QUALIFYING_COMPLETED_CONSULTATION",null,null);
-        var original=originals.getFirst(); UUID id=(UUID)original.get("id");
-        Instant completed=((Timestamp)original.get("completed_at")).toInstant();
-        LocalDate expires=completed.atZone(zone).toLocalDate().plusDays(days);
-        if(!withinWindow(completed,appointment,zone,days)) return no("FOLLOW_UP_WINDOW_EXPIRED",id,expires);
-        return new Eligibility(true,"FOLLOW_UP","WITHIN_7_DAYS",id,expires,"FOLLOW_UP");
+             and c.status='COMPLETED' and c.completed_at is not null
+             and (c.completed_at at time zone 'Asia/Kolkata')::date<=?
+             and v.status not in ('CANCELLED','NO_SHOW')
+             and (a.id is null or a.status not in ('CANCELLED','NO_SHOW'))
+            """;
+        var completed=jdbc.queryForList(scopeQuery+" order by c.completed_at desc,c.id desc limit 1",
+                doctor,patient,org,branch,java.sql.Date.valueOf(appointmentDate));
+        if(completed.isEmpty()) return no("NO_QUALIFYING_COMPLETED_CONSULTATION",null,null);
+
+        if(!blocked) {
+            var eligible=jdbc.queryForList(scopeQuery+"""
+                and ((c.completed_at at time zone 'Asia/Kolkata')::date
+                     + least(coalesce(c.applied_follow_up_validity_days,7),coalesce(?,3650)))>=?
+                order by c.completed_at desc,c.id desc limit 1
+                """,doctor,patient,org,branch,java.sql.Date.valueOf(appointmentDate),
+                    restrictionDays,java.sql.Date.valueOf(appointmentDate));
+            if(!eligible.isEmpty()) {
+                var match=eligible.getFirst();
+                LocalDate completedDate=((Timestamp)match.get("completed_at")).toInstant().atZone(HOSPITAL_ZONE).toLocalDate();
+                int configuredDays=match.get("applied_follow_up_validity_days")==null
+                        ?7:((Number)match.get("applied_follow_up_validity_days")).intValue();
+                int days=restrictionDays==null?configuredDays:Math.min(configuredDays,restrictionDays);
+                return new Eligibility(true,"FOLLOW_UP","WITHIN_CONFIGURED_VALIDITY",
+                        (UUID)match.get("id"),completedDate.plusDays(days),"FOLLOW_UP");
+            }
+        }
+        Map<String,Object> latest=completed.getFirst();
+        LocalDate completedDate=((Timestamp)latest.get("completed_at")).toInstant().atZone(HOSPITAL_ZONE).toLocalDate();
+        int configuredDays=latest.get("applied_follow_up_validity_days")==null
+                ?7:((Number)latest.get("applied_follow_up_validity_days")).intValue();
+        int days=restrictionDays==null?configuredDays:Math.min(configuredDays,restrictionDays);
+        LocalDate expires=completedDate.plusDays(days);
+        return no(blocked?"DOCTOR_RESTRICTION":"FOLLOW_UP_WINDOW_EXPIRED",(UUID)latest.get("id"),expires);
     }
     private static Eligibility no(String reason,UUID id,LocalDate expires) { return new Eligibility(false,"NEW",reason,id,expires,"NEW"); }
     @Transactional

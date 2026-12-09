@@ -7,6 +7,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.util.UUID;
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "consultations")
@@ -42,6 +43,12 @@ public class Consultation {
 
     @Column(name = "completed_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant completedAt;
+
+    @Column(name = "applied_follow_up_validity_days")
+    private Integer appliedFollowUpValidityDays;
+
+    @Column(name = "follow_up_eligible_until")
+    private LocalDate followUpEligibleUntil;
 
     @Column(name = "amended_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant amendedAt;
@@ -94,6 +101,12 @@ public class Consultation {
 
     public Instant getCompletedAt() { return completedAt; }
     public void setCompletedAt(Instant completedAt) { this.completedAt = completedAt; }
+
+    public Integer getAppliedFollowUpValidityDays() { return appliedFollowUpValidityDays; }
+    public void setAppliedFollowUpValidityDays(Integer appliedFollowUpValidityDays) { this.appliedFollowUpValidityDays = appliedFollowUpValidityDays; }
+
+    public LocalDate getFollowUpEligibleUntil() { return followUpEligibleUntil; }
+    public void setFollowUpEligibleUntil(LocalDate followUpEligibleUntil) { this.followUpEligibleUntil = followUpEligibleUntil; }
 
     public Instant getAmendedAt() { return amendedAt; }
     public void setAmendedAt(Instant amendedAt) { this.amendedAt = amendedAt; }

@@ -45,8 +45,8 @@ public interface OpdVisitRepository extends JpaRepository<OpdVisit, UUID> {
             select v.status, count(v) from OpdVisit v
             where v.organizationId = :org
               and (:branchId is null or v.branchId = :branchId)
-              and (:start is null or v.createdAt >= :start)
-              and (:end is null or v.createdAt < :end)
+              and v.createdAt >= :start
+              and v.createdAt < :end
             group by v.status
             """)
     java.util.List<Object[]> countStatusForOwner(@org.springframework.data.repository.query.Param("org") UUID org,
@@ -72,8 +72,8 @@ public interface OpdVisitRepository extends JpaRepository<OpdVisit, UUID> {
               and (:branchId is null or v.branchId = :branchId)
               and v.doctorId = :doctorId
               and (:status is null or v.status = :status)
-              and (:start is null or v.createdAt >= :start)
-              and (:end is null or v.createdAt < :end)
+              and v.createdAt >= :start
+              and v.createdAt < :end
             """)
     long countForOwner(@org.springframework.data.repository.query.Param("org") UUID org,
             @org.springframework.data.repository.query.Param("branchId") UUID branchId,
@@ -88,7 +88,7 @@ public interface OpdVisitRepository extends JpaRepository<OpdVisit, UUID> {
               and (:branchId is null or v.branchId = :branchId)
               and v.doctorId = :doctorId
               and v.status in :statuses
-              and (:start is null or v.createdAt >= :start)
+              and v.createdAt >= :start
             """)
     long countForOwnerAndStatuses(@org.springframework.data.repository.query.Param("org") UUID org,
             @org.springframework.data.repository.query.Param("branchId") UUID branchId,

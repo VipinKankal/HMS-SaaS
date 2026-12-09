@@ -31,6 +31,13 @@ public record AppointmentResponse(
         BigDecimal bookingFee,
         String paymentStatus,
         String opdToken,
-        String queueStatus
+        String queueStatus,
+        UUID consultationFeeVersionId,
+        String consultationType,
+        BigDecimal consultationFee,
+        String currency,
+        Integer followUpValidityDaysSnapshot,
+        java.time.LocalDate followUpEligibleUntil,
+        boolean readOnlyFee
 ) {
 }

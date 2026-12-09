@@ -65,15 +65,34 @@ function getStoredAuth(storageKey) {
   }
 }
 
+function getAccessTokenStorageKey(storageKey) {
+  return `${storageKey}:access-token`;
+}
+
+function normalizeAuth(auth) {
+  if (!auth?.accessToken) return auth;
+  return {
+    ...auth,
+    issuedAt: auth.issuedAt || Date.now(),
+    accessTokenLifetimeSeconds: auth.accessTokenLifetimeSeconds || auth.expiresIn,
+  };
+}
+
 function setAuth(storageKey, auth) {
-  const { accessToken, ...metadata } = auth || {};
+  const normalized = normalizeAuth(auth);
+  const { accessToken, ...metadata } = normalized || {};
   localStorage.setItem(storageKey, JSON.stringify(metadata));
+  const accessTokenKey = getAccessTokenStorageKey(storageKey);
+  if (accessToken) globalThis.sessionStorage?.setItem(accessTokenKey, accessToken);
+  else globalThis.sessionStorage?.removeItem(accessTokenKey);
   const role = Object.keys(SESSION_KEYS).find((key) => SESSION_KEYS[key] === storageKey);
-  if (role && sessionManagers[role]) sessionManagers[role].auth = { ...metadata, ...(accessToken ? { accessToken } : {}) };
+  if (role && sessionManagers[role]) sessionManagers[role].auth = normalized ? { ...normalized } : null;
+  return normalized;
 }
 
 function clearAuth(storageKey) {
   localStorage.removeItem(storageKey);
+  globalThis.sessionStorage?.removeItem(getAccessTokenStorageKey(storageKey));
 }
 
 function getTokenExpiry(auth) {
@@ -141,9 +160,8 @@ class SessionManager {
   }
 
   setAuth(auth) {
-    setAuth(this.storageKey, auth);
-    this.auth = auth ? { ...auth } : null;
-    this.notifyListeners(auth);
+    this.auth = setAuth(this.storageKey, auth);
+    this.notifyListeners(this.auth);
   }
 
   clearAuth() {
@@ -156,7 +174,16 @@ class SessionManager {
     if (this.auth?.accessToken) return this.auth;
     if (this.bootstrapPromise) return this.bootstrapPromise;
     const stored = getStoredAuth(this.storageKey);
-    if (stored?.accessToken) this.setAuth(stored);
+    const storedAccessToken = globalThis.sessionStorage?.getItem(getAccessTokenStorageKey(this.storageKey))
+      || stored?.accessToken;
+    if (storedAccessToken) {
+      const restored = normalizeAuth({ ...stored, accessToken: storedAccessToken });
+      if (getTokenExpiry(restored) > Date.now()) {
+        this.setAuth(restored);
+        return this.auth;
+      }
+      globalThis.sessionStorage?.removeItem(getAccessTokenStorageKey(this.storageKey));
+    }
     this.bootstrapPromise = (async () => {
       try {
         const response = await fetch('/api/v1/auth/refresh', {
@@ -166,7 +193,12 @@ class SessionManager {
         const body = await response.json().catch(() => null);
         const auth = body?.data;
         if (!auth?.accessToken) return null;
-        const hydrated = { ...stored, ...auth, issuedAt: Date.now(), lastActivityAt: stored?.lastActivityAt || Date.now() };
+        const hydrated = normalizeAuth({
+          ...stored,
+          ...auth,
+          issuedAt: Date.now(),
+          lastActivityAt: stored?.lastActivityAt || Date.now(),
+        });
         this.setAuth(hydrated);
         return hydrated;
       } finally {
@@ -252,7 +284,7 @@ class SessionManager {
           lastActivityAt: auth.lastActivityAt || Date.now(),
         };
         this.setAuth(refreshedAuth);
-        return refreshedAuth;
+        return this.auth;
       } finally {
         this.refreshPromise = null;
       }

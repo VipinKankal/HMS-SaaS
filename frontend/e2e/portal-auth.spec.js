@@ -5,6 +5,22 @@ test('protected portal routes require the current login session', async ({ page 
     route.fulfill({ status: 401, contentType: 'application/json', body: '{"success":false}' }),
   );
 
+  for (const route of [
+    '/doctor',
+    '/doctor/dashboard',
+    '/doctor/appointments',
+    '/doctor/my-patients',
+    '/doctor/consultations',
+    '/doctor/history',
+    '/doctor/lab-radiology',
+    '/doctor/templates',
+    '/doctor/profile',
+    '/doctor/profile-settings',
+  ]) {
+    await page.goto(route);
+    await expect(page).toHaveURL(/\/login$/);
+  }
+
   await page.goto('/hospital-owner/alerts');
   await expect(page).toHaveURL(/\/login$/);
 

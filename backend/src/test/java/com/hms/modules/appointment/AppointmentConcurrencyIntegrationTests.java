@@ -108,9 +108,17 @@ class AppointmentConcurrencyIntegrationTests {
         jdbc.update(
                 "insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",
                 UUID.randomUUID(), user, org, branch, user);
+        UUID priceVersion = UUID.randomUUID();
         jdbc.update(
-                "insert into service_price_versions(id,organization_id,branch_id,service_kind,service_id,price,previous_price,follow_up_price,currency_code,effective_from,status,version_number,change_reason,created_by,created_at,updated_at) values(?,?,?,'DOCTOR_FEE',?,500,300,250,'INR',now(),'PUBLISHED',1,'Concurrency fixture',?,now(),now())",
-                UUID.randomUUID(), org, branch, doctor, user);
+                "insert into service_price_versions(id,organization_id,branch_id,service_kind,service_id,price,previous_price,follow_up_price,currency_code,effective_from,status,version_number,change_reason,created_by,created_at,updated_at,follow_up_validity_days,new_effective_from,follow_up_effective_from) values(?,?,?,'DOCTOR_FEE',?,500,300,250,'INR',now(),'PUBLISHED',1,'Concurrency fixture',?,now(),now(),7,now(),now())",
+                priceVersion, org, branch, doctor, user);
+        for (String consultationType : List.of("NEW", "FOLLOW_UP")) {
+            jdbc.update("""
+                    insert into doctor_fee_effective_periods(id,organization_id,branch_id,branch_scope_id,
+                        doctor_id,price_version_id,consultation_type,effective_from,status,created_by)
+                    values(?,?,?,?,?,?,?,now(),'PUBLISHED',?)
+                    """, UUID.randomUUID(), org, branch, branch, doctor, priceVersion, consultationType, user);
+        }
         jdbc.update(
                 "insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values (?, ?, ?, 'Patient','Test','ACTIVE',now(),now())",
                 patient, org, patient.toString());

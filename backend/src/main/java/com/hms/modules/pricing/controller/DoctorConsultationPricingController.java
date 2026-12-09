@@ -4,6 +4,7 @@ import com.hms.common.response.ApiResponse;
 import com.hms.modules.pricing.service.DoctorConsultationPricing;
 import com.hms.modules.pricing.service.DoctorFeeImport;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import java.util.*;
@@ -16,6 +17,37 @@ public class DoctorConsultationPricingController {
     private final com.hms.modules.pricing.service.DoctorFeeAnalytics analytics;
     public DoctorConsultationPricingController(DoctorConsultationPricing service,DoctorFeeImport imports,com.hms.modules.pricing.service.DoctorFeeAnalytics analytics) {
         this.service=service; this.imports=imports;this.analytics=analytics;
+    }
+    @GetMapping("/drafts")
+    public ApiResponse<List<DoctorConsultationPricing.Draft>> drafts() {
+        return ApiResponse.success(service.drafts(),"Doctor fee drafts",null);
+    }
+    @PostMapping("/drafts")
+    public ResponseEntity<ApiResponse<DoctorConsultationPricing.Preview>> saveDraft(
+            @RequestBody DoctorConsultationPricing.Batch batch) {
+        var result=service.preview(batch);
+        return ResponseEntity.status(result.valid()?HttpStatus.CREATED:HttpStatus.UNPROCESSABLE_CONTENT)
+                .body(ApiResponse.success(result,"Doctor fee draft saved",null));
+    }
+    @GetMapping("/drafts/{id}")
+    public ApiResponse<DoctorConsultationPricing.Draft> draft(@PathVariable UUID id) {
+        return ApiResponse.success(service.draft(id),"Doctor fee draft",null);
+    }
+    @PutMapping("/drafts/{id}")
+    public ApiResponse<DoctorConsultationPricing.Preview> updateDraft(
+            @PathVariable UUID id,@RequestBody DoctorConsultationPricing.Batch batch) {
+        return ApiResponse.success(service.updateDraft(id,batch),"Doctor fee draft updated",null);
+    }
+    @PostMapping("/drafts/{id}/publish")
+    public ApiResponse<Map<String,Object>> publishDraft(@PathVariable UUID id) {
+        return ApiResponse.success(service.publish(id),"Fees published",null);
+    }
+    public record Deactivate(String consultationType) {}
+    @PostMapping("/{versionId}/deactivate")
+    public ApiResponse<Map<String,Object>> deactivate(@PathVariable UUID versionId,
+            @RequestBody(required=false) Deactivate request) {
+        return ApiResponse.success(service.deactivate(versionId,request==null?null:request.consultationType()),
+                "Future consultation pricing deactivated",null);
     }
     @GetMapping({"","/pending","/overview"})
     public ApiResponse<Map<String,Object>> catalog(@RequestParam(required=false) UUID branchId,

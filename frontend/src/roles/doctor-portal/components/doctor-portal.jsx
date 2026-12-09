@@ -2,7 +2,7 @@
 
 import './doctor-portal.css'
 
-import { useMemo, useState, useCallback } from 'react'
+import { useMemo, useState, useEffect, useCallback } from 'react'
 import {
   X,
   Eye,
@@ -29,6 +29,11 @@ import {
 
 import PatientProfile from './patient-profile'
 import ConsultationWorkspace from './consultation-workspace'
+import { getSessionManager } from '../../../services/sessionManager'
+import {
+  fetchDoctorAppointments,
+  startDoctorConsultation,
+} from '../services/doctorAppointmentApi'
 
 const initialPatients = [
   {
@@ -289,6 +294,12 @@ function PageHeading({ title, subtitle, action }) {
     </div>
   )
 }
+function isTodayInHospitalTimezone(value) {
+  if (!value) return false
+  const options = { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }
+  return new Date(value).toLocaleDateString('en-CA', options)
+    === new Date().toLocaleDateString('en-CA', options)
+}
 function SearchBox({ value, onChange, placeholder }) {
   return (
     <label className="portal-search">
@@ -303,8 +314,14 @@ function SearchBox({ value, onChange, placeholder }) {
 }
 export default function DoctorPortal() {
   const [section, setSection] = useState('Dashboard')
-  const [patients] = useState(initialPatients)
-  const appointments = initialAppointments
+  const [patients, setPatients] = useState(() =>
+    getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialPatients,
+  )
+  const [appointments, setAppointments] = useState(() =>
+    getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialAppointments,
+  )
+  const [appointmentsLoading, setAppointmentsLoading] = useState(false)
+  const [appointmentsError, setAppointmentsError] = useState('')
   const [reports, setReports] = useState(initialReports)
   const [templates, setTemplates] = useState(initialTemplates)
   const [search, setSearch] = useState('')
@@ -312,14 +329,68 @@ export default function DoctorPortal() {
   const [selectedPatient, setSelectedPatient] = useState(null)
   const [consultationPatient, setConsultationPatient] = useState(null)
   const [consultationType, setConsultationType] = useState()
+  const [consultationAppointment, setConsultationAppointment] = useState(null)
+  const [startingAppointmentId, setStartingAppointmentId] = useState('')
   const [report, setReport] = useState(null)
   const [toast, setToast] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [orderOpen, setOrderOpen] = useState(false)
   const [templateOpen, setTemplateOpen] = useState(false)
+  useEffect(() => {
+    if (!getSessionManager('DOCTOR').getAuth()?.accessToken) return undefined
+    let active = true
+    setAppointmentsLoading(true)
+    setAppointmentsError('')
+    fetchDoctorAppointments()
+      .then((rows) => {
+        if (!active) return
+        setAppointments(rows)
+        const byPatient = new Map()
+        rows.forEach((item) => {
+          if (!byPatient.has(item.patientId)) {
+            byPatient.set(item.patientId, {
+              id: item.patientMrn || item.patientId,
+              name: item.patientName || 'Assigned patient',
+              age: item.patientAge ?? '—',
+              gender: item.patientGender || '—',
+              department: item.department || '—',
+              phone: '',
+              lastVisit: 'Assigned appointment',
+              status: 'Active',
+            })
+          }
+        })
+        setPatients([...byPatient.values()])
+      })
+      .catch((failure) => {
+        if (!active) return
+        setAppointments([])
+        setPatients([])
+        setAppointmentsError(failure.message || 'Doctor appointments could not be loaded.')
+      })
+      .finally(() => {
+        if (active) setAppointmentsLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
   const patientById = useCallback(
-    (id) => patients.find((item) => item.id === id) ?? patients[0],
-    [patients],
+    (id) => {
+      const localPatient = patients.find((item) => item.id === id)
+      if (localPatient) return localPatient
+      const appointment = appointments.find((item) => item.patientId === id)
+      if (!appointment) return patients[0]
+      return {
+        id: appointment.patientMrn || appointment.patientId,
+        name: appointment.patientName || 'Assigned patient',
+        age: appointment.patientAge ?? '—',
+        gender: appointment.patientGender || '—',
+        department: appointment.department || '—',
+        phone: '',
+      }
+    },
+    [appointments, patients],
   )
   const notify = (message) => {
     setToast(message)
@@ -362,11 +433,32 @@ export default function DoctorPortal() {
     setFilter('All')
     setMenuOpen(false)
     setConsultationPatient(null)
+    setConsultationAppointment(null)
   }
-  const startConsultation = (patient, type) => {
-    navigate('Consultations')
-    setConsultationPatient(patient)
-    setConsultationType(type)
+  const startConsultation = async (patient, type, appointment) => {
+    if (!appointment?.appointmentId) {
+      notify('Choose an assigned appointment to start a consultation.')
+      return
+    }
+    if (!getSessionManager('DOCTOR').getAuth()?.accessToken) {
+      notify('Sign in to start this assigned consultation.')
+      return
+    }
+    setStartingAppointmentId(appointment.appointmentId)
+    try {
+      const workspace = await startDoctorConsultation(appointment.appointmentId)
+      setAppointments((current) => current.map((item) =>
+        item.id === appointment.id ? { ...item, status: 'In Consultation' } : item
+      ))
+      navigate('Consultations')
+      setConsultationPatient(patient)
+      setConsultationType(type)
+      setConsultationAppointment(workspace.appointment)
+    } catch (error) {
+      notify(error.message || 'The consultation could not be started.')
+    } finally {
+      setStartingAppointmentId('')
+    }
   }
   const pageIcon = navigation.find((item) => item.name === section)?.icon ?? LayoutDashboard
   const PageIcon = pageIcon
@@ -389,7 +481,7 @@ export default function DoctorPortal() {
               >
                 <Icon size={18} />
                 <span>{name}</span>
-                {name === 'Appointments' && <span className="portal-nav-count">6</span>}
+                {name === 'Appointments' && <span className="portal-nav-count">{appointments.length}</span>}
               </button>
             ))}
           </nav>
@@ -425,6 +517,14 @@ export default function DoctorPortal() {
             embedded
             patient={consultationPatient}
             visitType={consultationType}
+            appointmentId={consultationAppointment?.id}
+            appointment={consultationAppointment}
+            onCompleted={(workspace) => {
+              setConsultationAppointment(workspace.appointment)
+              setAppointments((current) => current.map((item) =>
+                item.id === workspace.appointment.id ? { ...item, status: 'Completed' } : item
+              ))
+            }}
             onNavigate={(page) => navigate(page)}
           />
         </main>
@@ -454,7 +554,7 @@ export default function DoctorPortal() {
             >
               <Icon size={18} />
               <span>{name}</span>
-              {name === 'Appointments' && <span className="portal-nav-count">6</span>}
+              {name === 'Appointments' && <span className="portal-nav-count">{appointments.length}</span>}
             </button>
           ))}
         </nav>
@@ -509,7 +609,12 @@ export default function DoctorPortal() {
               <PageHeading/>
               <div className="portal-stat-grid">
                 {[
-                  { label: 'Patients today', value: '48', icon: Users, note: '+8 from yesterday' },
+                  {
+                    label: 'Assigned patients',
+                    value: patients.length,
+                    icon: Users,
+                    note: 'From your assigned appointments',
+                  },
                   {
                     label: 'Appointments',
                     value: appointments.length,
@@ -526,7 +631,9 @@ export default function DoctorPortal() {
                   },
                   {
                     label: 'Completed today',
-                    value: appointments.filter((item) => item.status === 'Completed').length + 35,
+                    value: appointments.filter((item) =>
+                      item.status === 'Completed' && isTodayInHospitalTimezone(item.scheduledStartAt),
+                    ).length,
                     icon: Activity,
                     note: 'On track for today',
                   },
@@ -562,6 +669,7 @@ export default function DoctorPortal() {
                       patientById={patientById}
                       onSelect={setSelectedPatient}
                       onStartConsultation={startConsultation}
+                      startingAppointmentId={startingAppointmentId}
                       compact
                     />
                   </Panel>
@@ -618,6 +726,8 @@ export default function DoctorPortal() {
                 title="Appointments"
                 subtitle="View and manage your assigned patient appointments."
               />
+              {appointmentsLoading && <p role="status">Loading assigned appointments…</p>}
+              {appointmentsError && <p className="portal-error" role="alert">{appointmentsError}</p>}
               
               <Panel kicker="TODAY · 27 SEP" title="Appointment list">
                 <div className="portal-toolbar">
@@ -643,6 +753,7 @@ export default function DoctorPortal() {
                   patientById={patientById}
                   onSelect={setSelectedPatient}
                   onStartConsultation={startConsultation}
+                  startingAppointmentId={startingAppointmentId}
                 />
               </Panel>
             </>
@@ -976,6 +1087,7 @@ function AppointmentTable({
   patientById,
   onSelect,
   onStartConsultation,
+  startingAppointmentId,
   compact = false,
 }) {
   return (
@@ -987,7 +1099,8 @@ function AppointmentTable({
             <th>Patient id</th>
             <th>Patient</th>
             {!compact && <th>Type</th>}
-              <th>Status</th>
+            <th>Consultation fee</th>
+            <th>Status</th>
             {onStartConsultation && (
               <th className="portal-appointment-action">Action</th>
             )}
@@ -1007,7 +1120,8 @@ function AppointmentTable({
                   </button>
                 </td>
                 {!compact && <td>{item.type}</td>}
-                  <td>
+                <td>{formatConsultationFee(item.consultationFee, item.currency)}</td>
+                <td>
                   <Status>{item.status}</Status>
                 </td>
                 {onStartConsultation && (
@@ -1015,10 +1129,12 @@ function AppointmentTable({
                     {!['Completed', 'Cancelled'].includes(item.status) && (
                       <button
                         className="portal-row-button"
-                        onClick={() => onStartConsultation(current, item.type)}
+                        onClick={() => onStartConsultation(current, item.type, item)}
+                        disabled={startingAppointmentId === item.appointmentId}
                         aria-label={`Start consultation for ${current.name}`}
                       >
-                        <Stethoscope size={14} /> Start consultation
+                        <Stethoscope size={14} />
+                        {startingAppointmentId === item.appointmentId ? 'Starting…' : 'Start consultation'}
                       </button>
                     )}
                   </td>
@@ -1033,6 +1149,13 @@ function AppointmentTable({
       )}
     </div>
   )
+}
+function formatConsultationFee(amount, currencyCode = 'INR') {
+  if (amount == null) return '—'
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: currencyCode,
+  }).format(Number(amount))
 }
 function PatientTable({ patients, onSelect }) {
   return (

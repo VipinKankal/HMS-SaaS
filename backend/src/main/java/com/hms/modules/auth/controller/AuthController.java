@@ -127,7 +127,7 @@ public class AuthController {
             }
         }
         UUID authenticatedUserId = authorizationService.currentUserOptional()
-                .map(com.hms.security.AuthenticatedUser::userId)
+                .map(user -> user.userId())
                 .orElse(null);
         if (!fromCookie && authenticatedUserId == null) {
             return logoutFailure(HttpStatus.UNAUTHORIZED, "Authentication is required", httpRequest, requestId);

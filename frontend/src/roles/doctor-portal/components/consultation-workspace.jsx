@@ -2,7 +2,7 @@
 
 import '../app/globals.css'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   X,
   Bell,
@@ -31,6 +31,11 @@ import {
 import MedicineForm from './medicine-form'
 import SearchSuggestions from './search-suggestions'
 import FollowUpScheduler from './follow-up-scheduler'
+import {
+  completeDoctorConsultation,
+  fetchDoctorConsultation,
+  saveDoctorConsultationDraft,
+} from '../services/doctorAppointmentApi'
 
 const steps = ['Assessment', 'Medicines', 'Investigations', 'Advice & follow-up', 'Review']
 const templates = [
@@ -58,7 +63,7 @@ const visits = [
   { date: '12 Sep 2026', label: 'Fever', note: 'Resolved · General medicine' },
   { date: '20 Aug 2026', label: 'Routine check-up', note: 'Stable · General medicine' },
 ]
-function Field({ label, value, onChange, placeholder, multiline = false }) {
+function Field({ label, value, onChange, placeholder, multiline = false, disabled = false }) {
   const id = label.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')
   return (
     <label className="field" htmlFor={id}>
@@ -70,6 +75,7 @@ function Field({ label, value, onChange, placeholder, multiline = false }) {
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
           rows={3}
+          disabled={disabled}
         />
       ) : (
         <input
@@ -77,12 +83,28 @@ function Field({ label, value, onChange, placeholder, multiline = false }) {
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
+          disabled={disabled}
         />
       )}
     </label>
   )
 }
-export default function ConsultationWorkspace({ onNavigate, patient, visitType, embedded = false }) {
+function formatFee(amount, currencyCode = 'INR') {
+  if (amount == null) return '—'
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: currencyCode || 'INR',
+  }).format(Number(amount))
+}
+export default function ConsultationWorkspace({
+  onNavigate,
+  patient,
+  visitType,
+  appointmentId,
+  appointment,
+  onCompleted,
+  embedded = false,
+}) {
   const [step, setStep] = useState(0)
   const [query, setQuery] = useState('')
   const [medicines, setMedicines] = useState([])
@@ -111,6 +133,13 @@ export default function ConsultationWorkspace({ onNavigate, patient, visitType, 
   const [followUpRequired, setFollowUpRequired] = useState(true)
   const [toast, setToast] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [workspaceAppointment, setWorkspaceAppointment] = useState(appointment ?? null)
+  const [savedConsultation, setSavedConsultation] = useState(null)
+  const [consultationLoading, setConsultationLoading] = useState(false)
+  const [savingDraft, setSavingDraft] = useState(false)
+  const [completingVisit, setCompletingVisit] = useState(false)
+  const [workflowError, setWorkflowError] = useState('')
+  const [workflowMessage, setWorkflowMessage] = useState('')
   const filteredTemplates = useMemo(
     () => templates.filter((item) => item.title.toLowerCase().includes(query.toLowerCase())),
     [query],
@@ -119,6 +148,99 @@ export default function ConsultationWorkspace({ onNavigate, patient, visitType, 
     setToast(message)
     window.setTimeout(() => setToast(''), 2600)
   }
+  useEffect(() => {
+    setWorkspaceAppointment(appointment ?? null)
+  }, [appointment])
+  useEffect(() => {
+    if (!appointmentId) {
+      setSavedConsultation(null)
+      setWorkflowError('')
+      setConsultationLoading(false)
+      return undefined
+    }
+    let active = true
+    setConsultationLoading(true)
+    setSavedConsultation(null)
+    setWorkflowError('')
+    fetchDoctorConsultation(appointmentId)
+      .then((workspace) => {
+        if (!active) return
+        setWorkspaceAppointment(workspace.appointment)
+        setSavedConsultation(workspace.consultation)
+        if (workspace.consultation) {
+          setChiefComplaint(workspace.consultation.chiefComplaint || '')
+          setClinicalExamination(workspace.consultation.examinationNotes || '')
+          setDiagnosis(workspace.consultation.assessment || '')
+          setCareAdvice(workspace.consultation.plan || '')
+        }
+      })
+      .catch((error) => {
+        if (active) setWorkflowError(error.message || 'Consultation details could not be loaded.')
+      })
+      .finally(() => {
+        if (active) setConsultationLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [appointmentId])
+
+  const draftRequest = () => ({
+    doctorId: savedConsultation?.doctorId || workspaceAppointment?.doctorId,
+    chiefComplaint,
+    historyOfPresentIllness: savedConsultation?.historyOfPresentIllness || null,
+    examinationNotes: clinicalExamination,
+    assessment: diagnosis,
+    plan: careAdvice,
+    status: 'DRAFT',
+  })
+
+  const saveDraft = async () => {
+    if (!appointmentId || !savedConsultation?.id) {
+      setWorkflowError('Start an assigned appointment before saving clinical details.')
+      return
+    }
+    if (savedConsultation.status === 'COMPLETED') return
+    setSavingDraft(true)
+    setWorkflowError('')
+    setWorkflowMessage('')
+    try {
+      const workspace = await saveDoctorConsultationDraft(appointmentId, draftRequest())
+      setSavedConsultation(workspace.consultation)
+      setWorkspaceAppointment(workspace.appointment)
+      setWorkflowMessage('Clinical draft saved.')
+    } catch (error) {
+      setWorkflowError(error.message || 'Clinical draft could not be saved.')
+    } finally {
+      setSavingDraft(false)
+    }
+  }
+
+  const completeVisit = async () => {
+    if (!appointmentId || !savedConsultation?.id) {
+      setWorkflowError('Start an assigned appointment before completing the consultation.')
+      return
+    }
+    if (savedConsultation.status === 'COMPLETED') return
+    setCompletingVisit(true)
+    setWorkflowError('')
+    setWorkflowMessage('')
+    try {
+      const draft = await saveDoctorConsultationDraft(appointmentId, draftRequest())
+      setSavedConsultation(draft.consultation)
+      const completed = await completeDoctorConsultation(appointmentId)
+      setSavedConsultation(completed.consultation)
+      setWorkspaceAppointment(completed.appointment)
+      setWorkflowMessage('Consultation completed and saved.')
+      onCompleted?.(completed)
+    } catch (error) {
+      setWorkflowError(error.message || 'Consultation could not be completed.')
+    } finally {
+      setCompletingVisit(false)
+    }
+  }
+  const clinicalReadOnly = !appointmentId || consultationLoading
+    || savedConsultation?.status === 'COMPLETED'
   return (
     <div className={embedded ? 'consultation-embedded' : 'clinic-app'}>
       {!embedded && <aside className="sidebar">
@@ -275,11 +397,15 @@ export default function ConsultationWorkspace({ onNavigate, patient, visitType, 
             </div>
             <button
               className="soft-button"
-              onClick={() => notify('Demo only: this draft is not saved')}
+              disabled={clinicalReadOnly || savingDraft || completingVisit}
+              onClick={saveDraft}
             >
-              <FileText size={16} /> Save draft
+              <FileText size={16} /> {savingDraft ? 'Saving…' : 'Save draft'}
             </button>
           </div>
+          {consultationLoading && <p role="status">Loading assigned consultation…</p>}
+          {workflowError && <p className="allergy-notice" role="alert">{workflowError}</p>}
+          {workflowMessage && <p role="status">{workflowMessage}</p>}
 
           <section className="patient-banner" aria-label="Current patient">
             <div className="patient-identity">
@@ -295,7 +421,10 @@ export default function ConsultationWorkspace({ onNavigate, patient, visitType, 
               <div>
                 <div className="patient-name-row">
                   <h2>{patient?.name ?? 'Rajesh Kumar'}</h2>
-                  <span className="patient-status">IN CONSULTATION</span>
+                  <span className="patient-status">
+                    {(savedConsultation?.status || workspaceAppointment?.status || 'NOT STARTED')
+                      .replaceAll('_', ' ')}
+                  </span>
                 </div>
                 <p>
                   <span>{patient?.id ?? 'P000123'}</span>
@@ -307,7 +436,15 @@ export default function ConsultationWorkspace({ onNavigate, patient, visitType, 
             <div className="patient-meta">
               <span>
                 <small>VISIT TYPE</small>
-                <b>{patient ? visitType : 'Follow-up'}</b>
+                <b>{workspaceAppointment?.consultationType === 'FOLLOW_UP'
+                  ? 'Follow-up'
+                  : workspaceAppointment?.consultationType === 'NEW'
+                    ? 'New consultation'
+                    : patient ? visitType : 'Follow-up'}</b>
+              </span>
+              <span>
+                <small>CONSULTATION FEE</small>
+                <b>{formatFee(workspaceAppointment?.consultationFee, workspaceAppointment?.currency)}</b>
               </span>
               <span>
                 <small>LAST VISIT</small>
@@ -443,7 +580,9 @@ export default function ConsultationWorkspace({ onNavigate, patient, visitType, 
               <div className="consult-topline">
                 <div>
                   <span className="panel-kicker">
-                    NEW CONSULTATION <span className="demo-tag">DEMO</span>
+                    {workspaceAppointment?.consultationType === 'FOLLOW_UP'
+                      ? 'FOLLOW-UP CONSULTATION'
+                      : 'NEW CONSULTATION'}
                   </span>
                   <h3>{steps[step]}</h3>
                   <p>Document this visit in a few simple steps.</p>
@@ -473,17 +612,20 @@ export default function ConsultationWorkspace({ onNavigate, patient, visitType, 
                     label="Chief complaint"
                     value={chiefComplaint}
                     onChange={setChiefComplaint}
+                    disabled={clinicalReadOnly}
                   />
                   <Field
                     label="Clinical examination"
                     value={clinicalExamination}
                     onChange={setClinicalExamination}
                     multiline
+                    disabled={clinicalReadOnly}
                   />
                   <Field
                     label="Diagnosis / clinical impression"
                     value={diagnosis}
                     onChange={setDiagnosis}
+                    disabled={clinicalReadOnly}
                   />
                   <button
                     className="notes-toggle"
@@ -566,6 +708,7 @@ export default function ConsultationWorkspace({ onNavigate, patient, visitType, 
                     value={careAdvice}
                     onChange={setCareAdvice}
                     multiline
+                    disabled={clinicalReadOnly}
                   />
                   <label className="check-row">
                     <input
@@ -657,7 +800,12 @@ export default function ConsultationWorkspace({ onNavigate, patient, visitType, 
               )}
               <div className="step-footer">
                 <span className="autosave">
-                  <span /> Demo only · not saved
+                  <span />
+                  {consultationLoading
+                    ? 'Loading assigned consultation…'
+                    : savedConsultation?.status
+                      ? `Consultation ${savedConsultation.status.toLowerCase()}`
+                      : appointmentId ? 'Consultation not loaded' : 'Select an assigned appointment'}
                 </span>
                 <div className="step-actions">
                   <button
@@ -669,11 +817,15 @@ export default function ConsultationWorkspace({ onNavigate, patient, visitType, 
                   </button>
                   <button
                     className="primary-button"
-                    onClick={() =>
-                      step < 4 ? setStep(step + 1) : notify('Consultation completed in demo mode')
-                    }
+                    disabled={consultationLoading || completingVisit
+                      || (step === 4 && (!appointmentId || savedConsultation?.status === 'COMPLETED'))}
+                    onClick={() => step < 4 ? setStep(step + 1) : completeVisit()}
                   >
-                    {step === 4 ? 'Complete visit' : 'Continue'} <ArrowRight size={15} />
+                    {completingVisit
+                      ? 'Completing…'
+                      : savedConsultation?.status === 'COMPLETED'
+                        ? 'Visit completed'
+                        : step === 4 ? 'Complete visit' : 'Continue'} <ArrowRight size={15} />
                   </button>
                 </div>
               </div>

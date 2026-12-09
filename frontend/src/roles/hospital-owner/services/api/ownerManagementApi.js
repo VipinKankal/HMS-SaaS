@@ -2,8 +2,9 @@ import { apiFetch } from '../../../../services/apiClient.js';
 
 async function responseData(response) {
   const payload = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(payload?.message || `API request failed (${response.status})`);
-  if (payload?.success === false) throw new Error(payload.message || 'The request failed.');
+  const errorMessage = payload?.message || payload?.error?.message;
+  if (!response.ok) throw new Error(errorMessage || `API request failed (${response.status})`);
+  if (payload?.success === false) throw new Error(errorMessage || 'The request failed.');
   return payload?.data ?? payload;
 }
 

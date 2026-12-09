@@ -274,6 +274,18 @@ class HospitalAdminStaffManagementIntegrationTests {
                         "roleCode", "DOCTOR"), 403, "STAFF_ONBOARDING_FORBIDDEN");
     }
 
+    @Test void hospitalOwnerCanReadTheBranchScopedStaffDirectory() throws Exception {
+        Env env = withOwner(onboardHospital(1));
+        String adminToken = provisionAdministrator(env, env.branchA());
+        UUID staffId = onboardStaff(adminToken, env, env.branchA(), "RECEPTIONIST");
+
+        JsonNode directory = okData(getJson(
+                "/api/v1/staff/directory?branchId=" + env.branchA(), env.ownerToken()));
+
+        assertThat(directory.path("content")).anySatisfy(row ->
+                assertThat(row.path("id").asText()).isEqualTo(staffId.toString()));
+    }
+
     @Test void privilegedAndCrossBranchOnboardingIsRejected() throws Exception {
         Env env = onboardHospital(2);
         String adminToken = provisionAdministrator(env, env.branchA());

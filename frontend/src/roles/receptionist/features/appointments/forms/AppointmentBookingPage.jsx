@@ -2,7 +2,7 @@ import '../styles/AppointmentManagement.css';
 
 import { useNavigate } from 'react-router-dom';
 import { useMemo, useState, useEffect } from 'react';
-import { Search, Clock3, ArrowRight, ShieldCheck, CalendarDays } from 'lucide-react';
+import { Search, ArrowRight, ShieldCheck, CalendarDays } from 'lucide-react';
 
 import { initialsOf } from '../../patients/services/patientMappers';
 import { fetchGenderMasters } from '../../patients/services/patientApi';
@@ -11,12 +11,14 @@ import {
   toUiAppointment,
   mapAppointmentStatus,
   buildAppointmentPayload,
+  resolveAppointmentTypeId,
   todayInputValue as tiValue,
 } from '../../appointments/services/appointmentMappers';
 import {
   fetchDepartments,
   createAppointment,
   fetchBookingDoctors,
+  fetchAvailableSlots,
   fetchAppointmentList,
   fetchConsultationFee,
   fetchAppointmentTypes,
@@ -87,6 +89,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const [schedulesByDoctor, setSchedulesByDoctor] = useState(new Map());
   const [genderMap, setGenderMap] = useState(new Map());
   const [branchName, setBranchName] = useState('Current branch');
+  const [branchId, setBranchId] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All appointments');
   // --- Booking form state ---
@@ -94,20 +97,19 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const [patientSearching, setPatientSearching] = useState(false);
   const [patientError, setPatientError] = useState(null);
   const [selectedPatient, setSelectedPatient] = useState(null);
-  const [appointmentType, setAppointmentType] = useState('New');
   const [department, setDepartment] = useState('');
   const [doctor, setDoctor] = useState('');
   const [date, setDate] = useState('');
   const [slot, setSlot] = useState('');
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState(null);
   const [visitMode, setVisitMode] = useState('Hospital Visit');
   const [reasonBrief, setReasonBrief] = useState('');
   const [notes, setNotes] = useState('');
-  const [recommendation, setRecommendation] = useState('');
   const [fee, setFee] = useState(null);
   const [feeLoading, setFeeLoading] = useState(false);
   const [feeError, setFeeError] = useState(null);
-  const [recommendedDate, setRecommendedDate] = useState('');
-  const [eligibility, setEligibility] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [success, setSuccess] = useState(false);
@@ -118,14 +120,20 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const selectedDeptId = department
     ? (departments.find((d) => d.name === department)?.id ?? '')
     : '';
-  const appointmentTypeId = appointmentTypes.length > 0 ? appointmentTypes[0].id : '';
+  const newAppointmentTypeId = resolveAppointmentTypeId(appointmentTypes, 'New');
+  const appointmentTypeId = resolveAppointmentTypeId(
+    appointmentTypes,
+    fee?.consultationType === 'FOLLOW_UP' ? 'Follow-up' : 'New'
+  ) || newAppointmentTypeId;
   const slotStartAt = slot ? slot : '';
-  const slotEndAt = slot
-    ? new Date(slot + ':00').toISOString().replace('T', ' ').replace('.000', '')
-    : '';
-  const doctorId = doctor
-    ? (doctors.find((d) => d.specialization || d.id === doctor)?.id ?? '')
-    : '';
+  const slotEndAt = availableSlots.find((item) => item.startAt === slot)?.endAt ?? '';
+  const doctorId = doctor;
+  const selectedDoctor = doctors.find((item) => item.id === doctorId);
+  const doctorLabel = selectedDoctor
+    ? [selectedDoctor.name, selectedDoctor.specialization, selectedDoctor.qualification]
+        .filter(Boolean)
+        .join(' · ')
+    : '—';
   const matchingPatients = useMemo(() => {
     const q = (patientQuery || '').trim().toLowerCase();
     if (!q || selectedPatient) return [];
@@ -141,23 +149,21 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     setStep('details');
     setPatientQuery('');
     setSelectedPatient(null);
-    setAppointmentType('New');
     setDepartment('');
     setDoctor('');
     setDate('');
     setSlot('');
+    setAvailableSlots([]);
+    setSlotsError(null);
     setVisitMode('Hospital Visit');
     setReasonBrief('');
     setNotes('');
-    setRecommendation('');
     setSubmitting(false);
     setSubmitError(null);
     setSuccess(false);
     setFee(null);
     setFeeLoading(false);
     setFeeError(null);
-    setRecommendedDate('');
-    setEligibility(null);
   }
 
   function returnToAppointments() {
@@ -176,6 +182,8 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     setDepartment(value);
     setDoctor('');
     setSlot('');
+    setAvailableSlots([]);
+    setAvailableSlots([]);
   }
 
   function formatSlotLabel(iso) {
@@ -185,27 +193,32 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   }
 
   useEffect(() => {
-    if (step !== 'review' || !doctor || !selectedPatient?.backendId) return () => {};
+    if (!doctorId || !selectedPatient?.backendId || !date || !newAppointmentTypeId) {
+      setFee(null);
+      setFeeError(null);
+      setFeeLoading(false);
+      return () => {};
+    }
     let cancelled = false;
+    setFee(null);
     setFeeLoading(true);
     setFeeError(null);
     fetchConsultationFee({
       doctorId,
-      appointmentTypeId,
+      appointmentTypeId: newAppointmentTypeId,
       patientId: selectedPatient.backendId,
-      scheduledAt: slotStartAt,
+      scheduledAt: slotStartAt || new Date(`${date}T12:00:00+05:30`).toISOString(),
     })
       .then((res) => {
         if (cancelled) return;
-        setFee({ amount: res.fee, currency: res.currencyCode, eligibility: res.eligibility });
-        setEligibility(res.eligibility);
-        if (res.eligibility?.eligible) {
-          setRecommendedDate(
-            res.eligibility.originalConsultationId
-              ? res.eligibility.originalConsultationId.toString().slice(0, 8)
-              : ''
-          );
-        }
+        setFee({
+          amount: res.fee,
+          currency: res.currencyCode,
+          consultationType: res.consultationType,
+          eligibleUntil: res.eligibleUntil ?? res.eligibility?.eligibilityExpiresOn,
+          followUpEligible: Boolean(res.eligibility?.eligible),
+          readOnly: res.readOnly !== false,
+        });
       })
       .catch((e) => {
         if (!cancelled) setFeeError(e.message);
@@ -216,17 +229,51 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     return () => {
       cancelled = true;
     };
-  }, [step, doctor, doctorId, appointmentTypeId, selectedPatient?.backendId, slotStartAt]);
+  }, [doctorId, newAppointmentTypeId, selectedPatient?.backendId, date, slotStartAt]);
+
+  useEffect(() => {
+    if (!doctorId || !selectedDeptId || !date) {
+      setAvailableSlots([]);
+      setSlot('');
+      setSlotsError(null);
+      setSlotsLoading(false);
+      return () => {};
+    }
+    let cancelled = false;
+    setSlotsLoading(true);
+    setSlotsError(null);
+    fetchAvailableSlots({ doctorId, departmentId: selectedDeptId, date })
+      .then((payload) => {
+        if (cancelled) return;
+        const rows = payload?.content ?? payload;
+        setAvailableSlots(Array.isArray(rows) ? rows : []);
+        setSlot('');
+      })
+      .catch((failure) => {
+        if (!cancelled) {
+          setAvailableSlots([]);
+          setSlot('');
+          setSlotsError(failure.message || 'Available slots could not be loaded.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSlotsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [doctorId, selectedDeptId, date]);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
-        const { branchId, branchName: bname } = await getReceptionistContext();
-        if (!branchId) throw new Error('Branch session missing.');
+        const { branchId: contextBranchId, branchName: bname } = await getReceptionistContext();
+        if (!contextBranchId) throw new Error('Branch session missing.');
+        setBranchId(contextBranchId);
         setBranchName(bname);
         const [deptsRes, typesRes, doctorsRes, schedRes, genderRes] = await Promise.all([
-          fetchDepartments(branchId),
+          fetchDepartments(contextBranchId),
           fetchAppointmentTypes(),
           fetchReceptionistDoctors(),
           fetchBookingDoctors(),
@@ -486,70 +533,24 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                   <p>Choose the department, provider, date, and visit type.</p>
                 </div>
               </div>
-              <fieldset className="appointment-type-field">
-                <legend>
-                  Appointment type <span>*</span>
-                </legend>
-                <div className="appointment-type-options">
-                  <label className={appointmentType === 'New' ? 'chosen' : ''}>
-                    <input
-                      type="radio"
-                      name="appointment-type"
-                      value="New"
-                      checked={appointmentType === 'New'}
-                      onChange={() => {
-                        setAppointmentType('New');
-                        setRecommendation('');
-                      }}
-                    />
-                    New
-                  </label>
-                  <label className={appointmentType === 'Follow-up' ? 'chosen' : ''}>
-                    <input
-                      type="radio"
-                      name="appointment-type"
-                      value="Follow-up"
-                      checked={appointmentType === 'Follow-up'}
-                      onChange={() => setAppointmentType('Follow-up')}
-                    />
-                    Follow-up
-                  </label>
-                </div>
-              </fieldset>
-              {appointmentType === 'Follow-up' && (
-                <div className="appointment-field followup-field">
-                  <label htmlFor="followup-reference">
-                    Follow-up recommendation <span>*</span>
-                  </label>
-                  <select
-                    id="followup-reference"
-                    value={recommendation}
-                    onChange={(event) => {
-                      setRecommendation(event.target.value);
-                      selectDepartment('Cardiology');
-                      setDoctor('Dr. James Chen');
-                    }}
-                    required
-                  >
-                    <option value="">Select an existing recommendation</option>
-                    <option value="REC-0381">REC-0381 · Cardiology follow-up</option>
-                  </select>
-                  {recommendation && (
-                    <div className="followup-details">
-                      <span>
-                        Original doctor <strong>Dr. James Chen</strong>
-                      </span>
-                      <span>
-                        Recommended date <strong>December 8, 2026</strong>
-                      </span>
-                      <span>
-                        Status <strong>Open</strong>
-                      </span>
-                      <small>Recommendation details are read-only and clinician-controlled.</small>
-                    </div>
-                  )}
-                </div>
-              )}
+              <div className="appointment-type-field" aria-live="polite">
+                <span>Consultation type</span>
+                <strong>
+                  {fee?.consultationType === 'FOLLOW_UP'
+                    ? 'Follow-up consultation'
+                    : fee?.consultationType === 'NEW'
+                      ? 'New consultation'
+                      : feeLoading
+                        ? 'Checking eligibility…'
+                        : 'Select patient, doctor and date'}
+                </strong>
+                {fee?.followUpEligible && fee.eligibleUntil && (
+                  <small>
+                    Follow-up eligible through{' '}
+                    {new Date(`${fee.eligibleUntil}T00:00:00+05:30`).toLocaleDateString('en-IN')}
+                  </small>
+                )}
+              </div>
               <div className="appointment-grid">
                 <div className="appointment-field">
                   <label htmlFor="appointment-department">
@@ -581,27 +582,23 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                       setSlot('');
                     }}
                     required
-                    disabled={!department || (appointmentType === 'Follow-up' && !!recommendation)}
+                    disabled={!department}
                   >
                     <option value="">
                       {department ? 'Select doctor' : 'Choose a department first'}
                     </option>
                     {doctors.map((d) => {
-                      const label = d.specialization
-                        ? `${d.specialization} · ${d.qualification}`
-                        : 'Doctor';
                       const filtered = schedulesByDoctor.get(d.id) ?? [];
-                      const hasSchedules = filtered.some((s) => s.status === 'ACTIVE');
+                      const hasSchedules = filtered.some(
+                        (s) => s.status === 'ACTIVE' && s.departmentId === selectedDeptId
+                      );
                       return hasSchedules ? (
-                        <option key={d.id} value={d.specialization || d.id}>
-                          {label}
+                        <option key={d.id} value={d.id}>
+                          {[d.name, d.specialization, d.qualification].filter(Boolean).join(' · ') || 'Doctor'}
                         </option>
                       ) : null;
                     })}
                   </select>
-                  {appointmentType === 'Follow-up' && recommendation && (
-                    <span className="field-hint">Locked to the original recommendation.</span>
-                  )}
                 </div>
                 <div className="appointment-field">
                   <label htmlFor="appointment-date">
@@ -633,10 +630,14 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                     required
                     disabled={!doctor || !date}
                   >
-                    <option value="">
-                      {!doctor || !date ? 'Choose doctor and date first' : 'Select a time slot'}
-                    </option>
+                    <option value="">{slotsLoading ? 'Loading slots…' : 'Select a time slot'}</option>
+                    {availableSlots.map((available) => (
+                      <option key={available.startAt} value={available.startAt}>
+                        {formatSlotLabel(available.startAt)}
+                      </option>
+                    ))}
                   </select>
+                  {slotsError && <span className="field-hint error">{slotsError}</span>}
                 </div>
                 <div className="appointment-field">
                   <label htmlFor="visit-mode">
@@ -657,11 +658,6 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                   <input id="appointment-branch" value={branchName} readOnly />
                 </div>
               </div>
-              {doctor && date && (
-                <p className="appointment-helper slot-helper">
-                  <Clock3 size={13} /> Checking live availability…
-                </p>
-              )}
               {feeLoading && <p>Checking consultation fee…</p>}
               {feeError && <p className="error">{feeError}</p>}
             </section>
@@ -739,7 +735,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
               <button
                 type="button"
                 className="appointment-primary-button"
-                disabled={!selectedPatient || feeLoading || Boolean(feeError)}
+                disabled={!selectedPatient || !doctorId || !date || !slot || feeLoading || !fee || Boolean(feeError)}
                 onClick={() => {
                   setStep('review');
                 }}
@@ -780,11 +776,15 @@ export function AppointmentBookingPage({ onBack, onToast }) {
               <div className="review-grid">
                 <div><span>Patient</span><strong>{selectedPatient?.name} ({selectedPatient?.uhid})</strong></div>
                 <div><span>Department</span><strong>{department || '—'}</strong></div>
-                <div><span>Doctor</span><strong>{doctor || '—'}</strong></div>
+                <div><span>Doctor</span><strong>{doctorLabel}</strong></div>
                 <div><span>Date & time</span><strong>{date} · {slot || '—'}</strong></div>
                 <div><span>Visit mode</span><strong>{visitMode}</strong></div>
                 <div><span>Reason</span><strong>{reasonBrief || '—'}</strong></div>
-                <div><span>Consultation fee</span><strong>{fee ? formatCurrencyAmount(fee.amount, fee.currency) : feeLoading ? 'Checking…' : 'Not configured'}{fee?.eligibility?.eligible ? ' (follow-up eligible)' : ''}</strong></div>
+                <div><span>Consultation type</span><strong>{fee?.consultationType === 'FOLLOW_UP' ? 'Follow-up' : 'New'}</strong></div>
+                <div><span>Consultation fee</span><strong>{fee ? formatCurrencyAmount(fee.amount, fee.currency) : feeLoading ? 'Checking…' : 'Not configured'}</strong></div>
+                {fee?.followUpEligible && fee.eligibleUntil && (
+                  <div><span>Follow-up eligible through</span><strong>{fee.eligibleUntil}</strong></div>
+                )}
               </div>
               {feeError && <p className="error">Fee not configured: {feeError}</p>}
             </section>
@@ -798,7 +798,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
             <div className="appointment-form-footer">
               <button type="button" className="appointment-secondary-button" onClick={() => setStep('details')}>Back</button>
               {!submitting && !success && (
-                <button type="button" className="appointment-primary-button" onClick={createNewAppointment}>Confirm booking</button>
+                <button type="button" className="appointment-primary-button" disabled={!fee || feeLoading || Boolean(feeError)} onClick={createNewAppointment}>Confirm booking</button>
               )}
             </div>
             <div className="appointment-security-note">
@@ -812,7 +812,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
 
   // --- Appointment creation ---
   async function createNewAppointment() {
-    if (!selectedPatient || !doctorId || !slot || !appointmentTypeId) {
+    if (!selectedPatient || !branchId || !doctorId || !slot || !appointmentTypeId || !fee) {
       setSubmitError('Please fill all required fields.');
       return;
     }

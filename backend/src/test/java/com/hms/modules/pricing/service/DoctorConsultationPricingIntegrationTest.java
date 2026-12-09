@@ -51,6 +51,10 @@ class DoctorConsultationPricingIntegrationTest {
     DoctorConsultationPricing.FeeRow row(UUID scope,String amount,Instant at,UUID base) {
         return new DoctorConsultationPricing.FeeRow(doctor,scope,new BigDecimal(amount),new BigDecimal("300"),at,"Approved fee setup",base);
     }
+    DoctorConsultationPricing.FeeRow row(UUID scope,String amount,Instant at,UUID base,int validityDays) {
+        return new DoctorConsultationPricing.FeeRow(doctor,scope,new BigDecimal(amount),new BigDecimal("300"),
+                at,"Approved fee setup",base,validityDays);
+    }
     UUID publish(DoctorConsultationPricing.FeeRow row,String mode) {
         var preview=service.preview(new DoctorConsultationPricing.Batch(mode,List.of(row)));
         assertThat(preview.valid()).as(preview.rows().toString()).isTrue();
@@ -66,8 +70,104 @@ class DoctorConsultationPricingIntegrationTest {
         publish(row(branch,"700",now.plusSeconds(3600),current.versionId()),"REVISION");
         assertThat(service.resolve(org,doctor,branch,now.plusSeconds(1)).newFee()).isEqualByComparingTo("650");
         assertThat(service.resolve(org,doctor,branch,now.plusSeconds(3601)).newFee()).isEqualByComparingTo("700");
+        assertThat(service.resolve(org,doctor,branch,now.plusSeconds(3601)).followUpValidityDays()).isEqualTo(7);
         assertThatThrownBy(()->jdbc.update("update service_price_versions set price=1 where id=?",current.versionId())).isInstanceOf(org.springframework.dao.DataAccessException.class);
         assertThat(service.resolve(org,doctor,branch,now.plusSeconds(1)).followUpFee()).isEqualByComparingTo("300");
+    }
+    @Test void resolvesNewAndFollowUpPricesAgainstIndependentEffectiveDates() {
+        Instant first=Instant.now().minusSeconds(10);
+        publish(row(branch,"500",first,null,15),"INITIAL");
+        var base=service.resolve(org,doctor,branch,first.plusSeconds(1));
+        Instant newFrom=first.plusSeconds(60),followUpFrom=first.plusSeconds(120);
+        var revision=new DoctorConsultationPricing.FeeRow(doctor,branch,new BigDecimal("600"),
+                new BigDecimal("350"),newFrom,"Independent effective dates",base.versionId(),20,followUpFrom);
+        publish(revision,"REVISION");
+
+        var beforeNew=service.resolve(org,doctor,branch,first.plusSeconds(30));
+        var newEffective=service.resolve(org,doctor,branch,first.plusSeconds(90));
+        var followUpEffective=service.resolve(org,doctor,branch,first.plusSeconds(130));
+        assertThat(beforeNew.newFee()).isEqualByComparingTo("500");
+        assertThat(beforeNew.followUpFee()).isEqualByComparingTo("300");
+        assertThat(newEffective.newFee()).isEqualByComparingTo("600");
+        assertThat(newEffective.followUpFee()).isEqualByComparingTo("300");
+        assertThat(followUpEffective.followUpFee()).isEqualByComparingTo("350");
+        assertThat(newEffective.newVersionId()).isNotEqualTo(newEffective.followUpVersionId());
+        assertThat(followUpEffective.followUpValidityDays()).isEqualTo(20);
+    }
+    @Test void draftsRemainResumableAndPublishOnlyWhenExplicitlyRequested() {
+        var first=row(branch,"500",Instant.now().plusSeconds(600),null);
+        var saved=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(first)));
+        assertThat(saved.valid()).isTrue();
+        jdbc.update("update doctor_fee_operations set created_at=now()-interval '31 minutes' where id=?",
+                saved.operationId());
+
+        assertThat(service.drafts())
+                .extracting(draft -> draft.operationId())
+                .contains(saved.operationId());
+        var resumed=service.draft(saved.operationId());
+        assertThat(resumed.rows()).hasSize(1);
+        assertThat(resumed.rows().getFirst().newFee()).isEqualByComparingTo("500");
+
+        var revised=service.updateDraft(saved.operationId(),new DoctorConsultationPricing.Batch("INITIAL",
+                List.of(row(branch,"650",Instant.now().plusSeconds(900),null))));
+        assertThat(revised.valid()).isTrue();
+        assertThat(revised.operationId()).isEqualTo(saved.operationId());
+        assertThat(service.draft(saved.operationId()).rows().getFirst().newFee())
+                .isEqualByComparingTo("650");
+        assertThat(service.resolve(org,doctor,branch,Instant.now())).isNull();
+
+        service.publish(saved.operationId());
+        assertThat(service.drafts()).isEmpty();
+        assertThat(service.resolve(org,doctor,branch,Instant.now().plusSeconds(901)).newFee())
+                .isEqualByComparingTo("650");
+    }
+
+    @Test void effectiveToExpiresOnlyItsConsultationTypeAndDatabaseRejectsOverlaps() {
+        Instant start=Instant.now().minusSeconds(300);
+        Instant end=Instant.now().plusSeconds(600);
+        var initial=new DoctorConsultationPricing.FeeRow(doctor,branch,new BigDecimal("500"),
+                new BigDecimal("300"),start,"Bounded New fee",null,15,start,end,null);
+        UUID operation=publish(initial,"INITIAL");
+        var now=service.resolve(org,doctor,branch,Instant.now());
+        assertThat(now.newFee()).isEqualByComparingTo("500");
+        assertThat(now.followUpFee()).isEqualByComparingTo("300");
+        var expired=service.resolve(org,doctor,branch,end.plusSeconds(1));
+        assertThat(expired.newFee()).isNull();
+        assertThat(expired.followUpFee()).isEqualByComparingTo("300");
+
+        UUID version=jdbc.queryForObject("select id from service_price_versions where operation_id=?",
+                UUID.class,operation);
+        assertThatThrownBy(()->jdbc.update("""
+                insert into doctor_fee_effective_periods(id,organization_id,branch_id,branch_scope_id,
+                    doctor_id,price_version_id,consultation_type,effective_from,effective_to,status,created_by)
+                values(?,?,?,?,?,?,'NEW',?,?, 'PUBLISHED',?)
+                """,UUID.randomUUID(),org,branch,branch,doctor,version,Timestamp.from(start.plusSeconds(1)),
+                Timestamp.from(end),user)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+
+    @Test void deactivatingFuturePriceRestoresThePreviousOpenEndedPrice() {
+        Instant now=Instant.now();
+        UUID original=publish(row(branch,"500",now.minusSeconds(600),null),"INITIAL");
+        UUID originalVersion=jdbc.queryForObject(
+                "select id from service_price_versions where operation_id=?",UUID.class,original);
+        var current=service.resolve(org,doctor,branch,now);
+        Instant future=now.plusSeconds(3600);
+        UUID scheduled=publish(new DoctorConsultationPricing.FeeRow(doctor,branch,new BigDecimal("700"),
+                new BigDecimal("400"),future,"Future revision",current.versionId()),"REVISION");
+        UUID scheduledVersion=jdbc.queryForObject(
+                "select id from service_price_versions where operation_id=?",UUID.class,scheduled);
+        assertThat(service.resolve(org,doctor,branch,future.plusSeconds(1)).newFee()).isEqualByComparingTo("700");
+
+        service.deactivate(scheduledVersion,"NEW");
+
+        var restored=service.resolve(org,doctor,branch,future.plusSeconds(1));
+        assertThat(restored.newFee()).isEqualByComparingTo("500");
+        assertThat(restored.newVersionId()).isEqualTo(originalVersion);
+        assertThat(jdbc.queryForObject(
+                "select status from doctor_fee_effective_periods where price_version_id=? and consultation_type='NEW'",
+                String.class,scheduledVersion)).isEqualTo("INACTIVE");
+        assertThat(jdbc.queryForObject("select count(*) from service_price_versions where organization_id=?",
+                Integer.class,org)).isEqualTo(2);
     }
     @Test void rejectsInvalidBulkAndStalePreviewAndSafelyRetriesPublication() {
         var invalid=new DoctorConsultationPricing.FeeRow(doctor,branch,null,BigDecimal.ZERO,Instant.now(),"reason",null);
@@ -96,14 +196,14 @@ class DoctorConsultationPricingIntegrationTest {
         jdbc.update("insert into opd_visits(id,organization_id,branch_id,patient_id,doctor_id,appointment_id,status,completed_at) values(?,?,?,?,?,?,'COMPLETED',?)",visit,org,branch,patient,user,appointment,Timestamp.from(completed));
         jdbc.update("insert into consultations(id,opd_visit_id,doctor_id,status,completed_at) values(?,?,?,?,?)",consultation,visit,user,status,Timestamp.from(completed));return consultation;
     }
-    @Test void followUpsStayAnchoredToOriginalAndDoNotRestartWindow() {
+    @Test void latestCompletedConsultationUsesItsSavedInclusiveValidityWindow() {
         Instant completed=Instant.now().minusSeconds(6*86400);UUID original=consultation(completed,"COMPLETED",null);
         var result=eligibility.evaluate(patient,doctor,Instant.now());assertThat(result.eligible()).isTrue();assertThat(result.originalConsultationId()).isEqualTo(original);
         UUID appointment=UUID.randomUUID();
         jdbc.update("insert into appointments(id,organization_id,branch_id,patient_id,doctor_id,consultation_fee_type,follow_up_original_consultation_id,status) values(?,?,?,?,?,'FOLLOW_UP',?,'COMPLETED')",appointment,org,branch,patient,doctor,original);
-        consultation(Instant.now().minusSeconds(60),"COMPLETED",appointment);
-        assertThat(eligibility.evaluate(patient,doctor,Instant.now()).originalConsultationId()).isEqualTo(original);
-        assertThat(eligibility.evaluate(patient,doctor,Instant.now().plusSeconds(3*86400)).eligible()).isFalse();
+        UUID latest=consultation(Instant.now().minusSeconds(60),"COMPLETED",appointment);
+        assertThat(eligibility.evaluate(patient,doctor,Instant.now()).originalConsultationId()).isEqualTo(latest);
+        assertThat(eligibility.evaluate(patient,doctor,Instant.now().plusSeconds(8*86400)).eligible()).isFalse();
         assertThat(eligibility.evaluate(patient,UUID.randomUUID(),Instant.now()).eligible()).isFalse();
         assertThatThrownBy(()->eligibility.evaluate(UUID.randomUUID(),doctor,Instant.now())).isInstanceOf(AuthorizationException.class);
         authenticate("RECEPTIONIST",org,UUID.randomUUID());assertThat(eligibility.evaluate(patient,doctor,Instant.now()).eligible()).isFalse();
@@ -165,10 +265,11 @@ class DoctorConsultationPricingIntegrationTest {
         }
     }
     @Test void importsValidateEveryRowBeforePublicationAndRevisionsPreserveUntouchedFee() throws Exception {
-        String csv=imports.template()+doctor+",BRANCH_OVERRIDE,"+branch+",500,300,"+Instant.now()+",Initial import,\r\n";
+        String csv=imports.template()+doctor+",BRANCH_OVERRIDE,"+branch+",500,300,15,"+Instant.now()+","+Instant.now()+",Initial import,\r\n";
         var preview=imports.validate(new org.springframework.mock.web.MockMultipartFile("file","fees.csv","text/csv",csv.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         assertThat(preview.valid()).isTrue();assertThat(service.resolve(org,doctor,branch,Instant.now())).isNull();
         service.publish(preview.operationId());var base=service.resolve(org,doctor,branch,Instant.now());
+        assertThat(base.followUpValidityDays()).isEqualTo(15);
         var revision=service.revision(new DoctorConsultationPricing.Revision(List.of(base.versionId()),"PERCENT_INCREASE",new BigDecimal("10"),"NEW",Instant.now().plusSeconds(1),"Increase consultation only"));
         assertThat(revision.rows().getFirst().change().newFee()).isEqualByComparingTo("550");
         assertThat(revision.rows().getFirst().change().followUpFee()).isEqualByComparingTo("300");

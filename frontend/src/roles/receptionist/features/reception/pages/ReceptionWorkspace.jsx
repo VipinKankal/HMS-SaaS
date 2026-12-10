@@ -25,6 +25,9 @@ import { AppointmentManagement } from '../../appointments/pages/AppointmentManag
 import { PatientRegistrationPage } from '../../patients/forms/PatientRegistrationPage';
 import { AppointmentBookingPage } from '../../appointments/forms/AppointmentBookingPage';
 import { MyProfilePage } from '../../../../../features/account-profile/pages/MyProfilePage';
+import { fetchPatientDirectory } from '../../patients/services/patientApi';
+import { fetchAllPatientBills } from '../../billing/services/billingApi';
+import { fetchAdmissions } from '../../ipd/services/ipdApi';
 
 const navItems = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -38,6 +41,9 @@ const navItems = [
 function ReceptionOverview({ onNavigate, onBook }) {
   const [appointments, setAppointments] = useState([]);
   const [total, setTotal] = useState(0);
+  const [patientTotal, setPatientTotal] = useState(null);
+  const [billTotal, setBillTotal] = useState(null);
+  const [ipdTotal, setIpdTotal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -46,15 +52,36 @@ function ReceptionOverview({ onNavigate, onBook }) {
     let active = true;
     setLoading(true);
     setError('');
-    fetchAppointmentList({ size: 10 })
-      .then((page) => {
+    Promise.allSettled([
+      fetchAppointmentList({ size: 10 }),
+      fetchPatientDirectory({ page: 0, size: 1 }),
+      fetchAllPatientBills(),
+      fetchAdmissions({ status: 'ADMITTED', page: 0, size: 100 }),
+    ])
+      .then(([appointmentsResult, patientsResult, billsResult, admissionsResult]) => {
         if (!active) return;
+        const page = appointmentsResult.status === 'fulfilled'
+          ? appointmentsResult.value
+          : null;
         const rows = page?.content ?? page ?? [];
         setAppointments(rows);
         setTotal(page?.totalElements ?? rows.length);
-      })
-      .catch((failure) => {
-        if (active) setError(failure.message || 'Today’s appointments could not be loaded.');
+        if (patientsResult.status === 'fulfilled') {
+          setPatientTotal(patientsResult.value?.totalElements ?? patientsResult.value?.content?.length ?? 0);
+        }
+        if (billsResult.status === 'fulfilled') {
+          setBillTotal(billsResult.value?.totalElements ?? billsResult.value?.content?.length ?? 0);
+        }
+        if (admissionsResult.status === 'fulfilled') {
+          setIpdTotal(admissionsResult.value?.totalElements ?? admissionsResult.value?.length ?? 0);
+        }
+        const failures = [appointmentsResult, patientsResult, billsResult, admissionsResult]
+          .filter((result) => result.status === 'rejected');
+        if (appointmentsResult.status === 'rejected') {
+          setError(appointmentsResult.reason?.message || 'Appointments could not be loaded.');
+        } else if (failures.length > 0) {
+          setError('');
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -70,39 +97,39 @@ function ReceptionOverview({ onNavigate, onBook }) {
         <div>
           <div className="eyebrow">RECEPTION WORKSPACE <span className="live-dot" /> LIVE OVERVIEW</div>
           <h1>Reception dashboard</h1>
-          <p className="welcome-sub">Today’s appointment schedule from the hospital system.</p>
+          <p className="welcome-sub">Hospital appointment schedule and live status.</p>
         </div>
         <button className="primary-action" onClick={onBook}><Plus size={17} /> New appointment</button>
       </section>
       <section className="stats-grid" aria-label="Dashboard overview summary">
         <article className="stat-card">
-          <div className="stat-top"><span>Today’s appointments</span><CalendarDays size={17} /></div>
+          <div className="stat-top"><span>Appointments</span><CalendarDays size={17} /></div>
           <div className="stat-number">{loading ? '—' : total}</div>
           <div className="stat-foot"><span>Live appointment records</span></div>
         </article>
         <article className="stat-card">
           <div className="stat-top"><span>Patient records</span><Users size={17} /></div>
-          <div className="stat-number">—</div>
+          <div className="stat-number">{loading ? '—' : patientTotal ?? '—'}</div>
           <div className="stat-foot"><button className="text-action" onClick={() => onNavigate('Patients')}>Open patient directory</button></div>
         </article>
         <article className="stat-card">
           <div className="stat-top"><span>Billing &amp; payments</span><CreditCard size={17} /></div>
-          <div className="stat-number">—</div>
+          <div className="stat-number">{loading ? '—' : billTotal ?? '—'}</div>
           <div className="stat-foot"><button className="text-action" onClick={() => onNavigate('Billing & Payments')}>Open billing workspace</button></div>
         </article>
         <article className="stat-card">
           <div className="stat-top"><span>Inpatient services</span><BedDouble size={17} /></div>
-          <div className="stat-number">—</div>
+          <div className="stat-number">{loading ? '—' : ipdTotal ?? '—'}</div>
           <div className="stat-foot"><button className="text-action" onClick={() => onNavigate('IPD Management')}>Open IPD management</button></div>
         </article>
       </section>
       <section className="reception-board" aria-labelledby="reception-board-title">
         <div className="panel-heading">
-          <div><div className="heading-title"><h2 id="reception-board-title">Today’s appointments</h2><span className="today-pill">{total} records</span></div><p>Appointment status and details reported by HMS.</p></div>
+          <div><div className="heading-title"><h2 id="reception-board-title">Recent appointments</h2><span className="today-pill">{total} records</span></div><p>Appointment status and details reported by HMS.</p></div>
           <button className="text-action" onClick={() => onNavigate('Appointments')}>View schedule <span>→</span></button>
         </div>
         {error && <div className="ipd-discharge-error" role="alert">{error}<button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></div>}
-        {loading ? <p className="billing-state" role="status">Loading today’s appointments…</p> : (
+        {loading ? <p className="billing-state" role="status">Loading appointments…</p> : (
           <div className="ipd-table-wrap"><table><thead><tr><th>TIME</th><th>APPOINTMENT</th><th>PATIENT</th><th>DOCTOR</th><th>STATUS</th></tr></thead><tbody>
             {appointments.map((appointment) => <tr key={appointment.id}>
               <td>{appointment.scheduledStartAt ? new Date(appointment.scheduledStartAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}</td>
@@ -111,7 +138,7 @@ function ReceptionOverview({ onNavigate, onBook }) {
               <td>{appointment.doctorDisplayName || '—'}</td>
               <td>{appointment.status || '—'}</td>
             </tr>)}
-            {!error && appointments.length === 0 && <tr><td colSpan="5" className="ipd-empty-state">No appointments returned for today.</td></tr>}
+            {!error && appointments.length === 0 && <tr><td colSpan="5" className="ipd-empty-state">No appointments returned.</td></tr>}
           </tbody></table></div>
         )}
       </section>

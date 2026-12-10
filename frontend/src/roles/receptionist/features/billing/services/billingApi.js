@@ -31,6 +31,11 @@ export function fetchPatientBills(patientId) {
   return fetchPage(`/api/v1/patient-bills?${params}`);
 }
 
+export function fetchAllPatientBills() {
+  const params = new URLSearchParams({ page: '0', size: '1' });
+  return request(`/api/v1/patient-bills?${params}`);
+}
+
 export function fetchPaymentMethods() {
   const params = new URLSearchParams({ status: 'ACTIVE', page: '0', size: '100' });
   return fetchPage(`/api/v1/payment-methods?${params}`);

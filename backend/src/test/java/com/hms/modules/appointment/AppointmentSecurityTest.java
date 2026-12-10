@@ -13,7 +13,7 @@ import com.hms.modules.appointment.entity.Appointment;
 import com.hms.modules.appointment.repository.AppointmentRepository;
 import com.hms.modules.appointment.service.AppointmentService;
 import com.hms.modules.appointment.service.FollowUpEligibilityService;
-import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.pricing.service.DoctorConsultationPricing;
@@ -60,6 +60,10 @@ class AppointmentSecurityTest {
         feeRow.put("follow_up_original_consultation_id", null);
         when(jdbc.queryForList(anyString(), any(Object[].class)))
                 .thenReturn(java.util.List.of(feeRow));
+        when(jdbc.queryForObject(startsWith("select count(*) from patients"),
+                eq(Integer.class), any(), eq(organization), eq(branch))).thenReturn(1);
+        when(jdbc.queryForObject(startsWith("select count(*) from doctor_profiles d join user_branches"),
+                eq(Integer.class), any(), eq(organization), eq(branch))).thenReturn(1);
     }
     Appointment appointment(String status) {
         Appointment a = new Appointment(); a.setId(id); a.setOrganizationId(organization); a.setBranchId(branch); a.setStatus(status);
@@ -78,9 +82,9 @@ class AppointmentSecurityTest {
         assertThatThrownBy(() -> service.updateStatus(id, "CANCELLED")).isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).save(any());
     }
-    @Test void waitingMustEnterConsultationBeforeCompletion() {
+    @Test void receptionistCannotCompleteDoctorConsultationThroughGenericStatusUpdate() {
         Appointment a = appointment("WAITING"); when(repository.findForUpdate(id)).thenReturn(Optional.of(a));
-        assertThatThrownBy(() -> service.updateStatus(id, "COMPLETED")).isInstanceOf(InvalidStateTransitionException.class);
+        assertThatThrownBy(() -> service.updateStatus(id, "COMPLETED")).isInstanceOf(ConflictException.class);
         verify(repository, never()).save(any());
     }
     @Test void bookedCanBeConfirmedAndCancellationNeedsDedicatedPermission() {
@@ -98,5 +102,15 @@ class AppointmentSecurityTest {
         verify(auth).requirePermission("APPOINTMENT_CHECK_IN");
         verify(opdVisits).createCheckedInAppointmentVisit(any());
         assertThat(a.getStatus()).isEqualTo("CHECKED_IN");
+    }
+
+    @Test void superAdminCanUseLegitimateNonClinicalAppointmentStatusOperationsInScope() {
+        Appointment a = appointment("BOOKED");
+        when(auth.hasRole("SUPER_ADMIN")).thenReturn(true);
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(a));
+        when(repository.save(a)).thenReturn(a);
+
+        assertThat(service.updateStatus(id, "CONFIRMED").status()).isEqualTo("CONFIRMED");
+        verify(auth).requirePermission("APPOINTMENT_UPDATE");
     }
 }

@@ -15,6 +15,10 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 import com.hms.modules.appointment.dto.request.AppointmentRequest;
 import com.hms.modules.appointment.service.AppointmentService;
+import com.hms.modules.doctor.dto.response.DoctorBookingOptionResponse;
+import com.hms.modules.doctor.service.DoctorProfileService;
+import com.hms.modules.master.dto.response.DepartmentResponse;
+import com.hms.modules.master.service.DepartmentService;
 import com.hms.security.AuthenticatedUser;
 import com.hms.testing.PostgresTestDatabase;
 
@@ -34,6 +38,10 @@ class AppointmentConcurrencyIntegrationTests {
     JdbcTemplate jdbc;
     @Autowired
     AppointmentService service;
+    @Autowired
+    DoctorProfileService doctorProfileService;
+    @Autowired
+    DepartmentService departmentService;
 
     @Test
     void concurrentFirstBookingsProduceOneAppointmentAndOneConflict() throws Exception {
@@ -83,11 +91,143 @@ class AppointmentConcurrencyIntegrationTests {
         }
     }
 
+    @Test
+    void bookingReturnsAndPersistsServerGeneratedBookingDetails() {
+        Fixture f = fixture();
+        authenticate(f);
+        try {
+            var response = service.create(f.request());
+            assertThat(response.bookedAt()).isNotNull();
+            assertThat(response.consultationMode()).isEqualTo("Hospital Visit");
+            assertThat(response.reason()).isEqualTo("Patient requested follow-up");
+
+            var row = jdbc.queryForMap(
+                    "select booked_at, consultation_mode, reason from appointments where id=?",
+                    response.id());
+            assertThat(row.get("booked_at")).isNotNull();
+            assertThat(row.get("consultation_mode")).isEqualTo("Hospital Visit");
+            assertThat(row.get("reason")).isEqualTo("Patient requested follow-up");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void bookingRejectsDoctorOutsideSelectedDepartment() {
+        Fixture f = fixture();
+        UUID otherDepartment = UUID.randomUUID();
+        jdbc.update(
+                "insert into departments(id,organization_id,branch_id,name,code,status,created_at,updated_at) values (?, ?, ?, 'Other department', ?, 'ACTIVE', now(), now())",
+                otherDepartment, f.organization(), f.branch(), otherDepartment.toString());
+        var invalidDepartmentRequest = new AppointmentRequest(
+                f.request().patientId(),
+                f.request().doctorId(),
+                otherDepartment,
+                f.request().appointmentTypeId(),
+                f.request().scheduledStartAt(),
+                f.request().scheduledEndAt(),
+                f.request().reason(),
+                f.request().notes(),
+                f.request().consultationMode());
+        authenticate(f);
+        try {
+            assertThatThrownBy(() -> service.create(invalidDepartmentRequest))
+                    .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                    .hasMessageContaining("not assigned to the selected department");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void bookingOptionsUseActiveStaffDepartmentRoleAndIdentityName() {
+        Fixture f = fixture();
+        UUID generalMedicine = UUID.randomUUID();
+        jdbc.update(
+                "insert into departments(id,organization_id,branch_id,name,code,status,created_at,updated_at) values (?, ?, ?, 'General Medicine', ?, 'ACTIVE', now(), now())",
+                generalMedicine, f.organization(), f.branch(), generalMedicine.toString());
+        UUID noDoctorDepartment = UUID.randomUUID();
+        jdbc.update(
+                "insert into departments(id,organization_id,branch_id,name,code,status,created_at,updated_at) values (?, ?, ?, 'No Doctor Department', ?, 'ACTIVE', now(), now())",
+                noDoctorDepartment, f.organization(), f.branch(), noDoctorDepartment.toString());
+        UUID generalMedicineDoctor = createDoctorStaff(
+                f, generalMedicine, "Rohan", "Kumar", "Patil", "MBBS, MD (Internal Medicine)");
+        createDoctorStaff(
+                f, f.request().departmentId(), "Inactive", "Staff", "Doctor", null, "INACTIVE", "DOCTOR", true);
+        createDoctorStaff(
+                f, f.request().departmentId(), "Unassigned", "Staff", "Doctor", "Internal Medicine",
+                "ACTIVE", "DOCTOR", false);
+        createDoctorStaff(
+                f, f.request().departmentId(), "Other", "Role", "Staff", null, "ACTIVE", "RECEPTIONIST", true);
+
+        authenticate(f);
+        try {
+            List<DoctorBookingOptionResponse> cardiologyDoctors =
+                    doctorProfileService.bookingOptions(f.request().departmentId());
+            List<DoctorBookingOptionResponse> generalMedicineDoctors =
+                    doctorProfileService.bookingOptions(generalMedicine);
+            List<DepartmentResponse> bookingDepartments = departmentService.bookingOptions();
+
+            assertThat(cardiologyDoctors).hasSize(1);
+            assertThat(cardiologyDoctors.getFirst().doctorId()).isEqualTo(f.doctor());
+            assertThat(cardiologyDoctors.getFirst().firstName()).isEqualTo("Aniket");
+            assertThat(cardiologyDoctors.getFirst().middleName()).isEqualTo("Rajesh");
+            assertThat(cardiologyDoctors.getFirst().lastName()).isEqualTo("Kankal");
+            assertThat(generalMedicineDoctors).hasSize(1);
+            assertThat(generalMedicineDoctors.getFirst().doctorId()).isEqualTo(generalMedicineDoctor);
+            assertThat(bookingDepartments.stream().map(department -> department.id()).toList())
+                    .containsExactly(f.request().departmentId(), generalMedicine);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
     private void authenticate(Fixture f) {
         var user = new AuthenticatedUser(f.user(), f.organization(), f.branch(), Set.of("RECEPTIONIST"),
-                Set.of("APPOINTMENT_CREATE"), 0L);
+                Set.of("APPOINTMENT_CREATE", "DOCTOR_VIEW", "DEPARTMENT_VIEW"), 0L);
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
+    }
+
+    private UUID createDoctorStaff(Fixture f, UUID departmentId, String firstName, String middleName,
+                                   String lastName, String qualification) {
+        return createDoctorStaff(
+                f, departmentId, firstName, middleName, lastName, qualification, "ACTIVE", "DOCTOR", true);
+    }
+
+    private UUID createDoctorStaff(Fixture f, UUID departmentId, String firstName, String middleName,
+                                   String lastName, String qualification, String status,
+                                   String roleCode, boolean assignDepartment) {
+        UUID userId = UUID.randomUUID();
+        UUID doctorId = UUID.randomUUID();
+        jdbc.update(
+                "insert into users(id,organization_id,first_name,middle_name,last_name,email,account_status,status,created_at,updated_at) values (?, ?, ?, ?, ?, ?, 'ACTIVE',?,now(),now())",
+                userId, f.organization(), firstName, middleName, lastName, userId + "@example.test", status);
+        jdbc.update(
+                "insert into doctor_profiles(id,user_id,qualification,status,created_at,updated_at) values (?, ?, ?, 'ACTIVE',now(),now())",
+                doctorId, userId, qualification);
+        jdbc.update(
+                "insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",
+                UUID.randomUUID(), userId, f.organization(), f.branch(), f.user());
+        jdbc.update(
+                "insert into user_roles(id,user_id,role_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,?,'ACTIVE',now(),?)",
+                UUID.randomUUID(), userId, roleId(f.organization(), roleCode), f.organization(), f.branch(), f.user());
+        if (assignDepartment) {
+            jdbc.update(
+                    "insert into user_departments(id,user_id,department_id,status,assigned_at) values(?,?,?,'ACTIVE',now())",
+                    UUID.randomUUID(), userId, departmentId);
+        }
+        return doctorId;
+    }
+
+    private UUID doctorRoleId(UUID organizationId) {
+        return roleId(organizationId, "DOCTOR");
+    }
+
+    private UUID roleId(UUID organizationId, String roleCode) {
+        return jdbc.queryForObject(
+                "select id from roles where organization_id=? and code=? and status='ACTIVE'",
+                UUID.class, organizationId, roleCode);
     }
 
     private Fixture fixture() {
@@ -96,11 +236,13 @@ class AppointmentConcurrencyIntegrationTests {
         jdbc.update(
                 "insert into organizations(id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) values (?, 'Hospital', ?, ?, ?, 'UTC','INR','ACTIVE',now(),now())",
                 org, org.toString(), org.toString().replace("-", ""), org + "@example.test");
+        createRole(org, "DOCTOR");
+        createRole(org, "RECEPTIONIST");
         jdbc.update(
                 "insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values (?, ?, 'Branch', ?, 'Asia/Kolkata','ACTIVE',now(),now())",
                 branch, org, branch.toString());
         jdbc.update(
-                "insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values (?, ?, 'Doctor','Test',?,'ACTIVE','ACTIVE',now(),now())",
+                "insert into users(id,organization_id,first_name,middle_name,last_name,email,account_status,status,created_at,updated_at) values (?, ?, 'Aniket','Rajesh','Kankal',?,'ACTIVE','ACTIVE',now(),now())",
                 user, org, user + "@example.test");
         jdbc.update(
                 "insert into doctor_profiles(id,user_id,status,created_at,updated_at) values (?, ?, 'ACTIVE',now(),now())",
@@ -120,11 +262,17 @@ class AppointmentConcurrencyIntegrationTests {
                     """, UUID.randomUUID(), org, branch, branch, doctor, priceVersion, consultationType, user);
         }
         jdbc.update(
-                "insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values (?, ?, ?, 'Patient','Test','ACTIVE',now(),now())",
-                patient, org, patient.toString());
+                "insert into patients(id,organization_id,branch_id,uhid,first_name,last_name,status,created_at,updated_at) values (?, ?, ?, ?, 'Patient','Test','ACTIVE',now(),now())",
+                patient, org, branch, patient.toString());
         jdbc.update(
-                "insert into departments(id,organization_id,branch_id,name,code,status,created_at,updated_at) values (?, ?, ?, 'Department', ?, 'ACTIVE',now(),now())",
+                "insert into departments(id,organization_id,branch_id,name,code,status,created_at,updated_at) values (?, ?, ?, 'Cardiology', ?, 'ACTIVE',now(),now())",
                 dept, org, branch, dept.toString());
+        jdbc.update(
+                "insert into user_roles(id,user_id,role_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,?,'ACTIVE',now(),?)",
+                UUID.randomUUID(), user, doctorRoleId(org), org, branch, user);
+        jdbc.update(
+                "insert into user_departments(id,user_id,department_id,status,assigned_at) values(?,?,?,'ACTIVE',now())",
+                UUID.randomUUID(), user, dept);
         jdbc.update(
                 "insert into appointment_types(id,organization_id,branch_id,name,code,status,created_at,updated_at) values (?, ?, ?, 'Consultation', ?, 'ACTIVE',now(),now())",
                 type, org, branch, type.toString());
@@ -134,9 +282,16 @@ class AppointmentConcurrencyIntegrationTests {
                 UUID.randomUUID(), doctor, branch, dept, day.getDayOfWeek().getValue());
         Instant start = day.atTime(10, 0).atZone(ZoneId.of("Asia/Kolkata")).toInstant();
         return new Fixture(org, branch, user, doctor,
-                new AppointmentRequest(patient, doctor, dept, type, start, start.plusSeconds(1800), null, null));
+                new AppointmentRequest(patient, doctor, dept, type, start, start.plusSeconds(1800),
+                        "Patient requested follow-up", null, "Hospital Visit"));
     }
 
     record Fixture(UUID organization, UUID branch, UUID user, UUID doctor, AppointmentRequest request) {
+    }
+
+    private void createRole(UUID organizationId, String roleCode) {
+        jdbc.update(
+                "insert into roles(id,organization_id,code,name,scope_type,system_role,status,created_at,updated_at) values (?, ?, ?, ?, 'ORGANIZATION', true, 'ACTIVE', now(), now())",
+                UUID.randomUUID(), organizationId, roleCode, roleCode);
     }
 }

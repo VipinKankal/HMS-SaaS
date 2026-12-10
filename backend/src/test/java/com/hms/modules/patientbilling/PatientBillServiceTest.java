@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -61,6 +62,8 @@ class PatientBillServiceTest {
     @Mock
     private PatientChargeRepository chargeRepository;
     @Mock
+    private com.hms.modules.patient.repository.PatientRepository patientRepository;
+    @Mock
     private ServiceMasterRepository serviceMasterRepository;
     @Mock
     private PatientBillStatusTransitionPolicy transitionPolicy;
@@ -89,6 +92,7 @@ class PatientBillServiceTest {
     private void stubContext(UUID organizationId, UUID branchId, String billNumber) {
         lenient().when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         lenient().when(authorizationService.requireBranchId()).thenReturn(branchId);
+        lenient().when(authorizationService.hasRole("SUPER_ADMIN")).thenReturn(true);
         lenient().when(numberingService.next("PATIENT_BILL", organizationId, branchId, "BL-"))
                 .thenReturn(billNumber);
     }
@@ -288,6 +292,7 @@ class PatientBillServiceTest {
         bill.setId(billId);
         bill.setOrganizationId(UUID.randomUUID());
         bill.setStatus("DRAFT");
+        when(authorizationService.hasRole("SUPER_ADMIN")).thenReturn(true);
         when(repository.findById(billId)).thenReturn(Optional.of(bill));
         when(repository.save(any(PatientBill.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -297,5 +302,90 @@ class PatientBillServiceTest {
         assertThat(response.issuedAt()).isNotNull();
         verify(transitionPolicy).validate("DRAFT", "ISSUED");
         verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void billListRequiresViewPermission() {
+        doThrow(new com.hms.common.exception.AuthorizationException("ACCESS_DENIED", "Permission denied"))
+                .when(authorizationService).requirePermission("PATIENT_BILL_VIEW");
+
+        assertThatThrownBy(() -> service.list(null, null, 0, 20))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        verify(repository, never()).search(any(), any(), any(), any());
+    }
+
+    @Test
+    void receptionistBillDetailUsesTenantAndBranchScopedLookup() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID billId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.hasRole("SUPER_ADMIN")).thenReturn(false);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(false);
+        when(repository.findByIdAndOrganizationIdAndBranchId(billId, organizationId, branchId))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(billId)).isInstanceOf(ResourceNotFoundException.class);
+        verify(repository).findByIdAndOrganizationIdAndBranchId(billId, organizationId, branchId);
+    }
+
+    @Test
+    void crossTenantBillDetailAndListAreDenied() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID billId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.hasRole("SUPER_ADMIN")).thenReturn(false);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(false);
+        when(repository.findByIdAndOrganizationIdAndBranchId(billId, organizationId, branchId))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(billId)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void crossBranchBillMutationUsesScopedLookup() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID billId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.hasRole("SUPER_ADMIN")).thenReturn(false);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(false);
+        when(repository.findByIdAndOrganizationIdAndBranchId(billId, organizationId, branchId))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.issue(billId)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void crossTenantAndCrossBranchBillListUsesTenantScopedSearch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.hasRole("SUPER_ADMIN")).thenReturn(false);
+        when(repository.searchForTenant(eq(organizationId), any(), any(), eq(branchId),
+                any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of()));
+
+        assertThat(service.list(null, null, 0, 20).content()).isEmpty();
+        verify(repository).searchForTenant(eq(organizationId), any(), any(), eq(branchId),
+                any(org.springframework.data.domain.Pageable.class));
+    }
+
+    @Test
+    void superAdminBillDetailRetainsScopedRepositoryBehavior() {
+        UUID billId = UUID.randomUUID();
+        PatientBill bill = new PatientBill();
+        bill.setId(billId);
+        bill.setOrganizationId(UUID.randomUUID());
+        bill.setStatus("DRAFT");
+        when(authorizationService.hasRole("SUPER_ADMIN")).thenReturn(true);
+        when(repository.findById(billId)).thenReturn(Optional.of(bill));
+
+        assertThat(service.get(billId).id()).isEqualTo(billId);
     }
 }

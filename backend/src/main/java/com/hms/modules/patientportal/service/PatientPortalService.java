@@ -69,7 +69,7 @@ public class PatientPortalService {
         var result = appointmentRepository.findByPatientIdAndOrganizationId(session.patientId(), session.organizationId(), PageRequests.of(page, size))
                 .map(item -> new PortalViews.Appointment(
                         item.getId(), item.getAppointmentNumber(), item.getScheduledStartAt(),
-                        item.getScheduledEndAt(), item.getStatus(), item.getReason()));
+                        item.getScheduledEndAt(), item.getStatus()));
         return PageResponse.from(result, Function.identity());
     }
 

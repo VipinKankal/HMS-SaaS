@@ -16,7 +16,6 @@ public record AppointmentResponse(
         Instant scheduledStartAt,
         Instant scheduledEndAt,
         String status,
-        String reason,
         String notes,
         UUID bookedBy,
         Instant createdAt,
@@ -38,6 +37,9 @@ public record AppointmentResponse(
         String currency,
         Integer followUpValidityDaysSnapshot,
         java.time.LocalDate followUpEligibleUntil,
-        boolean readOnlyFee
+        boolean readOnlyFee,
+        Instant bookedAt,
+        String consultationMode,
+        String reason
 ) {
 }

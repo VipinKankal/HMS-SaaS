@@ -175,6 +175,11 @@ export function StaffProfilePanel({
           <Detail label="Address" value={address} />
         </ProfileSection>
         <ProfileSection title="EMPLOYMENT">
+          <Detail
+            label="Department"
+            value={member.departmentName || member.departmentNames || member.rolePosition
+              || member.departments?.map((department) => department.name).filter(Boolean).join(', ')}
+          />
           <Detail label="Employment type" value={member.employmentType} />
           <Detail label="Joining date" value={formatStaffDate(member.joiningDate)} />
           <Detail label="Invitation status" value={member.invitationStatus} />

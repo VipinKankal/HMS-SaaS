@@ -3,8 +3,8 @@ import '../styles/AppointmentManagement.css';
 import { useMemo, useState, useEffect } from 'react';
 import { Plus, Check, Clock3, Search, AlertCircle, CalendarDays } from 'lucide-react';
 
-import { todayInputValue } from '../services/appointmentMappers';
 import PopupFilterMenu from '../../../../../components/common/PopupFilterMenu';
+import { formatBookingDateTime } from '../services/appointmentMappers';
 import {
   cancelAppointment,
   checkInAppointment,
@@ -14,7 +14,11 @@ import {
 
 function formatTime(value) {
   if (!value) return '—';
-  return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return new Date(value).toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
 }
 
 function canCheckIn(status) {
@@ -40,7 +44,7 @@ export function AppointmentManagement({ onBook, onToast }) {
     let active = true;
     setLoading(true);
     setError('');
-    fetchAppointmentList({ date: todayInputValue(), size: 100 })
+    fetchAppointmentList({ size: 100 })
       .then((page) => {
         if (active) setAppointments(page?.content ?? page ?? []);
       })
@@ -95,7 +99,7 @@ export function AppointmentManagement({ onBook, onToast }) {
         <div>
           <div className="eyebrow">APPOINTMENT MANAGEMENT <span className="live-dot" /> LIVE SCHEDULE</div>
           <h1 id="appointments-title">Appointments</h1>
-          <p className="welcome-sub">Review and update today’s hospital appointments.</p>
+          <p className="welcome-sub">Review and update hospital appointments.</p>
         </div>
         <button type="button" className="primary-action" onClick={onBook}><Plus size={16} /> Book appointment</button>
       </header>
@@ -130,7 +134,14 @@ export function AppointmentManagement({ onBook, onToast }) {
             {filtered.map((appointment) => (
               <tr key={appointment.id}>
                 <td>{formatTime(appointment.scheduledStartAt)}</td>
-                <td><strong>{appointment.appointmentNumber || appointment.id}</strong></td>
+                <td>
+                  <strong>{appointment.appointmentNumber || appointment.id}</strong>
+                  {appointment.bookedAt && (
+                    <small className="appointment-booking-time">
+                      Booked {formatBookingDateTime(appointment.bookedAt)}
+                    </small>
+                  )}
+                </td>
                 <td>{appointment.patientName || appointment.patientMrn || appointment.patientId}</td>
                 <td>{appointment.doctorDisplayName || '—'}</td>
                 <td>{appointment.departmentName || '—'}</td>

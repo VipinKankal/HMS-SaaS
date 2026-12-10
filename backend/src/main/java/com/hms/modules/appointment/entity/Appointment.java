@@ -51,6 +51,9 @@ public class Appointment {
     @Column(name = "reason", nullable = true, columnDefinition = "TEXT")
     private String reason;
 
+    @Column(name = "consultation_mode", nullable = true, columnDefinition = "VARCHAR(40)")
+    private String consultationMode;
+
     @Column(name = "notes", nullable = true, columnDefinition = "TEXT")
     private String notes;
 
@@ -74,6 +77,9 @@ public class Appointment {
 
     @Column(name = "booked_by", nullable = true, columnDefinition = "UUID")
     private UUID bookedBy;
+
+    @Column(name = "booked_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant bookedAt;
 
     @Column(name = "created_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
@@ -126,6 +132,9 @@ public class Appointment {
     public String getReason() { return reason; }
     public void setReason(String reason) { this.reason = reason; }
 
+    public String getConsultationMode() { return consultationMode; }
+    public void setConsultationMode(String consultationMode) { this.consultationMode = consultationMode; }
+
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
 
@@ -149,6 +158,9 @@ public class Appointment {
 
     public UUID getBookedBy() { return bookedBy; }
     public void setBookedBy(UUID bookedBy) { this.bookedBy = bookedBy; }
+
+    public Instant getBookedAt() { return bookedAt; }
+    public void setBookedAt(Instant bookedAt) { this.bookedAt = bookedAt; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

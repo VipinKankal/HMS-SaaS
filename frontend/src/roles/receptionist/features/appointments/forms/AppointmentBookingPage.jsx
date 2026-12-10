@@ -1,15 +1,23 @@
 import '../styles/AppointmentManagement.css';
 
+import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { useMemo, useState, useEffect } from 'react';
-import { Search, ArrowRight, ShieldCheck, CalendarDays } from 'lucide-react';
+import { Search, ArrowRight, ShieldCheck, Stethoscope, Monitor, Repeat2 } from 'lucide-react';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { DesktopDatePicker } from '@mui/x-date-pickers/DesktopDatePicker';
+import { DesktopTimePicker } from '@mui/x-date-pickers/DesktopTimePicker';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import PopupFilterMenu from '../../../../../components/common/PopupFilterMenu';
 
 import { initialsOf } from '../../patients/services/patientMappers';
 import { fetchGenderMasters } from '../../patients/services/patientApi';
 import {
   ageFromDob,
   toUiAppointment,
+  buildDoctorOptions,
   mapAppointmentStatus,
+  formatBookingDateTime,
   buildAppointmentPayload,
   resolveAppointmentTypeId,
   todayInputValue as tiValue,
@@ -24,7 +32,6 @@ import {
   fetchAppointmentTypes,
   fetchPatientDirectory,
   getReceptionistContext,
-  fetchReceptionistDoctors,
 } from '../../appointments/services/appointmentApi';
 
 const rescheduleReasons = [
@@ -76,8 +83,20 @@ function Field({ label, children }) {
   );
 }
 
+function currentBookingDefaults() {
+  const now = new Date();
+  now.setSeconds(0, 0);
+  return { date: tiValue(now), slot: now.toISOString() };
+}
+
+function localDateTimeToIso(dateValue, hour, minute) {
+  const [year, month, day] = dateValue.split('-').map(Number);
+  return new Date(year, month - 1, day, hour, minute, 0, 0).toISOString();
+}
+
 export function AppointmentBookingPage({ onBack, onToast }) {
   const navigate = useNavigate();
+  const [bookingDefaults] = useState(currentBookingDefaults);
 
   // --- Live data state ---
   const [appointments, setAppointments] = useState([]);
@@ -86,7 +105,8 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const [departments, setDepartments] = useState([]);
   const [appointmentTypes, setAppointmentTypes] = useState([]);
   const [doctors, setDoctors] = useState([]);
-  const [schedulesByDoctor, setSchedulesByDoctor] = useState(new Map());
+  const [doctorsLoading, setDoctorsLoading] = useState(false);
+  const [doctorLoadError, setDoctorLoadError] = useState(null);
   const [genderMap, setGenderMap] = useState(new Map());
   const [branchName, setBranchName] = useState('Current branch');
   const [branchId, setBranchId] = useState('');
@@ -97,70 +117,73 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const [patientSearching, setPatientSearching] = useState(false);
   const [patientError, setPatientError] = useState(null);
   const [selectedPatient, setSelectedPatient] = useState(null);
-  const [department, setDepartment] = useState('');
+  const [patientSearchFocused, setPatientSearchFocused] = useState(false);
+  const [departmentId, setDepartmentId] = useState('');
   const [doctor, setDoctor] = useState('');
-  const [date, setDate] = useState('');
-  const [slot, setSlot] = useState('');
+  const [date, setDate] = useState(bookingDefaults.date);
+  const [slot, setSlot] = useState(bookingDefaults.slot);
   const [availableSlots, setAvailableSlots] = useState([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState(null);
   const [visitMode, setVisitMode] = useState('Hospital Visit');
-  const [reasonBrief, setReasonBrief] = useState('');
-  const [notes, setNotes] = useState('');
+  const [reason, setReason] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [fee, setFee] = useState(null);
   const [feeLoading, setFeeLoading] = useState(false);
   const [feeError, setFeeError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState(null);
   const [step, setStep] = useState('details');
   const [patientQuery, setPatientQuery] = useState('');
+  const [consultationType, setConsultationType] = useState('NEW');
 
   // Derived computed values
-  const selectedDeptId = department
-    ? (departments.find((d) => d.name === department)?.id ?? '')
-    : '';
+  const selectedDeptId = departmentId;
   const newAppointmentTypeId = resolveAppointmentTypeId(appointmentTypes, 'New');
   const appointmentTypeId = resolveAppointmentTypeId(
     appointmentTypes,
-    fee?.consultationType === 'FOLLOW_UP' ? 'Follow-up' : 'New'
+    consultationType === 'FOLLOW_UP' ? 'Follow-up' : 'New'
   ) || newAppointmentTypeId;
   const slotStartAt = slot ? slot : '';
-  const slotEndAt = availableSlots.find((item) => item.startAt === slot)?.endAt ?? '';
   const doctorId = doctor;
-  const selectedDoctor = doctors.find((item) => item.id === doctorId);
-  const doctorLabel = selectedDoctor
-    ? [selectedDoctor.name, selectedDoctor.specialization, selectedDoctor.qualification]
-        .filter(Boolean)
-        .join(' · ')
-    : '—';
+  const doctorOptions = useMemo(() => buildDoctorOptions(doctors), [doctors]);
+  const selectedDoctor = doctorOptions.find((item) => item.id === doctorId);
+  const doctorLabel = selectedDoctor?.label ?? '—';
   const matchingPatients = useMemo(() => {
     const q = (patientQuery || '').trim().toLowerCase();
-    if (!q || selectedPatient) return [];
+    if (selectedPatient) return [];
+    if (!q) return patientResults;
     return patientResults.filter((patient) =>
       `${patient.name} ${patient.id} ${patient.uhid} ${patient.mobile}`.toLowerCase().includes(q)
     );
   }, [patientQuery, selectedPatient, patientResults]);
   const today2 = new Date();
   const minimumDate = `${today2.getFullYear()}-${String(today2.getMonth() + 1).padStart(2, '0')}-${String(today2.getDate()).padStart(2, '0')}`;
-  const showPatientResults = patientQuery.trim().length > 0 && !selectedPatient;
+  const showPatientResults = (patientSearchFocused || patientQuery.trim().length > 0) && !selectedPatient;
 
   function resetForm() {
+    const defaults = currentBookingDefaults();
     setStep('details');
+    setConsultationType('NEW');
+    setPatientSearchFocused(false);
     setPatientQuery('');
     setSelectedPatient(null);
-    setDepartment('');
+    setDepartmentId('');
     setDoctor('');
-    setDate('');
-    setSlot('');
+    setDoctors([]);
+    setDoctorLoadError(null);
+    setDate(defaults.date);
+    setSlot(defaults.slot);
     setAvailableSlots([]);
     setSlotsError(null);
     setVisitMode('Hospital Visit');
-    setReasonBrief('');
+    setReason('');
     setNotes('');
+    setFieldErrors({});
     setSubmitting(false);
     setSubmitError(null);
-    setSuccess(false);
+    setSuccess(null);
     setFee(null);
     setFeeLoading(false);
     setFeeError(null);
@@ -172,28 +195,131 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     navigate(-1);
   }
 
-  function handleReview(event) {
+  function clearFieldErrors(...fields) {
+    setFieldErrors((current) => {
+      const next = { ...current };
+      fields.forEach((field) => delete next[field]);
+      return next;
+    });
+  }
+
+  function selectedBookingSlot() {
+    if (!slot) return null;
+    const selectedStart = new Date(slot).getTime();
+    return availableSlots.find((item) => new Date(item.startAt).getTime() === selectedStart) ?? null;
+  }
+
+  function validateBookingForm() {
+    const errors = {};
+    if (!selectedPatient?.backendId) errors.patient = 'Select a patient.';
+    if (!selectedDeptId) errors.department = 'Select a department.';
+    if (!doctorId) errors.doctor = 'Select a doctor.';
+    if (!date) errors.date = 'Select an appointment date.';
+    if (!slot) {
+      errors.slot = 'Select an available time.';
+    } else if (doctorId && selectedDeptId && date) {
+      if (slotsLoading) {
+        errors.slot = 'Wait while available times are checked.';
+      } else if (slotsError) {
+        errors.slot = slotsError;
+      } else if (!selectedBookingSlot()) {
+        errors.slot = availableSlots.length
+          ? 'That time is unavailable. Choose a time during the doctor’s available slots.'
+          : 'No available time slots for this doctor on the selected date.';
+      }
+    }
+    if (!visitMode) errors.consultationMode = 'Select a consultation mode.';
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  }
+
+  async function handleReview(event) {
     event.preventDefault();
-    if (!selectedPatient) return;
-    setStep('review');
+    if (!validateBookingForm()) {
+      setSubmitError('Complete the required fields and choose an available time.');
+      return;
+    }
+    if (!appointmentTypeId) {
+      setSubmitError('No active appointment type is configured.');
+      return;
+    }
+    setSubmitError(null);
+    try {
+      setFeeLoading(true);
+      setFeeError(null);
+      const feeResult = await fetchConsultationFee({
+        doctorId,
+        appointmentTypeId,
+        patientId: selectedPatient.backendId,
+        scheduledAt: selectedBookingSlot().startAt,
+      });
+      setFee({
+        amount: feeResult.fee,
+        currency: feeResult.currencyCode,
+        consultationType: feeResult.consultationType,
+        eligibleUntil: feeResult.eligibleUntil ?? feeResult.eligibility?.eligibilityExpiresOn,
+        followUpEligible: Boolean(feeResult.eligibility?.eligible),
+        readOnly: feeResult.readOnly !== false,
+      });
+      setStep('review');
+    } catch (error) {
+      setSubmitError(error.message || 'Automatic appointment slot could not be found.');
+      setFeeError(error.message || 'Consultation fee could not be loaded.');
+    } finally {
+      setFeeLoading(false);
+    }
   }
 
   function selectDepartment(value) {
-    setDepartment(value);
+    setDepartmentId(value);
     setDoctor('');
-    setSlot('');
+    setDoctors([]);
+    setDoctorLoadError(null);
     setAvailableSlots([]);
-    setAvailableSlots([]);
+    setSlotsError(null);
+    clearFieldErrors('department', 'doctor', 'slot');
   }
+
+  useEffect(() => {
+    if (!selectedDeptId) {
+      setDoctors([]);
+      setDoctorLoadError(null);
+      setDoctorsLoading(false);
+      return () => {};
+    }
+
+    let cancelled = false;
+    setDoctors([]);
+    setDoctorLoadError(null);
+    setDoctorsLoading(true);
+    fetchBookingDoctors(selectedDeptId)
+      .then((rows) => {
+        if (!cancelled) setDoctors(rows);
+      })
+      .catch((failure) => {
+        if (!cancelled) {
+          setDoctors([]);
+          setDoctorLoadError(failure.message || 'Doctors could not be loaded for this department.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDoctorsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDeptId]);
 
   function formatSlotLabel(iso) {
     if (!iso) return '—';
     const d = new Date(iso);
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
   }
 
+
   useEffect(() => {
-    if (!doctorId || !selectedPatient?.backendId || !date || !newAppointmentTypeId) {
+    if (!doctorId || !selectedPatient?.backendId || !date || !appointmentTypeId) {
       setFee(null);
       setFeeError(null);
       setFeeLoading(false);
@@ -205,9 +331,9 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     setFeeError(null);
     fetchConsultationFee({
       doctorId,
-      appointmentTypeId: newAppointmentTypeId,
+      appointmentTypeId,
       patientId: selectedPatient.backendId,
-      scheduledAt: slotStartAt || new Date(`${date}T12:00:00+05:30`).toISOString(),
+      scheduledAt: slotStartAt || undefined,
     })
       .then((res) => {
         if (cancelled) return;
@@ -229,12 +355,11 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     return () => {
       cancelled = true;
     };
-  }, [doctorId, newAppointmentTypeId, selectedPatient?.backendId, date, slotStartAt]);
+  }, [doctorId, appointmentTypeId, selectedPatient?.backendId, date, slotStartAt]);
 
   useEffect(() => {
     if (!doctorId || !selectedDeptId || !date) {
       setAvailableSlots([]);
-      setSlot('');
       setSlotsError(null);
       setSlotsLoading(false);
       return () => {};
@@ -247,12 +372,10 @@ export function AppointmentBookingPage({ onBack, onToast }) {
         if (cancelled) return;
         const rows = payload?.content ?? payload;
         setAvailableSlots(Array.isArray(rows) ? rows : []);
-        setSlot('');
       })
       .catch((failure) => {
         if (!cancelled) {
           setAvailableSlots([]);
-          setSlot('');
           setSlotsError(failure.message || 'Available slots could not be loaded.');
         }
       })
@@ -272,21 +395,13 @@ export function AppointmentBookingPage({ onBack, onToast }) {
         if (!contextBranchId) throw new Error('Branch session missing.');
         setBranchId(contextBranchId);
         setBranchName(bname);
-        const [deptsRes, typesRes, doctorsRes, schedRes, genderRes] = await Promise.all([
-          fetchDepartments(contextBranchId),
+        const deptsRes = await fetchDepartments();
+        setDepartments(deptsRes);
+        const [typesRes, genderRes] = await Promise.all([
           fetchAppointmentTypes(),
-          fetchReceptionistDoctors(),
-          fetchBookingDoctors(),
           fetchGenderMasters(),
         ]);
-        setDepartments(deptsRes?.content ?? []);
         setAppointmentTypes(typesRes?.content ?? []);
-        setDoctors(doctorsRes);
-        setSchedulesByDoctor(
-          new Map(
-            (schedRes?.doctors ?? []).map((d) => [d.id, schedRes.schedulesByDoctor.get(d.id) ?? []])
-          )
-        );
         const gm = new Map(genderRes.map((g) => [g.id, text(g.name) || g.code]));
         setGenderMap(gm);
         const list = await fetchAppointmentList({ date: tiValue(), size: 100 });
@@ -308,7 +423,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
 
   useEffect(() => {
     const q = patientQuery.trim();
-    if (!q || selectedPatient) {
+    if ((!q && !patientSearchFocused) || selectedPatient) {
       setPatientResults([]);
       setPatientSearching(false);
       setPatientError(null);
@@ -336,7 +451,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [patientQuery, selectedPatient, genderMap]);
+  }, [patientQuery, patientSearchFocused, selectedPatient, genderMap]);
 
   // Derived helpers
   function formatDateLabel(iso) {
@@ -414,16 +529,19 @@ export function AppointmentBookingPage({ onBack, onToast }) {
               </div>
               <div className="appointment-field patient-search-field">
                 <label htmlFor="patient-search">
-                  Search patient <span>*</span>
+                  Select patient <span>*</span>
                 </label>
                 <div className="appointment-search-control">
                   <Search size={16} />
                   <input
                     id="patient-search"
                     value={patientQuery}
+                    onFocus={() => setPatientSearchFocused(true)}
                     onChange={(event) => {
+                      setPatientSearchFocused(true);
                       setPatientQuery(event.target.value);
                       setSelectedPatient(null);
+                      clearFieldErrors('patient');
                     }}
                     placeholder="Search registered patients…"
                     autoComplete="off"
@@ -431,6 +549,22 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                     aria-expanded={showPatientResults}
                     aria-controls="patient-search-results"
                   />
+                  <select
+                    id="appointment-department"
+                    className="appointment-department-native-select"
+                    value={departmentId}
+                    onChange={(event) => selectDepartment(event.target.value)}
+                    aria-label="Department *"
+                    aria-invalid={Boolean(fieldErrors.department)}
+                    required
+                  >
+                    <option value="">Select department</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} — {d.activeDoctorCount ?? 0} Active | {d.inactiveDoctorCount ?? 0} Inactive
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 {showPatientResults && (
                   <div
@@ -453,6 +587,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                           onClick={() => {
                             setSelectedPatient(patient);
                             setPatientQuery(`${patient.name} · ${patient.id}`);
+                            clearFieldErrors('patient');
                           }}
                         >
                           <span className="result-avatar">{patient.initials}</span>
@@ -468,9 +603,19 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                     ) : (
                       <p className="patient-empty">No patient matches that search.</p>
                     )}
+                    {!selectedPatient && patientQuery.trim() && matchingPatients.length === 0 && !patientSearching && (
+                      <button
+                        type="button"
+                        className="appointment-secondary-button"
+                        onClick={() => navigate('/receptionist/patients')}
+                      >
+                        Register a new patient
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
+              {fieldErrors.patient && <span className="field-hint error" role="alert">{fieldErrors.patient}</span>}
               {selectedPatient ? (
                 <div className="selected-patient-card">
                   <div className="selected-patient-top">
@@ -483,6 +628,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                       onClick={() => {
                         setSelectedPatient(null);
                         setPatientQuery('');
+                        clearFieldErrors('patient');
                       }}
                     >
                       Change
@@ -533,19 +679,40 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                   <p>Choose the department, provider, date, and visit type.</p>
                 </div>
               </div>
-              <div className="appointment-type-field" aria-live="polite">
-                <span>Consultation type</span>
-                <strong>
-                  {fee?.consultationType === 'FOLLOW_UP'
-                    ? 'Follow-up consultation'
-                    : fee?.consultationType === 'NEW'
-                      ? 'New consultation'
-                      : feeLoading
-                        ? 'Checking eligibility…'
-                        : 'Select patient, doctor and date'}
-                </strong>
+              <div className="appointment-consultation-type-field">
+                <label htmlFor="appointment-consultation-type">
+                  Consultation type <span>*</span>
+                </label>
+                <div className="appointment-consultation-type-control">
+                  <PopupFilterMenu
+                    ariaLabel="Choose consultation type"
+                    hideLabelPrefix
+                    label=""
+                    value={consultationType}
+                    onChange={(value) => setConsultationType(value)}
+                    className="appointment-consultation-type-menu-button"
+                    menuClassName="appointment-consultation-type-menu"
+                    menuItemClassName="appointment-consultation-type-menu-item"
+                    startIcon={<Repeat2 size={16} />}
+                    options={[
+                      { value: 'NEW', label: 'New consultation' },
+                      { value: 'FOLLOW_UP', label: 'Follow-up consultation' },
+                    ]}
+                  />
+                  <select
+                    id="appointment-consultation-type"
+                    className="appointment-consultation-type-native-select"
+                    value={consultationType}
+                    onChange={(event) => setConsultationType(event.target.value)}
+                    aria-label="Consultation type *"
+                    required
+                  >
+                    <option value="NEW">New consultation</option>
+                    <option value="FOLLOW_UP">Follow-up consultation</option>
+                  </select>
+                </div>
                 {fee?.followUpEligible && fee.eligibleUntil && (
-                  <small>
+                  <small className="appointment-consultation-type-eligibility">
                     Follow-up eligible through{' '}
                     {new Date(`${fee.eligibleUntil}T00:00:00+05:30`).toLocaleDateString('en-IN')}
                   </small>
@@ -556,102 +723,236 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                   <label htmlFor="appointment-department">
                     Department <span>*</span>
                   </label>
-                  <select
-                    id="appointment-department"
-                    value={department}
-                    onChange={(event) => selectDepartment(event.target.value)}
-                    required
-                  >
-                    <option value="">Select department</option>
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.name}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="appointment-department-control" aria-invalid={Boolean(fieldErrors.department)}>
+                    <PopupFilterMenu
+                      ariaLabel="Choose department"
+                      hideLabelPrefix
+                      label=""
+                      value={departmentId}
+                      onChange={selectDepartment}
+                      className="appointment-department-menu-button"
+                      menuClassName="appointment-department-menu"
+                      menuItemClassName="appointment-department-menu-item"
+                      startIcon={<Stethoscope size={16} />}
+                      options={[
+                        {
+                          value: '',
+                          label: 'Select department',
+                        },
+                        ...departments.map((d) => ({
+                          value: d.id,
+                          label: (
+                            <span className="department-option-row">
+                              <strong>{d.name}</strong>
+                              <span className="department-doctor-counts">
+                                <span className="active-doctor-count">● {d.activeDoctorCount ?? 0} Active</span>
+                                <span className="inactive-doctor-count">● {d.inactiveDoctorCount ?? 0} Inactive</span>
+                              </span>
+                            </span>
+                          ),
+                        })),
+                      ]}
+                    />
+                  </div>
+                  {fieldErrors.department && <span className="field-hint error" role="alert">{fieldErrors.department}</span>}
                 </div>
                 <div className="appointment-field">
                   <label htmlFor="appointment-doctor">
                     Doctor <span>*</span>
                   </label>
-                  <select
-                    id="appointment-doctor"
-                    value={doctor}
-                    onChange={(event) => {
-                      setDoctor(event.target.value);
-                      setSlot('');
-                    }}
-                    required
-                    disabled={!department}
-                  >
-                    <option value="">
-                      {department ? 'Select doctor' : 'Choose a department first'}
-                    </option>
-                    {doctors.map((d) => {
-                      const filtered = schedulesByDoctor.get(d.id) ?? [];
-                      const hasSchedules = filtered.some(
-                        (s) => s.status === 'ACTIVE' && s.departmentId === selectedDeptId
-                      );
-                      return hasSchedules ? (
-                        <option key={d.id} value={d.id}>
-                          {[d.name, d.specialization, d.qualification].filter(Boolean).join(' · ') || 'Doctor'}
-                        </option>
-                      ) : null;
-                    })}
-                  </select>
+                  <div className="appointment-doctor-control">
+                    <PopupFilterMenu
+                      ariaLabel="Choose doctor"
+                      hideLabelPrefix
+                      label=""
+                      value={doctor}
+                      disabled={!departmentId || doctorsLoading || Boolean(doctorLoadError)}
+                      onChange={(value) => {
+                        setDoctor(value);
+                        setSlotsError(null);
+                        clearFieldErrors('doctor', 'slot');
+                      }}
+                      className="appointment-doctor-menu-button"
+                      menuClassName="appointment-doctor-menu"
+                      menuItemClassName="appointment-doctor-menu-item"
+                      startIcon={<Stethoscope size={16} />}
+                      options={[
+                        {
+                          value: '',
+                          label: !departmentId
+                            ? 'Choose a department first'
+                            : doctorsLoading
+                              ? 'Loading doctors…'
+                              : doctorLoadError
+                                ? 'Doctors unavailable'
+                                : doctors.length
+                                  ? 'Select doctor'
+                                  : 'No active doctors assigned',
+                        },
+                        ...doctorOptions.map((option) => ({
+                          value: option.id,
+                          label: (
+                            <span className="doctor-option-row">
+                              <strong>{option.label}</strong>
+                              <span className="doctor-active-status">● Active</span>
+                            </span>
+                          ),
+                        })),
+                      ]}
+                    />
+                    <select
+                      id="appointment-doctor"
+                      className="appointment-doctor-native-select"
+                      value={doctor}
+                      onChange={(event) => {
+                        setDoctor(event.target.value);
+                        setSlotsError(null);
+                        clearFieldErrors('doctor', 'slot');
+                      }}
+                      aria-label="Doctor *"
+                      aria-invalid={Boolean(fieldErrors.doctor)}
+                      required
+                      disabled={!departmentId || doctorsLoading || Boolean(doctorLoadError)}
+                    >
+                      <option value="">
+                        {!departmentId
+                          ? 'Choose a department first'
+                          : doctorsLoading
+                            ? 'Loading doctors…'
+                            : doctorLoadError
+                              ? 'Doctors unavailable'
+                              : doctors.length
+                                ? 'Select doctor'
+                                : 'No active doctors assigned'}
+                      </option>
+                      {doctorOptions.map((option) => (
+                        <option key={option.id} value={option.id}>{option.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {fieldErrors.doctor && <span className="field-hint error" role="alert">{fieldErrors.doctor}</span>}
+                  {doctorLoadError && <span className="field-hint error" role="alert">{doctorLoadError}</span>}
                 </div>
                 <div className="appointment-field">
                   <label htmlFor="appointment-date">
                     Appointment date <span>*</span>
                   </label>
-                  <div className="appointment-input-icon">
-                    <CalendarDays size={15} />
-                    <input
-                      id="appointment-date"
-                      type="date"
-                      value={date}
-                      min={minimumDate}
-                      onChange={(event) => {
-                        setDate(event.target.value);
-                        setSlot('');
+                  <LocalizationProvider dateAdapter={AdapterDayjs}>
+                    <DesktopDatePicker
+                      value={date ? dayjs(date) : null}
+                      format="DD/MM/YYYY"
+                      minDate={dayjs(minimumDate)}
+                      onChange={(value) => {
+                        const nextDate = value && value.isValid() ? value.format('YYYY-MM-DD') : '';
+                        setDate(nextDate);
+                        if (!nextDate) {
+                          setSlot('');
+                        } else if (slot) {
+                          const currentTime = new Date(slot);
+                          setSlot(localDateTimeToIso(nextDate, currentTime.getHours(), currentTime.getMinutes()));
+                        } else {
+                          const now = new Date();
+                          setSlot(localDateTimeToIso(nextDate, now.getHours(), now.getMinutes()));
+                        }
+                        setAvailableSlots([]);
+                        setSlotsError(null);
+                        clearFieldErrors('date', 'slot');
                       }}
-                      required
+                      slotProps={{
+                        textField: {
+                          id: 'appointment-date',
+                          size: 'small',
+                          fullWidth: true,
+                          placeholder: 'Select appointment date',
+                          required: true,
+                          error: Boolean(fieldErrors.date),
+                          helperText: fieldErrors.date,
+                        },
+                      }}
                     />
-                  </div>
+                  </LocalizationProvider>
                 </div>
                 <div className="appointment-field">
                   <label htmlFor="appointment-slot">
                     Available time slot <span>*</span>
                   </label>
-                  <select
-                    id="appointment-slot"
-                    value={slot}
-                    onChange={(event) => setSlot(event.target.value)}
-                    required
-                    disabled={!doctor || !date}
-                  >
-                    <option value="">{slotsLoading ? 'Loading slots…' : 'Select a time slot'}</option>
-                    {availableSlots.map((available) => (
-                      <option key={available.startAt} value={available.startAt}>
-                        {formatSlotLabel(available.startAt)}
-                      </option>
-                    ))}
-                  </select>
-                  {slotsError && <span className="field-hint error">{slotsError}</span>}
+                  <LocalizationProvider dateAdapter={AdapterDayjs}>
+                    <DesktopTimePicker
+                      value={slot ? dayjs(slot) : null}
+                      format="hh:mm A"
+                      ampm
+                      views={['hours', 'minutes']}
+                      disabled={!doctor || !date || slotsLoading}
+                      onChange={(value) => {
+                        if (!value || !value.isValid()) {
+                          setSlot('');
+                          clearFieldErrors('slot');
+                          return;
+                        }
+                        if (date) {
+                          setSlot(localDateTimeToIso(date, value.hour(), value.minute()));
+                        }
+                        clearFieldErrors('slot');
+                      }}
+                      slotProps={{
+                        textField: {
+                          id: 'appointment-slot',
+                          size: 'small',
+                          fullWidth: true,
+                          placeholder: 'Select available time',
+                          required: true,
+                          error: Boolean(fieldErrors.slot || slotsError),
+                          helperText: fieldErrors.slot || (slotsError && !fieldErrors.slot ? slotsError : ''),
+                        },
+                      }}
+                    />
+                  </LocalizationProvider>
+                  {!fieldErrors.slot && !slotsError && doctorId && (
+                    <span className="field-hint">Time is checked against this doctor’s available slots.</span>
+                  )}
                 </div>
                 <div className="appointment-field">
                   <label htmlFor="visit-mode">
-                    Visit mode <span>*</span>
+                    Consultation mode <span>*</span>
                   </label>
-                  <select
-                    id="visit-mode"
-                    value={visitMode}
-                    onChange={(event) => setVisitMode(event.target.value)}
-                    required
-                  >
-                    <option>Hospital Visit</option>
-                    <option>Online Consultation</option>
-                  </select>
+                  <div className="appointment-consultation-mode-control" aria-invalid={Boolean(fieldErrors.consultationMode)}>
+                    <PopupFilterMenu
+                      ariaLabel="Choose consultation mode"
+                      hideLabelPrefix
+                      label=""
+                      value={visitMode}
+                      onChange={(value) => {
+                        setVisitMode(value);
+                        clearFieldErrors('consultationMode');
+                      }}
+                      className="appointment-consultation-mode-menu-button"
+                      menuClassName="appointment-consultation-mode-menu"
+                      menuItemClassName="appointment-consultation-mode-menu-item"
+                      startIcon={<Monitor size={16} />}
+                      options={[
+                        { value: '', label: 'Select consultation mode' },
+                        { value: 'Hospital Visit', label: 'Hospital Visit' },
+                        { value: 'Online Consultation', label: 'Online Consultation' },
+                      ]}
+                    />
+                    <select
+                      id="visit-mode"
+                      className="appointment-consultation-mode-native-select"
+                      value={visitMode}
+                      onChange={(event) => {
+                        setVisitMode(event.target.value);
+                        clearFieldErrors('consultationMode');
+                      }}
+                      aria-label="Consultation mode *"
+                      aria-invalid={Boolean(fieldErrors.consultationMode)}
+                      required
+                    >
+                      <option value="">Select consultation mode</option>
+                      <option value="Hospital Visit">Hospital Visit</option>
+                      <option value="Online Consultation">Online Consultation</option>
+                    </select>
+                  </div>
+                  {fieldErrors.consultationMode && <span className="field-hint error" role="alert">{fieldErrors.consultationMode}</span>}
                 </div>
                 <div className="appointment-field">
                   <label htmlFor="appointment-branch">Branch</label>
@@ -666,21 +967,20 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                 <span className="section-number">C</span>
                 <div>
                   <h3 id="purpose-section-title">Appointment purpose & details</h3>
-                  <p>Capture the reason for visit and any notes.</p>
+                  <p>Capture the visit reason and consultation details.</p>
                 </div>
               </div>
               <div className="appointment-grid">
-                <div className="appointment-field appointment-reason">
+                <div className="appointment-field">
                   <label htmlFor="appointment-reason">
-                    Appointment reason <span>*</span>
+                    Appointment reason <span className="optional-label">Optional</span>
                   </label>
                   <input
                     id="appointment-reason"
-                    value={reasonBrief}
-                    onChange={(event) => setReasonBrief(event.target.value)}
-                    placeholder="e.g. Cardiology consultation"
-                    required
-                    maxLength={120}
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                    maxLength={500}
+                    placeholder="Reason for the visit"
                   />
                 </div>
                 <div className="appointment-field">
@@ -697,30 +997,9 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                     readOnly
                   />
                 </div>
-                <div className="appointment-field appointment-notes">
-                  <label htmlFor="appointment-notes">
-                    Additional notes <span className="optional-label">Optional</span>
-                  </label>
-                  <textarea
-                    id="appointment-notes"
-                    value={notes}
-                    onChange={(event) => setNotes(event.target.value)}
-                    rows={3}
-                    maxLength={500}
-                    placeholder="Add relevant scheduling notes"
-                  />
-                </div>
               </div>
-              <p className="booking-timestamp">
-                Booking date & time{' '}
-                <span>
-                  {new Date().toLocaleString(undefined, {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
-                </span>
-              </p>
             </section>
+            {submitError && <p className="error" role="alert">{submitError}</p>}
             <div className="appointment-form-footer">
               <button type="button" className="appointment-secondary-button" onClick={resetForm}>
                 Reset
@@ -735,10 +1014,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
               <button
                 type="button"
                 className="appointment-primary-button"
-                disabled={!selectedPatient || !doctorId || !date || !slot || feeLoading || !fee || Boolean(feeError)}
-                onClick={() => {
-                  setStep('review');
-                }}
+                onClick={handleReview}
               >
                 Review appointment <ArrowRight size={15} />
               </button>
@@ -775,12 +1051,15 @@ export function AppointmentBookingPage({ onBack, onToast }) {
               </div>
               <div className="review-grid">
                 <div><span>Patient</span><strong>{selectedPatient?.name} ({selectedPatient?.uhid})</strong></div>
-                <div><span>Department</span><strong>{department || '—'}</strong></div>
+                <div>
+                  <span>Department</span>
+                  <strong>{departments.find((item) => item.id === departmentId)?.name || '—'}</strong>
+                </div>
                 <div><span>Doctor</span><strong>{doctorLabel}</strong></div>
-                <div><span>Date & time</span><strong>{date} · {slot || '—'}</strong></div>
-                <div><span>Visit mode</span><strong>{visitMode}</strong></div>
-                <div><span>Reason</span><strong>{reasonBrief || '—'}</strong></div>
-                <div><span>Consultation type</span><strong>{fee?.consultationType === 'FOLLOW_UP' ? 'Follow-up' : 'New'}</strong></div>
+                <div><span>Date & time</span><strong>{date ? dayjs(date).format('DD/MM/YYYY') : '—'} · {formatSlotLabel(slot)}</strong></div>
+                <div><span>Consultation mode</span><strong>{visitMode}</strong></div>
+                <div><span>Reason</span><strong>{reason || '—'}</strong></div>
+                <div><span>Consultation type</span><strong>{consultationType === 'FOLLOW_UP' ? 'Follow-up' : 'New'}</strong></div>
                 <div><span>Consultation fee</span><strong>{fee ? formatCurrencyAmount(fee.amount, fee.currency) : feeLoading ? 'Checking…' : 'Not configured'}</strong></div>
                 {fee?.followUpEligible && fee.eligibleUntil && (
                   <div><span>Follow-up eligible through</span><strong>{fee.eligibleUntil}</strong></div>
@@ -793,10 +1072,22 @@ export function AppointmentBookingPage({ onBack, onToast }) {
               <p><strong>Confirm booking.</strong> Creating appointment will record this visit in the hospital schedule.</p>
             </div>
             {submitting && <p className="appointment-helper">Creating appointment…</p>}
-            {success && <div className="review-callout"><ShieldCheck size={17} /><p><strong>Appointment created successfully.</strong> Appointment ID: {success}</p></div>}
+            {success && (
+              <div className="review-callout" role="status">
+                <ShieldCheck size={17} />
+                <p>
+                  <strong>Appointment created successfully.</strong> Appointment ID: {success.id}
+                  <br />
+                  Booking date & time: {formatBookingDateTime(success.bookedAt)}
+                </p>
+              </div>
+            )}
             {submitError && <p className="error">{submitError}</p>}
             <div className="appointment-form-footer">
-              <button type="button" className="appointment-secondary-button" onClick={() => setStep('details')}>Back</button>
+              {!success && <button type="button" className="appointment-secondary-button" onClick={() => setStep('details')}>Back</button>}
+              {success && (
+                <button type="button" className="appointment-secondary-button" onClick={returnToAppointments}>Back to appointments</button>
+              )}
               {!submitting && !success && (
                 <button type="button" className="appointment-primary-button" disabled={!fee || feeLoading || Boolean(feeError)} onClick={createNewAppointment}>Confirm booking</button>
               )}
@@ -812,8 +1103,15 @@ export function AppointmentBookingPage({ onBack, onToast }) {
 
   // --- Appointment creation ---
   async function createNewAppointment() {
-    if (!selectedPatient || !branchId || !doctorId || !slot || !appointmentTypeId || !fee) {
-      setSubmitError('Please fill all required fields.');
+    if (!validateBookingForm()) {
+      setStep('details');
+      setSubmitError('Complete the required fields and choose an available time.');
+      return;
+    }
+    const bookingSlot = selectedBookingSlot();
+    if (!bookingSlot || !branchId || !appointmentTypeId || !fee) {
+      setStep('details');
+      setSubmitError('The selected time is no longer available. Choose an available time and try again.');
       return;
     }
     setSubmitting(true);
@@ -828,22 +1126,24 @@ export function AppointmentBookingPage({ onBack, onToast }) {
         doctorId,
         departmentId: selectedDeptId,
         appointmentTypeId,
-        slot: { startAt: slotStartAt, endAt: slotEndAt },
-        reason: reasonBrief,
-        notes,
-        visitMode,
+        slot: bookingSlot,
+        consultationMode: visitMode,
+        reason,
       });
       const response = await createAppointment(payload);
       setSubmitting(false);
-      setSuccess(true);
+      setSuccess(response);
       setSubmitError(null);
       onToast?.(`${selectedPatient.name} booked · ${response.id}`);
-      resetForm();
-      navigate(-1);
     } catch (err) {
       setSubmitting(false);
-      setSubmitError(err.message || 'Failed to create appointment.');
-      setSuccess(false);
+      const message = err.message || 'Failed to create appointment.';
+      setSubmitError(message);
+      if (/slot|availability|conflict/i.test(message)) {
+        setFieldErrors((current) => ({ ...current, slot: message }));
+        setStep('details');
+      }
+      setSuccess(null);
     }
   }
 

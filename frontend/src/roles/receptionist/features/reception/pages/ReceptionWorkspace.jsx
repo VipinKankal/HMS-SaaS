@@ -19,7 +19,6 @@ import { IPDManagement } from '../../ipd/pages/IPDManagement';
 import { BillingPayments } from '../../billing/pages/BillingPayments';
 import { PatientManagement } from '../../patients/pages/PatientManagement';
 import { hasSessionPermission } from '../../../../../services/sessionManager';
-import { todayInputValue } from '../../appointments/services/appointmentMappers';
 import { fetchAppointmentList } from '../../appointments/services/appointmentApi';
 import { HospitalLogoutDialog } from '../../../../../components/HospitalLogoutDialog';
 import { AppointmentManagement } from '../../appointments/pages/AppointmentManagement';
@@ -47,7 +46,7 @@ function ReceptionOverview({ onNavigate, onBook }) {
     let active = true;
     setLoading(true);
     setError('');
-    fetchAppointmentList({ date: todayInputValue(), size: 10 })
+    fetchAppointmentList({ size: 10 })
       .then((page) => {
         if (!active) return;
         const rows = page?.content ?? page ?? [];
@@ -106,7 +105,7 @@ function ReceptionOverview({ onNavigate, onBook }) {
         {loading ? <p className="billing-state" role="status">Loading today’s appointments…</p> : (
           <div className="ipd-table-wrap"><table><thead><tr><th>TIME</th><th>APPOINTMENT</th><th>PATIENT</th><th>DOCTOR</th><th>STATUS</th></tr></thead><tbody>
             {appointments.map((appointment) => <tr key={appointment.id}>
-              <td>{appointment.scheduledStartAt ? new Date(appointment.scheduledStartAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
+              <td>{appointment.scheduledStartAt ? new Date(appointment.scheduledStartAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}</td>
               <td><strong>{appointment.appointmentNumber || appointment.id}</strong></td>
               <td>{appointment.patientName || appointment.patientMrn || appointment.patientId}</td>
               <td>{appointment.doctorDisplayName || '—'}</td>

@@ -5,6 +5,7 @@ import com.hms.modules.patient.dto.response.PatientResponse;
 import com.hms.modules.patient.dto.request.PatientRequest;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
@@ -60,10 +62,16 @@ class PatientServiceTest {
     @InjectMocks
     private PatientService service;
 
+    @BeforeEach
+    void defaultRolesToFalse() {
+        org.mockito.Mockito.lenient().when(authorizationService.hasRole(any(String.class))).thenReturn(false);
+    }
+
     @Test
     void createGeneratesUhidAndPersistsTrustedOrganization() {
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
         when(numberingService.next("PATIENT", organizationId, null, "UHID")).thenReturn("UHID000001");
         when(repository.existsByOrganizationIdAndUhid(organizationId, "UHID000001")).thenReturn(false);
         when(repository.save(any(Patient.class))).thenAnswer(invocation -> {
@@ -91,7 +99,6 @@ class PatientServiceTest {
         UUID organizationId = UUID.randomUUID();
         UUID branchId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
-        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
         when(numberingService.next("PATIENT", organizationId, null, "UHID")).thenReturn("UHID000001");
         when(repository.existsByOrganizationIdAndUhid(organizationId, "UHID000001")).thenReturn(false);
@@ -108,6 +115,7 @@ class PatientServiceTest {
     void createRejectsDuplicateGeneratedUhid() {
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
         when(numberingService.next("PATIENT", organizationId, null, "UHID")).thenReturn("UHID000001");
         when(repository.existsByOrganizationIdAndUhid(organizationId, "UHID000001")).thenReturn(true);
 
@@ -132,7 +140,6 @@ class PatientServiceTest {
         UUID branchId = UUID.randomUUID();
         var dateOfBirth = java.time.LocalDate.of(1990, 4, 12);
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
-        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
         GenderMaster activeGender = new GenderMaster();
         activeGender.setStatus("ACTIVE");
@@ -162,6 +169,7 @@ class PatientServiceTest {
     void listScopesToOrganizationWithFilters() {
         UUID organizationId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
         Patient patient = new Patient();
         patient.setId(UUID.randomUUID());
         patient.setOrganizationId(organizationId);
@@ -185,7 +193,6 @@ class PatientServiceTest {
         UUID organizationId = UUID.randomUUID();
         UUID branchId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
-        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
         when(repository.findAll(ArgumentMatchers.<Specification<Patient>>any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
@@ -203,9 +210,10 @@ class PatientServiceTest {
         patient.setId(UUID.randomUUID());
         patient.setOrganizationId(organizationId);
         patient.setBranchId(UUID.randomUUID());
-        when(repository.findById(patient.getId())).thenReturn(Optional.of(patient));
-        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(activeBranch);
+        when(repository.findByIdAndOrganizationIdAndBranchId(
+                patient.getId(), organizationId, activeBranch)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.get(patient.getId()))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -215,6 +223,7 @@ class PatientServiceTest {
     @Test
     void unexpectedNullRepositoryPageFailsInsteadOfReportingSuccessfulEmptyResults() {
         when(authorizationService.requireOrganizationId()).thenReturn(UUID.randomUUID());
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
         assertThatThrownBy(() -> service.list("john", null, "ACTIVE", null, null, 0, 20))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("Repository page must not be null");
@@ -223,7 +232,10 @@ class PatientServiceTest {
     @Test
     void getThrowsDomainNotFoundWhenEntityMissing() {
         UUID id = UUID.randomUUID();
-        when(repository.findById(id)).thenReturn(Optional.empty());
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        when(repository.findByIdAndOrganizationId(id, organizationId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.get(id))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -239,14 +251,92 @@ class PatientServiceTest {
         entity.setId(id);
         entity.setOrganizationId(organizationId);
         entity.setStatus("ACTIVE");
-        when(repository.findById(id)).thenReturn(Optional.of(entity));
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        when(repository.findByIdAndOrganizationId(id, organizationId)).thenReturn(Optional.of(entity));
         when(repository.save(any(Patient.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         PatientResponse response = service.archive(id);
 
         assertThat(response.status()).isEqualTo("INACTIVE");
         assertThat(entity.getUpdatedAt()).isNotNull();
-        verify(authorizationService).requireOrganizationMatch(organizationId);
         verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void receptionistCanReadPatientInAuthorizedBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Patient patient = new Patient();
+        patient.setId(UUID.randomUUID());
+        patient.setOrganizationId(organizationId);
+        patient.setBranchId(branchId);
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.findByIdAndOrganizationIdAndBranchId(patient.getId(), organizationId, branchId))
+                .thenReturn(Optional.of(patient));
+
+        assertThat(service.get(patient.getId()).id()).isEqualTo(patient.getId());
+    }
+
+    @Test
+    void patientFromAnotherHospitalCannotBeRead() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.findByIdAndOrganizationIdAndBranchId(patientId, organizationId, branchId))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(patientId)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void createUpdateAndArchiveRequireTheirOwnPermissions() {
+        var denied = new com.hms.common.exception.AuthorizationException("ACCESS_DENIED", "Permission denied");
+        doThrow(denied).when(authorizationService).requirePermission("PATIENT_CREATE");
+        assertThatThrownBy(() -> service.create(
+                new PatientRequest("John", null, "Doe", null, null, null, null, null)))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+
+        doThrow(denied).when(authorizationService).requirePermission("PATIENT_UPDATE");
+        assertThatThrownBy(() -> service.update(UUID.randomUUID(),
+                new PatientRequest("John", null, "Doe", null, null, null, null, null)))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+
+        doThrow(denied).when(authorizationService).requirePermission("PATIENT_ARCHIVE");
+        assertThatThrownBy(() -> service.archive(UUID.randomUUID()))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+    }
+
+    @Test
+    void crossHospitalPatientUpdateAndArchiveAreDenied() {
+        UUID organizationId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        when(repository.findByIdAndOrganizationId(patientId, organizationId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.update(patientId,
+                new PatientRequest("Jane", null, "Doe", null, null, null, null, null)))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.archive(patientId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void superAdminPatientLookupRetainsUnbranchedAccess() {
+        UUID superAdminOrganization = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        Patient patient = new Patient();
+        patient.setId(patientId);
+        patient.setOrganizationId(superAdminOrganization);
+        when(authorizationService.requireOrganizationId()).thenReturn(superAdminOrganization);
+        when(authorizationService.hasRole("SUPER_ADMIN")).thenReturn(true);
+        when(repository.findByIdAndOrganizationId(patientId, superAdminOrganization))
+                .thenReturn(Optional.of(patient));
+
+        assertThat(service.get(patientId).id()).isEqualTo(patientId);
     }
 }

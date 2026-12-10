@@ -196,6 +196,288 @@
     cursor: not-allowed;
 }
 
+.appointment-department-control {
+    position: relative;
+}
+
+.appointment-department-native-select {
+    position: absolute;
+    width: 1px !important;
+    height: 1px !important;
+    min-height: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.appointment-department-control > svg {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    z-index: 1;
+    transform: translateY(-50%);
+    color: #2f8c7b;
+    pointer-events: none;
+}
+
+.appointment-department-control select {
+    padding-left: 34px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+
+.appointment-department-menu-button.MuiButton-root {
+    width: 100%;
+    min-height: 36px;
+    justify-content: flex-start;
+    border: 1px solid #dfe7e3;
+    border-radius: 6px;
+    background: #fff;
+    color: #53625c;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.appointment-department-menu-button.MuiButton-root:hover {
+    border-color: #b8c8c1;
+    background: #fff;
+}
+
+.appointment-department-menu-button .MuiButton-startIcon {
+    color: #2f8c7b;
+}
+
+.appointment-department-menu-button .MuiButton-endIcon {
+    margin-left: auto;
+}
+
+.appointment-department-menu .MuiPaper-root {
+    min-width: 460px;
+}
+
+.appointment-department-menu-item.MuiMenuItem-root {
+    min-height: 40px;
+    width: 460px;
+    padding: 7px 12px;
+}
+
+.department-option-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 24px;
+}
+
+.department-option-row > strong {
+    min-width: 160px;
+    color: #35433e;
+    font-size: 11px;
+}
+
+.department-doctor-counts {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+    white-space: nowrap;
+    font-size: 10px;
+}
+
+.active-doctor-count {
+    color: #23856e;
+}
+
+.inactive-doctor-count {
+    color: #c16b58;
+}
+
+.appointment-doctor-control {
+    position: relative;
+}
+
+.appointment-doctor-menu-button.MuiButton-root {
+    width: 100%;
+    min-height: 36px;
+    justify-content: flex-start;
+    border: 1px solid #dfe7e3;
+    border-radius: 6px;
+    background: #fff;
+    color: #53625c;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.appointment-doctor-menu-button.MuiButton-root:hover {
+    border-color: #b8c8c1;
+    background: #fff;
+}
+
+.appointment-doctor-menu-button.MuiButton-root.Mui-disabled {
+    border-color: #edf1ef;
+    background: #f5f7f6;
+    color: #a2aca7;
+}
+
+.appointment-doctor-menu-button .MuiButton-startIcon,
+.appointment-doctor-menu-button .MuiButton-endIcon {
+    color: #84958e;
+}
+
+.appointment-doctor-menu-button .MuiButton-endIcon {
+    margin-left: auto;
+}
+
+.appointment-doctor-menu .MuiPaper-root {
+    min-width: 460px;
+}
+
+.appointment-doctor-menu-item.MuiMenuItem-root {
+    min-height: 40px;
+    width: 460px;
+    padding: 7px 12px;
+}
+
+.doctor-option-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 24px;
+}
+
+.doctor-option-row > strong {
+    min-width: 220px;
+    color: #35433e;
+    font-size: 11px;
+}
+
+.doctor-active-status {
+    margin-left: auto;
+    color: #23856e;
+    white-space: nowrap;
+    font-size: 10px;
+}
+
+.appointment-doctor-native-select {
+    position: absolute;
+    width: 1px !important;
+    height: 1px !important;
+    min-height: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.appointment-consultation-mode-control {
+    position: relative;
+}
+
+.appointment-consultation-mode-menu-button.MuiButton-root {
+    width: 100%;
+    min-height: 36px;
+    justify-content: flex-start;
+    border: 1px solid #dfe7e3;
+    border-radius: 6px;
+    background: #fff;
+    color: #53625c;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.appointment-consultation-mode-menu-button.MuiButton-root:hover {
+    border-color: #b8c8c1;
+    background: #fff;
+}
+
+.appointment-consultation-mode-menu-button .MuiButton-startIcon,
+.appointment-consultation-mode-menu-button .MuiButton-endIcon {
+    color: #84958e;
+}
+
+.appointment-consultation-mode-menu-button .MuiButton-endIcon {
+    margin-left: auto;
+}
+
+.appointment-consultation-mode-native-select {
+    position: absolute;
+    width: 1px !important;
+    height: 1px !important;
+    min-height: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.appointment-consultation-type-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 13px;
+}
+
+.appointment-consultation-type-field > label {
+    color: #55645e;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.appointment-consultation-type-field > label > span {
+    color: #c56d5a;
+}
+
+.appointment-consultation-type-control {
+    position: relative;
+}
+
+.appointment-consultation-type-menu-button.MuiButton-root {
+    width: 100%;
+    min-height: 36px;
+    justify-content: flex-start;
+    border: 1px solid #dfe7e3;
+    border-radius: 6px;
+    background: #fff;
+    color: #53625c;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.appointment-consultation-type-menu-button.MuiButton-root:hover {
+    border-color: #b8c8c1;
+    background: #fff;
+}
+
+.appointment-consultation-type-menu-button .MuiButton-startIcon,
+.appointment-consultation-type-menu-button .MuiButton-endIcon {
+    color: #84958e;
+}
+
+.appointment-consultation-type-menu-button .MuiButton-endIcon {
+    margin-left: auto;
+}
+
+.appointment-consultation-type-native-select {
+    position: absolute;
+    width: 1px !important;
+    height: 1px !important;
+    min-height: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.appointment-consultation-type-eligibility {
+    color: #23856e;
+    font-size: 9px;
+}
+
+.appointment-time-picker {
+    display: grid;
+    grid-template-columns: minmax(70px, 1fr) auto minmax(82px, 1fr) minmax(82px, 1fr);
+    align-items: center;
+    gap: 7px;
+}
+
+.appointment-time-picker > span {
+    color: #7d8d87;
+    font-size: 12px;
+    font-weight: 700;
+}
+
 .appointment-field textarea {
     min-height: 74px;
     padding: 9px 10px;
@@ -743,6 +1025,7 @@
 .appointment-table { width: 100%; border-collapse: collapse; text-align: left; }
 .appointment-table th { padding: 11px 12px; border-bottom: 1px solid #e8eeeb; color: #84918b; font-size: 9px; white-space: nowrap; }
 .appointment-table td { padding: 12px; border-bottom: 1px solid #edf1ef; color: #5e6d66; font-size: 10px; }
+.appointment-booking-time { display: block; margin-top: 4px; color: #84918b; font-size: 9px; white-space: nowrap; }
 .appointment-row-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .appointment-row-actions button,.appointment-error button { padding: 5px 7px; border: 1px solid #e1e9e5; border-radius: 5px; background: #fff; color: #317b6c; font-size: 9px; }
 .appointment-row-actions button:disabled { opacity: .5; }

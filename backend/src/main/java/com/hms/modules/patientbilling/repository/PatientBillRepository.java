@@ -11,6 +11,11 @@ import java.util.UUID;
 import com.hms.modules.patientbilling.entity.PatientBill;
 public interface PatientBillRepository extends JpaRepository<PatientBill, UUID> {
 
+    java.util.Optional<PatientBill> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    java.util.Optional<PatientBill> findByIdAndOrganizationIdAndBranchId(
+            UUID id, UUID organizationId, UUID branchId);
+
     org.springframework.data.domain.Page<PatientBill> findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(UUID patientId, UUID organizationId, org.springframework.data.domain.Pageable pageable);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
@@ -27,6 +32,19 @@ public interface PatientBillRepository extends JpaRepository<PatientBill, UUID> 
                              @Param("status") String status,
                              @Param("branchId") UUID branchId,
                              Pageable pageable);
+
+    @Query("""
+            select b from PatientBill b
+            where (:patientId is null or b.patientId = :patientId)
+              and (:status is null or b.status = :status)
+              and b.organizationId = :organizationId
+              and b.branchId = :branchId
+            """)
+    Page<PatientBill> searchForTenant(@Param("organizationId") UUID organizationId,
+                                     @Param("patientId") UUID patientId,
+                                     @Param("status") String status,
+                                     @Param("branchId") UUID branchId,
+                                     Pageable pageable);
 
     Page<PatientBill> findByPatientIdOrderByCreatedAtDesc(UUID patientId, Pageable pageable);
 }

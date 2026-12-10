@@ -226,7 +226,9 @@ export function buildRegistrationPayload(
   const middleName = nameParts.length > 2 ? nameParts.slice(1, -1).join(' ') : null;
   const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : '';
   const genderId = resolveGenderId(genderMasters, text(form.gender) || 'Prefer not to say');
-  if (!genderId) throw new Error('Gender master load nahi hua. Page refresh karke retry karein.');
+  if (!genderId && !emergency) {
+    throw new Error('Gender master load nahi hua. Page refresh karke retry karein.');
+  }
   const dateOfBirth = text(form.dob) || (emergency ? estimateDateOfBirthFromAge(form.age) : '');
   if (!dateOfBirth && !emergency) throw new Error('Date of birth required hai.');
   const mobileNumber = normalizeMobile(form.mobile, form.country);

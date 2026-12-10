@@ -35,7 +35,7 @@ class RadiologyBillingIntegrationTest {
         jdbc.update("insert into organizations(id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) values(?, 'Hospital', ?, ?, ?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,org.toString(),org.toString().replace("-",""),org+"@test.invalid");
         jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values(?,?,'Branch',?,'Asia/Kolkata','ACTIVE',now(),now())",branch,org,branch.toString());
         jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Imaging','Billing',?,'ACTIVE','ACTIVE',now(),now())",user,org,user+"@test.invalid");
-        jdbc.update("insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,'Patient','Imaging','ACTIVE',now(),now())",patient,org,patient.toString());
+        jdbc.update("insert into patients(id,organization_id,branch_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,?,'Patient','Imaging','ACTIVE',now(),now())",patient,org,branch,patient.toString());
         jdbc.update("insert into radiology_procedures(id,organization_id,name,code,status) values(?,?,'Chest X-Ray',?,'ACTIVE')",procedure,org,procedure.toString());
         jdbc.update("insert into radiology_orders(id,organization_id,branch_id,patient_id,procedure_id,status,ordered_at) values(?,?,?,?,?,'ORDERED',now())",order,org,branch,patient,procedure);
         login("HOSPITAL_OWNER");publish("INITIAL","1000",Instant.now().minusSeconds(5),null);

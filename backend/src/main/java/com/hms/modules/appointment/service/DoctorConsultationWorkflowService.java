@@ -158,8 +158,8 @@ public class DoctorConsultationWorkflowService {
         }
         ConsultationResponse completed = consultationService.complete(current.getId());
         opdVisits.updateStatus(visit.getId(), "COMPLETED");
-        appointments.updateStatus(appointmentId, "COMPLETED");
-        return new Workspace(appointments.get(appointmentId), visit.getId(), completed);
+        AppointmentResponse completedAppointment = appointments.completeFromDoctorWorkflow(appointmentId);
+        return new Workspace(completedAppointment, visit.getId(), completed);
     }
 
     private AppointmentResponse requireAssignedAppointment(UUID id, boolean lock) {

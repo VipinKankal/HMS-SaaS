@@ -21,7 +21,6 @@ public final class AppointmentMapper {
                 entity.getScheduledStartAt(),
                 entity.getScheduledEndAt(),
                 entity.getStatus(),
-                entity.getReason(),
                 entity.getNotes(),
                 entity.getBookedBy(),
                 entity.getCreatedAt(),
@@ -29,21 +28,23 @@ public final class AppointmentMapper {
                 null, null, null, null, null, null, null, null, null, null, null,
                 entity.getConsultationFeeVersionId(), entity.getConsultationFeeType(), entity.getConsultationFee(),
                 entity.getConsultationCurrency(), entity.getFollowUpValidityDaysSnapshot(),
-                entity.getFollowUpEligibleUntil(), true);
+                entity.getFollowUpEligibleUntil(), true, entity.getBookedAt(),
+                entity.getConsultationMode(), entity.getReason());
     }
 
     public static AppointmentResponse withDisplay(Appointment entity, java.util.Map<String, Object> display) {
         AppointmentResponse base = toResponse(entity);
         return new AppointmentResponse(base.id(), base.organizationId(), base.branchId(), base.patientId(), base.doctorId(),
                 base.departmentId(), base.appointmentTypeId(), base.appointmentNumber(), base.scheduledStartAt(),
-                base.scheduledEndAt(), base.status(), base.reason(), base.notes(), base.bookedBy(), base.createdAt(),
+                base.scheduledEndAt(), base.status(), base.notes(), base.bookedBy(), base.createdAt(),
                 base.updatedAt(), text(display, "patient_name"), text(display, "patient_mrn"),
                 integer(display, "patient_age"), text(display, "patient_gender"), text(display, "doctor_name"),
                 text(display, "department_name"), text(display, "appointment_type_name"),
                 entity.getConsultationFee(), null, text(display, "opd_token"), text(display, "queue_status"),
                 entity.getConsultationFeeVersionId(), entity.getConsultationFeeType(), entity.getConsultationFee(),
                 entity.getConsultationCurrency(), entity.getFollowUpValidityDaysSnapshot(),
-                entity.getFollowUpEligibleUntil(), true);
+                entity.getFollowUpEligibleUntil(), true, base.bookedAt(),
+                base.consultationMode(), base.reason());
     }
 
     private static Integer integer(java.util.Map<String, Object> values, String key) {
@@ -63,7 +64,12 @@ public final class AppointmentMapper {
         entity.setAppointmentTypeId(request.appointmentTypeId());
         entity.setScheduledStartAt(request.scheduledStartAt());
         entity.setScheduledEndAt(request.scheduledEndAt());
-        entity.setReason(request.reason());
+        if (request.reason() != null) {
+            entity.setReason(request.reason());
+        }
+        if (request.consultationMode() != null) {
+            entity.setConsultationMode(request.consultationMode());
+        }
         entity.setNotes(request.notes());
     }
 }

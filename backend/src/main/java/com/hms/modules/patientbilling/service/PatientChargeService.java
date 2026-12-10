@@ -26,6 +26,7 @@ import com.hms.modules.patientbilling.entity.PatientCharge;
 import com.hms.modules.patientbilling.mapper.PatientChargeMapper;
 import com.hms.modules.patientbilling.repository.PatientChargeRepository;
 import com.hms.modules.appointment.service.FollowUpEligibilityService;
+import com.hms.modules.patient.repository.PatientRepository;
 
 @Service
 public class PatientChargeService {
@@ -38,6 +39,7 @@ public class PatientChargeService {
     private static final int DECIMAL_SCALE = 4;
 
     private final PatientChargeRepository repository;
+    private final PatientRepository patientRepository;
     private final ServiceMasterRepository serviceMasterRepository;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
@@ -45,12 +47,14 @@ public class PatientChargeService {
     private final FollowUpEligibilityService followUpEligibility;
 
     public PatientChargeService(PatientChargeRepository repository,
+            PatientRepository patientRepository,
             ServiceMasterRepository serviceMasterRepository,
             AuthorizationService authorizationService,
             AuditService auditService,
             JdbcTemplate consultationJdbc,
             FollowUpEligibilityService followUpEligibility) {
         this.repository = repository;
+        this.patientRepository = patientRepository;
         this.serviceMasterRepository = serviceMasterRepository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
@@ -63,6 +67,11 @@ public class PatientChargeService {
         authorizationService.requirePermission("PATIENT_CHARGE_CREATE");
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
+        boolean superAdmin = authorizationService.hasRole("SUPER_ADMIN");
+        if (!superAdmin && patientRepository.findByIdAndOrganizationIdAndBranchId(
+                request.patientId(), organizationId, branchId).isEmpty()) {
+            throw new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found");
+        }
         ServiceMaster service = serviceMasterRepository.findById(request.serviceId())
                 .orElseThrow(() -> new ResourceNotFoundException(SERVICE_NOT_FOUND_CODE, "Service master not found"));
         if ("IPD_LOCKED".equals(service.getServiceType()))
@@ -74,6 +83,9 @@ public class PatientChargeService {
             throw new BusinessValidationException("IPD_PACKAGE_SOURCE_REQUIRED",
                     "Package extras require clinical-source billing so included services cannot be charged twice");
         authorizationService.requireOrganizationMatch(service.getOrganizationId());
+        if (!superAdmin && service.getBranchId() != null && !branchId.equals(service.getBranchId())) {
+            throw new ResourceNotFoundException(SERVICE_NOT_FOUND_CODE, "Service master not found");
+        }
         if (java.util.Set.of("LAB_TEST", "LABORATORY", "LAB_PACKAGE").contains(
                 service.getServiceType() == null ? "" : service.getServiceType().toUpperCase(java.util.Locale.ROOT)))
             throw new BusinessValidationException("LABORATORY_ORDER_REQUIRED",
@@ -154,16 +166,32 @@ public class PatientChargeService {
 
     @Transactional(readOnly = true)
     public PageResponse<PatientChargeResponse> list(UUID patientId, String status, int page, int size) {
+        authorizationService.requirePermission("PATIENT_BILL_VIEW");
+        UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "chargeDate"));
-        Page<PatientCharge> results = repository.search(patientId, status, branchId, pageRequest);
+        Page<PatientCharge> results = authorizationService.hasRole("SUPER_ADMIN")
+                ? repository.search(patientId, status, branchId, pageRequest)
+                : repository.searchForTenant(organizationId, patientId, status, branchId, pageRequest);
         return PageResponse.from(results, PatientChargeMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public PatientChargeResponse get(UUID id) {
-        PatientCharge charge = require(id);
-        authorizationService.requireOrganizationMatch(charge.getOrganizationId());
+        authorizationService.requirePermission("PATIENT_BILL_VIEW");
+        PatientCharge charge;
+        if (authorizationService.hasRole("SUPER_ADMIN")) {
+            charge = require(id);
+            authorizationService.requireOrganizationMatch(charge.getOrganizationId());
+        } else {
+            UUID organizationId = authorizationService.requireOrganizationId();
+            var scopedCharge = authorizationService.hasRole("HOSPITAL_OWNER")
+                    ? repository.findByIdAndOrganizationId(id, organizationId)
+                    : repository.findByIdAndOrganizationIdAndBranchId(
+                            id, organizationId, authorizationService.requireBranchId());
+            charge = scopedCharge.orElseThrow(() ->
+                    new ResourceNotFoundException(NOT_FOUND_CODE, "Patient charge not found"));
+        }
         return PatientChargeMapper.toResponse(charge);
     }
 

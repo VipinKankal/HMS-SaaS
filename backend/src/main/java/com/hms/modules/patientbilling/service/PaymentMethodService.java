@@ -46,15 +46,29 @@ public class PaymentMethodService {
     @Transactional(readOnly = true)
     public PageResponse<PaymentMethodResponse> list(String status, int page, int size) {
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
-        Page<PaymentMethod> results = status == null || status.isBlank()
-                ? repository.findAll(pageRequest)
-                : repository.findByStatus(status, pageRequest);
+        UUID organizationId = authorizationService.hasRole("SUPER_ADMIN")
+                ? null
+                : authorizationService.requireOrganizationId();
+        Page<PaymentMethod> results;
+        if (authorizationService.hasRole("SUPER_ADMIN")) {
+            results = status == null || status.isBlank()
+                    ? repository.findAll(pageRequest)
+                    : repository.findByStatus(status, pageRequest);
+        } else {
+            results = status == null || status.isBlank()
+                    ? repository.findByOrganizationId(organizationId, pageRequest)
+                    : repository.findByOrganizationIdAndStatus(organizationId, status, pageRequest);
+        }
         return PageResponse.from(results, PaymentMethodMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public PaymentMethodResponse get(UUID id) {
-        return PaymentMethodMapper.toResponse(require(id));
+        PaymentMethod method = authorizationService.hasRole("SUPER_ADMIN")
+                ? require(id)
+                : repository.findByIdAndOrganizationId(id, authorizationService.requireOrganizationId())
+                        .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Payment method not found"));
+        return PaymentMethodMapper.toResponse(method);
     }
 
     @Transactional

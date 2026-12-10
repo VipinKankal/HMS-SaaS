@@ -42,6 +42,7 @@ import com.hms.modules.patientbilling.repository.PatientBillRepository;
 import com.hms.modules.patientbilling.repository.PatientDiscountRepository;
 import com.hms.modules.patientbilling.repository.PatientTaxRecordRepository;
 import com.hms.modules.ipd.service.IpdBillPolicy;
+import com.hms.modules.patient.repository.PatientRepository;
 
 @Service
 public class PatientBillService {
@@ -71,6 +72,7 @@ public class PatientBillService {
     private final PatientDiscountRepository discountRepository;
     private final PatientTaxRecordRepository taxRecordRepository;
     private final PatientChargeRepository chargeRepository;
+    private final PatientRepository patientRepository;
     private final ServiceMasterRepository serviceMasterRepository;
     private final PatientBillStatusTransitionPolicy transitionPolicy;
     private final NumberingService numberingService;
@@ -83,6 +85,7 @@ public class PatientBillService {
             PatientDiscountRepository discountRepository,
             PatientTaxRecordRepository taxRecordRepository,
             PatientChargeRepository chargeRepository,
+            PatientRepository patientRepository,
             ServiceMasterRepository serviceMasterRepository,
             PatientBillStatusTransitionPolicy transitionPolicy,
             NumberingService numberingService,
@@ -95,6 +98,7 @@ public class PatientBillService {
         this.discountRepository = discountRepository;
         this.taxRecordRepository = taxRecordRepository;
         this.chargeRepository = chargeRepository;
+        this.patientRepository = patientRepository;
         this.serviceMasterRepository = serviceMasterRepository;
         this.transitionPolicy = transitionPolicy;
         this.numberingService = numberingService;
@@ -109,9 +113,14 @@ public class PatientBillService {
         authorizationService.requirePermission(PERMISSION_CREATE);
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
+        boolean superAdmin = authorizationService.hasRole("SUPER_ADMIN");
         if (request.admissionId() != null)
             ipdPolicy.lock(request);
 
+        if (!superAdmin && patientRepository.findByIdAndOrganizationIdAndBranchId(
+                request.patientId(), organizationId, branchId).isEmpty()) {
+            throw new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found");
+        }
         if (request.chargeIds().size() > PatientBillCreateRequest.MAX_CHARGE_IDS) {
             throw new BusinessValidationException(CHARGE_LIMIT_EXCEEDED_CODE,
                     "A bill cannot contain more than " + PatientBillCreateRequest.MAX_CHARGE_IDS + " charges");
@@ -121,7 +130,10 @@ public class PatientBillService {
                     "select id from patient_charges where id=? and organization_id=? and radiology_order_id is not null for update",
                     id, organizationId));
         }
-        List<PatientCharge> charges = chargeRepository.findByIdIn(request.chargeIds());
+        List<PatientCharge> charges = superAdmin
+                ? chargeRepository.findByIdIn(request.chargeIds())
+                : chargeRepository.findByIdInAndOrganizationIdAndBranchId(
+                        request.chargeIds(), organizationId, branchId);
         if (charges.size() != request.chargeIds().size()) {
             throw new ResourceNotFoundException(CHARGE_NOT_FOUND_CODE, "One or more patient charges were not found");
         }
@@ -289,25 +301,27 @@ public class PatientBillService {
 
     @Transactional(readOnly = true)
     public PageResponse<PatientBillResponse> list(UUID patientId, String status, int page, int size) {
+        authorizationService.requirePermission(PERMISSION_VIEW);
         UUID branchId = authorizationService.requireBranchId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<PatientBill> results = repository.search(patientId, status, branchId, pageRequest);
+        Page<PatientBill> results = authorizationService.hasRole("SUPER_ADMIN")
+                ? repository.search(patientId, status, branchId, pageRequest)
+                : repository.searchForTenant(authorizationService.requireOrganizationId(),
+                        patientId, status, branchId, pageRequest);
         return PageResponse.from(results, this::buildResponse);
     }
 
     @Transactional(readOnly = true)
     public PatientBillResponse get(UUID id) {
         authorizationService.requirePermission(PERMISSION_VIEW);
-        PatientBill bill = require(id);
-        authorizationService.requireOrganizationMatch(bill.getOrganizationId());
+        PatientBill bill = requireScoped(id);
         return buildResponse(bill);
     }
 
     @Transactional
     public PatientBillResponse issue(UUID id) {
         authorizationService.requirePermission(PERMISSION_CREATE);
-        PatientBill bill = require(id);
-        authorizationService.requireOrganizationMatch(bill.getOrganizationId());
+        PatientBill bill = requireScoped(id);
         transitionPolicy.validate(bill.getStatus(), STATUS_ISSUED);
         bill.setStatus(STATUS_ISSUED);
         bill.setIssuedAt(Instant.now());
@@ -389,8 +403,19 @@ public class PatientBillService {
         }
     }
 
-    private PatientBill require(UUID id) {
-        return repository.findById(id)
+    private PatientBill requireScoped(UUID id) {
+        if (authorizationService.hasRole("SUPER_ADMIN")) {
+            PatientBill bill = repository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Patient bill not found"));
+            authorizationService.requireOrganizationMatch(bill.getOrganizationId());
+            return bill;
+        }
+        UUID organizationId = authorizationService.requireOrganizationId();
+        var bill = authorizationService.hasRole("HOSPITAL_OWNER")
+                ? repository.findByIdAndOrganizationId(id, organizationId)
+                : repository.findByIdAndOrganizationIdAndBranchId(
+                        id, organizationId, authorizationService.requireBranchId());
+        return bill
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Patient bill not found"));
     }
 }

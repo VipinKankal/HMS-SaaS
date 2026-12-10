@@ -116,7 +116,6 @@ class PatientPortalServiceTest {
         appointment.setScheduledStartAt(Instant.now());
         appointment.setScheduledEndAt(Instant.now().plusSeconds(1800));
         appointment.setStatus("SCHEDULED");
-        appointment.setReason("Follow up");
         when(appointmentRepository.findByPatientIdAndOrganizationId(eq(patientId), eq(organizationId), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(appointment)));
 

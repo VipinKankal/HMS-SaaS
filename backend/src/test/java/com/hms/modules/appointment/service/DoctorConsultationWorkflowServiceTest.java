@@ -84,7 +84,7 @@ class DoctorConsultationWorkflowServiceTest {
         when(visits.findByAppointmentId(appointmentId)).thenReturn(Optional.of(visit));
         when(consultations.findByOpdVisitId(visitId)).thenReturn(List.of(encounter));
         when(consultationService.complete(consultationId)).thenReturn(consultation("COMPLETED"));
-        when(appointments.updateStatus(appointmentId,"COMPLETED")).thenReturn(appointment("COMPLETED"));
+        when(appointments.completeFromDoctorWorkflow(appointmentId)).thenReturn(appointment("COMPLETED"));
 
         var result=service.complete(appointmentId);
 
@@ -92,7 +92,8 @@ class DoctorConsultationWorkflowServiceTest {
         assertThat(result.consultation().status()).isEqualTo("COMPLETED");
         verify(opdVisits).updateStatus(visitId,"COMPLETED");
         verify(consultationService).complete(consultationId);
-        verify(appointments).updateStatus(appointmentId,"COMPLETED");
+        verify(appointments).completeFromDoctorWorkflow(appointmentId);
+        verify(appointments, never()).updateStatus(appointmentId,"COMPLETED");
     }
 
     @Test
@@ -121,9 +122,9 @@ class DoctorConsultationWorkflowServiceTest {
     private AppointmentResponse appointment(String status) {
         return new AppointmentResponse(appointmentId,organizationId,branchId,patientId,UUID.randomUUID(),
                 UUID.randomUUID(),UUID.randomUUID(),"APT-1",Instant.now(),Instant.now().plusSeconds(1800),
-                status,"review",null,doctorUserId,Instant.now(),Instant.now(),"Patient","MRN-1",34,"F",
+                status,null,doctorUserId,Instant.now(),Instant.now(),"Patient","MRN-1",34,"F",
                 "Doctor","Medicine","Consultation",null,null,null,status,UUID.randomUUID(),"NEW",
-                new java.math.BigDecimal("500"),"INR",7,null,true);
+                new java.math.BigDecimal("500"),"INR",7,null,true,Instant.now(),"Hospital Visit",null);
     }
 
     private ConsultationResponse consultation(String status) {

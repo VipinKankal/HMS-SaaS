@@ -12,6 +12,14 @@ import java.util.UUID;
 import com.hms.modules.patientbilling.entity.PatientCharge;
 public interface PatientChargeRepository extends JpaRepository<PatientCharge, UUID> {
 
+    java.util.Optional<PatientCharge> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    java.util.Optional<PatientCharge> findByIdAndOrganizationIdAndBranchId(
+            UUID id, UUID organizationId, UUID branchId);
+
+    List<PatientCharge> findByIdInAndOrganizationIdAndBranchId(
+            List<UUID> ids, UUID organizationId, UUID branchId);
+
     @Query("""
             select c from PatientCharge c
             where (:patientId is null or c.patientId = :patientId)
@@ -22,6 +30,19 @@ public interface PatientChargeRepository extends JpaRepository<PatientCharge, UU
                                @Param("status") String status,
                                @Param("branchId") UUID branchId,
                                Pageable pageable);
+
+    @Query("""
+            select c from PatientCharge c
+            where (:patientId is null or c.patientId = :patientId)
+              and (:status is null or c.status = :status)
+              and c.organizationId = :organizationId
+              and c.branchId = :branchId
+            """)
+    Page<PatientCharge> searchForTenant(@Param("organizationId") UUID organizationId,
+                                        @Param("patientId") UUID patientId,
+                                        @Param("status") String status,
+                                        @Param("branchId") UUID branchId,
+                                        Pageable pageable);
 
     List<PatientCharge> findByIdIn(List<UUID> ids);
 

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
@@ -44,6 +45,14 @@ public class DepartmentController {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(branchId, status, page, size), "Departments retrieved", requestId));
     }
+
+    @GetMapping("/booking-options")
+    public ResponseEntity<ApiResponse<List<DepartmentResponse>>> bookingOptions(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.bookingOptions(), "Appointment departments retrieved", requestId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<DepartmentResponse>> get(
             @PathVariable UUID id,

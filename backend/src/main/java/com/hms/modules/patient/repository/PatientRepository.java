@@ -13,6 +13,11 @@ import java.util.UUID;
 import com.hms.modules.patient.entity.Patient;
 public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpecificationExecutor<Patient> {
 
+    java.util.Optional<Patient> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    java.util.Optional<Patient> findByIdAndOrganizationIdAndBranchId(
+            UUID id, UUID organizationId, UUID branchId);
+
     java.util.Optional<Patient> findFirstByOrganizationIdAndBranchIdAndUhidIgnoreCase(UUID organizationId, UUID branchId, String uhid);
 
     boolean existsByOrganizationIdAndUhid(UUID organizationId, String uhid);

@@ -73,8 +73,9 @@ public class PatientService {
             LocalDate dateOfBirth,
             int page,
             int size) {
+        authorizationService.requirePermission("PATIENT_VIEW");
         UUID organizationId = authorizationService.requireOrganizationId();
-        UUID branchId = authorizationService.hasRole("RECEPTIONIST") ? authorizationService.requireBranchId() : null;
+        UUID branchId = branchScope();
         Pageable pageable = PageRequests.of(page, size,
                 Sort.by(Sort.Direction.ASC, "lastName").and(Sort.by(Sort.Direction.ASC, "firstName")));
         String query = blankToNull(q);
@@ -94,28 +95,33 @@ public class PatientService {
             if (patientUhid != null)
                 predicates.add(builder.equal(builder.lower(root.get("uhid")), patientUhid.toLowerCase(Locale.ROOT)));
             if (query != null) {
-                String pattern = "%" + query.toLowerCase(Locale.ROOT) + "%";
-                var contactMatch = criteriaQuery.subquery(UUID.class);
-                var contact = contactMatch.from(PatientContact.class);
-                contactMatch.select(contact.get("patientId"));
-                contactMatch.where(
-                        builder.equal(contact.get("patientId"), root.get("id")),
-                        builder.like(builder.lower(contact.<String>get("contactValue")), pattern));
+                for (String term : query.trim().split("\\s+")) {
+                    if (term.isBlank()) {
+                        continue;
+                    }
+                    String pattern = "%" + term.toLowerCase(Locale.ROOT) + "%";
+                    var contactMatch = criteriaQuery.subquery(UUID.class);
+                    var contact = contactMatch.from(PatientContact.class);
+                    contactMatch.select(contact.get("patientId"));
+                    contactMatch.where(
+                            builder.equal(contact.get("patientId"), root.get("id")),
+                            builder.like(builder.lower(contact.<String>get("contactValue")), pattern));
 
-                var identifierMatch = criteriaQuery.subquery(UUID.class);
-                var identifier = identifierMatch.from(PatientIdentifier.class);
-                identifierMatch.select(identifier.get("patientId"));
-                identifierMatch.where(
-                        builder.equal(identifier.get("patientId"), root.get("id")),
-                        builder.like(builder.lower(identifier.<String>get("identifierValue")), pattern));
+                    var identifierMatch = criteriaQuery.subquery(UUID.class);
+                    var identifier = identifierMatch.from(PatientIdentifier.class);
+                    identifierMatch.select(identifier.get("patientId"));
+                    identifierMatch.where(
+                            builder.equal(identifier.get("patientId"), root.get("id")),
+                            builder.like(builder.lower(identifier.<String>get("identifierValue")), pattern));
 
-                predicates.add(builder.or(
-                        builder.like(builder.lower(root.get("uhid")), pattern),
-                        builder.like(builder.lower(root.get("firstName")), pattern),
-                        builder.like(builder.lower(builder.coalesce(root.get("middleName"), "")), pattern),
-                        builder.like(builder.lower(root.get("lastName")), pattern),
-                        builder.exists(contactMatch),
-                        builder.exists(identifierMatch)));
+                    predicates.add(builder.or(
+                            builder.like(builder.lower(root.get("uhid")), pattern),
+                            builder.like(builder.lower(root.get("firstName")), pattern),
+                            builder.like(builder.lower(builder.coalesce(root.get("middleName"), "")), pattern),
+                            builder.like(builder.lower(root.get("lastName")), pattern),
+                            builder.exists(contactMatch),
+                            builder.exists(identifierMatch)));
+                }
             }
             return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
@@ -125,22 +131,16 @@ public class PatientService {
 
     @Transactional(readOnly = true)
     public PatientResponse get(UUID id) {
-        Patient entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
-        if (authorizationService.hasRole("RECEPTIONIST")
-                && !authorizationService.requireBranchId().equals(entity.getBranchId())) {
-            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Patient not found");
-        }
-        return PatientMapper.toResponse(entity);
+        authorizationService.requirePermission("PATIENT_VIEW");
+        return PatientMapper.toResponse(requireScoped(id));
     }
 
     @Transactional
     public PatientResponse create(PatientRequest request) {
+        authorizationService.requirePermission("PATIENT_CREATE");
         validateRegistration(request);
         UUID organizationId = authorizationService.requireOrganizationId();
-        UUID branchId = authorizationService.hasRole("RECEPTIONIST")
-                ? authorizationService.requireBranchId()
-                : null;
+        UUID branchId = branchScope();
         if ("STANDARD".equalsIgnoreCase(request.registrationMode()) && branchId != null
                 && request.dateOfBirth() != null
                 && !repository.findByOrganizationIdAndBranchIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndDateOfBirth(
@@ -172,8 +172,8 @@ public class PatientService {
 
     @Transactional
     public PatientResponse update(UUID id, PatientRequest request) {
-        Patient entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        authorizationService.requirePermission("PATIENT_UPDATE");
+        Patient entity = requireScoped(id);
         PatientMapper.apply(entity, request);
         entity.setUpdatedAt(Instant.now());
         Patient saved = repository.save(entity);
@@ -184,8 +184,8 @@ public class PatientService {
 
     @Transactional
     public PatientResponse archive(UUID id) {
-        Patient entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        authorizationService.requirePermission("PATIENT_ARCHIVE");
+        Patient entity = requireScoped(id);
         entity.setStatus(INACTIVE_STATUS);
         entity.setUpdatedAt(Instant.now());
         Patient saved = repository.save(entity);
@@ -194,8 +194,26 @@ public class PatientService {
         return PatientMapper.toResponse(saved);
     }
 
-    private Patient require(UUID id) {
-        return repository.findById(id)
+    private UUID branchScope() {
+        if (authorizationService.hasRole("HOSPITAL_OWNER")
+                || authorizationService.hasRole("SUPER_ADMIN")) {
+            return null;
+        }
+        UUID branchId = authorizationService.requireBranchId();
+        if (branchId == null) {
+            throw new BusinessValidationException("BRANCH_ID_REQUIRED",
+                    "An authorized branch context is required for patient access");
+        }
+        return branchId;
+    }
+
+    private Patient requireScoped(UUID id) {
+        UUID organizationId = authorizationService.requireOrganizationId();
+        var patient = branchScope() == null
+                ? repository.findByIdAndOrganizationId(id, organizationId)
+                : repository.findByIdAndOrganizationIdAndBranchId(
+                        id, organizationId, authorizationService.requireBranchId());
+        return patient
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Patient not found"));
     }
 

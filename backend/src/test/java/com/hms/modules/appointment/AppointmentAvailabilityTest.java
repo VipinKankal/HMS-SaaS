@@ -37,8 +37,10 @@ class AppointmentAvailabilityTest {
         when(authorization.requireOrganizationId()).thenReturn(organization);
         when(authorization.requireBranchId()).thenReturn(branch);
         when(jdbc.queryForObject(startsWith("select timezone from branches"), eq(String.class), eq(branch))).thenReturn("UTC");
-        when(jdbc.queryForObject(contains("doctor_profiles"), eq(Integer.class), eq(doctor), eq(organization))).thenReturn(1);
-        when(jdbc.queryForObject(contains("from departments"), eq(Integer.class), eq(department), eq(organization))).thenReturn(1);
+        when(jdbc.queryForObject(contains("doctor_profiles"), eq(Integer.class),
+                eq(doctor), eq(organization), eq(branch))).thenReturn(1);
+        when(jdbc.queryForObject(contains("from departments"), eq(Integer.class),
+                eq(department), eq(organization), eq(branch))).thenReturn(1);
         when(jdbc.queryForObject(contains("from holidays"), eq(Integer.class), eq(organization), eq(branch), any())).thenReturn(1);
 
         assertThat(service.availableSlots(doctor, department, date, 30)).isEmpty();

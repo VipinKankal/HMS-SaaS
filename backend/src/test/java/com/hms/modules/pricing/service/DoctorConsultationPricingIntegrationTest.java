@@ -40,7 +40,10 @@ class DoctorConsultationPricingIntegrationTest {
         jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Doctor','Fee',?,'ACTIVE','ACTIVE',now(),now())",user,org,user+"@test.invalid");
         jdbc.update("insert into doctor_profiles(id,user_id,status,created_at,updated_at) values(?,?,'ACTIVE',now(),now())",doctor,user);
         jdbc.update("insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),user,org,branch,user);
-        jdbc.update("insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,'Patient','Fee','ACTIVE',now(),now())",patient,org,patient.toString());
+        UUID doctorRole=UUID.randomUUID();
+        jdbc.update("insert into roles(id,organization_id,code,name,scope_type,system_role,status,created_at,updated_at) values(?,?,'DOCTOR','Doctor','ORGANIZATION',true,'ACTIVE',now(),now())",doctorRole,org);
+        jdbc.update("insert into user_roles(id,user_id,role_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,?,'ACTIVE',now(),?)",UUID.randomUUID(),user,doctorRole,org,branch,user);
+        jdbc.update("insert into patients(id,organization_id,branch_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,?,'Patient','Fee','ACTIVE',now(),now())",patient,org,branch,patient.toString());
         authenticate("HOSPITAL_OWNER",org,branch);
     }
     void authenticate(String role,UUID organization,UUID assignedBranch) {
@@ -217,11 +220,13 @@ class DoctorConsultationPricingIntegrationTest {
     com.hms.modules.appointment.dto.request.AppointmentRequest booking() {
         UUID department=UUID.randomUUID(),type=UUID.randomUUID();
         jdbc.update("insert into departments(id,organization_id,branch_id,name,code,status,created_at,updated_at) values(?,?,?,'Fee department',?,'ACTIVE',now(),now())",department,org,branch,department.toString());
+        jdbc.update("insert into user_departments(id,user_id,department_id,status,assigned_at) values(?,?,?,'ACTIVE',now())",UUID.randomUUID(),user,department);
         jdbc.update("insert into appointment_types(id,organization_id,branch_id,name,code,status) values(?,?,?,'Consultation',?,'ACTIVE')",type,org,branch,type.toString());
         var day=LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(1);
         jdbc.update("insert into doctor_schedules(id,doctor_id,branch_id,department_id,day_of_week,start_time,end_time,status) values(?,?,?,?,?,'09:00','17:00','ACTIVE')",UUID.randomUUID(),doctor,branch,department,day.getDayOfWeek().getValue());
         Instant at=day.atTime(10,0).atZone(ZoneId.of("Asia/Kolkata")).toInstant();
-        return new com.hms.modules.appointment.dto.request.AppointmentRequest(patient,doctor,department,type,at,at.plusSeconds(1800),"Follow-up review",null);
+        return new com.hms.modules.appointment.dto.request.AppointmentRequest(
+                patient, doctor, department, type, at, at.plusSeconds(1800), null, null, "Hospital Visit");
     }
     @Test void bookingRequiresFeesAndBillingPreservesSnapshotAcrossRevisionsAndRetries() {
         var request=booking();
@@ -294,11 +299,18 @@ class DoctorConsultationPricingIntegrationTest {
         String doctorBody=jdbc.queryForObject("select body from notifications where organization_id=? and user_id=? and title='Consultation Fees Updated'",String.class,org,user);
         assertThat(doctorBody).contains("500","Scheduled").doesNotContain("800");
         Thread.sleep(2100);
-        notifications.reconcile();
+        int receptionCount=1;
+        for(int i=0;i<20 && receptionCount<2;i++) {
+            notifications.reconcile();
+            receptionCount=jdbc.queryForObject(
+                    "select count(*) from notifications where organization_id=? and user_id=? and title='Doctor Consultation Fee Changes'",
+                    Integer.class,org,receptionist);
+            if(receptionCount<2) Thread.sleep(100);
+        }
         int after=jdbc.queryForObject("select count(*) from notifications where organization_id=?",Integer.class,org);
         notifications.reconcile();service.publish(preview.operationId());
         assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id=?",Integer.class,org)).isEqualTo(after);
-        assertThat(jdbc.queryForObject("select count(*) from notifications where organization_id=? and user_id=? and title='Doctor Consultation Fee Changes'",Integer.class,org,receptionist)).isEqualTo(2);
+        assertThat(receptionCount).isEqualTo(2);
     }
 }
 

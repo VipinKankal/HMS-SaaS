@@ -64,8 +64,8 @@ class RadiologyPricingPostgresTest {
                 "insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Owner','Imaging',?,'ACTIVE','ACTIVE',now(),now())",
                 user, org, user + "@test.invalid");
         jdbc.update(
-                "insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,'Patient','Imaging','ACTIVE',now(),now())",
-                patient, org, patient.toString());
+                "insert into patients(id,organization_id,branch_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,?,'Patient','Imaging','ACTIVE',now(),now())",
+                patient, org, branch, patient.toString());
         jdbc.update(
                 "insert into radiology_procedures(id,organization_id,name,code,status) values(?,?,'Chest X-Ray',?,'ACTIVE')",
                 procedure, org, procedure.toString());

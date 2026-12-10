@@ -52,7 +52,6 @@ public class AppointmentReportProvider implements ReportDataProvider {
         row.put("status", appointment.getStatus());
         row.put("scheduledStartAt", appointment.getScheduledStartAt() == null ? null : appointment.getScheduledStartAt().toString());
         row.put("scheduledEndAt", appointment.getScheduledEndAt() == null ? null : appointment.getScheduledEndAt().toString());
-        row.put("reason", appointment.getReason());
         row.put("createdAt", appointment.getCreatedAt() == null ? null : appointment.getCreatedAt().toString());
         return row;
     }

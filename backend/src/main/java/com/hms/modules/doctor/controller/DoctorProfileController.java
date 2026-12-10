@@ -21,6 +21,7 @@ import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.doctor.dto.request.DoctorProfileRequest;
 import com.hms.modules.doctor.dto.request.DoctorStatusUpdateRequest;
+import com.hms.modules.doctor.dto.response.DoctorBookingOptionResponse;
 import com.hms.modules.doctor.dto.response.DoctorProfileResponse;
 import com.hms.modules.doctor.service.DoctorProfileService;
 @RestController
@@ -41,6 +42,13 @@ public class DoctorProfileController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.list(status, specialization, page, size), "Doctors retrieved", requestId));
+    }
+    @GetMapping("/booking-options")
+    public ResponseEntity<ApiResponse<java.util.List<DoctorBookingOptionResponse>>> bookingOptions(
+            @RequestParam UUID departmentId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.bookingOptions(departmentId), "Booking doctors retrieved", requestId));
     }
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<DoctorProfileResponse>> get(

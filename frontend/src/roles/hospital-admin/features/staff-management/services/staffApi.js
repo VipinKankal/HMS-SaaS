@@ -55,6 +55,7 @@ function normalizeStaffRecord(record) {
         status: formatStatus(record.employmentStatus),
         accountStatus: formatStatus(record.accountStatus),
         rolePosition: record.departmentNames || '',
+        departmentId: record.departmentId || '',
     };
 }
 
@@ -136,6 +137,7 @@ export function buildStaffOnboardPayload(draft, sendInvitation, requestKey) {
         email: draft.email.trim().toLowerCase(),
         phone,
         roleCode,
+        departmentId: draft.departmentId || null,
         doctorLevel: draft.role === 'Doctor' ? draft.doctorLevel?.trim() || null : null,
         professionalDetails: buildProfessionalDetails(draft),
         sendInvitation: Boolean(sendInvitation),
@@ -147,6 +149,9 @@ function normalizeProfile(profile, professionalDetails = {}) {
     const roleCode = profile.roles?.[0]?.code || profile.roleCode || profile.roleCodes?.[0] || '';
     const role = STAFF_ROLE_LABELS[roleCode] || formatStatus(roleCode);
     const details = professionalDetails.details || professionalDetails;
+    const departmentNames = Array.isArray(profile.departments)
+        ? profile.departments.map((department) => department.name).filter(Boolean).join(', ')
+        : profile.departmentNames || '';
 
     return {
         ...normalizeStaffRecord({
@@ -154,6 +159,8 @@ function normalizeProfile(profile, professionalDetails = {}) {
             roleCode,
             employmentStatus: profile.employmentStatus,
         }),
+        departmentId: profile.departments?.[0]?.departmentId || '',
+        departmentName: departmentNames,
         role,
         middleName: profile.middleName || '',
         doctorLevel: details.doctorLevel || profile.doctorLevel || '',
@@ -228,6 +235,7 @@ export async function updateStaff(staffId, draft) {
             lastName: draft.lastName.trim(),
             email: draft.email.trim().toLowerCase(),
             phone,
+            departmentId: draft.departmentId || null,
             professionalDetails: {
                 ...buildProfessionalDetails(draft),
                 doctorLevel: draft.role === 'Doctor' ? draft.doctorLevel?.trim() || null : null,

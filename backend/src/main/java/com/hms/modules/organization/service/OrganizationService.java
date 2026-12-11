@@ -24,6 +24,7 @@ import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.mapper.OrganizationMapper;
 import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.common.code.DisplayCodeService;
+import com.hms.modules.patientbilling.service.PaymentMethodService;
 
 @Service
 public class OrganizationService {
@@ -39,16 +40,18 @@ public class OrganizationService {
     private final com.hms.security.TenantAdministrationAccessService access;
     private final AuditService auditService;
     private final DisplayCodeService displayCodes;
+    private final PaymentMethodService paymentMethodService;
     private final String hospitalLoginUrlTemplate;
 
     public OrganizationService(OrganizationRepository repository,
             com.hms.security.TenantAdministrationAccessService access,
-            AuditService auditService, DisplayCodeService displayCodes,
+            AuditService auditService, DisplayCodeService displayCodes, PaymentMethodService paymentMethodService,
             @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate) {
         this.repository = repository;
         this.access = access;
         this.auditService = auditService;
         this.displayCodes = displayCodes;
+        this.paymentMethodService = paymentMethodService;
         if (!hospitalLoginUrlTemplate.contains("{slug}")) {
             throw new IllegalArgumentException("Tenant login URL template must contain {slug}");
         }
@@ -102,7 +105,9 @@ public class OrganizationService {
         OrganizationMapper.apply(entity, request);
         entity.setCode(displayCodes.next("hospital_code_seq", "HSP-"));
         entity.setSlug(uniqueSlug(slugify(request.name()), null));
-        return response(repository.save(entity));
+        Organization saved = repository.save(entity);
+        paymentMethodService.ensureDefaultMethods(saved.getId());
+        return response(saved);
     }
 
     @Transactional

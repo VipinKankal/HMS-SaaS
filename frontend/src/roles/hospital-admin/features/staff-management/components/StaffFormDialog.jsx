@@ -2,7 +2,7 @@
 
 import './StaffFormDialog.css';
 
-import { useRef, Children, useState, cloneElement, isValidElement } from 'react';
+import { useRef, Children, useState, useEffect, cloneElement, isValidElement } from 'react';
 import {
   X,
   MapPin,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 
 import { getStaffRoleIcon } from '../staffRoleIcons';
+import { listIpdDepartments } from '../../clinical-config/services/ipdDepartmentApi';
 import {
   fullName,
   staffRoles,
@@ -25,6 +26,7 @@ import {
 
 const emptyDraft = () => ({
   role: 'Doctor',
+  departmentId: '',
   firstName: '',
   middleName: '',
   lastName: '',
@@ -70,6 +72,9 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [departments, setDepartments] = useState([]);
+  const [departmentsLoading, setDepartmentsLoading] = useState(true);
+  const [departmentLoadError, setDepartmentLoadError] = useState('');
   const formRef = useRef(null);
   const requestKey = useRef(crypto.randomUUID());
   const update = (field, value) => {
@@ -108,10 +113,30 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
     event.preventDefault();
     continueToReview();
   };
+  useEffect(() => {
+    const controller = new AbortController();
+    listIpdDepartments({ signal: controller.signal })
+      .then((records) => {
+        setDepartments(records.filter((department) => department.status === 'Active'));
+      })
+      .catch((loadError) => {
+        if (!controller.signal.aborted) {
+          setDepartmentLoadError(loadError.message || 'Unable to load branch departments.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDepartmentsLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
   const roleFields = getRoleFields(draft);
   const reviewRows = [
     ['Staff member', fullName(draft) || '—'],
     ['Role', draft.role],
+    [
+      'Department',
+      departments.find((department) => department.id === draft.departmentId)?.name || '—',
+    ],
     ['Email', draft.email],
     ['Mobile', draft.mobile],
     ['Gender', draft.gender],
@@ -205,6 +230,28 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
                       >
                         {staffRoles.map((role) => (
                           <option key={role}>{role}</option>
+                        ))}
+                      </select>
+                      <ChevronDown size={14} />
+                    </div>
+                  </Field>
+                  <Field
+                    label="Department"
+                    hint={departmentLoadError || (departmentsLoading ? 'Loading branch departments…' : 'Optional')}
+                  >
+                    <div className="select-wrap">
+                      <select
+                        value={draft.departmentId || ''}
+                        onChange={(event) => update('departmentId', event.target.value)}
+                        disabled={departmentsLoading || Boolean(departmentLoadError)}
+                      >
+                        <option value="">
+                          {departmentsLoading ? 'Loading departments…' : 'Select department'}
+                        </option>
+                        {departments.map((department) => (
+                          <option key={department.id} value={department.id}>
+                            {department.name}
+                          </option>
                         ))}
                       </select>
                       <ChevronDown size={14} />

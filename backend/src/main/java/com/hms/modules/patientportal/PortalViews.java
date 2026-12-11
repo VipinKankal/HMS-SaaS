@@ -21,7 +21,7 @@ public final class PortalViews {
     }
 
     public record Appointment(UUID id, String appointmentNumber, Instant scheduledStartAt,
-                              Instant scheduledEndAt, String status, String reason) {
+                              Instant scheduledEndAt, String status) {
     }
 
     public record Visit(UUID id, String visitNumber, String status, Instant checkInAt,

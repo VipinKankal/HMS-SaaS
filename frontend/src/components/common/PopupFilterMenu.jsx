@@ -16,6 +16,9 @@ export default function PopupFilterMenu({
   menuClassName,
   buttonSx,
   startIcon,
+  hideLabelPrefix = false,
+  menuItemClassName,
+  disabled = false,
 }) {
   const [anchorEl, setAnchorEl] = useState(null);
   const selectedOption = options.find((option) => option.value === value);
@@ -30,11 +33,12 @@ export default function PopupFilterMenu({
         className={className}
         endIcon={<ExpandMoreIcon fontSize="small" />}
         onClick={(event) => setAnchorEl(event.currentTarget)}
+        disabled={disabled}
         startIcon={startIcon}
         sx={{ textTransform: 'none', whiteSpace: 'nowrap', ...buttonSx }}
         variant="outlined"
       >
-        {label}: {selectedLabel}
+        {hideLabelPrefix ? selectedLabel : `${label}: ${selectedLabel}`}
       </Button>
       <Menu
         anchorEl={anchorEl}
@@ -56,6 +60,7 @@ export default function PopupFilterMenu({
         {options.map((option) => (
           <MenuItem
             key={option.value}
+            className={menuItemClassName}
             selected={option.value === value}
             onClick={() => {
               onChange(option.value);

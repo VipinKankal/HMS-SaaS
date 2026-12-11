@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
@@ -30,6 +32,11 @@ public class PaymentMethodService {
     private static final String INACTIVE_STATUS = "INACTIVE";
     private static final String AUDIT_MODULE = "BILLING";
     private static final String AUDIT_ENTITY_TYPE = "PaymentMethod";
+    private static final List<DefaultPaymentMethod> DEFAULT_METHODS = List.of(
+            new DefaultPaymentMethod("Cash", "CASH"),
+            new DefaultPaymentMethod("UPI", "UPI"),
+            new DefaultPaymentMethod("Card", "CARD"),
+            new DefaultPaymentMethod("Bank Transfer", "BANK_TRANSFER"));
 
     private final PaymentMethodRepository repository;
     private final AuthorizationService authorizationService;
@@ -46,15 +53,51 @@ public class PaymentMethodService {
     @Transactional(readOnly = true)
     public PageResponse<PaymentMethodResponse> list(String status, int page, int size) {
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
-        Page<PaymentMethod> results = status == null || status.isBlank()
-                ? repository.findAll(pageRequest)
-                : repository.findByStatus(status, pageRequest);
+        UUID organizationId = authorizationService.hasRole("SUPER_ADMIN")
+                ? null
+                : authorizationService.requireOrganizationId();
+        Page<PaymentMethod> results;
+        if (authorizationService.hasRole("SUPER_ADMIN")) {
+            results = status == null || status.isBlank()
+                    ? repository.findAll(pageRequest)
+                    : repository.findByStatus(status, pageRequest);
+        } else {
+            results = status == null || status.isBlank()
+                    ? repository.findByOrganizationId(organizationId, pageRequest)
+                    : repository.findByOrganizationIdAndStatus(organizationId, status, pageRequest);
+        }
         return PageResponse.from(results, PaymentMethodMapper::toResponse);
     }
 
+    @Transactional
+    public void ensureDefaultMethods(UUID organizationId) {
+        Instant now = Instant.now();
+        List<PaymentMethod> missingMethods = new ArrayList<>();
+        for (DefaultPaymentMethod defaultMethod : DEFAULT_METHODS) {
+            if (repository.existsByOrganizationIdAndCodeIgnoreCase(organizationId, defaultMethod.code())) {
+                continue;
+            }
+            PaymentMethod method = new PaymentMethod();
+            method.setOrganizationId(organizationId);
+            method.setName(defaultMethod.name());
+            method.setCode(defaultMethod.code());
+            method.setStatus(DEFAULT_STATUS);
+            method.setCreatedAt(now);
+            method.setUpdatedAt(now);
+            missingMethods.add(method);
+        }
+        if (!missingMethods.isEmpty()) repository.saveAll(missingMethods);
+    }
+
+    private record DefaultPaymentMethod(String name, String code) { }
+
     @Transactional(readOnly = true)
     public PaymentMethodResponse get(UUID id) {
-        return PaymentMethodMapper.toResponse(require(id));
+        PaymentMethod method = authorizationService.hasRole("SUPER_ADMIN")
+                ? require(id)
+                : repository.findByIdAndOrganizationId(id, authorizationService.requireOrganizationId())
+                        .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Payment method not found"));
+        return PaymentMethodMapper.toResponse(method);
     }
 
     @Transactional

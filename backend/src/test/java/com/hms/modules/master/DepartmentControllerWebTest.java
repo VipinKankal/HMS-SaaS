@@ -57,6 +57,21 @@ class DepartmentControllerWebTest {
     }
 
     @Test
+    void bookingOptionsReturnsBackendDepartmentList() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(service.bookingOptions()).thenReturn(List.of(
+                new DepartmentResponse(id, null, null, "Cardiology", "CARD", null, "ACTIVE", null, null, 4, 2)));
+
+        mockMvc.perform(get("/api/v1/departments/booking-options"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].id").value(id.toString()))
+                .andExpect(jsonPath("$.data[0].name").value("Cardiology"))
+                .andExpect(jsonPath("$.data[0].activeDoctorCount").value(4))
+                .andExpect(jsonPath("$.data[0].inactiveDoctorCount").value(2));
+    }
+
+    @Test
     void changeStatusReturnsUpdatedEnvelope() throws Exception {
         UUID id = UUID.randomUUID();
         when(service.changeStatus(eq(id), any(DepartmentStatusRequest.class)))

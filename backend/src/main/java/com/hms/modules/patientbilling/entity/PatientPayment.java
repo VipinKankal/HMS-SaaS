@@ -44,6 +44,9 @@ public class PatientPayment {
     @Column(name = "reference_number", nullable = true, columnDefinition = "VARCHAR(255)")
     private String referenceNumber;
 
+    @Column(name = "mixed_collection_id", nullable = true, columnDefinition = "UUID")
+    private UUID mixedCollectionId;
+
     @Column(name = "created_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
 
@@ -85,6 +88,9 @@ public class PatientPayment {
 
     public String getReferenceNumber() { return referenceNumber; }
     public void setReferenceNumber(String referenceNumber) { this.referenceNumber = referenceNumber; }
+
+    public UUID getMixedCollectionId() { return mixedCollectionId; }
+    public void setMixedCollectionId(UUID mixedCollectionId) { this.mixedCollectionId = mixedCollectionId; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

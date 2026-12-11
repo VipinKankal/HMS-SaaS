@@ -20,6 +20,7 @@ import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.patientbilling.dto.request.PatientRefundRequest;
 import com.hms.modules.patientbilling.dto.response.PatientRefundResponse;
+import com.hms.modules.patientbilling.dto.response.PatientRefundReceiptResponse;
 import com.hms.modules.patientbilling.service.PatientRefundService;
 @RestController
 @RequestMapping("/api/v1/patient-refunds")
@@ -73,5 +74,13 @@ public class PatientRefundController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.process(refundId), "Patient refund processed", requestId));
+    }
+
+    @GetMapping("/{refundId}/receipt")
+    public ResponseEntity<ApiResponse<PatientRefundReceiptResponse>> receipt(
+            @PathVariable UUID refundId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.receipt(refundId), "Patient refund receipt retrieved", requestId));
     }
 }

@@ -14,6 +14,7 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.modules.doctor.dto.request.DoctorProfileRequest;
+import com.hms.modules.doctor.dto.response.DoctorBookingOptionResponse;
 import com.hms.modules.doctor.dto.response.DoctorProfileResponse;
 import com.hms.modules.doctor.entity.DoctorProfile;
 import com.hms.modules.doctor.mapper.DoctorProfileMapper;
@@ -38,8 +39,17 @@ public class DoctorProfileService {
     public PageResponse<DoctorProfileResponse> list(String status, String specialization, int page, int size) {
         access.permission("DOCTOR_VIEW");
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt"));
-        Page<DoctorProfile> results = repository.search(access.organization(), status, specialization, pageable);
+        Page<DoctorProfile> results = access.isSuperAdmin()
+                ? repository.search(access.organization(), status, specialization, pageable)
+                : repository.findByOrganizationAndBranch(
+                        access.organization(), access.branch(), status, specialization, pageable);
         return PageResponse.from(results, DoctorProfileMapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<DoctorBookingOptionResponse> bookingOptions(UUID departmentId) {
+        access.permission("DOCTOR_VIEW");
+        return repository.findBookingOptions(access.organization(), access.branch(), departmentId);
     }
 
     @Transactional(readOnly = true)

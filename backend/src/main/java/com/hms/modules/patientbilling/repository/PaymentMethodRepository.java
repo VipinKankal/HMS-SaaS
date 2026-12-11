@@ -9,6 +9,13 @@ import java.util.UUID;
 import com.hms.modules.patientbilling.entity.PaymentMethod;
 public interface PaymentMethodRepository extends JpaRepository<PaymentMethod, UUID> {
 
+    Page<PaymentMethod> findByOrganizationId(UUID organizationId, Pageable pageable);
+
+    Page<PaymentMethod> findByOrganizationIdAndStatus(
+            UUID organizationId, String status, Pageable pageable);
+
+    java.util.Optional<PaymentMethod> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
     Page<PaymentMethod> findByStatus(String status, Pageable pageable);
 
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);

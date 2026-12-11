@@ -36,7 +36,7 @@ class LaboratoryPricingIntegrationTest {
         jdbc.update("insert into organizations(id,name,code,slug,email,timezone,currency_code,status,created_at,updated_at) values(?, 'Hospital', ?, ?, ?,'Asia/Kolkata','INR','ACTIVE',now(),now())",org,org.toString(),org.toString().replace("-",""),org+"@test.invalid");
         jdbc.update("insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values(?,?,'Branch',?,'Asia/Kolkata','ACTIVE',now(),now())",branch,org,branch.toString());
         jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Lab','Owner',?,'ACTIVE','ACTIVE',now(),now())",user,org,user+"@test.invalid");
-        jdbc.update("insert into patients(id,organization_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,'Lab','Patient','ACTIVE',now(),now())",patient,org,patient.toString());
+        jdbc.update("insert into patients(id,organization_id,branch_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,?,'Lab','Patient','ACTIVE',now(),now())",patient,org,branch,patient.toString());
         jdbc.update("insert into lab_test_masters(id,organization_id,name,code,status,created_at,updated_at) values(?,?,'CBC',?,'ACTIVE',now(),now())",test,org,test.toString());
         authenticate("HOSPITAL_OWNER",org,branch);
     }

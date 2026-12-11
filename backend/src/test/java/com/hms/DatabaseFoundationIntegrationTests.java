@@ -347,7 +347,8 @@ class DatabaseFoundationIntegrationTests {
                 "bed_custom_option_selections", "branch_custom_options", "branch_service_assignments",
                 "room_custom_option_selections", "service_audit_logs", "service_custom_option_selections",
                 "service_custom_values", "ward_custom_option_selections", "clinical_equipment",
-                "user_profile_settings");
+                "user_profile_settings",
+                "email_change_requests");
         Set<String> allApplicationTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
@@ -763,6 +764,8 @@ class DatabaseFoundationIntegrationTests {
                 ORDER BY 1
                 """, String.class);
         assertThat(targets).containsExactlyInAnyOrder(
+                "email_change_requests.user_id->users.id",
+                "email_change_requests.initiating_admin_id->users.id",
                 "branch_setup_steps.branch_id->branches.id",
                 "email_delivery_attempts.email_outbox_id->email_outbox.id",
                 "hospital_registration_steps.organization_id->organizations.id",

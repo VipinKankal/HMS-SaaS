@@ -51,6 +51,13 @@ function formatSlotLabel(iso) {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
+function formatBookingDateTime(iso) {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 function mapAppointmentStatus(rawStatus) {
   const labels = {
     BOOKED: 'Scheduled',
@@ -77,46 +84,56 @@ function resolveAppointmentTypeId(types, kind) {
 
 function mapDoctorLabel(doctor) {
   if (!doctor) return '—';
-  const base = text(doctor.specialization) || 'Doctor';
+  const name = [doctor.firstName, doctor.middleName, doctor.lastName]
+    .map(text)
+    .filter(Boolean)
+    .join(' ') || text(doctor.name) || 'Doctor';
   const detail = text(doctor.qualification);
-  return detail ? `${base} · ${detail}` : base;
+  return detail ? `${name} · ${detail}` : name;
 }
 
-function buildDoctorOptions(doctors = [], schedulesByDoctor = new Map()) {
+function buildDoctorOptions(doctors = []) {
   const counts = {};
   doctors.forEach((d) => {
     const label = mapDoctorLabel(d);
     counts[label] = (counts[label] ?? 0) + 1;
   });
   return doctors.map((d) => ({
-    id: d.id,
-    label: counts[mapDoctorLabel(d)] > 1 ? `${mapDoctorLabel(d)} · #${shortId(d.id)}` : mapDoctorLabel(d),
-    departmentIds: [...new Set(
-      (schedulesByDoctor.get(d.id) ?? [])
-        .filter((s) => s.status === 'ACTIVE')
-        .map((s) => s.departmentId)
-    )],
+    id: d.doctorId ?? d.id,
+    label: counts[mapDoctorLabel(d)] > 1
+      ? `${mapDoctorLabel(d)} · #${shortId(d.doctorId ?? d.id)}`
+      : mapDoctorLabel(d),
     durationMinutes: text(d.consultationDurationMinutes) || 30,
   }));
 }
 
-function buildAppointmentPayload({ patient, doctorId, departmentId, appointmentTypeId, slot, reason, notes, visitMode }) {
-  const reasonText = text(reason) || null;
-  const notesText = [
-    text(notes),
-    visitMode && `Visit mode: ${text(visitMode)}`.trim(),
-  ]
-    .filter(Boolean)
-    .join('\n') || null;
+function buildAppointmentPayload({
+  patient,
+  doctorId,
+  departmentId,
+  appointmentTypeId,
+  appointmentDate,
+  appointmentTime,
+  consultationMode,
+  reason,
+  notes,
+  paymentChoice = 'PAY_LATER',
+  paymentMethodId,
+  amountReceived,
+}) {
   return {
     patientId: patient.backendId,
     doctorId,
     departmentId,
     appointmentTypeId,
-    scheduledStartAt: slot.startAt,
-    scheduledEndAt: slot.endAt,
-    reason: reasonText,
-    notes: notesText,
+    appointmentDate,
+    appointmentTime,
+    consultationMode: text(consultationMode),
+    reason: text(reason) || null,
+    notes: text(notes) || null,
+    paymentChoice,
+    paymentMethodId: paymentChoice === 'PAY_NOW' ? text(paymentMethodId) || null : null,
+    amountReceived: paymentChoice === 'PAY_NOW' ? Number(amountReceived) : null,
   };
 }
 
@@ -146,8 +163,8 @@ function toUiAppointment(row = {}) {
   };
 }
 
-function todayInputValue() {
-  return new Date().toISOString().slice(0, 10);
+function todayInputValue(today = new Date()) {
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 }
 
 export {
@@ -164,6 +181,7 @@ export {
   buildDoctorOptions,
   GENDER_CODE_BY_LABEL,
   mapAppointmentStatus,
+  formatBookingDateTime,
   buildAppointmentPayload,
   resolveAppointmentTypeId,
 };

@@ -26,10 +26,12 @@ public interface PatientRefundRepository extends JpaRepository<PatientRefund, UU
             join PatientBill b on p.patientBillId = b.id
             where (:patientId is null or p.patientId = :patientId)
               and (:status is null or r.status = :status)
+              and b.organizationId = :organizationId
               and b.branchId = :branchId
             """)
     Page<PatientRefund> search(@Param("patientId") UUID patientId,
                                @Param("status") String status,
+                               @Param("organizationId") UUID organizationId,
                                @Param("branchId") UUID branchId,
                                Pageable pageable);
 

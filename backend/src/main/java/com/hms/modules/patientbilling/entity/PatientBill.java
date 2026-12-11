@@ -26,6 +26,9 @@ public class PatientBill {
     @Column(name = "patient_id", nullable = true, columnDefinition = "UUID")
     private UUID patientId;
 
+    @Column(name = "appointment_id", columnDefinition = "UUID")
+    private UUID appointmentId;
+
     @Column(name = "bill_number", nullable = true, columnDefinition = "VARCHAR(100)")
     private String billNumber;
 
@@ -85,6 +88,9 @@ public class PatientBill {
 
     public UUID getPatientId() { return patientId; }
     public void setPatientId(UUID patientId) { this.patientId = patientId; }
+
+    public UUID getAppointmentId() { return appointmentId; }
+    public void setAppointmentId(UUID appointmentId) { this.appointmentId = appointmentId; }
 
     public String getBillNumber() { return billNumber; }
     public void setBillNumber(String billNumber) { this.billNumber = billNumber; }

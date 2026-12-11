@@ -45,6 +45,7 @@ import com.hms.modules.patientbilling.dto.response.PatientChargeResponse;
 import com.hms.modules.patientbilling.dto.response.PatientPaymentResponse;
 import com.hms.modules.patientbilling.dto.response.PatientReceiptResponse;
 import com.hms.modules.patientbilling.dto.response.PatientRefundResponse;
+import com.hms.modules.patientbilling.dto.response.PatientRefundReceiptResponse;
 import com.hms.modules.patientbilling.dto.response.PaymentMethodResponse;
 import com.hms.modules.patientbilling.dto.response.RefundMethodResponse;
 import com.hms.modules.patientbilling.security.PaymentWebhookSignatureVerifier;
@@ -291,6 +292,23 @@ class PatientBillingControllerWebTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.status").value("APPROVED"));
+    }
+
+    @Test
+    void consultationRefundReceiptReturnsStructuredReceiptData() throws Exception {
+        UUID refundId = UUID.randomUUID();
+        when(refundService.receipt(refundId)).thenReturn(new PatientRefundReceiptResponse(
+                refundId, "General Hospital", null, null, null, null, null,
+                "Main Branch", null, null, "RFR-1", "RCP-1", "Patient One", "UHID-1",
+                "APT-1", Instant.now(), Instant.now(), "UPI", "UPI-REF-1",
+                new BigDecimal("25.0000"), "INR", "Duplicate collection", "PROCESSED", "Approver", "Cashier"));
+
+        mockMvc.perform(get("/api/v1/patient-refunds/{refundId}/receipt", refundId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.refundReceiptNumber").value("RFR-1"))
+                .andExpect(jsonPath("$.data.originalReceiptNumber").value("RCP-1"))
+                .andExpect(jsonPath("$.data.refundAmount").value(25.0000));
     }
 
     @Test

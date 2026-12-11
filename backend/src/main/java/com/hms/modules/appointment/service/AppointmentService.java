@@ -7,8 +7,11 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Map;
 import java.util.Set;
@@ -18,7 +21,9 @@ import java.util.HashMap;
 
 import com.hms.modules.appointment.dto.request.AppointmentRequest;
 import com.hms.modules.appointment.dto.response.AppointmentResponse;
+import com.hms.modules.appointment.dto.response.AppointmentBookingContextResponse;
 import com.hms.modules.appointment.dto.response.ConsultationFeeResponse;
+import com.hms.modules.appointment.policy.AppointmentPaymentStatusPolicy;
 import com.hms.modules.appointment.entity.Appointment;
 import com.hms.modules.appointment.mapper.AppointmentMapper;
 import com.hms.modules.appointment.repository.AppointmentRepository;
@@ -38,6 +43,8 @@ public class AppointmentService {
 
     private static final String NOT_FOUND_CODE = "APPOINTMENT_NOT_FOUND";
     private static final Set<String> TERMINAL_STATUSES = Set.of("COMPLETED", "CANCELLED", "NO_SHOW");
+    private static final Set<String> SUPPORTED_CONSULTATION_MODES =
+            Set.of("Hospital Visit", "Online Consultation");
 
     private final AppointmentRepository repository;
     private final AuthorizationService authorizationService;
@@ -46,6 +53,7 @@ public class AppointmentService {
     private final com.hms.modules.audit.service.AuditService audit;
     private final DoctorFeeRepository doctorFeeRepository;
     private final com.hms.modules.opd.service.OpdVisitService opdVisitService;
+    private final AppointmentBillingService appointmentBillingService;
     private com.hms.modules.pricing.service.DoctorConsultationPricing consultationPricing;
     private FollowUpEligibilityService followUpEligibility;
 
@@ -57,6 +65,7 @@ public class AppointmentService {
             com.hms.modules.audit.service.AuditService audit,
             DoctorFeeRepository doctorFeeRepository,
             com.hms.modules.opd.service.OpdVisitService opdVisitService,
+            AppointmentBillingService appointmentBillingService,
             com.hms.modules.pricing.service.DoctorConsultationPricing consultationPricing,
             FollowUpEligibilityService followUpEligibility) {
         this.repository = repository;
@@ -66,6 +75,7 @@ public class AppointmentService {
         this.audit = audit;
         this.doctorFeeRepository = doctorFeeRepository;
         this.opdVisitService = opdVisitService;
+        this.appointmentBillingService = appointmentBillingService;
         this.consultationPricing = consultationPricing;
         this.followUpEligibility = followUpEligibility;
     }
@@ -87,8 +97,10 @@ public class AppointmentService {
         UUID branchId = authorizationService.requireBranchId();
         Integer doctorCount = jdbc.queryForObject(
                 "select count(*) from doctor_profiles d join users u on u.id=d.user_id "
-                        + "where d.id=? and u.organization_id=? and d.status='ACTIVE'",
-                Integer.class, doctorId, organizationId);
+                        + "join user_branches ub on ub.user_id=u.id and ub.organization_id=u.organization_id "
+                        + "where d.id=? and u.organization_id=? and ub.branch_id=? and ub.status='ACTIVE' "
+                        + "and d.status='ACTIVE'",
+                Integer.class, doctorId, organizationId, branchId);
         Integer typeCount = jdbc.queryForObject(
                 "select count(*) from appointment_types where id=? and organization_id=? "
                         + "and (branch_id is null or branch_id=?) and status='ACTIVE'",
@@ -101,26 +113,57 @@ public class AppointmentService {
             var paired = consultationPricing.resolve(organizationId, doctorId, branchId, effectiveAt);
             if (paired != null) {
                 var eligibility = followUpEligibility.evaluate(patientId, doctorId, effectiveAt);
-                UUID selectedVersion = eligibility.eligible() ? paired.followUpVersionId() : paired.newVersionId();
-                java.math.BigDecimal selectedFee = eligibility.eligible() ? paired.followUpFee() : paired.newFee();
+                String selectedType = selectedConsultationFeeType(appointmentTypeId,
+                        eligibility.eligible() ? "FOLLOW_UP" : "NEW");
+                if ("FOLLOW_UP".equals(selectedType) && !eligibility.eligible()) {
+                    throw new com.hms.common.exception.BusinessValidationException(
+                            "FOLLOW_UP_NOT_ELIGIBLE",
+                            "This patient is not eligible for a follow-up consultation; choose a new consultation");
+                }
+                UUID selectedVersion = "FOLLOW_UP".equals(selectedType)
+                        ? paired.followUpVersionId() : paired.newVersionId();
+                java.math.BigDecimal selectedFee = "FOLLOW_UP".equals(selectedType)
+                        ? paired.followUpFee() : paired.newFee();
                 if (selectedVersion == null || selectedFee == null) {
                     throw new ResourceNotFoundException("DOCTOR_FEE_NOT_CONFIGURED",
                             "The applicable consultation fee is not effective for the appointment date");
                 }
                 return new ConsultationFeeResponse(doctorId, branchId, appointmentTypeId, selectedVersion,
-                        selectedFee, "INR", eligibility,
-                        eligibility.feeType(), paired.followUpValidityDays(), eligibility.eligibilityExpiresOn(), true);
+                        selectedFee, "INR", eligibility, selectedType,
+                        "FOLLOW_UP".equals(selectedType) ? paired.followUpValidityDays() : null,
+                        eligibility.eligibilityExpiresOn(), true);
             }
             throw new ResourceNotFoundException("DOCTOR_FEE_NOT_CONFIGURED",
                     "Consultation and follow-up fees are pending owner setup for this doctor");
         }
+        Instant effectiveAt = scheduledAt == null ? Instant.now() : scheduledAt;
         DoctorFee fee = doctorFeeRepository.findCurrentForReception(
-                doctorId, branchId, appointmentTypeId, Instant.now(), PageRequests.of(0, 1))
+                doctorId, branchId, appointmentTypeId, effectiveAt, PageRequests.of(0, 1))
                 .stream().findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("DOCTOR_FEE_NOT_CONFIGURED",
                         "No active consultation fee is configured for this doctor in this branch"));
         return new ConsultationFeeResponse(doctorId, branchId, appointmentTypeId, fee.getId(),
                 fee.getFee(), fee.getCurrencyCode());
+    }
+
+    @Transactional(readOnly = true)
+    public ConsultationFeeResponse consultationFeeForLocalDateTime(UUID doctorId, UUID appointmentTypeId,
+            UUID patientId, LocalDate appointmentDate, LocalTime appointmentTime) {
+        UUID branchId = authorizationService.requireBranchId();
+        Instant scheduledAt = toBranchInstant(appointmentDate, appointmentTime, branchId, false);
+        return consultationFee(doctorId, appointmentTypeId, patientId, scheduledAt);
+    }
+
+    @Transactional(readOnly = true)
+    public AppointmentBookingContextResponse bookingContext() {
+        if (!authorizationService.hasPermission("APPOINTMENT_CREATE")
+                && !authorizationService.hasPermission("APPOINTMENT_VIEW")) {
+            authorizationService.requirePermission("APPOINTMENT_CREATE");
+        }
+        ZoneId zone = branchZone(authorizationService.requireBranchId());
+        var now = Instant.now().atZone(zone);
+        return new AppointmentBookingContextResponse(zone.getId(), now.toLocalDate(),
+                now.toLocalTime().withSecond(0).withNano(0));
     }
 
     @Transactional(readOnly = true)
@@ -136,11 +179,14 @@ public class AppointmentService {
                     "Choose a valid future date and duration between 5 and 240 minutes");
         }
         Integer doctorCount = jdbc.queryForObject(
-                "select count(*) from doctor_profiles d join users u on u.id=d.user_id where d.id=? and u.organization_id=? and d.status='ACTIVE'",
-                Integer.class, doctorId, org);
+                "select count(*) from doctor_profiles d join users u on u.id=d.user_id "
+                        + "join user_branches ub on ub.user_id=u.id and ub.organization_id=u.organization_id "
+                        + "where d.id=? and u.organization_id=? and ub.branch_id=? and ub.status='ACTIVE' "
+                        + "and d.status='ACTIVE'",
+                Integer.class, doctorId, org, branch);
         Integer departmentCount = jdbc.queryForObject(
-                "select count(*) from departments where id=? and organization_id=? and status='ACTIVE'",
-                Integer.class, departmentId, org);
+                "select count(*) from departments where id=? and organization_id=? and branch_id=? and status='ACTIVE'",
+                Integer.class, departmentId, org, branch);
         if (!Integer.valueOf(1).equals(doctorCount) || !Integer.valueOf(1).equals(departmentCount)) {
             throw new ResourceNotFoundException("APPOINTMENT_REFERENCE_NOT_FOUND", "Appointment reference not found");
         }
@@ -242,9 +288,20 @@ public class AppointmentService {
         UUID branchId = authorizationService.requireBranchId();
         UUID userId = authorizationService.currentUserId();
 
-        Instant start = request.scheduledStartAt();
+        validateConsultationMode(request.consultationMode());
+        boolean manualSelection = request.appointmentDate() != null || request.appointmentTime() != null;
+        if (manualSelection && !authorizationService.hasRole("RECEPTIONIST"))
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "APPOINTMENT_TIME_INVALID", "Manual date and time booking is for Receptionist appointments");
+        Instant start = manualSelection
+                ? toBranchInstant(request.appointmentDate(), request.appointmentTime(), branchId, true)
+                : request.scheduledStartAt();
+        if (start == null) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "APPOINTMENT_TIME_INVALID", "Appointment date and time are required");
+        }
         Instant end = request.scheduledEndAt() != null ? request.scheduledEndAt() : start.plusSeconds(1800);
-        validateBooking(request, orgId, branchId, start, end, null);
+        validateBooking(request, orgId, branchId, start, end, null, !manualSelection);
         ConsultationFeeResponse fee = consultationFee(request.doctorId(), request.appointmentTypeId(),
                 request.patientId(), start);
 
@@ -253,10 +310,12 @@ public class AppointmentService {
         entity.setOrganizationId(orgId);
         entity.setBranchId(branchId);
         entity.setBookedBy(userId);
+        entity.setScheduledStartAt(start);
         entity.setScheduledEndAt(end);
         entity.setStatus("BOOKED");
         entity.setAppointmentNumber(numberingService.next("APPOINTMENT", orgId, branchId, "APT-"));
         Instant now = Instant.now();
+        entity.setBookedAt(now);
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         Appointment saved = repository.saveAndFlush(entity);
@@ -269,11 +328,13 @@ public class AppointmentService {
         jdbc.update(
                 "update appointments set consultation_fee_version_id=?, consultation_fee_snapshot=?, consultation_currency=?, consultation_fee_type=?, follow_up_original_consultation_id=?, follow_up_validity_days_snapshot=?, follow_up_eligible_until=? where id=?",
                 fee.doctorFeeId(), fee.fee(), fee.currencyCode(),
-                fee.eligibility() == null ? "NEW" : fee.eligibility().feeType(),
-                fee.eligibility() == null ? null
-                        : fee.eligibility().eligible() ? fee.eligibility().originalConsultationId() : null,
-                fee.followUpValidityDays(), fee.eligibleUntil(),
+                fee.consultationType(),
+                "FOLLOW_UP".equals(fee.consultationType()) && fee.eligibility() != null
+                        ? fee.eligibility().originalConsultationId() : null,
+                "FOLLOW_UP".equals(fee.consultationType()) ? fee.followUpValidityDays() : null,
+                "FOLLOW_UP".equals(fee.consultationType()) ? fee.eligibleUntil() : null,
                 saved.getId());
+        appointmentBillingService.createFor(saved, request);
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
                 .of("APPOINTMENT", "APPOINTMENT_CREATED", "Appointment", saved.getId())
                 .withPatient(saved.getPatientId()));
@@ -287,15 +348,27 @@ public class AppointmentService {
         if (!Set.of("BOOKED", "SCHEDULED", "CONFIRMED").contains(entity.getStatus())) {
             throw new InvalidStateTransitionException("Only unstarted appointments can be rescheduled");
         }
-        Instant end = request.scheduledEndAt() == null ? request.scheduledStartAt().plusSeconds(1800)
+        boolean manualSelection = request.appointmentDate() != null || request.appointmentTime() != null;
+        if (manualSelection && !authorizationService.hasRole("RECEPTIONIST"))
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "APPOINTMENT_TIME_INVALID", "Manual date and time booking is for Receptionist appointments");
+        Instant start = manualSelection
+                ? toBranchInstant(request.appointmentDate(), request.appointmentTime(), entity.getBranchId(), true)
+                : request.scheduledStartAt();
+        if (start == null) {
+            throw new com.hms.common.exception.BusinessValidationException("APPOINTMENT_TIME_INVALID",
+                    "Appointment start time is required when updating");
+        }
+        Instant end = request.scheduledEndAt() == null ? start.plusSeconds(1800)
                 : request.scheduledEndAt();
-        validateBooking(request, entity.getOrganizationId(), entity.getBranchId(), request.scheduledStartAt(), end, id);
+        validateBooking(request, entity.getOrganizationId(), entity.getBranchId(), start, end, id, !manualSelection);
         if (!java.util.Objects.equals(entity.getDoctorId(), request.doctorId())
                 || !java.util.Objects.equals(entity.getAppointmentTypeId(), request.appointmentTypeId()))
             throw new com.hms.common.exception.BusinessValidationException("APPOINTMENT_FEE_IDENTITY_CHANGED",
                     "Cancel and rebook to change the doctor or consultation type");
-        validateFollowUpSnapshot(entity, request.scheduledStartAt());
+        validateFollowUpSnapshot(entity, start);
         AppointmentMapper.apply(entity, request);
+        entity.setScheduledStartAt(start);
         entity.setScheduledEndAt(end);
         entity.setUpdatedAt(Instant.now());
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
@@ -307,6 +380,10 @@ public class AppointmentService {
     public AppointmentResponse updateStatus(UUID id, String newStatus) {
         authorizationService
                 .requirePermission("CANCELLED".equals(newStatus) ? "APPOINTMENT_CANCEL" : "APPOINTMENT_UPDATE");
+        if ("COMPLETED".equals(newStatus)) {
+            throw new ConflictException("CONSULTATION_WORKFLOW_REQUIRED",
+                    "Complete the consultation through the authorized Doctor workflow");
+        }
         Appointment entity = requireLocked(id);
         String current = entity.getStatus();
         if (current == null) {
@@ -369,6 +446,24 @@ public class AppointmentService {
         return updateStatus(id, "COMPLETED");
     }
 
+    @Transactional
+    AppointmentResponse completeFromDoctorWorkflow(UUID id) {
+        authorizationService.requireRole("DOCTOR");
+        authorizationService.requirePermission("CONSULTATION_COMPLETE");
+        Appointment entity = requireLocked(id);
+        if (!"IN_CONSULTATION".equals(entity.getStatus())) {
+            throw new InvalidStateTransitionException(
+                    "Only an in-consultation appointment can be completed through the Doctor workflow");
+        }
+        entity.setStatus("COMPLETED");
+        entity.setUpdatedAt(Instant.now());
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
+                .of("APPOINTMENT", "APPOINTMENT_STATUS_CHANGED", "Appointment", id)
+                .withPatient(entity.getPatientId())
+                .withSnapshot("IN_CONSULTATION", "COMPLETED"));
+        return response(repository.save(entity));
+    }
+
     private boolean isValidTransition(String from, String to) {
         Map<String, Set<String>> allowed = Map.of(
                 "BOOKED", Set.of("CONFIRMED", "CANCELLED", "NO_SHOW"),
@@ -402,11 +497,29 @@ public class AppointmentService {
                         + "coalesce(gm.name, gm.code) patient_gender, "
                         + "concat_ws(' ', u.first_name, u.last_name) doctor_name, d.name department_name, at.name appointment_type_name, "
                         + "a.consultation_fee_snapshot booking_fee, ov.visit_number opd_token, ov.status queue_status "
+                        + ", coalesce(payment_totals.collected_amount, 0) collected_amount, "
+                        + "coalesce(refund_totals.processed_refund_amount, 0) processed_refund_amount, "
+                        + "coalesce(pb.outstanding_amount, a.consultation_fee_snapshot) outstanding_amount, "
+                        + "pb.bill_number, receipt.receipt_number, pb.id patient_bill_id, "
+                        + "pb.grand_total total_amount "
                         + "from appointments a join patients p on p.id=a.patient_id "
                         + "left join gender_masters gm on gm.id=p.gender_id "
                         + "join doctor_profiles dp on dp.id=a.doctor_id join users u on u.id=dp.user_id "
                         + "join departments d on d.id=a.department_id join appointment_types at on at.id=a.appointment_type_id "
-                        + "left join opd_visits ov on ov.appointment_id=a.id where a.id = any (?::uuid[])",
+                        + "left join opd_visits ov on ov.appointment_id=a.id "
+                        + "left join patient_bills pb on pb.appointment_id=a.id "
+                        + "left join lateral (select coalesce(sum(pp.amount), 0) collected_amount "
+                        + "from patient_payments pp where pp.patient_bill_id=pb.id "
+                        + "and pp.status in ('SUCCESS', 'COMPLETED')) payment_totals on true "
+                        + "left join lateral (select coalesce(sum(r.amount), 0) processed_refund_amount "
+                        + "from patient_refunds r join patient_payments pp on pp.id=r.patient_payment_id "
+                        + "where pp.patient_bill_id=pb.id and pp.status in ('SUCCESS', 'COMPLETED') "
+                        + "and r.status='PROCESSED') refund_totals on true "
+                        + "left join lateral (select pr.receipt_number from patient_payments pp "
+                        + "join patient_receipts pr on pr.patient_payment_id=pp.id "
+                        + "where pp.patient_bill_id=pb.id and pp.status in ('SUCCESS','COMPLETED') "
+                        + "order by pr.issued_at desc limit 1) receipt on true "
+                        + "where a.id = any (?::uuid[])",
                 statement -> statement.setArray(1, statement.getConnection().createArrayOf("uuid", ids)),
                 resultSet -> {
                     Map<UUID, Map<String, Object>> result = new HashMap<>();
@@ -414,8 +527,21 @@ public class AppointmentService {
                         Map<String, Object> row = new HashMap<>();
                         for (String column : List.of("patient_mrn", "patient_name", "patient_age", "patient_gender",
                                 "doctor_name", "department_name",
-                                "appointment_type_name", "booking_fee", "opd_token", "queue_status"))
+                                "appointment_type_name", "booking_fee", "opd_token", "queue_status",
+                                "collected_amount", "processed_refund_amount", "outstanding_amount", "bill_number",
+                                "receipt_number", "patient_bill_id", "total_amount"))
                             row.put(column, resultSet.getObject(column));
+                        BigDecimal fee = resultSet.getBigDecimal("total_amount");
+                        if (fee == null) {
+                            fee = resultSet.getBigDecimal("booking_fee");
+                        }
+                        AppointmentPaymentStatusPolicy.Summary paymentSummary =
+                                AppointmentPaymentStatusPolicy.summarize(
+                                        fee,
+                                        resultSet.getBigDecimal("collected_amount"),
+                                        resultSet.getBigDecimal("processed_refund_amount"));
+                        row.put("payment_status", paymentSummary.status());
+                        row.put("paid_amount", paymentSummary.netRetainedAmount());
                         result.put(resultSet.getObject("id", UUID.class), row);
                     }
                     return result;
@@ -439,6 +565,16 @@ public class AppointmentService {
     private void requireScope(Appointment entity) {
         if (!authorizationService.requireOrganizationId().equals(entity.getOrganizationId())
                 || !authorizationService.requireBranchId().equals(entity.getBranchId())) {
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Appointment not found");
+        }
+        Integer patientInBranch = jdbc.queryForObject(
+                "select count(*) from patients where id=? and organization_id=? and branch_id=?",
+                Integer.class, entity.getPatientId(), entity.getOrganizationId(), entity.getBranchId());
+        Integer doctorInBranch = jdbc.queryForObject(
+                "select count(*) from doctor_profiles d join user_branches ub on ub.user_id=d.user_id "
+                        + "where d.id=? and ub.organization_id=? and ub.branch_id=? and ub.status='ACTIVE'",
+                Integer.class, entity.getDoctorId(), entity.getOrganizationId(), entity.getBranchId());
+        if (!Integer.valueOf(1).equals(patientInBranch) || !Integer.valueOf(1).equals(doctorInBranch)) {
             throw new ResourceNotFoundException(NOT_FOUND_CODE, "Appointment not found");
         }
         if (authorizationService.hasRole("DOCTOR")) {
@@ -479,7 +615,10 @@ public class AppointmentService {
     }
 
     private void validateBooking(AppointmentRequest request, UUID org, UUID branch, Instant start, Instant end,
-            UUID exclude) {
+            UUID exclude, boolean checkAvailability) {
+        if (request.consultationMode() != null) {
+            validateConsultationMode(request.consultationMode());
+        }
         if (start == null || !end.isAfter(start))
             throw new com.hms.common.exception.BusinessValidationException("APPOINTMENT_TIME_INVALID",
                     "End must be after start");
@@ -487,14 +626,20 @@ public class AppointmentService {
         // for this doctor.
         jdbc.execute("select pg_advisory_xact_lock(hashtextextended('appointment:" + request.doctorId() + "', 0))");
         Integer valid = jdbc.queryForObject(
-                "select count(*) from doctor_profiles d join users u on u.id=d.user_id where d.id=? and u.organization_id=? and d.status='ACTIVE'",
-                Integer.class, request.doctorId(), org);
+                "select count(*) from doctor_profiles d join users u on u.id=d.user_id "
+                        + "join user_branches ub on ub.user_id=u.id and ub.organization_id=u.organization_id "
+                        + "where d.id=? and u.organization_id=? and ub.branch_id=? and ub.status='ACTIVE' "
+                        + "and u.status='ACTIVE' and d.status='ACTIVE' "
+                        + "and exists (select 1 from user_roles ur join roles r on r.id=ur.role_id "
+                        + "where ur.user_id=u.id and ur.organization_id=? and ur.branch_id=? "
+                        + "and ur.status='ACTIVE' and r.code='DOCTOR' and r.status='ACTIVE')",
+                Integer.class, request.doctorId(), org, branch, org, branch);
         Integer patient = jdbc.queryForObject(
-                "select count(*) from patients where id=? and organization_id=? and status='ACTIVE'", Integer.class,
-                request.patientId(), org);
+                "select count(*) from patients where id=? and organization_id=? and branch_id=? and status='ACTIVE'",
+                Integer.class, request.patientId(), org, branch);
         Integer department = jdbc.queryForObject(
-                "select count(*) from departments where id=? and organization_id=? and status='ACTIVE'", Integer.class,
-                request.departmentId(), org);
+                "select count(*) from departments where id=? and organization_id=? and branch_id=? and status='ACTIVE'",
+                Integer.class, request.departmentId(), org, branch);
         Integer type = jdbc.queryForObject(
                 "select count(*) from appointment_types where id=? and organization_id=? and (branch_id is null or branch_id=?) and status='ACTIVE'",
                 Integer.class, request.appointmentTypeId(), org, branch);
@@ -502,31 +647,78 @@ public class AppointmentService {
                 || !Integer.valueOf(1).equals(department) || !Integer.valueOf(1).equals(type)) {
             throw new ResourceNotFoundException("APPOINTMENT_REFERENCE_NOT_FOUND", "Appointment reference not found");
         }
-        var localStart = start.atZone(branchZone(branch));
-        var localEnd = end.atZone(branchZone(branch));
-        if (!localStart.toLocalDate().equals(localEnd.toLocalDate()))
-            throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Slot must fall within one business day");
-        Integer schedules = jdbc.queryForObject(
-                "select count(*) from doctor_schedules where doctor_id=? and branch_id=? and department_id=? and status='ACTIVE' and day_of_week=? and start_time<=? and end_time>=? and (effective_from is null or effective_from<=?) and (effective_to is null or effective_to>=?)",
-                Integer.class,
-                request.doctorId(), branch, request.departmentId(), localStart.getDayOfWeek().getValue(),
-                java.sql.Time.valueOf(localStart.toLocalTime()), java.sql.Time.valueOf(localEnd.toLocalTime()),
-                java.sql.Date.valueOf(localStart.toLocalDate()), java.sql.Date.valueOf(localStart.toLocalDate()));
-        Integer holidays = jdbc.queryForObject(
-                "select count(*) from holidays where organization_id=? and (branch_id is null or branch_id=?) and holiday_date=? and status='ACTIVE'",
-                Integer.class, org, branch, java.sql.Date.valueOf(localStart.toLocalDate()));
-        Integer unavailable = jdbc.queryForObject(
-                "select (select count(*) from doctor_leaves where doctor_id=? and (branch_id is null or branch_id=?) and status in ('ACTIVE','APPROVED') and start_at<? and end_at>?) + (select count(*) from doctor_blocked_slots where doctor_id=? and (branch_id is null or branch_id=?) and status='ACTIVE' and start_at<? and end_at>?)",
-                Integer.class,
-                request.doctorId(), branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start),
-                request.doctorId(), branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start));
-        if (schedules == null || schedules == 0 || holidays == null || holidays > 0 || unavailable == null
-                || unavailable > 0)
-            throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Doctor slot is not available");
+        Integer doctorDepartment = jdbc.queryForObject(
+                "select count(*) from doctor_profiles d join users u on u.id=d.user_id "
+                        + "join user_departments ud on ud.user_id=u.id and ud.status='ACTIVE' "
+                        + "join departments dep on dep.id=ud.department_id "
+                        + "where d.id=? and d.status='ACTIVE' and u.organization_id=? and u.status='ACTIVE' "
+                        + "and ud.department_id=? and dep.organization_id=? and dep.branch_id=? and dep.status='ACTIVE'",
+                Integer.class, request.doctorId(), org, request.departmentId(), org, branch);
+        if (doctorDepartment == null || doctorDepartment == 0) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "APPOINTMENT_DOCTOR_DEPARTMENT_MISMATCH",
+                    "Selected doctor is not assigned to the selected department in this branch");
+        }
+        if (checkAvailability) {
+            var localStart = start.atZone(branchZone(branch));
+            var localEnd = end.atZone(branchZone(branch));
+            if (!localStart.toLocalDate().equals(localEnd.toLocalDate()))
+                throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Slot must fall within one business day");
+            Integer schedules = jdbc.queryForObject(
+                    "select count(*) from doctor_schedules where doctor_id=? and branch_id=? and department_id=? and status='ACTIVE' and day_of_week=? and start_time<=? and end_time>=? and (effective_from is null or effective_from<=?) and (effective_to is null or effective_to>=?)",
+                    Integer.class,
+                    request.doctorId(), branch, request.departmentId(), localStart.getDayOfWeek().getValue(),
+                    java.sql.Time.valueOf(localStart.toLocalTime()), java.sql.Time.valueOf(localEnd.toLocalTime()),
+                    java.sql.Date.valueOf(localStart.toLocalDate()), java.sql.Date.valueOf(localStart.toLocalDate()));
+            Integer holidays = jdbc.queryForObject(
+                    "select count(*) from holidays where organization_id=? and (branch_id is null or branch_id=?) and holiday_date=? and status='ACTIVE'",
+                    Integer.class, org, branch, java.sql.Date.valueOf(localStart.toLocalDate()));
+            Integer unavailable = jdbc.queryForObject(
+                    "select (select count(*) from doctor_leaves where doctor_id=? and (branch_id is null or branch_id=?) and status in ('ACTIVE','APPROVED') and start_at<? and end_at>?) + (select count(*) from doctor_blocked_slots where doctor_id=? and (branch_id is null or branch_id=?) and status='ACTIVE' and start_at<? and end_at>?)",
+                    Integer.class,
+                    request.doctorId(), branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start),
+                    request.doctorId(), branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start));
+            if (schedules == null || schedules == 0 || holidays == null || holidays > 0 || unavailable == null
+                    || unavailable > 0)
+                throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Doctor slot is not available");
+        }
         boolean overlap = repository.findOverlappingAppointments(request.doctorId(), start, end).stream()
                 .anyMatch(a -> !a.getId().equals(exclude) && !TERMINAL_STATUSES.contains(a.getStatus()));
         if (overlap)
             throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE",
                     "Appointment slot conflicts with existing booking");
+    }
+
+    private Instant toBranchInstant(LocalDate date, LocalTime time, UUID branch, boolean rejectPastDate) {
+        if (date == null || time == null)
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "APPOINTMENT_TIME_INVALID", "Appointment date and time are required");
+        ZoneId zone = branchZone(branch);
+        if (rejectPastDate && date.isBefore(LocalDate.now(zone)))
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "APPOINTMENT_DATE_IN_PAST", "Appointment date cannot be in the past");
+        LocalDateTime localDateTime = LocalDateTime.of(date, time);
+        if (zone.getRules().getValidOffsets(localDateTime).isEmpty())
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "APPOINTMENT_TIME_INVALID", "Appointment time does not exist in the branch timezone");
+        return localDateTime.atZone(zone).toInstant();
+    }
+
+    private String selectedConsultationFeeType(UUID appointmentTypeId, String fallback) {
+        String identity = jdbc.queryForObject(
+                "select upper(coalesce(code, '') || ' ' || coalesce(name, '')) from appointment_types where id=?",
+                String.class, appointmentTypeId);
+        if (identity != null && identity.matches(".*FOLLOW.?UP.*"))
+            return "FOLLOW_UP";
+        if (identity != null && identity.matches(".*(NEW|FIRST.?VISIT).*"))
+            return "NEW";
+        return fallback;
+    }
+
+    private void validateConsultationMode(String consultationMode) {
+        if (consultationMode == null || !SUPPORTED_CONSULTATION_MODES.contains(consultationMode)) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "APPOINTMENT_CONSULTATION_MODE_INVALID", "Choose a supported consultation mode");
+        }
     }
 }

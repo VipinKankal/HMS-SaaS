@@ -1,5 +1,5 @@
 import { it, vi, expect, describe, afterEach } from 'vitest';
-import { render, cleanup, screen, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 
 import { StaffProfilePanel } from './StaffProfilePanel';
 
@@ -67,5 +67,26 @@ describe('StaffProfilePanel role icon', () => {
     );
 
     expect(container.querySelector('.staff-profile-title .lucide-building2')).not.toBeNull();
+  });
+
+  it('shows the assigned department in employment details', () => {
+    render(
+      <StaffProfilePanel
+        member={{
+          firstName: 'Ava',
+          lastName: 'Patel',
+          role: 'Doctor',
+          staffId: 'EMP-003',
+          status: 'Active',
+          departmentName: 'Cardiology',
+        }}
+        onClose={() => {}}
+        onEdit={() => {}}
+        onRemove={() => {}}
+        onStatus={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('Department').parentElement.textContent).toContain('Cardiology');
   });
 });

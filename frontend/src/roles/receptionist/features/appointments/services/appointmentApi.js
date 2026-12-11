@@ -1,3 +1,4 @@
+import { roleApiFetch } from '../../../../../services/roleApiClient';
 import { getSessionManager } from '../../../../../services/sessionManager';
 
 async function readApiResponse(response, label) {
@@ -12,7 +13,13 @@ async function readApiResponse(response, label) {
 }
 
 function receptionistFetch(path, options) {
-  return getSessionManager('RECEPTIONIST').apiFetch(path, options);
+  return roleApiFetch('RECEPTIONIST', path, options);
+}
+
+function isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    String(value ?? '')
+  );
 }
 
 export async function fetchAppointmentList({
@@ -39,40 +46,101 @@ export async function fetchAppointmentList({
   return readApiResponse(response, 'Appointment list');
 }
 
-export async function fetchAvailableSlots({
-  doctorId,
-  departmentId,
-  date,
-  durationMinutes = 30,
-} = {}) {
-  const params = new URLSearchParams({
-    doctorId,
-    departmentId,
-    date,
-    durationMinutes: String(durationMinutes),
-  });
-  const cleaned = [...params.entries()].filter(([k]) => k && params.get(k) !== '').reduce(
-    (acc, [k, v]) => ({ ...acc, [k]: v }), {}
-  );
-  const query = new URLSearchParams(cleaned).toString();
+export async function fetchAppointmentDetails(appointmentId) {
   const response = await receptionistFetch(
-    `/api/v1/appointments/available-slots?${query}`,
+    `/api/v1/appointments/${encodeURIComponent(appointmentId)}`,
     { method: 'GET' }
   );
-  return readApiResponse(response, 'Available slots');
+  return readApiResponse(response, 'Appointment details');
+}
+
+export async function fetchAppointmentPaymentHistory(appointmentId) {
+  const response = await receptionistFetch(
+    `/api/v1/appointments/${encodeURIComponent(appointmentId)}/payments`,
+    { method: 'GET' }
+  );
+  return readApiResponse(response, 'Appointment payment history');
+}
+
+export async function fetchRefundMethods() {
+  const response = await receptionistFetch(
+    '/api/v1/refund-methods?status=ACTIVE&page=0&size=100',
+    { method: 'GET' }
+  );
+  const payload = await readApiResponse(response, 'Refund methods');
+  return Array.isArray(payload) ? payload : payload?.content ?? [];
+}
+
+export async function requestPatientRefund(payload, idempotencyKey) {
+  const response = await receptionistFetch('/api/v1/patient-refunds', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(payload),
+  });
+  return readApiResponse(response, 'Patient refund');
+}
+
+export async function fetchPatientRefundReceipt(refundId) {
+  const response = await receptionistFetch(
+    `/api/v1/patient-refunds/${encodeURIComponent(refundId)}/receipt`,
+    { method: 'GET' }
+  );
+  return readApiResponse(response, 'Patient refund receipt');
+}
+
+export async function collectAppointmentPayment(appointmentId, payload, idempotencyKey) {
+  const response = await receptionistFetch(
+    `/api/v1/appointments/${encodeURIComponent(appointmentId)}/payments`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+  return readApiResponse(response, 'Appointment payment');
+}
+
+export async function collectMixedAppointmentPayment(appointmentId, payload, idempotencyKey) {
+  const response = await receptionistFetch(
+    `/api/v1/appointments/${encodeURIComponent(appointmentId)}/payments/mixed`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+  return readApiResponse(response, 'Appointment mixed payment');
+}
+
+export async function fetchAppointmentBookingContext() {
+  const response = await receptionistFetch('/api/v1/appointments/context/booking', {
+    method: 'GET',
+  });
+  return readApiResponse(response, 'Appointment booking context');
 }
 
 export async function fetchConsultationFee({
   doctorId,
   appointmentTypeId,
   patientId,
-  scheduledAt,
+  appointmentDate,
+  appointmentTime,
 } = {}) {
   const params = new URLSearchParams({
     doctorId,
     appointmentTypeId,
     patientId: patientId ?? '',
-    scheduledAt: scheduledAt ?? '',
+    appointmentDate: appointmentDate ?? '',
+    appointmentTime: appointmentTime ?? '',
   });
   const cleaned = [...params.entries()].filter(([k]) => k && params.get(k) !== '').reduce(
     (acc, [k, v]) => ({ ...acc, [k]: v }), {}
@@ -128,12 +196,23 @@ export async function checkInAppointment(id) {
   return readApiResponse(response, 'Appointment check-in');
 }
 
-export async function fetchDepartments(branchId) {
-  const response = await receptionistFetch(
-    `/api/v1/departments?branchId=${encodeURIComponent(branchId)}&status=ACTIVE&page=0&size=100`,
-    { method: 'GET' }
-  );
-  return readApiResponse(response, 'Departments');
+export async function fetchDepartments() {
+  const response = await receptionistFetch('/api/v1/departments/booking-options', {
+    method: 'GET',
+  });
+  const payload = await readApiResponse(response, 'Departments');
+  const rows = Array.isArray(payload) ? payload : payload?.content;
+  if (!Array.isArray(rows)) {
+    throw new Error('Department list response was invalid.');
+  }
+  return rows.map((department) => {
+    const id = department?.id ?? department?.departmentId;
+    const name = department?.name ?? department?.departmentName;
+    if (!isUuid(id) || !String(name ?? '').trim()) {
+      throw new Error('Department list contains an invalid department record.');
+    }
+    return { ...department, id, name };
+  });
 }
 
 export async function fetchAppointmentTypes() {
@@ -142,24 +221,6 @@ export async function fetchAppointmentTypes() {
     { method: 'GET' }
   );
   return readApiResponse(response, 'Appointment types');
-}
-
-export async function fetchReceptionistDoctors() {
-  const response = await receptionistFetch(
-    `/api/v1/doctors?status=ACTIVE&page=0&size=100`,
-    { method: 'GET' }
-  );
-  const payload = await readApiResponse(response, 'Doctors');
-  return payload?.content ?? [];
-}
-
-export async function fetchDoctorSchedules(doctorId) {
-  const response = await receptionistFetch(
-    `/api/v1/doctors/${encodeURIComponent(doctorId)}/schedules?page=0&size=100`,
-    { method: 'GET' }
-  );
-  const payload = await readApiResponse(response, 'Doctor schedules');
-  return payload?.content ?? [];
 }
 
 export async function fetchGenderMasters() {
@@ -181,15 +242,19 @@ export async function fetchPatientDirectory({ query = '', status = '', page = 0,
   return readApiResponse(response, 'Patient directory');
 }
 
-export async function fetchBookingDoctors() {
-  const doctors = await fetchReceptionistDoctors();
-  const entries = await Promise.all(
-    doctors.map(async (doctor) => {
-      const schedules = await fetchDoctorSchedules(doctor.id);
-      return [doctor.id, schedules];
-    })
+export async function fetchBookingDoctors(departmentId) {
+  if (!isUuid(departmentId)) {
+    throw new Error('Select a valid department before loading doctors.');
+  }
+  const response = await receptionistFetch(
+    `/api/v1/doctors/booking-options?departmentId=${encodeURIComponent(departmentId)}`,
+    { method: 'GET' }
   );
-  return { doctors, schedulesByDoctor: new Map(entries) };
+  const payload = await readApiResponse(response, 'Doctors');
+  if (!Array.isArray(payload)) {
+    throw new Error('Doctor list response was invalid.');
+  }
+  return payload;
 }
 
 export function readAuth() {

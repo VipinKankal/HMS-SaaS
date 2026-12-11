@@ -130,6 +130,31 @@ describe('patientMappers', () => {
     expect(payload.dateOfBirth).toBeTruthy();
   });
 
+  it('allows emergency registration without gender master data', () => {
+    const payload = buildRegistrationPayload(
+      {
+        firstName: 'Demo',
+        lastName: 'PatientOne',
+        consentStatus: 'Not applicable',
+      },
+      { mode: 'emergency', genderMasters: [] }
+    );
+
+    expect(payload).toMatchObject({
+      firstName: 'Demo',
+      lastName: 'PatientOne',
+      genderId: null,
+      registrationMode: 'EMERGENCY',
+      consents: [],
+    });
+    expect(payload.contacts).toContainEqual(
+      expect.objectContaining({
+        contactType: 'CONSENT_STATUS',
+        contactValue: 'Not applicable',
+      })
+    );
+  });
+
   it('rejects registrations without gender master data or a valid mobile number', () => {
     expect(() => buildRegistrationPayload(normalForm, { genderMasters: [] })).toThrow(/gender/);
     expect(() =>

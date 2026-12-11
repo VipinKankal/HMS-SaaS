@@ -9,31 +9,61 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 import com.hms.modules.appointment.dto.request.AppointmentRequest;
+import com.hms.modules.appointment.dto.request.AppointmentMixedPaymentRequest;
 import com.hms.modules.appointment.dto.request.AppointmentStatusUpdateRequest;
 import com.hms.modules.appointment.dto.response.AppointmentResponse;
+import com.hms.modules.appointment.dto.response.AppointmentBookingContextResponse;
+import com.hms.modules.appointment.dto.response.AppointmentMixedPaymentResponse;
+import com.hms.modules.appointment.dto.response.AppointmentPaymentHistoryResponse;
 import com.hms.modules.appointment.dto.response.ConsultationFeeResponse;
+import com.hms.modules.appointment.service.AppointmentBillingService;
 import com.hms.modules.appointment.service.AppointmentService;
+import com.hms.modules.patientbilling.dto.request.PatientPaymentRequest;
+import com.hms.modules.patientbilling.dto.response.PatientPaymentResponse;
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
+import com.hms.common.idempotency.IdempotencyService;
+
+import java.util.List;
 @RestController
 @RequestMapping("/api/v1/appointments")
 public class AppointmentController {
 
     private final AppointmentService service;
+    private final AppointmentBillingService billingService;
+    private final IdempotencyService idempotency;
 
-    public AppointmentController(AppointmentService service) {
+    public AppointmentController(
+            AppointmentService service,
+            AppointmentBillingService billingService,
+            IdempotencyService idempotency) {
         this.service = service;
+        this.billingService = billingService;
+        this.idempotency = idempotency;
     }
+    @GetMapping("/context/booking")
+    public ResponseEntity<ApiResponse<AppointmentBookingContextResponse>> bookingContext(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.bookingContext(), "Appointment booking context retrieved", requestId));
+    }
+
     @GetMapping("/consultation-fee")
     public ResponseEntity<ApiResponse<ConsultationFeeResponse>> consultationFee(
             @RequestParam UUID doctorId,
             @RequestParam UUID appointmentTypeId,
             @RequestParam(required = false) UUID patientId,
             @RequestParam(required = false) java.time.Instant scheduledAt,
+            @RequestParam(required = false) java.time.LocalDate appointmentDate,
+            @RequestParam(required = false) java.time.LocalTime appointmentTime,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        ConsultationFeeResponse response = appointmentDate != null || appointmentTime != null
+                ? service.consultationFeeForLocalDateTime(
+                        doctorId, appointmentTypeId, patientId, appointmentDate, appointmentTime)
+                : service.consultationFee(doctorId, appointmentTypeId, patientId, scheduledAt);
         return ResponseEntity.ok(ApiResponse.success(
-                service.consultationFee(doctorId, appointmentTypeId,patientId,scheduledAt), "Consultation fee retrieved", requestId));
+                response, "Consultation fee retrieved", requestId));
     }
 
     @GetMapping("/available-slots")
@@ -67,6 +97,41 @@ public class AppointmentController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(id), "Appointment retrieved", requestId));
+    }
+
+    @PostMapping("/{id}/payments")
+    public ResponseEntity<ApiResponse<PatientPaymentResponse>> collectPayment(
+            @PathVariable UUID id,
+            @Valid @RequestBody PatientPaymentRequest request,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        PatientPaymentResponse response = idempotency.execute(
+                idempotencyKey, "APPOINTMENT_PAYMENT:" + id, "PATIENT_PAYMENT_CREATE",
+                request, PatientPaymentResponse.class, () -> billingService.collectPayment(id, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                response, "Appointment payment recorded", requestId));
+    }
+
+    @PostMapping("/{id}/payments/mixed")
+    public ResponseEntity<ApiResponse<AppointmentMixedPaymentResponse>> collectMixedPayment(
+            @PathVariable UUID id,
+            @Valid @RequestBody AppointmentMixedPaymentRequest request,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        AppointmentMixedPaymentResponse response = idempotency.execute(
+                idempotencyKey, "APPOINTMENT_MIXED_PAYMENT:" + id, "PATIENT_PAYMENT_CREATE",
+                request, AppointmentMixedPaymentResponse.class,
+                () -> billingService.collectMixedPayment(id, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                response, "Appointment mixed payment recorded", requestId));
+    }
+
+    @GetMapping("/{id}/payments")
+    public ResponseEntity<ApiResponse<List<AppointmentPaymentHistoryResponse>>> paymentHistory(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                billingService.paymentHistory(id), "Appointment payment history retrieved", requestId));
     }
     @PostMapping
     public ResponseEntity<ApiResponse<AppointmentResponse>> create(

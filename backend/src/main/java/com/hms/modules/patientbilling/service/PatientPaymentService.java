@@ -82,6 +82,17 @@ public class PatientPaymentService {
 
     @Transactional
     public PatientPaymentResponse create(UUID billId, PatientPaymentRequest request) {
+        return createInternal(billId, request, null);
+    }
+
+    @Transactional
+    public PatientPaymentResponse create(
+            UUID billId, PatientPaymentRequest request, UUID mixedCollectionId) {
+        return createInternal(billId, request, mixedCollectionId);
+    }
+
+    private PatientPaymentResponse createInternal(
+            UUID billId, PatientPaymentRequest request, UUID mixedCollectionId) {
         authorizationService.requirePermission(PERMISSION_CREATE);
         PatientBill bill = billRepository.findForUpdate(billId)
                 .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
@@ -112,6 +123,7 @@ public class PatientPaymentService {
         payment.setReferenceNumber(request.referenceNumber() == null || request.referenceNumber().isBlank()
                 ? numberingService.next(SEQUENCE_PAYMENT, bill.getOrganizationId(), bill.getBranchId(), PAYMENT_PREFIX)
                 : request.referenceNumber());
+        payment.setMixedCollectionId(mixedCollectionId);
         Instant now = Instant.now();
         payment.setCreatedAt(now);
         payment.setUpdatedAt(now);

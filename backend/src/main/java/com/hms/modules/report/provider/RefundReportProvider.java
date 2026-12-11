@@ -35,6 +35,7 @@ public class RefundReportProvider implements ReportDataProvider {
         return patientRefundRepository.search(
                 ReportFilters.uuid(filters, "patientId"),
                 ReportFilters.text(filters, "status"),
+                organizationId,
                 branchId,
                 pageable).map(RefundReportProvider::toRow);
     }

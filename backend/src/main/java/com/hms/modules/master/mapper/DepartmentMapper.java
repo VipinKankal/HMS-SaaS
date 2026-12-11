@@ -17,7 +17,9 @@ public final class DepartmentMapper {
                 entity.getDescription(),
                 entity.getStatus(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                0,
+                0);
     }
 
     public static void apply(Department entity, DepartmentRequest request) {

@@ -38,7 +38,11 @@ describe('staff API adapter', () => {
   });
 
   it('maps onboarding fields to the backend enum and request contract', () => {
-    const payload = buildStaffOnboardPayload(draft, true, 'request-key');
+    const payload = buildStaffOnboardPayload(
+      { ...draft, departmentId: 'department-1' },
+      true,
+      'request-key',
+    );
 
     expect(payload).toMatchObject({
       firstName: 'Ava',
@@ -47,6 +51,7 @@ describe('staff API adapter', () => {
       email: 'ava.stone@example.com',
       phone: '+12025550112',
       roleCode: 'RADIOLOGY_STAFF',
+      departmentId: 'department-1',
       sendInvitation: true,
       requestKey: 'request-key',
       professionalDetails: {

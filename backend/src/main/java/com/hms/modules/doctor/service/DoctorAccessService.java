@@ -21,6 +21,7 @@ public class DoctorAccessService {
     }
     public UUID organization() { return auth.requireOrganizationId(); }
     public UUID branch() { return auth.requireBranchId(); }
+    public boolean isSuperAdmin() { return auth.hasRole("SUPER_ADMIN"); }
     public void permission(String permission) { auth.requirePermission(permission); }
     public void requireFeePublication() {
         auth.requireRole("HOSPITAL_OWNER");
@@ -35,6 +36,10 @@ public class DoctorAccessService {
         permission("DOCTOR_VIEW");
         DoctorProfile doctor = doctors.findById(id).orElseThrow(() -> new ResourceNotFoundException("DOCTOR_NOT_FOUND", "Doctor not found"));
         requireUser(doctor.getUserId());
+        if (!isSuperAdmin()
+                && !doctors.existsByIdAndOrganizationAndBranch(id, organization(), branch())) {
+            throw new ResourceNotFoundException("DOCTOR_NOT_FOUND", "Doctor not found");
+        }
     }
     public void requireBranch(UUID id) {
         if (!branch().equals(id)) throw new ResourceNotFoundException("DOCTOR_RESOURCE_NOT_FOUND", "Doctor resource not found");

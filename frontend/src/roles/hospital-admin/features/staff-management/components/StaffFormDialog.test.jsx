@@ -2,6 +2,11 @@ import { it, vi, expect, describe, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 
 import { StaffFormDialog } from './StaffFormDialog';
+import { listIpdDepartments } from '../../clinical-config/services/ipdDepartmentApi';
+
+vi.mock('../../clinical-config/services/ipdDepartmentApi', () => ({
+  listIpdDepartments: vi.fn().mockResolvedValue([]),
+}));
 
 afterEach(cleanup);
 
@@ -26,6 +31,20 @@ const validStaff = {
 };
 
 describe('StaffFormDialog', () => {
+  it('loads active branch departments for profile assignment', async () => {
+    listIpdDepartments.mockResolvedValue([
+      { id: 'department-1', name: 'Cardiology', status: 'Active' },
+      { id: 'department-2', name: 'Archived', status: 'Inactive' },
+    ]);
+
+    render(
+      <StaffFormDialog existing={validStaff} onCancel={() => {}} onSave={vi.fn()} />,
+    );
+
+    expect(await screen.findByRole('option', { name: 'Cardiology' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Archived' })).toBeNull();
+  });
+
   it('uses stacked section headers and keeps actions outside the scrolling content', () => {
     const { container } = render(
       <StaffFormDialog existing={validStaff} onCancel={() => {}} onSave={vi.fn()} />,

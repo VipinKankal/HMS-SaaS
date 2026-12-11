@@ -102,6 +102,9 @@ class DoctorIntegrationTests {
         Fixture fix = fixture();
         UUID user = insertUser(fix.organization());
         UUID doctor = insertDoctor(user);
+        jdbc.update(
+                "insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",
+                UUID.randomUUID(), user, fix.organization(), fix.branch(), fix.user());
         authenticate(fix, Set.of("DOCTOR_VIEW", "DOCTOR_UPDATE"));
         DoctorProfileResponse updated = profiles.updateStatus(doctor, "INACTIVE");
         assertThat(updated.status()).isEqualTo("INACTIVE");
@@ -183,7 +186,11 @@ class DoctorIntegrationTests {
         jdbc.update(
                 "insert into branches(id,organization_id,name,code,timezone,status,created_at,updated_at) values (?, ?, 'Branch 2', ?, 'Asia/Kolkata','ACTIVE',now(),now())",
                 otherBranch, org, otherBranch.toString());
-        return new Fixture(org, branch, otherBranch, user, insertDoctor(user), "Asia/Kolkata");
+        UUID doctor = insertDoctor(user);
+        jdbc.update(
+                "insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",
+                UUID.randomUUID(), user, org, branch, user);
+        return new Fixture(org, branch, otherBranch, user, doctor, "Asia/Kolkata");
     }
 
     private UUID insertUser(UUID org) {

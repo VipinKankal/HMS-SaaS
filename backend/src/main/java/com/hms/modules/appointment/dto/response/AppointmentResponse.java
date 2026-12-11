@@ -16,7 +16,6 @@ public record AppointmentResponse(
         Instant scheduledStartAt,
         Instant scheduledEndAt,
         String status,
-        String reason,
         String notes,
         UUID bookedBy,
         Instant createdAt,
@@ -30,6 +29,10 @@ public record AppointmentResponse(
         String appointmentTypeName,
         BigDecimal bookingFee,
         String paymentStatus,
+        BigDecimal paidAmount,
+        BigDecimal outstandingAmount,
+        String billNumber,
+        String receiptNumber,
         String opdToken,
         String queueStatus,
         UUID consultationFeeVersionId,
@@ -38,6 +41,11 @@ public record AppointmentResponse(
         String currency,
         Integer followUpValidityDaysSnapshot,
         java.time.LocalDate followUpEligibleUntil,
-        boolean readOnlyFee
+        boolean readOnlyFee,
+        Instant bookedAt,
+        String consultationMode,
+        String reason,
+        UUID patientBillId,
+        BigDecimal totalAmount
 ) {
 }

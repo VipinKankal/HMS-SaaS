@@ -2,6 +2,7 @@ package com.hms.modules.patientbilling;
 
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.patientbilling.entity.PaymentMethod;
 import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
 import com.hms.modules.patientbilling.service.PaymentMethodService;
 import com.hms.security.AuthorizationService;
@@ -58,5 +59,27 @@ class PaymentMethodServiceSecurityTest {
         assertThat(service.list(null, 0, 20).content()).isEmpty();
         verify(repository).findAll(any(org.springframework.data.domain.Pageable.class));
         verify(repository, never()).findByOrganizationId(any(), any());
+    }
+
+    @Test
+    void provisionsDefaultPaymentMethodsForNewHospital() {
+        UUID organizationId = UUID.randomUUID();
+        List<PaymentMethod> savedMethods = new java.util.ArrayList<>();
+        when(repository.existsByOrganizationIdAndCodeIgnoreCase(eq(organizationId), anyString()))
+                .thenReturn(false);
+        when(repository.saveAll(any())).thenAnswer(invocation -> {
+            Iterable<PaymentMethod> methods = invocation.getArgument(0);
+            methods.forEach(savedMethods::add);
+            return savedMethods;
+        });
+
+        service.ensureDefaultMethods(organizationId);
+
+        assertThat(savedMethods).extracting(PaymentMethod::getCode)
+                .containsExactly("CASH", "UPI", "CARD", "BANK_TRANSFER");
+        assertThat(savedMethods).allSatisfy(method -> {
+            assertThat(method.getOrganizationId()).isEqualTo(organizationId);
+            assertThat(method.getStatus()).isEqualTo("ACTIVE");
+        });
     }
 }

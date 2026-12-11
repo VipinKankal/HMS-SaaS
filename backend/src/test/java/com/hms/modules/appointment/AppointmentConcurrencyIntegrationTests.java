@@ -7,14 +7,22 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import com.hms.modules.appointment.dto.request.AppointmentRequest;
+import com.hms.modules.appointment.dto.request.AppointmentMixedPaymentRequest;
+import com.hms.modules.appointment.dto.response.AppointmentPaymentHistoryResponse;
+import com.hms.modules.appointment.service.AppointmentBillingService;
 import com.hms.modules.appointment.service.AppointmentService;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.modules.doctor.dto.response.DoctorBookingOptionResponse;
 import com.hms.modules.doctor.service.DoctorProfileService;
 import com.hms.modules.master.dto.response.DepartmentResponse;
@@ -42,6 +50,16 @@ class AppointmentConcurrencyIntegrationTests {
     DoctorProfileService doctorProfileService;
     @Autowired
     DepartmentService departmentService;
+    @Autowired
+    com.hms.modules.patientbilling.service.PatientBillService billService;
+    @Autowired
+    com.hms.modules.patientbilling.service.PatientPaymentService paymentService;
+    @Autowired
+    AppointmentBillingService appointmentBillingService;
+    @Autowired
+    com.hms.common.idempotency.IdempotencyService idempotencyService;
+    @MockitoSpyBean
+    AuditService auditService;
 
     @Test
     void concurrentFirstBookingsProduceOneAppointmentAndOneConflict() throws Exception {
@@ -72,6 +90,10 @@ class AppointmentConcurrencyIntegrationTests {
             assertThat(successes).isEqualTo(1);
             assertThat(jdbc.queryForObject("select count(*) from appointments where doctor_id=?", Integer.class,
                     f.doctor())).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_bills where appointment_id in "
+                            + "(select id from appointments where doctor_id=?)",
+                    Integer.class, f.doctor())).isEqualTo(1);
         }
     }
 
@@ -92,6 +114,52 @@ class AppointmentConcurrencyIntegrationTests {
     }
 
     @Test
+    void receptionistCanBookOutsideDoctorScheduleAndReopenTheSameBranchLocalTime() {
+        Fixture f = fixture();
+        ZoneId zone = ZoneId.of("Asia/Kolkata");
+        LocalDate appointmentDate = LocalDate.now(zone).plusDays(2);
+        LocalTime appointmentTime = LocalTime.of(22, 15);
+        jdbc.update(
+                "insert into holidays(id,organization_id,branch_id,holiday_date,name,status) values (?, ?, ?, ?, 'Closed','ACTIVE')",
+                UUID.randomUUID(), f.organization(), f.branch(), java.sql.Date.valueOf(appointmentDate));
+        AppointmentRequest request = new AppointmentRequest(
+                f.request().patientId(), f.request().doctorId(), f.request().departmentId(),
+                f.request().appointmentTypeId(), null, null, f.request().reason(), f.request().notes(),
+                f.request().consultationMode(), "PAY_LATER", null, null, appointmentDate, appointmentTime);
+        authenticate(f);
+        try {
+            var created = service.create(request);
+            Instant expected = appointmentDate.atTime(appointmentTime).atZone(zone).toInstant();
+            assertThat(created.scheduledStartAt()).isEqualTo(expected);
+            assertThat(service.get(created.id()).scheduledStartAt()).isEqualTo(expected);
+            assertThat(jdbc.queryForObject(
+                    "select scheduled_start_at from appointments where id=?",
+                    java.sql.Timestamp.class, created.id()).toInstant()).isEqualTo(expected);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void receptionistManualBookingRejectsPastBranchLocalDate() {
+        Fixture f = fixture();
+        ZoneId zone = ZoneId.of("Asia/Kolkata");
+        AppointmentRequest request = new AppointmentRequest(
+                f.request().patientId(), f.request().doctorId(), f.request().departmentId(),
+                f.request().appointmentTypeId(), null, null, f.request().reason(), f.request().notes(),
+                f.request().consultationMode(), "PAY_LATER", null, null,
+                LocalDate.now(zone).minusDays(1), LocalTime.of(10, 0));
+        authenticate(f);
+        try {
+            assertThatThrownBy(() -> service.create(request))
+                    .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                    .hasMessageContaining("cannot be in the past");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
     void bookingReturnsAndPersistsServerGeneratedBookingDetails() {
         Fixture f = fixture();
         authenticate(f);
@@ -100,6 +168,12 @@ class AppointmentConcurrencyIntegrationTests {
             assertThat(response.bookedAt()).isNotNull();
             assertThat(response.consultationMode()).isEqualTo("Hospital Visit");
             assertThat(response.reason()).isEqualTo("Patient requested follow-up");
+            assertThat(response.paymentStatus()).isEqualTo("UNPAID");
+            assertThat(response.billNumber()).startsWith("BL-");
+            assertThat(response.patientBillId()).isNotNull();
+            assertThat(response.totalAmount()).isEqualByComparingTo("500");
+            assertThat(response.consultationFee()).isEqualByComparingTo("500");
+            assertThat(response.currency()).isEqualTo("INR");
 
             var row = jdbc.queryForMap(
                     "select booked_at, consultation_mode, reason from appointments where id=?",
@@ -109,6 +183,771 @@ class AppointmentConcurrencyIntegrationTests {
             assertThat(row.get("reason")).isEqualTo("Patient requested follow-up");
         } finally {
             SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void payNowBookingCreatesFeeBillPartialPaymentAndReceipt() {
+        Fixture f = fixture();
+        UUID methodId = createPaymentMethod(f.organization(), "ACTIVE");
+        authenticate(f);
+        try {
+            var response = service.create(paymentRequest(
+                    f, "PAY_NOW", methodId, new java.math.BigDecimal("125.00")));
+            assertThat(response.paymentStatus()).isEqualTo("PARTIALLY_PAID");
+            assertThat(response.paidAmount()).isEqualByComparingTo("125");
+            assertThat(response.outstandingAmount()).isEqualByComparingTo("375");
+            assertThat(response.status()).isEqualTo("BOOKED");
+            assertThat(response.billNumber()).startsWith("BL-");
+            assertThat(response.receiptNumber()).startsWith("RCP-");
+
+            var bill = jdbc.queryForMap(
+                    "select b.status,b.grand_total,b.paid_amount,b.outstanding_amount,"
+                            + "(select count(*) from patient_bill_items i where i.patient_bill_id=b.id) item_count,"
+                            + "(select count(*) from patient_receipts r join patient_payments p on p.id=r.patient_payment_id "
+                            + "where p.patient_bill_id=b.id) receipt_count "
+                            + "from patient_bills b where b.appointment_id=?",
+                    response.id());
+            assertThat(bill.get("status")).isEqualTo("ISSUED");
+            assertThat((java.math.BigDecimal) bill.get("grand_total")).isEqualByComparingTo("500");
+            assertThat((java.math.BigDecimal) bill.get("paid_amount")).isEqualByComparingTo("125");
+            assertThat((java.math.BigDecimal) bill.get("outstanding_amount")).isEqualByComparingTo("375");
+            assertThat(bill.get("item_count")).isEqualTo(1L);
+            assertThat(bill.get("receipt_count")).isEqualTo(1L);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void payNowFullPaymentCreatesBalancedBillPaymentAndReceiptWithoutChangingAppointmentStatus() {
+        Fixture f = fixture();
+        UUID methodId = createPaymentMethod(f.organization(), "ACTIVE");
+        authenticate(f);
+        try {
+            var response = service.create(paymentRequest(
+                    f, "PAY_NOW", methodId, new java.math.BigDecimal("500.00")));
+
+            assertThat(response.status()).isEqualTo("BOOKED");
+            assertThat(response.paymentStatus()).isEqualTo("PAID");
+            assertThat(response.paidAmount()).isEqualByComparingTo("500");
+            assertThat(response.outstandingAmount()).isEqualByComparingTo("0");
+            assertThat(response.receiptNumber()).startsWith("RCP-");
+
+            var bill = jdbc.queryForMap(
+                    "select b.id,b.grand_total,b.paid_amount,b.outstanding_amount,"
+                            + "(select count(*) from patient_bill_items i where i.patient_bill_id=b.id) item_count,"
+                            + "(select count(*) from patient_payments p where p.patient_bill_id=b.id) payment_count,"
+                            + "(select count(*) from patient_receipts r join patient_payments p "
+                            + "on p.id=r.patient_payment_id where p.patient_bill_id=b.id) receipt_count "
+                            + "from patient_bills b where b.appointment_id=?",
+                    response.id());
+            assertThat((java.math.BigDecimal) bill.get("grand_total")).isEqualByComparingTo("500");
+            assertThat((java.math.BigDecimal) bill.get("paid_amount")).isEqualByComparingTo("500");
+            assertThat((java.math.BigDecimal) bill.get("outstanding_amount")).isEqualByComparingTo("0");
+            assertThat(bill.get("item_count")).isEqualTo(1L);
+            assertThat(bill.get("payment_count")).isEqualTo(1L);
+            assertThat(bill.get("receipt_count")).isEqualTo(1L);
+
+            var payment = jdbc.queryForMap(
+                    "select amount,status,payment_method_id from patient_payments where patient_bill_id=?",
+                    bill.get("id"));
+            assertThat((java.math.BigDecimal) payment.get("amount")).isEqualByComparingTo("500");
+            assertThat(payment.get("status")).isEqualTo("SUCCESS");
+            assertThat(payment.get("payment_method_id")).isEqualTo(methodId);
+            assertThat(jdbc.queryForObject(
+                    "select status from appointments where id=?", String.class, response.id()))
+                    .isEqualTo("BOOKED");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void payLaterCreatesFullOutstandingBalanceWithoutPaymentOrReceipt() {
+        Fixture f = fixture();
+        authenticate(f);
+        try {
+            var response = service.create(f.request());
+
+            assertThat(response.status()).isEqualTo("BOOKED");
+            assertThat(response.paymentStatus()).isEqualTo("UNPAID");
+            assertThat(response.paidAmount()).isEqualByComparingTo("0");
+            assertThat(response.outstandingAmount()).isEqualByComparingTo("500");
+            var bill = jdbc.queryForMap(
+                    "select b.id,b.grand_total,b.paid_amount,b.outstanding_amount,"
+                            + "(select count(*) from patient_payments p where p.patient_bill_id=b.id) payment_count,"
+                            + "(select count(*) from patient_receipts r join patient_payments p "
+                            + "on p.id=r.patient_payment_id where p.patient_bill_id=b.id) receipt_count "
+                            + "from patient_bills b where b.appointment_id=?",
+                    response.id());
+            assertThat((java.math.BigDecimal) bill.get("grand_total")).isEqualByComparingTo("500");
+            assertThat((java.math.BigDecimal) bill.get("paid_amount")).isEqualByComparingTo("0");
+            assertThat((java.math.BigDecimal) bill.get("outstanding_amount")).isEqualByComparingTo("500");
+            assertThat(bill.get("payment_count")).isEqualTo(0L);
+            assertThat(bill.get("receipt_count")).isEqualTo(0L);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void multipleCollectionsRecalculateOutstandingAndCreateAnIndividualReceiptEach() {
+        Fixture f = fixture();
+        UUID cashMethodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        UUID upiMethodId = createPaymentMethod(f.organization(), "UPI", "UPI", "ACTIVE");
+        authenticate(f);
+        try {
+            var appointment = service.create(f.request());
+            UUID billId = jdbc.queryForObject(
+                    "select id from patient_bills where appointment_id=?", UUID.class, appointment.id());
+
+            var first = appointmentBillingService.collectPayment(appointment.id(),
+                    new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
+                            cashMethodId, new java.math.BigDecimal("125.00"), "INR", "CONSULT-CASH-1"));
+            assertThat(first.status()).isEqualTo("SUCCESS");
+            assertThat(billService.get(billId).paidAmount()).isEqualByComparingTo("125");
+            assertThat(billService.get(billId).outstandingAmount()).isEqualByComparingTo("375");
+
+            var second = appointmentBillingService.collectPayment(appointment.id(),
+                    new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
+                            upiMethodId, new java.math.BigDecimal("375.00"), "INR", "CONSULT-UPI-2"));
+            assertThat(second.status()).isEqualTo("SUCCESS");
+            var bill = billService.get(billId);
+            assertThat(bill.grandTotal()).isEqualByComparingTo("500");
+            assertThat(bill.paidAmount()).isEqualByComparingTo("500");
+            assertThat(bill.outstandingAmount()).isEqualByComparingTo("0");
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_payments where patient_bill_id=?", Integer.class, billId))
+                    .isEqualTo(2);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_receipts r join patient_payments p "
+                            + "on p.id=r.patient_payment_id where p.patient_bill_id=?",
+                    Integer.class, billId)).isEqualTo(2);
+            assertThat(jdbc.queryForObject(
+                    "select count(distinct payment_method_id) from patient_payments where patient_bill_id=?",
+                    Integer.class, billId)).isEqualTo(2);
+            var afterCollections = service.get(appointment.id());
+            assertThat(afterCollections.status()).isEqualTo("BOOKED");
+            assertThat(afterCollections.paymentStatus()).isEqualTo("PAID");
+            jdbc.update("update patient_payments set paid_at=now()-interval '2 minutes' where id=?", first.id());
+            jdbc.update("update patient_payments set paid_at=now()-interval '1 minute' where id=?", second.id());
+            var history = appointmentBillingService.paymentHistory(appointment.id());
+            assertThat(history).hasSize(2);
+            assertThat(history.getFirst().paymentId()).isEqualTo(second.id());
+            assertThat(history.getFirst().receiptNumber()).startsWith("RCP-");
+            assertThat(history.getFirst().paymentMethod()).isEqualTo("UPI");
+            assertThat(history.getFirst().transactionReference()).isEqualTo("CONSULT-UPI-2");
+            assertThat(history.getFirst().status()).isEqualTo("SUCCESS");
+            assertThat(history.getFirst().collectedBy()).isEqualTo(
+                    jdbc.queryForObject("select concat_ws(' ',first_name,last_name) from users where id=?",
+                            String.class, f.user()));
+            assertThat(history.get(1).paymentId()).isEqualTo(first.id());
+            assertThat(history.get(1).receiptNumber()).startsWith("RCP-");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void mixedCashAndUpiCreatesOneAtomicCollectionWithIndividualReceipts() {
+        Fixture f = fixture();
+        UUID cashMethodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        UUID upiMethodId = createPaymentMethod(f.organization(), "UPI", "UPI", "ACTIVE");
+        authenticate(f);
+        try {
+            var appointment = service.create(f.request());
+            var response = appointmentBillingService.collectMixedPayment(appointment.id(),
+                    mixedPaymentRequest(
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    cashMethodId, new java.math.BigDecimal("200.00"), null),
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    upiMethodId, new java.math.BigDecimal("300.00"), null)));
+
+            assertThat(response.collectedAmount()).isEqualByComparingTo("500");
+            assertThat(response.payments()).hasSize(2);
+            assertThat(response.payments()).extracting(
+                    com.hms.modules.patientbilling.dto.response.PatientPaymentResponse::paymentMethodId)
+                    .containsExactlyInAnyOrder(cashMethodId, upiMethodId);
+            assertThat(response.payments()).anySatisfy(payment -> {
+                assertThat(payment.paymentMethodId()).isEqualTo(cashMethodId);
+                assertThat(payment.amount()).isEqualByComparingTo("200");
+            });
+            assertThat(response.payments()).anySatisfy(payment -> {
+                assertThat(payment.paymentMethodId()).isEqualTo(upiMethodId);
+                assertThat(payment.amount()).isEqualByComparingTo("300");
+            });
+            assertThat(response.payments()).allSatisfy(payment ->
+                    assertThat(payment.status()).isEqualTo("SUCCESS"));
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_payments where patient_bill_id=?",
+                    Integer.class, appointment.patientBillId())).isEqualTo(2);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_receipts r join patient_payments p "
+                            + "on p.id=r.patient_payment_id where p.patient_bill_id=?",
+                    Integer.class, appointment.patientBillId())).isEqualTo(2);
+            assertThat(jdbc.queryForObject(
+                    "select count(distinct mixed_collection_id) from patient_payments "
+                            + "where patient_bill_id=? and mixed_collection_id=?",
+                    Integer.class, appointment.patientBillId(), response.collectionId())).isEqualTo(1);
+
+            var summary = service.get(appointment.id());
+            assertThat(summary.paidAmount()).isEqualByComparingTo("500");
+            assertThat(summary.outstandingAmount()).isEqualByComparingTo("0");
+            assertThat(summary.status()).isEqualTo("BOOKED");
+            assertThat(summary.paymentStatus()).isEqualTo("PAID");
+            var history = appointmentBillingService.paymentHistory(appointment.id());
+            assertThat(history).hasSize(2).allSatisfy(payment ->
+                    assertThat(payment.collectionId()).isEqualTo(response.collectionId()));
+            assertThat(history).extracting(AppointmentPaymentHistoryResponse::paymentMethod)
+                    .containsExactlyInAnyOrder("Cash", "UPI");
+            assertThat(history).allSatisfy(payment ->
+                    assertThat(payment.transactionReference()).isNull());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void mixedCashCardAndBankTransferPreservesEachTender() {
+        Fixture f = fixture();
+        UUID cashMethodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        UUID cardMethodId = createPaymentMethod(f.organization(), "Card", "CARD", "ACTIVE");
+        UUID bankMethodId = createPaymentMethod(f.organization(), "Bank Transfer", "BANK_TRANSFER", "ACTIVE");
+        authenticate(f);
+        try {
+            var appointment = service.create(f.request());
+            var response = appointmentBillingService.collectMixedPayment(appointment.id(),
+                    mixedPaymentRequest(
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    cashMethodId, new java.math.BigDecimal("200.00"), null),
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    cardMethodId, new java.math.BigDecimal("100.00"), "CARD-REF-1"),
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    bankMethodId, new java.math.BigDecimal("200.00"), "BANK-REF-1")));
+
+            assertThat(response.collectedAmount()).isEqualByComparingTo("500");
+            assertThat(response.payments()).hasSize(3);
+            assertThat(response.payments()).anySatisfy(payment -> {
+                assertThat(payment.paymentMethodId()).isEqualTo(cashMethodId);
+                assertThat(payment.amount()).isEqualByComparingTo("200");
+            });
+            assertThat(response.payments()).anySatisfy(payment -> {
+                assertThat(payment.paymentMethodId()).isEqualTo(cardMethodId);
+                assertThat(payment.amount()).isEqualByComparingTo("100");
+            });
+            assertThat(response.payments()).anySatisfy(payment -> {
+                assertThat(payment.paymentMethodId()).isEqualTo(bankMethodId);
+                assertThat(payment.amount()).isEqualByComparingTo("200");
+            });
+            assertThat(jdbc.queryForObject(
+                    "select paid_amount from patient_bills where appointment_id=?",
+                    java.math.BigDecimal.class, appointment.id())).isEqualByComparingTo("500");
+            var history = appointmentBillingService.paymentHistory(appointment.id());
+            assertThat(history).hasSize(3).allSatisfy(payment ->
+                    assertThat(payment.collectionId()).isEqualTo(response.collectionId()));
+            assertThat(history).extracting(AppointmentPaymentHistoryResponse::paymentMethod)
+                    .containsExactlyInAnyOrder("Cash", "Card", "Bank Transfer");
+            assertThat(history).extracting(AppointmentPaymentHistoryResponse::transactionReference)
+                    .containsExactlyInAnyOrder(null, "CARD-REF-1", "BANK-REF-1");
+            assertThat(history).allSatisfy(payment -> assertThat(payment.receiptNumber()).startsWith("RCP-"));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void partialMixedCollectionLeavesTheCorrectOutstandingBalance() {
+        Fixture f = fixture();
+        UUID cashMethodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        UUID upiMethodId = createPaymentMethod(f.organization(), "UPI", "UPI", "ACTIVE");
+        authenticate(f);
+        try {
+            var appointment = service.create(f.request());
+            var response = appointmentBillingService.collectMixedPayment(appointment.id(),
+                    mixedPaymentRequest(
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    cashMethodId, new java.math.BigDecimal("200.00"), null),
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    upiMethodId, new java.math.BigDecimal("100.00"), null)));
+
+            assertThat(response.collectedAmount()).isEqualByComparingTo("300");
+            var summary = service.get(appointment.id());
+            assertThat(summary.paidAmount()).isEqualByComparingTo("300");
+            assertThat(summary.outstandingAmount()).isEqualByComparingTo("200");
+            assertThat(summary.paymentStatus()).isEqualTo("PARTIALLY_PAID");
+            assertThat(summary.status()).isEqualTo("BOOKED");
+            assertThat(appointmentBillingService.paymentHistory(appointment.id()))
+                    .hasSize(2).allSatisfy(payment ->
+                            assertThat(payment.collectionId()).isEqualTo(response.collectionId()));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void mixedCollectionValidatesEveryEntryAndAggregateBeforeRecording() {
+        Fixture f = fixture();
+        UUID cashMethodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        UUID upiMethodId = createPaymentMethod(f.organization(), "UPI", "UPI", "ACTIVE");
+        authenticate(f);
+        try {
+            var appointment = service.create(f.request());
+            assertThatThrownBy(() -> appointmentBillingService.collectMixedPayment(appointment.id(),
+                    mixedPaymentRequest(
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    cashMethodId, java.math.BigDecimal.ZERO, null))))
+                    .isInstanceOf(com.hms.common.exception.BusinessValidationException.class);
+            assertThatThrownBy(() -> appointmentBillingService.collectMixedPayment(appointment.id(),
+                    mixedPaymentRequest(
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    cashMethodId, new java.math.BigDecimal("-1.00"), null))))
+                    .isInstanceOf(com.hms.common.exception.BusinessValidationException.class);
+            assertThatThrownBy(() -> appointmentBillingService.collectMixedPayment(appointment.id(),
+                    mixedPaymentRequest(
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    null, new java.math.BigDecimal("100.00"), null))))
+                    .isInstanceOf(com.hms.common.exception.BusinessValidationException.class);
+            assertThatThrownBy(() -> appointmentBillingService.collectMixedPayment(appointment.id(),
+                    mixedPaymentRequest(
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    cashMethodId, new java.math.BigDecimal("300.00"), null),
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    upiMethodId, new java.math.BigDecimal("300.00"), null))))
+                    .isInstanceOf(com.hms.common.exception.ConflictException.class);
+            assertThatThrownBy(() -> appointmentBillingService.collectMixedPayment(appointment.id(),
+                    mixedPaymentRequest(
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    cashMethodId, new java.math.BigDecimal("100.00"), "CASH-REF"))))
+                    .isInstanceOf(com.hms.common.exception.BusinessValidationException.class);
+
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_payments where patient_bill_id=?",
+                    Integer.class, appointment.patientBillId())).isZero();
+            assertThat(jdbc.queryForObject(
+                    "select outstanding_amount from patient_bills where appointment_id=?",
+                    java.math.BigDecimal.class, appointment.id())).isEqualByComparingTo("500");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void duplicateMixedCollectionRequestReturnsTheOriginalTenderGroup() {
+        Fixture f = fixture();
+        UUID cashMethodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        UUID upiMethodId = createPaymentMethod(f.organization(), "UPI", "UPI", "ACTIVE");
+        authenticate(f);
+        try {
+            var appointment = service.create(f.request());
+            var request = mixedPaymentRequest(
+                    new AppointmentMixedPaymentRequest.Entry(
+                            cashMethodId, new java.math.BigDecimal("200.00"), null),
+                    new AppointmentMixedPaymentRequest.Entry(
+                            upiMethodId, new java.math.BigDecimal("100.00"), null));
+            var first = idempotencyService.execute(
+                    "mixed-consult-payment-1", "APPOINTMENT_MIXED_PAYMENT:" + appointment.id(),
+                    "PATIENT_PAYMENT_CREATE", request,
+                    com.hms.modules.appointment.dto.response.AppointmentMixedPaymentResponse.class,
+                    () -> appointmentBillingService.collectMixedPayment(appointment.id(), request));
+            var repeated = idempotencyService.execute(
+                    "mixed-consult-payment-1", "APPOINTMENT_MIXED_PAYMENT:" + appointment.id(),
+                    "PATIENT_PAYMENT_CREATE", request,
+                    com.hms.modules.appointment.dto.response.AppointmentMixedPaymentResponse.class,
+                    () -> appointmentBillingService.collectMixedPayment(appointment.id(), request));
+
+            assertThat(repeated.collectionId()).isEqualTo(first.collectionId());
+            assertThat(repeated.payments()).extracting(
+                    com.hms.modules.patientbilling.dto.response.PatientPaymentResponse::id)
+                    .containsExactlyElementsOf(first.payments().stream()
+                            .map(com.hms.modules.patientbilling.dto.response.PatientPaymentResponse::id).toList());
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_payments where patient_bill_id=?",
+                    Integer.class, appointment.patientBillId())).isEqualTo(2);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_receipts r join patient_payments p "
+                            + "on p.id=r.patient_payment_id where p.patient_bill_id=?",
+                    Integer.class, appointment.patientBillId())).isEqualTo(2);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void concurrentMixedCollectionsCannotOverpayTheAppointmentBill() throws Exception {
+        Fixture f = fixture();
+        UUID cashMethodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        UUID upiMethodId = createPaymentMethod(f.organization(), "UPI", "UPI", "ACTIVE");
+        authenticate(f);
+        var appointment = service.create(f.request());
+        SecurityContextHolder.clearContext();
+        var request = mixedPaymentRequest(
+                new AppointmentMixedPaymentRequest.Entry(
+                        cashMethodId, new java.math.BigDecimal("200.00"), null),
+                new AppointmentMixedPaymentRequest.Entry(
+                        upiMethodId, new java.math.BigDecimal("100.00"), null));
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            List<Future<Boolean>> attempts = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                attempts.add(pool.submit(() -> {
+                    authenticate(f);
+                    ready.countDown();
+                    start.await(10, TimeUnit.SECONDS);
+                    try {
+                        appointmentBillingService.collectMixedPayment(appointment.id(), request);
+                        return true;
+                    } catch (com.hms.common.exception.ConflictException expected) {
+                        return false;
+                    } finally {
+                        SecurityContextHolder.clearContext();
+                    }
+                }));
+            }
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            int successes = 0;
+            for (Future<Boolean> attempt : attempts) {
+                if (attempt.get(30, TimeUnit.SECONDS)) successes++;
+            }
+            assertThat(successes).isEqualTo(1);
+        }
+        assertThat(jdbc.queryForObject(
+                "select count(*) from patient_payments where patient_bill_id=?",
+                Integer.class, appointment.patientBillId())).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                "select paid_amount from patient_bills where appointment_id=?",
+                java.math.BigDecimal.class, appointment.id())).isEqualByComparingTo("300");
+    }
+
+    @Test
+    void mixedCollectionRollsBackAllTendersWhenALaterTenderFails() {
+        Fixture f = fixture();
+        UUID cashMethodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        UUID upiMethodId = createPaymentMethod(f.organization(), "UPI", "UPI", "ACTIVE");
+        authenticate(f);
+        try {
+            var appointment = service.create(f.request());
+            AtomicInteger paymentAuditCalls = new AtomicInteger();
+            doAnswer(invocation -> {
+                AuditService.AuditEntry entry = invocation.getArgument(0);
+                if ("PATIENT_PAYMENT_CREATE".equals(entry.action())
+                        && paymentAuditCalls.incrementAndGet() == 2) {
+                    throw new IllegalStateException("Simulated second tender audit failure");
+                }
+                return invocation.callRealMethod();
+            }).when(auditService).record(any(AuditService.AuditEntry.class));
+
+            assertThatThrownBy(() -> appointmentBillingService.collectMixedPayment(appointment.id(),
+                    mixedPaymentRequest(
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    cashMethodId, new java.math.BigDecimal("200.00"), null),
+                            new AppointmentMixedPaymentRequest.Entry(
+                                    upiMethodId, new java.math.BigDecimal("100.00"), null))))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Simulated second tender audit failure");
+
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_payments where patient_bill_id=?",
+                    Integer.class, appointment.patientBillId())).isZero();
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_receipts r join patient_payments p "
+                            + "on p.id=r.patient_payment_id where p.patient_bill_id=?",
+                    Integer.class, appointment.patientBillId())).isZero();
+            assertThat(jdbc.queryForObject(
+                    "select paid_amount from patient_bills where appointment_id=?",
+                    java.math.BigDecimal.class, appointment.id())).isEqualByComparingTo("0");
+            assertThat(jdbc.queryForObject(
+                    "select outstanding_amount from patient_bills where appointment_id=?",
+                    java.math.BigDecimal.class, appointment.id())).isEqualByComparingTo("500");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void fullSubsequentPaymentUsesAppointmentBillAndKeepsAppointmentStatusIndependent() {
+        Fixture f = fixture();
+        UUID cashMethodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        authenticate(f);
+        try {
+            var appointment = service.create(f.request());
+            var payment = appointmentBillingService.collectPayment(appointment.id(),
+                    new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
+                            cashMethodId, new java.math.BigDecimal("500.00"), "INR", null));
+
+            var summary = service.get(appointment.id());
+            assertThat(payment.status()).isEqualTo("SUCCESS");
+            assertThat(summary.patientBillId()).isNotNull();
+            assertThat(summary.totalAmount()).isEqualByComparingTo("500");
+            assertThat(summary.paidAmount()).isEqualByComparingTo("500");
+            assertThat(summary.outstandingAmount()).isEqualByComparingTo("0");
+            assertThat(summary.paymentStatus()).isEqualTo("PAID");
+            assertThat(summary.status()).isEqualTo("BOOKED");
+            var history = appointmentBillingService.paymentHistory(appointment.id());
+            assertThat(history).hasSize(1);
+            assertThat(history.getFirst().paymentId()).isEqualTo(payment.id());
+            assertThat(history.getFirst().receiptNumber()).startsWith("RCP-");
+            assertThat(history.getFirst().transactionReference()).isNull();
+            assertThat(history.getFirst().paymentMethod()).isEqualTo("Cash");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void duplicateAppointmentPaymentRequestReturnsTheOriginalPayment() {
+        Fixture f = fixture();
+        UUID methodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        authenticate(f);
+        try {
+            var appointment = service.create(f.request());
+            var request = new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
+                    methodId, new java.math.BigDecimal("100.00"), "INR", null);
+            var first = idempotencyService.execute(
+                    "consult-payment-1", "APPOINTMENT_PAYMENT:" + appointment.id(),
+                    "PATIENT_PAYMENT_CREATE", request,
+                    com.hms.modules.patientbilling.dto.response.PatientPaymentResponse.class,
+                    () -> appointmentBillingService.collectPayment(appointment.id(), request));
+            var repeated = idempotencyService.execute(
+                    "consult-payment-1", "APPOINTMENT_PAYMENT:" + appointment.id(),
+                    "PATIENT_PAYMENT_CREATE", request,
+                    com.hms.modules.patientbilling.dto.response.PatientPaymentResponse.class,
+                    () -> appointmentBillingService.collectPayment(appointment.id(), request));
+
+            assertThat(repeated.id()).isEqualTo(first.id());
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_payments where patient_bill_id=?",
+                    Integer.class, appointment.patientBillId())).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_receipts r join patient_payments p "
+                            + "on p.id=r.patient_payment_id where p.patient_bill_id=?",
+                    Integer.class, appointment.patientBillId())).isEqualTo(1);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void concurrentAppointmentCollectionsCannotOverpayTheLinkedBill() throws Exception {
+        Fixture f = fixture();
+        UUID methodId = createPaymentMethod(f.organization(), "Cash", "CASH", "ACTIVE");
+        authenticate(f);
+        var appointment = service.create(f.request());
+        SecurityContextHolder.clearContext();
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            List<Future<Boolean>> attempts = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                attempts.add(pool.submit(() -> {
+                    authenticate(f);
+                    ready.countDown();
+                    start.await(10, TimeUnit.SECONDS);
+                    try {
+                        appointmentBillingService.collectPayment(appointment.id(),
+                                new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
+                                        methodId, new java.math.BigDecimal("300.00"), "INR", null));
+                        return true;
+                    } catch (com.hms.common.exception.ConflictException expected) {
+                        return false;
+                    } finally {
+                        SecurityContextHolder.clearContext();
+                    }
+                }));
+            }
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            int successes = 0;
+            for (Future<Boolean> attempt : attempts) {
+                if (attempt.get(30, TimeUnit.SECONDS)) successes++;
+            }
+            assertThat(successes).isEqualTo(1);
+        }
+        assertThat(jdbc.queryForObject(
+                "select paid_amount from patient_bills where appointment_id=?",
+                java.math.BigDecimal.class, appointment.id())).isEqualByComparingTo("300");
+        assertThat(jdbc.queryForObject(
+                "select outstanding_amount from patient_bills where appointment_id=?",
+                java.math.BigDecimal.class, appointment.id())).isEqualByComparingTo("200");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from patient_payments p join patient_bills b on b.id=p.patient_bill_id "
+                        + "where b.appointment_id=?",
+                Integer.class, appointment.id())).isEqualTo(1);
+    }
+
+    @Test
+    void payNowRejectsZeroNegativeAndOverFeeAmountsAndRollsBackBooking() {
+        for (java.math.BigDecimal amount : List.of(
+                java.math.BigDecimal.ZERO,
+                new java.math.BigDecimal("-0.01"),
+                new java.math.BigDecimal("500.01"))) {
+            Fixture f = fixture();
+            UUID methodId = createPaymentMethod(f.organization(), "ACTIVE");
+            authenticate(f);
+            try {
+                assertThatThrownBy(() -> service.create(paymentRequest(f, "PAY_NOW", methodId, amount)))
+                        .isInstanceOf(com.hms.common.exception.BusinessValidationException.class);
+                assertNoAppointmentBillOrPayment(f);
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
+        }
+    }
+
+    @Test
+    void payNowRejectsMissingInactiveAndForeignOrganizationPaymentMethods() {
+        for (String methodCase : List.of("MISSING", "INACTIVE", "FOREIGN_ORGANIZATION")) {
+            Fixture f = fixture();
+            UUID methodId = switch (methodCase) {
+                case "MISSING" -> null;
+                case "INACTIVE" -> createPaymentMethod(f.organization(), "INACTIVE");
+                default -> {
+                    Fixture anotherOrganization = fixture();
+                    yield createPaymentMethod(anotherOrganization.organization(), "ACTIVE");
+                }
+            };
+            authenticate(f);
+            try {
+                var failure = assertThatThrownBy(() -> service.create(paymentRequest(
+                        f, "PAY_NOW", methodId, new java.math.BigDecimal("100.00"))));
+                if ("MISSING".equals(methodCase)) {
+                    failure.isInstanceOf(com.hms.common.exception.BusinessValidationException.class);
+                } else {
+                    failure.isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+                }
+                assertNoAppointmentBillOrPayment(f);
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
+        }
+    }
+
+    @Test
+    void repeatingBookingRequestDoesNotCreateAnotherAppointmentOrBill() {
+        Fixture f = fixture();
+        authenticate(f);
+        try {
+            var created = service.create(f.request());
+
+            assertThatThrownBy(() -> service.create(f.request()))
+                    .isInstanceOf(com.hms.common.exception.ConflictException.class);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from appointments where doctor_id=?", Integer.class, f.doctor())).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_bills where appointment_id=?", Integer.class, created.id()))
+                    .isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_payments p join patient_bills b on b.id=p.patient_bill_id "
+                            + "where b.appointment_id=?",
+                    Integer.class, created.id())).isZero();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void databaseRejectsASecondPatientBillForTheSameAppointment() {
+        Fixture f = fixture();
+        authenticate(f);
+        try {
+            var appointment = service.create(f.request());
+            UUID secondBillId = UUID.randomUUID();
+
+            assertThatThrownBy(() -> jdbc.update(
+                    "insert into patient_bills(id,organization_id,branch_id,patient_id,appointment_id) "
+                            + "values(?,?,?,?,?)",
+                    secondBillId, f.organization(), f.branch(), f.request().patientId(), appointment.id()))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_bills where appointment_id=?", Integer.class, appointment.id()))
+                    .isEqualTo(1);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void appointmentAndBillingAccessIsDeniedAcrossOrganizationsAndBranches() {
+        Fixture f = fixture();
+        UUID methodId = createPaymentMethod(f.organization(), "ACTIVE");
+        authenticate(f);
+        UUID appointmentId;
+        try {
+            appointmentId = service.create(f.request()).id();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        UUID billId = jdbc.queryForObject(
+                "select id from patient_bills where appointment_id=?", UUID.class, appointmentId);
+
+        authenticateAs(UUID.randomUUID(), f.branch(), f.user());
+        try {
+            assertThatThrownBy(() -> billService.get(billId))
+                    .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+            assertThatThrownBy(() -> appointmentBillingService.paymentHistory(appointmentId))
+                    .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+            assertThatThrownBy(() -> appointmentBillingService.collectPayment(appointmentId,
+                    new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
+                            methodId, new java.math.BigDecimal("10.00"), "INR", null)))
+                    .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+            assertThatThrownBy(() -> appointmentBillingService.collectMixedPayment(appointmentId,
+                    mixedPaymentRequest(new AppointmentMixedPaymentRequest.Entry(
+                            methodId, new java.math.BigDecimal("10.00"), null))))
+                    .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+            assertThatThrownBy(() -> paymentService.create(billId,
+                    new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
+                            methodId, new java.math.BigDecimal("10.00"), "INR", null)))
+                    .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+
+        authenticateAs(f.organization(), UUID.randomUUID(), f.user());
+        try {
+            assertThatThrownBy(() -> billService.get(billId))
+                    .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+            assertThatThrownBy(() -> appointmentBillingService.paymentHistory(appointmentId))
+                    .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+            assertThatThrownBy(() -> appointmentBillingService.collectPayment(appointmentId,
+                    new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
+                            methodId, new java.math.BigDecimal("10.00"), "INR", null)))
+                    .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+            assertThatThrownBy(() -> appointmentBillingService.collectMixedPayment(appointmentId,
+                    mixedPaymentRequest(new AppointmentMixedPaymentRequest.Entry(
+                            methodId, new java.math.BigDecimal("10.00"), null))))
+                    .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+            assertThatThrownBy(() -> paymentService.create(billId,
+                    new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
+                            methodId, new java.math.BigDecimal("10.00"), "INR", null)))
+                    .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from patient_payments p join patient_bills b on b.id=p.patient_bill_id "
+                        + "where b.appointment_id=?",
+                Integer.class, appointmentId)).isZero();
+    }
+
+    @Test
+    void appointmentBillingCannotBeCreatedOutsideAuthorizedOrganizationOrBranch() {
+        for (boolean wrongOrganization : List.of(true, false)) {
+            Fixture f = fixture();
+            UUID organizationId = wrongOrganization ? UUID.randomUUID() : f.organization();
+            UUID branchId = wrongOrganization ? f.branch() : UUID.randomUUID();
+            authenticateAs(organizationId, branchId, f.user());
+            try {
+                assertThatThrownBy(() -> service.create(f.request()))
+                        .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+                assertNoAppointmentBillOrPayment(f);
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
         }
     }
 
@@ -128,7 +967,10 @@ class AppointmentConcurrencyIntegrationTests {
                 f.request().scheduledEndAt(),
                 f.request().reason(),
                 f.request().notes(),
-                f.request().consultationMode());
+                f.request().consultationMode(),
+                f.request().paymentChoice(),
+                f.request().paymentMethodId(),
+                f.request().amountReceived());
         authenticate(f);
         try {
             assertThatThrownBy(() -> service.create(invalidDepartmentRequest))
@@ -183,10 +1025,54 @@ class AppointmentConcurrencyIntegrationTests {
     }
 
     private void authenticate(Fixture f) {
-        var user = new AuthenticatedUser(f.user(), f.organization(), f.branch(), Set.of("RECEPTIONIST"),
-                Set.of("APPOINTMENT_CREATE", "DOCTOR_VIEW", "DEPARTMENT_VIEW"), 0L);
+        authenticateAs(f.organization(), f.branch(), f.user());
+    }
+
+    private void authenticateAs(UUID organizationId, UUID branchId, UUID userId) {
+        var user = new AuthenticatedUser(userId, organizationId, branchId, Set.of("RECEPTIONIST"),
+                Set.of("APPOINTMENT_CREATE", "APPOINTMENT_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
+                        "PATIENT_BILL_VIEW", "PATIENT_PAYMENT_VIEW", "DOCTOR_VIEW", "DEPARTMENT_VIEW"), 0L);
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
+    }
+
+    private UUID createPaymentMethod(UUID organizationId, String status) {
+        return createPaymentMethod(organizationId, "UPI", "UPI", status);
+    }
+
+    private UUID createPaymentMethod(UUID organizationId, String name, String code, String status) {
+        UUID methodId = UUID.randomUUID();
+        jdbc.update(
+                "insert into payment_methods(id,organization_id,name,code,status,created_at,updated_at) "
+                        + "values (?, ?, ?, ?, ?,now(),now())",
+                methodId, organizationId, name, code, status);
+        return methodId;
+    }
+
+    private AppointmentMixedPaymentRequest mixedPaymentRequest(
+            AppointmentMixedPaymentRequest.Entry... entries) {
+        return new AppointmentMixedPaymentRequest(List.of(entries), "INR");
+    }
+
+    private AppointmentRequest paymentRequest(
+            Fixture f, String choice, UUID paymentMethodId, java.math.BigDecimal amount) {
+        AppointmentRequest request = f.request();
+        return new AppointmentRequest(
+                request.patientId(), request.doctorId(), request.departmentId(), request.appointmentTypeId(),
+                request.scheduledStartAt(), request.scheduledEndAt(), request.reason(), request.notes(),
+                request.consultationMode(), choice, paymentMethodId, amount,
+                request.appointmentDate(), request.appointmentTime());
+    }
+
+    private void assertNoAppointmentBillOrPayment(Fixture f) {
+        assertThat(jdbc.queryForObject(
+                "select count(*) from appointments where doctor_id=?", Integer.class, f.doctor())).isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from patient_bills where patient_id=?", Integer.class, f.request().patientId()))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from patient_payments where patient_id=?", Integer.class, f.request().patientId()))
+                .isZero();
     }
 
     private UUID createDoctorStaff(Fixture f, UUID departmentId, String firstName, String middleName,
@@ -283,7 +1169,7 @@ class AppointmentConcurrencyIntegrationTests {
         Instant start = day.atTime(10, 0).atZone(ZoneId.of("Asia/Kolkata")).toInstant();
         return new Fixture(org, branch, user, doctor,
                 new AppointmentRequest(patient, doctor, dept, type, start, start.plusSeconds(1800),
-                        "Patient requested follow-up", null, "Hospital Visit"));
+                        "Patient requested follow-up", null, "Hospital Visit", null, null, null));
     }
 
     record Fixture(UUID organization, UUID branch, UUID user, UUID doctor, AppointmentRequest request) {

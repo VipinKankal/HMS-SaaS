@@ -40,6 +40,29 @@ public interface DepartmentRepository extends JpaRepository<Department, UUID> {
             where d.organizationId = :organizationId
               and d.branchId = :branchId
               and d.status = 'ACTIVE'
+              and exists (
+                  select 1
+                  from DoctorProfile doctor, User user, UserBranch userBranch,
+                       UserRole userRole, Role role, UserDepartment userDepartment
+                  where doctor.userId = user.id
+                    and user.organizationId = :organizationId
+                    and user.status = 'ACTIVE'
+                    and doctor.status = 'ACTIVE'
+                    and userBranch.userId = user.id
+                    and userBranch.organizationId = :organizationId
+                    and userBranch.branchId = :branchId
+                    and userBranch.status = 'ACTIVE'
+                    and userRole.userId = user.id
+                    and userRole.organizationId = :organizationId
+                    and userRole.branchId = :branchId
+                    and userRole.status = 'ACTIVE'
+                    and userRole.roleId = role.id
+                    and role.code = 'DOCTOR'
+                    and role.status = 'ACTIVE'
+                    and userDepartment.userId = user.id
+                    and userDepartment.departmentId = d.id
+                    and userDepartment.status = 'ACTIVE'
+              )
             order by d.name
             """)
     List<Department> findBookingDepartments(

@@ -123,8 +123,9 @@ class DoctorConsultationWorkflowServiceTest {
         return new AppointmentResponse(appointmentId,organizationId,branchId,patientId,UUID.randomUUID(),
                 UUID.randomUUID(),UUID.randomUUID(),"APT-1",Instant.now(),Instant.now().plusSeconds(1800),
                 status,null,doctorUserId,Instant.now(),Instant.now(),"Patient","MRN-1",34,"F",
-                "Doctor","Medicine","Consultation",null,null,null,status,UUID.randomUUID(),"NEW",
-                new java.math.BigDecimal("500"),"INR",7,null,true,Instant.now(),"Hospital Visit",null);
+                "Doctor","Medicine","Consultation",null,null,null,null,null,null,null,status,
+                UUID.randomUUID(),"NEW",
+                new java.math.BigDecimal("500"),"INR",7,null,true,Instant.now(),"Hospital Visit",null,null,null);
     }
 
     private ConsultationResponse consultation(String status) {

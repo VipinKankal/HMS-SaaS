@@ -16,11 +16,17 @@ public interface PatientBillRepository extends JpaRepository<PatientBill, UUID> 
     java.util.Optional<PatientBill> findByIdAndOrganizationIdAndBranchId(
             UUID id, UUID organizationId, UUID branchId);
 
+    java.util.Optional<PatientBill> findByAppointmentId(UUID appointmentId);
+
     org.springframework.data.domain.Page<PatientBill> findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(UUID patientId, UUID organizationId, org.springframework.data.domain.Pageable pageable);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from PatientBill b where b.id = :id")
     java.util.Optional<PatientBill> findForUpdate(@Param("id") UUID id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from PatientBill b where b.appointmentId = :appointmentId")
+    java.util.Optional<PatientBill> findByAppointmentIdForUpdate(@Param("appointmentId") UUID appointmentId);
 
     @Query("""
             select b from PatientBill b

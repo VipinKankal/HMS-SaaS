@@ -30,12 +30,16 @@ import com.hms.modules.patientbilling.dto.response.PatientRefundResponse;
 import com.hms.modules.patientbilling.entity.PatientBill;
 import com.hms.modules.patientbilling.entity.PatientPayment;
 import com.hms.modules.patientbilling.entity.PatientRefund;
+import com.hms.modules.patientbilling.entity.PatientRefundReceipt;
 import com.hms.modules.patientbilling.entity.RefundMethod;
 import com.hms.modules.patientbilling.repository.PatientBillRepository;
 import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
 import com.hms.modules.patientbilling.repository.PatientRefundRepository;
+import com.hms.modules.patientbilling.repository.PatientRefundReceiptRepository;
 import com.hms.modules.patientbilling.repository.RefundMethodRepository;
 import com.hms.modules.patientbilling.service.PatientRefundService;
+import com.hms.modules.opd.service.NumberingService;
+import org.springframework.jdbc.core.JdbcTemplate;
 @ExtendWith(MockitoExtension.class)
 class PatientRefundServiceTest {
     @Mock private com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
@@ -54,6 +58,8 @@ class PatientRefundServiceTest {
     @Mock
     private PatientBillRepository billRepository;
     @Mock
+    private PatientRefundReceiptRepository receiptRepository;
+    @Mock
     private RefundMethodRepository refundMethodRepository;
     @Mock
     private PatientRefundStatusTransitionPolicy transitionPolicy;
@@ -61,6 +67,10 @@ class PatientRefundServiceTest {
     private AuthorizationService authorizationService;
     @Mock
     private AuditService auditService;
+    @Mock
+    private NumberingService numberingService;
+    @Mock
+    private JdbcTemplate jdbc;
 
     @InjectMocks
     private PatientRefundService service;
@@ -90,6 +100,7 @@ class PatientRefundServiceTest {
         RefundMethod method = new RefundMethod();
         method.setId(methodId);
         method.setOrganizationId(organizationId);
+        method.setStatus("ACTIVE");
 
         when(paymentRepository.findForUpdate(paymentId)).thenReturn(Optional.of(payment));
         when(billRepository.findById(billId)).thenReturn(Optional.of(bill));
@@ -123,6 +134,7 @@ class PatientRefundServiceTest {
         RefundMethod method = new RefundMethod();
         method.setId(methodId);
         method.setOrganizationId(organizationId);
+        method.setStatus("ACTIVE");
 
         PatientRefund committed = new PatientRefund();
         committed.setId(UUID.randomUUID());
@@ -217,6 +229,57 @@ class PatientRefundServiceTest {
         assertThat(response.processedAt()).isNotNull();
         verify(authorizationService).requirePermission("PATIENT_REFUND_PROCESS");
         verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void processingConsultationRefundIssuesReceiptWithoutChangingBillTotals() {
+        UUID refundId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        UUID billId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        BigDecimal originalPaid = new BigDecimal("100.0000");
+        BigDecimal originalOutstanding = new BigDecimal("0.0000");
+
+        PatientRefund refund = new PatientRefund();
+        refund.setId(refundId);
+        refund.setPatientPaymentId(paymentId);
+        refund.setStatus("APPROVED");
+        refund.setAmount(new BigDecimal("25.0000"));
+        PatientPayment payment = paidPayment(paymentId, billId, originalPaid);
+        PatientBill bill = new PatientBill();
+        bill.setId(billId);
+        bill.setOrganizationId(organizationId);
+        bill.setBranchId(branchId);
+        bill.setAppointmentId(UUID.randomUUID());
+        bill.setPaidAmount(originalPaid);
+        bill.setOutstandingAmount(originalOutstanding);
+        PatientRefundReceipt receipt = new PatientRefundReceipt();
+
+        when(repository.findForUpdate(refundId)).thenReturn(Optional.of(refund));
+        when(paymentRepository.findForUpdate(paymentId)).thenReturn(Optional.of(payment));
+        when(billRepository.findById(billId)).thenReturn(Optional.of(bill));
+        when(repository.findByPatientPaymentId(paymentId)).thenReturn(List.of(refund));
+        when(repository.save(any(PatientRefund.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(numberingService.next("PATIENT_REFUND_RECEIPT", organizationId, branchId, "RFR-"))
+                .thenReturn("RFR-1");
+        when(authorizationService.currentUserId()).thenReturn(UUID.randomUUID());
+        when(receiptRepository.save(any(PatientRefundReceipt.class))).thenAnswer(invocation -> {
+            PatientRefundReceipt saved = invocation.getArgument(0);
+            receipt.setPatientRefundId(saved.getPatientRefundId());
+            receipt.setReceiptNumber(saved.getReceiptNumber());
+            return saved;
+        });
+
+        when(ipdPolicy.isIpdBill(billId)).thenReturn(false);
+
+        PatientRefundResponse response = service.process(refundId);
+
+        assertThat(response.status()).isEqualTo("PROCESSED");
+        assertThat(bill.getPaidAmount()).isEqualByComparingTo(originalPaid);
+        assertThat(bill.getOutstandingAmount()).isEqualByComparingTo(originalOutstanding);
+        assertThat(receipt.getPatientRefundId()).isEqualTo(refundId);
+        assertThat(receipt.getReceiptNumber()).isEqualTo("RFR-1");
+        verify(receiptRepository).save(any(PatientRefundReceipt.class));
     }
 
     @Test

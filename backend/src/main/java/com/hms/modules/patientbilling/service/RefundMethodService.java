@@ -44,16 +44,20 @@ public class RefundMethodService {
 
     @Transactional(readOnly = true)
     public PageResponse<RefundMethodResponse> list(String status, int page, int size) {
+        UUID organizationId = authorizationService.requireOrganizationId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<RefundMethod> results = status == null || status.isBlank()
-                ? repository.findAll(pageRequest)
-                : repository.findByStatus(status, pageRequest);
+                ? repository.findByOrganizationId(organizationId, pageRequest)
+                : repository.findByOrganizationIdAndStatus(organizationId, status, pageRequest);
         return PageResponse.from(results, RefundMethodMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public RefundMethodResponse get(UUID id) {
-        return RefundMethodMapper.toResponse(require(id));
+        UUID organizationId = authorizationService.requireOrganizationId();
+        RefundMethod entity = repository.findByIdAndOrganizationId(id, organizationId)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Refund method not found"));
+        return RefundMethodMapper.toResponse(entity);
     }
 
     @Transactional

@@ -1,5 +1,5 @@
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import { AppointmentBookingPage } from './AppointmentBookingPage';
 
@@ -8,12 +8,13 @@ const mocks = vi.hoisted(() => ({
   fetchDepartments: vi.fn(),
   fetchAppointmentTypes: vi.fn(),
   fetchBookingDoctors: vi.fn(),
-  fetchAvailableSlots: vi.fn(),
   fetchAppointmentList: vi.fn(),
+  fetchAppointmentBookingContext: vi.fn(),
   fetchConsultationFee: vi.fn(),
   fetchPatientDirectory: vi.fn(),
   getReceptionistContext: vi.fn(),
   fetchGenderMasters: vi.fn(),
+  fetchPaymentMethods: vi.fn(),
   createAppointment: vi.fn(),
 }));
 
@@ -22,8 +23,8 @@ vi.mock('../../appointments/services/appointmentApi', () => ({
   fetchDepartments: mocks.fetchDepartments,
   fetchAppointmentTypes: mocks.fetchAppointmentTypes,
   fetchBookingDoctors: mocks.fetchBookingDoctors,
-  fetchAvailableSlots: mocks.fetchAvailableSlots,
   fetchAppointmentList: mocks.fetchAppointmentList,
+  fetchAppointmentBookingContext: mocks.fetchAppointmentBookingContext,
   fetchConsultationFee: mocks.fetchConsultationFee,
   fetchPatientDirectory: mocks.fetchPatientDirectory,
   getReceptionistContext: mocks.getReceptionistContext,
@@ -31,6 +32,9 @@ vi.mock('../../appointments/services/appointmentApi', () => ({
 }));
 vi.mock('../../patients/services/patientApi', () => ({
   fetchGenderMasters: mocks.fetchGenderMasters,
+}));
+vi.mock('../../billing/services/billingApi', () => ({
+  fetchPaymentMethods: mocks.fetchPaymentMethods,
 }));
 vi.mock('@mui/x-date-pickers/LocalizationProvider', () => ({
   LocalizationProvider: ({ children }) => children,
@@ -71,7 +75,7 @@ vi.mock('@mui/x-date-pickers/DesktopTimePicker', () => ({
       <>
         <input
           id={props.id}
-          aria-label="Available time slot"
+          aria-label="Appointment time"
           type="text"
           value={value?.format('hh:mm A') ?? ''}
           disabled={disabled}
@@ -86,8 +90,9 @@ vi.mock('@mui/x-date-pickers/DesktopTimePicker', () => ({
             const minute = Number(match[2]);
             onChange({
               isValid: () => true,
-              hour: () => hour,
-              minute: () => minute,
+              format: (pattern) => pattern === 'HH:mm'
+                ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+                : `${String(hour % 12 || 12).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}`,
             });
           }}
         />
@@ -104,19 +109,6 @@ function localDate(value = new Date()) {
 const CARDIOLOGY_ID = '4c4a0000-0000-4000-8000-000000000001';
 const ORTHOPEDICS_ID = '4c4a0000-0000-4000-8000-000000000002';
 
-function slotsForDate(date) {
-  const [year, month, day] = date.split('-').map(Number);
-  const now = new Date();
-  const start = new Date(year, month - 1, day, now.getHours(), now.getMinutes(), 0, 0);
-  return [0, 30].map((offset) => {
-    const slotStart = new Date(start.getTime() + offset * 60_000);
-    return {
-      startAt: slotStart.toISOString(),
-      endAt: new Date(slotStart.getTime() + 30 * 60_000).toISOString(),
-    };
-  });
-}
-
 async function choosePatient() {
   fireEvent.change(screen.getByLabelText(/Select patient/), { target: { value: 'Asha' } });
   fireEvent.click(await screen.findByRole('option', { name: /Asha Verma/ }));
@@ -130,19 +122,26 @@ async function chooseDoctor(department = CARDIOLOGY_ID) {
   const doctorSelect = screen.getByLabelText('Doctor *');
   await waitFor(() => expect(doctorSelect.disabled).toBe(false));
   fireEvent.change(doctorSelect, { target: { value: department === CARDIOLOGY_ID ? 'doctor-cardio' : 'doctor-ortho' } });
-  await waitFor(() => expect(mocks.fetchAvailableSlots).toHaveBeenCalled());
 }
 
 describe('AppointmentBookingPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getReceptionistContext.mockResolvedValue({ branchId: 'branch-1', branchName: 'Main branch' });
+    mocks.fetchAppointmentBookingContext.mockResolvedValue({
+      timezone: 'Asia/Kolkata',
+      currentDate: localDate(),
+      currentTime: '10:30:00',
+    });
     mocks.fetchDepartments.mockResolvedValue([
       { id: CARDIOLOGY_ID, name: 'Cardiology', activeDoctorCount: 4, inactiveDoctorCount: 2 },
       { id: ORTHOPEDICS_ID, name: 'Orthopedics', activeDoctorCount: 1, inactiveDoctorCount: 0 },
     ]);
     mocks.fetchAppointmentTypes.mockResolvedValue({
-      content: [{ id: 'type-new', name: 'New consultation', code: 'NEW' }],
+      content: [
+        { id: 'type-new', name: 'New consultation', code: 'NEW', branchId: 'branch-1' },
+        { id: 'type-follow-up', name: 'Follow-up consultation', code: 'FOLLOW_UP', branchId: 'branch-1' },
+      ],
     });
     mocks.fetchBookingDoctors.mockImplementation(async (departmentId) => (
       departmentId === CARDIOLOGY_ID
@@ -162,7 +161,6 @@ describe('AppointmentBookingPage', () => {
           specialization: 'Joint Replacement',
         }]
     ));
-    mocks.fetchAvailableSlots.mockImplementation(async ({ date }) => slotsForDate(date));
     mocks.fetchAppointmentList.mockResolvedValue({ content: [] });
     mocks.fetchConsultationFee.mockResolvedValue({
       fee: 500,
@@ -180,24 +178,36 @@ describe('AppointmentBookingPage', () => {
       }],
     });
     mocks.fetchGenderMasters.mockResolvedValue([]);
+    mocks.fetchPaymentMethods.mockResolvedValue([
+      { id: 'payment-cash', name: 'Cash' },
+      { id: 'payment-upi', name: 'UPI' },
+    ]);
     mocks.createAppointment.mockResolvedValue({
       id: 'appointment-1',
       bookedAt: '2026-12-10T12:00:00Z',
+      paymentStatus: 'UNPAID',
+      billNumber: 'BL-000001',
     });
   });
 
   afterEach(cleanup);
 
-  it('allows selecting new or follow-up consultation type', async () => {
+  it('shows the current branch consultation types and hides the default branch field', async () => {
     render(<AppointmentBookingPage />);
     const consultationTypeSelect = await screen.findByLabelText('Consultation type *');
 
+    await waitFor(() => expect(consultationTypeSelect.options).toHaveLength(3));
+    expect(screen.getByRole('heading', { name: /Appointment summary/i })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /In person/ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Video call/ })).toBeTruthy();
     expect([...consultationTypeSelect.options].map((option) => option.textContent)).toEqual([
+      'Select consultation type',
       'New consultation',
       'Follow-up consultation',
     ]);
-    fireEvent.change(consultationTypeSelect, { target: { value: 'FOLLOW_UP' } });
-    expect(consultationTypeSelect.value).toBe('FOLLOW_UP');
+    expect(screen.queryByLabelText('Branch')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /Follow-up consultation/ }));
+    expect(consultationTypeSelect.value).toBe('type-follow-up');
   });
 
   it('shows department doctor counts with active and inactive indicators', async () => {
@@ -219,37 +229,55 @@ describe('AppointmentBookingPage', () => {
 
     fireEvent.focus(patientSearch);
 
-    expect(await screen.findByRole('option', { name: /Asha Verma/ })).toBeTruthy();
+    const patientOption = await screen.findByRole('option', { name: /Asha Verma/ });
+    expect(patientOption).toBeTruthy();
+    fireEvent.click(patientOption);
+
+    expect(screen.getByText('Patient search')).toBeTruthy();
+    expect(screen.getByText('Selected patient')).toBeTruthy();
+    expect(patientSearch.value).toBe('Asha Verma');
+    expect(screen.getByText(/Asha Verma ·/)).toBeTruthy();
     expect(mocks.fetchPatientDirectory).toHaveBeenCalledWith({ query: '', size: 8 });
   });
 
-  it('defaults the date and time locally and reports missing required selections by field', async () => {
+  it('defaults the date and time from the branch timezone and reports missing required selections', async () => {
     render(<AppointmentBookingPage />);
 
     const dateInput = await screen.findByLabelText('Appointment date');
-    const timeInput = screen.getByLabelText('Available time slot');
+    const timeInput = screen.getByLabelText('Appointment time');
     expect(dateInput.value).toBe(localDate());
-    expect(timeInput.value).toMatch(/^\d{2}:\d{2} (AM|PM)$/);
+    expect(timeInput.value).toBe('10:30 AM');
 
-    fireEvent.click(screen.getByRole('button', { name: /Review appointment/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review appointment from summary' }));
     expect(await screen.findByText('Select a patient.')).toBeTruthy();
     expect(screen.getByText('Select a department.')).toBeTruthy();
     expect(screen.getByText('Select a doctor.')).toBeTruthy();
   });
 
-  it('reports missing appointment date, available time, and consultation mode by field', async () => {
+  it('reports missing appointment date, time, and consultation mode by field', async () => {
     render(<AppointmentBookingPage />);
     await screen.findByLabelText('Department *');
     await chooseDoctor();
 
-    fireEvent.change(screen.getByLabelText('Available time slot'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Appointment time'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Appointment date'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Consultation mode *'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: /Review appointment/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review appointment from summary' }));
 
     expect(await screen.findByText('Select an appointment date.')).toBeTruthy();
-    expect(screen.getByText('Select an available time.')).toBeTruthy();
+    expect(screen.getByText('Select a valid appointment time.')).toBeTruthy();
     expect(screen.getByText('Select a consultation mode.')).toBeTruthy();
+  });
+
+  it('rejects a date earlier than the branch-local current date', async () => {
+    render(<AppointmentBookingPage />);
+    const appointmentDate = await screen.findByLabelText('Appointment date');
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    fireEvent.change(appointmentDate, { target: { value: localDate(yesterday) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review appointment from summary' }));
+
+    expect(await screen.findByText('Appointment date cannot be in the past.')).toBeTruthy();
   });
 
   it('filters doctors by department and clears the selected doctor when department changes', async () => {
@@ -272,6 +300,88 @@ describe('AppointmentBookingPage', () => {
     expect([...doctorSelect.options].map((option) => option.value)).not.toContain('doctor-cardio');
   });
 
+  it('refreshes the consultation fee when the selected consultation type changes', async () => {
+    mocks.fetchConsultationFee.mockImplementation(async ({ appointmentTypeId }) => ({
+    fee: appointmentTypeId === 'type-follow-up' ? 300 : 500,
+    currencyCode: 'INR',
+    consultationType: appointmentTypeId === 'type-follow-up' ? 'FOLLOW_UP' : 'NEW',
+    eligibility: { eligible: true },
+    }));
+    render(<AppointmentBookingPage />);
+    await choosePatient();
+    await chooseDoctor();
+
+    const summary = within(screen.getByRole('complementary', { name: 'Appointment summary' }));
+    await waitFor(() => expect(summary.getByText('INR 500')).toBeTruthy());
+    fireEvent.click(screen.getByRole('radio', { name: /Follow-up consultation/ }));
+
+    await waitFor(() => expect(summary.getByText('INR 300')).toBeTruthy());
+    expect(mocks.fetchConsultationFee).toHaveBeenLastCalledWith(expect.objectContaining({
+    appointmentTypeId: 'type-follow-up',
+    }));
+  });
+
+  it('shows a toast when the patient is not eligible for the selected follow-up type', async () => {
+    mocks.fetchConsultationFee.mockImplementation(async ({ appointmentTypeId }) => {
+      if (appointmentTypeId === 'type-follow-up') {
+        throw new Error(
+          'This patient is not eligible for a follow-up consultation; choose a new consultation'
+        );
+      }
+      return { fee: 500, currencyCode: 'INR', consultationType: 'NEW' };
+    });
+    render(<AppointmentBookingPage />);
+    await choosePatient();
+    await chooseDoctor();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Follow-up consultation/ }));
+
+    expect((await screen.findByRole('status')).textContent).toContain(
+      'This patient is not eligible for a follow-up consultation; choose a new consultation'
+    );
+  });
+
+  it('shows the follow-up toast when fee lookup fails with a generic API error', async () => {
+    mocks.fetchConsultationFee.mockRejectedValue(new Error('A request parameter has an invalid format'));
+    render(<AppointmentBookingPage />);
+    await choosePatient();
+    await chooseDoctor();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Follow-up consultation/ }));
+
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain(
+      'A request parameter has an invalid format'
+    );
+  });
+
+  it('shows an ineligibility toast and does not display a New fee from a successful response', async () => {
+    mocks.fetchConsultationFee.mockImplementation(async ({ appointmentTypeId }) => ({
+      fee: 600,
+      currencyCode: 'INR',
+      consultationType: 'NEW',
+      eligibility: appointmentTypeId === 'type-follow-up'
+        ? { eligible: false, reason: 'NO_QUALIFYING_COMPLETED_CONSULTATION', feeType: 'NEW' }
+        : { eligible: false, feeType: 'NEW' },
+    }));
+    render(<AppointmentBookingPage />);
+    await choosePatient();
+    await chooseDoctor();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Follow-up consultation/ }));
+
+    expect((await screen.findByRole('status')).textContent).toContain(
+      'This patient is not eligible for a follow-up consultation; choose a new consultation'
+    );
+    expect(
+      within(screen.getByRole('complementary', { name: 'Appointment summary' }))
+        .getByText('Not configured')
+    ).toBeTruthy();
+    expect(screen.getAllByText(
+      'This patient is not eligible for a follow-up consultation; choose a new consultation'
+    )).toHaveLength(1);
+  });
+
   it('shows doctor API failures without falling back to other doctors', async () => {
     mocks.fetchBookingDoctors.mockRejectedValueOnce(new Error('Doctors request failed (503).'));
     render(<AppointmentBookingPage />);
@@ -284,7 +394,7 @@ describe('AppointmentBookingPage', () => {
       .not.toContain('doctor-ortho');
   });
 
-  it('requires an available selected time and persists the appointment details with the server booking time', async () => {
+  it('accepts a manually selected future time and submits the date and time without slot lookups', async () => {
     render(<AppointmentBookingPage />);
     await screen.findByLabelText(/Select patient/);
     await choosePatient();
@@ -295,21 +405,9 @@ describe('AppointmentBookingPage', () => {
     tomorrow.setDate(tomorrow.getDate() + 1);
     const nextDate = localDate(tomorrow);
     fireEvent.change(dateInput, { target: { value: nextDate } });
-    await waitFor(() => expect(mocks.fetchAvailableSlots).toHaveBeenLastCalledWith({
-      doctorId: 'doctor-cardio',
-      departmentId: CARDIOLOGY_ID,
-      date: nextDate,
-    }));
-
-    const selectedSlot = slotsForDate(nextDate)[1];
-    const selectedTime = new Date(selectedSlot.startAt).toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
-    fireEvent.change(screen.getByLabelText('Available time slot'), { target: { value: selectedTime } });
+    fireEvent.change(screen.getByLabelText('Appointment time'), { target: { value: '08:15 PM' } });
     fireEvent.change(screen.getByLabelText(/Appointment reason/), { target: { value: 'Follow-up' } });
-    fireEvent.click(screen.getByRole('button', { name: /Review appointment/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review appointment from summary' }));
     expect(await screen.findByRole('heading', { name: 'Review appointment' })).toBeTruthy();
     expect(screen.getByText('Follow-up')).toBeTruthy();
     expect(screen.getByText('Hospital Visit')).toBeTruthy();
@@ -323,8 +421,91 @@ describe('AppointmentBookingPage', () => {
       doctorId: 'doctor-cardio',
       consultationMode: 'Hospital Visit',
       reason: 'Follow-up',
-      scheduledStartAt: selectedSlot.startAt,
-      scheduledEndAt: selectedSlot.endAt,
+      appointmentDate: nextDate,
+      appointmentTime: '20:15',
+      paymentChoice: 'PAY_LATER',
+      paymentMethodId: null,
+      amountReceived: null,
     }));
+    expect(mocks.fetchConsultationFee).toHaveBeenCalledWith(expect.objectContaining({
+      appointmentDate: nextDate,
+      appointmentTime: '20:15',
+    }));
+    expect(mocks.fetchAppointmentBookingContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('records a partial Pay Now choice with the active method and shows its receipt', async () => {
+    mocks.createAppointment.mockResolvedValueOnce({
+      id: 'appointment-paid',
+      bookedAt: '2026-12-10T12:00:00Z',
+      paymentStatus: 'PARTIALLY_PAID',
+      billNumber: 'BL-000002',
+      receiptNumber: 'RCP-000002',
+    });
+    render(<AppointmentBookingPage />);
+    await screen.findByLabelText(/Select patient/);
+    await choosePatient();
+    await chooseDoctor();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Pay now/ }));
+    expect(await screen.findByRole('dialog', { name: 'Collect consultation payment' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByLabelText('Payment method *').disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText('Payment method *'), { target: { value: 'payment-upi' } });
+    fireEvent.change(screen.getByLabelText('Amount received *'), { target: { value: '125' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save payment details' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const appointmentSummary = within(
+      screen.getByRole('complementary', { name: 'Appointment summary' })
+    );
+    expect(appointmentSummary.getByText('Payment')).toBeTruthy();
+    expect(appointmentSummary.getByText('UPI')).toBeTruthy();
+    expect(appointmentSummary.getByRole('button', { name: 'Edit payment details' })).toBeTruthy();
+    expect(appointmentSummary.getByRole('button', { name: 'Cancel Pay Now payment' })).toBeTruthy();
+    fireEvent.click(appointmentSummary.getByRole('button', { name: 'Edit payment details' }));
+    expect(await screen.findByRole('dialog', { name: 'Collect consultation payment' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save payment details' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Review appointment from summary' }));
+
+    expect(await screen.findByRole('heading', { name: 'Review appointment' })).toBeTruthy();
+    expect(screen.getByText('UPI')).toBeTruthy();
+    expect(screen.getByText(/125/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+    expect(await screen.findByText(/Receipt: RCP-000002/)).toBeTruthy();
+    expect(mocks.createAppointment).toHaveBeenCalledWith(expect.objectContaining({
+      paymentChoice: 'PAY_NOW',
+      paymentMethodId: 'payment-upi',
+      amountReceived: 125,
+    }));
+  });
+
+  it('cancels the Pay Now dialog and reverts to Pay Later', async () => {
+    render(<AppointmentBookingPage />);
+    await screen.findByLabelText(/Select patient/);
+
+    fireEvent.click(screen.getByRole('radio', { name: /Pay now/ }));
+    expect(await screen.findByRole('dialog', { name: 'Collect consultation payment' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('radio', { name: /Pay later/ }).checked).toBe(true);
+  });
+
+  it('provides a Review appointment action in the appointment summary', async () => {
+    render(<AppointmentBookingPage />);
+    await screen.findByLabelText(/Select patient/);
+
+    const summary = within(screen.getByRole('complementary', { name: 'Appointment summary' }));
+    expect(screen.queryByRole('button', { name: '← Back to appointments' })).toBeNull();
+    expect(
+      summary.getByRole('button', { name: 'Back to appointments from summary' })
+    ).toBeTruthy();
+    expect(
+      summary.getByRole('button', { name: 'Cancel appointment booking from summary' })
+    ).toBeTruthy();
+    fireEvent.click(summary.getByRole('button', { name: 'Review appointment from summary' }));
+
+    expect(await screen.findByText('Select a patient.')).toBeTruthy();
   });
 });

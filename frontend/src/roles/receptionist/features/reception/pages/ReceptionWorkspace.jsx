@@ -8,16 +8,19 @@ import {
   LogOut,
   Activity,
   BedDouble,
+  UserRound,
   CreditCard,
   ChevronDown,
   CalendarDays,
   LayoutDashboard,
-  UserRound,
 } from 'lucide-react';
 
+import { fetchAdmissions } from '../../ipd/services/ipdApi';
 import { IPDManagement } from '../../ipd/pages/IPDManagement';
 import { BillingPayments } from '../../billing/pages/BillingPayments';
+import { fetchAllPatientBills } from '../../billing/services/billingApi';
 import { PatientManagement } from '../../patients/pages/PatientManagement';
+import { fetchPatientDirectory } from '../../patients/services/patientApi';
 import { hasSessionPermission } from '../../../../../services/sessionManager';
 import { fetchAppointmentList } from '../../appointments/services/appointmentApi';
 import { HospitalLogoutDialog } from '../../../../../components/HospitalLogoutDialog';
@@ -25,9 +28,6 @@ import { AppointmentManagement } from '../../appointments/pages/AppointmentManag
 import { PatientRegistrationPage } from '../../patients/forms/PatientRegistrationPage';
 import { AppointmentBookingPage } from '../../appointments/forms/AppointmentBookingPage';
 import { MyProfilePage } from '../../../../../features/account-profile/pages/MyProfilePage';
-import { fetchPatientDirectory } from '../../patients/services/patientApi';
-import { fetchAllPatientBills } from '../../billing/services/billingApi';
-import { fetchAdmissions } from '../../ipd/services/ipdApi';
 
 const navItems = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -230,7 +230,10 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
         </header>
         <div className="content-area">
           {isBookingAppointmentPage ? (
-            <AppointmentBookingPage onBack={() => setIsBookingAppointmentPage(false)} />
+            <AppointmentBookingPage
+              onBack={() => setIsBookingAppointmentPage(false)}
+              onToast={showToast}
+            />
           ) : activeNav === 'Appointments' ? (
             <AppointmentManagement onBook={bookAppointment} onToast={showToast} />
           ) : activeNav === 'Patients' ? (
@@ -282,8 +285,7 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
           ) : (
             <ReceptionOverview onNavigate={navigate} onBook={bookAppointment} />
           )}
-          <footer className="page-footer"><span>Hospital Management System <span className="footer-dot">·</span> Reception Workspace</span></footer>
-        </div>
+         </div>
       </main>
       {toast && <div role="status" className="toast"><Check size={16} />{toast}<button aria-label="Dismiss" onClick={() => setToast('')}><X size={15} /></button></div>}
       {logoutOpen && <HospitalLogoutDialog role="RECEPTIONIST" onCancel={() => setLogoutOpen(false)} />}

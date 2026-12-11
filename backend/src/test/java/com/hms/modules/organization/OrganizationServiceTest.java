@@ -28,6 +28,7 @@ import com.hms.modules.organization.dto.response.OrganizationResponse;
 import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.modules.organization.service.OrganizationService;
+import com.hms.modules.patientbilling.service.PaymentMethodService;
 @ExtendWith(MockitoExtension.class)
 class OrganizationServiceTest {
     @Mock private com.hms.security.TenantAdministrationAccessService access;
@@ -39,11 +40,14 @@ class OrganizationServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock
+    private PaymentMethodService paymentMethodService;
+
     private OrganizationService service;
 
     @BeforeEach
     void createService() {
-        service = new OrganizationService(repository, access, auditService, displayCodes,
+        service = new OrganizationService(repository, access, auditService, displayCodes, paymentMethodService,
                 "http://{slug}.hms.com:3039/login");
     }
 
@@ -68,6 +72,7 @@ class OrganizationServiceTest {
         assertThat(response.id()).isEqualTo(id);
         assertThat(response.code()).isEqualTo("HSP-000001");
         assertThat(response.name()).isEqualTo("Acme Hospital");
+        verify(paymentMethodService).ensureDefaultMethods(id);
         verify(access).permission("ORGANIZATION_CREATE");
     }
 

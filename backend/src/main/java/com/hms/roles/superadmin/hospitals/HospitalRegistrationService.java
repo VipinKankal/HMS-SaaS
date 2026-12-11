@@ -8,6 +8,7 @@ import com.hms.modules.notification.event.NotificationEvent;
 import com.hms.modules.notification.event.NotificationEventPublisher;
 import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.patientbilling.service.PaymentMethodService;
 import com.hms.modules.timeline.entity.HospitalRegistrationStep;
 import com.hms.modules.timeline.repository.HospitalRegistrationStepRepository;
 import com.hms.modules.timeline.service.TimelineService;
@@ -34,6 +35,7 @@ public class HospitalRegistrationService {
     private final AuthorizationService authorization;
     private final IdempotencyService idempotency;
     private final OrganizationRepository organizations;
+    private final PaymentMethodService paymentMethods;
     private final DisplayCodeService displayCodes;
     private final AuditService audit;
     private final NotificationEventPublisher notificationPublisher;
@@ -43,11 +45,12 @@ public class HospitalRegistrationService {
     private final TenantUrlBuilder tenantUrls;
 
     public HospitalRegistrationService(AuthorizationService authorization, IdempotencyService idempotency,
-            OrganizationRepository organizations, DisplayCodeService displayCodes,
+            OrganizationRepository organizations, PaymentMethodService paymentMethods, DisplayCodeService displayCodes,
             AuditService audit, NotificationEventPublisher notificationPublisher,
             HospitalRegistrationStepRepository registrationSteps, TimelineService timelineService,
             HospitalUrlService hospitalUrls, TenantUrlBuilder tenantUrls) {
         this.authorization = authorization; this.idempotency = idempotency; this.organizations = organizations;
+        this.paymentMethods = paymentMethods;
         this.displayCodes = displayCodes; this.audit = audit;
         this.notificationPublisher = notificationPublisher;
         this.registrationSteps = registrationSteps;
@@ -86,6 +89,7 @@ public class HospitalRegistrationService {
         organization.setSlug(com.hms.modules.organization.service.OrganizationService.slugify(request.hospitalName()));
         if (organizations.existsBySlug(organization.getSlug())) throw new ConflictException("HOSPITAL_SLUG_ALREADY_EXISTS", "A hospital with this name already exists");
         Organization saved = organizations.save(organization);
+        paymentMethods.ensureDefaultMethods(saved.getId());
         String reservedHospitalUrl = tenantUrls.loginUrl(saved.getSlug());
         hospitalUrls.reserveUrl(saved.getId(), saved.getSlug(), reservedHospitalUrl);
         if (audit != null) audit.record(AuditService.AuditEntry.of("ORGANIZATION", "HOSPITAL_REGISTERED", "Organization", saved.getId()));

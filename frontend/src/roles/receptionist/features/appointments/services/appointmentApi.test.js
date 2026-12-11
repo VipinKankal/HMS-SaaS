@@ -1,7 +1,19 @@
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 
 import { roleApiFetch } from '../../../../../services/roleApiClient';
-import { fetchDepartments, createAppointment, fetchBookingDoctors } from './appointmentApi';
+import {
+  fetchDepartments,
+  createAppointment,
+  fetchRefundMethods,
+  fetchBookingDoctors,
+  requestPatientRefund,
+  fetchAppointmentDetails,
+  fetchPatientRefundReceipt,
+  collectAppointmentPayment,
+  fetchAppointmentBookingContext,
+  fetchAppointmentPaymentHistory,
+  collectMixedAppointmentPayment,
+} from './appointmentApi';
 
 vi.mock('../../../../../services/roleApiClient', () => ({
   roleApiFetch: vi.fn(),
@@ -18,8 +30,8 @@ describe('appointment API', () => {
       departmentId: 'department-1',
       doctorId: 'doctor-1',
       appointmentTypeId: 'type-1',
-      scheduledStartAt: '2026-12-11T04:00:00Z',
-      scheduledEndAt: '2026-12-11T04:30:00Z',
+      appointmentDate: '2026-12-11',
+      appointmentTime: '09:30',
       consultationMode: 'Hospital Visit',
       reason: null,
       notes: null,
@@ -38,6 +50,187 @@ describe('appointment API', () => {
       body: JSON.stringify(payload),
     });
     expect(JSON.parse(roleApiFetch.mock.calls[0][2].body)).not.toHaveProperty('bookedAt');
+  });
+
+  it('loads the branch timezone and local appointment date/time defaults', async () => {
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          timezone: 'Asia/Kolkata',
+          currentDate: '2026-12-10',
+          currentTime: '09:30:00',
+        },
+      }),
+    });
+
+    await expect(fetchAppointmentBookingContext()).resolves.toEqual({
+      timezone: 'Asia/Kolkata',
+      currentDate: '2026-12-10',
+      currentTime: '09:30:00',
+    });
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'RECEPTIONIST',
+      '/api/v1/appointments/context/booking',
+      { method: 'GET' }
+    );
+  });
+
+  it('loads scoped appointment billing details and payment history', async () => {
+    roleApiFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { id: 'appointment-1', patientBillId: 'bill-1' } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: [{ paymentId: 'payment-1', receiptNumber: 'RCP-1' }] }),
+      });
+
+    await expect(fetchAppointmentDetails('appointment-1')).resolves.toEqual({
+      id: 'appointment-1',
+      patientBillId: 'bill-1',
+    });
+    await expect(fetchAppointmentPaymentHistory('appointment-1')).resolves.toEqual([
+      { paymentId: 'payment-1', receiptNumber: 'RCP-1' },
+    ]);
+    expect(roleApiFetch).toHaveBeenNthCalledWith(
+      1,
+      'RECEPTIONIST',
+      '/api/v1/appointments/appointment-1',
+      { method: 'GET' }
+    );
+    expect(roleApiFetch).toHaveBeenNthCalledWith(
+      2,
+      'RECEPTIONIST',
+      '/api/v1/appointments/appointment-1/payments',
+      { method: 'GET' }
+    );
+  });
+
+  it('collects an appointment payment with the idempotency key', async () => {
+    const payload = {
+      paymentMethodId: 'method-1',
+      amount: 125,
+      currencyCode: 'INR',
+      referenceNumber: 'UPI-REF-1',
+    };
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: 'payment-1' } }),
+    });
+
+    await collectAppointmentPayment('appointment-1', payload, 'attempt-1');
+
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'RECEPTIONIST',
+      '/api/v1/appointments/appointment-1/payments',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': 'attempt-1',
+        },
+        body: JSON.stringify(payload),
+      }
+    );
+  });
+
+  it('loads active refund methods for the appointment refund request form', async () => {
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: { content: [{ id: 'refund-method-1', status: 'ACTIVE' }] } }),
+    });
+
+    await expect(fetchRefundMethods()).resolves.toEqual([
+      { id: 'refund-method-1', status: 'ACTIVE' },
+    ]);
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'RECEPTIONIST',
+      '/api/v1/refund-methods?status=ACTIVE&page=0&size=100',
+      { method: 'GET' }
+    );
+  });
+
+  it('submits refund requests with an idempotency key', async () => {
+    const payload = {
+      patientPaymentId: 'payment-1',
+      refundMethodId: 'refund-method-1',
+      amount: '25.00',
+      reason: 'Duplicate collection',
+    };
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: 'refund-1', status: 'REQUESTED' } }),
+    });
+
+    await expect(requestPatientRefund(payload, 'refund-attempt-1')).resolves.toEqual({
+      id: 'refund-1',
+      status: 'REQUESTED',
+    });
+    expect(roleApiFetch).toHaveBeenCalledWith('RECEPTIONIST', '/api/v1/patient-refunds', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'refund-attempt-1',
+      },
+      body: JSON.stringify(payload),
+    });
+  });
+
+  it('loads the authorized refund receipt record', async () => {
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: { refundReceiptNumber: 'RFR-1' } }),
+    });
+
+    await expect(fetchPatientRefundReceipt('refund-1')).resolves.toEqual({
+      refundReceiptNumber: 'RFR-1',
+    });
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'RECEPTIONIST',
+      '/api/v1/patient-refunds/refund-1/receipt',
+      { method: 'GET' }
+    );
+  });
+
+  it('collects mixed appointment tenders as one idempotent request', async () => {
+    const payload = {
+      currencyCode: 'INR',
+      entries: [
+        { paymentMethodId: 'cash-method', amount: 200, referenceNumber: null },
+        { paymentMethodId: 'upi-method', amount: 100, referenceNumber: 'UPI-REF-1' },
+      ],
+    };
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { collectionId: 'collection-1' } }),
+    });
+
+    await expect(collectMixedAppointmentPayment(
+      'appointment-1', payload, 'mixed-attempt-1'
+    )).resolves.toEqual({ collectionId: 'collection-1' });
+
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'RECEPTIONIST',
+      '/api/v1/appointments/appointment-1/payments/mixed',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': 'mixed-attempt-1',
+        },
+        body: JSON.stringify(payload),
+      }
+    );
   });
 
   it('loads appointment departments from the backend doctor-assignment directory', async () => {

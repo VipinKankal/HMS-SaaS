@@ -226,19 +226,32 @@ class DoctorConsultationPricingIntegrationTest {
         jdbc.update("insert into doctor_schedules(id,doctor_id,branch_id,department_id,day_of_week,start_time,end_time,status) values(?,?,?,?,?,'09:00','17:00','ACTIVE')",UUID.randomUUID(),doctor,branch,department,day.getDayOfWeek().getValue());
         Instant at=day.atTime(10,0).atZone(ZoneId.of("Asia/Kolkata")).toInstant();
         return new com.hms.modules.appointment.dto.request.AppointmentRequest(
-                patient, doctor, department, type, at, at.plusSeconds(1800), null, null, "Hospital Visit");
+                patient, doctor, department, type, at, at.plusSeconds(1800), null, null, "Hospital Visit",
+                null, null, null);
     }
     @Test void bookingRequiresFeesAndBillingPreservesSnapshotAcrossRevisionsAndRetries() {
         var request=booking();
         assertThatThrownBy(()->appointments.create(request)).isInstanceOf(ResourceNotFoundException.class);
         publish(row(branch,"500",Instant.now().minusSeconds(1),null),"INITIAL");
         UUID original=consultation(Instant.now().minusSeconds(86400),"COMPLETED",null);
+        var applicable=service.resolve(org,doctor,branch,request.scheduledStartAt());
         var booked=appointments.create(request);
         var snapshot=jdbc.queryForMap("select * from appointments where id=?",booked.id());
         assertThat(snapshot.get("consultation_fee_snapshot")).isEqualTo(new BigDecimal("300.0000"));
+        assertThat(snapshot.get("consultation_currency")).isEqualTo("INR");
+        assertThat(snapshot.get("consultation_fee_type")).isEqualTo("FOLLOW_UP");
+        assertThat(snapshot.get("consultation_fee_version_id")).isEqualTo(applicable.followUpVersionId());
+        assertThat(snapshot.get("follow_up_validity_days_snapshot")).isEqualTo(7);
         assertThat(snapshot.get("follow_up_original_consultation_id")).isEqualTo(original);
         var current=service.resolve(org,doctor,branch,Instant.now());
         publish(new DoctorConsultationPricing.FeeRow(doctor,branch,new BigDecimal("650"),new BigDecimal("350"),Instant.now(),"Revision",current.versionId()),"REVISION");
+        var afterRevision=jdbc.queryForMap("select * from appointments where id=?",booked.id());
+        assertThat(afterRevision.get("consultation_fee_snapshot")).isEqualTo(snapshot.get("consultation_fee_snapshot"));
+        assertThat(afterRevision.get("consultation_currency")).isEqualTo(snapshot.get("consultation_currency"));
+        assertThat(afterRevision.get("consultation_fee_type")).isEqualTo(snapshot.get("consultation_fee_type"));
+        assertThat(afterRevision.get("consultation_fee_version_id")).isEqualTo(snapshot.get("consultation_fee_version_id"));
+        assertThat(afterRevision.get("follow_up_validity_days_snapshot"))
+                .isEqualTo(snapshot.get("follow_up_validity_days_snapshot"));
         UUID visit=UUID.randomUUID(),billable=UUID.randomUUID();
         jdbc.update("insert into opd_visits(id,organization_id,branch_id,patient_id,doctor_id,appointment_id,status,check_in_at) values(?,?,?,?,?,?,'REGISTERED',now())",visit,org,branch,patient,user,booked.id());
         jdbc.update("insert into service_masters(id,organization_id,branch_id,name,code,service_type,default_price,status) values(?,?,?,'Consultation',?,'CONSULTATION',999,'ACTIVE')",billable,org,branch,billable.toString());
@@ -255,6 +268,55 @@ class DoctorConsultationPricingIntegrationTest {
         @SuppressWarnings("unchecked") var compared=(Map<String,Object>)analytics.read(branch,doctor,current.versionId(),null,Instant.now().minusSeconds(2*86400),Instant.now().plusSeconds(86400)).get("comparison");
         assertThat(compared).containsEntry("versionId",current.versionId()).containsEntry("mode","SAME_SCOPE_BEFORE_AFTER");
     }
+    @Test void newConsultationBookingPersistsFeeVersionCurrencyAndTypeAcrossRevision() {
+        var request=booking();
+        publish(row(branch,"500",Instant.now().minusSeconds(1),null),"INITIAL");
+        var applicable=service.resolve(org,doctor,branch,request.scheduledStartAt());
+
+        var booked=appointments.create(request);
+        var snapshot=jdbc.queryForMap("select * from appointments where id=?",booked.id());
+        assertThat(snapshot.get("consultation_fee_snapshot")).isEqualTo(new BigDecimal("500.0000"));
+        assertThat(snapshot.get("consultation_currency")).isEqualTo("INR");
+        assertThat(snapshot.get("consultation_fee_type")).isEqualTo("NEW");
+        assertThat(snapshot.get("consultation_fee_version_id")).isEqualTo(applicable.newVersionId());
+
+        publish(new DoctorConsultationPricing.FeeRow(doctor,branch,new BigDecimal("650"),new BigDecimal("350"),
+                Instant.now(),"New consultation revision",applicable.versionId()),"REVISION");
+        var afterRevision=jdbc.queryForMap("select * from appointments where id=?",booked.id());
+        assertThat(afterRevision.get("consultation_fee_snapshot")).isEqualTo(snapshot.get("consultation_fee_snapshot"));
+        assertThat(afterRevision.get("consultation_currency")).isEqualTo(snapshot.get("consultation_currency"));
+        assertThat(afterRevision.get("consultation_fee_type")).isEqualTo(snapshot.get("consultation_fee_type"));
+        assertThat(afterRevision.get("consultation_fee_version_id"))
+                .isEqualTo(snapshot.get("consultation_fee_version_id"));
+    }
+
+    @Test void selectedConsultationTypeDeterminesTheDisplayedFee() {
+        UUID newType = UUID.randomUUID(), followUpType = UUID.randomUUID();
+        jdbc.update("insert into appointment_types(id,organization_id,branch_id,name,code,status) values(?,?,?,'New consultation','NEW','ACTIVE')",
+                newType, org, branch);
+        jdbc.update("insert into appointment_types(id,organization_id,branch_id,name,code,status) values(?,?,?,'Follow-up consultation','FOLLOW_UP','ACTIVE')",
+                followUpType, org, branch);
+        publish(row(branch, "500", Instant.now().minusSeconds(1), null), "INITIAL");
+        Instant appointmentAt = Instant.now().plusSeconds(600);
+
+        var newFee = appointments.consultationFee(doctor, newType, patient, appointmentAt);
+        assertThat(newFee.consultationType()).isEqualTo("NEW");
+        assertThat(newFee.fee()).isEqualByComparingTo("500");
+
+        assertThatThrownBy(() -> appointments.consultationFee(doctor, followUpType, patient, appointmentAt))
+                .isInstanceOf(BusinessValidationException.class)
+                .hasMessageContaining("not eligible for a follow-up");
+
+        consultation(appointmentAt.minusSeconds(86400), "COMPLETED", null);
+        var followUpFee = appointments.consultationFee(doctor, followUpType, patient, appointmentAt);
+        assertThat(followUpFee.consultationType()).isEqualTo("FOLLOW_UP");
+        assertThat(followUpFee.fee()).isEqualByComparingTo("300");
+
+        var explicitlyNewFee = appointments.consultationFee(doctor, newType, patient, appointmentAt);
+        assertThat(explicitlyNewFee.consultationType()).isEqualTo("NEW");
+        assertThat(explicitlyNewFee.fee()).isEqualByComparingTo("500");
+    }
+
     @Test void concurrentInitialPublicationsCannotCreateDuplicateVersions() throws Exception {
         var one=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(branch,"500",Instant.now(),null))));
         var two=service.preview(new DoctorConsultationPricing.Batch("INITIAL",List.of(row(branch,"600",Instant.now().plusSeconds(1),null))));

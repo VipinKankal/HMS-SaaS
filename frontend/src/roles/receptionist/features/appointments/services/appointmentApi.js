@@ -46,40 +46,101 @@ export async function fetchAppointmentList({
   return readApiResponse(response, 'Appointment list');
 }
 
-export async function fetchAvailableSlots({
-  doctorId,
-  departmentId,
-  date,
-  durationMinutes = 30,
-} = {}) {
-  const params = new URLSearchParams({
-    doctorId,
-    departmentId,
-    date,
-    durationMinutes: String(durationMinutes),
-  });
-  const cleaned = [...params.entries()].filter(([k]) => k && params.get(k) !== '').reduce(
-    (acc, [k, v]) => ({ ...acc, [k]: v }), {}
-  );
-  const query = new URLSearchParams(cleaned).toString();
+export async function fetchAppointmentDetails(appointmentId) {
   const response = await receptionistFetch(
-    `/api/v1/appointments/available-slots?${query}`,
+    `/api/v1/appointments/${encodeURIComponent(appointmentId)}`,
     { method: 'GET' }
   );
-  return readApiResponse(response, 'Available slots');
+  return readApiResponse(response, 'Appointment details');
+}
+
+export async function fetchAppointmentPaymentHistory(appointmentId) {
+  const response = await receptionistFetch(
+    `/api/v1/appointments/${encodeURIComponent(appointmentId)}/payments`,
+    { method: 'GET' }
+  );
+  return readApiResponse(response, 'Appointment payment history');
+}
+
+export async function fetchRefundMethods() {
+  const response = await receptionistFetch(
+    '/api/v1/refund-methods?status=ACTIVE&page=0&size=100',
+    { method: 'GET' }
+  );
+  const payload = await readApiResponse(response, 'Refund methods');
+  return Array.isArray(payload) ? payload : payload?.content ?? [];
+}
+
+export async function requestPatientRefund(payload, idempotencyKey) {
+  const response = await receptionistFetch('/api/v1/patient-refunds', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(payload),
+  });
+  return readApiResponse(response, 'Patient refund');
+}
+
+export async function fetchPatientRefundReceipt(refundId) {
+  const response = await receptionistFetch(
+    `/api/v1/patient-refunds/${encodeURIComponent(refundId)}/receipt`,
+    { method: 'GET' }
+  );
+  return readApiResponse(response, 'Patient refund receipt');
+}
+
+export async function collectAppointmentPayment(appointmentId, payload, idempotencyKey) {
+  const response = await receptionistFetch(
+    `/api/v1/appointments/${encodeURIComponent(appointmentId)}/payments`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+  return readApiResponse(response, 'Appointment payment');
+}
+
+export async function collectMixedAppointmentPayment(appointmentId, payload, idempotencyKey) {
+  const response = await receptionistFetch(
+    `/api/v1/appointments/${encodeURIComponent(appointmentId)}/payments/mixed`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+  return readApiResponse(response, 'Appointment mixed payment');
+}
+
+export async function fetchAppointmentBookingContext() {
+  const response = await receptionistFetch('/api/v1/appointments/context/booking', {
+    method: 'GET',
+  });
+  return readApiResponse(response, 'Appointment booking context');
 }
 
 export async function fetchConsultationFee({
   doctorId,
   appointmentTypeId,
   patientId,
-  scheduledAt,
+  appointmentDate,
+  appointmentTime,
 } = {}) {
   const params = new URLSearchParams({
     doctorId,
     appointmentTypeId,
     patientId: patientId ?? '',
-    scheduledAt: scheduledAt ?? '',
+    appointmentDate: appointmentDate ?? '',
+    appointmentTime: appointmentTime ?? '',
   });
   const cleaned = [...params.entries()].filter(([k]) => k && params.get(k) !== '').reduce(
     (acc, [k, v]) => ({ ...acc, [k]: v }), {}

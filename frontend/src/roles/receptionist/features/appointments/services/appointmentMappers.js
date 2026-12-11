@@ -112,21 +112,28 @@ function buildAppointmentPayload({
   doctorId,
   departmentId,
   appointmentTypeId,
-  slot,
+  appointmentDate,
+  appointmentTime,
   consultationMode,
   reason,
   notes,
+  paymentChoice = 'PAY_LATER',
+  paymentMethodId,
+  amountReceived,
 }) {
   return {
     patientId: patient.backendId,
     doctorId,
     departmentId,
     appointmentTypeId,
-    scheduledStartAt: slot.startAt,
-    scheduledEndAt: slot.endAt,
+    appointmentDate,
+    appointmentTime,
     consultationMode: text(consultationMode),
     reason: text(reason) || null,
     notes: text(notes) || null,
+    paymentChoice,
+    paymentMethodId: paymentChoice === 'PAY_NOW' ? text(paymentMethodId) || null : null,
+    amountReceived: paymentChoice === 'PAY_NOW' ? Number(amountReceived) : null,
   };
 }
 

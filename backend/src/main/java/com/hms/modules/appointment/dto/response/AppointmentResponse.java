@@ -29,6 +29,10 @@ public record AppointmentResponse(
         String appointmentTypeName,
         BigDecimal bookingFee,
         String paymentStatus,
+        BigDecimal paidAmount,
+        BigDecimal outstandingAmount,
+        String billNumber,
+        String receiptNumber,
         String opdToken,
         String queueStatus,
         UUID consultationFeeVersionId,
@@ -40,6 +44,8 @@ public record AppointmentResponse(
         boolean readOnlyFee,
         Instant bookedAt,
         String consultationMode,
-        String reason
+        String reason,
+        UUID patientBillId,
+        BigDecimal totalAmount
 ) {
 }

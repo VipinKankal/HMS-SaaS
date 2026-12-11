@@ -1,4 +1,9 @@
 {
   "java.compile.nullAnalysis.mode": "automatic",
+<<<<<<< HEAD
   "java.configuration.updateBuildConfiguration": "automatic"
+=======
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "java.help.showReleaseNotes": false
+>>>>>>> 05a03d1ba41459b4d37d44331e6796da4fdaabc1
 }

@@ -4,12 +4,11 @@ import { varAlpha } from 'minimal-shared/utils';
 import { Outlet, useParams, useSearchParams } from 'react-router-dom';
 import LinearProgress, { linearProgressClasses } from '@mui/material/LinearProgress';
 
-import { Iconify } from '../components/iconify';
 import { receptionistRoutes } from '../roles/receptionist/routes';
 import { HospitalRoleGuard } from '../components/HospitalRoleGuard';
 import { hospitalAdminRoutes } from '../roles/hospital-admin/routes';
 import { hospitalOwnerRoutes } from '../roles/hospital-owner/routes';
- 
+
 function lazyNamed(load, exportName) {
   return lazy(() => load().then((module) => ({ default: module[exportName] })));
 }
@@ -17,65 +16,223 @@ function lazyNamed(load, exportName) {
 const AuthLayout = lazyNamed(() => import('../layouts/auth'), 'AuthLayout');
 const DashboardLayout = lazyNamed(() => import('../layouts/dashboard'), 'DashboardLayout');
 const SuperAdminLayout = lazyNamed(() => import('../roles/super-admin'), 'SuperAdminLayout');
-const RadiologyLayout = lazyNamed(() => import('../roles/radiology/RadiologyLayout'), 'RadiologyLayout');
-const LaboratoryLayout = lazyNamed(() => import('../roles/laboratory/LaboratoryLayout'), 'LaboratoryLayout');
-const ReceptionistLayout = lazyNamed(() => import('../roles/receptionist/ReceptionistLayout'), 'ReceptionistLayout');
-const DoctorLayout = lazyNamed(() => import('../roles/doctor/DoctorLayout'), 'DoctorLayout');
- 
+const RadiologyLayout = lazyNamed(
+  () => import('../roles/radiology/RadiologyLayout'),
+  'RadiologyLayout'
+);
+const LaboratoryLayout = lazyNamed(
+  () => import('../roles/laboratory/LaboratoryLayout'),
+  'LaboratoryLayout'
+);
+const ReceptionistLayout = lazyNamed(
+  () => import('../roles/receptionist/ReceptionistLayout'),
+  'ReceptionistLayout'
+);
+const DoctorPortal = lazy(() => import('../roles/doctor-portal/components/doctor-portal'));
+
 const RadiologyStudyQc = lazy(() => import('../roles/radiology/pages/StudyQc'));
 const LaboratorySamples = lazy(() => import('../roles/laboratory/pages/Samples'));
 const RadiologyRequests = lazy(() => import('../roles/radiology/pages/Requests'));
 const LaboratoryWorklist = lazy(() => import('../roles/laboratory/pages/Worklist'));
 const RadiologyDashboard = lazy(() => import('../roles/radiology/pages/Dashboard'));
-const AdminSetupPasswordPage = lazyNamed(() => import('../pages/admin-setup-password'), 'AdminSetupPasswordPage');
-const OwnerSetupPasswordPage = lazyNamed(() => import('../pages/owner-setup-password'), 'OwnerSetupPasswordPage');
-const StaffSetupPasswordPage = lazyNamed(() => import('../pages/staff-setup-password'), 'StaffSetupPasswordPage');
+const AdminSetupPasswordPage = lazyNamed(
+  () => import('../pages/admin-setup-password'),
+  'AdminSetupPasswordPage'
+);
+const OwnerSetupPasswordPage = lazyNamed(
+  () => import('../pages/owner-setup-password'),
+  'OwnerSetupPasswordPage'
+);
+const StaffSetupPasswordPage = lazyNamed(
+  () => import('../pages/staff-setup-password'),
+  'StaffSetupPasswordPage'
+);
 const RadiologyImageUpload = lazy(() => import('../roles/radiology/pages/ImageUpload'));
 const LaboratoryResultEntry = lazy(() => import('../roles/laboratory/pages/ResultEntry'));
 const RadiologyNotifications = lazy(() => import('../roles/radiology/pages/Notifications'));
 const LaboratoryNotifications = lazy(() => import('../roles/laboratory/pages/Notifications'));
 const LaboratoryReportsHistory = lazy(() => import('../roles/laboratory/pages/ReportsHistory'));
-const LaboratoryProfileSettings = lazy(() => import('../roles/laboratory/pages/ProfileSettings'));
+const LabReportDocumentPage = lazy(() => import('../pdftemplate/LabReportDocument'));
+const LaboratoryProfileSettings = lazy(() =>
+  import('../features/account-profile/pages/MyProfilePage').then((module) => ({
+    default: function LaboratoryProfileSettings() {
+      return <module.MyProfilePage role="LABORATORY_STAFF" roleName="Laboratory Staff" embedded />;
+    },
+  }))
+);
 const RadiologyCompletedStudies = lazy(() => import('../roles/radiology/pages/CompletedStudies'));
-const DoctorMedicalClearance = lazy(() => import('../roles/doctor/pages/IpdMedicalClearancePage'));
-const AddOnPlansPage = lazyNamed(() => import('../roles/super-admin/pages/addons/AddOnPlansPage'), 'AddOnPlansPage');
-const HospitalsPage = lazyNamed(() => import('../roles/super-admin/pages/hospitals/HospitalsPage'), 'HospitalsPage');
-const EmailOutboxPage = lazyNamed(() => import('../roles/super-admin/pages/emails/EmailOutboxPage'), 'EmailOutboxPage');
-const SuperAdminLoginPage = lazyNamed(() => import('../roles/super-admin/pages/SuperAdminLoginPage'), 'SuperAdminLoginPage');
-const HospitalLoginPage = lazyNamed(() => import('../roles/hospital/login/HospitalLoginPage'), 'HospitalLoginPage');
-const HospitalForgotPasswordPage = lazyNamed(() => import('../roles/hospital/login/HospitalForgotPasswordPage'), 'HospitalForgotPasswordPage');
-const BranchSetupPage = lazyNamed(() => import('../roles/super-admin/pages/branches/BranchSetupPage'), 'BranchSetupPage');
-const CreateAddOnPlanPage = lazyNamed(() => import('../roles/super-admin/pages/addons/CreateAddOnPlanPage'), 'CreateAddOnPlanPage');
-const CreateHospitalPage = lazyNamed(() => import('../roles/super-admin/pages/hospitals/CreateHospitalPage'), 'CreateHospitalPage');
-const SystemHealthPage = lazyNamed(() => import('../roles/super-admin/pages/system-health/SystemHealthPage'), 'SystemHealthPage');
-const BranchOnboardingPage = lazyNamed(() => import('../roles/super-admin/pages/branches/BranchOnboardingPage'), 'BranchOnboardingPage');
-const HospitalUrlPage = lazyNamed(() => import('../roles/super-admin/pages/hospitals/hospital-url/HospitalUrlPage'), 'HospitalUrlPage');
-const PlanFormPage = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/plan-form/PlanFormPage'), 'PlanFormPage');
-const SiteVisitsPage = lazyNamed(() => import('../roles/super-admin/pages/branch-requests/site-visits/SiteVisitsPage'), 'SiteVisitsPage');
-const AddOnFormPage = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/addon-form/AddOnFormPage'), 'AddOnFormPage');
-const SuperAdminDashboardPage = lazyNamed(() => import('../roles/super-admin/pages/dashboard/SuperAdminDashboardPage'), 'SuperAdminDashboardPage');
-const SuperAdminForgotPasswordPage = lazyNamed(() => import('../roles/super-admin/pages/SuperAdminForgotPasswordPage'), 'SuperAdminForgotPasswordPage');
-const MyProfileSecurityPage = lazyNamed(() => import('../roles/super-admin/pages/profile-security/MyProfileSecurityPage'), 'MyProfileSecurityPage');
-const BranchDetailsPage = lazyNamed(() => import('../roles/super-admin/pages/hospitals/branch-details/BranchDetailsPage'), 'BranchDetailsPage');
-const NotificationsCenterPage = lazyNamed(() => import('../roles/super-admin/pages/notifications/NotificationsCenterPage'), 'NotificationsCenterPage');
-const BranchTimelinePage = lazyNamed(() => import('../roles/super-admin/pages/branches/branch-timeline/BranchTimelinePage'), 'BranchTimelinePage');
-const HospitalTimelinesPage = lazyNamed(() => import('../roles/super-admin/pages/hospitals/timelines/HospitalTimelinesPage'), 'HospitalTimelinesPage');
-const UpgradePlanPage = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/upgrade-plan/UpgradePlanPage'), 'UpgradePlanPage');
-const HospitalRecordPage = lazyNamed(() => import('../roles/super-admin/pages/hospitals/hospital-record/HospitalRecordPage'), 'HospitalRecordPage');
-const ManageAddOnsPage = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/manage-addons/ManageAddOnsPage'), 'ManageAddOnsPage');
-const ActivatePlanPage = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/activate-plan/ActivatePlanPage'), 'ActivatePlanPage');
-const BranchRequestsPage = lazyNamed(() => import('../roles/super-admin/pages/branch-requests/branch-requests/BranchRequestsPage'), 'BranchRequestsPage');
-const SiteInspectionPage = lazyNamed(() => import('../roles/super-admin/pages/branch-requests/site-inspection/SiteInspectionPage'), 'SiteInspectionPage');
-const DowngradePlanPage = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/downgrade-plan/DowngradePlanPage'), 'DowngradePlanPage');
-const CreateStandardPlan = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/standard-plans/CreateStandardPlan'), 'CreateStandardPlan');
-const OwnerInvitationEmailPreviewPage = lazyNamed(() => import('../roles/super-admin/pages/branches/OwnerInvitationEmailPreviewPage'), 'OwnerInvitationEmailPreviewPage');
-const PlanComparisonPage = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/plan-comparison/PlanComparisonPage'), 'PlanComparisonPage');
-const HospitalRegistrationSuccessPage = lazyNamed(() => import('../roles/super-admin/pages/hospitals/HospitalRegistrationSuccessPage'), 'HospitalRegistrationSuccessPage');
-const ApprovedBranchesPage = lazyNamed(() => import('../roles/super-admin/pages/branch-requests/approved-branches/ApprovedBranchesPage'), 'ApprovedBranchesPage');
-const HospitalRegistrationEmailPreviewPage = lazyNamed(() => import('../roles/super-admin/pages/hospitals/HospitalRegistrationEmailPreviewPage'), 'HospitalRegistrationEmailPreviewPage');
-const PlanRecommendationsPage = lazyNamed(() => import('../roles/super-admin/pages/branch-requests/plan-recommendations/PlanRecommendationsPage'), 'PlanRecommendationsPage');
-const SubscriptionDetailsPage = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/subscription-details/SubscriptionDetailsPage'), 'SubscriptionDetailsPage');
-const CreateAddOnPlan = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/addon-plans/CreateAdd-onPlan'), 'CreateAddOnPlan');
+const DoctorMyProfile = lazy(() =>
+  import('../features/account-profile/pages/MyProfilePage').then((module) => ({
+    default: function DoctorMyProfile() {
+      return <module.MyProfilePage role="DOCTOR" roleName="Doctor" embedded />;
+    },
+  }))
+);
+const RadiologyMyProfile = lazy(() =>
+  import('../features/account-profile/pages/MyProfilePage').then((module) => ({
+    default: function RadiologyMyProfile() {
+      return <module.MyProfilePage role="RADIOLOGY_STAFF" roleName="Radiology Staff" embedded />;
+    },
+  }))
+);
+const AddOnPlansPage = lazyNamed(
+  () => import('../roles/super-admin/pages/addons/AddOnPlansPage'),
+  'AddOnPlansPage'
+);
+const HospitalsPage = lazyNamed(
+  () => import('../roles/super-admin/pages/hospitals/HospitalsPage'),
+  'HospitalsPage'
+);
+const EmailOutboxPage = lazyNamed(
+  () => import('../roles/super-admin/pages/emails/EmailOutboxPage'),
+  'EmailOutboxPage'
+);
+const SuperAdminLoginPage = lazyNamed(
+  () => import('../roles/super-admin/pages/SuperAdminLoginPage'),
+  'SuperAdminLoginPage'
+);
+const HospitalLoginPage = lazyNamed(
+  () => import('../roles/hospital/login/HospitalLoginPage'),
+  'HospitalLoginPage'
+);
+const HospitalForgotPasswordPage = lazyNamed(
+  () => import('../roles/hospital/login/HospitalForgotPasswordPage'),
+  'HospitalForgotPasswordPage'
+);
+const BranchSetupPage = lazyNamed(
+  () => import('../roles/super-admin/pages/branches/BranchSetupPage'),
+  'BranchSetupPage'
+);
+const CreateAddOnPlanPage = lazyNamed(
+  () => import('../roles/super-admin/pages/addons/CreateAddOnPlanPage'),
+  'CreateAddOnPlanPage'
+);
+const CreateHospitalPage = lazyNamed(
+  () => import('../roles/super-admin/pages/hospitals/CreateHospitalPage'),
+  'CreateHospitalPage'
+);
+const SystemHealthPage = lazyNamed(
+  () => import('../roles/super-admin/pages/system-health/SystemHealthPage'),
+  'SystemHealthPage'
+);
+const BranchOnboardingPage = lazyNamed(
+  () => import('../roles/super-admin/pages/branches/BranchOnboardingPage'),
+  'BranchOnboardingPage'
+);
+const HospitalUrlPage = lazyNamed(
+  () => import('../roles/super-admin/pages/hospitals/hospital-url/HospitalUrlPage'),
+  'HospitalUrlPage'
+);
+const PlanFormPage = lazyNamed(
+  () => import('../roles/super-admin/pages/subscription-plans/plan-form/PlanFormPage'),
+  'PlanFormPage'
+);
+const SiteVisitsPage = lazyNamed(
+  () => import('../roles/super-admin/pages/branch-requests/site-visits/SiteVisitsPage'),
+  'SiteVisitsPage'
+);
+const AddOnFormPage = lazyNamed(
+  () => import('../roles/super-admin/pages/subscription-plans/addon-form/AddOnFormPage'),
+  'AddOnFormPage'
+);
+const SuperAdminDashboardPage = lazyNamed(
+  () => import('../roles/super-admin/pages/dashboard/SuperAdminDashboardPage'),
+  'SuperAdminDashboardPage'
+);
+const SuperAdminForgotPasswordPage = lazyNamed(
+  () => import('../roles/super-admin/pages/SuperAdminForgotPasswordPage'),
+  'SuperAdminForgotPasswordPage'
+);
+const MyProfileSecurityPage = lazyNamed(
+  () => import('../roles/super-admin/pages/profile-security/MyProfileSecurityPage'),
+  'MyProfileSecurityPage'
+);
+const BranchDetailsPage = lazyNamed(
+  () => import('../roles/super-admin/pages/hospitals/branch-details/BranchDetailsPage'),
+  'BranchDetailsPage'
+);
+const NotificationsCenterPage = lazyNamed(
+  () => import('../roles/super-admin/pages/notifications/NotificationsCenterPage'),
+  'NotificationsCenterPage'
+);
+const BranchTimelinePage = lazyNamed(
+  () => import('../roles/super-admin/pages/branches/branch-timeline/BranchTimelinePage'),
+  'BranchTimelinePage'
+);
+const HospitalTimelinesPage = lazyNamed(
+  () => import('../roles/super-admin/pages/hospitals/timelines/HospitalTimelinesPage'),
+  'HospitalTimelinesPage'
+);
+const UpgradePlanPage = lazyNamed(
+  () => import('../roles/super-admin/pages/subscription-plans/upgrade-plan/UpgradePlanPage'),
+  'UpgradePlanPage'
+);
+const HospitalRecordPage = lazyNamed(
+  () => import('../roles/super-admin/pages/hospitals/hospital-record/HospitalRecordPage'),
+  'HospitalRecordPage'
+);
+const ManageAddOnsPage = lazyNamed(
+  () => import('../roles/super-admin/pages/subscription-plans/manage-addons/ManageAddOnsPage'),
+  'ManageAddOnsPage'
+);
+const ActivatePlanPage = lazyNamed(
+  () => import('../roles/super-admin/pages/subscription-plans/activate-plan/ActivatePlanPage'),
+  'ActivatePlanPage'
+);
+const BranchRequestsPage = lazyNamed(
+  () => import('../roles/super-admin/pages/branch-requests/branch-requests/BranchRequestsPage'),
+  'BranchRequestsPage'
+);
+const SiteInspectionPage = lazyNamed(
+  () => import('../roles/super-admin/pages/branch-requests/site-inspection/SiteInspectionPage'),
+  'SiteInspectionPage'
+);
+const DowngradePlanPage = lazyNamed(
+  () => import('../roles/super-admin/pages/subscription-plans/downgrade-plan/DowngradePlanPage'),
+  'DowngradePlanPage'
+);
+const CreateStandardPlan = lazyNamed(
+  () => import('../roles/super-admin/pages/subscription-plans/standard-plans/CreateStandardPlan'),
+  'CreateStandardPlan'
+);
+const OwnerInvitationEmailPreviewPage = lazyNamed(
+  () => import('../roles/super-admin/pages/branches/OwnerInvitationEmailPreviewPage'),
+  'OwnerInvitationEmailPreviewPage'
+);
+const PlanComparisonPage = lazyNamed(
+  () => import('../roles/super-admin/pages/subscription-plans/plan-comparison/PlanComparisonPage'),
+  'PlanComparisonPage'
+);
+const HospitalRegistrationSuccessPage = lazyNamed(
+  () => import('../roles/super-admin/pages/hospitals/HospitalRegistrationSuccessPage'),
+  'HospitalRegistrationSuccessPage'
+);
+const ApprovedBranchesPage = lazyNamed(
+  () => import('../roles/super-admin/pages/branch-requests/approved-branches/ApprovedBranchesPage'),
+  'ApprovedBranchesPage'
+);
+const HospitalRegistrationEmailPreviewPage = lazyNamed(
+  () => import('../roles/super-admin/pages/hospitals/HospitalRegistrationEmailPreviewPage'),
+  'HospitalRegistrationEmailPreviewPage'
+);
+const PlanRecommendationsPage = lazyNamed(
+  () =>
+    import(
+      '../roles/super-admin/pages/branch-requests/plan-recommendations/PlanRecommendationsPage'
+    ),
+  'PlanRecommendationsPage'
+);
+const SubscriptionDetailsPage = lazyNamed(
+  () =>
+    import(
+      '../roles/super-admin/pages/subscription-plans/subscription-details/SubscriptionDetailsPage'
+    ),
+  'SubscriptionDetailsPage'
+);
+const CreateAddOnPlan = lazyNamed(
+  () => import('../roles/super-admin/pages/subscription-plans/addon-plans/CreateAdd-onPlan'),
+  'CreateAddOnPlan'
+);
 
 function InvitationSetupPasswordRoute() {
   const [searchParams] = useSearchParams();
@@ -94,10 +251,28 @@ function InvitationSetupPasswordRoute() {
     </AuthLayout>
   );
 }
-const CustomerSubscriptions = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/customer-subscriptions/CustomerSubscriptions'), 'CustomerSubscriptions');
-const BranchRequestDetailsPage = lazyNamed(() => import('../roles/super-admin/pages/branch-requests/branch-request-details/BranchRequestDetailsPage'), 'BranchRequestDetailsPage');
-const ExpiredSubscriptionsPage = lazyNamed(() => import('../roles/super-admin/pages/subscription-plans/expired-subscriptions/ExpiredSubscriptionsPage'), 'ExpiredSubscriptionsPage');
-const HospitalAdminLayout = lazyNamed(() => import('../roles/hospital-admin/HospitalAdminLayout'), 'HospitalAdminLayout');
+const CustomerSubscriptions = lazyNamed(
+  () =>
+    import(
+      '../roles/super-admin/pages/subscription-plans/customer-subscriptions/CustomerSubscriptions'
+    ),
+  'CustomerSubscriptions'
+);
+const BranchRequestDetailsPage = lazyNamed(
+  () =>
+    import(
+      '../roles/super-admin/pages/branch-requests/branch-request-details/BranchRequestDetailsPage'
+    ),
+  'BranchRequestDetailsPage'
+);
+const ExpiredSubscriptionsPage = lazyNamed(
+  () =>
+    import(
+      '../roles/super-admin/pages/subscription-plans/expired-subscriptions/ExpiredSubscriptionsPage'
+    ),
+  'ExpiredSubscriptionsPage'
+);
+const HospitalAdminLayout = lazy(() => import('../roles/hospital-admin/HospitalAdminLayout'));
 
 function HospitalRecordRoute() {
   const { hospitalId } = useParams();
@@ -109,6 +284,7 @@ const DashboardPage = lazy(() => import('../pages/dashboard'));
 const BlogPage = lazy(() => import('../pages/blog'));
 const UserPage = lazy(() => import('../pages/user'));
 const ProductsPage = lazy(() => import('../pages/products'));
+const PdfTemplatePage = lazy(() => import('../pdftemplate/PrescriptionPdfDocument'));
 const Page404 = lazy(() => import('../pages/page-not-found'));
 const renderFallback = () => (
   <Box
@@ -131,18 +307,19 @@ const renderFallback = () => (
 );
 const routesSection = [
   {
+    path: 'doctor/*',
+    element: (
+      <HospitalRoleGuard role="DOCTOR">
+        <Suspense fallback={renderFallback()}>
+          <DoctorPortal />
+        </Suspense>
+      </HospitalRoleGuard>
+    ),
+  },
+  {
     path: 'receptionist',
     element: <ReceptionistLayout />,
     children: receptionistRoutes,
-  },
-  {
-    path: 'doctor',
-    element: <DoctorLayout />,
-    children: [
-      { index: true, element: <DoctorMedicalClearance /> },
-      { path: 'dashboard', element: <DoctorMedicalClearance /> },
-      { path: 'ipd-medical-clearance', element: <DoctorMedicalClearance /> },
-    ],
   },
   {
     path: 'laboratory',
@@ -168,9 +345,20 @@ const routesSection = [
       { path: 'study-qc', element: <RadiologyStudyQc /> },
       { path: 'completed-studies', element: <RadiologyCompletedStudies /> },
       { path: 'notifications', element: <RadiologyNotifications /> },
+      { path: 'profile', element: <RadiologyMyProfile /> },
     ],
   },
-  { path: 'hospital-admin', element: <HospitalAdminLayout />, children: hospitalAdminRoutes },
+  {
+    path: 'hospital-admin',
+    element: (
+      <HospitalRoleGuard role="HOSPITAL_ADMIN">
+        <Suspense fallback={renderFallback()}>
+          <HospitalAdminLayout />
+        </Suspense>
+      </HospitalRoleGuard>
+    ),
+    children: hospitalAdminRoutes,
+  },
   {
     path: 'hospital-owner',
     element: (
@@ -574,7 +762,7 @@ const routesSection = [
       </SuperAdminLayout>
     ),
   },
-   
+
   {
     element: (
       <DashboardLayout>
@@ -588,6 +776,8 @@ const routesSection = [
       { path: 'user', element: <UserPage /> },
       { path: 'products', element: <ProductsPage /> },
       { path: 'blog', element: <BlogPage /> },
+      { path: 'pdf-template', element: <PdfTemplatePage /> },
+      { path: 'lab-report-pdf', element: <LabReportDocumentPage /> },
     ],
   },
   {

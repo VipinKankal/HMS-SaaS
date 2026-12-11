@@ -8,7 +8,6 @@ export default function CarePointIpdPricing({
   data,
   loading,
   branchName,
-  onDetails,
   onHistory,
   onManage,
 }) {
@@ -148,12 +147,19 @@ export default function CarePointIpdPricing({
                   </span>
                 </div>
                 <div className="carepoint-package-footer">
-                  <div>
-                    <small>PACKAGE RATE</small>
-                    <strong>{formatPrice(record)}</strong>
+                  <div className="carepoint-package-price-details">
+                    <div>
+                      <small>PACKAGE RATE</small>
+                      <strong>{formatPrice(record)}</strong>
+                    </div>
+                    <div className="carepoint-version">
+                      <small>PRICE VERSION</small>
+                      <strong className={record.version ? 'carepoint-version-tag' : 'carepoint-version-empty'}>
+                        {record.version || 'No version'}
+                      </strong>
+                    </div>
                   </div>
                   <div className="carepoint-package-actions">
-                    <button type="button" onClick={() => onDetails(record)}>Details</button>
                     <button type="button" onClick={() => onHistory(record)}>Price history</button>
                     {record.status !== 'Inactive' && (
                       <button

@@ -1,0 +1,198 @@
+package com.hms.modules.appointment.service;
+
+import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.modules.appointment.dto.response.AppointmentResponse;
+import com.hms.modules.clinical.dto.request.ConsultationRequest;
+import com.hms.modules.clinical.dto.response.ConsultationResponse;
+import com.hms.modules.clinical.repository.ConsultationRepository;
+import com.hms.modules.clinical.service.ConsultationService;
+import com.hms.modules.opd.entity.OpdVisit;
+import com.hms.modules.opd.repository.OpdVisitRepository;
+import com.hms.modules.opd.service.OpdVisitService;
+import com.hms.security.AuthorizationService;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class DoctorConsultationWorkflowService {
+    public record Workspace(AppointmentResponse appointment, UUID opdVisitId,
+                            ConsultationResponse consultation) {}
+
+    private final AuthorizationService authorization;
+    private final JdbcTemplate jdbc;
+    private final AppointmentService appointments;
+    private final OpdVisitRepository visits;
+    private final OpdVisitService opdVisits;
+    private final ConsultationRepository consultations;
+    private final ConsultationService consultationService;
+
+    public DoctorConsultationWorkflowService(AuthorizationService authorization, JdbcTemplate jdbc,
+            AppointmentService appointments, OpdVisitRepository visits, OpdVisitService opdVisits,
+            ConsultationRepository consultations, ConsultationService consultationService) {
+        this.authorization = authorization;
+        this.jdbc = jdbc;
+        this.appointments = appointments;
+        this.visits = visits;
+        this.opdVisits = opdVisits;
+        this.consultations = consultations;
+        this.consultationService = consultationService;
+    }
+
+    @Transactional(readOnly = true)
+    public Workspace get(UUID appointmentId) {
+        authorization.requireRole("DOCTOR");
+        authorization.requirePermission("APPOINTMENT_VIEW");
+        var appointment = requireAssignedAppointment(appointmentId, false);
+        OpdVisit visit = visits.findByAppointmentId(appointmentId).orElse(null);
+        if (visit == null) return new Workspace(appointment, null, null);
+        requireAssignedVisit(appointment, visit);
+        ConsultationResponse consultation = consultationService.listByVisit(visit.getId()).stream()
+                .max(Comparator.comparing(item -> item.createdAt() == null
+                        ? java.time.Instant.MIN : item.createdAt()))
+                .orElse(null);
+        return new Workspace(appointment, visit.getId(), consultation);
+    }
+
+    @Transactional
+    public Workspace start(UUID appointmentId) {
+        authorization.requireRole("DOCTOR");
+        authorization.requirePermission("CONSULTATION_CREATE");
+        lockAppointment(appointmentId);
+        AppointmentResponse appointment = requireAssignedAppointment(appointmentId, true);
+        if ("CANCELLED".equals(appointment.status()) || "NO_SHOW".equals(appointment.status())
+                || "COMPLETED".equals(appointment.status())) {
+            throw new BusinessValidationException("APPOINTMENT_NOT_STARTABLE",
+                    "This appointment cannot be started");
+        }
+        if (!List.of("CHECKED_IN", "WAITING", "IN_CONSULTATION").contains(appointment.status())) {
+            throw new BusinessValidationException("APPOINTMENT_NOT_CHECKED_IN",
+                    "Check in the appointment before starting the consultation");
+        }
+        OpdVisit visit = visits.findByAppointmentId(appointmentId).orElseThrow(() ->
+                new BusinessValidationException("APPOINTMENT_NOT_CHECKED_IN",
+                        "Check in the appointment before starting the consultation"));
+        requireAssignedVisit(appointment, visit);
+        if (!"IN_CONSULTATION".equals(visit.getStatus())) {
+            if (!List.of("REGISTERED", "WAITING").contains(visit.getStatus())) {
+                throw new BusinessValidationException("OPD_VISIT_NOT_STARTABLE",
+                        "The assigned OPD visit is not ready to start");
+            }
+            if ("CHECKED_IN".equals(appointment.status())) {
+                appointment = appointments.updateStatus(appointmentId, "WAITING");
+            }
+            if (!"IN_CONSULTATION".equals(appointment.status())) {
+                appointment = appointments.updateStatus(appointmentId, "IN_CONSULTATION");
+            }
+            opdVisits.updateStatus(visit.getId(), "IN_CONSULTATION");
+        }
+        ConsultationResponse consultation = consultations.findByOpdVisitId(visit.getId()).stream()
+                .max(Comparator.comparing(item -> item.getCreatedAt() == null
+                        ? java.time.Instant.MIN : item.getCreatedAt()))
+                .map(com.hms.modules.clinical.mapper.ConsultationMapper::toResponse)
+                .orElseGet(() -> consultationService.create(visit.getId(),
+                        new ConsultationRequest(visit.getDoctorId(), null, null, null, null, null, "DRAFT")));
+        if (!List.of("DRAFT", "IN_PROGRESS").contains(consultation.status())) {
+            throw new BusinessValidationException("CONSULTATION_NOT_STARTABLE",
+                    "The assigned consultation is not editable");
+        }
+        return new Workspace(appointments.get(appointmentId), visit.getId(), consultation);
+    }
+
+    @Transactional
+    public Workspace saveDraft(UUID appointmentId, ConsultationRequest request) {
+        authorization.requireRole("DOCTOR");
+        authorization.requirePermission("CONSULTATION_CREATE");
+        lockAppointment(appointmentId);
+        AppointmentResponse appointment = requireAssignedAppointment(appointmentId, true);
+        OpdVisit visit = visits.findByAppointmentId(appointmentId).orElseThrow(() ->
+                new ResourceNotFoundException("OPD_VISIT_NOT_FOUND", "OPD visit not found"));
+        requireAssignedVisit(appointment, visit);
+        if (!"IN_CONSULTATION".equals(visit.getStatus())) {
+            throw new BusinessValidationException("CONSULTATION_NOT_STARTED",
+                    "Start the consultation before saving clinical details");
+        }
+        var current = consultations.findByOpdVisitId(visit.getId()).stream()
+                .max(Comparator.comparing(item -> item.getCreatedAt() == null
+                        ? java.time.Instant.MIN : item.getCreatedAt()))
+                .orElseThrow(() -> new ResourceNotFoundException("CONSULTATION_NOT_FOUND",
+                        "Consultation not found"));
+        if (!List.of("DRAFT", "IN_PROGRESS").contains(current.getStatus())) {
+            throw new BusinessValidationException("CONSULTATION_NOT_EDITABLE",
+                    "Completed consultation details cannot be changed");
+        }
+        ConsultationRequest scopedRequest = new ConsultationRequest(visit.getDoctorId(),
+                request.chiefComplaint(), request.historyOfPresentIllness(), request.examinationNotes(),
+                request.assessment(), request.plan(), "DRAFT");
+        ConsultationResponse saved = consultationService.update(current.getId(), scopedRequest);
+        return new Workspace(appointments.get(appointmentId), visit.getId(), saved);
+    }
+
+    @Transactional
+    public Workspace complete(UUID appointmentId) {
+        authorization.requireRole("DOCTOR");
+        authorization.requirePermission("CONSULTATION_COMPLETE");
+        lockAppointment(appointmentId);
+        AppointmentResponse appointment = requireAssignedAppointment(appointmentId, true);
+        OpdVisit visit = visits.findByAppointmentId(appointmentId).orElseThrow(() ->
+                new ResourceNotFoundException("OPD_VISIT_NOT_FOUND", "OPD visit not found"));
+        requireAssignedVisit(appointment, visit);
+        var current = consultations.findByOpdVisitId(visit.getId()).stream()
+                .max(Comparator.comparing(item -> item.getCreatedAt() == null
+                        ? java.time.Instant.MIN : item.getCreatedAt()))
+                .orElseThrow(() -> new ResourceNotFoundException("CONSULTATION_NOT_FOUND",
+                        "Consultation not found"));
+        if ("COMPLETED".equals(current.getStatus()) && "COMPLETED".equals(visit.getStatus())
+                && "COMPLETED".equals(appointment.status())) {
+            return new Workspace(appointment, visit.getId(),
+                    com.hms.modules.clinical.mapper.ConsultationMapper.toResponse(current));
+        }
+        if (!"IN_CONSULTATION".equals(visit.getStatus())) {
+            throw new BusinessValidationException("CONSULTATION_NOT_STARTED",
+                    "Start the consultation before completing it");
+        }
+        ConsultationResponse completed = consultationService.complete(current.getId());
+        opdVisits.updateStatus(visit.getId(), "COMPLETED");
+        appointments.updateStatus(appointmentId, "COMPLETED");
+        return new Workspace(appointments.get(appointmentId), visit.getId(), completed);
+    }
+
+    private AppointmentResponse requireAssignedAppointment(UUID id, boolean lock) {
+        UUID organization = authorization.requireOrganizationId();
+        UUID branch = authorization.requireBranchId();
+        UUID doctorUser = authorization.currentUserId();
+        String query = """
+                select a.id from appointments a
+                join doctor_profiles d on d.id=a.doctor_id
+                where a.id=? and a.organization_id=? and a.branch_id=?
+                  and d.user_id=? and d.status='ACTIVE'
+                  and exists (select 1 from user_branches ub
+                      where ub.user_id=d.user_id and ub.organization_id=a.organization_id
+                        and ub.branch_id=a.branch_id and ub.status='ACTIVE')
+                """ + (lock ? " for update of a" : "");
+        if (jdbc.queryForList(query,id,organization,branch,doctorUser).isEmpty()) {
+            throw new ResourceNotFoundException("APPOINTMENT_NOT_FOUND", "Appointment not found");
+        }
+        return appointments.get(id);
+    }
+
+    private void requireAssignedVisit(AppointmentResponse appointment, OpdVisit visit) {
+        if (!appointment.id().equals(visit.getAppointmentId())
+                || !appointment.patientId().equals(visit.getPatientId())
+                || !authorization.requireOrganizationId().equals(visit.getOrganizationId())
+                || !authorization.requireBranchId().equals(visit.getBranchId())
+                || !authorization.currentUserId().equals(visit.getDoctorId())) {
+            throw new ResourceNotFoundException("OPD_VISIT_NOT_FOUND", "OPD visit not found");
+        }
+    }
+
+    private void lockAppointment(UUID appointmentId) {
+        jdbc.execute("select pg_advisory_xact_lock(hashtextextended('opd-appointment:"
+                + appointmentId + "',0))");
+    }
+}

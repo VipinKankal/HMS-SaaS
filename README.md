@@ -1,4 +1,4 @@
-hi# HMS SaaS
+# HMS SaaS
 
 HMS SaaS is a multi-tenant hospital-management platform with a Spring Boot backend, a React frontend, PostgreSQL persistence, and Flyway-managed database migrations.
 
@@ -12,7 +12,7 @@ HMS SaaS is a multi-tenant hospital-management platform with a Spring Boot backe
 
 ## Prerequisites
 
-- Java 21
+- Java 25 (LTS)
 - Maven 3.9+
 - Node.js 20.19+ and npm 10+
 - Docker Desktop or another Docker Compose implementation

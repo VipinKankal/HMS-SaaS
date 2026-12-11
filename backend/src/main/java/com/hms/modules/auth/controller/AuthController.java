@@ -119,12 +119,38 @@ public class AuthController {
         String refreshToken = request == null ? null : request.refreshToken();
         boolean fromCookie = refreshToken == null || refreshToken.isBlank();
         if (fromCookie) refreshToken = cookieValue(httpRequest, "hms-refresh-token");
-        if (refreshToken == null || refreshToken.isBlank()) throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token is invalid");
-        if (fromCookie) requireCsrf(httpRequest);
-        authService.logout(authorizationService.currentUserId(), new LogoutRequest(refreshToken));
+        if (fromCookie && refreshToken != null && !refreshToken.isBlank()) {
+            try {
+                requireCsrf(httpRequest);
+            } catch (UnauthorizedException failure) {
+                return logoutFailure(HttpStatus.UNAUTHORIZED, failure.getMessage(), httpRequest, requestId);
+            }
+        }
+        UUID authenticatedUserId = authorizationService.currentUserOptional()
+                .map(user -> user.userId())
+                .orElse(null);
+        if (!fromCookie && authenticatedUserId == null) {
+            return logoutFailure(HttpStatus.UNAUTHORIZED, "Authentication is required", httpRequest, requestId);
+        }
+        try {
+            authService.logout(authenticatedUserId, new LogoutRequest(refreshToken), httpRequest.getServerName());
+        } catch (UnauthorizedException failure) {
+            return logoutFailure(HttpStatus.UNAUTHORIZED, failure.getMessage(), httpRequest, requestId);
+        }
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, expiredRefreshCookie(httpRequest.isSecure()))
                 .header(HttpHeaders.SET_COOKIE, expiredCsrfCookie(httpRequest.isSecure()))
                 .body(ApiResponse.success(null, "Logged out successfully", requestId));
+    }
+
+    private ResponseEntity<ApiResponse<Void>> logoutFailure(HttpStatus status, String message,
+                                                            HttpServletRequest httpRequest,
+                                                            String requestId) {
+        ApiResponse<Void> response = new ApiResponse<>(
+                false, null, message, java.time.Instant.now(), requestId);
+        return ResponseEntity.status(status)
+                .header(HttpHeaders.SET_COOKIE, expiredRefreshCookie(httpRequest.isSecure()))
+                .header(HttpHeaders.SET_COOKIE, expiredCsrfCookie(httpRequest.isSecure()))
+                .body(response);
     }
 
     private ResponseEntity<ApiResponse<AuthResponse>> authResponse(AuthResponse auth, String message, String requestId, boolean secure) {

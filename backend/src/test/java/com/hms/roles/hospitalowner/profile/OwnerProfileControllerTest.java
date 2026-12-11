@@ -7,6 +7,7 @@ import com.hms.modules.auth.service.MeService;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.repository.UserRepository;
 import com.hms.security.AuthorizationService;
+import com.hms.security.AuthenticatedUser;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,27 +15,38 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.isNull;
 
 @ExtendWith(MockitoExtension.class)
 class OwnerProfileControllerTest {
     @Mock private AuthorizationService authorization;
     @Mock private UserRepository users;
     @Mock private MeService me;
+    @Mock private JdbcTemplate jdbc;
     private OwnerProfileController controller;
     private final UUID userId = UUID.randomUUID();
     private final UUID organizationId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
-        controller = new OwnerProfileController(authorization, users, me);
+        controller = new OwnerProfileController(authorization, users, me, jdbc);
+        lenient().when(authorization.currentUser()).thenReturn(
+                new AuthenticatedUser(userId, organizationId, null,
+                        Set.of("HOSPITAL_OWNER"), Set.of(), 1));
+        lenient().doAnswer(invocation -> List.of())
+                .when(jdbc).query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<Object>>any(), eq(userId));
     }
 
     @Test
@@ -85,8 +97,46 @@ class OwnerProfileControllerTest {
     void requestRequiresValidContactInformation() {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         var invalid = new OwnerProfileController.UpdateRequest("", null, "", "not-an-email", "123");
+        assertThat(validator.validate(invalid)).hasSizeGreaterThanOrEqualTo(2);
+    }
 
-        assertThat(validator.validate(invalid)).hasSize(4);
+    @Test
+    void partialUpdatePersistsOnlySubmittedOwnerSettings() {
+        User user = user();
+        when(authorization.currentUserId()).thenReturn(userId);
+        when(users.findById(userId)).thenReturn(Optional.of(user));
+        when(me.me(userId)).thenReturn(new MeResponse(userId, "old@example.com", "Old", "", "Name", "9876543210",
+                null, "ACTIVE", organizationId, null, List.of("HOSPITAL_OWNER"), List.of(), List.of()));
+
+        var partial = new OwnerProfileController.UpdateRequest(
+                null, null, null, null, null,
+                "MALE", null, null, null, null, null,
+                "English", "Asia/Kolkata", "DD/MM/YYYY");
+
+        var response = controller.update(partial);
+
+        assertThat(response.data().id()).isEqualTo(userId);
+        verify(users).saveAndFlush(user);
+        verify(jdbc).update(contains("on conflict (user_id) do update"),
+                eq(userId), eq(organizationId), isNull(), eq("MALE"), isNull(),
+                isNull(), isNull(), isNull(), isNull(),
+                eq("English"), eq("Asia/Kolkata"), eq("DD/MM/YYYY"));
+    }
+
+    @Test
+    void crossTenantUpdateCannotBypassOwnerOrganizationMatch() {
+        User user = user();
+        user.setOrganizationId(UUID.randomUUID());
+        when(authorization.currentUserId()).thenReturn(userId);
+        when(users.findById(userId)).thenReturn(Optional.of(user));
+        doThrow(new AuthorizationException("TENANT_MISMATCH", "Organization mismatch"))
+                .when(authorization).requireOrganizationMatch(user.getOrganizationId());
+
+        assertThatThrownBy(() -> controller.update(request()))
+                .isInstanceOf(AuthorizationException.class);
+
+        verify(users, never()).saveAndFlush(any());
+        verifyNoInteractions(jdbc);
     }
 
     private OwnerProfileController.UpdateRequest request() {

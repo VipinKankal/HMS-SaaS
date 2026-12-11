@@ -1,12 +1,20 @@
 export default function PricingChangeForm({
   price,
   followUpPrice,
+  followUpValidityDays,
   effective,
+  effectiveTo,
+  followUpEffective,
+  followUpEffectiveTo,
   reason,
   unit,
   onPriceChange,
   onFollowUpPriceChange,
+  onFollowUpValidityDaysChange,
   onEffectiveChange,
+  onEffectiveToChange,
+  onFollowUpEffectiveChange,
+  onFollowUpEffectiveToChange,
   onReasonChange,
   requiredReason = false,
   effectiveType = 'date',
@@ -28,6 +36,7 @@ export default function PricingChangeForm({
         </div>
       </label>
       {followUpPrice !== undefined && (
+        <>
         <label>
           Follow-up fee
           <div className="money-input">
@@ -41,6 +50,37 @@ export default function PricingChangeForm({
             />
           </div>
         </label>
+        <label>
+          Follow-up validity (calendar days)
+          <input
+            type="number"
+            min="0"
+            max="3650"
+            step="1"
+            value={followUpValidityDays ?? ''}
+            onChange={(event) => onFollowUpValidityDaysChange?.(event.target.value)}
+            required
+          />
+        </label>
+        <label>
+          Follow-up effective from
+          <input
+            type={effectiveType}
+            value={followUpEffective ?? ''}
+            onChange={(event) => onFollowUpEffectiveChange?.(event.target.value)}
+            required
+          />
+        </label>
+        <label>
+          Follow-up effective to (optional)
+          <input
+            type={effectiveType}
+            value={followUpEffectiveTo ?? ''}
+            min={followUpEffective ?? ''}
+            onChange={(event) => onFollowUpEffectiveToChange?.(event.target.value)}
+          />
+        </label>
+        </>
       )}
       <label>
         Effective from
@@ -51,6 +91,17 @@ export default function PricingChangeForm({
           required
         />
       </label>
+      {followUpPrice !== undefined && (
+        <label>
+          New consultation effective to (optional)
+          <input
+            type={effectiveType}
+            value={effectiveTo ?? ''}
+            min={effective ?? ''}
+            onChange={(event) => onEffectiveToChange?.(event.target.value)}
+          />
+        </label>
+      )}
       <label className="form-wide">
         Reason for change{' '}
         <span className="optional">{requiredReason ? 'Required' : 'Optional'}</span>

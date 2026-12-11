@@ -73,7 +73,7 @@ export default function HospitalAdminSidebar({
               aria-current={activeModule === 'laboratory' ? 'page' : undefined}
               onClick={() => selectModule('laboratory')}
             >
-              <FlaskConical size={14} />
+              <FlaskConical size={17} />
               Laboratory Management
             </button>
             <button
@@ -81,7 +81,7 @@ export default function HospitalAdminSidebar({
               aria-current={activeModule === 'radiology' ? 'page' : undefined}
               onClick={() => selectModule('radiology')}
             >
-              <ScanLine size={14} />
+              <ScanLine size={17} />
               Radiology Services
             </button>
           </div>
@@ -102,6 +102,7 @@ export default function HospitalAdminSidebar({
               aria-current={activeModule === 'facilities' ? 'page' : undefined}
               onClick={() => selectModule('facilities')}
             >
+              <BedDouble size={17} />
               Ward / Room / Bed
             </button>
             <button
@@ -109,7 +110,7 @@ export default function HospitalAdminSidebar({
               aria-current={activeModule === 'ipd-packages' ? 'page' : undefined}
               onClick={() => selectModule('ipd-packages')}
             >
-              <Package size={14} />
+              <Package size={17} />
               IPD Packages
             </button>
             {canTransfer && (
@@ -118,7 +119,7 @@ export default function HospitalAdminSidebar({
                 aria-current={activeModule === 'ipd-management' ? 'page' : undefined}
                 onClick={() => selectModule('ipd-management')}
               >
-                <BedDouble size={14} />
+                <BedDouble size={17} />
                 IPD Management
               </button>
             )}

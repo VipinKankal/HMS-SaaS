@@ -1,0 +1,103 @@
+{
+  "planHash": "827171abcb4679c67494fd04c460017adb434c77988f54ad8671860f16d661bb",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-08T09:29:51.4151646Z",
+  "retryCount": 1,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "frontend-builds",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E hms-saas-frontend@0.1.0 build\r\n\u003E vite build\r\n\r\n\u001B[36mvite v6.4.6 \u001B[32mbuilding for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u001B[32m\u2713\u001B[39m 3224 modules transformed.\r\nrendering chunks...\r\n\u001B[33m[plugin vite:reporter] \r\n(!) D:/HMS-SaaS/frontend/src/features/account-profile/pages/MyProfilePage.jsx is dynamically imported by D:/HMS-SaaS/frontend/src/routes/sections.jsx, D:/HMS-SaaS/frontend/src/routes/sections.jsx, D:/HMS-SaaS/frontend/src/routes/sections.jsx but also statically imported by D:/HMS-SaaS/frontend/src/features/account-profile/index.js, D:/HMS-SaaS/frontend/src/roles/hospital-admin/HospitalAdminLayout.jsx, D:/HMS-SaaS/frontend/src/roles/receptionist/features/reception/pages/ReceptionWorkspace.jsx, dynamic import will not move module into another chunk.\r\n\u001B[39m\r\ncomputing gzip size...\r\n\u001B[2mdist/\u001B[22m\u001B[32mindex.html                                                \u001B[39m\u001B[1m\u001B[2m  0.67 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:   0.36 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-vietnamese-400-normal-BFeobeCK.woff         \u001B[39m\u001B[1m\u001B[2m  6.09 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-vietnamese-500-normal-GNfB7rCE.woff         \u001B[39m\u001B[1m\u001B[2m  6.15 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-vietnamese-800-normal-D0VWpbij.woff         \u001B[39m\u001B[1m\u001B[2m  6.21 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-vietnamese-700-normal-4Jt4k04K.woff         \u001B[39m\u001B[1m\u001B[2m  6.22 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-vietnamese-600-normal-CA_GiK2e.woff         \u001B[39m\u001B[1m\u001B[2m  6.23 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-vietnamese-400-normal-Dpl4UHAZ.woff2        \u001B[39m\u001B[1m\u001B[2m  7.59 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-vietnamese-500-normal-zTViEIzf.woff2        \u001B[39m\u001B[1m\u001B[2m  7.67 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-vietnamese-700-normal-D6euyNzi.woff2        \u001B[39m\u001B[1m\u001B[2m  7.85 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-vietnamese-600-normal-DcjprdFV.woff2        \u001B[39m\u001B[1m\u001B[2m  7.90 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-vietnamese-800-normal-Cl1Mc_Dv.woff2        \u001B[39m\u001B[1m\u001B[2m  7.91 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/inter-vietnamese-wght-normal-CBcvBZtf.woff2        \u001B[39m\u001B[1m\u001B[2m 10.25 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/inter-greek-ext-wght-normal-DlzME5K_.woff2         \u001B[39m\u001B[1m\u001B[2m 11.23 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-ext-400-normal-CvBsJvxq.woff          \u001B[39m\u001B[1m\u001B[2m 12.31 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-ext-500-normal-CJPcKP2Q.woff          \u001B[39m\u001B[1m\u001B[2m 12.41 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-ext-800-normal-D7I3yvUw.woff          \u001B[39m\u001B[1m\u001B[2m 12.51 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-ext-700-normal-CctuGmmz.woff          \u001B[39m\u001B[1m\u001B[2m 12.60 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-ext-600-normal-DMVRjfRT.woff          \u001B[39m\u001B[1m\u001B[2m 12.60 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-ext-400-normal-HxX4XjxC.woff2         \u001B[39m\u001B[1m\u001B[2m 14.27 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-ext-500-normal-DOaysfXq.woff2         \u001B[39m\u001B[1m\u001B[2m 14.42 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-ext-700-normal-BLuWmldJ.woff2         \u001B[39m\u001B[1m\u001B[2m 14.84 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-ext-600-normal-B8NK_A3D.woff2         \u001B[39m\u001B[1m\u001B[2m 14.97 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-ext-800-normal-BiucknKG.woff2         \u001B[39m\u001B[1m\u001B[2m 15.10 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/dm-sans-latin-ext-wght-normal-BOFOeGcA.woff2       \u001B[39m\u001B[1m\u001B[2m 18.23 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/inter-cyrillic-wght-normal-DqGufNeO.woff2          \u001B[39m\u001B[1m\u001B[2m 18.75 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/inter-greek-wght-normal-CkhJZR-_.woff2             \u001B[39m\u001B[1m\u001B[2m 19.00 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-500-normal-C1h8hMer.woff              \u001B[39m\u001B[1m\u001B[2m 19.52 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-400-normal-fsAxiSwU.woff              \u001B[39m\u001B[1m\u001B[2m 19.58 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/barlow-latin-800-no\n\u2026[truncated]",
+        "durationMs": 28400
+      },
+      {
+        "name": "frontend-tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E hms-saas-frontend@0.1.0 test\r\n\u003E npm run test:node \u0026\u0026 vitest run\r\n\r\n\r\n\u003E hms-saas-frontend@0.1.0 test:node\r\n\u003E node scripts/test-node.mjs\r\n\r\n\u2714 single search matches permitted text, identifiers and status regardless of case (4.2572ms)\r\n\u2714 empty search restores all rows and optional nested fields are safe (0.6517ms)\r\n\u2714 inspection report waits for SUPER_ADMIN review before its site visit is approved (19.3062ms)\r\n\u2714 authorized Owner starts a scoped request and pending invitation without changing the ACTIVE assignment (36.6519ms)\r\n\u2714 unauthenticated Owner cannot start a replacement (2.0073ms)\r\n\u2714 wrong role cannot start a replacement (1.4419ms)\r\n\u2714 wrong Owner cannot start a replacement (0.807ms)\r\n\u2714 cross-organization Owner cannot start a replacement (0.8519ms)\r\n\u2714 wrong hospital cannot start a replacement (0.8275ms)\r\n\u2714 wrong branch and unauthorized branch are rejected (1.0313ms)\r\n\u2714 required fields, incoming identity and confirmation are validated in the service (2.7848ms)\r\n\u2714 duplicate request and conflicting accounts are blocked (3.7222ms)\r\n\u2714 incoming Admin has no active branch access during invitation or after READY account setup (7.3245ms)\r\n\u2714 invitation identities, organization, branch and replacement must match (6.5497ms)\r\n\u2714 expired invitation cannot create an account and expiry history/notifications persist once (3.2053ms)\r\n\u2714 handover requires fresh version, explicit checkbox and exact confirmation phrase (10.7751ms)\r\n\u2714 handover switches exactly one ACTIVE assignment, revokes old access, preserves every subscription field and other branches (7.733ms)\r\n\u2714 subscription changes or outgoing assignment changes invalidate a stale handover (3.8297ms)\r\n\u2714 pre-commit failure verifies rollback, preserves outgoing Admin, and permits only a fresh manual RETRY (5.5125ms)\r\n\u2714 write failure before commit leaves old assignment and records a verified failed attempt when storage recovers (3.7375ms)\r\n\u2714 exception after a confirmed write does not roll back the committed handover (2.7894ms)\r\n\u2714 cancellation before acceptance revokes the invitation without deactivating outgoing Admin (2.7146ms)\r\n\u2714 cancellation after setup retains the READY account but removes pending branch eligibility (4.1845ms)\r\n\u2714 cancellation requires confirmation, phrase and details, and cannot follow a completed handover (10.077ms)\r\n\u2714 uncertain handover outcome blocks retry and cancellation while preserving assignment/subscription (3.4368ms)\r\n\u2714 notifications are persisted with stable IDs, recipient scope and no refresh duplication (2.5036ms)\r\n\u2714 replacement eligibility explains inactive branch, unresolved request and invalid Owner (1.75ms)\r\n\u2714 invitation cannot accept a mismatched incoming identity even when invitation ID matches (1.6648ms)\r\n\u2714 fresh handover validation rejects an incoming account assigned elsewhere after setup (2.2916ms)\r\n\u2714 uncertain post-commit read creates a recovery fence without undoing the assignment switch (3.8194ms)\r\n\u2714 production callers cannot use test failure injection (1.7773ms)\r\n\u2714 invalid expiry fails closed and a new request may follow a genuinely expired unused invitation (2.9871ms)\r\n\u2714 a changed READY account identity cannot be activated at handover (2.4331ms)\r\n\u2714 legacy accepted initial invitation remains bound to the outgoing identity after handover (14.6981ms)\r\n\u2714 emergency revocation is Owner-scoped, creates independent incident/recovery and preserves subscription (35.4895ms)\r\n\u2714 invitation setup does not grant access; Owner activation grants exactly one Admin without subscription restart (9.9474ms)\r\n\u2714 SUPER_ADMIN hold blocks activation, release does not activate, and incident can close while recovery remains open (7.9899ms)\r\n\u2714 emergency revocation suspends a pending Normal Replacement instead of blocking the emergency (2.4133ms)\r\n(node:24052) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.\r\n(Use \u0060node --trace-warnings ...\u0060 to show where the warning was created)\r\n\u2714 registers one persistent setup-pending hospital with stable identifiers (26.5169ms)\r\n\u2714 persists independent multi-branch draft values without\n\u2026[truncated]",
+        "durationMs": 81409,
+        "testResults": {
+          "testFramework": "vitest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 282,
+          "testsPassed": 282,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      },
+      {
+        "name": "doctor-dashboard-spa-route",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\r\n\u003Chtml lang=\u0022en\u0022\u003E\r\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\r\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\r\n    \u003Clink rel=\u0022icon\u0022 href=\u0022/favicon.ico\u0022 /\u003E\r\n    \u003Cmeta name=\u0022theme-color\u0022 content=\u0022#000000\u0022 /\u003E\r\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\r\n    \u003Ctitle\u003EHMS SaaS\u003C/title\u003E\r\n  \u003C/head\u003E\r\n\r\n  \u003Cbody\u003E\r\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\r\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.jsx?t=1796720827204\u0022\u003E\u003C/script\u003E\r\n  \u003C/body\u003E\r\n\u003C/html\u003E\r\n",
+        "durationMs": 93
+      }
+    ],
+    "executions": [
+      {
+        "source": "frontend-builds",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "D:\\HMS-SaaS\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "frontend-tests-pass",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "D:\\HMS-SaaS\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "doctor-dashboard-spa-route",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "dev",
+          "--",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "5173",
+          "--strictPort"
+        ],
+        "cwd": "D:\\HMS-SaaS\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

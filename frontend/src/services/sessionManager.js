@@ -65,15 +65,34 @@ function getStoredAuth(storageKey) {
   }
 }
 
+function getAccessTokenStorageKey(storageKey) {
+  return `${storageKey}:access-token`;
+}
+
+function normalizeAuth(auth) {
+  if (!auth?.accessToken) return auth;
+  return {
+    ...auth,
+    issuedAt: auth.issuedAt || Date.now(),
+    accessTokenLifetimeSeconds: auth.accessTokenLifetimeSeconds || auth.expiresIn,
+  };
+}
+
 function setAuth(storageKey, auth) {
-  const { accessToken, ...metadata } = auth || {};
+  const normalized = normalizeAuth(auth);
+  const { accessToken, ...metadata } = normalized || {};
   localStorage.setItem(storageKey, JSON.stringify(metadata));
+  const accessTokenKey = getAccessTokenStorageKey(storageKey);
+  if (accessToken) globalThis.sessionStorage?.setItem(accessTokenKey, accessToken);
+  else globalThis.sessionStorage?.removeItem(accessTokenKey);
   const role = Object.keys(SESSION_KEYS).find((key) => SESSION_KEYS[key] === storageKey);
-  if (role && sessionManagers[role]) sessionManagers[role].auth = { ...metadata, ...(accessToken ? { accessToken } : {}) };
+  if (role && sessionManagers[role]) sessionManagers[role].auth = normalized ? { ...normalized } : null;
+  return normalized;
 }
 
 function clearAuth(storageKey) {
   localStorage.removeItem(storageKey);
+  globalThis.sessionStorage?.removeItem(getAccessTokenStorageKey(storageKey));
 }
 
 function getTokenExpiry(auth) {
@@ -121,6 +140,19 @@ class SessionManager {
     this.bootstrapPromise = null;
     this.auth = null;
     this.listeners = [];
+    this.logoutChannel = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      this.logoutChannel = new BroadcastChannel('hms-auth-logout');
+      this.logoutChannel.addEventListener('message', (event) => {
+        if (event.data?.type !== 'LOGGED_OUT') return;
+        this.clearAuth();
+        const hostType = resolveHostname(window.location.host).type;
+        const loginPath = loginPathForRole(this.role, hostType);
+        if (loginPath && window.location.pathname !== loginPath) {
+          window.location.assign(loginPath);
+        }
+      });
+    }
   }
 
   getAuth() {
@@ -128,9 +160,8 @@ class SessionManager {
   }
 
   setAuth(auth) {
-    setAuth(this.storageKey, auth);
-    this.auth = auth ? { ...auth } : null;
-    this.notifyListeners(auth);
+    this.auth = setAuth(this.storageKey, auth);
+    this.notifyListeners(this.auth);
   }
 
   clearAuth() {
@@ -143,7 +174,16 @@ class SessionManager {
     if (this.auth?.accessToken) return this.auth;
     if (this.bootstrapPromise) return this.bootstrapPromise;
     const stored = getStoredAuth(this.storageKey);
-    if (stored?.accessToken) this.setAuth(stored);
+    const storedAccessToken = globalThis.sessionStorage?.getItem(getAccessTokenStorageKey(this.storageKey))
+      || stored?.accessToken;
+    if (storedAccessToken) {
+      const restored = normalizeAuth({ ...stored, accessToken: storedAccessToken });
+      if (getTokenExpiry(restored) > Date.now()) {
+        this.setAuth(restored);
+        return this.auth;
+      }
+      globalThis.sessionStorage?.removeItem(getAccessTokenStorageKey(this.storageKey));
+    }
     this.bootstrapPromise = (async () => {
       try {
         const response = await fetch('/api/v1/auth/refresh', {
@@ -153,7 +193,12 @@ class SessionManager {
         const body = await response.json().catch(() => null);
         const auth = body?.data;
         if (!auth?.accessToken) return null;
-        const hydrated = { ...stored, ...auth, issuedAt: Date.now(), lastActivityAt: stored?.lastActivityAt || Date.now() };
+        const hydrated = normalizeAuth({
+          ...stored,
+          ...auth,
+          issuedAt: Date.now(),
+          lastActivityAt: stored?.lastActivityAt || Date.now(),
+        });
         this.setAuth(hydrated);
         return hydrated;
       } finally {
@@ -166,21 +211,32 @@ class SessionManager {
   async logout() {
     const auth = this.getAuth();
     try {
-      if (auth?.accessToken) {
-        const response = await fetch(new URL('/api/v1/auth/logout', window.location.origin), {
-          method: 'POST',
-          headers: csrfHeaders(new Headers({ 'Content-Type': 'application/json', Authorization: `Bearer ${auth.accessToken}` })),
-          credentials: 'include',
-        });
-        if (response.status === 401) {
-          this.clearAuth();
-          return;
-        }
-        if (!response.ok) throw new Error('Logout failed. Please retry.');
+      const headers = csrfHeaders(new Headers({ 'Content-Type': 'application/json' }));
+      if (auth?.accessToken) headers.set('Authorization', `Bearer ${auth.accessToken}`);
+      const response = await fetch(new URL('/api/v1/auth/logout', window.location.origin), {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        this.clearAuth();
+        this.broadcastLogout();
+        throw new Error(response.status === 401 || response.status === 403
+          ? 'Logout could not be confirmed by the server.'
+          : 'Logout failed. Please retry.');
       }
       this.clearAuth();
+      this.broadcastLogout();
     } catch (error) {
+      this.clearAuth();
+      this.broadcastLogout();
       throw new Error(error.message || 'Unable to contact the server. Please retry logout.');
+    }
+  }
+
+  broadcastLogout() {
+    if (this.logoutChannel) {
+      this.logoutChannel.postMessage({ type: 'LOGGED_OUT' });
     }
   }
 
@@ -228,7 +284,7 @@ class SessionManager {
           lastActivityAt: auth.lastActivityAt || Date.now(),
         };
         this.setAuth(refreshedAuth);
-        return refreshedAuth;
+        return this.auth;
       } finally {
         this.refreshPromise = null;
       }

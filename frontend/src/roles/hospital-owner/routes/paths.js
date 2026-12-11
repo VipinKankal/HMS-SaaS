@@ -3,6 +3,7 @@ export const HOSPITAL_OWNER_BASE_PATH = '/hospital-owner';
 export const HOSPITAL_OWNER_ROUTE_PATHS = Object.freeze({
   doctorManagement: 'doctor-management',
   staffManagement: 'staff-management',
+  profile: 'profile',
   doctorFees: 'services-pricing/doctor-fees',
   laboratoryPricing: 'services-pricing/laboratory-pricing',
   radiologyPricing: 'services-pricing/radiology-pricing',

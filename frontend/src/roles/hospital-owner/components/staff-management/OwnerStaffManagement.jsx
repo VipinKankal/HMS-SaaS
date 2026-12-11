@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   X,
   Search,
@@ -12,7 +12,6 @@ import {
   ClipboardList,
 } from 'lucide-react';
 
-import PricingStats from '../services-pricing/common/PricingStats';
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 
 const roleIcons = {
@@ -29,9 +28,10 @@ export default function OwnerStaffManagement({
   branches = [],
   liveStaff = [],
   liveLoading = false,
+  error = '',
 }) {
   const branchNamesById = new Map(branches.map((item) => [String(item.id), item.name]));
-  const staffMembers = liveLoading
+  const staffMembers = liveLoading || error
     ? []
     : liveStaff.map((member) => {
         const roleCode = Array.isArray(member.roleCodes) ? member.roleCodes[0] : '';
@@ -54,9 +54,7 @@ export default function OwnerStaffManagement({
           branchNames,
           status: member.employmentStatus === 'ACTIVE'
             ? 'Active'
-            : member.employmentStatus === 'ON_LEAVE'
-              ? 'On leave'
-              : 'Inactive',
+            : 'Inactive',
           email: member.email || 'Not provided',
           phone: member.phone || 'Not provided',
           employment: String(member.employmentStatus || 'Not provided')
@@ -71,10 +69,6 @@ export default function OwnerStaffManagement({
   const [statusFilter, setStatusFilter] = useState('All statuses');
   const [selectedMember, setSelectedMember] = useState(null);
 
-  const branchStaff = useMemo(
-    () => staffMembers.filter((member) => member.branchNames.includes(branch)),
-    [staffMembers, branch]
-  );
   const roles = [...new Set(staffMembers.map((member) => member.role))];
   const branchOptions = [...new Set([
     ...branches.map((item) => item.name),
@@ -90,44 +84,8 @@ export default function OwnerStaffManagement({
       (statusFilter === 'All statuses' || member.status === statusFilter)
     );
   });
-  const activeCount = branchStaff.filter((member) => member.status === 'Active').length;
-  const leaveCount = branchStaff.filter((member) => member.status === 'On leave').length;
-  const inactiveCount = branchStaff.filter((member) => member.status === 'Inactive').length;
-
   return (
     <>
-      <PricingStats
-        cards={[
-          {
-            icon: UsersRound,
-            label: 'Total staff',
-            value: String(branchStaff.length).padStart(2, '0'),
-            note: `Across ${branch}`,
-            tone: 'blue',
-          },
-          {
-            icon: ShieldCheck,
-            label: 'Active',
-            value: String(activeCount).padStart(2, '0'),
-            note: 'Currently assigned',
-            tone: 'green',
-          },
-          {
-            icon: HeartPulse,
-            label: 'On leave',
-            value: String(leaveCount).padStart(2, '0'),
-            note: 'Current staff',
-            tone: 'orange',
-          },
-          {
-            icon: Building2,
-            label: 'Inactive',
-            value: String(inactiveCount).padStart(2, '0'),
-            note: 'Not currently active',
-            tone: 'violet',
-          },
-        ]}
-      />
       <section className="panel doctor-directory owner-staff-directory">
         <div className="panel-header">
           <div>
@@ -175,7 +133,7 @@ export default function OwnerStaffManagement({
               label="Status"
               menuClassName="owner-staff-filter-menu"
               onChange={setStatusFilter}
-              options={['All statuses', 'Active', 'On leave', 'Inactive'].map((option) => ({
+              options={['All statuses', 'Active', 'Inactive'].map((option) => ({
                 value: option,
                 label: option,
               }))}
@@ -232,17 +190,34 @@ export default function OwnerStaffManagement({
               })}
             </tbody>
           </table>
-          {!filteredStaff.length && (
+          {liveLoading ? (
+            <div className="empty-state" role="status">
+              <b>Loading staff directory…</b>
+            </div>
+          ) : error ? (
+            <div className="empty-state" role="alert">
+              <b>Staff directory could not be loaded</b>
+              <span>{error}</span>
+            </div>
+          ) : !filteredStaff.length ? (
             <div className="empty-state">
               <Search size={24} />
               <b>No staff found</b>
               <span>Try changing your search or filters.</span>
             </div>
-          )}
+          ) : null}
         </div>
         <div className="table-footer">
           <span>
-            Showing <b>{filteredStaff.length}</b> of <b>{staffMembers.length}</b> staff members
+            {liveLoading
+              ? 'Loading staff members…'
+              : error
+                ? 'Staff directory unavailable'
+                : (
+                    <>
+                      Showing <b>{filteredStaff.length}</b> of <b>{staffMembers.length}</b> staff members
+                    </>
+                  )}
           </span>
           <span className="view-only-tag">
             <ShieldCheck size={13} />

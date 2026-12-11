@@ -5,6 +5,9 @@
 -- Mixed Room Category scopes are left untouched and are intentionally not inherited
 -- across categories, preventing an old broad key from overwriting either category.
 
+-- V80's trigger rejects every update to a published price, including this derived-key migration.
+DROP TRIGGER immutable_ipd_price ON service_price_versions;
+
 UPDATE service_price_versions p
 SET ipd_pricing_category_key =
         p.branch_id::varchar || ':' || s.ward_id::varchar || ':' ||
@@ -42,6 +45,10 @@ WHERE p.ipd_pricing = true
         AND upper(d2.bed_type) = upper(s.bed_type)
         AND upper(r2.room_type) <> upper(s.room_type)
   );
+
+CREATE TRIGGER immutable_ipd_price
+BEFORE UPDATE OR DELETE ON service_price_versions
+FOR EACH ROW EXECUTE FUNCTION protect_ipd_price();
 
 CREATE OR REPLACE VIEW ipd_pricing_inventory AS
  SELECT organization_id,branch_id,'IPD_WARD'::varchar AS kind,id AS service_id,code,name,

@@ -14,7 +14,7 @@ public class DoctorFeeImport {
     private final DoctorConsultationPricing service;
     private final AuthorizationService auth;
     public DoctorFeeImport(DoctorConsultationPricing service,AuthorizationService auth) { this.service=service; this.auth=auth; }
-    public String template() { auth.requireRole("HOSPITAL_OWNER"); return "Doctor ID,Pricing Scope,Branch,New Consultation Fee,Follow-up Fee,Effective Date,Reason,Base Version ID\r\n"; }
+    public String template() { auth.requireRole("HOSPITAL_OWNER"); return "Doctor ID,Pricing Scope,Branch,New Consultation Fee,Follow-up Fee,Follow-up Validity Days,New Effective Date,Follow-up Effective Date,Reason,Base Version ID\r\n"; }
     public byte[] workbook(String csv) {auth.requireRole("HOSPITAL_OWNER"); return DoctorFeeWorkbookReader.write(parse(csv));}
     public DoctorConsultationPricing.Preview validate(MultipartFile file) throws java.io.IOException {
         auth.requireRole("HOSPITAL_OWNER");
@@ -31,14 +31,15 @@ public class DoctorFeeImport {
             var cells=parsed.get(i);
             if(cells.stream().allMatch(cell -> cell == null || cell.isBlank())) continue;
             try {
-                if(cells.size()!=8) throw new IllegalArgumentException("Expected 8 columns");
+                if(cells.size()!=10) throw new IllegalArgumentException("Expected 10 columns");
                 String scope=cells.get(1);
                 if(!Set.of("CENTRAL","BRANCH_OVERRIDE").contains(scope)) throw new IllegalArgumentException("Pricing Scope: CENTRAL or BRANCH_OVERRIDE required");
                 UUID branch=cells.get(2).isBlank()?null:UUID.fromString(cells.get(2));
                 if(scope.equals("CENTRAL") && branch!=null || scope.equals("BRANCH_OVERRIDE") && branch==null)
                     throw new IllegalArgumentException("Branch must match Pricing Scope");
                 rows.add(new DoctorConsultationPricing.FeeRow(UUID.fromString(cells.get(0)),branch,new BigDecimal(cells.get(3)),
-                    new BigDecimal(cells.get(4)),Instant.parse(cells.get(5)),cells.get(6),cells.get(7).isBlank()?null:UUID.fromString(cells.get(7))));
+                    new BigDecimal(cells.get(4)),Instant.parse(cells.get(6)),cells.get(8),cells.get(9).isBlank()?null:UUID.fromString(cells.get(9)),
+                    Integer.valueOf(cells.get(5)),Instant.parse(cells.get(7))));
             } catch(RuntimeException ex) { errors.add(new DoctorConsultationPricing.RowResult(i,null,List.of("CSV row "+(i+1)+": "+ex.getMessage()))); }
         }
         if(!errors.isEmpty()) return new DoctorConsultationPricing.Preview(null,false,errors);
@@ -62,7 +63,9 @@ public class DoctorFeeImport {
                     if(scope!=null && !scope.equals(central?"CENTRAL":"BRANCH_OVERRIDE")) continue;
                     out.append(String.join(",",List.of(cell(item.get("doctorId")),central?"CENTRAL":"BRANCH_OVERRIDE",
                         cell(central?null:item.get("branchId")),cell(fee==null?null:fee.newFee()),cell(fee==null?null:fee.followUpFee()),
-                        cell(fee==null?null:fee.effectiveFrom()),cell(view.equals("PENDING")?"Pending fee setup":"Current effective fee"),cell(fee==null?item.get("branchBaseVersionId"):fee.versionId())))).append("\r\n");
+                        cell(fee==null?null:fee.followUpValidityDays()),cell(fee==null?null:fee.effectiveFrom()),
+                        cell(fee==null?null:fee.followUpEffectiveFrom()),cell(view.equals("PENDING")?"Pending fee setup":"Current effective fee"),
+                        cell(fee==null?item.get("branchBaseVersionId"):fee.versionId())))).append("\r\n");
                 }
                 if(items.size()<100) break;
             }
@@ -72,7 +75,9 @@ public class DoctorFeeImport {
             var rows=service.history(doctor,branch,view.equals("UPCOMING"),page,100,scope,null,from,to);
             for(var r:rows) out.append(String.join(",",List.of(cell(r.get("service_id")),r.get("branch_id")==null?"CENTRAL":"BRANCH_OVERRIDE",
                 cell(r.get("branch_id")),cell(r.get("price")),cell(r.get("follow_up_price")),
-                cell(((java.sql.Timestamp)r.get("effective_from")).toInstant()),cell(r.get("change_reason")),cell(r.get("id"))))).append("\r\n");
+                cell(r.get("follow_up_validity_days")),cell(((java.sql.Timestamp)r.get("new_effective_from")).toInstant()),
+                cell(((java.sql.Timestamp)r.get("follow_up_effective_from")).toInstant()),cell(r.get("change_reason")),
+                cell(r.get("id"))))).append("\r\n");
             if(rows.size()<100) break;
         }
         return out.toString();

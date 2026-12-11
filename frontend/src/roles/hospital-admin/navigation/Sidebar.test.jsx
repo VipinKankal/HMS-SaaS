@@ -23,7 +23,21 @@ function renderSidebar(canTransfer) {
   return selectModule;
 }
 
-describe('Hospital Admin IPD navigation', () => {
+describe('Hospital Admin sidebar navigation', () => {
+  it('shows an icon for every visible navigation item', () => {
+    renderSidebar(true);
+
+    const navigationItems = screen
+      .getByRole('navigation', { name: 'Main navigation' })
+      .querySelectorAll('button');
+    const subnavigationIcons = screen
+      .getByRole('navigation', { name: 'Main navigation' })
+      .querySelectorAll('.nav-subitem > svg');
+
+    expect([...navigationItems].every((item) => item.querySelector('svg'))).toBe(true);
+    expect([...subnavigationIcons].every((icon) => icon.getAttribute('width') === '17')).toBe(true);
+  });
+
   it('shows and opens IPD Management when transfer permission is present', () => {
     const selectModule = renderSidebar(true);
 

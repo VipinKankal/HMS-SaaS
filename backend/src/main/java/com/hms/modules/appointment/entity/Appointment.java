@@ -7,6 +7,8 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.util.UUID;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "appointments")
@@ -51,6 +53,24 @@ public class Appointment {
 
     @Column(name = "notes", nullable = true, columnDefinition = "TEXT")
     private String notes;
+
+    @Column(name = "consultation_fee_version_id", columnDefinition = "UUID")
+    private UUID consultationFeeVersionId;
+
+    @Column(name = "consultation_fee_type", columnDefinition = "VARCHAR(20)")
+    private String consultationFeeType;
+
+    @Column(name = "consultation_fee_snapshot", precision = 19, scale = 4)
+    private BigDecimal consultationFee;
+
+    @Column(name = "consultation_currency", columnDefinition = "CHAR(3)")
+    private String consultationCurrency;
+
+    @Column(name = "follow_up_validity_days_snapshot")
+    private Integer followUpValidityDaysSnapshot;
+
+    @Column(name = "follow_up_eligible_until")
+    private LocalDate followUpEligibleUntil;
 
     @Column(name = "booked_by", nullable = true, columnDefinition = "UUID")
     private UUID bookedBy;
@@ -108,6 +128,24 @@ public class Appointment {
 
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
+
+    public UUID getConsultationFeeVersionId() { return consultationFeeVersionId; }
+    public void setConsultationFeeVersionId(UUID consultationFeeVersionId) { this.consultationFeeVersionId = consultationFeeVersionId; }
+
+    public String getConsultationFeeType() { return consultationFeeType; }
+    public void setConsultationFeeType(String consultationFeeType) { this.consultationFeeType = consultationFeeType; }
+
+    public BigDecimal getConsultationFee() { return consultationFee; }
+    public void setConsultationFee(BigDecimal consultationFee) { this.consultationFee = consultationFee; }
+
+    public String getConsultationCurrency() { return consultationCurrency; }
+    public void setConsultationCurrency(String consultationCurrency) { this.consultationCurrency = consultationCurrency; }
+
+    public Integer getFollowUpValidityDaysSnapshot() { return followUpValidityDaysSnapshot; }
+    public void setFollowUpValidityDaysSnapshot(Integer followUpValidityDaysSnapshot) { this.followUpValidityDaysSnapshot = followUpValidityDaysSnapshot; }
+
+    public LocalDate getFollowUpEligibleUntil() { return followUpEligibleUntil; }
+    public void setFollowUpEligibleUntil(LocalDate followUpEligibleUntil) { this.followUpEligibleUntil = followUpEligibleUntil; }
 
     public UUID getBookedBy() { return bookedBy; }
     public void setBookedBy(UUID bookedBy) { this.bookedBy = bookedBy; }

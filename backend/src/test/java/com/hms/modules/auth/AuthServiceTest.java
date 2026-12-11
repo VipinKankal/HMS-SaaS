@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.time.Duration;
@@ -82,16 +83,45 @@ class AuthServiceTest {
                 String hospitalRefreshToken = "hospital-refresh-token";
                 RefreshToken hospitalSession = new RefreshToken();
                 hospitalSession.setUserId(hospitalUserId);
-                when(refreshTokenService.requireActive(hospitalRefreshToken)).thenReturn(hospitalSession);
+                when(refreshTokenService.findForLogout(hospitalRefreshToken)).thenReturn(Optional.of(hospitalSession));
+                when(userRepository.findById(hospitalUserId)).thenReturn(Optional.empty());
 
                 service.logout(hospitalUserId,
                                 new com.hms.modules.auth.dto.request.LogoutRequest(hospitalRefreshToken));
 
-                verify(refreshTokenService).requireActive(hospitalRefreshToken);
+                verify(refreshTokenService).findForLogout(hospitalRefreshToken);
                 verify(refreshTokenService).revoke(hospitalRefreshToken);
                 verify(refreshTokenService, never()).revokeAll(any());
                 verify(loginAuditService).record(hospitalUserId, null, null, "LOGOUT", true, null);
                 verifyNoMoreInteractions(refreshTokenService);
+        }
+
+        @Test
+        void logoutRejectsARefreshSessionOwnedByAnotherAuthenticatedUser() {
+                UUID currentUserId = UUID.randomUUID();
+                UUID otherUserId = UUID.randomUUID();
+                String refreshToken = "other-user-refresh-token";
+                RefreshToken session = new RefreshToken();
+                session.setUserId(otherUserId);
+                when(refreshTokenService.findForLogout(refreshToken)).thenReturn(Optional.of(session));
+
+                assertThatThrownBy(() -> service.logout(currentUserId,
+                                new com.hms.modules.auth.dto.request.LogoutRequest(refreshToken)))
+                                .isInstanceOf(UnauthorizedException.class);
+
+                verify(refreshTokenService, never()).revoke(any());
+        }
+
+        @Test
+        void logoutIsIdempotentWhenTheRefreshTokenIsMissingOrUnknown() {
+                String refreshToken = "already-invalid-token";
+                when(refreshTokenService.findForLogout(refreshToken)).thenReturn(Optional.empty());
+
+                service.logout(UUID.randomUUID(),
+                                new com.hms.modules.auth.dto.request.LogoutRequest(refreshToken));
+
+                verify(refreshTokenService).findForLogout(refreshToken);
+                verify(refreshTokenService, never()).revoke(any());
         }
 
         @Test

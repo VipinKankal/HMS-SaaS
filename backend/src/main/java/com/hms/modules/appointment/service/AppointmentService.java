@@ -97,12 +97,19 @@ public class AppointmentService {
             throw new ResourceNotFoundException("APPOINTMENT_REFERENCE_NOT_FOUND", "Appointment reference not found");
         }
         if (consultationPricing != null) {
-            var paired = consultationPricing.resolve(organizationId, doctorId, branchId, Instant.now());
+            Instant effectiveAt = scheduledAt == null ? Instant.now() : scheduledAt;
+            var paired = consultationPricing.resolve(organizationId, doctorId, branchId, effectiveAt);
             if (paired != null) {
-                var eligibility = followUpEligibility.evaluate(patientId, doctorId,
-                        scheduledAt == null ? Instant.now() : scheduledAt);
-                return new ConsultationFeeResponse(doctorId, branchId, appointmentTypeId, paired.versionId(),
-                        eligibility.eligible() ? paired.followUpFee() : paired.newFee(), "INR", eligibility);
+                var eligibility = followUpEligibility.evaluate(patientId, doctorId, effectiveAt);
+                UUID selectedVersion = eligibility.eligible() ? paired.followUpVersionId() : paired.newVersionId();
+                java.math.BigDecimal selectedFee = eligibility.eligible() ? paired.followUpFee() : paired.newFee();
+                if (selectedVersion == null || selectedFee == null) {
+                    throw new ResourceNotFoundException("DOCTOR_FEE_NOT_CONFIGURED",
+                            "The applicable consultation fee is not effective for the appointment date");
+                }
+                return new ConsultationFeeResponse(doctorId, branchId, appointmentTypeId, selectedVersion,
+                        selectedFee, "INR", eligibility,
+                        eligibility.feeType(), paired.followUpValidityDays(), eligibility.eligibilityExpiresOn(), true);
             }
             throw new ResourceNotFoundException("DOCTOR_FEE_NOT_CONFIGURED",
                     "Consultation and follow-up fees are pending owner setup for this doctor");
@@ -191,6 +198,17 @@ public class AppointmentService {
                 Sort.by(Sort.Direction.DESC, "scheduledStartAt"));
         authorizationService.requirePermission("APPOINTMENT_VIEW");
         UUID org = authorizationService.requireOrganizationId(), branch = authorizationService.requireBranchId();
+        UUID scopedDoctorId = doctorId;
+        if (authorizationService.hasRole("DOCTOR")) {
+            UUID assignedDoctorId = jdbc.queryForObject(
+                    "select id from doctor_profiles where user_id=? and status='ACTIVE'",
+                    UUID.class, authorizationService.currentUserId());
+            if (doctorId != null && !doctorId.equals(assignedDoctorId)) {
+                throw new ResourceNotFoundException(NOT_FOUND_CODE, "Appointment not found");
+            }
+            scopedDoctorId = assignedDoctorId;
+        }
+        UUID selectedDoctorId = scopedDoctorId;
         ZoneId zone = branchZone(branch);
         Instant start = date != null ? LocalDate.parse(date).atStartOfDay(zone).toInstant()
                 : from == null ? null : LocalDate.parse(from).atStartOfDay(zone).toInstant();
@@ -199,7 +217,7 @@ public class AppointmentService {
         Specification<Appointment> criteria = (root, query, builder) -> builder.and(
                 builder.equal(root.get("organizationId"), org),
                 builder.equal(root.get("branchId"), branch),
-                doctorId == null ? builder.conjunction() : builder.equal(root.get("doctorId"), doctorId),
+                selectedDoctorId == null ? builder.conjunction() : builder.equal(root.get("doctorId"), selectedDoctorId),
                 patientId == null ? builder.conjunction() : builder.equal(root.get("patientId"), patientId),
                 status == null || status.isBlank() ? builder.conjunction() : builder.equal(root.get("status"), status),
                 start == null ? builder.conjunction()
@@ -242,12 +260,19 @@ public class AppointmentService {
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         Appointment saved = repository.saveAndFlush(entity);
+        entity.setConsultationFeeVersionId(fee.doctorFeeId());
+        entity.setConsultationFeeType(fee.consultationType());
+        entity.setConsultationFee(fee.fee());
+        entity.setConsultationCurrency(fee.currencyCode());
+        entity.setFollowUpValidityDaysSnapshot(fee.followUpValidityDays());
+        entity.setFollowUpEligibleUntil(fee.eligibleUntil());
         jdbc.update(
-                "update appointments set consultation_fee_version_id=?, consultation_fee_snapshot=?, consultation_currency=?, consultation_fee_type=?, follow_up_original_consultation_id=? where id=?",
+                "update appointments set consultation_fee_version_id=?, consultation_fee_snapshot=?, consultation_currency=?, consultation_fee_type=?, follow_up_original_consultation_id=?, follow_up_validity_days_snapshot=?, follow_up_eligible_until=? where id=?",
                 fee.doctorFeeId(), fee.fee(), fee.currencyCode(),
                 fee.eligibility() == null ? "NEW" : fee.eligibility().feeType(),
                 fee.eligibility() == null ? null
                         : fee.eligibility().eligible() ? fee.eligibility().originalConsultationId() : null,
+                fee.followUpValidityDays(), fee.eligibleUntil(),
                 saved.getId());
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
                 .of("APPOINTMENT", "APPOINTMENT_CREATED", "Appointment", saved.getId())
@@ -416,6 +441,14 @@ public class AppointmentService {
                 || !authorizationService.requireBranchId().equals(entity.getBranchId())) {
             throw new ResourceNotFoundException(NOT_FOUND_CODE, "Appointment not found");
         }
+        if (authorizationService.hasRole("DOCTOR")) {
+            Integer assigned = jdbc.queryForObject(
+                    "select count(*) from doctor_profiles where id=? and user_id=? and status='ACTIVE'",
+                    Integer.class, entity.getDoctorId(), authorizationService.currentUserId());
+            if (!Integer.valueOf(1).equals(assigned)) {
+                throw new ResourceNotFoundException(NOT_FOUND_CODE, "Appointment not found");
+            }
+        }
     }
 
     private ZoneId branchZone(UUID branch) {
@@ -431,7 +464,7 @@ public class AppointmentService {
             throw new com.hms.common.exception.BusinessValidationException("DOCTOR_FEE_NOT_CONFIGURED",
                     "Applicable consultation fees are required before confirmation");
         var state = jdbc.queryForList(
-                "select consultation_fee_type,follow_up_original_consultation_id,consultation_fee_snapshot from appointments where id=?",
+                "select consultation_fee_type,follow_up_original_consultation_id,consultation_fee_snapshot,follow_up_validity_days_snapshot from appointments where id=?",
                 appointment.getId());
         if (state.isEmpty() || state.getFirst().get("consultation_fee_snapshot") == null)
             throw new com.hms.common.exception.BusinessValidationException("DOCTOR_FEE_NOT_CONFIGURED",

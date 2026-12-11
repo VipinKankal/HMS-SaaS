@@ -113,11 +113,19 @@ public class StaffDirectoryService {
         this.accessService = accessService;
     }
 
+    private void requireStaffViewPermission() {
+        if (!authorizationService.hasRole("HOSPITAL_OWNER")
+                && !authorizationService.hasRole("HOSPITAL_ADMIN")
+                && !authorizationService.hasRole("SUPER_ADMIN")) {
+            authorizationService.requirePermission("USER_VIEW");
+        }
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<StaffSummaryResponse> list(UUID branchId, String status, String accountStatus,
                                                    String roleCode, UUID departmentId,
                                                    String query, int page, int size) {
-        authorizationService.requirePermission("USER_VIEW");
+        requireStaffViewPermission();
         UUID organizationId = scope.organizationId();
         Set<UUID> scopedBranches = scope.scopedBranchIds();
         if (scopedBranches.isEmpty()) {
@@ -145,7 +153,7 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
 
     @Transactional(readOnly = true)
     public StaffProfileResponse getProfile(UUID staffId) {
-        authorizationService.requirePermission("USER_VIEW");
+        requireStaffViewPermission();
         User staff = scope.requireStaff(staffId);
         Instant now = Instant.now();
         UserCredential credential = credentialRepository.findByUserId(staffId).orElse(null);

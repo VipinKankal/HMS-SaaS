@@ -1,0 +1,133 @@
+package com.hms.modules.appointment.service;
+
+import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.modules.appointment.dto.response.AppointmentResponse;
+import com.hms.modules.clinical.dto.response.ConsultationResponse;
+import com.hms.modules.clinical.entity.Consultation;
+import com.hms.modules.clinical.repository.ConsultationRepository;
+import com.hms.modules.clinical.service.ConsultationService;
+import com.hms.modules.opd.entity.OpdVisit;
+import com.hms.modules.opd.repository.OpdVisitRepository;
+import com.hms.modules.opd.service.OpdVisitService;
+import com.hms.security.AuthorizationService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class DoctorConsultationWorkflowServiceTest {
+    private final UUID organizationId = UUID.randomUUID();
+    private final UUID branchId = UUID.randomUUID();
+    private final UUID doctorUserId = UUID.randomUUID();
+    private final UUID patientId = UUID.randomUUID();
+    private final UUID appointmentId = UUID.randomUUID();
+    private final UUID visitId = UUID.randomUUID();
+    private final UUID consultationId = UUID.randomUUID();
+    private final AuthorizationService authorization = mock(AuthorizationService.class);
+    private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
+    private final AppointmentService appointments = mock(AppointmentService.class);
+    private final OpdVisitRepository visits = mock(OpdVisitRepository.class);
+    private final OpdVisitService opdVisits = mock(OpdVisitService.class);
+    private final ConsultationRepository consultations = mock(ConsultationRepository.class);
+    private final ConsultationService consultationService = mock(ConsultationService.class);
+    private final DoctorConsultationWorkflowService service = new DoctorConsultationWorkflowService(
+            authorization,jdbc,appointments,visits,opdVisits,consultations,consultationService);
+
+    @BeforeEach
+    void setUp() {
+        when(authorization.requireOrganizationId()).thenReturn(organizationId);
+        when(authorization.requireBranchId()).thenReturn(branchId);
+        when(authorization.currentUserId()).thenReturn(doctorUserId);
+        when(jdbc.queryForList(anyString(), any(Object[].class)))
+                .thenReturn(List.of(Map.of("id",appointmentId)));
+    }
+
+    @Test
+    void startCreatesExistingConsultationAndAdvancesAppointmentAndVisit() {
+        OpdVisit visit = visit("REGISTERED");
+        when(appointments.get(appointmentId)).thenReturn(appointment("WAITING"),appointment("IN_CONSULTATION"));
+        when(appointments.updateStatus(appointmentId,"IN_CONSULTATION"))
+                .thenReturn(appointment("IN_CONSULTATION"));
+        when(visits.findByAppointmentId(appointmentId)).thenReturn(Optional.of(visit));
+        when(consultations.findByOpdVisitId(visitId)).thenReturn(List.of());
+        when(consultationService.create(eq(visitId),any()))
+                .thenReturn(consultation("DRAFT"));
+
+        var result=service.start(appointmentId);
+
+        assertThat(result.appointment().status()).isEqualTo("IN_CONSULTATION");
+        assertThat(result.consultation().status()).isEqualTo("DRAFT");
+        verify(opdVisits).updateStatus(visitId,"IN_CONSULTATION");
+        verify(consultationService).create(eq(visitId),any());
+    }
+
+    @Test
+    void completeUsesExistingEncounterAndPersistsBothWorkflowStatuses() {
+        OpdVisit visit = visit("IN_CONSULTATION");
+        Consultation encounter = new Consultation();
+        encounter.setId(consultationId);
+        encounter.setOpdVisitId(visitId);
+        encounter.setStatus("DRAFT");
+        encounter.setCreatedAt(Instant.now());
+        when(appointments.get(appointmentId))
+                .thenReturn(appointment("IN_CONSULTATION"),appointment("COMPLETED"));
+        when(visits.findByAppointmentId(appointmentId)).thenReturn(Optional.of(visit));
+        when(consultations.findByOpdVisitId(visitId)).thenReturn(List.of(encounter));
+        when(consultationService.complete(consultationId)).thenReturn(consultation("COMPLETED"));
+        when(appointments.updateStatus(appointmentId,"COMPLETED")).thenReturn(appointment("COMPLETED"));
+
+        var result=service.complete(appointmentId);
+
+        assertThat(result.appointment().status()).isEqualTo("COMPLETED");
+        assertThat(result.consultation().status()).isEqualTo("COMPLETED");
+        verify(opdVisits).updateStatus(visitId,"COMPLETED");
+        verify(consultationService).complete(consultationId);
+        verify(appointments).updateStatus(appointmentId,"COMPLETED");
+    }
+
+    @Test
+    void anotherDoctorsAppointmentIsNotRevealedOrStarted() {
+        when(jdbc.queryForList(anyString(),any(Object[].class))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.start(appointmentId))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verifyNoInteractions(visits,consultations,consultationService,opdVisits);
+        verify(appointments,never()).get(any());
+    }
+
+    private OpdVisit visit(String status) {
+        OpdVisit visit=new OpdVisit();
+        visit.setId(visitId);
+        visit.setAppointmentId(appointmentId);
+        visit.setOrganizationId(organizationId);
+        visit.setBranchId(branchId);
+        visit.setPatientId(patientId);
+        visit.setDoctorId(doctorUserId);
+        visit.setStatus(status);
+        return visit;
+    }
+
+    private AppointmentResponse appointment(String status) {
+        return new AppointmentResponse(appointmentId,organizationId,branchId,patientId,UUID.randomUUID(),
+                UUID.randomUUID(),UUID.randomUUID(),"APT-1",Instant.now(),Instant.now().plusSeconds(1800),
+                status,"review",null,doctorUserId,Instant.now(),Instant.now(),"Patient","MRN-1",34,"F",
+                "Doctor","Medicine","Consultation",null,null,null,status,UUID.randomUUID(),"NEW",
+                new java.math.BigDecimal("500"),"INR",7,null,true);
+    }
+
+    private ConsultationResponse consultation(String status) {
+        return new ConsultationResponse(consultationId,visitId,doctorUserId,"Pain",null,null,null,null,status,
+                status.equals("COMPLETED")?Instant.now():null,null,Instant.now(),Instant.now());
+    }
+}

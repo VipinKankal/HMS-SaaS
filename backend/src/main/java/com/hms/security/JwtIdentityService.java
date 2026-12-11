@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Objects;
 import java.util.UUID;
 import java.time.Instant;
+import java.time.Duration;
 
 import com.hms.modules.auth.service.AccessContextService;
 import com.hms.common.exception.UnauthorizedException;
@@ -40,7 +41,7 @@ public class JwtIdentityService {
         this(users, credentials, contexts, null);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthenticatedUser authenticate(Jwt jwt) {
         try {
             UUID userId = requiredUuid(jwt.getClaimAsString("userId"));
@@ -64,6 +65,11 @@ public class JwtIdentityService {
                         || (session.getAbsoluteExpiresAt() != null && !session.getAbsoluteExpiresAt().isAfter(now))
                         || (session.getIdleExpiresAt() != null && !session.getIdleExpiresAt().isAfter(now))) {
                     throw invalid();
+                }
+                if (session.getIdleExpiresAt() != null) {
+                    session.setLastActivityAt(now);
+                    session.setIdleExpiresAt(now.plus(Duration.ofMinutes(15)));
+                    refreshTokens.save(session);
                 }
             }
             if (!Objects.equals(organizationId, user.getOrganizationId())

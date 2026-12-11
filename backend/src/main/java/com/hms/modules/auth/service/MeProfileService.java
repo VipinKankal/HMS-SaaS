@@ -70,6 +70,7 @@ public class MeProfileService {
                 "select d.name from user_departments ud join departments d on d.id = ud.department_id "
                         + "where ud.user_id = ? and ud.status = 'ACTIVE' order by d.name limit 1",
                 (rs, row) -> rs.getString(1), user.getId()).stream().findFirst().orElse(null);
+        StaffProfessionalDetails staffDetails = staffProfessionalDetails(user.getId());
         String branchAddress = branch == null ? null : joinAddress(
                 branch.getAddressLine1(), branch.getCity(), branch.getState(), branch.getPostalCode());
         String role = meService.me(user.getId()).roles().stream().findFirst().orElse(null);
@@ -88,6 +89,14 @@ public class MeProfileService {
                 settings.designation(),
                 settings.employmentType(),
                 settings.joiningDate(),
+                staffDetails.qualification(),
+                staffDetails.specialization(),
+                staffDetails.registrationNumber(),
+                staffDetails.registrationAuthority(),
+                staffDetails.registrationJurisdiction(),
+                staffDetails.doctorLevel(),
+                staffDetails.experienceYears(),
+                staffDetails.consultationModes(),
                 settings.preferredLanguage(),
                 settings.timeZone(),
                 settings.dateFormat(),
@@ -99,6 +108,10 @@ public class MeProfileService {
                 organizationId,
                 organization == null ? null : organization.getName(),
                 organization == null ? null : organization.getCode(),
+                organization == null ? null : organization.getStatus(),
+                organization == null ? null : organization.getOwnerName(),
+                organization == null ? null : organization.getOwnerEmail(),
+                organization == null ? null : organization.getOwnerMobile(),
                 branch == null ? null : branch.getId(),
                 branch == null ? null : branch.getName(),
                 branch == null ? null : branch.getCode(),
@@ -126,8 +139,21 @@ public class MeProfileService {
             throw new BusinessValidationException("PROFILE_NAME_INVALID",
                     "Enter both a first and last name");
         }
-        if (request.dateOfBirth() != null && request.joiningDate() != null
-                && !request.joiningDate().isAfter(request.dateOfBirth())) {
+        ProfileSettings existing = settings(user);
+        boolean hospitalAdmin = authorization.hasRole("HOSPITAL_ADMIN");
+        if (!hospitalAdmin
+                && (request.designation() != null
+                    || request.employmentType() != null
+                    || request.joiningDate() != null)) {
+            throw new BusinessValidationException("PROFILE_EMPLOYMENT_READ_ONLY",
+                    "Employment profile fields are managed for this role");
+        }
+        String designation = hospitalAdmin ? trim(request.designation()) : existing.designation();
+        String employmentType = hospitalAdmin
+                ? normalizeEmploymentType(request.employmentType()) : existing.employmentType();
+        java.time.LocalDate joiningDate = hospitalAdmin ? request.joiningDate() : existing.joiningDate();
+        if (request.dateOfBirth() != null && joiningDate != null
+                && !joiningDate.isAfter(request.dateOfBirth())) {
             throw new BusinessValidationException("PROFILE_JOINING_DATE_INVALID",
                     "Joining date must be after date of birth");
         }
@@ -168,8 +194,8 @@ public class MeProfileService {
                 """,
                 user.getId(), organizationId, branchId, normalizeGender(request.gender()), request.dateOfBirth(),
                 trim(request.alternateMobile()), normalizeEmail(request.alternateEmail()),
-                trim(request.residentialAddress()), trim(request.emergencyContact()), trim(request.designation()),
-                normalizeEmploymentType(request.employmentType()), request.joiningDate(),
+                trim(request.residentialAddress()), trim(request.emergencyContact()), designation,
+                employmentType, joiningDate,
                 trim(request.preferredLanguage()), trim(request.timeZone()), trim(request.dateFormat()));
         auditService.record(AuditService.AuditEntry.of("USER", "USER_PROFILE_UPDATED", "User", user.getId()));
         return getProfile();
@@ -242,13 +268,19 @@ public class MeProfileService {
     }
 
     private User currentUser() {
-        authorization.requireRole("HOSPITAL_ADMIN");
+        authorization.requireAnyRole(
+                "HOSPITAL_OWNER",
+                "HOSPITAL_ADMIN",
+                "DOCTOR",
+                "RECEPTIONIST",
+                "LABORATORY_STAFF",
+                "RADIOLOGY_STAFF");
         return userRepository.findById(authorization.currentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException(PROFILE_NOT_FOUND_CODE, "Current account not found"));
     }
 
     private ProfileSettings settings(User user) {
-        return jdbc.query("""
+        ProfileSettings settings = jdbc.query("""
                 select gender, date_of_birth, alternate_mobile, alternate_email, residential_address,
                        emergency_contact, designation, employment_type, joining_date, preferred_language,
                        time_zone, date_format, profile_photo_storage_key, profile_photo_mime_type
@@ -263,6 +295,78 @@ public class MeProfileService {
                 rs.getString("preferred_language"), rs.getString("time_zone"), rs.getString("date_format"),
                 rs.getString("profile_photo_storage_key"), rs.getString("profile_photo_mime_type")),
                 user.getId()).stream().findFirst().orElse(ProfileSettings.empty());
+
+        return jdbc.query("""
+                select details->>'gender' as gender,
+                       case
+                           when jsonb_typeof(details->'dateOfBirth') = 'array'
+                           then to_char(make_date(
+                               (details->'dateOfBirth'->>0)::int,
+                               (details->'dateOfBirth'->>1)::int,
+                               (details->'dateOfBirth'->>2)::int), 'YYYY-MM-DD')
+                           else details->>'dateOfBirth'
+                       end as date_of_birth,
+                       details->>'residentialAddress' as residential_address,
+                       details->>'designation' as designation,
+                       details->>'employmentType' as employment_type,
+                       case
+                           when jsonb_typeof(details->'joiningDate') = 'array'
+                           then to_char(make_date(
+                               (details->'joiningDate'->>0)::int,
+                               (details->'joiningDate'->>1)::int,
+                               (details->'joiningDate'->>2)::int), 'YYYY-MM-DD')
+                           else details->>'joiningDate'
+                       end as joining_date
+                from staff_professional_details where user_id = ?
+                """, (rs, row) -> new ProfileSettings(
+                rs.getString("gender") != null ? rs.getString("gender") : settings.gender(),
+                parseLocalDate(rs.getString("date_of_birth")) != null
+                        ? parseLocalDate(rs.getString("date_of_birth")) : settings.dateOfBirth(),
+                settings.alternateMobile(), settings.alternateEmail(),
+                rs.getString("residential_address") != null
+                        ? rs.getString("residential_address") : settings.residentialAddress(),
+                settings.emergencyContact(),
+                rs.getString("designation") != null
+                        ? rs.getString("designation") : settings.designation(),
+                rs.getString("employment_type") != null
+                        ? rs.getString("employment_type") : settings.employmentType(),
+                parseLocalDate(rs.getString("joining_date")) != null
+                        ? parseLocalDate(rs.getString("joining_date")) : settings.joiningDate(),
+                settings.preferredLanguage(), settings.timeZone(), settings.dateFormat(),
+                settings.profilePhotoStorageKey(), settings.profilePhotoMimeType()),
+                user.getId()).stream().findFirst().orElse(settings);
+    }
+
+    private static java.time.LocalDate parseLocalDate(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return java.time.LocalDate.parse(value);
+        } catch (java.time.format.DateTimeParseException ignored) {
+            return null;
+        }
+    }
+
+    private StaffProfessionalDetails staffProfessionalDetails(UUID userId) {
+        return jdbc.query("""
+                select details->>'qualification' as qualification,
+                       details->>'specialization' as specialization,
+                       registration_number,
+                       details->>'medicalCouncil' as medical_council,
+                       details->>'registrationJurisdiction' as registration_jurisdiction,
+                       details->>'doctorLevel' as doctor_level,
+                       details->>'experienceYears' as experience_years,
+                       details->>'consultationModes' as consultation_modes
+                from staff_professional_details where user_id = ?
+                """, (rs, row) -> new StaffProfessionalDetails(
+                rs.getString("qualification"),
+                rs.getString("specialization"),
+                rs.getString("registration_number"),
+                rs.getString("medical_council"),
+                rs.getString("registration_jurisdiction"),
+                rs.getString("doctor_level"),
+                rs.getString("experience_years"),
+                rs.getString("consultation_modes")),
+                userId).stream().findFirst().orElse(StaffProfessionalDetails.empty());
     }
 
     private static String fullName(User user) {
@@ -311,6 +415,20 @@ public class MeProfileService {
         private static ProfileSettings empty() {
             return new ProfileSettings(null, null, null, null, null, null, null, null, null, null, null, null,
                     null, null);
+        }
+    }
+
+    private record StaffProfessionalDetails(
+            String qualification,
+            String specialization,
+            String registrationNumber,
+            String registrationAuthority,
+            String registrationJurisdiction,
+            String doctorLevel,
+            String experienceYears,
+            String consultationModes) {
+        private static StaffProfessionalDetails empty() {
+            return new StaffProfessionalDetails(null, null, null, null, null, null, null, null);
         }
     }
 

@@ -29,12 +29,13 @@ class DoctorFeePolicyTest {
         assertThat(DoctorFeeImport.cell("=HYPERLINK(\"bad\")")).startsWith("\"'");
         assertThatThrownBy(()->DoctorFeeImport.parse("a,\"b")).isInstanceOf(RuntimeException.class);
     }
-    @Test void followUpIncludesDayZeroThroughEndOfDaySevenInHospitalTimezone() {
+    @Test void followUpIncludesAppointmentCalendarDateThroughInclusiveValidityDate() {
         ZoneId zone=ZoneId.of("Asia/Kolkata"); Instant completed=ZonedDateTime.of(2026,10,25,23,30,0,0,zone).toInstant();
         assertThat(FollowUpEligibilityService.withinWindow(completed,completed.plusSeconds(1),zone,7)).isTrue();
+        assertThat(FollowUpEligibilityService.withinWindow(completed,ZonedDateTime.of(2026,10,25,1,0,0,0,zone).toInstant(),zone,0)).isTrue();
         assertThat(FollowUpEligibilityService.withinWindow(completed,ZonedDateTime.of(2026,11,1,23,59,59,0,zone).toInstant(),zone,7)).isTrue();
         assertThat(FollowUpEligibilityService.withinWindow(completed,ZonedDateTime.of(2026,11,2,0,0,0,0,zone).toInstant(),zone,7)).isFalse();
-        assertThat(FollowUpEligibilityService.withinWindow(completed,completed.minusSeconds(1),zone,7)).isFalse();
+        assertThat(FollowUpEligibilityService.withinWindow(completed,ZonedDateTime.of(2026,10,24,23,59,59,0,zone).toInstant(),zone,7)).isFalse();
         assertThat(FollowUpEligibilityService.withinWindow(completed,completed.plusSeconds(86400),zone,0)).isFalse();
     }
     @Test void excelWorkbookRoundTripsTextAmountsAndExplicitOffsetDates() {

@@ -133,22 +133,11 @@ button {
 .nav-item-active svg:first-child {
   color: #8bb4e8;
 }
-.nav-item > svg:not(.nav-chevron) {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 17px;
-}
 .nav-chevron {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
   margin-left: auto;
   color: #65768d;
 }
 .nav-subitem {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   margin: 1px 0 6px 25px;
   width: calc(100% - 25px);
   border: 0;
@@ -159,11 +148,6 @@ button {
   color: #73859d;
   font-size: 11px;
   cursor: pointer;
-}
-.nav-subitem > svg {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 17px;
 }
 .nav-subitem-active {
   color: #c0d4ee;
@@ -393,7 +377,8 @@ button {
 }
 .page-content {
   width: 100%;
- min-height: 0;
+  max-width: 1270px;
+  min-height: 0;
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior-y: contain;
@@ -632,13 +617,6 @@ h1 {
   gap: 12px;
   margin-bottom: 14px;
 }
-.summary-grid-ward {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
 .summary-card {
   min-height: 83px;
   display: flex;
@@ -1633,15 +1611,9 @@ h1 {
 .review-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
   border: 1px solid #26364b;
   border-radius: 7px;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  scrollbar-width: thin;
-  scrollbar-color: #31445c transparent;
 }
 .review-item {
   display: flex;
@@ -1685,7 +1657,6 @@ h1 {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  scrollbar-gutter: stable;
   padding: 22px 22px 18px;
   border-left: 1px solid #2a3a50;
   background: #101927;

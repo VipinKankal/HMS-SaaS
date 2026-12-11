@@ -322,8 +322,7 @@ class DatabaseFoundationIntegrationTests {
                 "ipd_covering_doctor_authorizations", "ipd_covering_doctor_authorization_history",
                 "ipd_medical_clearance_decisions", "service_price_versions",
                 "doctor_fee_notification_events", "doctor_fee_operation_rows", "doctor_fee_operations",
-                "doctor_fee_effective_periods", "doctor_follow_up_restrictions",
-                "ipd_admission_deposit_requirements", "ipd_admission_pricing",
+                "doctor_follow_up_restrictions", "ipd_admission_deposit_requirements", "ipd_admission_pricing",
                 "facility_setup_batches", "ipd_package_activations", "ipd_package_adjustment_decisions",
                 "ipd_package_adjustment_requests",
                 "ipd_package_clinical_confirmations", "ipd_package_consumption", "ipd_package_coverage_versions",
@@ -611,10 +610,7 @@ class DatabaseFoundationIntegrationTests {
                        'rooms_capacity_check', 'chk_plans_duration_months_positive', 'ck_plans_category',
                        'ck_plans_discount_percent', 'ck_plans_grace_period_days', 'ck_plans_storage_limit_gb',
                        'ck_plans_tax_percent', 'ck_plans_yearly_visit_limit',
-                       'chk_service_master_category', 'chk_spv_doctor_follow_up_validity',
-                       'chk_spv_doctor_consultation_effective_dates',
-                       'chk_appointment_follow_up_validity_snapshot',
-                       'chk_consultation_follow_up_validity_snapshot')
+                       'chk_service_master_category')
                 """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(unexpectedChecks).as("unexpected check constraints").isEmpty();
     }
@@ -644,8 +640,7 @@ class DatabaseFoundationIntegrationTests {
                        'uq_subscriptions_branch_pending',
                        'uq_subscriptions_organization_pending',
                        'ix_subscriptions_pending_lookup',
-                       'ix_consultations_previous', 'ix_consultation_follow_up_scope',
-                       'ix_spv_doctor_new_effective', 'ix_spv_doctor_follow_up_effective',
+                       'ix_consultations_previous',
                        'ix_users_account_status',
                        'ix_users_organization_account_status',
                        'ix_plans_status', 'uq_branches_organization_main_branch', 'uq_subscriptions_code',
@@ -798,11 +793,6 @@ class DatabaseFoundationIntegrationTests {
                 "subscription_add_on_assignments.add_on_id->add_on_plans.id",
                 "subscription_add_on_assignments.subscription_id->subscriptions.id",
                 "break_glass_grants.user_id->users.id",
-                "doctor_fee_effective_periods.organization_id->organizations.id",
-                "doctor_fee_effective_periods.branch_id->branches.id",
-                "doctor_fee_effective_periods.doctor_id->doctor_profiles.id",
-                "doctor_fee_effective_periods.price_version_id->service_price_versions.id",
-                "doctor_fee_effective_periods.created_by->users.id",
                 "hospital_owner_invitations.organization_id->organizations.id",
                 "hospital_owner_invitations.branch_id->branches.id",
                 // V35 staff management.
@@ -865,7 +855,6 @@ class DatabaseFoundationIntegrationTests {
                 "rooms.facility_setup_id->facility_setup_batches.id",
                 "wards.facility_setup_id->facility_setup_batches.id",
                 "consultations.previous_consultation_id->consultations.id",
-                "appointments.consultation_fee_version_id->service_price_versions.id",
                 "bed_assignments.ipd_tariff_version_id->service_price_versions.id",
                 "branch_onboarding.recommended_plan_id->plans.id",
                 "doctor_fee_operation_rows.operation_id->doctor_fee_operations.id",

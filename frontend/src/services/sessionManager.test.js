@@ -21,12 +21,10 @@ function createStorage() {
 
 describe('tenant-origin session transport', () => {
   let storage;
-  let tabStorage;
   let location;
 
   beforeEach(() => {
     storage = createStorage();
-    tabStorage = createStorage();
     location = {
       origin: 'http://citycare.localhost:5173',
       host: 'citycare.localhost:5173',
@@ -35,13 +33,10 @@ describe('tenant-origin session transport', () => {
       assign: vi.fn(),
     };
     vi.stubGlobal('localStorage', storage);
-    vi.stubGlobal('sessionStorage', tabStorage);
-    vi.stubGlobal('document', { cookie: '' });
-    vi.stubGlobal('BroadcastChannel', undefined);
-    vi.stubGlobal('window', { location, localStorage: storage, sessionStorage: tabStorage });
+    vi.stubGlobal('window', { location, localStorage: storage });
   });
 
-  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); storage.clear(); tabStorage.clear(); });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); storage.clear(); });
 
   it('selects explicit role sessions and returns a login route on the current portal', () => {
     expect(getSessionRoleForPath('PLATFORM', '/super-admin')).toBe('SUPER_ADMIN');
@@ -88,62 +83,21 @@ describe('tenant-origin session transport', () => {
     setHospitalRoleAuth('DOCTOR', { accessToken: 'doctor-fixture', roles: ['DOCTOR'] });
 
     expect(JSON.parse(storage.getItem('hms-doctor-auth'))).toMatchObject({ selectedRole: 'DOCTOR' });
-    expect(tabStorage.getItem('hms-doctor-auth:access-token')).toBe('doctor-fixture');
     expect(getSessionManager('DOCTOR').getAuth()).toMatchObject({ accessToken: 'doctor-fixture', selectedRole: 'DOCTOR' });
   });
 
-  it('restores a valid tab-scoped access token without requiring refresh', async () => {
+  it('restores a stored access token while a refresh is unavailable', async () => {
     storage.setItem('hms-super-admin-auth', JSON.stringify({
-      expiresIn: 900,
-      issuedAt: Date.now(),
+      accessToken: 'fixture-super-admin',
       roles: ['SUPER_ADMIN'],
     }));
-    tabStorage.setItem('hms-super-admin-auth:access-token', 'fixture-super-admin');
     const manager = new SessionManager('hms-super-admin-auth', 'SUPER_ADMIN');
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })));
 
     await expect(manager.bootstrap()).resolves.toMatchObject({
       accessToken: 'fixture-super-admin',
       roles: ['SUPER_ADMIN'],
     });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('reuses the tab-scoped access token on reload without rotating the refresh cookie', async () => {
-    const firstManager = new SessionManager('hms-doctor-auth', 'DOCTOR');
-    firstManager.setAuth({ accessToken: 'doctor-access', expiresIn: 900, roles: ['DOCTOR'] });
-    const reloadedManager = new SessionManager('hms-doctor-auth', 'DOCTOR');
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-
-    await expect(reloadedManager.bootstrap()).resolves.toMatchObject({
-      accessToken: 'doctor-access',
-      accessTokenLifetimeSeconds: 900,
-    });
-
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(storage.getItem('hms-doctor-auth')).not.toContain('doctor-access');
-  });
-
-  it('refreshes instead of reusing an expired tab-scoped access token', async () => {
-    const manager = new SessionManager('hms-doctor-auth', 'DOCTOR');
-    storage.setItem('hms-doctor-auth', JSON.stringify({
-      accessTokenLifetimeSeconds: 900,
-      issuedAt: Date.now() - 901_000,
-    }));
-    tabStorage.setItem('hms-doctor-auth:access-token', 'expired-doctor-access');
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      data: { accessToken: 'refreshed-doctor-access', expiresIn: 900 },
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    await expect(manager.bootstrap()).resolves.toMatchObject({
-      accessToken: 'refreshed-doctor-access',
-      accessTokenLifetimeSeconds: 900,
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(tabStorage.getItem('hms-doctor-auth:access-token')).toBe('refreshed-doctor-access');
   });
 
   it('persists only the refreshed access token while refresh stays in an HttpOnly cookie', async () => {
@@ -216,22 +170,21 @@ describe('tenant-origin session transport', () => {
     expect(fetchMock.mock.calls[0][0].origin).toBe(location.origin);
     expect(fetchMock.mock.calls[0][0].pathname).toBe('/api/v1/auth/logout');
     expect(manager.getAuth()).toBeNull();
-    expect(tabStorage.getItem('doctor-session:access-token')).toBeNull();
   });
 
-  it('clears local credentials and rejects retry when a server logout error occurs', async () => {
+  it('retains credentials and allows retry after a server logout error', async () => {
     const manager = new SessionManager('doctor-session', 'DOCTOR');
     manager.setAuth({ accessToken: 'doctor-access', refreshToken: 'refresh-fixture' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
     await expect(manager.logout()).rejects.toThrow('Logout failed');
-    expect(manager.getAuth()).toBeNull();
+    expect(manager.getAuth().accessToken).toBe('doctor-access');
   });
 
-  it('clears expired local credentials and reports an unconfirmed logout 401', async () => {
+  it('clears expired local credentials after a logout 401', async () => {
     const manager = new SessionManager('doctor-session', 'DOCTOR');
     manager.setAuth({ accessToken: 'expired-access', refreshToken: 'refresh-fixture' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
-    await expect(manager.logout()).rejects.toThrow('Logout could not be confirmed');
+    await manager.logout();
     expect(manager.getAuth()).toBeNull();
   });
 

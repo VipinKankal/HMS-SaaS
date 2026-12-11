@@ -35,7 +35,6 @@ public class SecurityFoundationConfig {
                         "/api/v1/auth/login",
                         "/api/v1/auth/tenant-context",
                         "/api/v1/auth/refresh",
-                        "/api/v1/auth/logout",
                         "/api/v1/auth/forgot-password",
                         "/api/v1/auth/verify-reset-otp",
                         "/api/v1/auth/reset-password",
@@ -70,9 +69,6 @@ public class SecurityFoundationConfig {
                     // The staff JWT filter must not reject these as malformed JWTs.
                     String path = request.getRequestURI().substring(request.getContextPath().length());
                     if (path.startsWith("/api/v1/portal/")) return null;
-                    // Logout is intentionally refresh-cookie + CSRF based, so an expired
-                    // access JWT must not prevent the controller from revoking that session.
-                    if (path.equals("/api/v1/auth/logout")) return null;
                     return new org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver()
                             .resolve(request);
                 })

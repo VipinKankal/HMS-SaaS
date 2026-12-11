@@ -11,11 +11,6 @@ const routeMocks = vi.hoisted(() => ({
   doctorFeeApi: {
     branches: vi.fn(),
     list: vi.fn(),
-    drafts: vi.fn(),
-    draft: vi.fn(),
-    saveDraft: vi.fn(),
-    updateDraft: vi.fn(),
-    deactivate: vi.fn(),
     preview: vi.fn(),
     publish: vi.fn(),
     history: vi.fn(),
@@ -32,7 +27,6 @@ const routeMocks = vi.hoisted(() => ({
   },
   ownerManagementApi: { branches: vi.fn(), doctors: vi.fn(), staff: vi.fn() },
   ownerOnboardingApi: { list: vi.fn(), decide: vi.fn() },
-  ownerProfileApi: { get: vi.fn(), update: vi.fn(), changePassword: vi.fn() },
   doctorManagementApi: { getOverview: vi.fn() },
 }));
 
@@ -56,11 +50,6 @@ vi.mock('../services/api/ownerManagementApi', () => ({
 }));
 vi.mock('../services/api/ownerOnboardingApi', () => ({
   ownerOnboardingApi: routeMocks.ownerOnboardingApi,
-}));
-vi.mock('../services/api/hospitalOwnerProfileApi', () => ({
-  getHospitalOwnerProfile: routeMocks.ownerProfileApi.get,
-  updateHospitalOwnerProfile: routeMocks.ownerProfileApi.update,
-  changeHospitalOwnerPassword: routeMocks.ownerProfileApi.changePassword,
 }));
 vi.mock('../services/api/doctor-management/doctorManagementApi', () => ({
   doctorManagementApi: routeMocks.doctorManagementApi,
@@ -174,7 +163,6 @@ function resetRouteApiMocks() {
 
   routeMocks.doctorFeeApi.branches.mockResolvedValue(branches);
   routeMocks.doctorFeeApi.list.mockImplementation(async () => doctorFeeRecords);
-  routeMocks.doctorFeeApi.drafts.mockResolvedValue([]);
   routeMocks.doctorFeeApi.preview.mockResolvedValue({
     valid: true,
     operationId: 'doctor-fee-preview-1',
@@ -310,16 +298,6 @@ function resetRouteApiMocks() {
   routeMocks.ownerManagementApi.staff.mockResolvedValue({ content: liveStaff });
   routeMocks.ownerManagementApi.doctors.mockResolvedValue([]);
   routeMocks.ownerOnboardingApi.list.mockResolvedValue([]);
-  routeMocks.ownerProfileApi.get.mockResolvedValue({
-    fullName: 'Arjun Khanna',
-    email: 'arjun@example.test',
-    mobile: '9876543210',
-    accountId: 'owner-account-1',
-    accountStatus: 'ACTIVE',
-    role: 'Hospital Owner',
-    hospitalId: 'hospital-1',
-  });
-  routeMocks.ownerProfileApi.update.mockImplementation(async (profile) => profile);
   routeMocks.doctorManagementApi.getOverview.mockResolvedValue({ doctors: [] });
 }
 
@@ -364,16 +342,6 @@ describe('hospital owner routes', () => {
       await screen.findByRole('heading', { name: 'Doctor Management' }, { timeout: 5000 })
     ).toBeTruthy();
   }, 10000);
-
-  it('opens the owner profile from the sidebar tab', async () => {
-    const user = userEvent.setup();
-    renderOwnerRoute(HOSPITAL_OWNER_BASE_PATH);
-
-    await user.click(await screen.findByRole('button', { name: 'My Profile' }));
-
-    expect(await screen.findByRole('heading', { name: 'My Profile' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Personal Information' })).toBeTruthy();
-  });
 
   it('supports direct links and keeps navigation, URL, and workspace state in sync', async () => {
     const user = userEvent.setup();
@@ -495,19 +463,19 @@ describe('hospital owner routes', () => {
           await user.click(screen.getByRole('button', { name: /General Ward/ }));
           expect(await screen.findByText('Room 102')).toBeTruthy();
           expect(screen.getByText('Bed 102-A')).toBeTruthy();
-          expect(screen.queryByRole('button', { name: 'Details', exact: true })).toBeNull();
-          await user.click(screen.getByRole('button', { name: 'Price history' }));
-          expect(await screen.findByRole('heading', { name: 'Price history' })).toBeTruthy();
-          const closeButtons = screen.getAllByRole('button', { name: 'Close', exact: true });
-          await user.click(closeButtons[closeButtons.length - 1]);
         } else {
           expect(await screen.findByText(module.record)).toBeTruthy();
-          expect(screen.queryByRole('button', { name: 'Details', exact: true })).toBeNull();
-          await user.click(screen.getByRole('button', { name: 'Price history' }));
-          expect(await screen.findByRole('heading', { name: 'Price history' })).toBeTruthy();
-          const closeButtons = screen.getAllByRole('button', { name: 'Close', exact: true });
-          await user.click(closeButtons[closeButtons.length - 1]);
         }
+
+        await user.click(screen.getByRole('button', { name: 'Details', exact: true }));
+        expect(await screen.findByText('Current price')).toBeTruthy();
+        await user.click(screen.getByRole('button', { name: 'View price history' }));
+        expect(await screen.findByRole('heading', { name: 'Price history' })).toBeTruthy();
+        const closeButtons = screen.getAllByRole('button', { name: 'Close', exact: true });
+        await user.click(closeButtons[closeButtons.length - 1]);
+
+        await user.click(screen.getByRole('button', { name: 'Details', exact: true }));
+        await user.click(screen.getByRole('button', { name: 'Close details' }));
         await user.click(screen.getByRole('button', { name: /^(Edit price|Set price)$/ }));
         expect(screen.getByPlaceholderText('Enter amount')).toBeTruthy();
         await user.click(screen.getByRole('button', { name: 'Cancel' }));

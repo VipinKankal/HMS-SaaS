@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Filter,
   Search,
-  Circle,
   Sparkles,
   BedDouble,
   Building2,
@@ -11,13 +10,15 @@ import {
   ChevronRight,
   ClipboardList,
   SlidersHorizontal,
+  CircleCheck,
+  CircleAlert,
 } from 'lucide-react';
 
 import BedList from './components/BedList';
 import WardList from './components/WardList';
 import RoomList from './components/RoomList';
-import { getFacilitySetup } from './services/wardRoomBedApi';
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
+import { getFacilitySetup } from './services/wardRoomBedApi';
 
 const tabs = [
   { id: 'ward', label: 'Wards', icon: Building2 },
@@ -107,64 +108,45 @@ export default function WardRoomBedManagement({
           {' Wards, rooms, and beds are loaded from the active hospital branch.'}
         </span>
       </div>
-      {facilitySetupLoading ? (
-        <section className="facility-setup-panel" role="status">
-          <span>Loading branch setup status...</span>
-        </section>
-      ) : facilitySetupError ? (
-        <section className="facility-setup-panel facility-setup-error" role="alert">
-          <strong>Branch setup status is unavailable</strong>
-          <span className="facility-setup-error-text">{facilitySetupError}</span>
-          <button className="filter-reset" onClick={reloadFacilitySetup}>
-            Retry
-          </button>
-        </section>
-      ) : facilitySetup?.setupStatus === 'SETUP_COMPLETED' ? (
-        <section className="facility-setup-panel facility-setup-complete">
-          <ShieldCheck size={20} />
-          <div>
-            <strong>Branch setup completed</strong>
-            <span>All facility requirements are met for this branch.</span>
-          </div>
-        </section>
-      ) : facilitySetup ? (
-        <section className="facility-setup-panel" aria-live="polite">
-          <div className="facility-setup-header">
-            <div className="facility-setup-title">
-              <Sparkles size={20} />
-              <div>
-                <h2>
-                  {facilitySetup.setupStatus === 'IN_PROGRESS'
-                    ? 'Branch setup in progress'
-                    : 'Branch setup not started'}
-                </h2>
-                <p>Setup completes automatically when all requirements are met.</p>
-              </div>
+      {!facilitySetupLoading && !facilitySetupError && facilitySetup && (
+        facilitySetup.setupStatus === 'SETUP_COMPLETED' ? (
+          <div className="facility-setup-complete" role="status">
+            <CircleCheck size={18} />
+            <div>
+              <strong>Facility setup completed</strong>
+              <span>Ward, room, and bed configuration is ready for completed-setup users.</span>
             </div>
           </div>
-          {facilitySetup.requirements.length > 0 ? (
+        ) : (
+          <section className="facility-setup-panel" aria-label="Facility setup progress">
+            <div className="facility-setup-header">
+              <div className="facility-setup-title">
+                <CircleAlert size={18} />
+                <div>
+                  <span className="eyebrow">FACILITY SETUP</span>
+                  <h2>Branch setup in progress</h2>
+                  <p>Setup completes automatically when all requirements are met.</p>
+                </div>
+              </div>
+            </div>
             <ul className="facility-setup-checklist">
               {facilitySetup.requirements.map((requirement) => (
-                <li
-                  className={requirement.complete ? 'is-ready' : ''}
-                  key={requirement.key}
-                >
-                  {requirement.complete ? (
-                    <ShieldCheck size={14} />
-                  ) : (
-                    <Circle size={14} />
-                  )}
-                  <span>{requirement.label}</span>
+                <li key={requirement.key} className={requirement.complete ? 'is-ready' : ''}>
+                  {requirement.complete ? <CircleCheck size={14} /> : <CircleAlert size={14} />}
+                  <span>{requirement.label} ({requirement.count})</span>
                 </li>
               ))}
             </ul>
-          ) : (
-            <span className="facility-setup-hint">
-              Facility requirements will appear here when setup begins.
-            </span>
-          )}
-        </section>
-      ) : null}
+          </section>
+        )
+      )}
+      {facilitySetupError && (
+        <div className="facility-setup-panel facility-setup-error" role="alert">
+          <strong>Facility setup status unavailable</strong>
+          <span className="facility-setup-error-text">{facilitySetupError}</span>
+          <button type="button" className="secondary-button" onClick={reloadFacilitySetup}>Retry</button>
+        </div>
+      )}
       <section className="summary-grid" aria-label="Facility summary">
         <SummaryCard
           icon={<Building2 size={17} />}

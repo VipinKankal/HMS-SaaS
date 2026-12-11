@@ -21,15 +21,12 @@ public class ConsultationService {
     private final ConsultationRepository repository;
     private final ClinicalAccessService access;
     private final com.hms.modules.metering.service.VisitMeteringService meteringService;
-    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public ConsultationService(ConsultationRepository repository, ClinicalAccessService access,
-                               com.hms.modules.metering.service.VisitMeteringService meteringService,
-                               org.springframework.jdbc.core.JdbcTemplate jdbc) {
+                               com.hms.modules.metering.service.VisitMeteringService meteringService) {
         this.repository = repository;
         this.access = access;
         this.meteringService = meteringService;
-        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -89,14 +86,6 @@ public class ConsultationService {
         Instant now = Instant.now();
         entity.setStatus("COMPLETED");
         entity.setCompletedAt(now);
-        var appointmentSnapshot=jdbc.queryForList("""
-                select a.follow_up_validity_days_snapshot from opd_visits v
-                left join appointments a on a.id=v.appointment_id where v.id=?
-                """,entity.getOpdVisitId());
-        Integer validityDays=appointmentSnapshot.isEmpty() || appointmentSnapshot.getFirst().get("follow_up_validity_days_snapshot")==null
-                ?7:((Number)appointmentSnapshot.getFirst().get("follow_up_validity_days_snapshot")).intValue();
-        entity.setAppliedFollowUpValidityDays(validityDays);
-        entity.setFollowUpEligibleUntil(now.atZone(java.time.ZoneId.of("Asia/Kolkata")).toLocalDate().plusDays(validityDays));
         entity.setUpdatedAt(now);
         Consultation saved = repository.save(entity);
         // Visit metering: idempotent +1 per completed independent consultation.

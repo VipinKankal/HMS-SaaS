@@ -1,22 +1,30 @@
 'use client';
 
+<<<<<<< Updated upstream
 import './StaffFormDialog.css';
 
 import { useRef, Children, useState, useEffect, cloneElement, isValidElement } from 'react';
+=======
+import { useRef, Children, useState, cloneElement, isValidElement } from 'react';
+>>>>>>> Stashed changes
 import {
   X,
-  MapPin,
-  UserPlus,
-  Briefcase,
+  ScanLine,
   ChevronDown,
   ChevronLeft,
   ShieldCheck,
+  Stethoscope,
   ChevronRight,
+  FlaskConical,
+  ClipboardList,
   BriefcaseMedical,
 } from 'lucide-react';
 
+<<<<<<< Updated upstream
 import { getStaffRoleIcon } from '../staffRoleIcons';
 import { listIpdDepartments } from '../../clinical-config/services/ipdDepartmentApi';
+=======
+>>>>>>> Stashed changes
 import {
   fullName,
   staffRoles,
@@ -50,7 +58,6 @@ const emptyDraft = () => ({
   labSection: '',
   modalityExpertise: '',
 });
-const indianMobilePattern = /^\+91[ -]?[6-9]\d{4}[ -]?\d{5}$/;
 const clearProfessionalFields = (draft) => ({
   ...draft,
   doctorLevel: '',
@@ -87,8 +94,9 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
   };
   const continueToReview = () => {
     if (!formRef.current?.reportValidity()) return;
-    if (!indianMobilePattern.test(draft.mobile.trim())) {
-      setError('Enter an Indian mobile number as +91 98765 43210 (10 digits starting with 6–9).');
+    const mobileDigits = draft.mobile.replace(/\D/g, '').length;
+    if (mobileDigits < 7 || mobileDigits > 15) {
+      setError('Enter a mobile number with 7 to 15 digits, including the country code.');
       return;
     }
     if (draft.dateOfBirth && draft.joiningDate && draft.dateOfBirth >= draft.joiningDate) {
@@ -109,6 +117,7 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
       setSaving(false);
     }
   };
+<<<<<<< Updated upstream
   const handleFormSubmit = (event) => {
     event.preventDefault();
     continueToReview();
@@ -129,6 +138,8 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
       });
     return () => controller.abort();
   }, []);
+=======
+>>>>>>> Stashed changes
   const roleFields = getRoleFields(draft);
   const reviewRows = [
     ['Staff member', fullName(draft) || '—'],
@@ -157,7 +168,7 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
     <div
       className="modal-backdrop"
       onMouseDown={(event) => {
-        if (!saving && event.target === event.currentTarget) onCancel();
+        if (event.target === event.currentTarget) onCancel();
       }}
     >
       <section
@@ -165,18 +176,14 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="staff-form-title"
-        aria-describedby="staff-form-subtitle"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && !saving) onCancel();
-        }}
       >
         <div className="dialog-header">
           <span className="dialog-heading-icon">
-            <UserPlus size={18} aria-hidden="true" />
+            <BriefcaseMedical size={17} />
           </span>
           <div>
             <h2 id="staff-form-title">{existing ? 'Edit staff profile' : 'Add staff profile'}</h2>
-            <p id="staff-form-subtitle" className="staff-dialog-subtitle">
+            <p className="staff-dialog-subtitle">
               {existing
                 ? 'Update staff profile details.'
                 : 'Create a staff profile for this branch.'}
@@ -186,32 +193,26 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
             className="icon-button dialog-close"
             onClick={onCancel}
             aria-label="Close staff form"
-            disabled={saving}
           >
             <X size={17} />
           </button>
         </div>
         <div className="dialog-progress" aria-label={`Step ${step} of 2`}>
-          <div
-            className={`progress-step ${step >= 1 ? 'is-current' : ''}`}
-            aria-current={step === 1 ? 'step' : undefined}
-          >
+          <div className={`progress-step ${step >= 1 ? 'is-current' : ''}`}>
             <span>1</span>Staff details
           </div>
           <span className={`progress-line ${step === 2 ? 'is-complete' : ''}`} />
-          <div
-            className={`progress-step ${step === 2 ? 'is-current' : ''}`}
-            aria-current={step === 2 ? 'step' : undefined}
-          >
+          <div className={`progress-step ${step === 2 ? 'is-current' : ''}`}>
             <span>2</span>Review
           </div>
         </div>
         {step === 1 ? (
           <form
             ref={formRef}
-            className="staff-form-shell"
-            onSubmit={handleFormSubmit}
+            className="dialog-body form-body staff-form-body"
+            onSubmit={(event) => event.preventDefault()}
           >
+<<<<<<< Updated upstream
             <div className="dialog-body form-body staff-form-body">
               <div className="staff-form-section">
                 <SectionHeader
@@ -329,171 +330,257 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
                       onChange={(event) => update('dateOfBirth', event.target.value)}
                     />
                   </Field>
+=======
+            <div className="staff-form-section">
+              <div className="staff-form-section-heading">
+                <UserSectionIcon />
+                <div>
+                  <strong>Staff identity</strong>
+                  <span>Personal and contact information</span>
+>>>>>>> Stashed changes
                 </div>
               </div>
-              <div className="staff-form-section">
-                <SectionHeader
-                  icon={<Briefcase size={15} />}
-                  title="Employment details"
-                  description="Employment type and joining date"
-                />
-                <div className="field-grid">
-                  <Field label="Employment type" required>
-                    <div className="select-wrap">
-                      <select
-                        value={draft.employmentType}
-                        onChange={(event) => update('employmentType', event.target.value)}
-                      >
-                        <option>Full-time</option>
-                        <option>Part-time</option>
-                        <option>Contract</option>
-                        <option>Visiting</option>
-                      </select>
-                      <ChevronDown size={14} />
-                    </div>
-                  </Field>
-                  <Field label="Joining date" required>
-                    <input
-                      type="date"
-                      value={draft.joiningDate}
-                      onChange={(event) => update('joiningDate', event.target.value)}
-                    />
-                  </Field>
-                </div>
-              </div>
-              <div className="staff-form-section">
-                <SectionHeader
-                  icon={<MapPin size={15} />}
-                  title="Address"
-                  description="Current contact address"
-                />
-                <Field label="Residential address" required hint="Enter the complete address.">
-                  <textarea
-                    rows={4}
-                    maxLength={1000}
-                    value={draft.residentialAddress || ''}
-                    onChange={(event) => update('residentialAddress', event.target.value)}
+              <div className="field-grid">
+                <Field label="Role" required>
+                  <div className="select-wrap">
+                    <select
+                      value={draft.role}
+                      disabled={!!existing}
+                      onChange={(event) => updateRole(event.target.value)}
+                    >
+                      {staffRoles.map((role) => (
+                        <option key={role}>{role}</option>
+                      ))}
+                    </select>
+                    <ChevronDown size={14} />
+                  </div>
+                </Field>
+                <Field label="Employment type" required>
+                  <div className="select-wrap">
+                    <select
+                      value={draft.employmentType}
+                      onChange={(event) => update('employmentType', event.target.value)}
+                    >
+                      <option>Full-time</option>
+                      <option>Part-time</option>
+                      <option>Contract</option>
+                      <option>Visiting</option>
+                    </select>
+                    <ChevronDown size={14} />
+                  </div>
+                </Field>
+                <Field label="First name" required>
+                  <input
+                    autoComplete="given-name"
+                    value={draft.firstName}
+                    onChange={(event) => update('firstName', event.target.value)}
+                    maxLength={80}
+                  />
+                </Field>
+                <Field label="Middle name">
+                  <input
+                    autoComplete="additional-name"
+                    value={draft.middleName}
+                    onChange={(event) => update('middleName', event.target.value)}
+                    maxLength={80}
+                  />
+                </Field>
+                <Field label="Last name" required>
+                  <input
+                    autoComplete="family-name"
+                    value={draft.lastName}
+                    onChange={(event) => update('lastName', event.target.value)}
+                    maxLength={80}
+                  />
+                </Field>
+                <Field label="Gender" required>
+                  <div className="select-wrap">
+                    <select
+                      value={draft.gender}
+                      onChange={(event) => update('gender', event.target.value)}
+                    >
+                      <option value="">Select gender</option>
+                      <option>Female</option>
+                      <option>Male</option>
+                      <option>Non-binary</option>
+                      <option>Prefer not to say</option>
+                    </select>
+                    <ChevronDown size={14} />
+                  </div>
+                </Field>
+                <Field label="Email" required>
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    value={draft.email}
+                    onChange={(event) => update('email', event.target.value)}
+                    maxLength={254}
+                  />
+                </Field>
+                <Field label="Mobile" required hint="Include the country calling code.">
+                  <input
+                    type="tel"
+                    autoComplete="tel"
+                    inputMode="tel"
+                    value={draft.mobile}
+                    onChange={(event) => update('mobile', event.target.value)}
+                    placeholder="+1 202 555 0123"
+                    maxLength={24}
+                  />
+                </Field>
+                <Field label="Date of birth" required>
+                  <input
+                    type="date"
+                    max={new Date(Date.now() - 86400000).toISOString().slice(0, 10)}
+                    value={draft.dateOfBirth}
+                    onChange={(event) => update('dateOfBirth', event.target.value)}
+                  />
+                </Field>
+                <Field label="Joining date" required>
+                  <input
+                    type="date"
+                    value={draft.joiningDate}
+                    onChange={(event) => update('joiningDate', event.target.value)}
                   />
                 </Field>
               </div>
-              <div className="staff-form-section">
-                <SectionHeader
-                  icon={<RoleIcon role={draft.role} />}
-                  title={roleSectionTitle(draft.role)}
-                  description={roleDescription(draft.role)}
-                />
-                <div className="field-grid">{renderRoleFields(draft, update)}</div>
-                {draft.role === 'Doctor' && (
-                  <div className="field-grid">
-                    <Field label="Doctor level">
-                      <input
-                        value={draft.doctorLevel}
-                        onChange={(event) => update('doctorLevel', event.target.value)}
-                        maxLength={100}
-                      />
-                    </Field>
-                    <Field label="Experience years">
-                      <input
-                        type="number"
-                        min="0"
-                        max="80"
-                        step="0.1"
-                        value={draft.experienceYears}
-                        onChange={(event) => update('experienceYears', event.target.value)}
-                      />
-                    </Field>
-                    <Field label="Consultation modes">
-                      <input
-                        value={draft.consultationModes}
-                        onChange={(event) => update('consultationModes', event.target.value)}
-                        maxLength={100}
-                      />
-                    </Field>
-                  </div>
-                )}
-              </div>
-              {!existing && (
-                <label className="staff-invite-option">
-                  <input
-                    type="checkbox"
-                    checked={invitationRequested}
-                    onChange={(event) => setInvitationRequested(event.target.checked)}
-                  />
-                  <span>
-                    <strong>Send staff invitation</strong>
-                    <small>The API will send an account invitation to this email address.</small>
-                  </span>
-                </label>
-              )}
-              {existing && (
-                <div className="staff-form-note">
-                  <ShieldCheck size={14} />
-                  <span>
-                    Staff ID and role cannot be changed here. All other fields shown in this form
-                    will be saved to the staff profile.
-                  </span>
+            </div>
+            <div className="staff-form-section">
+              <div className="staff-form-section-heading">
+                <ClipboardList size={15} />
+                <div>
+                  <strong>Address</strong>
+                  <span>Current contact address</span>
                 </div>
-              )}
-              {error && (
-                <div className="form-error" role="alert">
-                  {error}
+              </div>
+              <Field label="Residential address" required hint="Enter the complete address.">
+                <textarea
+                  rows={4}
+                  maxLength={1000}
+                  value={draft.residentialAddress || ''}
+                  onChange={(event) => update('residentialAddress', event.target.value)}
+                />
+              </Field>
+            </div>
+            <div className="staff-form-section">
+              <div className="staff-form-section-heading">
+                <RoleIcon role={draft.role} />
+                <div>
+                  <strong>{roleSectionTitle(draft.role)}</strong>
+                  <span>{roleDescription(draft.role)}</span>
+                </div>
+              </div>
+              <div className="field-grid">{renderRoleFields(draft, update)}</div>
+              {draft.role === 'Doctor' && (
+                <div className="field-grid">
+                  <Field label="Doctor level">
+                    <input
+                      value={draft.doctorLevel}
+                      onChange={(event) => update('doctorLevel', event.target.value)}
+                      maxLength={100}
+                    />
+                  </Field>
+                  <Field label="Experience years">
+                    <input
+                      type="number"
+                      min="0"
+                      max="80"
+                      step="0.1"
+                      value={draft.experienceYears}
+                      onChange={(event) => update('experienceYears', event.target.value)}
+                    />
+                  </Field>
+                  <Field label="Consultation modes">
+                    <input
+                      value={draft.consultationModes}
+                      onChange={(event) => update('consultationModes', event.target.value)}
+                      maxLength={100}
+                    />
+                  </Field>
                 </div>
               )}
             </div>
-            <div className="dialog-actions staff-dialog-footer">
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={onCancel}
-                disabled={saving}
-              >
+            {!existing && (
+              <label className="staff-invite-option">
+                <input
+                  type="checkbox"
+                  checked={invitationRequested}
+                  onChange={(event) => setInvitationRequested(event.target.checked)}
+                />
+                <span>
+                  <strong>Send staff invitation</strong>
+                  <small>The API will send an account invitation to this email address.</small>
+                </span>
+              </label>
+            )}
+            {existing && (
+              <div className="staff-form-note">
+                <ShieldCheck size={14} />
+                <span>
+                  Staff ID and role cannot be changed here. All other fields shown in this form
+                  will be saved to the staff profile.
+                </span>
+              </div>
+            )}
+            {error && (
+              <div className="form-error" role="alert">
+                {error}
+              </div>
+            )}
+            <div className="dialog-actions">
+              <button type="button" className="secondary-button" onClick={onCancel}>
                 Cancel
               </button>
-              <button type="submit" className="primary-button">
+              <button type="button" className="primary-button" onClick={continueToReview}>
                 {'Review profile '}
                 <ChevronRight size={14} />
               </button>
             </div>
           </form>
         ) : (
-          <div className="staff-review-shell">
-            <div className="dialog-body review-body staff-review-body">
-           
-              <div className="staff-review-header">
-                <span className="staff-review-avatar">
-                  <RoleIcon role={draft.role} />
-                </span>
-                <div>
-                  <strong>{fullName(draft)}</strong>
-                  <span>
-                    {draft.role}
-                    {' \u00B7 '}
-                    {roleDescription(draft.role)}
-                  </span>
-                </div>
-              </div>
-              <div className="review-grid staff-review-grid">
-                {reviewRows.map(([label, value]) => (
-                  <div className="review-item" key={label}>
-                    <span>{label}</span>
-                    <strong>{value || '—'}</strong>
-                  </div>
-                ))}
-              </div>
-              {!existing && (
-                <div className="staff-invitation-review">
-                  <span>Invitation</span>
-                  <strong>{invitationRequested ? 'Will be sent' : 'Not requested'}</strong>
-                </div>
-              )}
-              {error && (
-                <div className="form-error" role="alert">
-                  {error}
-                </div>
-              )}
+          <div className="dialog-body review-body staff-review-body">
+            <div className="review-callout">
+              <ShieldCheck size={15} />
+              <span>
+                {existing
+                  ? 'Review all staff profile changes before saving them.'
+                  : 'Review the details before saving. An invitation will be sent only if you selected that option.'}
+              </span>
             </div>
-            <div className="dialog-actions staff-dialog-footer">
-              <button className="secondary-button" onClick={() => setStep(1)} disabled={saving}>
+            <div className="staff-review-header">
+              <span className="staff-review-avatar">
+                <RoleIcon role={draft.role} />
+              </span>
+              <div>
+                <strong>{fullName(draft)}</strong>
+                <span>
+                  {draft.role}
+                  {' \u00B7 '}
+                  {roleDescription(draft.role)}
+                </span>
+              </div>
+            </div>
+            <div className="review-grid staff-review-grid">
+              {reviewRows.map(([label, value]) => (
+                <div className="review-item" key={label}>
+                  <span>{label}</span>
+                  <strong>{value || '—'}</strong>
+                </div>
+              ))}
+            </div>
+            {!existing && (
+              <div className="staff-invitation-review">
+                <span>Invitation</span>
+                <strong>{invitationRequested ? 'Will be sent' : 'Not requested'}</strong>
+              </div>
+            )}
+            {error && (
+              <div className="form-error" role="alert">
+                {error}
+              </div>
+            )}
+            <div className="dialog-actions">
+              <button className="secondary-button" onClick={() => setStep(1)}>
                 <ChevronLeft size={14} />
                 {' Back'}
               </button>
@@ -508,17 +595,6 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
           </div>
         )}
       </section>
-    </div>
-  );
-}
-function SectionHeader({ icon, title, description }) {
-  return (
-    <div className="staff-form-section-heading">
-      <span className="staff-form-section-icon">{icon}</span>
-      <div className="staff-form-section-copy">
-        <strong>{title}</strong>
-        <span>{description}</span>
-      </div>
     </div>
   );
 }
@@ -545,11 +621,25 @@ function markRequired(children) {
   });
 }
 function UserSectionIcon() {
-  return <BriefcaseMedical size={16} />;
+  return <BriefcaseMedical size={15} />;
 }
 function RoleIcon({ role }) {
-  const Icon = getStaffRoleIcon(role);
+  const icons = {
+    doctor: Stethoscope,
+    receptionist: ClipboardList,
+    'lab staff': FlaskAndMicroscope,
+    'laboratory staff': FlaskAndMicroscope,
+    'radiology staff': ScanLine,
+  };
+  const normalizedRole = String(role || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ');
+  const Icon = icons[normalizedRole] || BriefcaseMedical;
   return <Icon size={16} />;
+}
+function FlaskAndMicroscope() {
+  return <FlaskConical size={16} />;
 }
 function roleSectionTitle(role) {
   if (role === 'Doctor') return 'Medical credentials';

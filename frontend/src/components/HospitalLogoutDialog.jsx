@@ -35,10 +35,10 @@ export function HospitalLogoutDialog({ role, onCancel }) {
   </Dialog>;
 }
 
-export function HospitalLogoutControl({ role, startIcon }) {
+export function HospitalLogoutControl({ role }) {
   const [open, setOpen] = useState(false);
   return <>
-    <Button color="error" startIcon={startIcon} onClick={() => setOpen(true)}>Logout</Button>
+    <Button color="error" onClick={() => setOpen(true)}>Logout</Button>
     {open && <HospitalLogoutDialog role={role} onCancel={() => setOpen(false)} />}
   </>;
 }

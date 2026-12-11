@@ -28,8 +28,7 @@ class ClinicalWorkflowSecurityTest {
     final ConsultationRepository consultations = mock(ConsultationRepository.class);
     final ClinicalAccessService access = mock(ClinicalAccessService.class);
     final com.hms.modules.metering.service.VisitMeteringService meteringService = mock(com.hms.modules.metering.service.VisitMeteringService.class);
-    final ConsultationService service = new ConsultationService(
-            consultations, access, meteringService, mock(org.springframework.jdbc.core.JdbcTemplate.class));
+    final ConsultationService service = new ConsultationService(consultations, access, meteringService);
     final UUID visitId = UUID.randomUUID(), id = UUID.randomUUID();
 
     Consultation completed() {

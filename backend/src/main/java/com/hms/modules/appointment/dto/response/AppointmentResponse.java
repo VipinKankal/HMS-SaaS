@@ -34,6 +34,7 @@ public record AppointmentResponse(
         String billNumber,
         String receiptNumber,
         String opdToken,
+<<<<<<< Updated upstream
         String queueStatus,
         UUID consultationFeeVersionId,
         String consultationType,
@@ -47,5 +48,8 @@ public record AppointmentResponse(
         String reason,
         UUID patientBillId,
         BigDecimal totalAmount
+=======
+        String queueStatus
+>>>>>>> Stashed changes
 ) {
 }

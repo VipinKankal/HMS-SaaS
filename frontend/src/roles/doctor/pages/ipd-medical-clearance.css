@@ -1,0 +1,51 @@
+.ipd-medical-clearance { max-width: 1440px; margin: 0 auto; color: #23332d; }
+.ipd-medical-clearance__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.ipd-medical-clearance__heading h1 { margin: 6px 0; font-size: 25px; letter-spacing: -.5px; }
+.ipd-medical-clearance__heading p { margin: 0; color: #7d8b84; font-size: 12px; }
+.ipd-medical-clearance__eyebrow { color: #278575; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+.ipd-medical-clearance button { min-height: 34px; padding: 0 11px; border: 1px solid #dce5e1; border-radius: 6px; background: #fff; color: #52615b; font-size: 10px; font-weight: 650; }
+.ipd-medical-clearance button:hover:not(:disabled) { border-color: #9dc9bc; background: #f3faf7; color: #187d71; }
+.ipd-medical-clearance button:disabled { cursor: not-allowed; opacity: .5; }
+.ipd-medical-clearance__layout { display: grid; grid-template-columns: minmax(270px, .75fr) minmax(0, 1.65fr); align-items: start; gap: 14px; }
+.ipd-medical-clearance__panel { min-width: 0; padding: 16px; border: 1px solid #e6ece9; border-radius: 9px; background: #fff; }
+.ipd-medical-clearance__panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 13px; border-bottom: 1px solid #edf0ef; }
+.ipd-medical-clearance__panel-heading h2 { margin: 0 0 4px; font-size: 14px; }
+.ipd-medical-clearance__panel-heading span { color: #839089; font-size: 10px; }
+.ipd-medical-clearance__panel-heading > span { display: block; }
+.ipd-medical-clearance__status { padding: 5px 8px; border-radius: 20px; background: #fff5e8; color: #a56d2f; font-size: 9px; white-space: nowrap; }
+.ipd-medical-clearance__status.approved { background: #edf7f1; color: #328364; }
+.ipd-medical-clearance__status.rejected { background: #fff0ef; color: #a54848; }
+.ipd-medical-clearance__queue { display: flex; flex-direction: column; gap: 7px; padding-top: 12px; }
+.ipd-medical-clearance__queue button { display: flex; height: auto; flex-direction: column; align-items: flex-start; gap: 5px; padding: 11px; text-align: left; }
+.ipd-medical-clearance__queue button.selected { border-color: #65a99b; background: #f2faf7; }
+.ipd-medical-clearance__queue strong { color: #33423d; font-size: 10px; }
+.ipd-medical-clearance__queue span { color: #7d8b84; font-size: 9px; }
+.ipd-medical-clearance__empty { padding: 12px 0; color: #84918b; font-size: 11px; }
+.ipd-medical-clearance__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px 0; }
+.ipd-medical-clearance__facts div { display: flex; flex-direction: column; gap: 4px; }
+.ipd-medical-clearance__facts span { color: #87938e; font-size: 9px; }
+.ipd-medical-clearance__facts strong { color: #34443d; font-size: 10px; }
+.ipd-medical-clearance__clinical, .ipd-medical-clearance__history, .ipd-medical-clearance__decision, .ipd-medical-clearance__cover { padding: 13px 0; border-top: 1px solid #edf0ef; }
+.ipd-medical-clearance h3 { margin: 0 0 10px; color: #34443d; font-size: 11px; }
+.ipd-medical-clearance__clinical p { margin: 5px 0; color: #687770; font-size: 10px; line-height: 1.5; }
+.ipd-medical-clearance__history article { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; padding: 9px 0; border-bottom: 1px solid #f0f3f1; font-size: 9px; }
+.ipd-medical-clearance__history article strong { color: #42544b; }
+.ipd-medical-clearance__history article span, .ipd-medical-clearance__history article time { color: #829089; }
+.ipd-medical-clearance__history article p { grid-column: 1 / -1; margin: 0; color: #687770; line-height: 1.5; }
+.ipd-medical-clearance__decision label, .ipd-medical-clearance__cover label { display: flex; flex-direction: column; gap: 6px; margin-bottom: 9px; color: #52615b; font-size: 9px; font-weight: 650; }
+.ipd-medical-clearance textarea, .ipd-medical-clearance input, .ipd-medical-clearance select { width: 100%; min-height: 34px; padding: 8px 10px; border: 1px solid #dfe7e3; border-radius: 6px; outline: none; background: #fff; color: #34423d; font: inherit; font-size: 10px; }
+.ipd-medical-clearance textarea:focus, .ipd-medical-clearance input:focus, .ipd-medical-clearance select:focus { border-color: #54a095; box-shadow: 0 0 0 3px #187d7118; }
+.ipd-medical-clearance__actions { display: flex; gap: 8px; margin-top: 9px; }
+.ipd-medical-clearance .approve { border-color: #218276; background: #218276; color: #fff; }
+.ipd-medical-clearance .reject { border-color: #b75050; background: #b75050; color: #fff; }
+.ipd-medical-clearance__cover form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 9px; }
+.ipd-medical-clearance__cover form button { grid-column: 1 / -1; justify-self: start; }
+.ipd-medical-clearance__cover-list { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
+.ipd-medical-clearance__cover-list article { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px; border: 1px solid #e8eeeb; border-radius: 6px; }
+.ipd-medical-clearance__cover-list article div { display: flex; flex-direction: column; gap: 4px; }
+.ipd-medical-clearance__cover-list strong { font-size: 10px; }
+.ipd-medical-clearance__cover-list span, .ipd-medical-clearance__cover-list small { color: #7f8c85; font-size: 9px; }
+.ipd-medical-clearance__cover .ipd-medical-clearance__revoke { display: flex; align-items: end; gap: 9px; margin-top: 10px; }
+.ipd-medical-clearance__error { margin-bottom: 12px; padding: 10px 12px; border: 1px solid #f0d9d9; border-radius: 6px; background: #fff7f6; color: #995454; font-size: 10px; }
+@media (max-width: 900px) { .ipd-medical-clearance__layout { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .ipd-medical-clearance__heading { flex-direction: column; }.ipd-medical-clearance__cover form { grid-template-columns: 1fr; }.ipd-medical-clearance__cover form button { grid-column: auto; }.ipd-medical-clearance__facts { grid-template-columns: 1fr 1fr; } }

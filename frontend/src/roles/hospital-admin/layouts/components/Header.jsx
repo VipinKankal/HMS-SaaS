@@ -1,4 +1,4 @@
-import { Bell, Menu, LogOut } from 'lucide-react';
+import { Bell, Menu,} from 'lucide-react';
 
 import { HospitalLogoutControl } from '../../../../components/HospitalLogoutDialog';
 
@@ -29,11 +29,9 @@ export default function HospitalAdminTopbar({ setSidebarOpen, unreadNotification
             </span>
           )}
         </button>
-        <HospitalLogoutControl
-          role="HOSPITAL_ADMIN"
-          startIcon={<LogOut size={15} aria-hidden="true" />}
-        />
-       </div>
+        <HospitalLogoutControl role="HOSPITAL_ADMIN" />
+        <div className="top-avatar">HA</div>
+      </div>
     </header>
   );
 }

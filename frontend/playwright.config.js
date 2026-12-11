@@ -5,7 +5,6 @@ const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: './e2e',
-  workers: 1,
   // These suites exercise the removed local demo login and onboarding workflow.
   testIgnore: [
     'hospital-owner-notifications.spec.js',

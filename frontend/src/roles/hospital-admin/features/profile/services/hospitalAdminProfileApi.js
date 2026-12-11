@@ -1,0 +1,153 @@
+import { apiFetch } from '../../../../../services/apiClient';
+
+async function readApiResponse(response, label) {
+  const body = await response.json().catch(() => null);
+  if (!response.ok || body?.success === false) {
+    throw new Error(body?.message || body?.error?.message || `${label} request failed (${response.status}).`);
+  }
+  return body?.data ?? body;
+}
+
+function displayStatus(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function fromProfileResponse(profile) {
+  if (!profile?.accountId || !profile?.email) {
+    throw new Error('The Hospital Admin profile response is incomplete.');
+  }
+  const gender = {
+    FEMALE: 'Female',
+    MALE: 'Male',
+    NON_BINARY: 'Non-binary',
+    UNDISCLOSED: 'Prefer not to say',
+  }[profile.gender] ?? '';
+  const employmentType = {
+    FULL_TIME: 'Full-time',
+    PART_TIME: 'Part-time',
+    CONTRACT: 'Contract',
+    VISITING: 'Visiting',
+  }[profile.employmentType] ?? '';
+  return {
+    ...profile,
+    fullName: profile.fullName ?? '',
+    mobile: profile.mobile ?? '',
+    gender,
+    dateOfBirth: profile.dateOfBirth ?? '',
+    alternateMobile: profile.alternateMobile ?? '',
+    alternateEmail: profile.alternateEmail ?? '',
+    residentialAddress: profile.residentialAddress ?? '',
+    emergencyContact: profile.emergencyContact ?? '',
+    designation: profile.designation ?? '',
+    employmentType,
+    joiningDate: profile.joiningDate ?? '',
+    preferredLanguage: profile.preferredLanguage ?? '',
+    timeZone: profile.timeZone ?? '',
+    dateFormat: profile.dateFormat ?? '',
+    accountCreated: profile.accountCreated?.slice(0, 10) ?? '',
+    lastLogin: profile.lastLogin ?? '',
+    accountStatus: displayStatus(profile.accountStatus),
+    role: displayStatus(profile.role),
+    hospitalId: profile.hospitalCode ?? '',
+    hospitalName: profile.hospitalName ?? '',
+    branchName: profile.branchName ?? '',
+    branchCode: profile.branchCode ?? '',
+    branchStatus: displayStatus(profile.branchStatus),
+    branchAddress: profile.branchAddress ?? '',
+    department: profile.department ?? '',
+    workUnit: profile.workUnit ?? '',
+    reportingManager: profile.reportingManager ?? '',
+    photoUrl: '',
+  };
+}
+
+export async function getHospitalAdminProfile() {
+  const response = await apiFetch('/api/v1/me/profile', { method: 'GET' });
+  const profile = fromProfileResponse(await readApiResponse(response, 'Profile'));
+  if (!profile.profilePhotoAvailable) return profile;
+  const photoResponse = await apiFetch('/api/v1/me/profile/photo', { method: 'GET' });
+  if (!photoResponse.ok) {
+    if (photoResponse.status === 404) return profile;
+    await readApiResponse(photoResponse, 'Profile photo');
+  }
+  return { ...profile, photoUrl: URL.createObjectURL(await photoResponse.blob()) };
+}
+
+function toProfileRequest(profile) {
+  const gender = {
+    Female: 'FEMALE',
+    Male: 'MALE',
+    'Non-binary': 'NON_BINARY',
+    'Prefer not to say': 'UNDISCLOSED',
+  }[profile.gender] ?? null;
+  const employmentType = {
+    'Full-time': 'FULL_TIME',
+    'Part-time': 'PART_TIME',
+    Contract: 'CONTRACT',
+    Visiting: 'VISITING',
+  }[profile.employmentType] ?? null;
+  return {
+    fullName: profile.fullName?.trim() ?? '',
+    email: profile.email?.trim() ?? '',
+    mobile: profile.mobile?.trim() ?? '',
+    gender,
+    dateOfBirth: profile.dateOfBirth || null,
+    alternateMobile: profile.alternateMobile?.trim() || null,
+    alternateEmail: profile.alternateEmail?.trim() || null,
+    residentialAddress: profile.residentialAddress?.trim() || null,
+    emergencyContact: profile.emergencyContact?.trim() || null,
+    designation: profile.designation?.trim() || null,
+    employmentType,
+    joiningDate: profile.joiningDate || null,
+    preferredLanguage: profile.preferredLanguage || null,
+    timeZone: profile.timeZone || null,
+    dateFormat: profile.dateFormat || null,
+  };
+}
+
+export async function updateHospitalAdminProfile(profile) {
+  const response = await apiFetch('/api/v1/me/profile', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(toProfileRequest(profile)),
+  });
+  const saved = fromProfileResponse(await readApiResponse(response, 'Profile'));
+  return { ...saved, photoUrl: profile.photoUrl ?? '' };
+}
+
+export async function uploadHospitalAdminProfilePhoto(file) {
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Profile photo could not be read.'));
+    reader.readAsDataURL(file);
+  });
+  const contentBase64 = dataUrl.split(',')[1];
+  if (!contentBase64) throw new Error('Profile photo content is invalid.');
+  const response = await apiFetch('/api/v1/me/profile/photo', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fileName: file.name, mimeType: file.type, contentBase64 }),
+  });
+  await readApiResponse(response, 'Profile photo');
+  return getHospitalAdminProfile();
+}
+
+export async function removeHospitalAdminProfilePhoto() {
+  const response = await apiFetch('/api/v1/me/profile/photo', { method: 'DELETE' });
+  await readApiResponse(response, 'Profile photo');
+  return getHospitalAdminProfile();
+}
+
+export async function changeHospitalAdminPassword({ currentPassword, newPassword }) {
+  const response = await apiFetch('/api/v1/auth/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  return readApiResponse(response, 'Password change');
+}

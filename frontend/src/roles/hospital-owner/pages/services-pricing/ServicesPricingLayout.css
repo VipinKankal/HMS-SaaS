@@ -68,7 +68,6 @@ button { color:inherit; }
 .owner-staff-filter-button.MuiButton-root { min-width:138px; height:32px; justify-content:space-between; padding:0 9px; border:1px solid #2a3748; border-radius:7px; background:#131c29; color:#dce3ed; font-size:10px; font-weight:400; text-transform:none; }
 .owner-staff-filter-button.MuiButton-root:hover { border-color:#40516a; background:#182333; }
 .owner-staff-filter-button .MuiButton-endIcon { margin-left:6px; color:#8492a5; }
-.doctor-layout-single { grid-template-columns:1fr; }
 .owner-staff-filter-label { flex:none; color:#8290a3; }
 .owner-staff-filter-value { overflow:hidden; color:#dce3ed; text-overflow:ellipsis; white-space:nowrap; }
 .owner-staff-filter-menu .MuiMenuItem-root { min-height:36px; color:#dce3ed; font-size:11px; }

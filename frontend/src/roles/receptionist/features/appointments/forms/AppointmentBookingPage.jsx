@@ -2,6 +2,7 @@ import '../styles/AppointmentManagement.css';
 
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
+<<<<<<< Updated upstream
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { DesktopDatePicker } from '@mui/x-date-pickers/DesktopDatePicker';
@@ -23,6 +24,10 @@ import {
   Stethoscope,
   CalendarDays,
 } from 'lucide-react';
+=======
+import { useMemo, useState, useEffect } from 'react';
+import { Search, Clock3, ArrowRight, ShieldCheck, CalendarDays } from 'lucide-react';
+>>>>>>> Stashed changes
 
 import { initialsOf } from '../../patients/services/patientMappers';
 import { fetchGenderMasters } from '../../patients/services/patientApi';
@@ -35,7 +40,6 @@ import {
   mapAppointmentStatus,
   formatBookingDateTime,
   buildAppointmentPayload,
-  resolveAppointmentTypeId,
   todayInputValue as tiValue,
 } from '../../appointments/services/appointmentMappers';
 import {
@@ -112,8 +116,12 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const [doctorsLoading, setDoctorsLoading] = useState(false);
   const [doctorLoadError, setDoctorLoadError] = useState(null);
   const [genderMap, setGenderMap] = useState(new Map());
+<<<<<<< Updated upstream
   const [branchId, setBranchId] = useState('');
   const [bookingContext, setBookingContext] = useState(null);
+=======
+  const [branchName, setBranchName] = useState('Current branch');
+>>>>>>> Stashed changes
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All appointments');
   // --- Booking form state ---
@@ -121,6 +129,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const [patientSearching, setPatientSearching] = useState(false);
   const [patientError, setPatientError] = useState(null);
   const [selectedPatient, setSelectedPatient] = useState(null);
+<<<<<<< Updated upstream
   const [patientSearchFocused, setPatientSearchFocused] = useState(false);
   const [departmentId, setDepartmentId] = useState('');
   const [doctor, setDoctor] = useState('');
@@ -129,9 +138,22 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const [visitMode, setVisitMode] = useState('Hospital Visit');
   const [reason, setReason] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+=======
+  const [appointmentType, setAppointmentType] = useState('New');
+  const [department, setDepartment] = useState('');
+  const [doctor, setDoctor] = useState('');
+  const [date, setDate] = useState('');
+  const [slot, setSlot] = useState('');
+  const [visitMode, setVisitMode] = useState('Hospital Visit');
+  const [reasonBrief, setReasonBrief] = useState('');
+  const [notes, setNotes] = useState('');
+  const [recommendation, setRecommendation] = useState('');
+>>>>>>> Stashed changes
   const [fee, setFee] = useState(null);
   const [feeLoading, setFeeLoading] = useState(false);
   const [feeError, setFeeError] = useState(null);
+  const [recommendedDate, setRecommendedDate] = useState('');
+  const [eligibility, setEligibility] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [success, setSuccess] = useState(null);
@@ -150,6 +172,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const [followUpToast, setFollowUpToast] = useState('');
 
   // Derived computed values
+<<<<<<< Updated upstream
   const selectedDeptId = departmentId;
   const appointmentTypeId = consultationType;
   const selectedAppointmentType = appointmentTypes.find((type) => type.id === appointmentTypeId);
@@ -160,6 +183,19 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const doctorOptions = useMemo(() => buildDoctorOptions(doctors), [doctors]);
   const selectedDoctor = doctorOptions.find((item) => item.id === doctorId);
   const doctorLabel = selectedDoctor?.label ?? '—';
+=======
+  const selectedDeptId = department
+    ? (departments.find((d) => d.name === department)?.id ?? '')
+    : '';
+  const appointmentTypeId = appointmentTypes.length > 0 ? appointmentTypes[0].id : '';
+  const slotStartAt = slot ? slot : '';
+  const slotEndAt = slot
+    ? new Date(slot + ':00').toISOString().replace('T', ' ').replace('.000', '')
+    : '';
+  const doctorId = doctor
+    ? (doctors.find((d) => d.specialization || d.id === doctor)?.id ?? '')
+    : '';
+>>>>>>> Stashed changes
   const matchingPatients = useMemo(() => {
     const q = (patientQuery || '').trim().toLowerCase();
     if (selectedPatient) return [];
@@ -182,6 +218,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     setPatientSearchFocused(false);
     setPatientQuery('');
     setSelectedPatient(null);
+<<<<<<< Updated upstream
     setDepartmentId('');
     setDoctor('');
     setDoctors([]);
@@ -191,15 +228,31 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     setVisitMode('Hospital Visit');
     setReason('');
     setFieldErrors({});
+=======
+    setAppointmentType('New');
+    setDepartment('');
+    setDoctor('');
+    setDate('');
+    setSlot('');
+    setVisitMode('Hospital Visit');
+    setReasonBrief('');
+    setNotes('');
+    setRecommendation('');
+>>>>>>> Stashed changes
     setSubmitting(false);
     setSubmitError(null);
     setSuccess(null);
     setFee(null);
     setFeeLoading(false);
     setFeeError(null);
+<<<<<<< Updated upstream
     setPaymentChoice('PAY_LATER');
     setPaymentMethodId('');
     setAmountReceived('');
+=======
+    setRecommendedDate('');
+    setEligibility(null);
+>>>>>>> Stashed changes
   }
 
   function returnToAppointments() {
@@ -331,9 +384,13 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   function selectDepartment(value) {
     setDepartmentId(value);
     setDoctor('');
+<<<<<<< Updated upstream
     setDoctors([]);
     setDoctorLoadError(null);
     clearFieldErrors('department', 'doctor');
+=======
+    setSlot('');
+>>>>>>> Stashed changes
   }
 
   function selectConsultationType(value) {
@@ -405,20 +462,24 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   }
 
   useEffect(() => {
+<<<<<<< Updated upstream
     if (!doctorId || !selectedPatient?.backendId || !date || !time || !appointmentTypeId) {
       setFee(null);
       setFeeError(null);
       setFeeLoading(false);
       return () => {};
     }
+=======
+    if (step !== 'review' || !doctor || !selectedPatient?.backendId) return () => {};
+>>>>>>> Stashed changes
     let cancelled = false;
-    setFee(null);
     setFeeLoading(true);
     setFeeError(null);
     fetchConsultationFee({
       doctorId,
       appointmentTypeId,
       patientId: selectedPatient.backendId,
+<<<<<<< Updated upstream
       appointmentDate: date,
       appointmentTime: time,
     })
@@ -439,6 +500,21 @@ export function AppointmentBookingPage({ onBack, onToast }) {
           followUpEligible: Boolean(res.eligibility?.eligible),
           readOnly: res.readOnly !== false,
         });
+=======
+      scheduledAt: slotStartAt,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setFee({ amount: res.fee, currency: res.currencyCode, eligibility: res.eligibility });
+        setEligibility(res.eligibility);
+        if (res.eligibility?.eligible) {
+          setRecommendedDate(
+            res.eligibility.originalConsultationId
+              ? res.eligibility.originalConsultationId.toString().slice(0, 8)
+              : ''
+          );
+        }
+>>>>>>> Stashed changes
       })
       .catch((e) => {
         if (!cancelled) {
@@ -452,6 +528,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     return () => {
       cancelled = true;
     };
+<<<<<<< Updated upstream
   }, [
     doctorId,
     appointmentTypeId,
@@ -461,11 +538,15 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     followUpFeeError,
     showFollowUpEligibilityToast,
   ]);
+=======
+  }, [step, doctor, doctorId, appointmentTypeId, selectedPatient?.backendId, slotStartAt]);
+>>>>>>> Stashed changes
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
+<<<<<<< Updated upstream
         const { branchId: contextBranchId } = await getReceptionistContext();
         if (!contextBranchId) throw new Error('Branch session missing.');
         setBranchId(contextBranchId);
@@ -476,6 +557,13 @@ export function AppointmentBookingPage({ onBack, onToast }) {
         const deptsRes = await fetchDepartments();
         setDepartments(deptsRes);
         const [typesRes, genderRes] = await Promise.all([
+=======
+        const { branchId, branchName: bname } = await getReceptionistContext();
+        if (!branchId) throw new Error('Branch session missing.');
+        setBranchName(bname);
+        const [deptsRes, typesRes, doctorsRes, schedRes, genderRes] = await Promise.all([
+          fetchDepartments(branchId),
+>>>>>>> Stashed changes
           fetchAppointmentTypes(),
           fetchGenderMasters(),
         ]);
@@ -825,6 +913,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                       </span>
                     )}
                   </div>
+<<<<<<< Updated upstream
                   <div className="appointment-field">
                     <label htmlFor="appointment-doctor">
                       Doctor <span>*</span>
@@ -910,6 +999,169 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                       </span>
                     )}
                   </div>
+=======
+                  <div className="patient-facts">
+                    <div>
+                      <span>Patient ID</span>
+                      <strong>{selectedPatient.id}</strong>
+                    </div>
+                    <div>
+                      <span>UHID</span>
+                      <strong>{selectedPatient.uhid}</strong>
+                    </div>
+                    <div>
+                      <span>Gender</span>
+                      <strong>{selectedPatient.gender}</strong>
+                    </div>
+                    <div>
+                      <span>Age</span>
+                      <strong>{selectedPatient.age}</strong>
+                    </div>
+                    <div>
+                      <span>Mobile</span>
+                      <strong>{selectedPatient.mobile}</strong>
+                    </div>
+                    <div>
+                      <span>Status</span>
+                      <strong>{selectedPatient.status}</strong>
+                    </div>
+                    <div>
+                      <span>Patient type</span>
+                      <strong>{selectedPatient.patientType}</strong>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="appointment-helper">
+                  No patient is selected. Choose a result to continue.
+                </p>
+              )}
+            </section>
+            <section className="appointment-section" aria-labelledby="appointment-section-title">
+              <div className="appointment-section-title">
+                <span className="section-number">B</span>
+                <div>
+                  <h3 id="appointment-section-title">Appointment information</h3>
+                  <p>Choose the department, provider, date, and visit type.</p>
+                </div>
+              </div>
+              <fieldset className="appointment-type-field">
+                <legend>
+                  Appointment type <span>*</span>
+                </legend>
+                <div className="appointment-type-options">
+                  <label className={appointmentType === 'New' ? 'chosen' : ''}>
+                    <input
+                      type="radio"
+                      name="appointment-type"
+                      value="New"
+                      checked={appointmentType === 'New'}
+                      onChange={() => {
+                        setAppointmentType('New');
+                        setRecommendation('');
+                      }}
+                    />
+                    New
+                  </label>
+                  <label className={appointmentType === 'Follow-up' ? 'chosen' : ''}>
+                    <input
+                      type="radio"
+                      name="appointment-type"
+                      value="Follow-up"
+                      checked={appointmentType === 'Follow-up'}
+                      onChange={() => setAppointmentType('Follow-up')}
+                    />
+                    Follow-up
+                  </label>
+                </div>
+              </fieldset>
+              {appointmentType === 'Follow-up' && (
+                <div className="appointment-field followup-field">
+                  <label htmlFor="followup-reference">
+                    Follow-up recommendation <span>*</span>
+                  </label>
+                  <select
+                    id="followup-reference"
+                    value={recommendation}
+                    onChange={(event) => {
+                      setRecommendation(event.target.value);
+                      selectDepartment('Cardiology');
+                      setDoctor('Dr. James Chen');
+                    }}
+                    required
+                  >
+                    <option value="">Select an existing recommendation</option>
+                    <option value="REC-0381">REC-0381 · Cardiology follow-up</option>
+                  </select>
+                  {recommendation && (
+                    <div className="followup-details">
+                      <span>
+                        Original doctor <strong>Dr. James Chen</strong>
+                      </span>
+                      <span>
+                        Recommended date <strong>December 8, 2026</strong>
+                      </span>
+                      <span>
+                        Status <strong>Open</strong>
+                      </span>
+                      <small>Recommendation details are read-only and clinician-controlled.</small>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="appointment-grid">
+                <div className="appointment-field">
+                  <label htmlFor="appointment-department">
+                    Department <span>*</span>
+                  </label>
+                  <select
+                    id="appointment-department"
+                    value={department}
+                    onChange={(event) => selectDepartment(event.target.value)}
+                    required
+                  >
+                    <option value="">Select department</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="appointment-field">
+                  <label htmlFor="appointment-doctor">
+                    Doctor <span>*</span>
+                  </label>
+                  <select
+                    id="appointment-doctor"
+                    value={doctor}
+                    onChange={(event) => {
+                      setDoctor(event.target.value);
+                      setSlot('');
+                    }}
+                    required
+                    disabled={!department || (appointmentType === 'Follow-up' && !!recommendation)}
+                  >
+                    <option value="">
+                      {department ? 'Select doctor' : 'Choose a department first'}
+                    </option>
+                    {doctors.map((d) => {
+                      const label = d.specialization
+                        ? `${d.specialization} · ${d.qualification}`
+                        : 'Doctor';
+                      const filtered = schedulesByDoctor.get(d.id) ?? [];
+                      const hasSchedules = filtered.some((s) => s.status === 'ACTIVE');
+                      return hasSchedules ? (
+                        <option key={d.id} value={d.specialization || d.id}>
+                          {label}
+                        </option>
+                      ) : null;
+                    })}
+                  </select>
+                  {appointmentType === 'Follow-up' && recommendation && (
+                    <span className="field-hint">Locked to the original recommendation.</span>
+                  )}
+>>>>>>> Stashed changes
                 </div>
               </section>
               <section
@@ -1288,6 +1540,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                     />
                   </div>
                 </div>
+<<<<<<< Updated upstream
                 {feeLoading && <p>Checking consultation fee…</p>}
                 {visibleFeeError && <p className="error">{visibleFeeError}</p>}
               </section>
@@ -1389,6 +1642,79 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                     <span>Consultation fee</span>
                     <strong>
                       {fee
+=======
+                <div className="appointment-field">
+                  <label htmlFor="appointment-slot">
+                    Available time slot <span>*</span>
+                  </label>
+                  <select
+                    id="appointment-slot"
+                    value={slot}
+                    onChange={(event) => setSlot(event.target.value)}
+                    required
+                    disabled={!doctor || !date}
+                  >
+                    <option value="">
+                      {!doctor || !date ? 'Choose doctor and date first' : 'Select a time slot'}
+                    </option>
+                  </select>
+                </div>
+                <div className="appointment-field">
+                  <label htmlFor="visit-mode">
+                    Visit mode <span>*</span>
+                  </label>
+                  <select
+                    id="visit-mode"
+                    value={visitMode}
+                    onChange={(event) => setVisitMode(event.target.value)}
+                    required
+                  >
+                    <option>Hospital Visit</option>
+                    <option>Online Consultation</option>
+                  </select>
+                </div>
+                <div className="appointment-field">
+                  <label htmlFor="appointment-branch">Branch</label>
+                  <input id="appointment-branch" value={branchName} readOnly />
+                </div>
+              </div>
+              {doctor && date && (
+                <p className="appointment-helper slot-helper">
+                  <Clock3 size={13} /> Checking live availability…
+                </p>
+              )}
+              {feeLoading && <p>Checking consultation fee…</p>}
+              {feeError && <p className="error">{feeError}</p>}
+            </section>
+            <section className="appointment-section" aria-labelledby="purpose-section-title">
+              <div className="appointment-section-title">
+                <span className="section-number">C</span>
+                <div>
+                  <h3 id="purpose-section-title">Appointment purpose & details</h3>
+                  <p>Capture the reason for visit and any notes.</p>
+                </div>
+              </div>
+              <div className="appointment-grid">
+                <div className="appointment-field appointment-reason">
+                  <label htmlFor="appointment-reason">
+                    Appointment reason <span>*</span>
+                  </label>
+                  <input
+                    id="appointment-reason"
+                    value={reasonBrief}
+                    onChange={(event) => setReasonBrief(event.target.value)}
+                    placeholder="e.g. Cardiology consultation"
+                    required
+                    maxLength={120}
+                  />
+                </div>
+                <div className="appointment-field">
+                  <label htmlFor="consultation-fee">Consultation fee</label>
+                  <input
+                    id="consultation-fee"
+                    value={
+                      fee
+>>>>>>> Stashed changes
                         ? formatCurrencyAmount(fee.amount, fee.currency)
                         : feeLoading
                           ? 'Checking…'
@@ -1447,7 +1773,42 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                   ← Back to appointments
                 </button>
               </div>
+<<<<<<< Updated upstream
             </aside>
+=======
+              <p className="booking-timestamp">
+                Booking date & time{' '}
+                <span>
+                  {new Date().toLocaleString(undefined, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </span>
+              </p>
+            </section>
+            <div className="appointment-form-footer">
+              <button type="button" className="appointment-secondary-button" onClick={resetForm}>
+                Reset
+              </button>
+              <button
+                type="button"
+                className="appointment-secondary-button"
+                onClick={returnToAppointments}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="appointment-primary-button"
+                disabled={!selectedPatient || feeLoading || Boolean(feeError)}
+                onClick={() => {
+                  setStep('review');
+                }}
+              >
+                Review appointment <ArrowRight size={15} />
+              </button>
+            </div>
+>>>>>>> Stashed changes
           </div>
         </div>
       </div>
@@ -1479,6 +1840,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                 </div>
               </div>
               <div className="review-grid">
+<<<<<<< Updated upstream
                 <div>
                   <span>Patient</span>
                   <strong>
@@ -1554,6 +1916,15 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                     <strong>{fee.eligibleUntil}</strong>
                   </div>
                 )}
+=======
+                <div><span>Patient</span><strong>{selectedPatient?.name} ({selectedPatient?.uhid})</strong></div>
+                <div><span>Department</span><strong>{department || '—'}</strong></div>
+                <div><span>Doctor</span><strong>{doctor || '—'}</strong></div>
+                <div><span>Date & time</span><strong>{date} · {slot || '—'}</strong></div>
+                <div><span>Visit mode</span><strong>{visitMode}</strong></div>
+                <div><span>Reason</span><strong>{reasonBrief || '—'}</strong></div>
+                <div><span>Consultation fee</span><strong>{fee ? formatCurrencyAmount(fee.amount, fee.currency) : feeLoading ? 'Checking…' : 'Not configured'}{fee?.eligibility?.eligible ? ' (follow-up eligible)' : ''}</strong></div>
+>>>>>>> Stashed changes
               </div>
               {visibleFeeError && <p className="error">Fee not configured: {visibleFeeError}</p>}
             </section>
@@ -1608,6 +1979,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                 </button>
               )}
               {!submitting && !success && (
+<<<<<<< Updated upstream
                 <button
                   type="button"
                   className="appointment-primary-button"
@@ -1616,6 +1988,9 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                 >
                   Confirm booking
                 </button>
+=======
+                <button type="button" className="appointment-primary-button" onClick={createNewAppointment}>Confirm booking</button>
+>>>>>>> Stashed changes
               )}
             </div>
             <div className="appointment-security-note">
@@ -1629,6 +2004,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
 
   // --- Appointment creation ---
   async function createNewAppointment() {
+<<<<<<< Updated upstream
     if (!validateBookingForm()) {
       setStep('details');
       setSubmitError('Complete the required fields and choose a valid appointment date and time.');
@@ -1637,6 +2013,10 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     if (!branchId || !appointmentTypeId || !fee) {
       setStep('details');
       setSubmitError('Appointment details or consultation fee are not ready. Try again.');
+=======
+    if (!selectedPatient || !doctorId || !slot || !appointmentTypeId) {
+      setSubmitError('Please fill all required fields.');
+>>>>>>> Stashed changes
       return;
     }
     setSubmitting(true);

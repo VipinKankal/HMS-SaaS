@@ -24,7 +24,6 @@ describe('doctorFeeApi', () => {
               versionId: 'central-version-2',
               newFee: 1200,
               followUpFee: 600,
-              followUpValidityDays: 15,
               versionNumber: 2,
             },
             centralBaseVersionId: 'central-version-2',
@@ -55,36 +54,10 @@ describe('doctorFeeApi', () => {
       effectiveVersionId: 'central-version-2',
       price: 1200,
       followUpFee: 600,
-      followUpValidityDays: 15,
     });
     expect(records[1]).toMatchObject({
       baseVersionId: 'branch-version-3',
       effectiveVersionId: 'branch-version-3',
     });
-  });
-
-  it('uses persistent draft, publish, and deactivate endpoints', async () => {
-    apiRequest.mockResolvedValue({ success: true, data: { operationId: 'draft-1' } });
-
-    await doctorFeeApi.saveDraft({ mode: 'INITIAL', rows: [] });
-    await doctorFeeApi.updateDraft('draft-1', { mode: 'INITIAL', rows: [] });
-    await doctorFeeApi.publishDraft('draft-1');
-    await doctorFeeApi.deactivate('version-1');
-
-    expect(apiRequest).toHaveBeenNthCalledWith(1, '/api/v1/owner/doctor-fees/drafts', {
-      method: 'POST',
-      body: JSON.stringify({ mode: 'INITIAL', rows: [] }),
-    });
-    expect(apiRequest).toHaveBeenNthCalledWith(2, '/api/v1/owner/doctor-fees/drafts/draft-1', {
-      method: 'PUT',
-      body: JSON.stringify({ mode: 'INITIAL', rows: [] }),
-    });
-    expect(apiRequest).toHaveBeenNthCalledWith(
-      3, '/api/v1/owner/doctor-fees/drafts/draft-1/publish', { method: 'POST' }
-    );
-    expect(apiRequest).toHaveBeenNthCalledWith(
-      4, '/api/v1/owner/doctor-fees/version-1/deactivate',
-      { method: 'POST', body: JSON.stringify({ consultationType: undefined }) }
-    );
   });
 });

@@ -1,6 +1,8 @@
 import { useRef, useState, useEffect } from 'react';
 import {
   X,
+  Check,
+  Users,
   Clock3,
   Search,
   Activity,
@@ -9,6 +11,8 @@ import {
   ChevronDown,
   ShieldCheck,
   ArrowUpRight,
+  CalendarDays,
+  MoreHorizontal,
 } from 'lucide-react';
 
 import PopupFilterMenu from '../../../../../components/common/PopupFilterMenu';
@@ -49,7 +53,7 @@ function Detail({ label, value }) {
   );
 }
 
-function DoctorMonitoring({ branch, subTab = 'Doctor Overview', profileTab, setProfileTab, liveDoctors = [], liveLoading = false }) {
+function DoctorMonitoring({ branch, subTab, setSubTab, profileTab, setProfileTab, liveDoctors = [], liveLoading = false }) {
   const [doctor, setDoctor] = useState('');
   const [branchFilter, setBranchFilter] = useState('All branches');
   const [selectedDoctor, setSelectedDoctor] = useState('');
@@ -149,6 +153,7 @@ function DoctorMonitoring({ branch, subTab = 'Doctor Overview', profileTab, setP
     'Professional Information',
     'Employment & Branch Information',
     'Contact Information',
+    'Duty History',
   ];
 
   useEffect(() => {
@@ -162,8 +167,140 @@ function DoctorMonitoring({ branch, subTab = 'Doctor Overview', profileTab, setP
 
   return (
     <>
+      <div className="section-tabs" role="tablist" aria-label="Doctor management sections">
+        {['Doctor Overview', 'Doctor Monitoring'].map((tab) => (
+          <button
+            key={tab}
+            role="tab"
+            aria-selected={subTab === tab}
+            className={subTab === tab ? 'section-tab-active' : ''}
+            onClick={() => setSubTab(tab)}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
       {subTab === 'Doctor Overview' ? (
-        <section className="panel doctor-directory">
+        <>
+          <div className="stats-grid doctor-stats">
+            <StatCard
+              icon={Users}
+              label="Total doctors"
+              value={String(liveDoctors.length).padStart(2, '0')}
+              note={`Across ${branch}`}
+              tone="blue"
+            />
+            <StatCard
+              icon={Check}
+              label="Active doctors"
+              value={String(activeDoctorCount).padStart(2, '0')}
+              note={`${Math.max(liveDoctors.length - activeDoctorCount, 0)} inactive`}
+              tone="green"
+            />
+            <StatCard
+              icon={Activity}
+              label="On duty"
+              value={String(onDutyCount).padStart(2, '0')}
+              note="Current shift"
+              tone="violet"
+            />
+            <StatCard
+              icon={CalendarDays}
+              label="Approved leave"
+              value={String(leaveCount).padStart(2, '0')}
+              note="Today"
+              tone="orange"
+            />
+          </div>
+          <div className="doctor-layout">
+            <section className="panel branch-summary">
+              <div className="panel-header simple-header">
+                <div>
+                  <h2>Branch-wise doctors</h2>
+                  <p>Authorized branch overview</p>
+                </div>
+                <button className="more-action">
+                  <MoreHorizontal size={18} />
+                </button>
+              </div>
+              <div className="branch-row">
+                <div className="branch-symbol">
+                  <Building2 size={16} />
+                </div>
+                <div>
+                  <b>{branch}</b>
+                  <span>Primary branch</span>
+                </div>
+                <div className="branch-count">
+                  <b>16</b>
+                  <span>Total</span>
+                </div>
+                <div className="branch-count">
+                  <b className="green-text">14</b>
+                  <span>Active</span>
+                </div>
+                <div className="branch-count">
+                  <b className="red-text">02</b>
+                  <span>Inactive</span>
+                </div>
+              </div>
+              <div className="branch-row">
+                <div className="branch-symbol branch-symbol-blue">
+                  <Building2 size={16} />
+                </div>
+                <div>
+                  <b>Westside Branch</b>
+                  <span>Authorized branch</span>
+                </div>
+                <div className="branch-count">
+                  <b>08</b>
+                  <span>Total</span>
+                </div>
+                <div className="branch-count">
+                  <b className="green-text">07</b>
+                  <span>Active</span>
+                </div>
+                <div className="branch-count">
+                  <b className="red-text">01</b>
+                  <span>Inactive</span>
+                </div>
+              </div>
+            </section>
+            <section className="panel duty-summary">
+              <div className="panel-header simple-header">
+                <div>
+                  <h2>Duty & availability</h2>
+                  <p>Today · {branch}</p>
+                </div>
+                <button className="text-action" onClick={() => setSubTab('Doctor Monitoring')}>
+                  View monitoring
+                </button>
+              </div>
+              <div className="duty-metrics">
+                <div>
+                  <i className="duty-dot duty-on" />
+                  <b>08</b>
+                  <span>On duty</span>
+                </div>
+                <div>
+                  <i className="duty-dot duty-ready" />
+                  <b>06</b>
+                  <span>Available</span>
+                </div>
+                <div>
+                  <i className="duty-dot duty-leave" />
+                  <b>02</b>
+                  <span>On leave</span>
+                </div>
+                <div>
+                  <i className="duty-dot duty-off" />
+                  <b>08</b>
+                  <span>Off duty</span>
+                </div>
+              </div>
+            </section>
+          </div>
+          <section className="panel doctor-directory">
             <div className="panel-header">
               <div>
                 <h2>Doctor directory</h2>
@@ -193,6 +330,7 @@ function DoctorMonitoring({ branch, subTab = 'Doctor Overview', profileTab, setP
             </div>
             <DoctorTable doctors={filteredDoctors} onSelect={setSelectedDoctor} />
           </section>
+        </>
       ) : (
         <>
           <div className="stats-grid doctor-stats">
@@ -378,7 +516,7 @@ function DoctorMonitoring({ branch, subTab = 'Doctor Overview', profileTab, setP
             <div>
               <span className="eyebrow">HOSPITAL OWNER · VIEW ONLY</span>
               <h2 id="doctor-profile-title">Doctor Profile</h2>
-              <p>Professional, employment and contact information</p>
+              <p>Professional, employment, contact and historical duty information</p>
             </div>
             <button
               className="icon-button"
@@ -433,42 +571,46 @@ function DoctorMonitoring({ branch, subTab = 'Doctor Overview', profileTab, setP
               role="tabpanel"
               aria-labelledby={`doctor-profile-tab-${profileTabs.indexOf(profileTab)}`}
             >
-              <div className="profile-fields">
-                {(currentDoctor && profileTab === 'Professional Information'
-                  ? [
-                      ['Full Name', currentDoctor.name],
-                      ['Specialization', currentDoctor.specialty],
-                      ['Qualification', 'Not Available'],
-                      ['Medical Registration Number', 'Not Available'],
-                      ['Registration Council', 'Not Available'],
-                      ['Years of Experience', 'Not Available'],
-                      ['Department', 'Not Available'],
-                      ['Sub-specialty', 'Not Available'],
-                    ]
-                  : profileTab === 'Employment & Branch Information'
+              {profileTab === 'Duty History' ? (
+                <DutyHistory />
+              ) : (
+                <div className="profile-fields">
+                  {(currentDoctor && profileTab === 'Professional Information'
                     ? [
-                        ['Doctor ID', currentDoctor.code],
-                        ['Employee Code', 'Not Available'],
-                        ['Hospital', 'Not Available'],
-                        ['Primary Branch', branch],
+                        ['Full Name', currentDoctor.name],
+                        ['Specialization', currentDoctor.specialty],
+                        ['Qualification', 'Not Available'],
+                        ['Medical Registration Number', 'Not Available'],
+                        ['Registration Council', 'Not Available'],
+                        ['Years of Experience', 'Not Available'],
                         ['Department', 'Not Available'],
-                        ['Designation', 'Not Available'],
-                        ['Employment Type', 'Not Available'],
-                        ['Joining Date', 'Not Available'],
-                        ['Reporting Department', 'Not Available'],
-                        ['Employment Status', 'Not Available'],
+                        ['Sub-specialty', 'Not Available'],
                       ]
-                    : [
-                        ['Official Email', 'Not Available'],
-                        ['Official Phone', 'Not Available'],
-                        ['Work Location', 'Not Available'],
-                        ['Consultation Location', 'Not Available'],
-                        ['Communication Status', 'Not Available'],
-                      ]
-                ).map(([label, value]) => (
-                  <Detail key={label} label={label} value={value} />
-                ))}
-              </div>
+                    : profileTab === 'Employment & Branch Information'
+                      ? [
+                          ['Doctor ID', currentDoctor.code],
+                          ['Employee Code', 'Not Available'],
+                          ['Hospital', 'Not Available'],
+                          ['Primary Branch', branch],
+                          ['Department', 'Not Available'],
+                          ['Designation', 'Not Available'],
+                          ['Employment Type', 'Not Available'],
+                          ['Joining Date', 'Not Available'],
+                          ['Reporting Department', 'Not Available'],
+                          ['Employment Status', 'Not Available'],
+                        ]
+                      : [
+                          ['Official Email', 'Not Available'],
+                          ['Official Phone', 'Not Available'],
+                          ['Work Location', 'Not Available'],
+                          ['Consultation Location', 'Not Available'],
+                          ['Communication Status', 'Not Available'],
+                        ]
+                  ).map(([label, value]) => (
+                    <Detail key={label} label={label} value={value} />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </dialog>
@@ -499,6 +641,7 @@ function DoctorTable({ doctors, onSelect, monitoring = false }) {
               </>
             )}
             <th>DUTY STATUS</th>
+            <th />
           </tr>
         </thead>
         <tbody>
@@ -551,11 +694,146 @@ function DoctorTable({ doctors, onSelect, monitoring = false }) {
                   {item.status}
                 </span>
               </td>
+              <td>
+                <button className="text-action" onClick={() => onSelect(item.code)}>
+                  View profile
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+function DutyHistory() {
+  const [period, setPeriod] = useState('Last 30 Days');
+  const [statusFilter, setStatusFilter] = useState('All statuses');
+  const rows = [
+    [
+      '18 Nov 2026',
+      'Wednesday',
+      'Morning shift',
+      '08:00 AM',
+      '02:00 PM',
+      'Cardiology',
+      'Main Branch',
+      'Completed',
+    ],
+    [
+      '16 Nov 2026',
+      'Monday',
+      'Evening shift',
+      '02:00 PM',
+      '08:00 PM',
+      'Cardiology',
+      'Main Branch',
+      'Completed',
+    ],
+    [
+      '12 Nov 2026',
+      'Thursday',
+      'Morning shift',
+      '08:00 AM',
+      '02:00 PM',
+      'Cardiology',
+      'Main Branch',
+      'Leave',
+    ],
+    [
+      '08 Nov 2026',
+      'Sunday',
+      'Morning shift',
+      '08:00 AM',
+      '02:00 PM',
+      'Cardiology',
+      'Main Branch',
+      'Absent',
+    ],
+  ];
+  const statusOptions = ['All statuses', ...new Set(rows.map((row) => row[7]))];
+  const visibleRows =
+    statusFilter === 'All statuses' ? rows : rows.filter((row) => row[7] === statusFilter);
+  return (
+    <>
+      <div className="history-summary">
+        <div>
+          <span>Total duty records</span>
+          <b>18</b>
+        </div>
+        <div>
+          <span>Completed duties</span>
+          <b className="green-text">16</b>
+        </div>
+        <PopupFilterMenu
+          ariaLabel="Duty history period"
+          className="owner-staff-filter-button"
+          label="Period"
+          menuClassName="owner-staff-filter-menu"
+          onChange={setPeriod}
+          options={['Last 30 Days', 'Last 3 Months', 'Last 6 Months', 'All History'].map((option) => ({
+            value: option,
+            label: option,
+          }))}
+          startIcon={<CalendarDays size={14} />}
+          value={period}
+        />
+        <PopupFilterMenu
+          ariaLabel="Duty history status"
+          className="owner-staff-filter-button"
+          label="Status"
+          menuClassName="owner-staff-filter-menu"
+          onChange={setStatusFilter}
+          options={statusOptions.map((option) => ({
+            value: option,
+            label: option,
+            count: option === 'All statuses' ? rows.length : rows.filter((row) => row[7] === option).length,
+          }))}
+          value={statusFilter}
+        />
+      </div>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>DUTY DATE</th>
+              <th>SHIFT / DUTY TYPE</th>
+              <th>TIME</th>
+              <th>DEPARTMENT</th>
+              <th>BRANCH</th>
+              <th>RESULT</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibleRows.map((row) => (
+              <tr key={row[0]}>
+                <td>
+                  <b>{row[0]}</b>
+                  <small className="table-sub">{row[1]}</small>
+                </td>
+                <td>{row[2]}</td>
+                <td>
+                  {row[3]} – {row[4]}
+                </td>
+                <td>{row[5]}</td>
+                <td>{row[6]}</td>
+                <td>
+                  <span
+                    className={`status-pill ${row[7] === 'Completed' ? 'status-priced' : row[7] === 'Leave' ? 'status-unpriced' : 'status-inactive'}`}
+                  >
+                    <i />
+                    {row[7]}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="prototype-note history-proto">
+        Static prototype records shown for workflow preview only.
+      </p>
+    </>
   );
 }
 export default DoctorMonitoring;

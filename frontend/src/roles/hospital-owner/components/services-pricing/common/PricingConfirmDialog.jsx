@@ -12,7 +12,6 @@ export default function PricingConfirmDialog({
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   confirmDisabled = false,
-  onSaveDraft,
 }) {
   if (!open) return null;
 
@@ -37,11 +36,6 @@ export default function PricingConfirmDialog({
         </div>
         {children}
         <div className="dialog-actions">
-          {onSaveDraft && (
-            <button type="button" className="secondary-button" onClick={onSaveDraft}>
-              Save draft
-            </button>
-          )}
           <button type="button" className="secondary-button" onClick={onCancel}>
             {cancelLabel}
           </button>

@@ -12,7 +12,7 @@ import InputAdornment from '@mui/material/InputAdornment';
 import { useNavigate, Link as RouterLink } from 'react-router-dom';
 
 import { apiFetch } from '../../../services/apiClient';
-import { setAuth, clearAuth, setHospitalRoleAuth } from '../../../services/sessionManager';
+import { setAuth, setHospitalRoleAuth } from '../../../services/sessionManager';
 
 const ROLE_DASHBOARD_MAP = {
   HOSPITAL_OWNER: '/hospital-owner',
@@ -86,13 +86,14 @@ function HospitalLoginPage() {
     const auth = JSON.parse(localStorage.getItem('hms-hospital-auth') || 'null');
     if (auth && auth.roles.includes(role)) {
       activateRoleSession(role, auth);
+      localStorage.removeItem('hms-hospital-auth');
       navigate(ROLE_DASHBOARD_MAP[role], { replace: true });
     }
   }
 
   function activateRoleSession(role, auth) {
     setHospitalRoleAuth(role, auth);
-    clearAuth('hms-hospital-auth');
+    localStorage.removeItem('hms-hospital-auth');
   }
 
   if (showRoleSelection) {

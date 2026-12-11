@@ -36,19 +36,16 @@ public class DoctorFeeNotifications {
     private void announce(UUID org,UUID operation,List<DoctorConsultationPricing.FeeRow> rows,boolean activation) {
         Map<String,List<UUID>> groups=new LinkedHashMap<>();
         for(var row:rows) {
-            String state=activation?"Active":row.effectiveFrom().isAfter(Instant.now())
-                    || row.followUpEffectiveFrom().isAfter(Instant.now())?"Scheduled":"Active";
+            String state=activation?"Active":row.effectiveFrom().isAfter(Instant.now())?"Scheduled":"Active";
             String key="fee:"+operation+":"+row.doctorId()+":"+row.branchId()+":"+(activation?"activation":"publication");
             UUID user=jdbc.queryForObject("select user_id from doctor_profiles where id=?",UUID.class,row.doctorId());
             String previous=row.baseVersionId()==null?"Not configured":jdbc.queryForObject(
-                    "select concat('New: INR ',price,', follow-up: INR ',follow_up_price,', validity: ',follow_up_validity_days,' days') from service_price_versions where id=?",
+                    "select concat('New: INR ',price,', follow-up: INR ',follow_up_price) from service_price_versions where id=?",
                     String.class,row.baseVersionId());
             // Personal notifications are hospital-scoped so a doctor sees their own central and branch changes.
             send(org,null,user,key,"Consultation Fees Updated", "New Consultation: INR "+row.newFee()+
-                    "\nFollow-up: INR "+row.followUpFee()+"\nFollow-up validity: "+row.followUpValidityDays()+" calendar days"+
-                    "\nPrevious: "+previous+
-                    "\nNew Effective From: "+row.effectiveFrom()+"\nFollow-up Effective From: "+row.followUpEffectiveFrom()+
-                    "\nScope: "+(row.branchId()==null?"Central":row.branchId())+"\nStatus: "+state);
+                    "\nFollow-up: INR "+row.followUpFee()+"\nPrevious: "+previous+
+                    "\nEffective From: "+row.effectiveFrom()+"\nScope: "+(row.branchId()==null?"Central":row.branchId())+"\nStatus: "+state);
             var branches=jdbc.query("""
                 select ub.branch_id from user_branches ub join doctor_profiles d on d.user_id=ub.user_id
                 where d.id=? and ub.organization_id=? and ub.status='ACTIVE'
@@ -90,9 +87,8 @@ public class DoctorFeeNotifications {
             if(!claim(key)) continue;
             var rows=jdbc.query("select * from doctor_fee_operation_rows where operation_id=? and effective_from=?",
                     (rs,n)->new DoctorConsultationPricing.FeeRow(rs.getObject("doctor_id",UUID.class),rs.getObject("branch_id",UUID.class),
-                        rs.getBigDecimal("new_fee"),rs.getBigDecimal("follow_up_fee"),rs.getTimestamp("new_effective_from").toInstant(),
-                        rs.getString("reason"),rs.getObject("base_version_id",UUID.class),rs.getInt("follow_up_validity_days"),
-                        rs.getTimestamp("follow_up_effective_from").toInstant()),op,effective);
+                        rs.getBigDecimal("new_fee"),rs.getBigDecimal("follow_up_fee"),rs.getTimestamp("effective_from").toInstant(),
+                        rs.getString("reason"),rs.getObject("base_version_id",UUID.class)),op,effective);
             announce(org,op,rows,true);
         }
         var pending=jdbc.queryForList("""

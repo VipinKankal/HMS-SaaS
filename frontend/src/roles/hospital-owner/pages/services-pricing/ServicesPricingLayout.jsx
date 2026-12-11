@@ -29,7 +29,6 @@ import {
   LayoutDashboard,
 } from 'lucide-react';
 
-import { MyProfilePage } from '../../../../features/account-profile';
 import { useIpdPricing } from '../../hooks/services-pricing/useIpdPricing';
 import { useDoctorFees } from '../../hooks/services-pricing/useDoctorFees';
 import { ownerManagementApi } from '../../services/api/ownerManagementApi';
@@ -45,6 +44,7 @@ import { useDoctorManagement } from '../../hooks/doctor-management/useDoctorMana
 import { useLaboratoryPricing } from '../../hooks/services-pricing/useLaboratoryPricing';
 import OwnerStaffManagement from '../../components/staff-management/OwnerStaffManagement';
 import { useWardRoomBedPricing } from '../../hooks/services-pricing/useWardRoomBedPricing';
+import { HOSPITAL_OWNER_BASE_PATH, HOSPITAL_OWNER_MODULE_PATHS } from '../../routes/paths';
 import OwnerAdminInvitations from '../../components/admin-invitations/OwnerAdminInvitations';
 import { pricingComponentsByModule } from '../../components/services-pricing/moduleComponents';
 import PricingConfirmDialog from '../../components/services-pricing/common/PricingConfirmDialog';
@@ -58,28 +58,16 @@ import {
   currency,
   recordsByModule,
 } from '../../models/services-pricing/pricingData';
-import { HOSPITAL_OWNER_BASE_PATH, HOSPITAL_OWNER_ROUTE_PATHS, HOSPITAL_OWNER_MODULE_PATHS } from '../../routes/paths';
-import {
-  getHospitalOwnerProfile,
-  updateHospitalOwnerProfile,
-} from '../../services/api/hospitalOwnerProfileApi';
 
 export default function ServicesPricingLayout() {
-  const ownerProfileApi = useMemo(() => ({
-    getProfile: getHospitalOwnerProfile,
-    updateProfile: updateHospitalOwnerProfile,
-  }), []);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const active =
     pathname === HOSPITAL_OWNER_BASE_PATH
       ? 'Doctor monitoring'
-      : pathname === `${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.profile}`
-        ? 'My Profile'
-        : Object.keys(HOSPITAL_OWNER_MODULE_PATHS).find(
-            (key) => HOSPITAL_OWNER_MODULE_PATHS[key] === pathname
-          ) || 'Doctor monitoring';
-  const isProfile = active === 'My Profile';
+      : Object.keys(HOSPITAL_OWNER_MODULE_PATHS).find(
+          (key) => HOSPITAL_OWNER_MODULE_PATHS[key] === pathname
+        ) || 'Doctor monitoring';
   const isWardRoomBed = active === 'Ward / room / bed';
   const wardPricing = useWardRoomBedPricing(isWardRoomBed);
   const selectedWardBranch = wardPricing.branches.find((item) => item.id === wardPricing.branchId);
@@ -90,11 +78,9 @@ export default function ServicesPricingLayout() {
   const [managementBranchId, setManagementBranchId] = useState('');
   const [managementBranches, setManagementBranches] = useState([]);
   const ownerOrganizationId = getAuth(SESSION_KEYS.HOSPITAL_OWNER)?.organization?.id || '';
-  const mainBranch =
-    managementBranches.find((item) => item.mainBranch) || managementBranches[0] || null;
+  const mainBranch = managementBranches.find((item) => item.mainBranch) || managementBranches[0] || null;
   const [managementLoading, setManagementLoading] = useState(false);
   const [staffRows, setStaffRows] = useState([]);
-  const [staffError, setStaffError] = useState('');
   const isIpdPricing = active === 'IPD pricing';
   const isRadiologyPricing = active === 'Radiology pricing';
   const isLaboratoryPricing = active === 'Laboratory pricing';
@@ -111,11 +97,7 @@ export default function ServicesPricingLayout() {
   const [modal, setModal] = useState(null);
   const [price, setPrice] = useState('');
   const [followUpPrice, setFollowUpPrice] = useState('');
-  const [followUpValidityDays, setFollowUpValidityDays] = useState('7');
   const [effective, setEffective] = useState('2026-11-20');
-  const [effectiveTo, setEffectiveTo] = useState('');
-  const [followUpEffective, setFollowUpEffective] = useState('2026-11-20');
-  const [followUpEffectiveTo, setFollowUpEffectiveTo] = useState('');
   const [reason, setReason] = useState('');
   const [categoryPricing, setCategoryPricing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -123,13 +105,11 @@ export default function ServicesPricingLayout() {
   const [requestError, setRequestError] = useState('');
   const [requestLoading, setRequestLoading] = useState(false);
   const [previewOperationId, setPreviewOperationId] = useState('');
-  const [draftOperationId, setDraftOperationId] = useState('');
-  const [savedDraftsOpen, setSavedDraftsOpen] = useState(false);
-  const [savedDraftsLoading, setSavedDraftsLoading] = useState(false);
   const [historyEntries, setHistoryEntries] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [profileTab, setProfileTab] = useState('Professional Information');
+  const [subTab, setSubTab] = useState('Doctor Overview');
   const [localRecords, setLocalRecords] = useState(recordsByModule);
   const [rowMenuAnchor, setRowMenuAnchor] = useState(null);
   const [rowMenuRecord, setRowMenuRecord] = useState(null);
@@ -145,8 +125,7 @@ export default function ServicesPricingLayout() {
     if (!isLiveServicePricing) return undefined;
     let activeRequest = true;
     setPricingBranchesLoading(true);
-    doctorFeeApi
-      .branches()
+    doctorFeeApi.branches()
       .then((branches) => {
         if (!activeRequest) return;
         setPricingBranches(branches);
@@ -171,8 +150,7 @@ export default function ServicesPricingLayout() {
     if (!isDoctor && !isStaff) return undefined;
     let activeRequest = true;
     setManagementLoading(true);
-    ownerManagementApi
-      .branches()
+    ownerManagementApi.branches()
       .then((branches) => {
         if (!activeRequest) return;
         setManagementBranches(branches);
@@ -192,26 +170,16 @@ export default function ServicesPricingLayout() {
 
   useEffect(() => {
     if (!isStaff || !managementBranchId) {
-      if (!isStaff) {
-        setStaffRows([]);
-        setStaffError('');
-      }
+      if (!isStaff) setStaffRows([]);
       return undefined;
     }
     let activeRequest = true;
     setManagementLoading(true);
-    setStaffError('');
-    ownerManagementApi
-      .staff(managementBranchId)
+    ownerManagementApi.staff()
       .then((data) => {
-        if (!activeRequest) return;
-        setStaffRows(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : []);
+        if (activeRequest) setStaffRows(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : []);
       })
-      .catch((error) => {
-        if (!activeRequest) return;
-        setStaffRows([]);
-        setStaffError(error.message || 'Staff directory could not be loaded.');
-      })
+      .catch((error) => setRequestError(error.message || 'Staff directory could not be loaded.'))
       .finally(() => {
         if (activeRequest) setManagementLoading(false);
       });
@@ -220,7 +188,7 @@ export default function ServicesPricingLayout() {
     };
   }, [isStaff, managementBranchId]);
   const records = useMemo(
-    () =>
+    () => (
       isDoctor || isStaff
         ? []
         : isWardRoomBed
@@ -233,77 +201,65 @@ export default function ServicesPricingLayout() {
                 ? laboratoryPricing.data
                 : isDoctorFees
                   ? doctorFees.data
-                  : localRecords[active] || [],
-    [
-      isDoctor,
-      isStaff,
-      isWardRoomBed,
-      wardPricing.data,
-      isIpdPricing,
-      ipdPricing.data,
-      isRadiologyPricing,
-      radiologyPricing.data,
-      isLaboratoryPricing,
-      laboratoryPricing.data,
-      isDoctorFees,
-      doctorFees.data,
-      localRecords,
-      active,
-    ]
+                  : localRecords[active]
+    ),
+    [isDoctor, isStaff, isWardRoomBed, wardPricing.data, isIpdPricing, ipdPricing.data, isRadiologyPricing, radiologyPricing.data, isLaboratoryPricing, laboratoryPricing.data, isDoctorFees, doctorFees.data, localRecords, active]
   );
   const moduleComponents = pricingComponentsByModule[active];
-  const filtered = useMemo(() => {
-    const matches = records.filter((item) => {
-      const matchesText = `${item.name} ${item.code} ${item.category}`
-        .toLowerCase()
-        .includes(query.toLowerCase());
-      return matchesText && (filter === 'All' || item.status === filter);
-    });
-    if (!isWardRoomBed) return matches;
+  const filtered = useMemo(
+    () => {
+      const matches = records.filter((item) => {
+        const matchesText = `${item.name} ${item.code} ${item.category}`
+          .toLowerCase()
+          .includes(query.toLowerCase());
+        return matchesText && (filter === 'All' || item.status === filter);
+      });
+      if (!isWardRoomBed) return matches;
 
-    const matchedWardIds = new Set(
-      matches
-        .map((item) => (item.kind === 'IPD_WARD' ? item.serviceId : item.wardId))
-        .filter(Boolean)
-    );
-    const matchedRoomIds = new Set(
-      matches.filter((item) => item.kind === 'IPD_ROOM').map((item) => item.serviceId)
-    );
-    const ancestorRoomIds = new Set(
-      matches
-        .filter((item) => item.kind === 'IPD_BED')
-        .map((item) => item.roomId)
-        .filter(Boolean)
-    );
-    const directlyMatchedWardIds = new Set(
-      matches.filter((item) => item.kind === 'IPD_WARD').map((item) => item.serviceId)
-    );
-    return records.filter((item) => {
-      if (item.kind === 'IPD_WARD') return matchedWardIds.has(item.serviceId);
-      if (item.kind === 'IPD_ROOM') {
-        return (
-          matches.includes(item) ||
-          ancestorRoomIds.has(item.serviceId) ||
-          (directlyMatchedWardIds.has(item.wardId) && (filter === 'All' || item.status === filter))
-        );
-      }
-      if (item.kind === 'IPD_BED') {
-        return (
-          matches.includes(item) ||
-          (matchedRoomIds.has(item.roomId) && (filter === 'All' || item.status === filter)) ||
-          (directlyMatchedWardIds.has(item.wardId) && (filter === 'All' || item.status === filter))
-        );
-      }
-      return matches.includes(item);
-    });
-  }, [records, query, filter, isWardRoomBed]);
+      const matchedWardIds = new Set(
+        matches.map((item) => (item.kind === 'IPD_WARD' ? item.serviceId : item.wardId)).filter(Boolean)
+      );
+      const matchedRoomIds = new Set(
+        matches.filter((item) => item.kind === 'IPD_ROOM').map((item) => item.serviceId)
+      );
+      const ancestorRoomIds = new Set(
+        matches.filter((item) => item.kind === 'IPD_BED').map((item) => item.roomId).filter(Boolean)
+      );
+      const directlyMatchedWardIds = new Set(
+        matches.filter((item) => item.kind === 'IPD_WARD').map((item) => item.serviceId)
+      );
+      return records.filter((item) => {
+        if (item.kind === 'IPD_WARD') return matchedWardIds.has(item.serviceId);
+        if (item.kind === 'IPD_ROOM') {
+          return (
+            matches.includes(item) ||
+            ancestorRoomIds.has(item.serviceId) ||
+            (directlyMatchedWardIds.has(item.wardId) &&
+              (filter === 'All' || item.status === filter))
+          );
+        }
+        if (item.kind === 'IPD_BED') {
+          return (
+            matches.includes(item) ||
+            (matchedRoomIds.has(item.roomId) && (filter === 'All' || item.status === filter)) ||
+            (directlyMatchedWardIds.has(item.wardId) &&
+              (filter === 'All' || item.status === filter))
+          );
+        }
+        return matches.includes(item);
+      });
+    },
+    [records, query, filter, isWardRoomBed]
+  );
   const priced = isWardRoomBed
-    ? records.filter((item) => item.kind === 'IPD_BED' && item.pricingReadiness === 'PRICE_READY')
-        .length
+    ? records.filter(
+        (item) => item.kind === 'IPD_BED' && item.pricingReadiness === 'PRICE_READY'
+      ).length
     : records.filter((item) => item.status === 'Priced').length;
   const unpriced = isWardRoomBed
-    ? records.filter((item) => item.kind === 'IPD_BED' && item.pricingReadiness === 'PRICE_PENDING')
-        .length
+    ? records.filter(
+        (item) => item.kind === 'IPD_BED' && item.pricingReadiness === 'PRICE_PENDING'
+      ).length
     : records.filter((item) => item.status === 'Unpriced').length;
   const filterCounts = {
     All: records.length,
@@ -319,7 +275,7 @@ export default function ServicesPricingLayout() {
       }
     : null;
   const pageIcon = modules.find((item) => item.key === active)?.icon ?? FlaskConical;
-  const Icon = isProfile ? UserRound : pageIcon;
+  const Icon = pageIcon;
   const PricingTable = moduleComponents?.Table;
   const PricingForm = moduleComponents?.Form;
   const PricingDetails = moduleComponents?.Details;
@@ -328,14 +284,7 @@ export default function ServicesPricingLayout() {
     Number.isFinite(Number(price)) &&
     (isWardRoomBed ? Number(price) >= 0 : Number(price) > 0) &&
     (!isDoctorFees ||
-      (followUpPrice !== '' &&
-        Number.isFinite(Number(followUpPrice)) &&
-        Number(followUpPrice) > 0 &&
-        followUpValidityDays !== '' &&
-        Number.isInteger(Number(followUpValidityDays)) &&
-        Number(followUpValidityDays) >= 0 &&
-        Number(followUpValidityDays) <= 3650 &&
-        followUpEffective !== ''));
+      (followUpPrice !== '' && Number.isFinite(Number(followUpPrice)) && Number(followUpPrice) > 0));
   const formatPrice = (value, record) => {
     if (isWardRoomBed && record?.currencyCode && value != null) {
       return new Intl.NumberFormat('en-IN', {
@@ -350,7 +299,6 @@ export default function ServicesPricingLayout() {
     setSelected(record);
     setPrice(record.price?.toString() ?? '');
     setFollowUpPrice(record.followUpFee?.toString() ?? '');
-    setFollowUpValidityDays(String(record.followUpValidityDays ?? 7));
     setCategoryPricing(Boolean(record.categoryPricing));
     const nowPlusBuffer = Date.now() + 5 * 60 * 1000;
     const afterScheduledPrice = record.scheduledFrom
@@ -363,32 +311,15 @@ export default function ServicesPricingLayout() {
           ? getLocalDateTimeValue(nowPlusBuffer)
           : '2026-11-20'
     );
-    setFollowUpEffective(
-      isLiveServicePricing
-        ? getLocalDateTimeValue(
-            Math.max(nowPlusBuffer, record.followUpEffectiveFrom
-              ? new Date(record.followUpEffectiveFrom).getTime() + 5 * 60 * 1000
-              : nowPlusBuffer)
-          )
-        : getLocalDateTimeValue(nowPlusBuffer)
-    );
-    setEffectiveTo(record.newEffectiveTo
-      ? getLocalDateTimeValue(new Date(record.newEffectiveTo).getTime())
-      : '');
-    setFollowUpEffectiveTo(record.followUpEffectiveTo
-      ? getLocalDateTimeValue(new Date(record.followUpEffectiveTo).getTime())
-      : '');
     setReason('');
     setConfirmed(false);
     setRequestError('');
     setPreviewOperationId('');
-    setDraftOperationId('');
     setModal('manage');
   };
   const closeDialog = () => {
     setModal(null);
     setSelected(null);
-    setDraftOperationId('');
   };
   const closeRecordMenu = () => {
     setRowMenuAnchor(null);
@@ -397,86 +328,6 @@ export default function ServicesPricingLayout() {
   const openRecordMenu = (event, record) => {
     setRowMenuAnchor(event.currentTarget);
     setRowMenuRecord(record);
-  };
-  const openSavedDrafts = async () => {
-    setSavedDraftsOpen(true);
-    setSavedDraftsLoading(true);
-    setRequestError('');
-    try {
-      await doctorFees.loadDrafts();
-    } catch (draftError) {
-      setRequestError(draftError.message || 'Saved drafts could not be loaded.');
-    } finally {
-      setSavedDraftsLoading(false);
-    }
-  };
-  const resumeDraft = async (operationId) => {
-    setRequestError('');
-    try {
-      const draft = await doctorFees.getDraft(operationId);
-      if (draft.rows?.length !== 1) {
-        throw new Error('This draft contains multiple doctors and cannot be edited in this form.');
-      }
-      const row = draft.rows[0];
-      const doctor = doctorFees.data.find((item) =>
-        item.doctorId === row.doctorId && item.branchId === row.branchId
-      );
-      if (!doctor) throw new Error('The draft doctor is not assigned to the selected branch.');
-      setSelected({ ...doctor, baseVersionId: row.baseVersionId });
-      setPrice(String(row.newFee));
-      setFollowUpPrice(String(row.followUpFee));
-      setFollowUpValidityDays(String(row.followUpValidityDays));
-      setEffective(getLocalDateTimeValue(new Date(row.effectiveFrom).getTime()));
-      setEffectiveTo(row.newEffectiveTo
-        ? getLocalDateTimeValue(new Date(row.newEffectiveTo).getTime())
-        : '');
-      setFollowUpEffective(getLocalDateTimeValue(new Date(row.followUpEffectiveFrom).getTime()));
-      setFollowUpEffectiveTo(row.followUpEffectiveTo
-        ? getLocalDateTimeValue(new Date(row.followUpEffectiveTo).getTime())
-        : '');
-      setReason(row.reason || '');
-      setPreviewOperationId('');
-      setDraftOperationId(draft.operationId);
-      setConfirmed(false);
-      setSavedDraftsOpen(false);
-      setModal('manage');
-    } catch (draftError) {
-      setRequestError(draftError.message || 'The draft could not be reopened.');
-    }
-  };
-  const saveAsDraft = async () => {
-    if (!previewOperationId) return;
-    setRequestLoading(true);
-    setRequestError('');
-    try {
-      await doctorFees.getDraft(previewOperationId);
-      await doctorFees.loadDrafts();
-      setSavedDraftsOpen(true);
-      setModal(null);
-      setSelected(null);
-      setDraftOperationId('');
-      setSavedMessage(`${selected?.name || 'Doctor fee'} draft saved.`);
-      setTimeout(() => setSavedMessage(''), 4000);
-    } catch (draftError) {
-      setRequestError(draftError.message || 'The draft could not be saved.');
-    } finally {
-      setRequestLoading(false);
-    }
-  };
-  const deactivateFuturePrice = async (versionId) => {
-    setRequestLoading(true);
-    setRequestError('');
-    try {
-      await doctorFees.deactivate(versionId);
-      await doctorFees.refresh();
-      if (selected) await openHistory(selected);
-      setSavedMessage('Future consultation pricing deactivated.');
-      setTimeout(() => setSavedMessage(''), 4000);
-    } catch (deactivationError) {
-      setRequestError(deactivationError.message || 'Future pricing could not be deactivated.');
-    } finally {
-      setRequestLoading(false);
-    }
   };
   const savePrice = async () => {
     if (!selected || !validPrice || !confirmed) return;
@@ -498,11 +349,9 @@ export default function ServicesPricingLayout() {
         await livePricing.publish(previewOperationId);
         setModal(null);
         setSelected(null);
-        setDraftOperationId('');
         setSavedMessage(`${selected.name} pricing published successfully.`);
         setTimeout(() => setSavedMessage(''), 4000);
         await livePricing.refresh();
-        if (isDoctorFees) await doctorFees.loadDrafts();
       } catch (saveError) {
         setRequestError(saveError.message || 'Price publication failed.');
       } finally {
@@ -556,7 +405,7 @@ export default function ServicesPricingLayout() {
     setTimeout(() => setSavedMessage(''), 4000);
   };
   const reviewPrice = async () => {
-    if (!selected || !validPrice || !effective || (isDoctorFees && !followUpEffective)) return;
+    if (!selected || !validPrice || !effective) return;
     if (isLiveServicePricing) {
       if (!reason.trim()) {
         setRequestError('Enter a reason for this price change.');
@@ -570,76 +419,55 @@ export default function ServicesPricingLayout() {
         if (isIpdPricing) {
           preview = await ipdPricing.preview({
             mode: selected.baseVersionId ? 'REVISION' : 'INITIAL',
-            rows: [
-              {
-                kind: 'IPD_PACKAGE',
-                serviceId: selected.serviceId,
-                branchId: pricingBranchId,
-                price: Number(price),
-                effectiveFrom,
-                reason: reason.trim(),
-                baseVersionId: selected.baseVersionId,
-                definitionVersionId: selected.definitionVersionId,
-              },
-            ],
+            rows: [{
+              kind: 'IPD_PACKAGE',
+              serviceId: selected.serviceId,
+              branchId: pricingBranchId,
+              price: Number(price),
+              effectiveFrom,
+              reason: reason.trim(),
+              baseVersionId: selected.baseVersionId,
+              definitionVersionId: selected.definitionVersionId,
+            }],
           });
         } else if (isRadiologyPricing) {
           preview = await radiologyPricing.preview({
             mode: selected.baseVersionId ? 'REVISION' : 'INITIAL',
             adjustment: 'EXACT',
-            rows: [
-              {
-                procedureId: selected.procedureId,
-                branchId: pricingBranchId,
-                amount: Number(price),
-                overridePrice: Number(price),
-                effectiveFrom,
-                reason: reason.trim(),
-                baseVersionId: selected.baseVersionId,
-              },
-            ],
-          });
-        } else if (isLaboratoryPricing) {
-          preview = await laboratoryPricing.preview([
-            {
-              testId: selected.testId,
+            rows: [{
+              procedureId: selected.procedureId,
               branchId: pricingBranchId,
-              price: Number(price),
-              sellingPrice: Number(price),
-              mrp: null,
+              amount: Number(price),
+              overridePrice: Number(price),
               effectiveFrom,
               reason: reason.trim(),
               baseVersionId: selected.baseVersionId,
-            },
-          ]);
+            }],
+          });
+        } else if (isLaboratoryPricing) {
+          preview = await laboratoryPricing.preview([{
+            testId: selected.testId,
+            branchId: pricingBranchId,
+            price: Number(price),
+            sellingPrice: Number(price),
+            mrp: null,
+            effectiveFrom,
+            reason: reason.trim(),
+            baseVersionId: selected.baseVersionId,
+          }]);
         } else {
-          const batch = {
+          preview = await doctorFees.preview({
             mode: selected.baseVersionId ? 'REVISION' : 'INITIAL',
-            rows: [
-              {
-                doctorId: selected.doctorId,
-                branchId: pricingBranchId,
-                newFee: Number(price),
-                followUpFee: Number(followUpPrice),
-                followUpValidityDays: Number(followUpValidityDays),
-                followUpEffectiveFrom: new Date(followUpEffective).toISOString(),
-                followUpEffectiveTo: followUpEffectiveTo
-                  ? new Date(followUpEffectiveTo).toISOString()
-                  : null,
-                effectiveFrom,
-                newEffectiveTo: effectiveTo ? new Date(effectiveTo).toISOString() : null,
-                reason: reason.trim(),
-                baseVersionId: selected.baseVersionId,
-              },
-            ],
-          };
-          preview = draftOperationId
-            ? await doctorFees.updateDraft(draftOperationId, batch)
-            : await doctorFees.preview(batch);
-          if (!preview.valid) {
-            throw new Error(preview.rows?.flatMap((row) => row.errors || []).join(' ')
-              || 'The doctor fee draft was not valid.');
-          }
+            rows: [{
+              doctorId: selected.doctorId,
+              branchId: pricingBranchId,
+              newFee: Number(price),
+              followUpFee: Number(followUpPrice),
+              effectiveFrom,
+              reason: reason.trim(),
+              baseVersionId: selected.baseVersionId,
+            }],
+          });
         }
         setPreviewOperationId(preview.operationId);
         setModal('review');
@@ -705,37 +533,24 @@ export default function ServicesPricingLayout() {
               ? laboratoryPricing
               : doctorFees;
         const entries = await livePricing.history(record);
-        setHistoryEntries(
-          entries.map((entry) => ({
-            id: entry.id,
-            version: entry.version_number == null ? null : `V${entry.version_number}`,
-            status:
-              (entry.derived_status || entry.temporal_status) === 'SCHEDULED'
-                ? 'Scheduled'
-                : (entry.derived_status || entry.temporal_status) === 'ACTIVE'
-                  ? 'Current'
-                  : (entry.derived_status || entry.temporal_status) === 'INACTIVE'
-                    ? 'Inactive'
-                    : 'Published',
-            consultationType: entry.consultation_type,
-            newEffectiveFrom: entry.new_effective_from || entry.effective_from,
-            followUpEffectiveFrom: entry.follow_up_effective_from || entry.effective_from,
-            newEffectiveTo: entry.new_effective_to,
-            followUpEffectiveTo: entry.follow_up_effective_to,
-            price: formatPrice(Number(entry.price ?? entry.selling_price ?? entry.amount), {
-              currencyCode: entry.currency_code,
-            }),
-            effectiveDate: entry.effective_from
-              ? `New: ${entry.new_effective_from ? new Date(entry.new_effective_from).toLocaleString('en-IN') : new Date(entry.effective_from).toLocaleString('en-IN')} · Follow-up: ${entry.follow_up_effective_from ? new Date(entry.follow_up_effective_from).toLocaleString('en-IN') : new Date(entry.effective_from).toLocaleString('en-IN')}`
-              : 'Effective date unavailable',
-            reason: `${entry.change_reason || 'No reason provided.'}${
-              entry.follow_up_validity_days == null
-                ? ''
-                : ` · Follow-up validity: ${entry.follow_up_validity_days} calendar days`
-            }`,
-            current: (entry.derived_status || entry.temporal_status) === 'ACTIVE',
-          }))
-        );
+        setHistoryEntries(entries.map((entry) => ({
+          id: entry.id,
+          version: entry.version_number == null ? null : `V${entry.version_number}`,
+          status: entry.temporal_status === 'SCHEDULED'
+            ? 'Scheduled'
+            : entry.temporal_status === 'ACTIVE'
+              ? 'Current'
+              : 'Published',
+          price: formatPrice(
+            Number(entry.price ?? entry.selling_price ?? entry.amount),
+            { currencyCode: entry.currency_code }
+          ),
+          effectiveDate: entry.effective_from
+            ? `Effective ${new Date(entry.effective_from).toLocaleString('en-IN')}`
+            : 'Effective date unavailable',
+          reason: entry.change_reason || 'No reason provided.',
+          current: entry.temporal_status === 'ACTIVE',
+        })));
       } catch (historyError) {
         setRequestError(historyError.message || 'Price history could not be loaded.');
       } finally {
@@ -782,18 +597,12 @@ export default function ServicesPricingLayout() {
     setRequestError('');
     setPreviewOperationId('');
     setMobileNav(false);
+    setSubTab('Doctor Overview');
     navigate(HOSPITAL_OWNER_MODULE_PATHS[key]);
   };
   const renderRecordRow = (
     item,
-    {
-      isWardSummary = false,
-      isChild = false,
-      depth = 0,
-      unassigned = false,
-      expanded = false,
-      onToggle,
-    } = {}
+    { isWardSummary = false, isChild = false, depth = 0, unassigned = false, expanded = false, onToggle } = {}
   ) => (
     <tr
       key={item.code}
@@ -826,7 +635,9 @@ export default function ServicesPricingLayout() {
               </span>
             )}
             {item.kind === 'IPD_ROOM' && item.bedCount > 0 && (
-              <span className="record-counts">Beds - {item.bedCount}</span>
+              <span className="record-counts">
+                Beds - {item.bedCount}
+              </span>
             )}
           </div>
         </div>
@@ -836,11 +647,7 @@ export default function ServicesPricingLayout() {
         <span className="unit-label">{item.unit}</span>
       </td>
       <td>
-        <strong
-          className={
-            item.priceLabel ? 'price-coverage-label' : item.price == null ? 'no-price' : ''
-          }
-        >
+        <strong className={item.priceLabel ? 'price-coverage-label' : item.price == null ? 'no-price' : ''}>
           {item.priceLabel || formatPrice(item.price, item)}
         </strong>
         {item.pricingRuleLabel && (
@@ -952,19 +759,6 @@ export default function ServicesPricingLayout() {
                 {active === key && <span className="nav-dot" />}
               </button>
             ))}
-          <div className="nav-label nav-label-spaced">ACCOUNT</div>
-          <button
-            className={`nav-item ${isProfile ? 'nav-active' : ''}`}
-            onClick={() => {
-              setMobileNav(false);
-              navigate(`${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.profile}`);
-            }}
-            aria-current={isProfile ? 'page' : undefined}
-          >
-            <UserRound size={17} />
-            <span>My Profile</span>
-            {isProfile && <span className="nav-dot" />}
-          </button>
         </nav>
         <div className="sidebar-help">
           <div className="help-icon">
@@ -976,10 +770,7 @@ export default function ServicesPricingLayout() {
           </div>
           <ChevronRight size={15} />
         </div>
-        <button
-          className="user-profile"
-          onClick={() => navigate(`${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.profile}`)}
-        >
+        <button className="user-profile">
           <div className="avatar avatar-owner">AK</div>
           <div>
             <b>Arjun Khanna</b>
@@ -1022,7 +813,6 @@ export default function ServicesPricingLayout() {
           </div>
         </header>
         <div className="page-content">
-          {!isProfile && (
           <div className="page-heading">
             <div>
               <div className="breadcrumb">
@@ -1030,7 +820,7 @@ export default function ServicesPricingLayout() {
                 <ChevronRight />
                 <span>
                   {active === 'Doctor monitoring'
-                    ? 'Doctor Management'
+                    ? 'Doctor Management & Monitoring'
                     : isStaff
                       ? 'Staff & teams'
                       : 'Services Price Management'}
@@ -1055,6 +845,10 @@ export default function ServicesPricingLayout() {
               </div>
             </div>
             <div className="heading-actions">
+              <span className="access-badge">
+                <ShieldCheck size={14} />
+                {isDoctor || isStaff ? 'View only' : 'Owner access'}
+              </span>
               <label className="branch-picker">
                 <Building2 size={15} />
                 {isWardRoomBed ? (
@@ -1095,9 +889,7 @@ export default function ServicesPricingLayout() {
                   >
                     {pricingBranches.length ? (
                       pricingBranches.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
+                        <option key={item.id} value={item.id}>{item.name}</option>
                       ))
                     ) : (
                       <option value="">
@@ -1105,7 +897,7 @@ export default function ServicesPricingLayout() {
                       </option>
                     )}
                   </select>
-                ) : isDoctor || isStaff ? (
+                ) : (isDoctor || isStaff) ? (
                   <select
                     value={managementBranchId}
                     disabled={managementLoading || !managementBranches.length}
@@ -1120,9 +912,7 @@ export default function ServicesPricingLayout() {
                   >
                     {managementBranches.length ? (
                       managementBranches.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
+                        <option key={item.id} value={item.id}>{item.name}</option>
                       ))
                     ) : (
                       <option value="">
@@ -1145,16 +935,8 @@ export default function ServicesPricingLayout() {
               </label>
             </div>
           </div>
-          )}
 
-          {isProfile ? (
-            <MyProfilePage
-              role="HOSPITAL_OWNER"
-              roleName="Hospital Owner"
-              embedded
-              profileApi={ownerProfileApi}
-            />
-          ) : isDoctor ? (
+          {isDoctor ? (
             <>
               <OwnerPlanRecommendations />
               <OwnerAdminInvitations organizationId={ownerOrganizationId} branch={mainBranch} />
@@ -1162,6 +944,8 @@ export default function ServicesPricingLayout() {
                 branch={branch}
                 liveDoctors={doctorManagement.data?.doctors || []}
                 liveLoading={doctorManagement.loading}
+                subTab={subTab}
+                setSubTab={setSubTab}
                 profileTab={profileTab}
                 setProfileTab={setProfileTab}
               />
@@ -1172,7 +956,6 @@ export default function ServicesPricingLayout() {
               branches={managementBranches}
               liveStaff={staffRows}
               liveLoading={managementLoading}
-              error={staffError}
             />
           ) : (
             <>
@@ -1217,14 +1000,13 @@ export default function ServicesPricingLayout() {
                   cards={[
                     {
                       icon: Icon,
-                      label:
-                        active === 'Doctor fees'
-                          ? 'Total Doctors'
-                          : active === 'IPD pricing'
-                            ? 'Total Packages'
-                            : active === 'Radiology pricing'
-                              ? 'Total Procedures'
-                              : 'Total Tests',
+                      label: active === 'Doctor fees'
+                        ? 'Total Doctors'
+                        : active === 'IPD pricing'
+                          ? 'Total Packages'
+                          : active === 'Radiology pricing'
+                            ? 'Total Procedures'
+                            : 'Total Tests',
                       value: String(records.length).padStart(2, '0'),
                       note: `Across ${branchLabel}`,
                       tone: 'blue',
@@ -1250,132 +1032,122 @@ export default function ServicesPricingLayout() {
               {!isWardRoomBed && !isIpdPricing && (
                 <>
                   <section className="panel records-panel">
-                    <div className="panel-header">
-                      <div>
-                        <h2>
-                          {active === 'Doctor fees'
-                            ? 'Assigned doctors'
-                            : active === 'IPD pricing'
-                              ? 'IPD packages'
-                              : active === 'Ward / room / bed'
-                                ? 'Wards, rooms & beds'
-                                : active === 'Radiology pricing'
-                                  ? 'Radiology procedures'
-                                  : 'Laboratory tests'}
-                        </h2>
-                        <p>Records and current prices for {branchLabel}</p>
-                      </div>
-                      <div className="panel-tools">
-                        {isDoctorFees && (
-                          <button
-                            type="button"
-                            className="secondary-button"
-                            onClick={openSavedDrafts}
-                          >
-                            Saved drafts
-                          </button>
-                        )}
-                        <div className="table-search">
-                          <Search size={16} />
-                          <PricingSearch
-                            value={query}
-                            onChange={setQuery}
-                            placeholder="Search name, code, category..."
-                          />
-                          <kbd>/</kbd>
-                        </div>
-                      </div>
+                <div className="panel-header">
+                  <div>
+                    <h2>
+                      {active === 'Doctor fees'
+                        ? 'Assigned doctors'
+                        : active === 'IPD pricing'
+                          ? 'IPD packages'
+                          : active === 'Ward / room / bed'
+                            ? 'Wards, rooms & beds'
+                            : active === 'Radiology pricing'
+                              ? 'Radiology procedures'
+                              : 'Laboratory tests'}
+                    </h2>
+                    <p>Records and current prices for {branchLabel}</p>
+                  </div>
+                  <div className="panel-tools">
+                    <div className="table-search">
+                      <Search size={16} />
+                      <PricingSearch
+                        value={query}
+                        onChange={setQuery}
+                        placeholder="Search name, code, category..."
+                      />
+                      <kbd>/</kbd>
                     </div>
-                    <div className="filter-row">
-                      <PricingFilters value={filter} onChange={setFilter} counts={filterCounts} />
-                      <div className="view-toggle">
-                        <button className="view-selected" aria-label="List view">
-                          <ClipboardList size={15} />
-                        </button>
-                        <button aria-label="Grid view">
-                          <LayoutDashboard size={15} />
-                        </button>
-                      </div>
+                  </div>
+                </div>
+                <div className="filter-row">
+                  <PricingFilters value={filter} onChange={setFilter} counts={filterCounts} />
+                  <div className="view-toggle">
+                    <button className="view-selected" aria-label="List view">
+                      <ClipboardList size={15} />
+                    </button>
+                    <button aria-label="Grid view">
+                      <LayoutDashboard size={15} />
+                    </button>
+                  </div>
+                </div>
+                <div className="table-scroll">
+                  {isWardRoomBed && wardCatalogLoading && (
+                    <div className="empty-state" role="status">
+                      Loading live ward, room, and bed pricing…
                     </div>
-                    <div className="table-scroll">
-                      {isWardRoomBed && wardCatalogLoading && (
-                        <div className="empty-state" role="status">
-                          Loading live ward, room, and bed pricing…
-                        </div>
-                      )}
-                      {isWardRoomBed && !wardCatalogLoading && !wardPricing.branches.length && (
-                        <div className="empty-state" role="status">
-                          No branches are available for this hospital.
-                        </div>
-                      )}
-                      {isLiveServicePricing &&
-                        (pricingBranchesLoading ||
-                          (isIpdPricing && ipdPricing.loading) ||
-                          (isRadiologyPricing && radiologyPricing.loading) ||
-                          (isLaboratoryPricing && laboratoryPricing.loading) ||
-                          (isDoctorFees && doctorFees.loading)) && (
-                          <div className="empty-state" role="status">
-                            Loading live service pricing…
-                          </div>
-                        )}
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>
-                              {isWardRoomBed ? 'WARD / ROOM / BED' : moduleComponents.recordLabel}
-                            </th>
-                            <th>CATEGORY</th>
-                            <th>{isWardRoomBed ? 'BILLING UNIT' : 'UNIT'}</th>
-                            <th>{isWardRoomBed ? 'APPLICABLE PRICE / RULE' : 'CURRENT PRICE'}</th>
-                            <th>{isWardRoomBed ? 'OPERATION / PRICE READINESS' : 'STATUS'}</th>
-                            <th>VERSION</th>
-                            <th />
-                          </tr>
-                        </thead>
-                        <PricingTable records={filtered} renderRow={renderRecordRow} />
-                      </table>
-                      {!wardCatalogLoading && filtered.length === 0 && (
-                        <div className="empty-state">
-                          <Search size={24} />
-                          <b>No records found</b>
-                          <span>Try a different search or status filter.</span>
-                        </div>
-                      )}
+                  )}
+                  {isWardRoomBed && !wardCatalogLoading && !wardPricing.branches.length && (
+                    <div className="empty-state" role="status">
+                      No branches are available for this hospital.
                     </div>
-                    <div className="table-footer">
-                      {isWardRoomBed ? (
-                        <span>
-                          {filtered.length} inventory records ·{' '}
-                          {filtered.filter((item) => item.kind === 'IPD_WARD').length} Wards ·{' '}
-                          {filtered.filter((item) => item.kind === 'IPD_ROOM').length} Rooms ·{' '}
-                          {filtered.filter((item) => item.kind === 'IPD_BED').length} Beds · expand
-                          a Ward to view (one tariff applies: Bed, then Room, then Ward)
-                        </span>
-                      ) : (
-                        <span>
-                          Showing{' '}
-                          <b>
-                            {filtered.length ? 1 : 0}–{filtered.length}
-                          </b>{' '}
-                          of <b>{records.length}</b> records
-                        </span>
-                      )}
-                      <div className="pagination">
-                        <button disabled aria-label="Previous page">
-                          <ChevronLeft size={16} />
-                        </button>
-                        <button className="page-current">1</button>
-                        <button disabled aria-label="Next page">
-                          <ChevronRight size={16} />
-                        </button>
-                      </div>
+                  )}
+                  {isLiveServicePricing && (pricingBranchesLoading ||
+                    (isIpdPricing && ipdPricing.loading) ||
+                    (isRadiologyPricing && radiologyPricing.loading) ||
+                    (isLaboratoryPricing && laboratoryPricing.loading) ||
+                    (isDoctorFees && doctorFees.loading)) && (
+                    <div className="empty-state" role="status">
+                      Loading live service pricing…
                     </div>
+                  )}
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>
+                          {isWardRoomBed ? 'WARD / ROOM / BED' : moduleComponents.recordLabel}
+                        </th>
+                        <th>CATEGORY</th>
+                        <th>{isWardRoomBed ? 'BILLING UNIT' : 'UNIT'}</th>
+                        <th>{isWardRoomBed ? 'APPLICABLE PRICE / RULE' : 'CURRENT PRICE'}</th>
+                        <th>{isWardRoomBed ? 'OPERATION / PRICE READINESS' : 'STATUS'}</th>
+                        <th>VERSION</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <PricingTable records={filtered} renderRow={renderRecordRow} />
+                  </table>
+                  {!wardCatalogLoading && filtered.length === 0 && (
+                    <div className="empty-state">
+                      <Search size={24} />
+                      <b>No records found</b>
+                      <span>Try a different search or status filter.</span>
+                    </div>
+                  )}
+                </div>
+                <div className="table-footer">
+                  {isWardRoomBed ? (
+                    <span>
+                      {filtered.length} inventory records ·{' '}
+                      {filtered.filter((item) => item.kind === 'IPD_WARD').length} Wards ·{' '}
+                      {filtered.filter((item) => item.kind === 'IPD_ROOM').length} Rooms ·{' '}
+                      {filtered.filter((item) => item.kind === 'IPD_BED').length} Beds · expand a
+                      Ward to view (one tariff applies: Bed, then Room, then Ward)
+                    </span>
+                  ) : (
+                    <span>
+                      Showing{' '}
+                      <b>
+                        {filtered.length ? 1 : 0}–{filtered.length}
+                      </b>{' '}
+                      of <b>{records.length}</b> records
+                    </span>
+                  )}
+                  <div className="pagination">
+                    <button disabled aria-label="Previous page">
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button className="page-current">1</button>
+                    <button disabled aria-label="Next page">
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
                   </section>
                   <div className="bottom-note">
                     <ShieldCheck size={15} />
                     <span>
-                      Pricing changes create a new version. Previous history and historical bills
-                      remain unchanged.
+                      Pricing changes create a new version. Previous history and historical bills remain
+                      unchanged.
                     </span>
                     <button>
                       Learn more <ChevronRight size={14} />
@@ -1409,6 +1181,10 @@ export default function ServicesPricingLayout() {
                   data={ipdPricing.data}
                   loading={pricingBranchesLoading || ipdPricing.loading}
                   branchName={branchLabel}
+                  onDetails={(record) => {
+                    setSelected(record);
+                    setModal('details');
+                  }}
                   onHistory={openHistory}
                   onManage={openManage}
                 />
@@ -1496,19 +1272,14 @@ export default function ServicesPricingLayout() {
                             ? 'Room'
                             : 'Ward'}
                     </span>
-                    <b>
-                      {selected.name} · {selected.code}
-                    </b>
+                    <b>{selected.name} · {selected.code}</b>
                   </div>
                   <div>
                     <span>{isIpdPricing ? 'Category' : 'Ward / room'}</span>
                     <b>
                       {isIpdPricing
                         ? selected.category || '—'
-                        : [
-                            selected.wardName,
-                            selected.roomNumber ? `Room ${selected.roomNumber}` : null,
-                          ]
+                        : [selected.wardName, selected.roomNumber ? `Room ${selected.roomNumber}` : null]
                             .filter(Boolean)
                             .join(' / ') || '—'}
                     </b>
@@ -1545,9 +1316,7 @@ export default function ServicesPricingLayout() {
                       <div className="pricing-history-timeline">
                         {historyEntries.map((entry, index) => (
                           <article className="pricing-history-entry" key={entry.id}>
-                            <span
-                              className={entry.current ? 'timeline-dot current' : 'timeline-dot'}
-                            />
+                            <span className={entry.current ? 'timeline-dot current' : 'timeline-dot'} />
                             <div>
                               <div className="pricing-history-entry-heading">
                                 <b>
@@ -1563,48 +1332,12 @@ export default function ServicesPricingLayout() {
                           </article>
                         ))}
                       </div>
-                    ) : isDoctorFees ? (
-                      <div className="pricing-history-timeline">
-                        {historyEntries.map((entry, index) => {
-                          const hasFuturePrice = [
-                            entry.newEffectiveFrom,
-                            entry.followUpEffectiveFrom,
-                          ].some((value) => value && new Date(value).getTime() > Date.now());
-                          return (
-                            <article className="pricing-history-entry" key={entry.id}>
-                              <span className={entry.current ? 'timeline-dot current' : 'timeline-dot'} />
-                              <div>
-                                <div className="pricing-history-entry-heading">
-                                  <b>Version {entry.version?.replace(/^V/, '') || index + 1} · {entry.status}</b>
-                                  <strong>{entry.price}</strong>
-                                </div>
-                                <span>{entry.effectiveDate}</span>
-                                <p>Reason: {entry.reason}</p>
-                                {hasFuturePrice && entry.status !== 'Inactive' && (
-                                  <button
-                                    type="button"
-                                    className="secondary-button"
-                                    disabled={requestLoading}
-                                    onClick={() => deactivateFuturePrice(entry.id)}
-                                  >
-                                    Deactivate future pricing
-                                  </button>
-                                )}
-                              </div>
-                            </article>
-                          );
-                        })}
-                      </div>
                     ) : (
                       <PricingHistory entries={historyEntries} />
                     )
                   ) : (
                     !requestError && (
-                      <div
-                        className={
-                          isWardRoomBed || isIpdPricing ? 'pricing-history-empty' : 'empty-state'
-                        }
-                      >
+                      <div className={isWardRoomBed || isIpdPricing ? 'pricing-history-empty' : 'empty-state'}>
                         No published prices yet.
                       </div>
                     )
@@ -1650,11 +1383,7 @@ export default function ServicesPricingLayout() {
                 <PricingForm
                   price={price}
                   followUpPrice={isDoctorFees ? followUpPrice : undefined}
-                  followUpValidityDays={isDoctorFees ? followUpValidityDays : undefined}
                   effective={effective}
-                  effectiveTo={isDoctorFees ? effectiveTo : undefined}
-                  followUpEffective={isDoctorFees ? followUpEffective : undefined}
-                  followUpEffectiveTo={isDoctorFees ? followUpEffectiveTo : undefined}
                   reason={reason}
                   unit={selected.unit}
                   requiredReason={isWardRoomBed || isLiveServicePricing}
@@ -1670,28 +1399,8 @@ export default function ServicesPricingLayout() {
                     setPreviewOperationId('');
                     setRequestError('');
                   }}
-                  onFollowUpValidityDaysChange={(value) => {
-                    setFollowUpValidityDays(value);
-                    setPreviewOperationId('');
-                    setRequestError('');
-                  }}
                   onEffectiveChange={(value) => {
                     setEffective(value);
-                    setPreviewOperationId('');
-                    setRequestError('');
-                  }}
-                  onEffectiveToChange={(value) => {
-                    setEffectiveTo(value);
-                    setPreviewOperationId('');
-                    setRequestError('');
-                  }}
-                  onFollowUpEffectiveChange={(value) => {
-                    setFollowUpEffective(value);
-                    setPreviewOperationId('');
-                    setRequestError('');
-                  }}
-                  onFollowUpEffectiveToChange={(value) => {
-                    setFollowUpEffectiveTo(value);
                     setPreviewOperationId('');
                     setRequestError('');
                   }}
@@ -1742,9 +1451,7 @@ export default function ServicesPricingLayout() {
             )}
             {modal === 'history' && (isWardRoomBed || isIpdPricing) && (
               <div className="pricing-history-footer">
-                <button className="secondary-button" onClick={closeDialog}>
-                  Close
-                </button>
+                <button className="secondary-button" onClick={closeDialog}>Close</button>
               </div>
             )}
           </section>
@@ -1758,14 +1465,11 @@ export default function ServicesPricingLayout() {
           subtitle={`${selected.name} · ${selected.code} · ${branchLabel}`}
           onCancel={() => setModal('manage')}
           onConfirm={savePrice}
-          onSaveDraft={isDoctorFees ? saveAsDraft : undefined}
           confirmIcon={<Check size={15} />}
           confirmLabel="Confirm & save"
           cancelLabel="Back to edit"
           confirmDisabled={
-            !confirmed ||
-            !validPrice ||
-            requestLoading ||
+            !confirmed || !validPrice || requestLoading ||
             ((isWardRoomBed || isLiveServicePricing) && !previewOperationId)
           }
         >
@@ -1790,24 +1494,6 @@ export default function ServicesPricingLayout() {
                 }
               )}
             />
-            {isDoctorFees && (
-              <Detail
-                label="Follow-up effective from"
-                value={new Date(followUpEffective).toLocaleString('en-IN')}
-              />
-            )}
-            {isDoctorFees && effectiveTo && (
-              <Detail
-                label="New consultation effective to"
-                value={new Date(effectiveTo).toLocaleString('en-IN')}
-              />
-            )}
-            {isDoctorFees && followUpEffectiveTo && (
-              <Detail
-                label="Follow-up effective to"
-                value={new Date(followUpEffectiveTo).toLocaleString('en-IN')}
-              />
-            )}
             <Detail
               label="Price difference"
               value={
@@ -1817,17 +1503,12 @@ export default function ServicesPricingLayout() {
               }
             />
             <Detail label="Reason" value={reason || 'Not provided'} />
-            {isDoctorFees && (
-              <Detail label="Follow-up validity" value={`${followUpValidityDays} calendar days`} />
-            )}
             {categoryPricing && (
               <Detail
                 label="Pricing scope"
-                value={
-                  selected.kind === 'IPD_BED'
-                    ? `Branch: ${branchLabel} · Ward: ${selected.wardName || 'this ward'} · Room Category: ${selected.roomCategory || 'Unknown'} · Bed Type: ${selected.category}`
-                    : `All ${selected.category} rooms in ${selected.wardName || 'this ward'}`
-                }
+                value={selected.kind === 'IPD_BED'
+                  ? `Branch: ${branchLabel} · Ward: ${selected.wardName || 'this ward'} · Room Category: ${selected.roomCategory || 'Unknown'} · Bed Type: ${selected.category}`
+                  : `All ${selected.category} rooms in ${selected.wardName || 'this ward'}`}
               />
             )}
             <label className="confirmation">
@@ -1845,65 +1526,6 @@ export default function ServicesPricingLayout() {
             </div>
           )}
         </PricingConfirmDialog>
-      )}
-      {savedDraftsOpen && (
-        <div className="modal-backdrop" onClick={() => setSavedDraftsOpen(false)}>
-          <section
-            className="dialog saved-drafts-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Saved doctor fee drafts"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="dialog-head">
-              <div>
-                <span className="eyebrow">DOCTOR CONSULTATION FEES</span>
-                <h2>Saved drafts</h2>
-                <p>Resume an unpublished pricing change for an authorized branch.</p>
-              </div>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Close saved drafts"
-                onClick={() => setSavedDraftsOpen(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            {requestError && <div className="warning-callout" role="alert">{requestError}</div>}
-            {savedDraftsLoading ? (
-              <div role="status">Loading saved drafts…</div>
-            ) : doctorFees.drafts.length ? (
-              <div className="saved-draft-list">
-                {doctorFees.drafts.map((draft) => {
-                  const row = draft.rows?.[0];
-                  const doctor = doctorFees.data.find((item) =>
-                    item.doctorId === row?.doctorId && item.branchId === row?.branchId
-                  );
-                  const draftBranch = pricingBranches.find((item) => item.id === row?.branchId);
-                  return (
-                    <article className="saved-draft-row" key={draft.operationId}>
-                      <div>
-                        <b>{doctor?.name || 'Doctor pricing'}</b>
-                        <span>{draftBranch?.name || 'Branch'} · {draft.rows?.length || 0} doctor(s)</span>
-                        <small>Saved {new Date(draft.createdAt).toLocaleString('en-IN')}</small>
-                      </div>
-                      <button
-                        type="button"
-                        className="primary-button"
-                        onClick={() => resumeDraft(draft.operationId)}
-                      >
-                        Resume
-                      </button>
-                    </article>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="empty-state">No unpublished doctor pricing drafts.</div>
-            )}
-          </section>
-        </div>
       )}
       <MuiMenu
         anchorEl={rowMenuAnchor}
@@ -1924,19 +1546,17 @@ export default function ServicesPricingLayout() {
       >
         {rowMenuRecord &&
           [
-            !isIpdPricing ? (
-              <MenuItem
-                key="details"
-                onClick={() => {
-                  const record = rowMenuRecord;
-                  closeRecordMenu();
-                  setSelected(record);
-                  setModal('details');
-                }}
-              >
-                Details
-              </MenuItem>
-            ) : null,
+            <MenuItem
+              key="details"
+              onClick={() => {
+                const record = rowMenuRecord;
+                closeRecordMenu();
+                setSelected(record);
+                setModal('details');
+              }}
+            >
+              Details
+            </MenuItem>,
             rowMenuRecord.status !== 'Inactive' ? (
               <MenuItem
                 key="manage"

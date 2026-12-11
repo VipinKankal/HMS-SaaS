@@ -60,24 +60,6 @@ function renderStaffDirectory() {
 }
 
 describe('OwnerStaffManagement filters', () => {
-  it('shows loading and API error states instead of a false empty directory', () => {
-    const { rerender } = render(
-      <OwnerStaffManagement branch="Main Branch" branches={branches} liveLoading />
-    );
-    expect(screen.getByRole('status').textContent).toContain('Loading staff directory');
-    expect(screen.queryByText('No staff found')).toBeNull();
-
-    rerender(
-      <OwnerStaffManagement
-        branch="Main Branch"
-        branches={branches}
-        error="Missing required permission: USER_VIEW"
-      />
-    );
-    expect(screen.getByRole('alert').textContent).toContain('Missing required permission: USER_VIEW');
-    expect(screen.queryByText('No staff found')).toBeNull();
-  });
-
   it('filters staff by branch from the popup menu', async () => {
     renderStaffDirectory();
 
@@ -104,7 +86,7 @@ describe('OwnerStaffManagement filters', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filter staff by role' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'All roles' }));
     fireEvent.click(screen.getByRole('button', { name: 'Filter staff by status' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Inactive' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'On leave' }));
 
     expect(screen.getByText('Neha Kulkarni')).toBeTruthy();
     expect(screen.queryByText('Ananya Rao')).toBeNull();

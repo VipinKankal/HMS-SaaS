@@ -27,12 +27,16 @@ public final class AppointmentMapper {
                 entity.getBookedBy(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
+<<<<<<< Updated upstream
                 null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null,
                 entity.getConsultationFeeVersionId(), entity.getConsultationFeeType(), entity.getConsultationFee(),
                 entity.getConsultationCurrency(), entity.getFollowUpValidityDaysSnapshot(),
                 entity.getFollowUpEligibleUntil(), true, entity.getBookedAt(),
                 entity.getConsultationMode(), entity.getReason(), null, null);
+=======
+                null, null, null, null, null, null, null, null, null, null, null);
+>>>>>>> Stashed changes
     }
 
     public static AppointmentResponse withDisplay(Appointment entity, java.util.Map<String, Object> display) {
@@ -43,6 +47,7 @@ public final class AppointmentMapper {
                 base.updatedAt(), text(display, "patient_name"), text(display, "patient_mrn"),
                 integer(display, "patient_age"), text(display, "patient_gender"), text(display, "doctor_name"),
                 text(display, "department_name"), text(display, "appointment_type_name"),
+<<<<<<< Updated upstream
                 entity.getConsultationFee(), text(display, "payment_status"),
                 decimal(display, "paid_amount"), decimal(display, "outstanding_amount"),
                 text(display, "bill_number"), text(display, "receipt_number"),
@@ -62,6 +67,9 @@ public final class AppointmentMapper {
     private static java.math.BigDecimal decimal(java.util.Map<String, Object> values, String key) {
         Object value = values.get(key);
         return value instanceof java.math.BigDecimal amount ? amount : null;
+=======
+                (java.math.BigDecimal) display.get("booking_fee"), null, text(display, "opd_token"), text(display, "queue_status"));
+>>>>>>> Stashed changes
     }
 
     private static Integer integer(java.util.Map<String, Object> values, String key) {

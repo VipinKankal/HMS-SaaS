@@ -1,5 +1,9 @@
 {
   "java.compile.nullAnalysis.mode": "automatic",
+<<<<<<< Updated upstream
   "java.configuration.updateBuildConfiguration": "automatic",
   "java.help.showReleaseNotes": false
+=======
+  "java.configuration.updateBuildConfiguration": "automatic"
+>>>>>>> Stashed changes
 }

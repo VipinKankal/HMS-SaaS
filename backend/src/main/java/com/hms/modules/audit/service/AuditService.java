@@ -61,6 +61,27 @@ public class AuditService {
         repository.save(log);
     }
 
+    @Transactional
+    public void recordRecoveryRevocation(UUID organizationId, UUID sessionOwnerUserId,
+                                         UUID sessionId, java.util.Map<String, Object> snapshot) {
+        AuditLog log = new AuditLog();
+        log.setOrganizationId(organizationId);
+        log.setBranchId(null);
+        log.setUserId(null);
+        log.setAction("SESSION_REVOKED");
+        log.setModule("AUTH_SESSION");
+        log.setEntityType("HospitalSession");
+        log.setEntityId(sessionId);
+        java.util.Map<String, Object> recoverySnapshot = new java.util.LinkedHashMap<>(snapshot);
+        recoverySnapshot.put("actorType", "RECOVERY_PROOF_HOLDER");
+        recoverySnapshot.put("sessionOwnerUserId", sessionOwnerUserId);
+        log.setOldValues(toJson(java.util.Collections.singletonMap("revokedAt", null)));
+        log.setNewValues(toJson(recoverySnapshot));
+        log.setCreatedAt(Instant.now());
+        applyRequestContext(log);
+        repository.save(log);
+    }
+
     private static void applyIdentity(AuditLog log, AuthenticatedUser user) {
         log.setOrganizationId(user.organizationId());
         log.setBranchId(user.branchId());

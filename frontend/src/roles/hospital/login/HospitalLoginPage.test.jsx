@@ -53,6 +53,9 @@ describe('hospital login session protocol', () => {
     const [path, options] = apiFetch.mock.calls.find(([value]) => value.endsWith('/auth/login'));
     expect(path).toBe('/api/v1/auth/login');
     expect(options.headers['X-HMS-Refresh-Protocol']).toBe('session-v2');
+    expect(options.credentials).toBe('include');
+    expect(options.body).not.toContain('recovery');
+    expect(options.body).not.toContain('refreshToken');
     expect(setHospitalRoleAuth).toHaveBeenCalledWith('RECEPTIONIST', expect.objectContaining({
       accessToken: 'access-token',
       sessionId: SESSION_ID,

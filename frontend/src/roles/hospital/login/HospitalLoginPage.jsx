@@ -61,6 +61,7 @@ function HospitalLoginPage() {
     try {
       const response = await apiFetch('/api/v1/auth/login', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           'X-HMS-Refresh-Protocol': 'session-v2',

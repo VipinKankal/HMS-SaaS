@@ -155,11 +155,13 @@ public class AuthService {
         if (matches.isEmpty() && organizationId == null && !platformOnly) {
             matches = userRepository.findTop2ByEmailIgnoreCase(email);
         }
-        User user = matches.size() == 1 ? matches.get(0) : null;
-        if (user == null) {
+        User matchedUser = matches.size() == 1 ? matches.get(0) : null;
+        if (matchedUser == null) {
             loginAuditService.record(null, null, email, "LOGIN", false, "INVALID_CREDENTIALS");
             throw invalidCredentials();
         }
+        final User user = userRepository.findByIdForUpdate(matchedUser.getId())
+                .orElseThrow(AuthService::invalidCredentials);
         AccessContextService.UserAccessContext accessContext = accessContextService.resolve(user);
         Set<String> userRoles = accessContext.roles();
         boolean isSuperAdmin = userRoles.contains("SUPER_ADMIN");
@@ -228,8 +230,9 @@ public class AuthService {
         }
 
         // SEC-051: Concurrent session control — limit active sessions per user
-        List<RefreshToken> activeTokens = refreshTokenRepository.findByUserIdAndRevokedAtIsNull(user.getId());
-        List<UUID> revokedSessionIds = new ArrayList<>();
+        List<RefreshToken> activeTokens = refreshTokenRepository.findByUserIdForUpdateOrderById(user.getId())
+                .stream().filter(token -> token.getRevokedAt() == null).toList();
+        final List<UUID> revokedSessionIds = new ArrayList<>();
         if (activeTokens.size() >= MAX_CONCURRENT_SESSIONS) {
             // Revoke oldest sessions to make room
             activeTokens.stream()
@@ -240,8 +243,15 @@ public class AuthService {
                     })
                     .limit(activeTokens.size() - MAX_CONCURRENT_SESSIONS + 1)
                     .forEach(token -> {
-                        token.setRevokedAt(Instant.now());
-                        revokedSessionIds.add(token.getId());
+                        if (user.getOrganizationId() != null) {
+                            if (refreshTokenService.revokeHospitalSessionCanonical(user.getId(), token.getId())) {
+                                revokedSessionIds.add(token.getId());
+                            }
+                        } else {
+                            token.setRevokedAt(Instant.now());
+                            refreshTokenRepository.save(token);
+                            revokedSessionIds.add(token.getId());
+                        }
                     });
         }
 
@@ -290,10 +300,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse recoverHospitalAccess(String rawRefreshToken, String requestHost, UUID sessionId) {
-        RefreshToken current = refreshTokenService.requireActiveForRefresh(rawRefreshToken);
-        if (!sessionId.equals(current.getId())) {
-            throw new UnauthorizedException("AUTH_REFRESH_SESSION_INVALID", "Refresh session is invalid");
-        }
+        RefreshToken current = refreshTokenService.requireActiveForHospitalRefresh(rawRefreshToken, sessionId);
         User user = userRepository.findById(current.getUserId())
                 .orElseThrow(() -> new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID",
                         "Refresh token is invalid"));
@@ -329,18 +336,18 @@ public class AuthService {
     }
 
     @Transactional
-    public void logout(UUID userId, LogoutRequest request) {
-        logout(userId, request, null);
+    public UUID logout(UUID userId, LogoutRequest request) {
+        return logout(userId, request, null);
     }
 
     @Transactional
-    public void logout(UUID authenticatedUserId, LogoutRequest request, String requestHost) {
+    public UUID logout(UUID authenticatedUserId, LogoutRequest request, String requestHost) {
         if (request == null || request.refreshToken() == null || request.refreshToken().isBlank()) {
-            return;
+            return null;
         }
         RefreshToken token = refreshTokenService.findForLogout(request.refreshToken()).orElse(null);
         if (token == null) {
-            return;
+            return null;
         }
         if (authenticatedUserId != null && !authenticatedUserId.equals(token.getUserId())) {
             throw invalidCredentials();
@@ -349,9 +356,14 @@ public class AuthService {
         if (user != null && requestHost != null && !requestHost.isBlank()) {
             requireRefreshHostMatches(user, requestHost);
         }
-        refreshTokenService.revoke(request.refreshToken());
+        if (user != null && user.getOrganizationId() != null) {
+            refreshTokenService.revokeHospitalSessionCanonical(token.getUserId(), token.getId());
+        } else {
+            refreshTokenService.revoke(request.refreshToken());
+        }
         loginAuditService.record(token.getUserId(), user == null ? null : user.getOrganizationId(),
                 user == null ? null : user.getEmail(), "LOGOUT", true, null);
+        return token.getId();
     }
 
     @Transactional
@@ -368,17 +380,18 @@ public class AuthService {
         }
         requireRefreshHostMatches(user, requestHost);
         if (token.getRevokedAt() == null) {
-            token.setRevokedAt(Instant.now());
-            refreshTokenRepository.save(token);
+            refreshTokenService.revokeHospitalSessionCanonical(token.getUserId(), sessionId);
             loginAuditService.record(token.getUserId(), user.getOrganizationId(), user.getEmail(), "LOGOUT", true, null);
         }
     }
 
     @Transactional
     public void changePassword(UUID userId, ChangePasswordRequest request) {
-        User user = userService.require(userId);
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new UnauthorizedException("AUTH_INVALID_CREDENTIALS", "Account access is unavailable"));
         userService.changePassword(user, request.currentPassword(), request.newPassword());
-        refreshTokenService.revokeAll(userId);
+        if (user.getOrganizationId() == null) refreshTokenService.revokeAll(userId);
+        else refreshTokenService.revokeAllHospitalCanonical(userId);
         loginAuditService.record(userId, user.getOrganizationId(), user.getEmail(),
                 "CHANGE_PASSWORD", true, null);
     }
@@ -396,6 +409,12 @@ public class AuthService {
     @Transactional(noRollbackFor = com.hms.common.exception.BusinessValidationException.class)
     public String verifyHospitalPasswordOtp(UUID organizationId, String email, String otp) {
         return passwordResetService.verifyHospitalOtp(organizationId, email, otp);
+    }
+
+    @Transactional(noRollbackFor = com.hms.common.exception.BusinessValidationException.class)
+    public PasswordResetService.HospitalReauthResult verifyHospitalPasswordOtp(
+            UUID organizationId, String email, String otp, UUID sessionId) {
+        return passwordResetService.verifyHospitalOtp(organizationId, email, otp, sessionId);
     }
 
     @Transactional
@@ -487,7 +506,9 @@ public class AuthService {
                 new ArrayList<>(context.permissions()),
                 new ArrayList<>(context.features()),
                 sessionId,
-                List.copyOf(revokedSessionIds));
+                List.copyOf(revokedSessionIds),
+                null,
+                null);
     }
 
     private static UnauthorizedException invalidCredentials() {

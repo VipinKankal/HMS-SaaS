@@ -49,6 +49,15 @@ public class RefreshToken {
     @Column(name = "last_activity_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant lastActivityAt;
 
+    @Column(name = "recovery_secret_hash", nullable = true, columnDefinition = "VARCHAR(64)")
+    private String recoverySecretHash;
+
+    @Column(name = "recovery_issued_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant recoveryIssuedAt;
+
+    @Column(name = "recovery_expires_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant recoveryExpiresAt;
+
     @Column(name = "ip_address", nullable = true, columnDefinition = "VARCHAR(100)")
     private String ipAddress;
 
@@ -99,5 +108,14 @@ public class RefreshToken {
 
     public String getUserAgent() { return userAgent; }
     public void setUserAgent(String userAgent) { this.userAgent = userAgent; }
+
+    public String getRecoverySecretHash() { return recoverySecretHash; }
+    public void setRecoverySecretHash(String recoverySecretHash) { this.recoverySecretHash = recoverySecretHash; }
+
+    public Instant getRecoveryIssuedAt() { return recoveryIssuedAt; }
+    public void setRecoveryIssuedAt(Instant recoveryIssuedAt) { this.recoveryIssuedAt = recoveryIssuedAt; }
+
+    public Instant getRecoveryExpiresAt() { return recoveryExpiresAt; }
+    public void setRecoveryExpiresAt(Instant recoveryExpiresAt) { this.recoveryExpiresAt = recoveryExpiresAt; }
 
 }

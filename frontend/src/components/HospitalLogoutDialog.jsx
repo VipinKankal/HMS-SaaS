@@ -24,7 +24,7 @@ export function HospitalLogoutDialog({ role, onCancel }) {
     }
   }
 
-  return <Dialog open onClose={onCancel} fullWidth maxWidth="xs">
+  return <Dialog open fullWidth maxWidth="xs">
     <DialogTitle>Log out?</DialogTitle>
     <DialogContent>{error ? <Alert severity="error">{error}</Alert> :
       <Typography>Confirm to end your hospital session.</Typography>}</DialogContent>

@@ -13,6 +13,8 @@ import java.util.UUID;
 import com.hms.modules.user.entity.PasswordResetToken;
 public interface PasswordResetTokenRepository extends JpaRepository<PasswordResetToken, UUID> {
 
+    Optional<PasswordResetToken> findByTokenHash(String hash);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from PasswordResetToken t where t.tokenHash = :hash")
     Optional<PasswordResetToken> findByTokenHashForUpdate(@Param("hash") String hash);

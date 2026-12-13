@@ -25,13 +25,16 @@ public class SessionManagementService {
     private final RefreshTokenRepository refreshTokens;
     private final UserService userService;
     private final LoginAuditService loginAuditService;
+    private final RefreshTokenService refreshTokenService;
 
     public SessionManagementService(RefreshTokenRepository refreshTokens,
                                     UserService userService,
-                                    LoginAuditService loginAuditService) {
+                                    LoginAuditService loginAuditService,
+                                    RefreshTokenService refreshTokenService) {
         this.refreshTokens = refreshTokens;
         this.userService = userService;
         this.loginAuditService = loginAuditService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     @Transactional(readOnly = true)
@@ -50,22 +53,30 @@ public class SessionManagementService {
 
     @Transactional
     public void revokeSession(UUID userId, UUID sessionId) {
-        RefreshToken token = refreshTokens.findByIdForUpdate(sessionId)
-                .orElseThrow(SessionManagementService::notFound);
-        if (!userId.equals(token.getUserId())) throw notFound();
-        if (token.getRevokedAt() == null) {
-            token.setRevokedAt(Instant.now());
-            refreshTokens.save(token);
+        if (userService.require(userId).getOrganizationId() == null) {
+            RefreshToken token = refreshTokens.findByIdForUpdate(sessionId)
+                    .orElseThrow(SessionManagementService::notFound);
+            if (!userId.equals(token.getUserId())) throw notFound();
+            if (token.getRevokedAt() == null) {
+                token.setRevokedAt(Instant.now());
+                refreshTokens.save(token);
+            }
+        } else if (!refreshTokenService.revokeHospitalSessionCanonical(userId, sessionId)) {
+            throw notFound();
         }
         loginAuditService.record(userId, null, null, "SESSION_REVOKE", true, null);
     }
 
     @Transactional
     public void logoutAll(UUID userId) {
-        Instant now = Instant.now();
-        for (RefreshToken token : refreshTokens.findByUserIdAndRevokedAtIsNull(userId)) {
-            token.setRevokedAt(now);
-            refreshTokens.save(token);
+        if (userService.require(userId).getOrganizationId() == null) {
+            Instant now = Instant.now();
+            for (RefreshToken token : refreshTokens.findByUserIdAndRevokedAtIsNull(userId)) {
+                token.setRevokedAt(now);
+                refreshTokens.save(token);
+            }
+        } else {
+            refreshTokenService.revokeAllHospitalCanonical(userId);
         }
         userService.revokeAccessTokens(userId);
         loginAuditService.record(userId, null, null, "LOGOUT_ALL", true, null);

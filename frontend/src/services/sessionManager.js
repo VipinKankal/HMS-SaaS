@@ -21,6 +21,7 @@ const REFRESH_PROTOCOL_HEADER = 'X-HMS-Refresh-Protocol';
 const REFRESH_SESSION_HEADER = 'X-HMS-Refresh-Session-Id';
 const REFRESH_MIGRATION_HEADER = 'X-HMS-Refresh-Migration';
 const REFRESH_PROTOCOL = 'session-v2';
+const RECOVERY_LOGOUT_PATH = '/api/v1/auth/hospital/session-recovery/logout';
 const CSRF_COOKIE_PREFIX = 'hms-hospital-csrf-';
 const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -156,16 +157,12 @@ function hospitalCookieSessionIds() {
 }
 
 async function logoutHospitalSession(sessionId) {
-  const headers = new Headers({ 'Content-Type': 'application/json' });
+  const headers = new Headers();
   headers.set(REFRESH_PROTOCOL_HEADER, REFRESH_PROTOCOL);
   headers.set(REFRESH_SESSION_HEADER, sessionId);
-  csrfHeaders(headers, sessionId);
-  if (!headers.has('X-CSRF-Token')) {
-    throw new Error('Unable to confirm logout for a previous hospital session.');
-  }
   let response;
   try {
-    response = await fetch(new URL('/api/v1/auth/logout', window.location.origin), {
+    response = await fetch(new URL(RECOVERY_LOGOUT_PATH, window.location.origin), {
       method: 'POST',
       headers,
       credentials: 'include',
@@ -173,8 +170,14 @@ async function logoutHospitalSession(sessionId) {
   } catch {
     throw new Error('Unable to contact the server. Hospital logout remains pending; retry when online.');
   }
+  if ([400, 401, 403, 404, 410].includes(response.status)) {
+    throw Object.assign(
+      new Error('Logout could not be confirmed. Please sign in again.'),
+      { invalidRecoveryProof: true },
+    );
+  }
   if (!response.ok) {
-    throw new Error('Unable to confirm logout for a previous hospital session.');
+    throw new Error('Logout failed. Please retry.');
   }
 }
 
@@ -216,9 +219,14 @@ function revokeHospitalSession(sessionId, notifyTabs = true) {
   const request = (async () => {
     const key = `${HOSPITAL_PENDING_LOGOUT_PREFIX}${sessionId}`;
     globalThis.localStorage.setItem(key, 'pending');
-    await logoutHospitalSession(sessionId);
-    confirmHospitalSessionRevoked(sessionId, notifyTabs);
-    globalThis.localStorage.removeItem(key);
+    try {
+      await logoutHospitalSession(sessionId);
+      confirmHospitalSessionRevoked(sessionId, notifyTabs);
+      globalThis.localStorage.removeItem(key);
+    } catch (error) {
+      if (error?.invalidRecoveryProof) globalThis.localStorage.removeItem(key);
+      throw error;
+    }
   })();
   hospitalLogoutRequests.set(sessionId, request);
   return request.finally(() => hospitalLogoutRequests.delete(sessionId));
@@ -839,12 +847,12 @@ class SessionManager {
     if (hospitalV2) {
       this.pendingLogoutSessionId = sessionId;
       this.clearLocalSession(sessionId);
-      this.broadcastLogout(sessionId, REFRESH_PROTOCOL);
       if (!isValidSessionId(sessionId)) {
         throw new Error('Logout could not be confirmed because the hospital session ID is unavailable.');
       }
       await revokeHospitalSession(sessionId, false);
       this.pendingLogoutSessionId = null;
+      this.broadcastLogout(sessionId, REFRESH_PROTOCOL);
       return;
     }
     const accessToken = this.getAuth()?.accessToken

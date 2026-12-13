@@ -20,6 +20,17 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @org.springframework.data.jpa.repository.Query("select t from RefreshToken t where t.id = :id")
     Optional<RefreshToken> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") UUID id);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select t from RefreshToken t where t.userId = :userId order by t.id")
+    List<RefreshToken> findByUserIdForUpdateOrderById(
+            @org.springframework.data.repository.query.Param("userId") UUID userId);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select t from RefreshToken t where t.id = :id and t.userId = :userId")
+    Optional<RefreshToken> findByIdAndUserIdForUpdate(
+            @org.springframework.data.repository.query.Param("id") UUID id,
+            @org.springframework.data.repository.query.Param("userId") UUID userId);
+
     List<RefreshToken> findByUserIdAndRevokedAtIsNull(UUID userId);
 
     List<RefreshToken> findByUserIdAndRevokedAtIsNullOrderByCreatedAtDesc(UUID userId);

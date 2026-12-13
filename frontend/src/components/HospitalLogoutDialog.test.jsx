@@ -58,4 +58,15 @@ describe('HospitalLogoutDialog', () => {
       expect(screen.getByLabelText('Current path')).toHaveTextContent('/before');
     });
   });
+
+  it('closes only through explicit Cancel or Confirm buttons', () => {
+    render(
+      <MemoryRouter>
+        <HospitalLogoutDialog role="HOSPITAL_ADMIN" onCancel={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
 });

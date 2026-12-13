@@ -272,7 +272,7 @@ public class UserService {
     /** Transitions the authentication lifecycle state of an account. */
     @Transactional
     public void setAccountStatus(UUID userId, String accountStatus) {
-        User user = userRepository.findById(userId).orElseThrow(() ->
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(() ->
                 new ResourceNotFoundException("USER_NOT_FOUND", "User not found"));
         user.setAccountStatus(accountStatus);
         user.setUpdatedAt(Instant.now());

@@ -70,6 +70,7 @@ public class UserAdminService {
     private final TenantAdministrationAccessService access;
     private final TenantRoleProvisioner roleProvisioner;
     private final AuditService auditService;
+    private final RefreshTokenService refreshTokenService;
 
     public UserAdminService(UserRepository userRepository,
                             UserService userService,
@@ -82,7 +83,8 @@ public class UserAdminService {
                             AuthorizationService authorizationService,
                             TenantAdministrationAccessService access,
                             TenantRoleProvisioner roleProvisioner,
-                            AuditService auditService) {
+                            AuditService auditService,
+                            RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.roleRepository = roleRepository;
@@ -95,6 +97,7 @@ public class UserAdminService {
         this.access = access;
         this.roleProvisioner = roleProvisioner;
         this.auditService = auditService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     @Transactional(readOnly = true)
@@ -278,7 +281,8 @@ public class UserAdminService {
 
     @Transactional
     public UserResponse changeStatus(UUID userId, UserStatusRequest request) {
-        User user = require(userId);
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("USER_NOT_FOUND", "User not found"));
         access.requireOrganization(user.getOrganizationId());
         enforceTargetUserBranchScope(user);
         String status = request.status() == null ? null : request.status().trim().toUpperCase(Locale.ROOT);
@@ -287,7 +291,10 @@ public class UserAdminService {
         }
         access.permission(STATUS_INACTIVE.equals(status) ? "USER_DISABLE" : "USER_UPDATE");
         user.setStatus(status);
-        if (STATUS_INACTIVE.equals(status)) userService.revokeAccessTokens(userId);
+        if (STATUS_INACTIVE.equals(status)) {
+            refreshTokenService.revokeAllHospitalCanonical(userId);
+            userService.revokeAccessTokens(userId);
+        }
         user.setUpdatedAt(Instant.now());
         User saved = userRepository.save(user);
         auditService.record(AuditService.AuditEntry.of(MODULE, "USER_STATUS_CHANGE", "User", saved.getId()));
@@ -297,10 +304,12 @@ public class UserAdminService {
     @Transactional
     public void resetPassword(UUID userId, ResetPasswordRequest request) {
         access.permission("USER_UPDATE");
-        User user = require(userId);
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("USER_NOT_FOUND", "User not found"));
         access.requireOrganization(user.getOrganizationId());
         enforceTargetUserBranchScope(user);
         userService.setPassword(userId, request.newPassword(), Boolean.TRUE.equals(request.mustChangePassword()));
+        refreshTokenService.revokeAllHospitalCanonical(userId);
         auditService.record(AuditService.AuditEntry.of(MODULE, "USER_PASSWORD_RESET", "User", user.getId()));
     }
 

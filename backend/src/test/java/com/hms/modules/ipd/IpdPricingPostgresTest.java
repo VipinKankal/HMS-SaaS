@@ -549,6 +549,7 @@ class IpdPricingPostgresTest {
                         new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(method,
                                 new BigDecimal("4300"), "USD", "wrong currency")))
                 .isInstanceOf(BusinessValidationException.class);
+        authenticate("RECEPTIONIST", org, branch);
         var payment = payments.create(issued.id(), new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
                 method, new BigDecimal("4300"), "INR", "balance"));
         assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);
@@ -560,11 +561,9 @@ class IpdPricingPostgresTest {
         jdbc.update(
                 "insert into refund_methods(id,organization_id,name,code,status) values(?,?,'Cash','CASH','ACTIVE')",
                 refundMethod, org);
-        var refund = refunds.request(new com.hms.modules.patientbilling.dto.request.PatientRefundRequest(payment.id(),
-                refundMethod, new BigDecimal("100"), "Refund approved credit"));
-        refunds.approve(refund.id());
-        refunds.process(refund.id(), new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
-                "CASH", new BigDecimal("100"), Instant.now(), null, "IPD approved offline refund"));
+        refunds.executeDirect(new com.hms.modules.patientbilling.dto.request.DirectPatientRefundRequest(
+                payment.id(), refundMethod, new BigDecimal("100"), "Refund approved credit",
+                "CASH", null, "IPD direct offline refund"));
         assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);
         finance.entry(admission, new IpdFinancialService.Entry("DEBIT_NOTE", new BigDecimal("200"), issued.id(),
                 "Owner additional correction", null, UUID.randomUUID(), null));

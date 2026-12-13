@@ -57,7 +57,7 @@ class SessionManagementServiceTest {
         UUID sessionId = UUID.randomUUID();
         RefreshToken other = token(UUID.randomUUID(), null, Instant.now().plusSeconds(600));
         other.setId(sessionId);
-        when(refreshTokens.findById(sessionId)).thenReturn(Optional.of(other));
+        when(refreshTokens.findByIdForUpdate(sessionId)).thenReturn(Optional.of(other));
 
         assertThatThrownBy(() -> service.revokeSession(userId, sessionId))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -70,7 +70,7 @@ class SessionManagementServiceTest {
     void revokingOwnSessionMarksItRevokedAndAudits() {
         UUID userId = UUID.randomUUID();
         RefreshToken own = token(userId, null, Instant.now().plusSeconds(600));
-        when(refreshTokens.findById(own.getId())).thenReturn(Optional.of(own));
+        when(refreshTokens.findByIdForUpdate(own.getId())).thenReturn(Optional.of(own));
 
         service.revokeSession(userId, own.getId());
 
@@ -82,7 +82,7 @@ class SessionManagementServiceTest {
     @Test
     void unknownSessionIdIsRejected() {
         UUID sessionId = UUID.randomUUID();
-        when(refreshTokens.findById(sessionId)).thenReturn(Optional.empty());
+        when(refreshTokens.findByIdForUpdate(sessionId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.revokeSession(UUID.randomUUID(), sessionId))
                 .isInstanceOf(ResourceNotFoundException.class);

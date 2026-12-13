@@ -82,10 +82,14 @@ BEGIN
            OR NEW.executed_amount IS DISTINCT FROM NEW.amount
            OR NEW.processed_at IS NULL
            OR NEW.processed_by IS NULL THEN
-            RAISE EXCEPTION 'Legacy processing requires its approval and execution identity';
+            RAISE EXCEPTION 'Legacy processing requires approval, manual execution identity, and timestamp';
         END IF;
     ELSIF NEW.status IS DISTINCT FROM OLD.status THEN
         RAISE EXCEPTION 'Invalid patient refund status transition';
+    END IF;
+    IF NEW.status = 'APPROVED'
+       AND (NEW.approved_by IS NULL OR NEW.approved_at IS NULL) THEN
+        RAISE EXCEPTION 'APPROVED refund requires approver identity and timestamp';
     END IF;
     RETURN NEW;
 END;

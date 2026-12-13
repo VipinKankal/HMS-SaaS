@@ -383,19 +383,10 @@ class PaymentCallbackIntegrationTests {
                 SELECT outstanding_amount FROM patient_bills WHERE id = ?
                 """, BigDecimal.class, f.bill())).isEqualByComparingTo("0");
         assertThat(jdbc.queryForObject("""
-                SELECT sum(r.amount) FROM patient_refunds r
+                SELECT count(*) FROM patient_refunds r
                 JOIN patient_payments p ON p.id = r.patient_payment_id
                 WHERE p.patient_bill_id = ? AND r.status = 'PROCESSED'
-                """, BigDecimal.class, f.bill())).isEqualByComparingTo("60");
-        assertThat(jdbc.queryForObject("""
-                SELECT
-                    (SELECT sum(amount) FROM patient_payments
-                     WHERE patient_payment_collection_id = ? AND status IN ('SUCCESS', 'COMPLETED'))
-                    -
-                    (SELECT sum(r.amount) FROM patient_refunds r
-                     JOIN patient_payments p ON p.id = r.patient_payment_id
-                     WHERE p.patient_bill_id = ? AND r.status = 'PROCESSED')
-                """, BigDecimal.class, f.collection(), f.bill())).isEqualByComparingTo("40");
+                """, Integer.class, f.bill())).isZero();
     }
 
     @Test void fullMixedCollectionRefundIssuesOneReceiptPerTenderAndReconcilesToZero() {

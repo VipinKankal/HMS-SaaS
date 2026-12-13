@@ -68,8 +68,10 @@ BEGIN
     END IF;
 
     IF OLD.status = 'REQUESTED' AND NEW.status = 'APPROVED' THEN
-        IF NEW.approved_by IS NULL OR NEW.approved_at IS NULL
-           OR NEW.execution_method IS NOT NULL OR NEW.executed_amount IS NOT NULL
+        IF NEW.approved_by IS NULL OR NEW.approved_at IS NULL THEN
+            RAISE EXCEPTION 'APPROVED refund requires approver identity and timestamp';
+        END IF;
+        IF NEW.execution_method IS NOT NULL OR NEW.executed_amount IS NOT NULL
            OR NEW.processed_at IS NOT NULL OR NEW.processed_by IS NOT NULL THEN
             RAISE EXCEPTION 'Approval must not include execution details';
         END IF;

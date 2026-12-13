@@ -39,6 +39,9 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws IOException {
+        if (request.getRequestURI().startsWith("/api/v1/auth/mfa/")) {
+            return true;
+        }
         if (!properties.isEnabled() || !(handler instanceof HandlerMethod)) {
             return true;
         }

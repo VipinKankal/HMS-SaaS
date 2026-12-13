@@ -47,9 +47,9 @@ class PatientBillingIntegrityPostgresTest {
             migrateLatest(database);
 
             assertThat(permissionCodes(jdbc, receptionist))
-                    .contains("PATIENT_REFUND_VIEW", "PATIENT_REFUND_REQUEST",
+                    .contains("PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE")
+                    .doesNotContain("PATIENT_REFUND_REQUEST",
                             "PATIENT_REFUND_APPROVE", "PATIENT_REFUND_PROCESS",
-                            "PATIENT_REFUND_NON_CONSULTATION_VIEW",
                             "PATIENT_REFUND_NON_CONSULTATION_REQUEST",
                             "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
                             "PATIENT_REFUND_NON_CONSULTATION_PROCESS");
@@ -109,12 +109,13 @@ class PatientBillingIntegrityPostgresTest {
             UUID ipdProcessedId = UUID.randomUUID();
             jdbc.update("""
                     INSERT INTO patient_refunds(id, patient_payment_id, patient_bill_id,
-                        amount, status, reason, processed_at, created_at, updated_at)
+                        amount, status, reason, processed_at, processed_by, processed_by_name,
+                        execution_method, executed_amount, created_at, updated_at)
                     VALUES (?, ?, ?, 5, 'PROCESSED', 'IPD legacy processed',
-                        ?, ?, ?)
+                        ?, ?, 'Legacy Processor', 'CASH', 5, ?, ?)
                     """, ipdProcessedId, fixture.paymentId(), fixture.billId(),
-                    Timestamp.from(Instant.now()), Timestamp.from(Instant.now()),
-                    Timestamp.from(Instant.now()));
+                    Timestamp.from(Instant.now()), UUID.randomUUID(),
+                    Timestamp.from(Instant.now()), Timestamp.from(Instant.now()));
 
             assertThat(jdbc.queryForObject("""
                     SELECT committed_amount
@@ -477,9 +478,11 @@ class PatientBillingIntegrityPostgresTest {
 
             UUID refundId = UUID.randomUUID();
             jdbc.update("""
-                    INSERT INTO patient_refunds(id, patient_payment_id, patient_bill_id, status, amount)
-                    VALUES (?, ?, ?, 'PROCESSED', 10)
-                    """, refundId, fixture.paymentId(), fixture.billId());
+                    INSERT INTO patient_refunds(id, patient_payment_id, patient_bill_id, status, amount,
+                        execution_method, executed_amount, processed_at, processed_by, processed_by_name)
+                    VALUES (?, ?, ?, 'PROCESSED', 10, 'CASH', 10, ?, ?, 'Legacy Processor')
+                    """, refundId, fixture.paymentId(), fixture.billId(),
+                    Timestamp.from(Instant.now()), UUID.randomUUID());
             assertThatThrownBy(() -> jdbc.update("""
                     INSERT INTO patient_refund_receipts(id, patient_refund_id, patient_bill_id,
                         organization_id, branch_id, receipt_number, issued_at, created_at)

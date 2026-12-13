@@ -1,0 +1,93 @@
+import { MemoryRouter } from 'react-router-dom';
+import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+
+const { apiFetch, replaceHospitalAuth, setHospitalRoleAuth } = vi.hoisted(() => ({
+  apiFetch: vi.fn(),
+  replaceHospitalAuth: vi.fn(),
+  setHospitalRoleAuth: vi.fn(),
+}));
+
+vi.mock('../../../services/apiClient', () => ({ apiFetch }));
+vi.mock('../../../services/sessionManager', () => ({
+  replaceHospitalAuth,
+  setHospitalRoleAuth,
+}));
+
+import { HospitalLoginPage } from './HospitalLoginPage';
+
+const SESSION_ID = '6b3f0b5b-1a49-4c54-9f8c-18438e1ec859';
+
+function response(data, sessionId = null) {
+  return {
+    ok: true,
+    headers: new Headers(sessionId ? { 'X-HMS-Refresh-Session-Id': sessionId } : {}),
+    json: async () => ({ success: true, data }),
+  };
+}
+
+beforeEach(() => {
+  replaceHospitalAuth.mockResolvedValue(undefined);
+  apiFetch.mockImplementation(async (path) => path.endsWith('/tenant-context')
+    ? response({ valid: true, hospitalName: 'CityCare' })
+    : response({ accessToken: 'access-token', roles: ['RECEPTIONIST'] }, SESSION_ID));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('hospital login session protocol', () => {
+  it('opts into session-specific cookies and stores the server-issued session ID', async () => {
+    render(<MemoryRouter><HospitalLoginPage /></MemoryRouter>);
+    fireEvent.change(document.querySelector('input[type="email"]'), {
+      target: { value: 'receptionist@hospital.test' },
+    });
+    fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => expect(setHospitalRoleAuth).toHaveBeenCalled());
+    expect(replaceHospitalAuth).toHaveBeenCalledOnce();
+    expect(replaceHospitalAuth).toHaveBeenCalledWith(SESSION_ID);
+    const [path, options] = apiFetch.mock.calls.find(([value]) => value.endsWith('/auth/login'));
+    expect(path).toBe('/api/v1/auth/login');
+    expect(options.headers['X-HMS-Refresh-Protocol']).toBe('session-v2');
+    expect(setHospitalRoleAuth).toHaveBeenCalledWith('RECEPTIONIST', expect.objectContaining({
+      accessToken: 'access-token',
+      sessionId: SESSION_ID,
+      sessionProtocol: 'session-v2',
+    }));
+  });
+
+  it('rejects a login response without a session ID instead of falling back to legacy cookies', async () => {
+    apiFetch.mockImplementation(async (path) => path.endsWith('/tenant-context')
+      ? response({ valid: true, hospitalName: 'CityCare' })
+      : response({ accessToken: 'access-token', roles: ['RECEPTIONIST'] }));
+    render(<MemoryRouter><HospitalLoginPage /></MemoryRouter>);
+    fireEvent.change(document.querySelector('input[type="email"]'), {
+      target: { value: 'receptionist@hospital.test' },
+    });
+    fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText('Invalid sign-in response.')).toBeTruthy();
+    expect(setHospitalRoleAuth).not.toHaveBeenCalled();
+    expect(replaceHospitalAuth).not.toHaveBeenCalled();
+  });
+
+  it('does not activate the new role when prior browser sessions cannot be revoked', async () => {
+    replaceHospitalAuth.mockRejectedValue(
+      new Error('Unable to confirm logout for a previous hospital session.'),
+    );
+    render(<MemoryRouter><HospitalLoginPage /></MemoryRouter>);
+    fireEvent.change(document.querySelector('input[type="email"]'), {
+      target: { value: 'receptionist@hospital.test' },
+    });
+    fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText('Unable to confirm logout for a previous hospital session.')).toBeTruthy();
+    expect(setHospitalRoleAuth).not.toHaveBeenCalled();
+  });
+});

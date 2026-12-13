@@ -68,6 +68,16 @@ class JwtAccessTokenServiceTest {
                 .isEqualTo(Duration.ofMinutes(15));
         assertThat(decoded.getId()).isNotBlank();
         assertThat(decoded.getClaims()).doesNotContainKeys("iss", "aud", "email", "patientData");
+        assertThat(decoded.getClaims()).doesNotContainKey("refreshGeneration");
+    }
+
+    @Test
+    void doesNotAddHospitalRefreshGenerationClaimsToPlatformTokens() {
+        String token = tokenService.createAccessToken(new JwtAccessTokenClaims(
+                "platform-user", "platform-user", null, null, List.of("SUPER_ADMIN"),
+                List.of(), 0, "platform-session", null, null));
+
+        assertThat(decoder.decode(token).getClaims()).doesNotContainKey("refreshGeneration");
     }
 
     @Test

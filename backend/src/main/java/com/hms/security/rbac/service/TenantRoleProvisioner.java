@@ -87,8 +87,7 @@ public class TenantRoleProvisioner {
                             "PATIENT_IDENTIFIER_VIEW", "PATIENT_IDENTIFIER_CREATE",
                             "PATIENT_IDENTIFIER_UPDATE", "APPOINTMENT_VIEW", "APPOINTMENT_CREATE",
                             "APPOINTMENT_UPDATE", "APPOINTMENT_CANCEL", "APPOINTMENT_CHECK_IN",
-                            "PATIENT_REFUND_VIEW", "PATIENT_REFUND_REQUEST",
-                            "PATIENT_REFUND_APPROVE", "PATIENT_REFUND_PROCESS",
+                            "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE",
                             "DOCTOR_VIEW",
                             "RECEP_ADMISSION_VIEW", "RECEP_BED_VIEW",
                             "IPD_ADMISSION_CREATE", "IPD_BED_ASSIGN", "IPD_BED_TRANSFER", "IPD_DISCHARGE"))),
@@ -185,8 +184,22 @@ public class TenantRoleProvisioner {
         for (RolePermission rolePermission : rolePermissionRepository.findByRoleId(role.getId())) {
             existingPermissionIds.add(rolePermission.getPermissionId());
         }
+        List<Permission> obsoletePermissions = permissionRepository.findByCodeIn(Set.of(
+                "PATIENT_REFUND_REQUEST",
+                "PATIENT_REFUND_APPROVE",
+                "PATIENT_REFUND_PROCESS",
+                "PATIENT_REFUND_NON_CONSULTATION_REQUEST",
+                "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
+                "PATIENT_REFUND_NON_CONSULTATION_PROCESS"));
+        Set<UUID> obsoleteIds = obsoletePermissions.stream()
+                .map(Permission::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        rolePermissionRepository.findByRoleId(role.getId()).stream()
+                .filter(link -> obsoleteIds.contains(link.getPermissionId()))
+                .forEach(rolePermissionRepository::delete);
         List<Permission> permissions = permissionRepository.findByCodeIn(Set.of(
-                "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE"));
+                "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
+                "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE"));
         Instant now = Instant.now();
         List<RolePermission> links = new ArrayList<>();
         for (Permission permission : permissions) {

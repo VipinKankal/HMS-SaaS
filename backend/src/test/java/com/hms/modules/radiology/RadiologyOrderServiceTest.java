@@ -128,6 +128,7 @@ class RadiologyOrderServiceTest {
         order.setOrganizationId(organizationId);
         order.setStatus("SCHEDULED");
         when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        authenticateBranch(organizationId, null);
         when(repository.save(any(RadiologyOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         RadiologyOrderResponse response = service.advanceStatus(order.getId(), "IN_PROGRESS");
@@ -143,6 +144,7 @@ class RadiologyOrderServiceTest {
         order.setOrganizationId(organizationId);
         order.setStatus("ORDERED");
         when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        authenticateBranch(organizationId, null);
         doThrow(new InvalidStateTransitionException("Invalid radiology order status transition"))
                 .when(transitionPolicy).validate(eq("ORDERED"), eq("REPORTED"));
 
@@ -193,5 +195,41 @@ class RadiologyOrderServiceTest {
 
         assertThat(response.status()).isEqualTo("ORDERED");
         assertThat(response.patientId()).isEqualTo(order.getPatientId());
+    }
+
+    @Test
+    void advanceStatusRejectsOrderFromAnotherBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID assignedBranch = UUID.randomUUID();
+        RadiologyOrder order = new RadiologyOrder();
+        order.setId(UUID.randomUUID());
+        order.setOrganizationId(organizationId);
+        order.setBranchId(UUID.randomUUID());
+        order.setStatus("SCHEDULED");
+        when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        authenticateBranch(organizationId, assignedBranch);
+
+        assertThatThrownBy(() -> service.advanceStatus(order.getId(), "IN_PROGRESS"))
+                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+        verify(repository, org.mockito.Mockito.never()).save(any(RadiologyOrder.class));
+    }
+
+    @Test
+    void organizationWideUserCanAccessOrderAcrossBranches() {
+        UUID organizationId = UUID.randomUUID();
+        RadiologyOrder order = new RadiologyOrder();
+        order.setId(UUID.randomUUID());
+        order.setOrganizationId(organizationId);
+        order.setBranchId(UUID.randomUUID());
+        when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        authenticateBranch(organizationId, null);
+
+        assertThat(service.requireOrder(order.getId())).isSameAs(order);
+    }
+
+    private void authenticateBranch(UUID organizationId, UUID branchId) {
+        when(authorizationService.currentUser()).thenReturn(
+                new com.hms.security.AuthenticatedUser(
+                        UUID.randomUUID(), organizationId, branchId, Set.of(), Set.of(), 0));
     }
 }

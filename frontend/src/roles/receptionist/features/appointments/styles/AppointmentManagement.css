@@ -1116,11 +1116,20 @@
 }
 
 .appointment-form-main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
     padding: 0;
     border: 0;
     background: transparent;
     box-shadow: none;
+}
+
+.appointment-form-main .appointment-section-time-mode,
+.appointment-form-main .appointment-section-patient,
+.appointment-form-main .appointment-section-department,
+.appointment-form-main > .error {
+    grid-column: 1 / -1;
 }
 
 .appointment-form-main .appointment-section {
@@ -1722,6 +1731,10 @@
 
 @media (max-width: 680px) {
     .appointment-booking-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .appointment-form-main {
         grid-template-columns: 1fr;
     }
 

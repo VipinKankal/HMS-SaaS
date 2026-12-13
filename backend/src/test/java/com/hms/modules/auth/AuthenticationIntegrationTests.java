@@ -15,7 +15,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.MockMvc;
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -47,7 +49,12 @@ import com.hms.security.JwtAccessTokenService;
 @EnabledIf("databaseAvailable")
 class AuthenticationIntegrationTests {
     static boolean databaseAvailable() { return PostgresTestDatabase.available(); }
-    @DynamicPropertySource static void database(DynamicPropertyRegistry properties) { PostgresTestDatabase.configure(properties); }
+    @DynamicPropertySource static void database(DynamicPropertyRegistry properties) {
+        if (System.getProperty("hms.test.jdbc-url") != null) {
+            throw new IllegalStateException("Authentication integration tests require the disposable Testcontainers database");
+        }
+        PostgresTestDatabase.configure(properties);
+    }
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
@@ -284,6 +291,190 @@ class AuthenticationIntegrationTests {
         mvc.perform(post("/api/v1/me/branches/{id}/select", UUID.randomUUID()).header("Host", host(f))
                         .header("Authorization", "Bearer " + selected))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void sessionV2BranchSelectionTokenIsRejectedAfterLogout() throws Exception {
+        Fixture f = fixture();
+        UUID secondBranch = UUID.randomUUID();
+        jdbc.update("INSERT INTO branches (id,organization_id,name,code,timezone,status,created_at,updated_at) VALUES (?, ?, 'Second branch', ?, 'UTC','ACTIVE',now(),now())",
+                secondBranch, f.organization(), secondBranch.toString());
+        jdbc.update("INSERT INTO user_branches (id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) VALUES (?, ?, ?, ?, 'ACTIVE',now(),?)",
+                UUID.randomUUID(), f.user(), f.organization(), secondBranch, f.user());
+
+        MvcResult login = mvc.perform(post("/api/v1/auth/login")
+                        .header("Host", host(f))
+                        .header("X-HMS-Refresh-Protocol", "session-v2")
+                        .contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("email", f.email(), "password", PASSWORD))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String sessionId = login.getResponse().getHeader("X-HMS-Refresh-Session-Id");
+        assertThat(sessionId).isNotBlank();
+        UUID.fromString(sessionId);
+        Cookie refreshCookie = scopedCookie(login, "hms-hospital-refresh-" + sessionId);
+        Cookie csrfCookie = scopedCookie(login, "hms-hospital-csrf-" + sessionId);
+        String accessToken = mapper.readTree(login.getResponse().getContentAsString())
+                .path("data").path("accessToken").asText();
+
+        MvcResult selection = mvc.perform(post("/api/v1/me/branches/{id}/select", secondBranch)
+                        .header("Host", host(f))
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String selectedAccessToken = mapper.readTree(selection.getResponse().getContentAsString())
+                .path("data").path("accessToken").asText();
+
+        mvc.perform(get("/api/v1/me")
+                        .header("Host", host(f))
+                        .header("Authorization", "Bearer " + selectedAccessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("data.branchId").value(secondBranch.toString()));
+
+        mvc.perform(post("/api/v1/auth/logout")
+                        .header("Host", host(f))
+                        .header("X-HMS-Refresh-Protocol", "session-v2")
+                        .header("X-HMS-Refresh-Session-Id", sessionId)
+                        .header("X-CSRF-Token", csrfCookie.getValue())
+                        .header("Authorization", "Bearer " + selectedAccessToken)
+                        .cookie(refreshCookie, csrfCookie))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/me")
+                        .header("Host", host(f))
+                        .header("Authorization", "Bearer " + selectedAccessToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void sessionV2LogoutRejectsAnotherSessionsRefreshCookieWithoutRevokingEitherSession() throws Exception {
+        Fixture f = fixture();
+        MvcResult first = sessionV2Login(f);
+        MvcResult second = sessionV2Login(f);
+        UUID firstSessionId = UUID.fromString(first.getResponse().getHeader("X-HMS-Refresh-Session-Id"));
+        UUID secondSessionId = UUID.fromString(second.getResponse().getHeader("X-HMS-Refresh-Session-Id"));
+        Cookie firstCsrf = scopedCookie(first, "hms-hospital-csrf-" + firstSessionId);
+        Cookie secondRefresh = scopedCookie(second, "hms-hospital-refresh-" + secondSessionId);
+
+        mvc.perform(sessionV2Logout(f, firstSessionId, secondRefresh.getValue(),
+                        firstCsrf.getValue(), firstCsrf.getValue(), null))
+                .andExpect(status().isUnauthorized());
+
+        assertSessionActive(firstSessionId);
+        assertSessionActive(secondSessionId);
+    }
+
+    @Test
+    void sessionV2LogoutRejectsInvalidOrMissingRefreshCookieWithoutRevokingSession() throws Exception {
+        Fixture f = fixture();
+        MvcResult login = sessionV2Login(f);
+        UUID sessionId = UUID.fromString(login.getResponse().getHeader("X-HMS-Refresh-Session-Id"));
+        Cookie csrf = scopedCookie(login, "hms-hospital-csrf-" + sessionId);
+
+        mvc.perform(sessionV2Logout(f, sessionId, "not-a-valid-refresh-cookie",
+                        csrf.getValue(), csrf.getValue(), null))
+                .andExpect(status().isUnauthorized());
+        assertSessionActive(sessionId);
+
+        mvc.perform(sessionV2Logout(f, sessionId, null, csrf.getValue(), csrf.getValue(), null))
+                .andExpect(status().isUnauthorized());
+        assertSessionActive(sessionId);
+    }
+
+    @Test
+    void sessionV2LogoutRejectsIncorrectCsrfWithoutRevokingSession() throws Exception {
+        Fixture f = fixture();
+        MvcResult login = sessionV2Login(f);
+        UUID sessionId = UUID.fromString(login.getResponse().getHeader("X-HMS-Refresh-Session-Id"));
+        Cookie refresh = scopedCookie(login, "hms-hospital-refresh-" + sessionId);
+        Cookie csrf = scopedCookie(login, "hms-hospital-csrf-" + sessionId);
+
+        mvc.perform(sessionV2Logout(f, sessionId, refresh.getValue(), csrf.getValue(), "incorrect-csrf", null))
+                .andExpect(status().isUnauthorized());
+
+        assertSessionActive(sessionId);
+    }
+
+    @Test
+    void concurrentRefreshCannotMakeMismatchedLogoutRevokeTheTargetSession() throws Exception {
+        Fixture f = fixture();
+        MvcResult first = sessionV2Login(f);
+        MvcResult second = sessionV2Login(f);
+        UUID firstSessionId = UUID.fromString(first.getResponse().getHeader("X-HMS-Refresh-Session-Id"));
+        UUID secondSessionId = UUID.fromString(second.getResponse().getHeader("X-HMS-Refresh-Session-Id"));
+        Cookie firstRefresh = scopedCookie(first, "hms-hospital-refresh-" + firstSessionId);
+        Cookie firstCsrf = scopedCookie(first, "hms-hospital-csrf-" + firstSessionId);
+        Cookie secondRefresh = scopedCookie(second, "hms-hospital-refresh-" + secondSessionId);
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Integer> mismatchedLogout = () -> {
+            start.await(10, TimeUnit.SECONDS);
+            return mvc.perform(sessionV2Logout(f, firstSessionId, secondRefresh.getValue(),
+                            firstCsrf.getValue(), firstCsrf.getValue(), null))
+                    .andReturn().getResponse().getStatus();
+        };
+        Callable<Integer> refresh = () -> {
+            start.await(10, TimeUnit.SECONDS);
+            return mvc.perform(post("/api/v1/auth/refresh")
+                            .header("Host", host(f))
+                            .header("X-HMS-Refresh-Protocol", "session-v2")
+                            .header("X-HMS-Refresh-Session-Id", firstSessionId.toString())
+                            .header("X-CSRF-Token", firstCsrf.getValue())
+                            .cookie(firstRefresh, firstCsrf))
+                    .andReturn().getResponse().getStatus();
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var logoutResult = pool.submit(mismatchedLogout);
+            var refreshResult = pool.submit(refresh);
+            start.countDown();
+            assertThat(logoutResult.get(20, TimeUnit.SECONDS)).isEqualTo(401);
+            assertThat(refreshResult.get(20, TimeUnit.SECONDS)).isEqualTo(200);
+        }
+
+        assertSessionActive(firstSessionId);
+        assertSessionActive(secondSessionId);
+    }
+
+    private MvcResult sessionV2Login(Fixture f) throws Exception {
+        return mvc.perform(post("/api/v1/auth/login")
+                        .header("Host", host(f))
+                        .header("X-HMS-Refresh-Protocol", "session-v2")
+                        .contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("email", f.email(), "password", PASSWORD))))
+                .andExpect(status().isOk())
+                .andReturn();
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder sessionV2Logout(
+            Fixture f, UUID sessionId, String refreshValue, String csrfCookieValue,
+            String csrfHeaderValue, String accessToken) {
+        var request = post("/api/v1/auth/logout")
+                .header("Host", host(f))
+                .header("X-HMS-Refresh-Protocol", "session-v2")
+                .header("X-HMS-Refresh-Session-Id", sessionId.toString())
+                .header("X-CSRF-Token", csrfHeaderValue)
+                .cookie(new Cookie("hms-hospital-csrf-" + sessionId, csrfCookieValue));
+        if (refreshValue != null) {
+            request.cookie(new Cookie("hms-hospital-refresh-" + sessionId, refreshValue));
+        }
+        if (accessToken != null) request.header("Authorization", "Bearer " + accessToken);
+        return request;
+    }
+
+    private void assertSessionActive(UUID sessionId) {
+        assertThat(jdbc.queryForObject(
+                "SELECT revoked_at IS NULL FROM refresh_tokens WHERE id = ?", Boolean.class, sessionId))
+                .isTrue();
+    }
+
+    private static Cookie scopedCookie(MvcResult response, String name) {
+        String prefix = name + "=";
+        String setCookie = response.getResponse().getHeaders("Set-Cookie").stream()
+                .filter(value -> value.startsWith(prefix))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing session-scoped cookie: " + name));
+        String value = setCookie.substring(prefix.length()).split(";", 2)[0];
+        assertThat(value).isNotBlank();
+        return new Cookie(name, value);
     }
 
     @Test void passwordResetFlowReplacesPasswordRevokesSessionsAndRendersTemplate() throws Exception {

@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Alert, Button, Dialog, Typography, DialogTitle, DialogActions, DialogContent } from '@mui/material';
 
 import { resolveHostname } from '../services/hostnameResolver';
 import { loginPathForRole, getSessionManager } from '../services/sessionManager';
 
 export function HospitalLogoutDialog({ role, onCancel }) {
+  const navigate = useNavigate();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -15,7 +17,7 @@ export function HospitalLogoutDialog({ role, onCancel }) {
       await getSessionManager(role).logout();
       if (role === 'HOSPITAL_OWNER') sessionStorage.removeItem('hms-onboarding-owner-session:v1');
       const hostType = resolveHostname(window.location.host).type;
-      window.location.replace(loginPathForRole(role, hostType) || '/login');
+      navigate(loginPathForRole(role, hostType) || '/login', { replace: true });
     } catch (failure) {
       setError(failure.message || 'Logout failed. Please retry.');
       setBusy(false);

@@ -10,6 +10,8 @@ hms:
     super-admin:
       enabled: ${HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED:false}
   security:
+    auth-routing-diagnostics: false
+    auth-cookie-secure: ${HMS_SECURITY_AUTH_COOKIE_SECURE:true}
     jwt:
       private-key-location: ${HMS_JWT_PRIVATE_KEY_LOCATION}
     cors:

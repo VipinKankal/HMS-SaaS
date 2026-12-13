@@ -15,5 +15,26 @@ public record PatientPaymentResponse(
         Instant paidAt,
         String referenceNumber,
         Instant createdAt,
-        Instant updatedAt
-) { }
+        Instant updatedAt,
+        UUID collectedBy,
+        String collectedByName,
+        Instant collectedAt,
+        UUID organizationId,
+        UUID branchId
+) {
+    public PatientPaymentResponse(
+            UUID id,
+            UUID patientBillId,
+            UUID patientId,
+            UUID paymentMethodId,
+            BigDecimal amount,
+            String currencyCode,
+            String status,
+            Instant paidAt,
+            String referenceNumber,
+            Instant createdAt,
+            Instant updatedAt) {
+        this(id, patientBillId, patientId, paymentMethodId, amount, currencyCode, status, paidAt,
+                referenceNumber, createdAt, updatedAt, null, null, null, null, null);
+    }
+}

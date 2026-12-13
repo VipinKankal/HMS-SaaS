@@ -36,6 +36,7 @@ import com.hms.modules.patientbilling.repository.PatientPaymentCollectionReposit
 import com.hms.modules.patientbilling.repository.PatientPaymentTransactionRepository;
 import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
 import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
+import com.hms.modules.user.repository.UserRepository;
 
 @Service
 public class PatientPaymentService {
@@ -65,6 +66,7 @@ public class PatientPaymentService {
     private final NumberingService numberingService;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final UserRepository userRepository;
 
     public PatientPaymentService(PatientPaymentRepository repository,
             PatientPaymentCollectionRepository collectionRepository,
@@ -74,7 +76,9 @@ public class PatientPaymentService {
             PaymentMethodRepository paymentMethodRepository,
             NumberingService numberingService,
             AuthorizationService authorizationService,
-            AuditService auditService, com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy) {
+            AuditService auditService,
+            UserRepository userRepository,
+            com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy) {
         this.repository = repository;
         this.collectionRepository = collectionRepository;
         this.billRepository = billRepository;
@@ -84,6 +88,7 @@ public class PatientPaymentService {
         this.numberingService = numberingService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.userRepository = userRepository;
         this.ipdPolicy = ipdPolicy;
     }
 
@@ -100,6 +105,12 @@ public class PatientPaymentService {
 
     private PatientPaymentResponse createInternal(
             UUID billId, PatientPaymentRequest request, UUID mixedCollectionId) {
+        authorizationService.requireHmsProduct();
+        if (!authorizationService.hasRole("RECEPTIONIST")) {
+            throw new com.hms.common.exception.AuthorizationException(
+                    "PAYMENT_COLLECTION_ROLE_REQUIRED",
+                    "Only a hospital receptionist can collect patient payments");
+        }
         authorizationService.requirePermission(PERMISSION_CREATE);
         PatientBill bill = billRepository.findForUpdate(billId)
                 .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
@@ -144,7 +155,23 @@ public class PatientPaymentService {
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "PATIENT_PAYMENT_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
-        return PatientPaymentMapper.toResponse(saved);
+        return toAttributedResponse(saved);
+    }
+
+    private PatientPaymentResponse toAttributedResponse(PatientPayment payment) {
+        PatientPaymentCollection collection = collectionRepository.findById(payment.getPatientPaymentCollectionId())
+                .orElse(null);
+        String collectedByName = null;
+        if (collection != null && collection.getCollectedBy() != null) {
+            collectedByName = userRepository.findById(collection.getCollectedBy())
+                    .map(user -> java.util.stream.Stream.of(
+                            user.getFirstName(), user.getMiddleName(), user.getLastName())
+                            .filter(name -> name != null && !name.isBlank())
+                            .collect(java.util.stream.Collectors.joining(" ")))
+                    .filter(name -> !name.isBlank())
+                    .orElse(null);
+        }
+        return PatientPaymentMapper.toResponse(payment, collection, collectedByName);
     }
 
     private String requireCurrencyCode(String currencyCode) {
@@ -161,7 +188,7 @@ public class PatientPaymentService {
         UUID branchId = authorizationService.requireBranchId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "paidAt"));
         Page<PatientPayment> results = repository.search(patientId, status, branchId, pageRequest);
-        return PageResponse.from(results, PatientPaymentMapper::toResponse);
+        return PageResponse.from(results, this::toAttributedResponse);
     }
 
     @Transactional(readOnly = true)
@@ -169,7 +196,7 @@ public class PatientPaymentService {
         authorizationService.requirePermission(PERMISSION_VIEW);
         PatientBill bill = requireBill(billId);
         requireBillAccess(bill);
-        return repository.findByPatientBillId(billId).stream().map(PatientPaymentMapper::toResponse).toList();
+        return repository.findByPatientBillId(billId).stream().map(this::toAttributedResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -177,7 +204,7 @@ public class PatientPaymentService {
         authorizationService.requirePermission(PERMISSION_VIEW);
         PatientPayment payment = require(paymentId);
         requirePaymentInBranch(payment);
-        return PatientPaymentMapper.toResponse(payment);
+        return toAttributedResponse(payment);
     }
 
     @Transactional
@@ -199,7 +226,7 @@ public class PatientPaymentService {
 
         if ("SUCCESS".equals(request.status())
                 && (STATUS_SUCCESS.equals(payment.getStatus()) || STATUS_COMPLETED.equals(payment.getStatus()))) {
-            return PatientPaymentMapper.toResponse(payment);
+            return toAttributedResponse(payment);
         }
 
         PatientBill bill = billRepository.findForUpdate(payment.getPatientBillId())
@@ -238,7 +265,7 @@ public class PatientPaymentService {
             auditService.record(new AuditService.AuditEntry(AUDIT_MODULE, "PATIENT_PAYMENT_WEBHOOK", AUDIT_ENTITY_TYPE,
                     saved.getId(), saved.getPatientId(), bill.getOrganizationId(), bill.getBranchId(), null, null,
                     null));
-            return PatientPaymentMapper.toResponse(saved);
+            return toAttributedResponse(saved);
         }
 
         if ("FAILED".equals(request.status())) {
@@ -273,7 +300,7 @@ public class PatientPaymentService {
             newTransaction.setUpdatedAt(Instant.now());
             transactionRepository.save(newTransaction);
 
-            return PatientPaymentMapper.toResponse(payment);
+            return toAttributedResponse(payment);
         }
 
         if ("PENDING".equals(request.status())) {
@@ -293,10 +320,10 @@ public class PatientPaymentService {
             if (!"PENDING".equals(request.status()))
                 transaction.setCompletedAt(Instant.now());
             transactionRepository.save(transaction);
-            return PatientPaymentMapper.toResponse(payment);
+            return toAttributedResponse(payment);
         }
 
-        return PatientPaymentMapper.toResponse(payment);
+        return toAttributedResponse(payment);
     }
 
     private void applyPaymentToBill(PatientBill bill, BigDecimal amount) {
@@ -317,6 +344,13 @@ public class PatientPaymentService {
     private PatientPaymentCollection prepareCollection(
             PatientBill bill, String currencyCode, UUID mixedCollectionId) {
         Instant now = Instant.now();
+        String collectedByName = userRepository.findById(authorizationService.currentUserId())
+                .map(user -> java.util.stream.Stream.of(
+                        user.getFirstName(), user.getMiddleName(), user.getLastName())
+                        .filter(name -> name != null && !name.isBlank())
+                        .collect(java.util.stream.Collectors.joining(" ")))
+                .filter(name -> !name.isBlank())
+                .orElse(null);
         PatientPaymentCollection collection;
         if (mixedCollectionId == null) {
             collection = new PatientPaymentCollection();
@@ -330,6 +364,7 @@ public class PatientPaymentService {
             collection.setCurrencyCode(currencyCode);
             collection.setCollectedAt(now);
             collection.setCollectedBy(authorizationService.currentUserId());
+            collection.setCollectedByName(collectedByName);
             collection.setCreatedAt(now);
             return collectionRepository.save(collection);
         }
@@ -359,6 +394,7 @@ public class PatientPaymentService {
         collection.setCurrencyCode(currencyCode);
         collection.setCollectedAt(now);
         collection.setCollectedBy(authorizationService.currentUserId());
+        collection.setCollectedByName(collectedByName);
         collection.setCreatedAt(now);
         return collectionRepository.save(collection);
     }

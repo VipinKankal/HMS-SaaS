@@ -1,3 +1,5 @@
+import '@testing-library/jest-dom/vitest';
+
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
@@ -293,66 +295,10 @@ describe('AppointmentManagement', () => {
     expect(screen.getByText('Payment status').parentElement.textContent).toContain('PARTIALLY REFUNDED');
   });
 
-  it('submits a permission-gated refund request with an idempotency key and refreshes history', async () => {
+  it('does not expose obsolete refund request or approval controls in appointment details', async () => {
     mocks.hasSessionPermission.mockImplementation((role, permission) => (
       role === 'RECEPTIONIST'
-      && ['PATIENT_REFUND_VIEW', 'PATIENT_REFUND_REQUEST'].includes(permission)
-    ));
-    mocks.fetchAppointmentPaymentHistory
-      .mockResolvedValueOnce([{
-        paymentId: 'payment-1',
-        receiptNumber: 'RCP-001',
-        amount: 100,
-        paymentMethod: 'Cash',
-        status: 'SUCCESS',
-        remainingRefundableAmount: 100,
-        refunds: [],
-      }])
-      .mockResolvedValueOnce([{
-        paymentId: 'payment-1',
-        receiptNumber: 'RCP-001',
-        amount: 100,
-        paymentMethod: 'Cash',
-        status: 'SUCCESS',
-        remainingRefundableAmount: 100,
-        refunds: [{
-          refundId: 'refund-1',
-          amount: 25,
-          refundMethod: 'Bank refund',
-          status: 'REQUESTED',
-          reason: 'Duplicate collection',
-        }],
-      }]);
-
-    render(<AppointmentManagement />);
-    fireEvent.click(await screen.findByRole('button', { name: 'APT-001' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Request refund' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Refund method payment-1' }), {
-      target: { value: 'refund-method-1' },
-    });
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Refund amount payment-1' }), {
-      target: { value: '25.00' },
-    });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Refund reason payment-1' }), {
-      target: { value: 'Duplicate collection' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit refund request' }));
-
-    await waitFor(() => expect(mocks.requestPatientRefund).toHaveBeenCalledWith(
-      {
-        patientPaymentId: 'payment-1',
-        refundMethodId: 'refund-method-1',
-        amount: '25.00',
-        reason: 'Duplicate collection',
-      },
-      expect.any(String)
-    ));
-    expect(await screen.findByText('Duplicate collection')).toBeTruthy();
-  });
-
-  it('shows approval only to authorized users and submits approval', async () => {
-    mocks.hasSessionPermission.mockImplementation((role, permission) => (
-      role === 'RECEPTIONIST' && ['PATIENT_REFUND_VIEW', 'PATIENT_REFUND_APPROVE'].includes(permission)
+      && ['PATIENT_REFUND_VIEW', 'PATIENT_REFUND_EXECUTE'].includes(permission)
     ));
     mocks.fetchAppointmentPaymentHistory.mockResolvedValueOnce([{
       paymentId: 'payment-1',
@@ -361,60 +307,15 @@ describe('AppointmentManagement', () => {
       paymentMethod: 'UPI',
       status: 'SUCCESS',
       remainingRefundableAmount: 75,
-      refunds: [{
-        refundId: 'refund-1',
-        amount: 25,
-        refundMethod: 'UPI',
-        status: 'REQUESTED',
-      }],
+      refunds: [],
     }]);
 
     render(<AppointmentManagement />);
     fireEvent.click(await screen.findByRole('button', { name: 'APT-001' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve refund' }));
 
-    await waitFor(() => expect(mocks.approvePatientRefund).toHaveBeenCalledWith('refund-1'));
-  });
-
-  it('shows manual execution confirmation only to authorized users', async () => {
-    mocks.hasSessionPermission.mockImplementation((role, permission) => (
-      role === 'RECEPTIONIST' && ['PATIENT_REFUND_VIEW', 'PATIENT_REFUND_PROCESS'].includes(permission)
-    ));
-    mocks.fetchAppointmentPaymentHistory.mockResolvedValueOnce([{
-      paymentId: 'payment-1',
-      receiptNumber: 'RCP-001',
-      amount: 100,
-      paymentMethod: 'UPI',
-      status: 'SUCCESS',
-      remainingRefundableAmount: 75,
-      refunds: [{
-        refundId: 'refund-1',
-        amount: 25,
-        refundMethod: 'UPI',
-        status: 'APPROVED',
-      }],
-    }]);
-
-    render(<AppointmentManagement />);
-    fireEvent.click(await screen.findByRole('button', { name: 'APT-001' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm manual execution' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Refund execution method' }), {
-      target: { value: 'UPI' },
-    });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Refund execution reference' }), {
-      target: { value: 'UPI-REF-25' },
-    });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Confirm manual execution' }).at(-1));
-
-    await waitFor(() => expect(mocks.processPatientRefund).toHaveBeenCalledWith(
-      'refund-1',
-      expect.objectContaining({
-        executionMethod: 'UPI',
-        executedAmount: '25',
-        executionReference: 'UPI-REF-25',
-      }),
-      expect.any(String)
-    ));
+    expect(screen.queryByRole('button', { name: 'Request refund' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve refund' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm manual execution' })).not.toBeInTheDocument();
   });
 
   it('displays and exposes printing for an authorized processed refund receipt', async () => {

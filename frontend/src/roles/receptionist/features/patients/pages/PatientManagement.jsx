@@ -89,6 +89,7 @@ export function PatientManagement({
   onNewPatient,
   onEmergencyRegistration,
   initialProfilePatientId = null,
+  onProfileOpened = () => {},
   onProfileClosed = () => {},
 }) {
   const [records, setRecords] = useState([]);
@@ -105,7 +106,12 @@ export function PatientManagement({
   const [profileError, setProfileError] = useState('');
 
   useEffect(() => {
-    if (initialProfilePatientId) setSelectedPatientId(initialProfilePatientId);
+    setSelectedPatientId(initialProfilePatientId);
+    if (!initialProfilePatientId) {
+      setProfile(null);
+      setProfileError('');
+      setProfileLoading(false);
+    }
   }, [initialProfilePatientId]);
 
   useEffect(() => {
@@ -289,7 +295,10 @@ export function PatientManagement({
                     <button
                       className="more-button"
                       aria-label={`View ${patient.name} profile`}
-                      onClick={() => setSelectedPatientId(patient.backendId)}
+                      onClick={() => {
+                        setSelectedPatientId(patient.backendId);
+                        onProfileOpened(patient.backendId);
+                      }}
                     >
                       <FileText size={16} />
                     </button>

@@ -24,6 +24,7 @@ import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.patientbilling.dto.request.PatientRefundRequest;
 import com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest;
+import com.hms.modules.patientbilling.dto.request.DirectPatientRefundRequest;
 import com.hms.modules.patientbilling.dto.response.PatientRefundResponse;
 import com.hms.modules.patientbilling.dto.response.PatientRefundReceiptResponse;
 import com.hms.modules.patientbilling.dto.response.ConsultationRefundReportResponse;
@@ -33,12 +34,12 @@ import com.hms.modules.patientbilling.entity.PatientRefund;
 import com.hms.modules.patientbilling.entity.PatientRefundReceipt;
 import com.hms.modules.patientbilling.entity.RefundMethod;
 import com.hms.modules.patientbilling.mapper.PatientRefundMapper;
-import com.hms.modules.patientbilling.policy.PatientRefundStatusTransitionPolicy;
 import com.hms.modules.patientbilling.repository.PatientBillRepository;
 import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
 import com.hms.modules.patientbilling.repository.PatientRefundRepository;
 import com.hms.modules.patientbilling.repository.PatientRefundReceiptRepository;
 import com.hms.modules.patientbilling.repository.RefundMethodRepository;
+import com.hms.modules.user.repository.UserRepository;
 import com.hms.modules.opd.service.NumberingService;
 
 @Service
@@ -51,12 +52,12 @@ public class PatientRefundService {
     private static final String METHOD_NOT_FOUND_CODE = "REFUND_METHOD_NOT_FOUND";
     private static final String PERMISSION_VIEW = "PATIENT_REFUND_VIEW";
     private static final String PERMISSION_REQUEST = "PATIENT_REFUND_REQUEST";
+    private static final String PERMISSION_EXECUTE = "PATIENT_REFUND_EXECUTE";
     private static final String PERMISSION_APPROVE = "PATIENT_REFUND_APPROVE";
     private static final String PERMISSION_PROCESS = "PATIENT_REFUND_PROCESS";
     private static final String NON_CONSULTATION_PERMISSION_PREFIX = "PATIENT_REFUND_NON_CONSULTATION_";
     private static final String AUDIT_MODULE = "BILLING";
     private static final String AUDIT_ENTITY_TYPE = "PatientRefund";
-    private static final String STATUS_REQUESTED = "REQUESTED";
     private static final String STATUS_APPROVED = "APPROVED";
     private static final String STATUS_PROCESSED = "PROCESSED";
     private static final Set<String> COMMITTED_STATUSES = Set.of(STATUS_APPROVED, STATUS_PROCESSED);
@@ -66,80 +67,143 @@ public class PatientRefundService {
     private final PatientPaymentRepository paymentRepository;
     private final PatientBillRepository billRepository;
     private final RefundMethodRepository refundMethodRepository;
-    private final PatientRefundStatusTransitionPolicy transitionPolicy;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final PatientRefundReceiptRepository receiptRepository;
     private final NumberingService numberingService;
     private final JdbcTemplate jdbc;
+    private final UserRepository userRepository;
 
     public PatientRefundService(PatientRefundRepository repository,
             PatientPaymentRepository paymentRepository,
             PatientBillRepository billRepository,
             PatientRefundReceiptRepository receiptRepository,
             RefundMethodRepository refundMethodRepository,
-            PatientRefundStatusTransitionPolicy transitionPolicy,
             AuthorizationService authorizationService,
             AuditService auditService,
             NumberingService numberingService,
             JdbcTemplate jdbc,
+            UserRepository userRepository,
             com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy) {
         this.repository = repository;
         this.paymentRepository = paymentRepository;
         this.billRepository = billRepository;
         this.receiptRepository = receiptRepository;
         this.refundMethodRepository = refundMethodRepository;
-        this.transitionPolicy = transitionPolicy;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.numberingService = numberingService;
         this.jdbc = jdbc;
+        this.userRepository = userRepository;
         this.ipdPolicy = ipdPolicy;
     }
 
     @Transactional
     public PatientRefundResponse request(PatientRefundRequest request) {
-        requireAnyRefundPermission("REQUEST");
+        throw retiredRefundWorkflow();
+    }
+
+    @Transactional
+    public PatientRefundResponse executeDirect(DirectPatientRefundRequest request) {
+        authorizationService.requireHmsProduct();
+        if (!authorizationService.hasRole("RECEPTIONIST")) {
+            throw new com.hms.common.exception.AuthorizationException(
+                    "REFUND_EXECUTION_ROLE_REQUIRED", "Only a hospital receptionist can execute this refund");
+        }
+        authorizationService.requirePermission(PERMISSION_EXECUTE);
+
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
+        UUID receptionistId = authorizationService.currentUserId();
+        com.hms.modules.user.entity.User receptionist = userRepository.findById(receptionistId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "RECEPTIONIST_NOT_FOUND", "Authenticated receptionist was not found"));
+        if (!organizationId.equals(receptionist.getOrganizationId())) {
+            throw new com.hms.common.exception.AuthorizationException(
+                    "ORGANIZATION_ACCESS_DENIED", "Receptionist belongs to a different organization");
+        }
+        String receptionistName = java.util.stream.Stream.of(
+                receptionist.getFirstName(),
+                receptionist.getMiddleName(),
+                receptionist.getLastName())
+                .filter(name -> name != null && !name.isBlank())
+                .collect(java.util.stream.Collectors.joining(" "));
+        if (receptionistName.isBlank())
+            receptionistName = receptionist.getEmail();
+
         PatientPayment payment = requirePaymentForUpdate(request.patientPaymentId());
         PatientBill bill = requireOrgMatch(payment);
-        requireRefundPermission(bill, "REQUEST");
-        requireSuccessfulPayment(payment);
+        if (!branchId.equals(bill.getBranchId())) {
+            throw new com.hms.common.exception.AuthorizationException(
+                    "BRANCH_ACCESS_DENIED", "Payment belongs to a different branch");
+        }
+        validateRefundable(payment, request.amount(), null);
+
         RefundMethod method = refundMethodRepository.findById(request.refundMethodId())
                 .orElseThrow(() -> new ResourceNotFoundException(METHOD_NOT_FOUND_CODE, "Refund method not found"));
         authorizationService.requireOrganizationMatch(method.getOrganizationId());
-        if (!"ACTIVE".equalsIgnoreCase(method.getStatus())) {
-            throw new ConflictException("REFUND_METHOD_INACTIVE", "The selected refund method is inactive");
-        }
-        if (!bill.getOrganizationId().equals(method.getOrganizationId())) {
-            throw new ResourceNotFoundException(METHOD_NOT_FOUND_CODE, "Refund method not found");
-        }
-
-        BigDecimal committed = repository.findByPatientPaymentId(payment.getId()).stream()
-                .filter(r -> COMMITTED_STATUSES.contains(r.getStatus()))
-                .map(r -> r.getAmount() == null ? BigDecimal.ZERO : r.getAmount())
-                .reduce(BigDecimal.ZERO, (left, right) -> left.add(right));
-        BigDecimal maxRefundable = payment.getAmount().subtract(committed);
-        if (request.amount() == null || request.amount().signum() <= 0 || request.amount().scale() > 4
-                || request.amount().compareTo(maxRefundable) > 0) {
-            throw new ConflictException("PATIENT_REFUND_EXCEEDS_LIMIT",
-                    "Refund amount exceeds the refundable amount for this payment");
+        if (!branchId.equals(bill.getBranchId())
+                || !bill.getOrganizationId().equals(method.getOrganizationId())
+                || !"ACTIVE".equalsIgnoreCase(method.getStatus())) {
+            throw new ConflictException("REFUND_METHOD_INACTIVE", "The selected refund method is invalid or inactive");
         }
 
+        String executionMethod = request.executionMethod().trim().toUpperCase(Locale.ROOT);
+        if (!EXECUTION_METHODS.contains(executionMethod)) {
+            throw new ConflictException("INVALID_REFUND_EXECUTION_METHOD", "Unsupported refund method");
+        }
+
+        Instant now = Instant.now();
         PatientRefund refund = new PatientRefund();
         refund.setPatientPaymentId(payment.getId());
         refund.setPatientBillId(bill.getId());
-        refund.setRefundMethodId(request.refundMethodId());
+        refund.setRefundMethodId(method.getId());
         refund.setAmount(request.amount());
-        refund.setReason(request.reason());
-        refund.setStatus(STATUS_REQUESTED);
-        refund.setRequestedBy(authorizationService.currentUserId());
-        Instant now = Instant.now();
+        refund.setReason(blankToNull(request.reason()));
+        refund.setStatus(STATUS_PROCESSED);
+        refund.setRequestedBy(receptionistId);
+        refund.setApprovedBy(null);
+        refund.setApprovedAt(null);
+        refund.setProcessedAt(now);
+        refund.setExecutionMethod(executionMethod);
+        refund.setExecutedAmount(request.amount());
+        refund.setExecutionReference(blankToNull(request.executionReference()));
+        refund.setExecutionNotes(blankToNull(request.executionNotes()));
+        refund.setProcessedBy(receptionistId);
+        refund.setProcessedByName(receptionistName);
         refund.setCreatedAt(now);
         refund.setUpdatedAt(now);
-        PatientRefund saved = repository.save(refund);
+
+        PatientRefund saved = repository.saveAndFlush(refund);
+        if (ipdPolicy.isIpdBill(payment.getPatientBillId())) {
+            PatientBill ipdBill = billRepository.findForUpdate(payment.getPatientBillId())
+                    .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
+            ipdBill.setOutstandingAmount(ipdBill.getOutstandingAmount().add(saved.getAmount()));
+            ipdBill.setUpdatedAt(now);
+            billRepository.save(ipdBill);
+        } else if (bill.getAppointmentId() != null) {
+            PatientRefundReceipt receipt = new PatientRefundReceipt();
+            receipt.setPatientRefundId(saved.getId());
+            receipt.setPatientBillId(bill.getId());
+            receipt.setOrganizationId(bill.getOrganizationId());
+            receipt.setBranchId(bill.getBranchId());
+            receipt.setReceiptNumber(numberingService.next(
+                    "PATIENT_REFUND_RECEIPT", bill.getOrganizationId(), bill.getBranchId(), "RFR-"));
+            receipt.setProcessedBy(receptionistId);
+            receipt.setIssuedAt(saved.getProcessedAt());
+            receipt.setCreatedAt(now);
+            receiptRepository.save(receipt);
+        }
+        java.util.Map<String, Object> auditSnapshot = refundExecutionAuditSnapshot(
+                executionMethod, request.amount(), now, receptionistId);
+        auditSnapshot.put("performedBy", receptionistId.toString());
+        auditSnapshot.put("performedByName", receptionistName);
+        auditSnapshot.put("executionReference", blankToNull(request.executionReference()));
         auditService.record(AuditService.AuditEntry.of(
-                AUDIT_MODULE, "PATIENT_REFUND_REQUEST", AUDIT_ENTITY_TYPE, saved.getId())
-                .withPatient(payment.getPatientId()));
+                AUDIT_MODULE, "PATIENT_REFUND_DIRECT_EXECUTE", AUDIT_ENTITY_TYPE, saved.getId())
+                .withPatient(payment.getPatientId())
+                .withOrganization(organizationId)
+                .withSnapshot(null, auditSnapshot));
         return PatientRefundMapper.toResponse(saved);
     }
 
@@ -276,74 +340,12 @@ public class PatientRefundService {
 
     @Transactional
     public PatientRefundResponse approve(UUID id) {
-        authorizationService.requireAnyPermission(PERMISSION_APPROVE, nonConsultationPermission("APPROVE"));
-        PatientRefund refund = requireForUpdate(id);
-        PatientPayment payment = requirePaymentForUpdate(refund.getPatientPaymentId());
-        PatientBill bill = requireOrgMatch(payment);
-        requireRefundPermission(bill, "APPROVE");
-        transitionPolicy.validate(refund.getStatus(), STATUS_APPROVED);
-        validateRefundable(payment, refund);
-        refund.setStatus(STATUS_APPROVED);
-        Instant approvedAt = Instant.now();
-        refund.setApprovedBy(authorizationService.currentUserId());
-        refund.setApprovedAt(approvedAt);
-        refund.setUpdatedAt(approvedAt);
-        PatientRefund saved = repository.save(refund);
-        auditService.record(AuditService.AuditEntry.of(
-                AUDIT_MODULE, "PATIENT_REFUND_APPROVE", AUDIT_ENTITY_TYPE, saved.getId())
-                .withPatient(payment.getPatientId())
-                .withSnapshot(STATUS_REQUESTED, STATUS_APPROVED));
-        return PatientRefundMapper.toResponse(saved);
+        throw retiredRefundWorkflow();
     }
 
     @Transactional
     public PatientRefundResponse process(UUID id, PatientRefundExecutionRequest execution) {
-        requireAnyRefundPermission("PROCESS");
-        PatientRefund refund = requireForUpdate(id);
-        PatientPayment payment = requirePaymentForUpdate(refund.getPatientPaymentId());
-        PatientBill bill = requireOrgMatch(payment);
-        requireRefundPermission(bill, "PROCESS");
-        transitionPolicy.validate(refund.getStatus(), STATUS_PROCESSED);
-        validateRefundable(payment, refund);
-        validateExecution(refund, execution);
-        String executionMethod = execution.executionMethod().trim().toUpperCase(Locale.ROOT);
-        String executionReference = blankToNull(execution.executionReference());
-        Instant processedAt = execution.executedAt();
-        UUID processedBy = authorizationService.currentUserId();
-        refund.setStatus(STATUS_PROCESSED);
-        refund.setProcessedAt(processedAt);
-        refund.setExecutionMethod(executionMethod);
-        refund.setExecutedAmount(execution.executedAmount());
-        refund.setExecutionReference(executionReference);
-        refund.setExecutionNotes(blankToNull(execution.executionNotes()));
-        refund.setProcessedBy(processedBy);
-        refund.setUpdatedAt(Instant.now());
-        PatientRefund saved = repository.saveAndFlush(refund);
-        auditService.record(AuditService.AuditEntry.of(
-                AUDIT_MODULE, "PATIENT_REFUND_PROCESS", AUDIT_ENTITY_TYPE, saved.getId())
-                .withPatient(payment.getPatientId())
-                .withSnapshot(STATUS_APPROVED, refundExecutionAuditSnapshot(
-                        executionMethod, execution.executedAmount(), processedAt, processedBy)));
-        if (ipdPolicy.isIpdBill(payment.getPatientBillId())) {
-            PatientBill ipdBill = billRepository.findForUpdate(payment.getPatientBillId())
-                    .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
-            ipdBill.setOutstandingAmount(ipdBill.getOutstandingAmount().add(saved.getAmount()));
-            ipdBill.setUpdatedAt(Instant.now());
-            billRepository.save(ipdBill);
-        } else if (bill.getAppointmentId() != null) {
-            PatientRefundReceipt receipt = new PatientRefundReceipt();
-            receipt.setPatientRefundId(saved.getId());
-            receipt.setPatientBillId(bill.getId());
-            receipt.setOrganizationId(bill.getOrganizationId());
-            receipt.setBranchId(bill.getBranchId());
-            receipt.setReceiptNumber(numberingService.next(
-                    "PATIENT_REFUND_RECEIPT", bill.getOrganizationId(), bill.getBranchId(), "RFR-"));
-            receipt.setProcessedBy(processedBy);
-            receipt.setIssuedAt(saved.getProcessedAt());
-            receipt.setCreatedAt(Instant.now());
-            receiptRepository.save(receipt);
-        }
-        return PatientRefundMapper.toResponse(saved);
+        throw retiredRefundWorkflow();
     }
 
     @Transactional(readOnly = true)
@@ -356,31 +358,7 @@ public class PatientRefundService {
 
     @Transactional
     public PatientRefundResponse process(UUID id) {
-        requireAnyRefundPermission("PROCESS");
-        PatientRefund refund = requireForUpdate(id);
-        PatientPayment payment = requirePaymentForUpdate(refund.getPatientPaymentId());
-        PatientBill bill = requireOrgMatch(payment);
-        requireRefundPermission(bill, "PROCESS");
-        if (!ipdPolicy.isIpdBill(payment.getPatientBillId())) {
-            throw new ConflictException("PATIENT_REFUND_EXECUTION_REQUIRED",
-                    "Manual execution details are required to process a consultation refund");
-        }
-        transitionPolicy.validate(refund.getStatus(), STATUS_PROCESSED);
-        validateRefundable(payment, refund);
-        refund.setStatus(STATUS_PROCESSED);
-        refund.setProcessedAt(Instant.now());
-        refund.setUpdatedAt(Instant.now());
-        PatientRefund saved = repository.save(refund);
-        auditService.record(AuditService.AuditEntry.of(
-                AUDIT_MODULE, "PATIENT_REFUND_PROCESS", AUDIT_ENTITY_TYPE, saved.getId())
-                .withPatient(payment.getPatientId())
-                .withSnapshot(STATUS_APPROVED, STATUS_PROCESSED));
-        PatientBill ipdBill = billRepository.findForUpdate(payment.getPatientBillId())
-                .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
-        ipdBill.setOutstandingAmount(ipdBill.getOutstandingAmount().add(saved.getAmount()));
-        ipdBill.setUpdatedAt(Instant.now());
-        billRepository.save(ipdBill);
-        return PatientRefundMapper.toResponse(saved);
+        throw retiredRefundWorkflow();
     }
 
     @Transactional(readOnly = true)
@@ -511,50 +489,17 @@ public class PatientRefundService {
                         "PATIENT_REFUND_RECEIPT_NOT_FOUND", "Refund receipt not found"));
     }
 
-    private void validateRefundable(PatientPayment payment, PatientRefund refund) {
+    private void validateRefundable(PatientPayment payment, BigDecimal amount, UUID excludedRefundId) {
         requireSuccessfulPayment(payment);
         BigDecimal committed = repository.findByPatientPaymentId(payment.getId()).stream()
-                .filter(r -> !r.getId().equals(refund.getId()) && COMMITTED_STATUSES.contains(r.getStatus()))
-                .map(value -> value.getAmount()).reduce(BigDecimal.ZERO, (left, right) -> left.add(right));
-        if (refund.getAmount() == null || refund.getAmount().signum() <= 0 || refund.getAmount().scale() > 4
+                .filter(r -> !r.getId().equals(excludedRefundId) && COMMITTED_STATUSES.contains(r.getStatus()))
+                .map(value -> value.getAmount() == null ? BigDecimal.ZERO : value.getAmount())
+                .reduce(BigDecimal.ZERO, (total, value) -> total.add(value));
+        if (amount == null || amount.signum() <= 0 || amount.scale() > 4
                 || payment.getAmount() == null
-                || refund.getAmount().add(committed).compareTo(payment.getAmount()) > 0) {
+                || amount.add(committed).compareTo(payment.getAmount()) > 0) {
             throw new ConflictException("PATIENT_REFUND_EXCEEDS_LIMIT",
                     "Refund amount exceeds the refundable amount for this payment");
-        }
-    }
-
-    private static void validateExecution(PatientRefund refund, PatientRefundExecutionRequest execution) {
-        if (execution == null) {
-            throw new ConflictException("PATIENT_REFUND_EXECUTION_REQUIRED",
-                    "Manual execution details are required to process a refund");
-        }
-        String method = execution.executionMethod() == null
-                ? ""
-                : execution.executionMethod().trim().toUpperCase(Locale.ROOT);
-        if (!EXECUTION_METHODS.contains(method)) {
-            throw new ConflictException("PATIENT_REFUND_EXECUTION_METHOD_INVALID",
-                    "Execution method must be CASH, UPI, CARD, or BANK_TRANSFER");
-        }
-        if (execution.executedAmount() == null
-                || execution.executedAmount().signum() <= 0
-                || execution.executedAmount().scale() > 4
-                || refund.getAmount() == null
-                || execution.executedAmount().compareTo(refund.getAmount()) != 0) {
-            throw new ConflictException("PATIENT_REFUND_EXECUTION_AMOUNT_MISMATCH",
-                    "Executed amount must exactly match the approved refund amount");
-        }
-        if (execution.executedAt() == null || execution.executedAt().isAfter(Instant.now())) {
-            throw new ConflictException("PATIENT_REFUND_EXECUTION_TIME_INVALID",
-                    "Execution date and time must not be in the future");
-        }
-        if (execution.executionReference() != null && execution.executionReference().length() > 255) {
-            throw new ConflictException("PATIENT_REFUND_EXECUTION_REFERENCE_INVALID",
-                    "Execution reference must be at most 255 characters");
-        }
-        if (execution.executionNotes() != null && execution.executionNotes().length() > 500) {
-            throw new ConflictException("PATIENT_REFUND_EXECUTION_NOTES_INVALID",
-                    "Execution notes must be at most 500 characters");
         }
     }
 
@@ -563,6 +508,12 @@ public class PatientRefundService {
             return null;
         }
         return value.trim();
+    }
+
+    private static com.hms.common.exception.ConflictException retiredRefundWorkflow() {
+        return new com.hms.common.exception.ConflictException(
+                "PATIENT_REFUND_REQUEST_APPROVAL_OBSOLETE",
+                "Refund request, approval, and processing stages are obsolete; use direct refund execution");
     }
 
     private static java.util.Map<String, Object> refundExecutionAuditSnapshot(
@@ -583,11 +534,6 @@ public class PatientRefundService {
                 || payment.getAmount() == null || payment.getAmount().signum() <= 0) {
             throw new ConflictException("PATIENT_REFUND_PAYMENT_UNPAID", "Only successful payments can be refunded");
         }
-    }
-
-    private PatientRefund requireForUpdate(UUID id) {
-        return repository.findForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException(REFUND_NOT_FOUND_CODE, "Patient refund not found"));
     }
 
     private PatientPayment requirePaymentForUpdate(UUID id) {

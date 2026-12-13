@@ -62,6 +62,9 @@ public class PatientRefund {
     @Column(name = "processed_by", nullable = true, columnDefinition = "UUID")
     private UUID processedBy;
 
+    @Column(name = "processed_by_name", nullable = true, columnDefinition = "VARCHAR(200)")
+    private String processedByName;
+
     @Column(name = "created_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
 
@@ -124,6 +127,9 @@ public class PatientRefund {
 
     public UUID getProcessedBy() { return processedBy; }
     public void setProcessedBy(UUID processedBy) { this.processedBy = processedBy; }
+
+    public String getProcessedByName() { return processedByName; }
+    public void setProcessedByName(String processedByName) { this.processedByName = processedByName; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

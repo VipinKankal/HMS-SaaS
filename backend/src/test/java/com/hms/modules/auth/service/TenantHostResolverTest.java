@@ -74,10 +74,16 @@ class TenantHostResolverTest {
 
     @Test void localConfiguredApexAndTenantAreRecognized() {
         TenantHostResolver local = new TenantHostResolver(organizations, hospitalUrls, "localhost", "admin,api,www");
-        stubActive("citycare");
+        stubActive("gajanan-hospital");
         assertThat(local.classify("localhost:5173").type()).isEqualTo(TenantHostResolver.HostType.PLATFORM);
         assertThat(local.classify("127.0.0.1:8080").type()).isEqualTo(TenantHostResolver.HostType.PLATFORM);
-        assertThat(local.classify("citycare.localhost:5173").organizationId()).isEqualTo(organizationId);
+        assertThat(local.classify("gajanan-hospital.localhost:5173"))
+                .isEqualTo(new TenantHostResolver.HostResolution(
+                        TenantHostResolver.HostType.TENANT, "gajanan-hospital.localhost", organizationId));
+        assertThat(local.classify("inactive.localhost:5173").type())
+                .isEqualTo(TenantHostResolver.HostType.UNKNOWN);
+        assertThatThrownBy(() -> local.requireKnownOrganizationForLogin("inactive.localhost:5173"))
+                .isInstanceOf(UnauthorizedException.class);
     }
 
     private void assertUrlStatusIsUnknown(String slug, String status) {

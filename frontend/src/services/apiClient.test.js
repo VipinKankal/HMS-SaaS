@@ -20,7 +20,14 @@ describe('SUPER_ADMIN auth cleanup', () => {
     storage = createStorage();
     vi.stubGlobal('localStorage', storage);
     vi.stubGlobal('window', {
-      location: { origin: 'http://localhost', host: 'localhost', hostname: 'localhost', pathname: '/super-admin', assign: vi.fn() },
+      location: {
+        origin: 'http://localhost',
+        host: 'localhost',
+        hostname: 'localhost',
+        pathname: '/super-admin',
+        assign: vi.fn(),
+        replace: vi.fn(),
+      },
       localStorage: storage,
     });
   });
@@ -38,6 +45,7 @@ describe('SUPER_ADMIN auth cleanup', () => {
 
     expect(storage.getItem('hms-super-admin-auth')).toBeNull();
     expect(window.location.assign).toHaveBeenCalledWith('/super-admin/login');
+    expect(window.location.replace).not.toHaveBeenCalled();
   });
 
   it('does not clear auth for a successful protected request', async () => {

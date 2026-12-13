@@ -12,13 +12,21 @@ public record JwtAccessTokenClaims(
         List<String> permissions,
         long tokenVersion,
         String sessionId,
-        ProductCode productCode
+        ProductCode productCode,
+        String refreshGeneration
 ) {
     public JwtAccessTokenClaims(String subject, String userId, String organizationId,
                                 String branchId, List<String> roles, List<String> permissions,
                                 long tokenVersion, String sessionId) {
         this(subject, userId, organizationId, branchId, roles, permissions, tokenVersion, sessionId,
-                organizationId == null ? null : ProductCode.HMS);
+                organizationId == null ? null : ProductCode.HMS, null);
+    }
+
+    public JwtAccessTokenClaims(String subject, String userId, String organizationId,
+                                String branchId, List<String> roles, List<String> permissions,
+                                long tokenVersion, String sessionId, ProductCode productCode) {
+        this(subject, userId, organizationId, branchId, roles, permissions, tokenVersion, sessionId,
+                productCode, null);
     }
     public JwtAccessTokenClaims {
         if (subject == null || subject.isBlank() || userId == null || userId.isBlank()) {

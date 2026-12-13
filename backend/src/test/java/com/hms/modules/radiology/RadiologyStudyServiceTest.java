@@ -220,6 +220,23 @@ class RadiologyStudyServiceTest {
     }
 
     @Test
+    void requireStudyPropagatesOrderBranchRejection() {
+        UUID studyId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        RadiologyStudy study = new RadiologyStudy();
+        study.setId(studyId);
+        study.setRadiologyOrderId(orderId);
+        when(repository.findById(studyId)).thenReturn(Optional.of(study));
+        when(orderService.requireOrder(orderId)).thenThrow(
+                new com.hms.common.exception.ResourceNotFoundException(
+                        "RADIOLOGY_ORDER_NOT_FOUND", "Radiology order not found"));
+
+        assertThatThrownBy(() -> service.requireStudy(studyId))
+                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+        verify(orderService).requireOrder(orderId);
+    }
+
+    @Test
     void startRejectsMissingStudy() {
         UUID studyId = UUID.randomUUID();
         when(repository.findById(studyId)).thenReturn(Optional.empty());

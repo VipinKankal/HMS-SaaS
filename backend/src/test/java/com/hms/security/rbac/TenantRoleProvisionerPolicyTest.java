@@ -33,10 +33,11 @@ class TenantRoleProvisionerPolicyTest {
                         "PATIENT_PAYMENT_VIEW",
                         "PATIENT_PAYMENT_CREATE",
                         "PATIENT_REFUND_VIEW",
+                        "PATIENT_REFUND_EXECUTE")
+                .doesNotContain(
                         "PATIENT_REFUND_REQUEST",
                         "PATIENT_REFUND_APPROVE",
-                        "PATIENT_REFUND_PROCESS")
-                .doesNotContain(
+                        "PATIENT_REFUND_PROCESS",
                         "PATIENT_REFUND_NON_CONSULTATION_VIEW",
                         "PATIENT_REFUND_NON_CONSULTATION_REQUEST",
                         "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
@@ -46,19 +47,22 @@ class TenantRoleProvisionerPolicyTest {
                 .doesNotContain(
                         "PATIENT_REFUND_REQUEST",
                         "PATIENT_REFUND_APPROVE",
-                        "PATIENT_REFUND_PROCESS");
+                        "PATIENT_REFUND_PROCESS",
+                        "PATIENT_REFUND_EXECUTE");
         assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_ADMIN"))
                 .doesNotContain(
                         "PATIENT_REFUND_VIEW",
                         "PATIENT_REFUND_REQUEST",
                         "PATIENT_REFUND_APPROVE",
-                        "PATIENT_REFUND_PROCESS");
+                        "PATIENT_REFUND_PROCESS",
+                        "PATIENT_REFUND_EXECUTE");
         assertThat(TenantRoleProvisioner.permissionCodesFor("DOCTOR"))
                 .doesNotContain(
                         "PATIENT_REFUND_VIEW",
                         "PATIENT_REFUND_REQUEST",
                         "PATIENT_REFUND_APPROVE",
-                        "PATIENT_REFUND_PROCESS");
+                        "PATIENT_REFUND_PROCESS",
+                        "PATIENT_REFUND_EXECUTE");
     }
 
     @Test
@@ -85,12 +89,23 @@ class TenantRoleProvisionerPolicyTest {
         paymentCreate.setCode("PATIENT_PAYMENT_CREATE");
         paymentCreate.setStatus("ACTIVE");
 
+        Permission refundView = new Permission();
+        refundView.setId(UUID.randomUUID());
+        refundView.setCode("PATIENT_REFUND_VIEW");
+        refundView.setStatus("ACTIVE");
+
+        Permission refundExecute = new Permission();
+        refundExecute.setId(UUID.randomUUID());
+        refundExecute.setCode("PATIENT_REFUND_EXECUTE");
+        refundExecute.setStatus("ACTIVE");
+
         RoleRepository roles = mock(RoleRepository.class);
         PermissionRepository permissions = mock(PermissionRepository.class);
         RolePermissionRepository rolePermissions = mock(RolePermissionRepository.class);
         when(roles.findFirstByOrganizationIdAndCode(organizationId, "RECEPTIONIST"))
                 .thenReturn(Optional.of(receptionist));
-        when(permissions.findByCodeIn(any())).thenReturn(List.of(billView, billCreate, paymentCreate));
+        when(permissions.findByCodeIn(any()))
+                .thenReturn(List.of(billView, billCreate, paymentCreate, refundView, refundExecute));
 
         TenantRoleProvisioner provisioner = new TenantRoleProvisioner(
                 roles, permissions, rolePermissions, mock(UserRoleRepository.class),
@@ -98,7 +113,8 @@ class TenantRoleProvisionerPolicyTest {
 
         assertThat(provisioner.ensureRole(organizationId, "RECEPTIONIST")).isSameAs(receptionist);
         verify(permissions).findByCodeIn(Set.of(
-                "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE"));
+                "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
+                "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE"));
         verify(rolePermissions).saveAll(any());
     }
 }

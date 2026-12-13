@@ -12,8 +12,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.UUID;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.web.ClientRequestContext;
@@ -30,6 +31,7 @@ public class RefreshTokenService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Duration SUPER_ADMIN_IDLE_TIMEOUT = Duration.ofMinutes(15);
     private static final Duration SUPER_ADMIN_ABSOLUTE_TIMEOUT = Duration.ofHours(8);
+    private static final String GENERATION_DOMAIN = "hms-refresh-generation:";
 
     private final RefreshTokenRepository repository;
     private final Duration lifetime;
@@ -70,7 +72,7 @@ public class RefreshTokenService {
         token.setIpAddress(ClientRequestContext.currentIp());
         token.setUserAgent(ClientRequestContext.currentUserAgent());
         repository.save(token);
-        return new IssuedRefreshToken(raw, token.getExpiresAt(), token.getId());
+        return issued(raw, token);
     }
 
     @Transactional
@@ -83,10 +85,76 @@ public class RefreshTokenService {
         return requireActive(rawToken, false);
     }
 
+    @Transactional
+    public RefreshToken requireActiveForHospitalRefresh(String rawToken, UUID expectedSessionId) {
+        String tokenHash = hash(rawToken);
+        Optional<RefreshToken> matched = repository.findByTokenHashForUpdate(tokenHash);
+        if (matched.isPresent()) {
+            RefreshToken token = matched.get();
+            if (!expectedSessionId.equals(token.getId())) throw invalidSession();
+            return validateActive(token, false);
+        }
+
+        RefreshToken current = repository.findByIdForUpdate(expectedSessionId)
+                .orElseThrow(RefreshTokenService::invalidSession);
+        validateActive(current, false);
+        if (!Objects.equals(current.getTokenHash(), tokenHash)) {
+            throw new UnauthorizedException("AUTH_REFRESH_TOKEN_STALE", "Refresh token was already rotated");
+        }
+        throw invalidSession();
+    }
+
+    @Transactional
+    public String requireActiveGeneration(UUID sessionId, UUID expectedUserId, String expectedGeneration) {
+        if (sessionId == null || expectedUserId == null || expectedGeneration == null || expectedGeneration.isBlank()) {
+            throw invalidSession();
+        }
+        RefreshToken session = repository.findByIdForUpdate(sessionId)
+                .orElseThrow(RefreshTokenService::invalidSession);
+        if (!expectedUserId.equals(session.getUserId())) throw invalidSession();
+        validateActive(session, false);
+        String currentGeneration = generationFingerprint(session.getTokenHash());
+        if (!MessageDigest.isEqual(expectedGeneration.getBytes(StandardCharsets.UTF_8),
+                currentGeneration.getBytes(StandardCharsets.UTF_8))) {
+            throw invalidSession();
+        }
+        return currentGeneration;
+    }
+
+    @Transactional
+    public RefreshToken requireActiveForHospitalLogout(UUID sessionId, String rawRefreshToken) {
+        if (sessionId == null || rawRefreshToken == null || rawRefreshToken.isBlank()
+                || rawRefreshToken.length() > 1024) {
+            throw invalidSession();
+        }
+        RefreshToken session = repository.findByIdForUpdate(sessionId)
+                .orElseThrow(RefreshTokenService::invalidSession);
+        String suppliedHash = hash(rawRefreshToken);
+        if (!MessageDigest.isEqual(suppliedHash.getBytes(StandardCharsets.UTF_8),
+                session.getTokenHash().getBytes(StandardCharsets.UTF_8))) {
+            throw invalidSession();
+        }
+        Instant now = Instant.now();
+        if (session.getRevokedAt() != null || session.getExpiresAt() == null
+                || !session.getExpiresAt().isAfter(now)
+                || (session.getAbsoluteExpiresAt() != null && !session.getAbsoluteExpiresAt().isAfter(now))
+                || (session.getIdleExpiresAt() != null && !session.getIdleExpiresAt().isAfter(now))) {
+            throw invalidSession();
+        }
+        UserCredential credential = credentials.findByUserIdForUpdate(session.getUserId())
+                .orElseThrow(RefreshTokenService::invalidSession);
+        if (credential.getTokenVersion() != session.getTokenVersion()) throw invalidSession();
+        return session;
+    }
+
     private RefreshToken requireActive(String rawToken, boolean updateActivity) {
         RefreshToken token = repository.findByTokenHashForUpdate(hash(rawToken))
                 .orElseThrow(() -> new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID",
                         "Refresh token is invalid"));
+        return validateActive(token, updateActivity);
+    }
+
+    private RefreshToken validateActive(RefreshToken token, boolean updateActivity) {
         if (token.getRevokedAt() != null) {
             throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token has been revoked");
         }
@@ -110,6 +178,32 @@ public class RefreshTokenService {
         UserCredential credential = credentials.findByUserIdForUpdate(token.getUserId()).orElseThrow(RefreshTokenService::invalid);
         if (token.getTokenVersion() != credential.getTokenVersion()) throw invalid();
         return token;
+    }
+
+    @Transactional
+    public IssuedRefreshToken rotateHospitalInPlace(RefreshToken current) {
+        RefreshToken locked = repository.findByIdForUpdate(current.getId())
+                .orElseThrow(RefreshTokenService::invalidSession);
+        if (!Objects.equals(locked.getTokenHash(), current.getTokenHash())
+                || locked.getRevokedAt() != null
+                || locked.getExpiresAt() == null
+                || !locked.getExpiresAt().isAfter(Instant.now())
+                || locked.getAbsoluteExpiresAt() != null
+                || locked.getIdleExpiresAt() != null) {
+            throw invalid();
+        }
+
+        UserCredential credential = credentials.findByUserIdForUpdate(locked.getUserId())
+                .orElseThrow(RefreshTokenService::invalid);
+        if (credential.getTokenVersion() != locked.getTokenVersion()) throw invalid();
+
+        String raw = generateRawToken();
+        Instant now = Instant.now();
+        locked.setTokenHash(hash(raw));
+        locked.setExpiresAt(now.plus(lifetime));
+        locked.setLastUsedAt(now);
+        repository.save(locked);
+        return issued(raw, locked);
     }
 
     @Transactional
@@ -149,6 +243,23 @@ public class RefreshTokenService {
         repository.findByUserIdAndRevokedAtIsNull(userId).forEach(this::revokeEntity);
     }
 
+    public static String generationFingerprint(String storedTokenHash) {
+        if (storedTokenHash == null || storedTokenHash.isBlank()) throw invalid();
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] fingerprint = digest.digest((GENERATION_DOMAIN + storedTokenHash)
+                    .getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(fingerprint);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
+    }
+
+    private static IssuedRefreshToken issued(String raw, RefreshToken token) {
+        return new IssuedRefreshToken(raw, token.getExpiresAt(), token.getId(),
+                generationFingerprint(token.getTokenHash()));
+    }
+
     private void revokeEntity(RefreshToken token) {
         if (token.getRevokedAt() == null) {
             token.setRevokedAt(Instant.now());
@@ -173,11 +284,22 @@ public class RefreshTokenService {
         }
     }
 
-    public record IssuedRefreshToken(String rawToken, Instant expiresAt, UUID sessionId) {
+    public record IssuedRefreshToken(String rawToken, Instant expiresAt, UUID sessionId,
+                                     String generationFingerprint) {
+        public IssuedRefreshToken(String rawToken, Instant expiresAt, UUID sessionId) {
+            this(rawToken, expiresAt, sessionId,
+                    RefreshTokenService.generationFingerprint(RefreshTokenService.hash(rawToken)));
+        }
+
         public IssuedRefreshToken(String rawToken, Instant expiresAt) {
-            this(rawToken, expiresAt, null);
+            this(rawToken, expiresAt, null,
+                    RefreshTokenService.generationFingerprint(RefreshTokenService.hash(rawToken)));
         }
         @Override public String toString() { return "IssuedRefreshToken[redacted]"; }
+    }
+
+    private static UnauthorizedException invalidSession() {
+        return new UnauthorizedException("AUTH_REFRESH_SESSION_INVALID", "Refresh session is invalid");
     }
 
     private static UnauthorizedException invalid() {

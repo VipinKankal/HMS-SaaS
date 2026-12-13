@@ -23,6 +23,7 @@ public final class PatientRefundMapper {
                 entity.getExecutedAmount(),
                 entity.getExecutionReference(),
                 entity.getExecutionNotes(),
-                entity.getProcessedBy());
+                entity.getProcessedBy(),
+                entity.getProcessedByName());
     }
 }

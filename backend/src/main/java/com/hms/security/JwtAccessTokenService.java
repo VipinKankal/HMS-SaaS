@@ -63,6 +63,9 @@ public class JwtAccessTokenService {
         if (identity.sessionId() != null && !identity.sessionId().isBlank()) {
             claims.claim("sessionId", identity.sessionId());
         }
+        if (identity.refreshGeneration() != null && !identity.refreshGeneration().isBlank()) {
+            claims.claim("refreshGeneration", identity.refreshGeneration());
+        }
         if (identity.organizationId() != null && !identity.organizationId().isBlank()) {
             claims.claim("organizationId", identity.organizationId());
         }

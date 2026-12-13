@@ -72,6 +72,17 @@ function text(value) {
   return String(value ?? '').trim();
 }
 
+function uniqueAppointmentTypes(types) {
+  const seenNames = new Set();
+  return types.filter(({ name }) => {
+    const key = text(name).toLowerCase();
+    if (!key) return true;
+    if (seenNames.has(key)) return false;
+    seenNames.add(key);
+    return true;
+  });
+}
+
 function toBookingPatient(row, genderMap) {
   const name =
     [row.firstName, row.middleName, row.lastName].map(text).filter(Boolean).join(' ') ||
@@ -483,7 +494,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
           fetchAppointmentTypes(),
           fetchGenderMasters(),
         ]);
-        const availableAppointmentTypes = typesRes?.content ?? [];
+        const availableAppointmentTypes = uniqueAppointmentTypes(typesRes?.content ?? []);
         setAppointmentTypes(availableAppointmentTypes);
         setConsultationType(
           resolveAppointmentTypeId(availableAppointmentTypes, 'New') ||
@@ -1105,11 +1116,6 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                           />
                           <span>
                             <strong>{type.name}</strong>
-                            <small>
-                              {/follow/i.test(`${type.name} ${type.code || ''}`)
-                                ? 'For an ongoing concern or a return visit.'
-                                : 'For a first visit or a new concern.'}
-                            </small>
                           </span>
                           {consultationType === type.id && (
                             <Check
@@ -1126,8 +1132,8 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                       className="appointment-consultation-type-native-select"
                       value={consultationType}
                       onChange={(event) => selectConsultationType(event.target.value)}
-                      aria-label="Consultation type *"
-                      required
+                      aria-hidden="true"
+                      tabIndex={-1}
                     >
                       <option value="">Select consultation type</option>
                       {appointmentTypes.map((type) => (

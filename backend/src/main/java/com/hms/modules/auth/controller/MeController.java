@@ -18,6 +18,7 @@ import com.hms.modules.auth.dto.response.BranchSelectionResponse;
 import com.hms.modules.auth.dto.response.MeResponse;
 import com.hms.modules.auth.service.MeService;
 import com.hms.common.response.ApiResponse;
+import com.hms.security.AuthenticatedUser;
 import com.hms.security.AuthorizationService;
 import com.hms.common.web.RequestIdFilter;
 @RestController
@@ -59,8 +60,9 @@ public class MeController {
     public ResponseEntity<ApiResponse<BranchSelectionResponse>> selectBranch(
             @PathVariable UUID branchId,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        AuthenticatedUser identity = authorizationService.currentUser();
         return ResponseEntity.ok(ApiResponse.success(
-                meService.selectBranch(authorizationService.currentUserId(), branchId),
+                meService.selectBranch(identity, branchId),
                 "Branch selected", requestId));
     }
 }

@@ -1,6 +1,9 @@
 package com.hms.modules.auth.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.List;
+import java.util.UUID;
 
 public record AuthResponse(
         String accessToken,
@@ -12,7 +15,17 @@ public record AuthResponse(
         List<AuthBranchSummary> branches,
         List<String> roles,
         List<String> permissions,
-        List<String> features
+        List<String> features,
+        @JsonIgnore UUID sessionId,
+        @JsonIgnore List<UUID> revokedSessionIds
 ) {
+    public AuthResponse(String accessToken, String refreshToken, String tokenType, long expiresIn,
+                        AuthUserSummary user, AuthOrganizationSummary organization,
+                        List<AuthBranchSummary> branches, List<String> roles,
+                        List<String> permissions, List<String> features) {
+        this(accessToken, refreshToken, tokenType, expiresIn, user, organization, branches, roles,
+                permissions, features, null, List.of());
+    }
+
     @Override public String toString() { return "AuthResponse[redacted]"; }
 }

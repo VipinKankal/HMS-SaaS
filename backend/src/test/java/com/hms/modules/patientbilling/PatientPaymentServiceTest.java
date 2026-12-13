@@ -42,6 +42,7 @@ import com.hms.modules.patientbilling.repository.PatientPaymentTransactionReposi
 import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
 import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
 import com.hms.modules.patientbilling.service.PatientPaymentService;
+import com.hms.modules.user.repository.UserRepository;
 @ExtendWith(MockitoExtension.class)
 class PatientPaymentServiceTest {
     @Mock private com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
@@ -64,6 +65,8 @@ class PatientPaymentServiceTest {
     private AuthorizationService authorizationService;
     @Mock
     private AuditService auditService;
+    @Mock
+    private UserRepository userRepository;
 
     @InjectMocks
     private PatientPaymentService service;
@@ -72,6 +75,7 @@ class PatientPaymentServiceTest {
     void returnSavedCollections() {
         lenient().when(collectionRepository.save(any(PatientPaymentCollection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
     }
 
     private PatientBill issuedBill(UUID billId, UUID organizationId, BigDecimal grandTotal, BigDecimal outstanding) {

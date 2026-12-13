@@ -84,13 +84,7 @@ public class LabOrderService {
 
     @Transactional(readOnly = true)
     public LabOrderResponse get(UUID id) {
-        LabOrder order = require(id);
-        authorizationService.requireOrganizationMatch(order.getOrganizationId());
-        UUID branchId = authorizationService.currentUser().branch().orElse(null);
-        if (branchId != null && !branchId.equals(order.getBranchId())) {
-            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Lab order not found");
-        }
-        return toResponse(order);
+        return toResponse(requireOrder(id));
     }
 
     @Transactional
@@ -131,8 +125,7 @@ public class LabOrderService {
 
     @Transactional
     public LabOrderResponse updateStatus(UUID id, String requestedStatus) {
-        LabOrder entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        LabOrder entity = requireOrder(id);
         if ("REPORTED".equals(entity.getStatus())) {
             throw new ConflictException(FINALIZED_ORDER_CODE, "A reported lab order cannot be changed");
         }
@@ -181,13 +174,24 @@ public class LabOrderService {
     }
 
     public LabOrder requireOrder(UUID id) {
-        return require(id);
+        LabOrder order = require(id);
+        requireScope(order);
+        return order;
     }
 
     public LabOrder requireOrder(UUID id, UUID organizationId) {
         LabOrder order = require(id);
         authorizationService.requireOrganizationMatch(organizationId);
+        requireScope(order);
         return order;
+    }
+
+    private void requireScope(LabOrder order) {
+        authorizationService.requireOrganizationMatch(order.getOrganizationId());
+        UUID branchId = authorizationService.currentUser().branch().orElse(null);
+        if (branchId != null && !branchId.equals(order.getBranchId())) {
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Lab order not found");
+        }
     }
 
     private LabOrder require(UUID id) {

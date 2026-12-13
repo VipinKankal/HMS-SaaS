@@ -22,6 +22,7 @@ import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.patientbilling.dto.request.PatientRefundRequest;
+import com.hms.modules.patientbilling.dto.request.DirectPatientRefundRequest;
 import com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest;
 import com.hms.modules.patientbilling.dto.response.PatientRefundResponse;
 import com.hms.modules.patientbilling.dto.response.PatientRefundReceiptResponse;
@@ -80,6 +81,20 @@ public class PatientRefundController {
                     () -> service.request(request));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 response, "Patient refund requested", requestId));
+    }
+
+    @PostMapping("/direct")
+    public ResponseEntity<ApiResponse<PatientRefundResponse>> executeDirect(
+            @Valid @RequestBody DirectPatientRefundRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(name = "Idempotency-Key", required = false) String key,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        PatientRefundResponse response = key == null
+                ? service.executeDirect(request)
+                : idempotency.executeWithAuthorization(
+                        key, "DIRECT_REFUND", request, PatientRefundResponse.class,
+                        () -> { }, () -> service.executeDirect(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                response, "Patient refund executed", requestId));
     }
     @PostMapping("/{refundId}/approve")
     public ResponseEntity<ApiResponse<PatientRefundResponse>> approve(

@@ -58,14 +58,22 @@ export async function fetchBillingRecords() {
 
 export function fetchPatientPayments(patientId) {
   return fetchAllPages((page) => {
-    const params = new URLSearchParams({ patientId, page: String(page), size: '100' });
+    const params = new URLSearchParams(
+      patientId
+        ? { patientId, page: String(page), size: '100' }
+        : { page: String(page), size: '100' }
+    );
     return `/api/v1/patient-payments?${params}`;
   });
 }
 
 export function fetchPatientRefunds(patientId) {
   return fetchAllPages((page) => {
-    const params = new URLSearchParams({ patientId, page: String(page), size: '100' });
+    const params = new URLSearchParams(
+      patientId
+        ? { patientId, page: String(page), size: '100' }
+        : { page: String(page), size: '100' }
+    );
     return `/api/v1/patient-refunds?${params}`;
   });
 }

@@ -199,21 +199,34 @@ describe('AppointmentBookingPage', () => {
   afterEach(cleanup);
 
   it('shows the current branch consultation types and hides the default branch field', async () => {
+    mocks.fetchAppointmentTypes.mockResolvedValueOnce({
+      content: [
+        { id: 'type-new', name: 'New consultation', code: 'NEW', branchId: 'branch-1' },
+        { id: 'type-new-duplicate', name: 'New Consultation', code: 'NEW', branchId: 'branch-1' },
+        {
+          id: 'type-follow-up',
+          name: 'Follow-up consultation',
+          code: 'FOLLOW_UP',
+          branchId: 'branch-1',
+        },
+        {
+          id: 'type-follow-up-duplicate',
+          name: 'Follow-up Consultation',
+          code: 'FOLLOW_UP',
+          branchId: 'branch-1',
+        },
+      ],
+    });
     render(<AppointmentBookingPage />);
-    const consultationTypeSelect = await screen.findByLabelText('Consultation type *');
-
-    await waitFor(() => expect(consultationTypeSelect.options).toHaveLength(3));
+    await screen.findByRole('radio', { name: /New consultation/ });
     expect(screen.getByRole('heading', { name: /Appointment summary/i })).toBeTruthy();
     expect(screen.getByRole('radio', { name: /In person/ })).toBeTruthy();
     expect(screen.getByRole('radio', { name: /Video call/ })).toBeTruthy();
-    expect([...consultationTypeSelect.options].map((option) => option.textContent)).toEqual([
-      'Select consultation type',
-      'New consultation',
-      'Follow-up consultation',
-    ]);
+    expect(screen.getAllByRole('radio', { name: /^(New|Follow-up) consultation/i })).toHaveLength(2);
     expect(screen.queryByLabelText('Branch')).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: /Follow-up consultation/ }));
-    expect(consultationTypeSelect.value).toBe('type-follow-up');
+    const followUpRadio = screen.getByRole('radio', { name: /Follow-up consultation/ });
+    fireEvent.click(followUpRadio);
+    expect(followUpRadio.checked).toBe(true);
   });
 
   it('shows department doctor counts with active and inactive indicators', async () => {

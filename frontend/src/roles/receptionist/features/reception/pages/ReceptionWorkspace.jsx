@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   X,
   Menu,
@@ -144,30 +145,58 @@ function ReceptionOverview({ onNavigate, onBook }) {
 }
 
 export function ReceptionWorkspace({ initialNav = 'Overview' }) {
-  const [activeNav, setActiveNav] = useState(initialNav);
+  const location = useLocation();
+  const routerNavigate = useNavigate();
+  const searchParams = new URLSearchParams(location.search);
+  const activeNav = {
+    dashboard: 'Overview',
+    appointments: 'Appointments',
+    patients: 'Patients',
+    billing: 'Billing & Payments',
+    ipd: 'IPD Management',
+  }[location.pathname.split('/')[2]] || initialNav;
   const canTransfer = hasSessionPermission('RECEPTIONIST', 'IPD_BED_TRANSFER');
   const canAdmit = hasSessionPermission('RECEPTIONIST', 'IPD_ADMISSION_CREATE');
   const canDischarge = hasSessionPermission('RECEPTIONIST', 'IPD_DISCHARGE');
   const canViewDischarges = canDischarge;
   const canViewPatientIdentifiers = hasSessionPermission('RECEPTIONIST', 'PATIENT_IDENTIFIER_VIEW')
     || hasSessionPermission('RECEPTIONIST', 'RECEP_ADMISSION_VIEW');
-  const [activeIPDSection, setActiveIPDSection] = useState('availability');
-  const [isBookingAppointmentPage, setIsBookingAppointmentPage] = useState(false);
+  const activeIPDSection = ['availability', 'admissions', 'discharges'].includes(searchParams.get('ipdSection'))
+    ? searchParams.get('ipdSection')
+    : 'availability';
+  const isBookingAppointmentPage =
+    location.pathname === '/receptionist/appointments' && searchParams.get('booking') === 'new';
+  const patientProfileId =
+    location.pathname === '/receptionist/patients' ? searchParams.get('patientId') : null;
   const [patientRegistrationType, setPatientRegistrationType] = useState(null);
-  const [patientProfileId, setPatientProfileId] = useState(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [toast, setToast] = useState('');
 
-  useEffect(() => {
-    setActiveNav(initialNav);
-  }, [initialNav]);
-
-
   function navigate(label) {
-    setActiveNav(label);
-    setIsBookingAppointmentPage(false);
+    const route = {
+      Overview: 'dashboard',
+      Appointments: 'appointments',
+      Patients: 'patients',
+      'Billing & Payments': 'billing',
+      'IPD Management': 'ipd',
+    }[label] || 'dashboard';
+    routerNavigate(`/receptionist/${route}`);
     setPatientRegistrationType(null);
-    setPatientProfileId(null);
+  }
+
+  function updateSearchParameter(key, value, replace = false) {
+    const params = new URLSearchParams(location.search);
+    if (value) params.set(key, value);
+    else params.delete(key);
+    routerNavigate({
+      pathname: location.pathname,
+      search: params.toString() ? `?${params.toString()}` : '',
+      hash: location.hash,
+    }, { replace });
+  }
+
+  function updateIPDSection(section) {
+    updateSearchParameter('ipdSection', section, true);
   }
 
   function showToast(message) {
@@ -176,8 +205,7 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
   }
 
   function bookAppointment() {
-    setActiveNav('Appointments');
-    setIsBookingAppointmentPage(true);
+    routerNavigate({ pathname: '/receptionist/appointments', search: '?booking=new' });
   }
 
   return (
@@ -207,7 +235,7 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
                     ['admissions', 'Admissions'],
                     ['discharges', 'Discharges'],
                   ].map(([value, title]) => (
-                    <button key={value} className={activeIPDSection === value ? 'active' : ''} aria-current={activeIPDSection === value ? 'page' : undefined} onClick={() => setActiveIPDSection(value)}>{title}</button>
+                    <button key={value} className={activeIPDSection === value ? 'active' : ''} aria-current={activeIPDSection === value ? 'page' : undefined} onClick={() => updateIPDSection(value)}>{title}</button>
                   ))}
                 </div>
               )}
@@ -228,7 +256,7 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
         <div className="content-area">
           {isBookingAppointmentPage ? (
             <AppointmentBookingPage
-              onBack={() => setIsBookingAppointmentPage(false)}
+              onBack={() => updateSearchParameter('booking', null, true)}
               onToast={showToast}
             />
           ) : activeNav === 'Appointments' ? (
@@ -241,22 +269,23 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
                 onToast={showToast}
                 onRegister={(patient) => {
                   setPatientRegistrationType(null);
-                  setPatientProfileId(patient.backendId);
+                  updateSearchParameter('patientId', patient.backendId);
                 }}
               />
             ) : (
               <PatientManagement
                 onNewPatient={() => {
-                  setPatientProfileId(null);
+                  updateSearchParameter('patientId', null, true);
                   setPatientRegistrationType('normal');
                 }}
                 onEmergencyRegistration={() => {
-                  setPatientProfileId(null);
+                  updateSearchParameter('patientId', null, true);
                   setPatientRegistrationType('emergency');
                 }}
                 onToast={showToast}
                 initialProfilePatientId={patientProfileId}
-                onProfileClosed={() => setPatientProfileId(null)}
+                onProfileOpened={(patientId) => updateSearchParameter('patientId', patientId)}
+                onProfileClosed={() => updateSearchParameter('patientId', null, true)}
               />
             )
           ) : activeNav === 'Billing & Payments' ? (
@@ -265,7 +294,7 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
             <IPDManagement
               onToast={showToast}
               section={activeIPDSection}
-              onSectionChange={setActiveIPDSection}
+              onSectionChange={updateIPDSection}
               sessionRole="RECEPTIONIST"
               canTransfer={canTransfer}
               canAdmit={canAdmit}

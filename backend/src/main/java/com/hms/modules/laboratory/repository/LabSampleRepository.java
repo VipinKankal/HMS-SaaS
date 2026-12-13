@@ -22,10 +22,12 @@ public interface LabSampleRepository extends JpaRepository<LabSample, UUID> {
             select s from LabSample s
             join LabOrder o on o.id = s.labOrderId
             where o.organizationId = :organizationId
+              and (:branchId is null or o.branchId = :branchId)
               and (:labOrderId is null or s.labOrderId = :labOrderId)
               and (:status is null or s.status = :status)
             """)
     Page<LabSample> search(@Param("organizationId") UUID organizationId,
+                           @Param("branchId") UUID branchId,
                            @Param("labOrderId") UUID labOrderId,
                            @Param("status") String status,
                            Pageable pageable);

@@ -2,6 +2,7 @@
 
 import './doctor-portal.css'
 
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useMemo, useState, useEffect, useCallback } from 'react'
 import {
   X,
@@ -261,6 +262,19 @@ const navigation = [
   { name: 'Lab & Radiology', icon: FlaskConical },
   { name: 'My Templates', icon: FileText },
 ]
+const doctorSectionPaths = {
+  Dashboard: 'dashboard',
+  Appointments: 'appointments',
+  'My Patients': 'patients',
+  Consultations: 'consultations',
+  'Patient History': 'patient-history',
+  'Lab & Radiology': 'lab-radiology',
+  'My Templates': 'templates',
+}
+function sectionFromPath(pathname) {
+  const sectionPath = pathname.split('/').filter(Boolean)[1]
+  return Object.entries(doctorSectionPaths).find(([, path]) => path === sectionPath)?.[0] || 'Dashboard'
+}
 function Status({ children }) {
   return (
     <span className={`portal-status ${children.toLowerCase().replaceAll(/[^a-z]+/g, '-')}`}>
@@ -313,7 +327,10 @@ function SearchBox({ value, onChange, placeholder }) {
   )
 }
 export default function DoctorPortal() {
-  const [section, setSection] = useState('Dashboard')
+  const location = useLocation()
+  const routerNavigate = useNavigate()
+  const section = sectionFromPath(location.pathname)
+  const appointmentIdFromUrl = new URLSearchParams(location.search).get('appointmentId')
   const [patients, setPatients] = useState(() =>
     getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialPatients,
   )
@@ -392,6 +409,18 @@ export default function DoctorPortal() {
     },
     [appointments, patients],
   )
+  useEffect(() => {
+    if (section !== 'Consultations' || !appointmentIdFromUrl) return
+    const appointment = appointments.find((item) => item.appointmentId === appointmentIdFromUrl)
+    if (appointment) {
+      setConsultationPatient(patientById(appointment.patientId))
+      setConsultationType(appointment.type)
+      setConsultationAppointment(appointment)
+      return
+    }
+    setConsultationPatient(null)
+    setConsultationAppointment({ id: appointmentIdFromUrl })
+  }, [appointmentIdFromUrl, appointments, patientById, section])
   const notify = (message) => {
     setToast(message)
     window.setTimeout(() => setToast(''), 2400)
@@ -427,8 +456,13 @@ export default function DoctorPortal() {
   const filteredTemplates = templates.filter((item) =>
     `${item.name} ${item.category}`.toLowerCase().includes(search.toLowerCase()),
   )
-  const navigate = (next) => {
-    setSection(next)
+  const navigate = (next, appointmentId = null) => {
+    const params = new URLSearchParams()
+    if (next === 'Consultations' && appointmentId) params.set('appointmentId', appointmentId)
+    routerNavigate({
+      pathname: `/doctor/${doctorSectionPaths[next] || doctorSectionPaths.Dashboard}`,
+      search: params.toString() ? `?${params.toString()}` : '',
+    })
     setSearch('')
     setFilter('All')
     setMenuOpen(false)
@@ -450,7 +484,7 @@ export default function DoctorPortal() {
       setAppointments((current) => current.map((item) =>
         item.id === appointment.id ? { ...item, status: 'In Consultation' } : item
       ))
-      navigate('Consultations')
+      navigate('Consultations', appointment.appointmentId)
       setConsultationPatient(patient)
       setConsultationType(type)
       setConsultationAppointment(workspace.appointment)

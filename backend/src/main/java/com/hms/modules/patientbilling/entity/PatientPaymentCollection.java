@@ -47,6 +47,9 @@ public class PatientPaymentCollection {
     @Column(name = "collected_by", columnDefinition = "UUID")
     private UUID collectedBy;
 
+    @Column(name = "collected_by_name", columnDefinition = "VARCHAR(200)")
+    private String collectedByName;
+
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
 
@@ -86,6 +89,9 @@ public class PatientPaymentCollection {
 
     public UUID getCollectedBy() { return collectedBy; }
     public void setCollectedBy(UUID collectedBy) { this.collectedBy = collectedBy; }
+
+    public String getCollectedByName() { return collectedByName; }
+    public void setCollectedByName(String collectedByName) { this.collectedByName = collectedByName; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

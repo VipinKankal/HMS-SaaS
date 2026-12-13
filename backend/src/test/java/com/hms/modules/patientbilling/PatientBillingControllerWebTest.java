@@ -40,6 +40,7 @@ import com.hms.modules.patientbilling.dto.request.PatientChargeRequest;
 import com.hms.modules.patientbilling.dto.request.PatientPaymentRequest;
 import com.hms.modules.patientbilling.dto.request.PatientPaymentWebhookRequest;
 import com.hms.modules.patientbilling.dto.request.PatientRefundRequest;
+import com.hms.modules.patientbilling.dto.request.DirectPatientRefundRequest;
 import com.hms.modules.patientbilling.dto.request.PaymentMethodRequest;
 import com.hms.modules.patientbilling.dto.response.PatientBillResponse;
 import com.hms.modules.patientbilling.dto.response.PatientChargeResponse;
@@ -272,6 +273,31 @@ class PatientBillingControllerWebTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.status").value("REQUESTED"));
+    }
+
+    @Test
+    void directRefundReturnsProcessedEnvelopeWithPerformer() throws Exception {
+        UUID refundId = UUID.randomUUID();
+        UUID receptionistId = UUID.randomUUID();
+        when(refundService.executeDirect(any(DirectPatientRefundRequest.class)))
+                .thenReturn(new PatientRefundResponse(
+                        refundId, UUID.randomUUID(), UUID.randomUUID(),
+                        new BigDecimal("100.0000"), "Duplicate charge", "PROCESSED",
+                        receptionistId, null, Instant.now(), Instant.now(), Instant.now(),
+                        "UPI", new BigDecimal("100.0000"), "UPI-REF", null,
+                        receptionistId, "Demo Receptionist"));
+
+        mockMvc.perform(post("/api/v1/patient-refunds/direct")
+                        .contentType("application/json")
+                        .content("""
+                                {"patientPaymentId":"%s","refundMethodId":"%s","amount":100,
+                                 "reason":"Duplicate charge","executionMethod":"UPI",
+                                 "executionReference":"UPI-REF"}
+                                """.formatted(UUID.randomUUID(), UUID.randomUUID())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.status").value("PROCESSED"))
+                .andExpect(jsonPath("$.data.processedByName").value("Demo Receptionist"));
     }
 
     @Test

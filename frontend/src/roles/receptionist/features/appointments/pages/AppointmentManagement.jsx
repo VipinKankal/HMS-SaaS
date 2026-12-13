@@ -14,11 +14,7 @@ import {
   cancelAppointment,
   checkInAppointment,
   confirmAppointment,
-  fetchRefundMethods,
   fetchAppointmentList,
-  requestPatientRefund,
-  approvePatientRefund,
-  processPatientRefund,
   fetchPatientReceiptPdf,
   fetchAppointmentDetails,
   collectAppointmentPayment,
@@ -113,7 +109,6 @@ export function AppointmentManagement({ onBook, onToast }) {
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [paymentHistory, setPaymentHistory] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
-  const [refundMethods, setRefundMethods] = useState([]);
   const [paymentMethodId, setPaymentMethodId] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentReference, setPaymentReference] = useState('');
@@ -122,10 +117,6 @@ export function AppointmentManagement({ onBook, onToast }) {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [detailsError, setDetailsError] = useState('');
-  const [refundDraft, setRefundDraft] = useState(null);
-  const [refundSubmitting, setRefundSubmitting] = useState(false);
-  const [refundActionSubmitting, setRefundActionSubmitting] = useState('');
-  const [refundExecutionDraft, setRefundExecutionDraft] = useState(null);
   const [refundReceipt, setRefundReceipt] = useState(null);
   const [refundReceiptLoading, setRefundReceiptLoading] = useState(false);
   const [refundReceiptPdfUrl, setRefundReceiptPdfUrl] = useState('');
@@ -136,12 +127,8 @@ export function AppointmentManagement({ onBook, onToast }) {
   const [paymentCollectionReceiptPdfUrl, setPaymentCollectionReceiptPdfUrl] = useState('');
   const detailsRequest = useRef(0);
   const paymentAttempt = useRef(null);
-  const refundAttempt = useRef(null);
   const canViewRefunds = hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_VIEW');
   const canViewPayments = hasSessionPermission('RECEPTIONIST', 'PATIENT_PAYMENT_VIEW');
-  const canRequestRefunds = hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_REQUEST');
-  const canApproveRefunds = hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_APPROVE');
-  const canProcessRefunds = hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_PROCESS');
   const selectedPaymentMethod = paymentMethods.find((method) => method.id === paymentMethodId);
   const outstandingBalance = Number(
     selectedAppointment?.outstandingBalance ?? selectedAppointment?.outstandingAmount
@@ -231,15 +218,11 @@ export function AppointmentManagement({ onBook, onToast }) {
     detailsRequest.current = requestId;
     setSelectedAppointment(appointment);
     setPaymentHistory([]);
-    setRefundMethods([]);
     setDetailsError('');
     setDetailsLoading(true);
     paymentAttempt.current = null;
-    refundAttempt.current = null;
     setCollectionMode('SINGLE');
     setMixedPaymentEntries([createMixedPaymentEntry()]);
-    setRefundDraft(null);
-    setRefundExecutionDraft(null);
     setRefundReceipt(null);
     setRefundReceiptPdfUrl('');
     setPaymentReceipt(null);
@@ -253,30 +236,16 @@ export function AppointmentManagement({ onBook, onToast }) {
         fetchPaymentMethods(),
       ]);
       if (requestId !== detailsRequest.current) return;
-      let availableRefundMethods = [];
-      let refundMethodsError = '';
-      if (canRequestRefunds) {
-        try {
-          availableRefundMethods = await fetchRefundMethods();
-        } catch (failure) {
-          refundMethodsError = failure.message || 'Refund methods could not be loaded.';
-        }
-      }
-      if (requestId !== detailsRequest.current) return;
       const supportedMethods = methods.filter((method) =>
         ['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'].includes(normalizePaymentMethodCode(method))
       );
       setSelectedAppointment(details);
       setPaymentHistory(history);
       setPaymentMethods(supportedMethods);
-      setRefundMethods(availableRefundMethods.filter((method) =>
-        String(method.status ?? 'ACTIVE').toUpperCase() === 'ACTIVE'
-      ));
       setPaymentMethodId(supportedMethods[0]?.id ?? '');
       setPaymentAmount(Number(details.outstandingAmount) > 0
         ? String(details.outstandingAmount)
         : '');
-      setDetailsError(refundMethodsError);
     } catch (failure) {
       if (requestId === detailsRequest.current) {
         setDetailsError(failure.message || 'Appointment payment details could not be loaded.');
@@ -292,9 +261,6 @@ export function AppointmentManagement({ onBook, onToast }) {
     setDetailsError('');
     setPaymentHistory([]);
     paymentAttempt.current = null;
-    refundAttempt.current = null;
-    setRefundDraft(null);
-    setRefundExecutionDraft(null);
     setRefundReceipt(null);
     setRefundReceiptPdfUrl('');
     setPaymentReceipt(null);
@@ -443,151 +409,6 @@ export function AppointmentManagement({ onBook, onToast }) {
         : failure.message || 'Mixed payment could not be recorded.');
     } finally {
       setPaymentSubmitting(false);
-    }
-  }
-
-  function startRefundRequest(payment) {
-    setDetailsError('');
-    refundAttempt.current = null;
-    setRefundReceipt(null);
-    setRefundDraft({
-      paymentId: payment.paymentId,
-      refundMethodId: refundMethods[0]?.id ?? '',
-      amount: String(payment.remainingRefundableAmount ?? ''),
-      reason: '',
-    });
-  }
-
-  async function submitRefundRequest(event, payment) {
-    event.preventDefault();
-    if (!selectedAppointment?.id || !payment?.paymentId || !refundDraft) return;
-    const amountUnits = parseMoneyUnits(refundDraft.amount);
-    const remainingUnits = parseMoneyUnits(payment.remainingRefundableAmount);
-    if (amountUnits === null || amountUnits <= 0n) {
-      setDetailsError('Enter a refund amount greater than zero with no more than four decimal places.');
-      return;
-    }
-    if (remainingUnits === null || amountUnits > remainingUnits) {
-      setDetailsError('Refund amount cannot exceed the remaining refundable amount for this payment.');
-      return;
-    }
-    const method = refundMethods.find((item) => item.id === refundDraft.refundMethodId);
-    if (!method || String(method.status ?? 'ACTIVE').toUpperCase() !== 'ACTIVE') {
-      setDetailsError('Select an active refund method.');
-      return;
-    }
-
-    const payload = {
-      patientPaymentId: payment.paymentId,
-      refundMethodId: method.id,
-      amount: refundDraft.amount.trim(),
-      reason: refundDraft.reason.trim() || null,
-    };
-    const fingerprint = JSON.stringify(payload);
-    if (refundAttempt.current?.fingerprint !== fingerprint) {
-      refundAttempt.current = { fingerprint, key: createIdempotencyKey() };
-    }
-
-    setRefundSubmitting(true);
-    setDetailsError('');
-    let refundRequested = false;
-    try {
-      await requestPatientRefund(payload, refundAttempt.current.key);
-      refundRequested = true;
-      refundAttempt.current = null;
-      setRefundDraft(null);
-      const [details, history] = await Promise.all([
-        fetchAppointmentDetails(selectedAppointment.id),
-        fetchAppointmentPaymentHistory(selectedAppointment.id),
-      ]);
-      setSelectedAppointment(details);
-      setPaymentHistory(history);
-      setReloadKey((key) => key + 1);
-      onToast?.('Refund request submitted for approval.');
-    } catch (failure) {
-      setDetailsError(refundRequested
-        ? `Refund was requested, but the latest history could not be refreshed: ${failure.message || 'Refresh failed.'}`
-        : failure.message || 'Refund request could not be submitted.');
-    } finally {
-      setRefundSubmitting(false);
-    }
-  }
-
-  async function refreshRefundHistory() {
-    const [details, history] = await Promise.all([
-      fetchAppointmentDetails(selectedAppointment.id),
-      fetchAppointmentPaymentHistory(selectedAppointment.id),
-    ]);
-    setSelectedAppointment(details);
-    setPaymentHistory(history);
-    setReloadKey((key) => key + 1);
-  }
-
-  async function approveRefund(refundId) {
-    setDetailsError('');
-    setRefundActionSubmitting(refundId);
-    try {
-      await approvePatientRefund(refundId);
-      await refreshRefundHistory();
-      onToast?.('Refund approved.');
-    } catch (failure) {
-      setDetailsError(failure.message || 'Refund could not be approved.');
-    } finally {
-      setRefundActionSubmitting('');
-    }
-  }
-
-  function startRefundExecution(refund) {
-    setDetailsError('');
-    setRefundExecutionDraft({
-      refundId: refund.refundId,
-      executionMethod: '',
-      executedAmount: String(refund.amount ?? ''),
-      executedAt: new Date().toISOString().slice(0, 16),
-      executionReference: '',
-      executionNotes: '',
-    });
-  }
-
-  async function submitRefundExecution(event) {
-    event.preventDefault();
-    if (!refundExecutionDraft) return;
-    const method = refundExecutionDraft.executionMethod;
-    const amountUnits = parseMoneyUnits(refundExecutionDraft.executedAmount);
-    if (!['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'].includes(method)) {
-      setDetailsError('Select an execution method.');
-      return;
-    }
-    if (amountUnits === null || amountUnits <= 0n) {
-      setDetailsError('Enter a valid executed amount.');
-      return;
-    }
-    if (!refundExecutionDraft.executedAt) {
-      setDetailsError('Enter the actual execution date and time.');
-      return;
-    }
-
-    setDetailsError('');
-    setRefundActionSubmitting(refundExecutionDraft.refundId);
-    try {
-      await processPatientRefund(
-        refundExecutionDraft.refundId,
-        {
-          executionMethod: method,
-          executedAmount: refundExecutionDraft.executedAmount.trim(),
-          executedAt: new Date(refundExecutionDraft.executedAt).toISOString(),
-          executionReference: refundExecutionDraft.executionReference.trim() || null,
-          executionNotes: refundExecutionDraft.executionNotes.trim() || null,
-        },
-        createIdempotencyKey()
-      );
-      setRefundExecutionDraft(null);
-      await refreshRefundHistory();
-      onToast?.('Refund processed and receipt issued.');
-    } catch (failure) {
-      setDetailsError(failure.message || 'Manual refund could not be confirmed.');
-    } finally {
-      setRefundActionSubmitting('');
     }
   }
 
@@ -1017,90 +838,9 @@ export function AppointmentManagement({ onBook, onToast }) {
                               <td>{payment.status || '—'}</td>
                               <td>{payment.collectedBy || '—'}</td>
                               <td>
-                                {canRequestRefunds
-                                  && hasPositiveAmount(payment.remainingRefundableAmount) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => startRefundRequest(payment)}
-                                  >
-                                    Request refund
-                                  </button>
-                                )}
+                                —
                               </td>
                             </tr>
-                            {refundDraft?.paymentId === payment.paymentId && (
-                              <tr key={`${payment.paymentId}-refund-form`}>
-                                <td colSpan="9">
-                                  <form
-                                    className="appointment-refund-request"
-                                    onSubmit={(event) => void submitRefundRequest(event, payment)}
-                                  >
-                                    <h4>Request refund for {payment.paymentMethod || 'payment'}</h4>
-                                    <label>
-                                      Refund method
-                                      <select
-                                        aria-label={`Refund method ${payment.paymentId}`}
-                                        value={refundDraft.refundMethodId}
-                                        onChange={(event) => setRefundDraft((draft) => ({
-                                          ...draft, refundMethodId: event.target.value,
-                                        }))}
-                                        required
-                                      >
-                                        <option value="">Select a method</option>
-                                        {refundMethods.map((method) => (
-                                          <option key={method.id} value={method.id}>{method.name}</option>
-                                        ))}
-                                      </select>
-                                    </label>
-                                    <label>
-                                      Amount (up to {formatCurrency(
-                                        payment.remainingRefundableAmount, selectedAppointment.currency
-                                      )})
-                                      <input
-                                        aria-label={`Refund amount ${payment.paymentId}`}
-                                        type="number"
-                                        min="0.0001"
-                                        max={payment.remainingRefundableAmount}
-                                        step="0.0001"
-                                        value={refundDraft.amount}
-                                        onChange={(event) => setRefundDraft((draft) => ({
-                                          ...draft, amount: event.target.value,
-                                        }))}
-                                        required
-                                      />
-                                    </label>
-                                    <label>
-                                      Reason
-                                      <input
-                                        aria-label={`Refund reason ${payment.paymentId}`}
-                                        maxLength={500}
-                                        value={refundDraft.reason}
-                                        onChange={(event) => setRefundDraft((draft) => ({
-                                          ...draft, reason: event.target.value,
-                                        }))}
-                                      />
-                                    </label>
-                                    {!refundMethods.length && (
-                                      <p role="alert">No active refund method is configured for this hospital.</p>
-                                    )}
-                                    <div className="appointment-refund-actions">
-                                      <button type="button" onClick={() => {
-                                        refundAttempt.current = null;
-                                        setRefundDraft(null);
-                                      }}>
-                                        Cancel
-                                      </button>
-                                      <button
-                                        type="submit"
-                                        disabled={refundSubmitting || refundMethods.length === 0}
-                                      >
-                                        {refundSubmitting ? 'Submitting…' : 'Submit refund request'}
-                                      </button>
-                                    </div>
-                                  </form>
-                                </td>
-                              </tr>
-                            )}
                             {canViewRefunds && payment.refunds?.length > 0 && (
                               <tr key={`${payment.paymentId}-refund-history`}>
                                 <td colSpan="9">
@@ -1113,26 +853,6 @@ export function AppointmentManagement({ onBook, onToast }) {
                                         <span>{refund.refundMethod || '—'}</span>
                                         <span>{String(refund.status || '').replace(/_/g, ' ')}</span>
                                         <span>{refund.reason || 'No reason provided'}</span>
-                                      {canApproveRefunds && refund.status === 'REQUESTED' && (
-                                        <button
-                                          type="button"
-                                          disabled={refundActionSubmitting === refund.refundId}
-                                          onClick={() => void approveRefund(refund.refundId)}
-                                        >
-                                          {refundActionSubmitting === refund.refundId
-                                            ? 'Approving…'
-                                            : 'Approve refund'}
-                                        </button>
-                                      )}
-                                      {canProcessRefunds && refund.status === 'APPROVED' && (
-                                        <button
-                                          type="button"
-                                          disabled={refundActionSubmitting === refund.refundId}
-                                          onClick={() => startRefundExecution(refund)}
-                                        >
-                                          Confirm manual execution
-                                        </button>
-                                      )}
                                         {refund.status === 'PROCESSED' && refund.receiptNumber && (
                                           <button
                                             type="button"
@@ -1144,101 +864,6 @@ export function AppointmentManagement({ onBook, onToast }) {
                                       </div>
                                     ))}
                                   </div>
-                                  {refundExecutionDraft?.refundId
-                                    && payment.refunds.some((refund) =>
-                                      refund.refundId === refundExecutionDraft.refundId) && (
-                                    <form
-                                      className="appointment-refund-request"
-                                      onSubmit={(event) => void submitRefundExecution(event)}
-                                    >
-                                      <h4>Confirm offline refund execution</h4>
-                                      <label>
-                                        Execution method
-                                        <select
-                                          aria-label="Refund execution method"
-                                          value={refundExecutionDraft.executionMethod}
-                                          onChange={(event) => setRefundExecutionDraft((draft) => ({
-                                            ...draft,
-                                            executionMethod: event.target.value,
-                                            executionReference: event.target.value === 'CASH'
-                                              ? '' : draft.executionReference,
-                                          }))}
-                                          required
-                                        >
-                                          <option value="">Select a method</option>
-                                          <option value="CASH">Cash</option>
-                                          <option value="UPI">UPI</option>
-                                          <option value="CARD">Card</option>
-                                          <option value="BANK_TRANSFER">Bank Transfer</option>
-                                        </select>
-                                      </label>
-                                      <label>
-                                        Executed amount
-                                        <input
-                                          aria-label="Executed refund amount"
-                                          type="number"
-                                          min="0.0001"
-                                          step="0.0001"
-                                          value={refundExecutionDraft.executedAmount}
-                                          onChange={(event) => setRefundExecutionDraft((draft) => ({
-                                            ...draft,
-                                            executedAmount: event.target.value,
-                                          }))}
-                                          required
-                                        />
-                                      </label>
-                                      <label>
-                                        Execution date and time
-                                        <input
-                                          aria-label="Refund execution date and time"
-                                          type="datetime-local"
-                                          value={refundExecutionDraft.executedAt}
-                                          onChange={(event) => setRefundExecutionDraft((draft) => ({
-                                            ...draft,
-                                            executedAt: event.target.value,
-                                          }))}
-                                          required
-                                        />
-                                      </label>
-                                      <label>
-                                        External transaction/reference (optional)
-                                        <input
-                                          aria-label="Refund execution reference"
-                                          maxLength={255}
-                                          value={refundExecutionDraft.executionReference}
-                                          onChange={(event) => setRefundExecutionDraft((draft) => ({
-                                            ...draft,
-                                            executionReference: event.target.value,
-                                          }))}
-                                        />
-                                      </label>
-                                      <label>
-                                        Confirmation notes
-                                        <input
-                                          aria-label="Refund execution notes"
-                                          maxLength={500}
-                                          value={refundExecutionDraft.executionNotes}
-                                          onChange={(event) => setRefundExecutionDraft((draft) => ({
-                                            ...draft,
-                                            executionNotes: event.target.value,
-                                          }))}
-                                        />
-                                      </label>
-                                      <div className="appointment-refund-actions">
-                                        <button type="button" onClick={() => setRefundExecutionDraft(null)}>
-                                          Cancel
-                                        </button>
-                                        <button
-                                          type="submit"
-                                          disabled={refundActionSubmitting === refundExecutionDraft.refundId}
-                                        >
-                                          {refundActionSubmitting === refundExecutionDraft.refundId
-                                            ? 'Confirming…'
-                                            : 'Confirm manual execution'}
-                                        </button>
-                                      </div>
-                                    </form>
-                                  )}
                                 </td>
                               </tr>
                             )}

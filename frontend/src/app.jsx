@@ -6,11 +6,14 @@ import { usePathname } from './routes/hooks';
 import { ThemeProvider } from './theme/theme-provider';
 
 function App({ children }) {
-  useScrollToTop();
+  const pathname = usePathname();
+  useScrollToTop(pathname);
+  useEffect(() => {
+    document.documentElement.removeAttribute('data-hms-auth-suspended');
+  }, [pathname]);
   return <ThemeProvider>{children}</ThemeProvider>;
 }
-function useScrollToTop() {
-  const pathname = usePathname();
+function useScrollToTop(pathname) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);

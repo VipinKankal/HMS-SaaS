@@ -50,7 +50,7 @@ public class SessionManagementService {
 
     @Transactional
     public void revokeSession(UUID userId, UUID sessionId) {
-        RefreshToken token = refreshTokens.findById(sessionId)
+        RefreshToken token = refreshTokens.findByIdForUpdate(sessionId)
                 .orElseThrow(SessionManagementService::notFound);
         if (!userId.equals(token.getUserId())) throw notFound();
         if (token.getRevokedAt() == null) {

@@ -1,19 +1,31 @@
 import '../styles/BillingPayments.css';
 
+import Pagination from '@mui/material/Pagination';
 import { useRef, useMemo, useState, useEffect } from 'react';
 import {
   X,
+  Plus,
+  Check,
   Search,
+  Clock3,
+  Download,
   RotateCcw,
+  ArrowLeft,
   CreditCard,
   AlertCircle,
+  WalletCards,
+  ReceiptText,
+  ArrowUpRight,
+  ArrowDownLeft,
+  MoreHorizontal,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 import { fetchPatientDirectory } from '../../patients/services/patientApi';
 import { hasSessionPermission } from '../../../../../services/sessionManager';
 import {
   fetchRefundMethods,
-  requestPatientRefund,
+  executeDirectPatientRefund,
 } from '../../appointments/services/appointmentApi';
 import {
   fetchPatientBills,
@@ -25,9 +37,24 @@ import {
 } from '../services/billingApi';
 
 const money = (value) =>
-  new Intl.NumberFormat(undefined, { style: 'currency', currency: 'INR' }).format(
-    Number(value) || 0
-  );
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+  }).format(Number(value) || 0);
+
+const INVOICES_PER_PAGE = 10;
+
+function normalizeRefundExecutionMethod(method) {
+  const value = `${method?.code ?? ''} ${method?.name ?? ''}`
+    .trim()
+    .toUpperCase();
+  if (value.includes('UPI')) return 'UPI';
+  if (value.includes('CARD')) return 'CARD';
+  if (value.includes('CASH')) return 'CASH';
+  return 'BANK_TRANSFER';
+}
 
 function createIdempotencyKey() {
   return (
@@ -56,6 +83,34 @@ function getPatientName(patient) {
   );
 }
 
+function formatRelativeDateTime(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const now = new Date();
+  const todayStr = now.toDateString();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const timeStr = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  if (date.toDateString() === todayStr) return `Today, ${timeStr}`;
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function MiniSparkline({ heights = [38, 62, 48, 84, 58, 92, 74, 100] }) {
+  return (
+    <span className="billing-metric-spark" aria-hidden="true">
+      {heights.map((height, index) => (
+        <i key={index} style={{ height: `${height}%` }} />
+      ))}
+    </span>
+  );
+}
+
 export function BillingPayments({ onToast }) {
   const [patient, setPatient] = useState(null);
   const [patientDetails, setPatientDetails] = useState({});
@@ -68,8 +123,11 @@ export function BillingPayments({ onToast }) {
   const [refundSubmitting, setRefundSubmitting] = useState(false);
   const [refundDraft, setRefundDraft] = useState(null);
   const [billingRecords, setBillingRecords] = useState([]);
+  const [dashboardPayments, setDashboardPayments] = useState([]);
+  const [dashboardRefunds, setDashboardRefunds] = useState([]);
   const [recordsFilter, setRecordsFilter] = useState('ALL');
   const [recordsSearch, setRecordsSearch] = useState('');
+  const [invoicePage, setInvoicePage] = useState(1);
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [paymentBillId, setPaymentBillId] = useState('');
   const [paymentMethodId, setPaymentMethodId] = useState('');
@@ -83,13 +141,15 @@ export function BillingPayments({ onToast }) {
 
   const paymentAttempt = useRef(null);
   const refundAttempt = useRef(null);
-  const autoSelectBillRef = useRef(false);
+  const autoSelectBillRef = useRef(null);
+  const refundAutoPaymentRef = useRef(null);
 
   const canCollectPayments = hasSessionPermission('RECEPTIONIST', 'PATIENT_PAYMENT_CREATE');
-  const canRequestRefunds =
-    hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_REQUEST') &&
-    hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_VIEW') &&
-    hasSessionPermission('RECEPTIONIST', 'PATIENT_PAYMENT_VIEW');
+  const canViewPayments = hasSessionPermission('RECEPTIONIST', 'PATIENT_PAYMENT_VIEW');
+  const canViewRefunds = hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_VIEW');
+  const canExecuteRefunds =
+    hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_EXECUTE') &&
+    hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_VIEW');
 
   useEffect(() => {
     let active = true;
@@ -101,6 +161,26 @@ export function BillingPayments({ onToast }) {
       .catch((failure) => {
         if (active) setError(failure.message || 'Payment methods could not be loaded.');
       });
+
+    if (canViewPayments) {
+      fetchPatientPayments()
+        .then((rows) => {
+          if (active) setDashboardPayments(rows);
+        })
+        .catch((failure) => {
+          if (active) setError(failure.message || 'Recent payments could not be loaded.');
+        });
+    }
+
+    if (canViewRefunds) {
+      fetchPatientRefunds()
+        .then((rows) => {
+          if (active) setDashboardRefunds(rows);
+        })
+        .catch((failure) => {
+          if (active) setError(failure.message || 'Refund requests could not be loaded.');
+        });
+    }
 
     fetchBillingRecords()
       .then(async (billRows) => {
@@ -137,7 +217,7 @@ export function BillingPayments({ onToast }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [canViewPayments, canViewRefunds]);
 
   useEffect(() => {
     if (!patient) {
@@ -152,11 +232,13 @@ export function BillingPayments({ onToast }) {
         if (!active) return;
         setBills(billRows);
         if (autoSelectBillRef.current) {
-          autoSelectBillRef.current = false;
-          const firstDue = billRows.find((b) => Number(b.outstandingAmount) > 0);
-          if (firstDue) {
-            setPaymentBillId(firstDue.id);
-            setPaymentAmount(String(firstDue.outstandingAmount));
+          const requestedBill = billRows.find((bill) => bill.id === autoSelectBillRef.current);
+          const firstDue = billRows.find((bill) => Number(bill.outstandingAmount) > 0);
+          const selectedBill = requestedBill?.outstandingAmount > 0 ? requestedBill : firstDue;
+          autoSelectBillRef.current = null;
+          if (selectedBill) {
+            setPaymentBillId(selectedBill.id);
+            setPaymentAmount(String(selectedBill.outstandingAmount));
           }
         }
       })
@@ -172,7 +254,7 @@ export function BillingPayments({ onToast }) {
   }, [patient]);
 
   useEffect(() => {
-    if (!patient || !refundOpen || !canRequestRefunds) return undefined;
+    if (!patient || !refundOpen || !canExecuteRefunds) return undefined;
     let active = true;
     setRefundLoading(true);
     setPatientPayments([]);
@@ -190,6 +272,46 @@ export function BillingPayments({ onToast }) {
         setPatientPayments(payments);
         setPatientRefunds(refunds);
         setRefundMethods(methods);
+        const preferredBillId = refundAutoPaymentRef.current;
+        const committedRefunds = new Map();
+        refunds.forEach((refund) => {
+          if (!['APPROVED', 'PROCESSED'].includes(refund.status)) return;
+          const units = parseMoneyUnits(refund.amount);
+          if (units !== null) {
+            committedRefunds.set(
+              refund.patientPaymentId,
+              (committedRefunds.get(refund.patientPaymentId) || 0n) + units
+            );
+          }
+        });
+        const eligible =
+          payments.find((payment) => {
+            if (!['SUCCESS', 'COMPLETED'].includes(payment.status)) return false;
+            if (preferredBillId && payment.patientBillId !== preferredBillId) return false;
+            const amount = parseMoneyUnits(payment.amount);
+            if (amount === null) return false;
+            return amount - (committedRefunds.get(payment.id) || 0n) > 0n;
+          }) ||
+          payments.find(
+            (payment) =>
+              ['SUCCESS', 'COMPLETED'].includes(payment.status) &&
+              parseMoneyUnits(payment.amount) !== null &&
+              parseMoneyUnits(payment.amount) - (committedRefunds.get(payment.id) || 0n) > 0n
+          );
+        if (eligible) {
+          const remainingUnits =
+            parseMoneyUnits(eligible.amount) - (committedRefunds.get(eligible.id) || 0n);
+          setRefundDraft({
+            patientPaymentId: eligible.id,
+            refundMethodId: '',
+            amount: formatMoneyUnits(remainingUnits),
+            reason: '',
+            executionMethod: '',
+            executionReference: '',
+            executionNotes: '',
+          });
+        }
+        refundAutoPaymentRef.current = null;
       })
       .catch((failure) => {
         if (active) setError(failure.message || 'Refund details could not be loaded.');
@@ -200,7 +322,7 @@ export function BillingPayments({ onToast }) {
     return () => {
       active = false;
     };
-  }, [patient, refundOpen, canRequestRefunds]);
+  }, [patient, refundOpen, canExecuteRefunds]);
 
   const outstandingBills = useMemo(
     () => bills.filter((bill) => Number(bill.outstandingAmount) > 0),
@@ -237,55 +359,94 @@ export function BillingPayments({ onToast }) {
     });
   }, [patientPayments, patientRefunds]);
 
-  const patientBillingSummaries = useMemo(() => {
-    const summaries = new Map();
-    billingRecords.forEach((bill) => {
-      const patientId = bill.patientId || '';
-      const patientMrn = bill.patientMrn || patientDetails[patientId]?.uhid || '';
-      const key = patientId || patientMrn || bill.id;
-      const summary = summaries.get(key) ?? {
-        key,
-        patientId,
-        patientMrn,
-        patientDisplayId: patientMrn || patientId || '—',
-        patientName: patientDetails[patientId]?.name || bill.patientName || 'Name unavailable',
-        totalBills: 0,
-        totalAmount: 0,
-        paidAmount: 0,
-        dueAmount: 0,
-      };
-      summary.totalBills += 1;
-      summary.totalAmount += Number(bill.grandTotal) || 0;
-      summary.paidAmount += Number(bill.paidAmount) || 0;
-      summary.dueAmount += Number(bill.outstandingAmount) || 0;
-      summaries.set(key, summary);
-    });
-    return [...summaries.values()].map((summary) => ({
-      ...summary,
-      status: summary.dueAmount <= 0 ? 'PAID' : summary.paidAmount > 0 ? 'PARTIAL' : 'DUE',
-    }));
-  }, [billingRecords, patientDetails]);
+  const invoiceRows = useMemo(
+    () =>
+      billingRecords.map((bill) => ({
+        ...bill,
+        patientDisplayId:
+          bill.patientMrn || patientDetails[bill.patientId]?.uhid || bill.patientId || '—',
+        patientName:
+          patientDetails[bill.patientId]?.name || bill.patientName || 'Name unavailable',
+        department: bill.items?.[0]?.serviceNameSnapshot || '—',
+        date: bill.issuedAt || bill.createdAt,
+        status:
+          Number(bill.outstandingAmount) <= 0
+            ? 'PAID'
+            : Number(bill.paidAmount) > 0
+              ? 'PARTIAL'
+              : 'DUE',
+      })),
+    [billingRecords, patientDetails]
+  );
 
   const filteredBillingSummaries = useMemo(() => {
     const query = recordsSearch.trim().toLowerCase();
-    return patientBillingSummaries.filter((summary) => {
-      if (recordsFilter === 'DUE' && summary.status === 'PAID') return false;
-      if (recordsFilter === 'PAID' && summary.status !== 'PAID') return false;
+    return invoiceRows.filter((invoice) => {
+      if (recordsFilter === 'DUE' && invoice.status !== 'DUE') return false;
+      if (recordsFilter === 'PARTIAL' && invoice.status !== 'PARTIAL') return false;
+      if (recordsFilter === 'PAID' && invoice.status !== 'PAID') return false;
       if (!query) return true;
       return (
-        summary.patientName.toLowerCase().includes(query) ||
-        summary.patientDisplayId.toLowerCase().includes(query)
+        invoice.patientName.toLowerCase().includes(query) ||
+        invoice.patientDisplayId.toLowerCase().includes(query) ||
+        String(invoice.billNumber || '').toLowerCase().includes(query)
       );
     });
-  }, [patientBillingSummaries, recordsFilter, recordsSearch]);
+  }, [invoiceRows, recordsFilter, recordsSearch]);
 
-  function selectPatient(summary, { openPayment = false } = {}) {
-    if (!summary.patientId) return;
-    autoSelectBillRef.current = openPayment;
+  useEffect(() => {
+    setInvoicePage(1);
+  }, [recordsFilter, recordsSearch]);
+
+  const invoicePageCount = Math.max(
+    1,
+    Math.ceil(filteredBillingSummaries.length / INVOICES_PER_PAGE)
+  );
+  const currentInvoicePage = Math.min(invoicePage, invoicePageCount);
+  const visibleInvoices = filteredBillingSummaries.slice(
+    (currentInvoicePage - 1) * INVOICES_PER_PAGE,
+    currentInvoicePage * INVOICES_PER_PAGE
+  );
+
+  const totalCollected = billingRecords.reduce(
+    (sum, bill) => sum + (Number(bill.paidAmount) || 0),
+    0
+  );
+  const totalOutstanding = billingRecords.reduce(
+    (sum, bill) => sum + (Number(bill.outstandingAmount) || 0),
+    0
+  );
+  const todayKey = new Date().toLocaleDateString('en-CA');
+  const paymentsToday = dashboardPayments.filter((payment) => {
+    const date = payment.paidAt || payment.createdAt;
+    return (
+      ['SUCCESS', 'COMPLETED'].includes(payment.status) &&
+      date &&
+      new Date(date).toLocaleDateString('en-CA') === todayKey
+    );
+  }).length;
+  const processedRefunds = dashboardRefunds.filter((refund) => refund.status === 'PROCESSED');
+  const billById = new Map(billingRecords.map((bill) => [bill.id, bill]));
+  const paymentById = new Map(dashboardPayments.map((payment) => [payment.id, payment]));
+  const recentPayments = [...dashboardPayments]
+    .sort(
+      (left, right) =>
+        new Date(right.paidAt || right.createdAt || 0) -
+        new Date(left.paidAt || left.createdAt || 0)
+    )
+    .slice(0, 4);
+  const recentRefunds = [...dashboardRefunds]
+    .sort((left, right) => new Date(right.createdAt || 0) - new Date(left.createdAt || 0))
+    .slice(0, 4);
+
+  function selectPatient(invoice, { openPayment = false } = {}) {
+    if (!invoice.patientId) return;
+    autoSelectBillRef.current = openPayment ? invoice.id : null;
+    refundAutoPaymentRef.current = openPayment ? null : invoice.id;
     setPatient({
-      id: summary.patientId,
-      firstName: summary.patientName,
-      uhid: summary.patientMrn,
+      id: invoice.patientId,
+      firstName: invoice.patientName,
+      uhid: invoice.patientDisplayId,
     });
     setBills([]);
     setPaymentBillId('');
@@ -293,17 +454,6 @@ export function BillingPayments({ onToast }) {
     setRefundOpen(false);
     setRefundDraft(null);
     setPaymentModalOpen(openPayment);
-  }
-
-  function clearSelectedPatient() {
-    setPatient(null);
-    setBills([]);
-    setPaymentBillId('');
-    setPaymentAmount('');
-    setReferenceNumber('');
-    setRefundOpen(false);
-    setRefundDraft(null);
-    setPaymentModalOpen(false);
   }
 
   function handleSelectPaymentBill(billId) {
@@ -314,16 +464,6 @@ export function BillingPayments({ onToast }) {
     } else {
       setPaymentAmount('');
     }
-  }
-
-  function startRefundRequest(payment) {
-    setRefundDraft({
-      patientPaymentId: payment.id,
-      refundMethodId: '',
-      amount: payment.remainingRefundableAmount,
-      reason: '',
-    });
-    setError('');
   }
 
   async function submitRefundRequest(event) {
@@ -353,6 +493,9 @@ export function BillingPayments({ onToast }) {
       refundMethodId: method.id,
       amount: refundDraft.amount.trim(),
       reason: refundDraft.reason.trim() || null,
+      executionMethod: normalizeRefundExecutionMethod(method),
+      executionReference: refundDraft.executionReference.trim() || null,
+      executionNotes: refundDraft.executionNotes.trim() || null,
     };
     const fingerprint = JSON.stringify(payload);
     if (refundAttempt.current?.fingerprint !== fingerprint) {
@@ -362,12 +505,20 @@ export function BillingPayments({ onToast }) {
     setError('');
     let refundRequested = false;
     try {
-      await requestPatientRefund(payload, refundAttempt.current.key);
+      const executedRefund = await executeDirectPatientRefund(payload, refundAttempt.current.key);
       refundRequested = true;
       refundAttempt.current = null;
       setRefundDraft(null);
-      setPatientRefunds(await fetchPatientRefunds(patient.id));
-      onToast?.('Refund request submitted for approval.');
+      setRefundOpen(false);
+      const [patientRefundRows, allRefundRows] = await Promise.all([
+        fetchPatientRefunds(patient.id),
+        fetchPatientRefunds(),
+      ]);
+      setPatientRefunds(patientRefundRows);
+      setDashboardRefunds(allRefundRows);
+      onToast?.(
+        `Refund executed${executedRefund.processedByName ? ` by ${executedRefund.processedByName}` : ''}.`
+      );
     } catch (failure) {
       setError(
         refundRequested
@@ -384,12 +535,16 @@ export function BillingPayments({ onToast }) {
     setLoading(true);
     setError('');
     try {
-      const [billRows, allBillRows] = await Promise.all([
+      const [billRows, allBillRows, paymentRows, refundRows] = await Promise.all([
         fetchPatientBills(patient.id),
         fetchBillingRecords(),
+        canViewPayments ? fetchPatientPayments() : Promise.resolve(dashboardPayments),
+        canViewRefunds ? fetchPatientRefunds() : Promise.resolve(dashboardRefunds),
       ]);
       setBills(billRows);
       setBillingRecords(allBillRows);
+      setDashboardPayments(paymentRows);
+      setDashboardRefunds(refundRows);
     } catch (failure) {
       setError(failure.message || 'Patient billing records could not be loaded.');
     } finally {
@@ -400,13 +555,23 @@ export function BillingPayments({ onToast }) {
   async function collectPayment(event) {
     event.preventDefault();
     const bill = outstandingBills.find((item) => item.id === paymentBillId);
-    if (!bill || !paymentMethodId || Number(paymentAmount) <= 0) return;
+    const amount = Number(paymentAmount);
+    if (!bill || !paymentMethodId || !Number.isFinite(amount) || amount <= 0) {
+      setError('Select an outstanding bill, payment method, and valid amount.');
+      return;
+    }
+    if (amount > Number(bill.outstandingAmount)) {
+      setError(
+        `Payment amount cannot exceed the outstanding balance of ${money(bill.outstandingAmount)}.`
+      );
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
       const payload = {
         paymentMethodId,
-        amount: Number(paymentAmount),
+        amount,
         currencyCode: 'INR',
         referenceNumber: referenceNumber.trim() || null,
       };
@@ -430,194 +595,365 @@ export function BillingPayments({ onToast }) {
   }
 
   const selectedPatientName = patient ? getPatientName(patient) : '';
+  const activePaymentBill = outstandingBills.find((bill) => bill.id === paymentBillId);
+  const dueInvoicesCount = invoiceRows.filter(
+    (invoice) => Number(invoice.outstandingAmount) > 0
+  ).length;
+
+  function exportInvoices() {
+    const rows = [
+      ['Invoice', 'Patient', 'Department', 'Date', 'Amount', 'Balance due', 'Status'],
+      ...filteredBillingSummaries.map((invoice) => [
+        invoice.billNumber || invoice.id,
+        invoice.patientName,
+        invoice.department,
+        invoice.date ? new Date(invoice.date).toLocaleDateString() : '',
+        invoice.grandTotal,
+        invoice.outstandingAmount,
+        invoice.status,
+      ]),
+    ];
+    const csv = rows
+      .map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(','))
+      .join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'patient-invoices.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <section className="billing-page" aria-labelledby="billing-page-title">
       <header className="billing-page-heading">
         <div>
-          <div className="eyebrow">
-            RECEPTION WORKSPACE <span className="live-dot" /> BILLING DESK
+          <div className="billing-eyebrow">
+            <i aria-hidden="true" />
+            FINANCE OPERATIONS
           </div>
-          <h1 id="billing-page-title">Billing &amp; Payments</h1>
-          <p>Review patient-wise billing records, collect payments, and request refunds.</p>
+          <h1 id="billing-page-title">Billing & payments</h1>
+          <p>Manage patient invoices, collect payments, and handle refund requests.</p>
         </div>
-        {patient && (
-          <div className="billing-page-actions">
-            {canRequestRefunds && (
-              <button
-                type="button"
-                className="billing-secondary-button"
-                onClick={() => {
-                  setRefundOpen((prev) => !prev);
-                  setRefundDraft(null);
-                }}
-              >
-                <RotateCcw aria-hidden="true" />
-                {refundOpen ? 'Close refund panel' : 'Request refund'}
-              </button>
-            )}
-            <button
-              type="button"
-              className="billing-secondary-button"
-              onClick={clearSelectedPatient}
-            >
-              <X aria-hidden="true" /> Clear selection
-            </button>
-          </div>
-        )}
+        <div className="billing-page-actions">
+          <button type="button" className="billing-secondary-button" onClick={exportInvoices}>
+            <Download aria-hidden="true" /> Export
+          </button>
+          <button
+            type="button"
+            className="billing-add-button"
+            disabled={!canCollectPayments || !dueInvoicesCount}
+            onClick={() => {
+              const firstDue = invoiceRows.find(
+                (invoice) => Number(invoice.outstandingAmount) > 0
+              );
+              if (firstDue) selectPatient(firstDue, { openPayment: true });
+            }}
+          >
+            <Plus aria-hidden="true" /> Collect payment
+          </button>
+        </div>
       </header>
 
-      {error && !paymentModalOpen && (
+      {error && !paymentModalOpen && !refundOpen && (
         <div className="billing-error" role="alert">
           <AlertCircle aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
+      <section className="billing-metrics" aria-label="Billing overview">
+        <article className="billing-metric-card">
+          <div className="billing-metric-label">
+            Total collected
+            <span className="billing-metric-icon teal">
+              <WalletCards aria-hidden="true" />
+            </span>
+          </div>
+          <strong>{billingRecordsLoading ? '—' : money(totalCollected)}</strong>
+          <div className="billing-metric-foot">
+            <small className="billing-metric-trend">
+              ↗ Across {billingRecords.length} invoices
+            </small>
+            <MiniSparkline heights={[34, 48, 42, 68, 54, 78, 72, 95]} />
+          </div>
+        </article>
+
+        <article className="billing-metric-card">
+          <div className="billing-metric-label">
+            Outstanding balance
+            <span className="billing-metric-icon amber">
+              <Clock3 aria-hidden="true" />
+            </span>
+          </div>
+          <strong>{billingRecordsLoading ? '—' : money(totalOutstanding)}</strong>
+          <div className="billing-metric-foot">
+            <small>{dueInvoicesCount} invoices awaiting payment</small>
+            <MiniSparkline heights={[46, 72, 54, 88, 62, 94, 78, 86]} />
+          </div>
+        </article>
+
+        <article className="billing-metric-card">
+          <div className="billing-metric-label">
+            Payments today
+            <span className="billing-metric-icon blue">
+              <CreditCard aria-hidden="true" />
+            </span>
+          </div>
+          <strong>
+            {canViewPayments ? paymentsToday : '—'} <small>transactions</small>
+          </strong>
+          <div className="billing-metric-foot">
+            <small className="billing-metric-trend">↗ Successful payments today</small>
+            <MiniSparkline heights={[42, 58, 46, 78, 60, 86, 68, 92]} />
+          </div>
+        </article>
+
+        <article className="billing-metric-card">
+          <div className="billing-metric-label">
+            Refunds completed
+            <span className="billing-metric-icon rose">
+              <ReceiptText aria-hidden="true" />
+            </span>
+          </div>
+          <strong>
+            {canViewRefunds ? processedRefunds.length : '—'} <small>refunds</small>
+          </strong>
+          <div className="billing-metric-foot">
+            <small>
+              {canViewRefunds
+                ? `${processedRefunds.length} successfully processed`
+                : 'View permission required'}
+            </small>
+          </div>
+        </article>
+      </section>
+
       {refundOpen && patient && (
-        <article className="billing-payment-card billing-refund-card">
-          <header className="billing-card-heading">
-            <div>
-              <span className="billing-card-kicker">REFUND REQUEST</span>
-              <h2>Request refund for {selectedPatientName}</h2>
-              <p>Select a completed payment with an available refundable balance.</p>
-            </div>
-            <button
-              type="button"
-              className="billing-close-button"
-              aria-label="Close refund panel"
-              onClick={() => {
-                setRefundOpen(false);
-                setRefundDraft(null);
-              }}
-            >
-              <X aria-hidden="true" />
-            </button>
-          </header>
+        <div
+          className="billing-payment-dialog-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setRefundOpen(false);
+              setRefundDraft(null);
+              refundAutoPaymentRef.current = null;
+            }
+          }}
+        >
+          <article
+            className="billing-payment-dialog billing-refund-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="billing-refund-title"
+          >
+            <header className="billing-modal-header">
+              <button
+                type="button"
+                className="billing-modal-icon-btn"
+                aria-label="Back"
+                onClick={() => {
+                  setRefundOpen(false);
+                  setRefundDraft(null);
+                  refundAutoPaymentRef.current = null;
+                }}
+              >
+                <ArrowLeft aria-hidden="true" />
+              </button>
+              <div className="billing-modal-title-group">
+                <span className="billing-card-kicker">REFUND REQUEST</span>
+                <h2 id="billing-refund-title">Request a refund</h2>
+                <p>Select the payment and enter the refund details.</p>
+              </div>
+              <button
+                type="button"
+                className="billing-modal-icon-btn"
+                aria-label="Close refund panel"
+                onClick={() => {
+                  setRefundOpen(false);
+                  setRefundDraft(null);
+                  refundAutoPaymentRef.current = null;
+                }}
+              >
+                <X aria-hidden="true" />
+              </button>
+            </header>
 
-          {refundLoading ? (
-            <p className="billing-state">Loading payments and refund methods…</p>
-          ) : refundablePayments.length ? (
-            refundDraft ? (
-              <form className="billing-refund-form" onSubmit={submitRefundRequest}>
-                <div className="billing-refund-form-grid">
-                  <label className="billing-field">
-                    <span>Refund method</span>
-                    <select
-                      required
-                      value={refundDraft.refundMethodId}
-                      onChange={(event) =>
-                        setRefundDraft((draft) => ({
-                          ...draft,
-                          refundMethodId: event.target.value,
-                        }))
-                      }
-                    >
-                      <option value="">Select a refund method</option>
-                      {refundMethods.map((method) => (
-                        <option key={method.id} value={method.id}>
-                          {method.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="billing-field">
-                    <span>
-                      Amount (INR) · max{' '}
-                      {money(
-                        refundDraft.patientPaymentId
-                          ? refundablePayments.find(
-                              (row) => row.id === refundDraft.patientPaymentId
-                            )?.remainingRefundableAmount
-                          : 0
-                      )}
-                    </span>
-                    <input
-                      aria-label="Refund amount"
-                      type="number"
-                      min="0.0001"
-                      max={
-                        refundablePayments.find((row) => row.id === refundDraft.patientPaymentId)
-                          ?.remainingRefundableAmount
-                      }
-                      step="0.0001"
-                      required
-                      value={refundDraft.amount}
-                      onChange={(event) =>
-                        setRefundDraft((draft) => ({ ...draft, amount: event.target.value }))
-                      }
-                    />
-                  </label>
-
-                  <label className="billing-field billing-refund-reason">
-                    <span>Reason</span>
-                    <input
-                      aria-label="Refund reason"
-                      maxLength="500"
-                      placeholder="Enter reason for refund approval"
-                      required
-                      value={refundDraft.reason}
-                      onChange={(event) =>
-                        setRefundDraft((draft) => ({ ...draft, reason: event.target.value }))
-                      }
-                    />
-                  </label>
+            <div className="billing-modal-body">
+              {error && (
+                <div className="billing-error" role="alert">
+                  <AlertCircle aria-hidden="true" />
+                  <span>{error}</span>
                 </div>
+              )}
 
-                <div className="billing-refund-actions">
-                  <button
-                    type="button"
-                    className="billing-secondary-button"
-                    onClick={() => setRefundDraft(null)}
-                  >
-                    Back to payments
-                  </button>
-                  <button
-                    type="submit"
-                    className="billing-add-button"
-                    disabled={
-                      !refundDraft.refundMethodId || !refundDraft.reason.trim() || refundSubmitting
-                    }
-                  >
-                    <RotateCcw aria-hidden="true" /> Submit refund request
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="billing-charge-list">
-                <p className="billing-refund-hint">
-                  Select the payment for which you want to request a refund.
-                </p>
-                {refundablePayments.map((payment) => {
-                  const bill = bills.find((row) => row.id === payment.patientBillId);
-                  return (
-                    <div key={payment.id} className="billing-refund-payment-row">
-                      <div className="billing-refund-payment-info">
-                        <strong>{bill?.billNumber || payment.patientBillId}</strong>
-                        <span>
-                          Paid {money(payment.amount)} · Refundable{' '}
-                          <strong>{money(payment.remainingRefundableAmount)}</strong>
-                        </span>
+              {refundLoading ? (
+                <p className="billing-state">Loading payments and refund methods…</p>
+              ) : refundablePayments.length ? (
+                refundDraft ? (
+                  <form className="billing-refund-form" onSubmit={submitRefundRequest}>
+                    {(() => {
+                      const selectedPayment = refundablePayments.find(
+                        (row) => row.id === refundDraft.patientPaymentId
+                      );
+                      const selectedBill = selectedPayment
+                        ? bills.find((row) => row.id === selectedPayment.patientBillId)
+                        : null;
+                      const methodLabel =
+                        paymentMethods.find((m) => m.id === selectedPayment?.paymentMethodId)
+                          ?.name || 'Payment';
+                      return (
+                        <div className="billing-refund-selected-payment">
+                          <span className="billing-refund-selected-icon">
+                            <RotateCcw aria-hidden="true" />
+                          </span>
+                          <div>
+                            <strong>{selectedPatientName}</strong>
+                            <span>
+                              {selectedBill?.billNumber || selectedPayment?.patientBillId || '—'} ·{' '}
+                              {methodLabel}
+                            </span>
+                          </div>
+                          <div className="billing-refund-selected-balance">
+                            <span>Payment amount</span>
+                            <strong>{money(selectedPayment?.amount)}</strong>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    <div className="billing-refund-form-grid">
+                      <div className="billing-field">
+                        <div className="billing-field-label-row">
+                          <label htmlFor="refund-amount-input">Refund amount</label>
+                          <span className="billing-currency-tag">INR</span>
+                        </div>
+                        <div className="billing-amount-input-wrap">
+                          <span className="billing-currency-prefix">₹</span>
+                          <input
+                            id="refund-amount-input"
+                            aria-label="Refund amount"
+                            type="number"
+                            min="0.0001"
+                            max={
+                              refundablePayments.find(
+                                (row) => row.id === refundDraft.patientPaymentId
+                              )?.remainingRefundableAmount
+                            }
+                            step="0.0001"
+                            required
+                            value={refundDraft.amount}
+                            onChange={(event) =>
+                              setRefundDraft((draft) => ({ ...draft, amount: event.target.value }))
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="billing-max-pill"
+                            onClick={() => {
+                              const maxVal = refundablePayments.find(
+                                (row) => row.id === refundDraft.patientPaymentId
+                              )?.remainingRefundableAmount;
+                              if (maxVal) {
+                                setRefundDraft((draft) => ({ ...draft, amount: String(maxVal) }));
+                              }
+                            }}
+                          >
+                            MAX
+                          </button>
+                        </div>
+                        <small className="billing-field-hint">
+                          Maximum refundable:{' '}
+                          {money(
+                            refundDraft.patientPaymentId
+                              ? refundablePayments.find(
+                                  (row) => row.id === refundDraft.patientPaymentId
+                                )?.remainingRefundableAmount
+                              : 0
+                          )}
+                        </small>
                       </div>
+
+                      <label className="billing-field">
+                        <span>Refund method</span>
+                        <select
+                          required
+                          value={refundDraft.refundMethodId}
+                          onChange={(event) =>
+                            setRefundDraft((draft) => ({
+                              ...draft,
+                              refundMethodId: event.target.value,
+                            }))
+                          }
+                        >
+                          <option value="">Select a refund method</option>
+                          {refundMethods.map((method) => (
+                            <option key={method.id} value={method.id}>
+                              {method.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="billing-field">
+                        <span>Reason for refund</span>
+                        <textarea
+                          aria-label="Refund reason"
+                          maxLength="500"
+                          placeholder="Explain why this refund is being requested"
+                          required
+                          value={refundDraft.reason}
+                          onChange={(event) =>
+                            setRefundDraft((draft) => ({ ...draft, reason: event.target.value }))
+                          }
+                        />
+                      </label>
+                    </div>
+
+                    <div className="billing-modal-notice">
+                      <AlertCircle aria-hidden="true" />
+                      <span>
+                        Submitting processes the refund against the selected payment record.
+                      </span>
+                    </div>
+
+                    <div className="billing-refund-actions">
                       <button
                         type="button"
-                        className="billing-icon-action"
-                        onClick={() => startRefundRequest(payment)}
+                        className="billing-secondary-button"
+                        onClick={() => {
+                          setRefundOpen(false);
+                          setRefundDraft(null);
+                          refundAutoPaymentRef.current = null;
+                        }}
                       >
-                        Select payment
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="billing-add-button"
+                        disabled={
+                          !refundDraft.refundMethodId ||
+                          !refundDraft.reason.trim() ||
+                          refundSubmitting
+                        }
+                      >
+                        <RotateCcw aria-hidden="true" /> Submit refund
                       </button>
                     </div>
-                  );
-                })}
-              </div>
-            )
-          ) : (
-            <p className="billing-state">
-              No completed payments with a refundable balance were found.
-            </p>
-          )}
-        </article>
+                  </form>
+                ) : (
+                  <p className="billing-state">
+                    Select a completed payment before submitting the refund.
+                  </p>
+                )
+              ) : (
+                <p className="billing-state">
+                  No completed payments with a refundable balance were found.
+                </p>
+              )}
+            </div>
+          </article>
+        </div>
       )}
 
       {paymentModalOpen && patient && (
@@ -636,15 +972,26 @@ export function BillingPayments({ onToast }) {
             aria-modal="true"
             aria-labelledby="billing-payment-dialog-title"
           >
-            <header className="billing-payment-dialog-header">
-              <div>
+            <header className="billing-modal-header">
+              <button
+                type="button"
+                className="billing-modal-icon-btn"
+                aria-label="Back"
+                onClick={() => {
+                  setPaymentModalOpen(false);
+                  setError('');
+                }}
+              >
+                <ArrowLeft aria-hidden="true" />
+              </button>
+              <div className="billing-modal-title-group">
                 <span className="billing-card-kicker">PAYMENT COLLECTION</span>
                 <h2 id="billing-payment-dialog-title">Record payment</h2>
-                <p>{selectedPatientName}</p>
+                <p>Apply a payment to an outstanding patient invoice.</p>
               </div>
               <button
                 type="button"
-                className="billing-secondary-button"
+                className="billing-modal-icon-btn"
                 aria-label="Close payment dialog"
                 onClick={() => {
                   setPaymentModalOpen(false);
@@ -655,129 +1002,236 @@ export function BillingPayments({ onToast }) {
               </button>
             </header>
 
-            {error && (
-              <div className="billing-error" role="alert">
-                <AlertCircle aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-            )}
+            <div className="billing-modal-body">
+              {activePaymentBill && (
+                <div className="billing-selected-invoice">
+                  <span className="billing-selected-invoice-icon">
+                    <CreditCard aria-hidden="true" />
+                  </span>
+                  <div>
+                    <strong>{selectedPatientName}</strong>
+                    <span>
+                      {activePaymentBill.billNumber || activePaymentBill.id}
+                      {activePaymentBill.items?.[0]?.serviceNameSnapshot
+                        ? ` · ${activePaymentBill.items[0].serviceNameSnapshot}`
+                        : ''}
+                    </span>
+                  </div>
+                  <div className="billing-selected-invoice-balance">
+                    <span>Balance due</span>
+                    <strong>{money(activePaymentBill.outstandingAmount)}</strong>
+                  </div>
+                </div>
+              )}
 
-            {loading ? (
-              <p className="billing-state" role="status">Loading outstanding bills…</p>
-            ) : outstandingBills.length ? (
-              <form className="billing-charge-form" onSubmit={collectPayment}>
-                <label className="billing-field billing-field-full">
-                  <span>Outstanding bill</span>
-                  <select
-                    required
-                    value={paymentBillId}
-                    onChange={(event) => handleSelectPaymentBill(event.target.value)}
-                  >
-                    <option value="">Select a bill</option>
-                    {outstandingBills.map((bill) => (
-                      <option key={bill.id} value={bill.id}>
-                        {bill.billNumber || bill.id} · due {money(bill.outstandingAmount)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="billing-field billing-field-full">
-                  <span>Payment method</span>
-                  <select
-                    required
-                    value={paymentMethodId}
-                    onChange={(event) => setPaymentMethodId(event.target.value)}
-                  >
-                    <option value="">Select a payment method</option>
-                    {paymentMethods.map((method) => (
-                      <option key={method.id} value={method.id}>
-                        {method.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="billing-field">
-                  <span>Amount (INR)</span>
-                  <input
-                    required
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={paymentAmount}
-                    onChange={(event) => setPaymentAmount(event.target.value)}
-                  />
-                </label>
-                <label className="billing-field">
-                  <span>Reference (optional)</span>
-                  <input
-                    placeholder="Txn / UPI / Card ref"
-                    value={referenceNumber}
-                    onChange={(event) => setReferenceNumber(event.target.value)}
-                  />
-                </label>
-                <button
-                  type="submit"
-                  className="billing-add-button"
-                  disabled={
-                    !canCollectPayments ||
-                    !paymentBillId ||
-                    !paymentMethodId ||
-                    Number(paymentAmount) <= 0 ||
-                    submitting
-                  }
-                >
-                  <CreditCard aria-hidden="true" /> Record payment
-                </button>
-              </form>
-            ) : (
-              <p className="billing-state" role="status">No outstanding bills for this patient.</p>
-            )}
+              {error && (
+                <div className="billing-error" role="alert">
+                  <AlertCircle aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {loading ? (
+                <p className="billing-state" role="status">
+                  Loading outstanding bills…
+                </p>
+              ) : outstandingBills.length ? (
+                <form className="billing-charge-form" onSubmit={collectPayment}>
+                  {outstandingBills.length > 1 && (
+                    <label className="billing-field billing-field-full">
+                      <span>Outstanding bill</span>
+                      <select
+                        required
+                        value={paymentBillId}
+                        onChange={(event) => handleSelectPaymentBill(event.target.value)}
+                      >
+                        <option value="">Select a bill</option>
+                        {outstandingBills.map((bill) => (
+                          <option key={bill.id} value={bill.id}>
+                            {bill.billNumber || bill.id} · due {money(bill.outstandingAmount)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+
+                  {outstandingBills.length === 1 && (
+                    <label className="billing-sr-only">
+                      <span>Outstanding bill</span>
+                      <select
+                        required
+                        value={paymentBillId}
+                        onChange={(event) => handleSelectPaymentBill(event.target.value)}
+                      >
+                        <option value="">Select a bill</option>
+                        {outstandingBills.map((bill) => (
+                          <option key={bill.id} value={bill.id}>
+                            {bill.billNumber || bill.id} · due {money(bill.outstandingAmount)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+
+                  <div className="billing-field billing-field-full">
+                    <div className="billing-field-label-row">
+                      <label htmlFor="payment-amount-input">Amount to collect</label>
+                      <span className="billing-currency-tag">INR</span>
+                    </div>
+                    <div className="billing-amount-input-wrap">
+                      <span className="billing-currency-prefix">₹</span>
+                      <input
+                        id="payment-amount-input"
+                        required
+                        type="number"
+                        min="0.01"
+                        max={activePaymentBill?.outstandingAmount}
+                        step="0.01"
+                        value={paymentAmount}
+                        onChange={(event) => setPaymentAmount(event.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="billing-max-pill"
+                        onClick={() => {
+                          if (activePaymentBill?.outstandingAmount) {
+                            setPaymentAmount(String(activePaymentBill.outstandingAmount));
+                          }
+                        }}
+                      >
+                        MAX
+                      </button>
+                    </div>
+                    <small className="billing-field-hint">
+                      Cannot exceed the outstanding balance of{' '}
+                      {money(activePaymentBill?.outstandingAmount)}.
+                    </small>
+                  </div>
+
+                  <label className="billing-field billing-field-full">
+                    <span>Payment method</span>
+                    <select
+                      required
+                      value={paymentMethodId}
+                      onChange={(event) => setPaymentMethodId(event.target.value)}
+                    >
+                      <option value="">Select a payment method</option>
+                      {paymentMethods.map((method) => (
+                        <option key={method.id} value={method.id}>
+                          {method.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div className="billing-field billing-field-full">
+                    <div className="billing-field-label-row">
+                      <label htmlFor="payment-reference-input">Transaction reference</label>
+                      <span className="billing-optional-tag">OPTIONAL</span>
+                    </div>
+                    <input
+                      id="payment-reference-input"
+                      placeholder="Enter UPI, card, or bank reference"
+                      value={referenceNumber}
+                      onChange={(event) => setReferenceNumber(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="billing-modal-footer billing-field-full">
+                    <button
+                      type="button"
+                      className="billing-secondary-button"
+                      onClick={() => {
+                        setPaymentModalOpen(false);
+                        setError('');
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="billing-add-button"
+                      disabled={
+                        !canCollectPayments ||
+                        !paymentBillId ||
+                        !paymentMethodId ||
+                        Number(paymentAmount) <= 0 ||
+                        Number(paymentAmount) > Number(activePaymentBill?.outstandingAmount) ||
+                        submitting
+                      }
+                    >
+                      <Check aria-hidden="true" /> Record {money(paymentAmount)}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="billing-state" role="status">
+                  No outstanding bills for this patient.
+                </p>
+              )}
+            </div>
           </section>
         </div>
       )}
 
-      {/* Patient-wise Billing Records Directory */}
       <section
         className="billing-records-card billing-directory-section"
         aria-labelledby="all-billing-records-title"
       >
-        <header className="billing-card-heading billing-records-heading">
+        <header className="billing-card-heading billing-records-heading billing-directory-header">
           <div>
-            <span className="billing-card-kicker">BILLING & PAYMENTS</span>
-            <h2 id="all-billing-records-title">
-              Patient-wise billing records <span>{patientBillingSummaries.length} patients</span>
-            </h2>
+            <h2 id="all-billing-records-title">Patient invoices</h2>
+            <p>Review balances and take action on outstanding invoices.</p>
+          </div>
+          <span className="billing-view-all-link">View all invoices ↗</span>
+        </header>
+
+        <div className="billing-directory-toolbar">
+          <div className="billing-filter-pills" role="group" aria-label="Filter invoices">
+            {[
+              { id: 'ALL', label: 'All bills' },
+              {
+                id: 'DUE',
+                label: 'Due',
+                count: invoiceRows.filter((invoice) => invoice.status === 'DUE').length,
+              },
+              { id: 'PARTIAL', label: 'Partial' },
+              { id: 'PAID', label: 'Paid' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`billing-filter-pill ${recordsFilter === tab.id ? 'active' : ''}`}
+                onClick={() => setRecordsFilter(tab.id)}
+              >
+                {tab.label}
+                {tab.count > 0 && <span className="billing-pill-count">{tab.count}</span>}
+              </button>
+            ))}
           </div>
 
           <div className="billing-directory-controls">
-            <div className="billing-filter-pills" role="group" aria-label="Filter billing records">
-              {[
-                { id: 'ALL', label: 'All' },
-                { id: 'DUE', label: 'Due / Partial' },
-                { id: 'PAID', label: 'Paid' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className={`billing-filter-pill ${recordsFilter === tab.id ? 'active' : ''}`}
-                  onClick={() => setRecordsFilter(tab.id)}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
             <div className="billing-table-search">
               <Search aria-hidden="true" />
               <input
                 type="search"
                 value={recordsSearch}
                 onChange={(event) => setRecordsSearch(event.target.value)}
-                placeholder="Filter by patient or UHID…"
-                aria-label="Filter patient-wise billing records"
+                placeholder="Search patient or invoice"
+                aria-label="Search patient or invoice"
               />
+              <kbd className="billing-search-kbd">⌘ K</kbd>
             </div>
+            <button
+              type="button"
+              className="billing-secondary-button"
+              aria-pressed={recordsFilter === 'DUE'}
+              onClick={() => setRecordsFilter((filter) => (filter === 'DUE' ? 'ALL' : 'DUE'))}
+            >
+              <SlidersHorizontal aria-hidden="true" /> Filter
+            </button>
           </div>
-        </header>
+        </div>
 
         {billingRecordsLoading ? (
           <p className="billing-state">Loading billing records…</p>
@@ -786,79 +1240,110 @@ export function BillingPayments({ onToast }) {
             <table className="billing-records-table">
               <thead>
                 <tr>
-                  <th>PATIENT ID</th>
-                  <th>PATIENT NAME</th>
-                  <th>TOTAL BILLS</th>
-                  <th>TOTAL AMOUNT</th>
-                  <th>PAID</th>
-                  <th>DUE</th>
+                  <th>INVOICE</th>
+                  <th>PATIENT</th>
+                  <th>DEPARTMENT</th>
+                  <th>DATE</th>
+                  <th>AMOUNT</th>
+                  <th>BALANCE DUE</th>
                   <th>STATUS</th>
-                  <th>ACTION</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
-                {filteredBillingSummaries.map((summary) => (
+                {visibleInvoices.map((invoice) => (
                   <tr
-                    key={summary.key}
+                    key={invoice.id}
                     className={
-                      patient?.id === summary.patientId ? 'billing-row-selected' : undefined
+                      patient?.id === invoice.patientId ? 'billing-row-selected' : undefined
                     }
                   >
                     <td>
-                      <strong className="billing-bill-id">{summary.patientDisplayId}</strong>
+                      <strong className="billing-bill-id">
+                        {invoice.billNumber || invoice.id}
+                      </strong>
                     </td>
                     <td>
-                      <strong>{summary.patientName}</strong>
+                      <span className="billing-patient-cell">
+                        <span className="billing-patient-avatar">
+                          {invoice.patientName
+                            .split(/\s+/)
+                            .map((part) => part[0])
+                            .slice(0, 2)
+                            .join('')
+                            .toUpperCase()}
+                        </span>
+                        <span className="billing-patient-name">{invoice.patientName}</span>
+                      </span>
                     </td>
-                    <td>{summary.totalBills}</td>
-                    <td>{money(summary.totalAmount)}</td>
-                    <td>{money(summary.paidAmount)}</td>
-                    <td className={summary.dueAmount > 0 ? 'billing-row-due' : undefined}>
-                      <strong>{money(summary.dueAmount)}</strong>
+                    <td>{invoice.department}</td>
+                    <td>{formatRelativeDateTime(invoice.date)}</td>
+                    <td>
+                      <strong className="billing-amount-cell">{money(invoice.grandTotal)}</strong>
+                    </td>
+                    <td
+                      className={
+                        Number(invoice.outstandingAmount) > 0 ? 'billing-row-due' : 'billing-row-zero'
+                      }
+                    >
+                      {money(invoice.outstandingAmount)}
                     </td>
                     <td>
                       <span
                         className={`billing-status ${
-                          summary.status === 'PAID'
+                          invoice.status === 'PAID'
                             ? 'paid'
-                            : summary.status === 'PARTIAL'
+                            : invoice.status === 'PARTIAL'
                               ? 'partial'
                               : 'unpaid'
                         }`}
                       >
                         <i aria-hidden="true" />
-                        {summary.status}
+                        {invoice.status === 'DUE'
+                          ? 'Due'
+                          : invoice.status === 'PARTIAL'
+                            ? 'Partial'
+                            : 'Paid'}
                       </span>
                     </td>
                     <td>
                       <div className="billing-bill-actions">
-                        {canCollectPayments && (
+                        {invoice.status !== 'PAID' && (
                           <button
                             type="button"
-                            className="billing-icon-action billing-icon-action-primary"
-                            onClick={() => selectPatient(summary, { openPayment: true })}
-                            disabled={!summary.patientId}
-                            aria-label={`Pay Now for ${summary.patientName}`}
+                            className="billing-icon-action"
+                            onClick={() => selectPatient(invoice, { openPayment: true })}
+                            disabled={!invoice.patientId || !canCollectPayments}
+                            aria-label={`Pay Now for ${invoice.patientName}`}
+                            title="Collect payment"
                           >
-                            <CreditCard aria-hidden="true" /> Pay Now
+                            <ArrowDownLeft aria-hidden="true" />
                           </button>
                         )}
                         <button
                           type="button"
                           className="billing-icon-action"
                           onClick={() => {
-                            selectPatient(summary);
+                            selectPatient(invoice);
                             setRefundOpen(true);
                           }}
-                          disabled={!summary.patientId || !canRequestRefunds}
-                          title={
-                            !canRequestRefunds
-                              ? 'Refund request and payment/refund view permissions are required.'
-                              : undefined
+                          disabled={
+                            !invoice.patientId ||
+                            !canExecuteRefunds ||
+                            Number(invoice.paidAmount) <= 0
                           }
-                          aria-label={`Refund for ${summary.patientName}`}
+                          title={
+                            !canExecuteRefunds
+                              ? 'Refund execution and refund view permissions are required.'
+                              : 'Request refund'
+                          }
+                          aria-label={`Refund for ${invoice.patientName}`}
                         >
-                          <RotateCcw aria-hidden="true" /> Refund
+                          {invoice.status === 'PAID' ? (
+                            <MoreHorizontal aria-hidden="true" />
+                          ) : (
+                            <RotateCcw aria-hidden="true" />
+                          )}
                         </button>
                       </div>
                     </td>
@@ -867,7 +1352,7 @@ export function BillingPayments({ onToast }) {
                 {!filteredBillingSummaries.length && (
                   <tr>
                     <td colSpan="8" className="billing-empty-cell">
-                      No billing records found.
+                      No invoices match your search.
                     </td>
                   </tr>
                 )}
@@ -875,6 +1360,134 @@ export function BillingPayments({ onToast }) {
             </table>
           </div>
         )}
+        {!billingRecordsLoading && (
+          <footer className="billing-table-footer">
+            <span>
+              Showing{' '}
+              {filteredBillingSummaries.length > 0
+                ? (currentInvoicePage - 1) * INVOICES_PER_PAGE + 1
+                : 0}
+              –{Math.min(currentInvoicePage * INVOICES_PER_PAGE, filteredBillingSummaries.length)}{' '}
+              of {filteredBillingSummaries.length} invoices
+            </span>
+            {filteredBillingSummaries.length > INVOICES_PER_PAGE && (
+              <Pagination
+                count={invoicePageCount}
+                page={currentInvoicePage}
+                shape="rounded"
+                onChange={(_, page) => setInvoicePage(page)}
+                aria-label="Patient invoice pages"
+              />
+            )}
+          </footer>
+        )}
+      </section>
+
+      <section className="billing-activity-grid" aria-label="Recent billing activity">
+        <article className="billing-records-card billing-activity-card">
+          <header className="billing-card-heading billing-records-heading">
+            <div>
+              <h2>Recent payments</h2>
+              <p>Latest patient transactions</p>
+            </div>
+            <MoreHorizontal className="billing-card-more" aria-hidden="true" />
+          </header>
+          {canViewPayments ? (
+            recentPayments.length ? (
+              <>
+                <div className="billing-activity-list">
+                  {recentPayments.map((payment) => {
+                    const bill = billById.get(payment.patientBillId);
+                    const patientName =
+                      patientDetails[payment.patientId]?.name || bill?.patientName || 'Patient';
+                    const methodLabel =
+                      paymentMethods.find((method) => method.id === payment.paymentMethodId)
+                        ?.name || 'Payment';
+                    return (
+                      <div className="billing-activity-row" key={payment.id}>
+                        <span className="billing-activity-icon paid">
+                          <ArrowDownLeft aria-hidden="true" />
+                        </span>
+                        <div className="billing-activity-details">
+                          <strong>{patientName}</strong>
+                          <span>
+                            {methodLabel} · {payment.referenceNumber || payment.id}
+                          </span>
+                        </div>
+                        <div className="billing-activity-right">
+                          <strong className="billing-activity-amount positive">
+                            +{money(payment.amount)}
+                          </strong>
+                          <span>{formatRelativeDateTime(payment.paidAt || payment.createdAt)}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <footer className="billing-activity-footer">
+                  <span className="billing-activity-link">View payment activity ↗</span>
+                </footer>
+              </>
+            ) : (
+              <p className="billing-state">No recent payments.</p>
+            )
+          ) : (
+            <p className="billing-state">Payment view permission required.</p>
+          )}
+        </article>
+
+        <article className="billing-records-card billing-activity-card">
+          <header className="billing-card-heading billing-records-heading">
+            <div>
+              <h2>Refund history</h2>
+              <p>Completed refund transactions</p>
+            </div>
+            <span className="billing-activity-count">
+              {canViewRefunds ? processedRefunds.length : '—'}
+            </span>
+          </header>
+          {canViewRefunds ? (
+            recentRefunds.length ? (
+              <div className="billing-activity-list">
+                {recentRefunds.map((refund) => {
+                  const payment = paymentById.get(refund.patientPaymentId);
+                  const bill = payment ? billById.get(payment.patientBillId) : null;
+                  const patientName = payment
+                    ? patientDetails[payment.patientId]?.name || bill?.patientName || 'Patient'
+                    : 'Payment refund';
+                  return (
+                    <div className="billing-activity-row" key={refund.id}>
+                      <span className="billing-activity-icon refund">
+                        <ArrowUpRight aria-hidden="true" />
+                      </span>
+                      <div className="billing-activity-details">
+                        <strong>{patientName}</strong>
+                        <span>
+                          {bill?.billNumber || refund.status} ·{' '}
+                          {refund.processedByName || 'Receptionist'} · {refund.status}
+                        </span>
+                      </div>
+                      <div className="billing-activity-right">
+                        <strong className="billing-activity-amount">{money(refund.amount)}</strong>
+                        <span>{formatRelativeDateTime(refund.createdAt)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="billing-empty-refunds">
+                <span className="billing-empty-refund-icon">
+                  <ReceiptText aria-hidden="true" />
+                </span>
+                <strong>No refund requests</strong>
+                <p>Refund requests will appear here for review.</p>
+              </div>
+            )
+          ) : (
+            <p className="billing-state">Refund view permission required.</p>
+          )}
+        </article>
       </section>
     </section>
   );

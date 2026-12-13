@@ -15,13 +15,21 @@ public record AuthenticatedUser(
         Set<String> roles,
         Set<String> permissions,
         long tokenVersion,
-        ProductCode productCode
+        ProductCode productCode,
+        UUID sessionId,
+        String refreshGeneration
 ) {
 
     public AuthenticatedUser(UUID userId, UUID organizationId, UUID branchId,
                              Set<String> roles, Set<String> permissions, long tokenVersion) {
         this(userId, organizationId, branchId, roles, permissions, tokenVersion,
-                organizationId == null ? null : ProductCode.HMS);
+                organizationId == null ? null : ProductCode.HMS, null, null);
+    }
+
+    public AuthenticatedUser(UUID userId, UUID organizationId, UUID branchId,
+                             Set<String> roles, Set<String> permissions, long tokenVersion,
+                             ProductCode productCode) {
+        this(userId, organizationId, branchId, roles, permissions, tokenVersion, productCode, null, null);
     }
 
     public AuthenticatedUser {

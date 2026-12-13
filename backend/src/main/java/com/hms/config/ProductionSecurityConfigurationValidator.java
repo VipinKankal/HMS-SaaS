@@ -9,7 +9,7 @@ import java.util.Arrays;
 
 /** Fails production startup when security-critical configuration is missing or unsafe. */
 @Component
-@Profile("prod")
+@Profile("prod | production")
 public class ProductionSecurityConfigurationValidator {
     public ProductionSecurityConfigurationValidator(
             @Value("${hms.security.jwt.private-key-location:}") String jwtKey,
@@ -19,8 +19,13 @@ public class ProductionSecurityConfigurationValidator {
             @Value("${DB_PASSWORD:}") String databasePassword,
             @Value("${hms.bootstrap.super-admin.enabled:false}") boolean bootstrapEnabled,
             @Value("${hms.bootstrap.super-admin.email:}") String bootstrapEmail,
-            @Value("${hms.bootstrap.super-admin.password:}") String bootstrapPassword) {
+            @Value("${hms.bootstrap.super-admin.password:}") String bootstrapPassword,
+            @Value("${hms.security.auth-cookie-secure:false}") boolean authCookieSecure) {
         require("HMS_JWT_PRIVATE_KEY_LOCATION", jwtKey);
+        if (!authCookieSecure) {
+            throw new IllegalStateException(
+                    "HMS_SECURITY_AUTH_COOKIE_SECURE must be true for the production profile.");
+        }
         require("DB_URL", databaseUrl);
         require("DB_USERNAME", databaseUser);
         require("DB_PASSWORD", databasePassword);

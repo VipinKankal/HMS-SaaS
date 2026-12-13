@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.security.AuthorizationService;
+import com.hms.security.AuthenticatedUser;
 import com.hms.modules.laboratory.dto.request.LabOrderItemRequest;
 import com.hms.modules.laboratory.dto.request.LabOrderRequest;
 import com.hms.modules.laboratory.dto.response.LabOrderResponse;
@@ -129,6 +131,7 @@ class LabOrderServiceTest {
         order.setOrganizationId(organizationId);
         order.setStatus("REPORTED");
         when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        authenticateBranch(organizationId, null);
 
         assertThatThrownBy(() -> service.updateStatus(order.getId(), "IN_PROGRESS"))
                 .isInstanceOf(com.hms.common.exception.ConflictException.class);
@@ -142,6 +145,7 @@ class LabOrderServiceTest {
         order.setOrganizationId(organizationId);
         order.setStatus("ORDERED");
         when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        authenticateBranch(organizationId, null);
         doThrow(new InvalidStateTransitionException("Invalid lab order status transition"))
                 .when(transitionPolicy).validate(eq("ORDERED"), eq("REPORTED"));
 
@@ -157,11 +161,47 @@ class LabOrderServiceTest {
         order.setOrganizationId(organizationId);
         order.setStatus("IN_PROGRESS");
         when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        authenticateBranch(organizationId, null);
         when(repository.save(any(LabOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(itemRepository.findByLabOrderId(any())).thenReturn(List.of());
 
         LabOrderResponse response = service.updateStatus(order.getId(), "REPORTED");
 
         assertThat(response.status()).isEqualTo("REPORTED");
+    }
+
+    @Test
+    void updateStatusRejectsOrderFromAnotherBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID assignedBranch = UUID.randomUUID();
+        LabOrder order = new LabOrder();
+        order.setId(UUID.randomUUID());
+        order.setOrganizationId(organizationId);
+        order.setBranchId(UUID.randomUUID());
+        order.setStatus("ORDERED");
+        when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        authenticateBranch(organizationId, assignedBranch);
+
+        assertThatThrownBy(() -> service.updateStatus(order.getId(), "IN_PROGRESS"))
+                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+        verify(repository, org.mockito.Mockito.never()).save(any(LabOrder.class));
+    }
+
+    @Test
+    void organizationWideUserCanAccessOrderAcrossBranches() {
+        UUID organizationId = UUID.randomUUID();
+        LabOrder order = new LabOrder();
+        order.setId(UUID.randomUUID());
+        order.setOrganizationId(organizationId);
+        order.setBranchId(UUID.randomUUID());
+        when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        authenticateBranch(organizationId, null);
+
+        assertThat(service.requireOrder(order.getId())).isSameAs(order);
+    }
+
+    private void authenticateBranch(UUID organizationId, UUID branchId) {
+        when(authorizationService.currentUser()).thenReturn(new AuthenticatedUser(
+                UUID.randomUUID(), organizationId, branchId, Set.of(), Set.of(), 0));
     }
 }

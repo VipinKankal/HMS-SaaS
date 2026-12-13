@@ -5,16 +5,24 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
+import com.hms.security.AuthenticatedUser;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.laboratory.dto.request.LabSampleRequest;
 import com.hms.modules.laboratory.dto.response.LabSampleResponse;
@@ -109,5 +117,20 @@ class LabSampleServiceTest {
         assertThat(response.status()).isEqualTo("REJECTED");
         assertThat(response.rejectedReason()).isEqualTo("Clotted sample");
         assertThat(response.rejectedAt()).isNotNull();
+    }
+
+    @Test
+    void listScopesSamplesToTheCurrentBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.currentUser()).thenReturn(new AuthenticatedUser(
+                UUID.randomUUID(), organizationId, branchId, Set.of(), Set.of(), 0));
+        when(repository.search(eq(organizationId), eq(branchId), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.list(null, null, 0, 20);
+
+        verify(repository).search(eq(organizationId), eq(branchId), isNull(), isNull(), any(Pageable.class));
     }
 }

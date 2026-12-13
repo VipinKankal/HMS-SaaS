@@ -63,9 +63,10 @@ public class LabSampleService {
     @Transactional(readOnly = true)
     public PageResponse<LabSampleResponse> list(UUID labOrderId, String status, int page, int size) {
         UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.currentUser().branch().orElse(null);
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         return PageResponse.from(
-                repository.search(organizationId, labOrderId, blankToNull(status), pageable),
+                repository.search(organizationId, branchId, labOrderId, blankToNull(status), pageable),
                 LabSampleMapper::toResponse);
     }
 

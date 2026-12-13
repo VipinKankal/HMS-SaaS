@@ -82,6 +82,26 @@ describe('PatientManagement', () => {
     expect(fetchPatientDirectory).toHaveBeenCalledTimes(3);
   });
 
+  it('notifies the route owner when a patient profile is opened', async () => {
+    fetchPatientDirectory.mockResolvedValue({
+      content: [{
+        id: 'patient-1',
+        uhid: 'UHID000002',
+        firstName: 'Aniket',
+        lastName: 'Kankal',
+        status: 'ACTIVE',
+      }],
+      totalElements: 1,
+    });
+    fetchPatientProfile.mockResolvedValue({ id: 'patient-1' });
+    const onProfileOpened = vi.fn();
+
+    render(<PatientManagement onProfileOpened={onProfileOpened} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'View Aniket Kankal profile' }));
+
+    expect(onProfileOpened).toHaveBeenCalledWith('patient-1');
+  });
+
   it('resets to the first server page after searching', async () => {
     fetchPatientDirectory
       .mockResolvedValueOnce({

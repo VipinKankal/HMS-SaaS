@@ -12,7 +12,10 @@ import InputAdornment from '@mui/material/InputAdornment';
 import { useNavigate, Link as RouterLink } from 'react-router-dom';
 
 import { apiFetch } from '../../../services/apiClient';
-import { setAuth, clearAuth, setHospitalRoleAuth } from '../../../services/sessionManager';
+import {
+  replaceHospitalAuth,
+  setHospitalRoleAuth,
+} from '../../../services/sessionManager';
 
 const ROLE_DASHBOARD_MAP = {
   HOSPITAL_OWNER: '/hospital-owner',
@@ -32,6 +35,7 @@ function HospitalLoginPage() {
   const [loading, setLoading] = useState(false);
   const [hospitalName, setHospitalName] = useState('');
   const [roles, setRoles] = useState([]);
+  const [pendingAuth, setPendingAuth] = useState(null);
   const [showRoleSelection, setShowRoleSelection] = useState(false);
 
   useEffect(() => {
@@ -57,17 +61,24 @@ function HospitalLoginPage() {
     try {
       const response = await apiFetch('/api/v1/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-HMS-Refresh-Protocol': 'session-v2',
+        },
         body: JSON.stringify({ email, password }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(response.status === 401 ? 'Invalid email or password.' : body.message || 'Unable to sign in.');
-      const auth = body.data;
-      if (!auth || !Array.isArray(auth.roles)) throw new Error('Invalid sign-in response.');
+      const sessionId = response.headers.get('X-HMS-Refresh-Session-Id');
+      const auth = { ...body.data, sessionId, sessionProtocol: 'session-v2' };
+      if (!auth.accessToken || !sessionId || !Array.isArray(auth.roles)) {
+        throw new Error('Invalid sign-in response.');
+      }
       const hospitalRoles = auth.roles.filter((r) =>
         ['HOSPITAL_OWNER', 'HOSPITAL_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'LABORATORY_STAFF', 'RADIOLOGY_STAFF'].includes(r));
       if (hospitalRoles.length === 0) throw new Error('This account is not authorized for hospital access.');
-      setAuth('hms-hospital-auth', auth);
+      await replaceHospitalAuth(auth.sessionId);
+      setPendingAuth(auth);
       setRoles(hospitalRoles);
       if (hospitalRoles.length === 1) {
         activateRoleSession(hospitalRoles[0], auth);
@@ -83,16 +94,15 @@ function HospitalLoginPage() {
   }
 
   function selectRole(role) {
-    const auth = JSON.parse(localStorage.getItem('hms-hospital-auth') || 'null');
-    if (auth && auth.roles.includes(role)) {
-      activateRoleSession(role, auth);
+    if (pendingAuth && pendingAuth.roles.includes(role)) {
+      activateRoleSession(role, pendingAuth);
+      setPendingAuth(null);
       navigate(ROLE_DASHBOARD_MAP[role], { replace: true });
     }
   }
 
   function activateRoleSession(role, auth) {
     setHospitalRoleAuth(role, auth);
-    clearAuth('hms-hospital-auth');
   }
 
   if (showRoleSelection) {

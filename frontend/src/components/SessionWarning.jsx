@@ -5,6 +5,7 @@ import Button from '@mui/material/Button';
 import { useState, useEffect } from 'react';
 import Typography from '@mui/material/Typography';
 
+import { useRouter } from '../routes/hooks';
 import { resolveHostname } from '../services/hostnameResolver';
 import { loginPathForRole, getSessionManager } from '../services/sessionManager';
 
@@ -32,6 +33,7 @@ function getRoleFromPath(pathname) {
 }
 
 function SessionWarning() {
+  const router = useRouter();
   const [showWarning, setShowWarning] = useState(false);
   const [warningType, setWarningType] = useState(null);
 
@@ -52,7 +54,7 @@ function SessionWarning() {
 
       const now = Date.now();
       const issuedAt = auth.issuedAt || now;
-      const absoluteExpiry = issuedAt + absoluteTimeout * 60 * 1000;
+      const absoluteExpiry = (auth.sessionStartedAt || issuedAt) + absoluteTimeout * 60 * 1000;
       const idleExpiry = auth.lastActivityAt
         ? auth.lastActivityAt + idleTimeout * 60 * 1000
         : issuedAt + idleTimeout * 60 * 1000;
@@ -91,7 +93,10 @@ function SessionWarning() {
     await manager.logout();
     const hostType = resolveHostname(window.location.host).type;
     const loginPath = loginPathForRole(role, hostType);
-    if (loginPath) window.location.assign(loginPath);
+    if (loginPath) {
+      if (role === 'SUPER_ADMIN') window.location.assign(loginPath);
+      else router.replace(loginPath);
+    }
   };
 
   if (!showWarning) return null;

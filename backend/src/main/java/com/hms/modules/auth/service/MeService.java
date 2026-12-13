@@ -15,6 +15,9 @@ import com.hms.common.exception.AuthorizationException;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.repository.UserBranchRepository;
 import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.service.RefreshTokenService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.ProductCode;
 /**
  * Current-user ("me") queries and branch selection.
  */
@@ -30,6 +33,7 @@ public class MeService {
     private final com.hms.modules.user.service.UserService credentials;
     private final com.hms.security.AuthorizationService authorization;
     private final com.hms.modules.audit.service.LoginAuditService audit;
+    private final RefreshTokenService refreshTokens;
 
     public MeService(UserRepository userRepository,
                      UserBranchRepository userBranchRepository,
@@ -37,7 +41,8 @@ public class MeService {
                      com.hms.security.JwtAccessTokenService tokens,
                      com.hms.modules.user.service.UserService credentials,
                      com.hms.security.AuthorizationService authorization,
-                     com.hms.modules.audit.service.LoginAuditService audit) {
+                     com.hms.modules.audit.service.LoginAuditService audit,
+                     RefreshTokenService refreshTokens) {
         this.userRepository = userRepository;
         this.userBranchRepository = userBranchRepository;
         this.accessContextService = accessContextService;
@@ -45,6 +50,7 @@ public class MeService {
         this.credentials = credentials;
         this.authorization = authorization;
         this.audit = audit;
+        this.refreshTokens = refreshTokens;
     }
 
     @Transactional(readOnly = true)
@@ -87,8 +93,9 @@ public class MeService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
-    public BranchSelectionResponse selectBranch(UUID userId, UUID branchId) {
+    @Transactional
+    public BranchSelectionResponse selectBranch(AuthenticatedUser identity, UUID branchId) {
+        UUID userId = identity.userId();
         boolean allowed = userBranchRepository.existsByUserIdAndBranchIdAndStatus(userId, branchId, STATUS_ACTIVE);
         if (!allowed) {
             throw new AuthorizationException("BRANCH_ACCESS_DENIED", "You do not have access to this branch");
@@ -102,10 +109,20 @@ public class MeService {
                 .orElseThrow(() -> new AuthorizationException("BRANCH_ACCESS_DENIED",
                         "You do not have access to this branch"));
         String orgId = user.getOrganizationId() == null ? null : user.getOrganizationId().toString();
+        UUID sessionId = null;
+        String refreshGeneration = null;
+        if (user.getOrganizationId() != null) {
+            sessionId = identity.sessionId();
+            refreshGeneration = refreshTokens.requireActiveGeneration(
+                    sessionId, userId, identity.refreshGeneration());
+        }
         String token = tokens.createAccessToken(new com.hms.security.JwtAccessTokenClaims(
                 userId.toString(), userId.toString(), orgId, branchId.toString(),
                 List.copyOf(context.roles()), List.copyOf(context.permissions()),
-                credentials.credentialFor(userId).getTokenVersion()));
+                credentials.credentialFor(userId).getTokenVersion(),
+                sessionId == null ? null : sessionId.toString(),
+                user.getOrganizationId() == null ? null : ProductCode.HMS,
+                refreshGeneration));
         audit.record(userId, user.getOrganizationId(), user.getEmail(), "BRANCH_SELECTED", true, null);
         return new BranchSelectionResponse(selected.id(), selected.name(), selected.code(), token, "Bearer",
                 tokens.accessTokenLifetime().getSeconds());

@@ -83,6 +83,18 @@ export async function requestPatientRefund(payload, idempotencyKey) {
   return readApiResponse(response, 'Patient refund');
 }
 
+export async function executeDirectPatientRefund(payload, idempotencyKey) {
+  const response = await receptionistFetch('/api/v1/patient-refunds/direct', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(payload),
+  });
+  return readApiResponse(response, 'Direct patient refund');
+}
+
 export async function fetchPatientRefund(refundId) {
   const response = await receptionistFetch(
     `/api/v1/patient-refunds/${encodeURIComponent(refundId)}`,

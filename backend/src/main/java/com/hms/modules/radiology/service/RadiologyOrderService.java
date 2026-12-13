@@ -67,13 +67,7 @@ public class RadiologyOrderService {
 
     @Transactional(readOnly = true)
     public RadiologyOrderResponse get(UUID id) {
-        RadiologyOrder order = require(id);
-        authorizationService.requireOrganizationMatch(order.getOrganizationId());
-        UUID branchId = authorizationService.currentUser().branch().orElse(null);
-        if (branchId != null && !branchId.equals(order.getBranchId())) {
-            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology order not found");
-        }
-        return RadiologyOrderMapper.toResponse(order);
+        return RadiologyOrderMapper.toResponse(requireOrder(id));
     }
 
     @Transactional
@@ -110,8 +104,7 @@ public class RadiologyOrderService {
 
     @Transactional
     public RadiologyOrderResponse advanceStatus(UUID id, String requestedStatus) {
-        RadiologyOrder entity = require(id);
-        authorizationService.requireOrganizationMatch(entity.getOrganizationId());
+        RadiologyOrder entity = requireOrder(id);
         transitionPolicy.validate(entity.getStatus(), requestedStatus);
         entity.setStatus(requestedStatus);
         entity.setUpdatedAt(Instant.now());
@@ -126,6 +119,10 @@ public class RadiologyOrderService {
     public RadiologyOrder requireOrder(UUID id) {
         RadiologyOrder order = require(id);
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
+        UUID branchId = authorizationService.currentUser().branch().orElse(null);
+        if (branchId != null && !branchId.equals(order.getBranchId())) {
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology order not found");
+        }
         return order;
     }
 

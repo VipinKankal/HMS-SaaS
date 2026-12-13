@@ -35,6 +35,7 @@ public class SecurityFoundationConfig {
                         "/api/v1/auth/login",
                         "/api/v1/auth/tenant-context",
                         "/api/v1/auth/refresh",
+                        "/api/v1/auth/session-access",
                         "/api/v1/auth/logout",
                         "/api/v1/auth/forgot-password",
                         "/api/v1/auth/verify-reset-otp",
@@ -106,8 +107,10 @@ public class SecurityFoundationConfig {
         }
         configuration.setAllowedOrigins(allowed);
         configuration.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type", "X-Request-Id", "Idempotency-Key"));
-        configuration.setExposedHeaders(java.util.List.of("X-Request-Id", "Retry-After"));
+        configuration.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type", "X-Request-Id",
+                "X-CSRF-Token", "X-HMS-Refresh-Protocol", "X-HMS-Refresh-Session-Id",
+                "X-HMS-Refresh-Migration", "Idempotency-Key"));
+        configuration.setExposedHeaders(java.util.List.of("X-Request-Id", "X-HMS-Refresh-Session-Id", "Retry-After"));
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(600L);
         var source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();

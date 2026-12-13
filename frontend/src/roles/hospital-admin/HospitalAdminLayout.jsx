@@ -4,6 +4,7 @@ import './features/ward-room-bed/WardRoomBedManagement.css';
 
 import { X } from 'lucide-react';
 import { useMemo, useState, useEffect } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import HospitalAdminSidebar from './navigation/Sidebar';
 import HospitalAdminTopbar from './layouts/components/Header';
@@ -98,7 +99,28 @@ const getInitialRecord = (kind, code) => {
     notes: '',
   };
 };
+const adminModulePaths = {
+  dashboard: '',
+  laboratory: 'laboratory',
+  radiology: 'radiology',
+  facilities: 'facilities',
+  'ipd-packages': 'ipd-packages',
+  'ipd-management': 'ipd-management',
+  staff: 'staff',
+  notifications: 'notifications',
+  branches: 'branches',
+  departments: 'departments',
+  'price-management': 'price-management',
+};
+function moduleFromPathname(pathname) {
+  const modulePath = pathname.replace(/^\/hospital-admin\/?/, '').split('/')[0];
+  if (!modulePath) return 'dashboard';
+  return Object.keys(adminModulePaths).find((module) => adminModulePaths[module] === modulePath) || null;
+}
 export default function HospitalAdminLayout() {
+  const location = useLocation();
+  const routerNavigate = useNavigate();
+  const activeModule = moduleFromPathname(location.pathname);
   const [wards, setWards] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [beds, setBeds] = useState([]);
@@ -129,7 +151,6 @@ export default function HospitalAdminLayout() {
   const [dashboardReload, setDashboardReload] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [activeModule, setActiveModule] = useState('dashboard');
   const [ipdSection, setIpdSection] = useState('admissions');
   const [clinicalOpen, setClinicalOpen] = useState(true);
   const [facilitiesOpen, setFacilitiesOpen] = useState(true);
@@ -247,13 +268,26 @@ export default function HospitalAdminLayout() {
   const openEdit = (kind, record) => setFormState({ kind, record });
   const selectModule = (module) => {
     setNotificationsOpen(false);
-    setActiveModule(module);
+    const modulePath = adminModulePaths[module];
+    if (modulePath === undefined) return;
+    routerNavigate({
+      pathname: modulePath ? `/hospital-admin/${modulePath}` : '/hospital-admin',
+      search: location.search,
+      hash: location.hash,
+    });
     if (module === 'facilities') setInventoryReload((current) => current + 1);
     setSidebarOpen(false);
     setSelected(null);
     setFormState(null);
     setWorkflow(null);
   };
+  useEffect(() => {
+    setSelected(null);
+    setFormState(null);
+    setWorkflow(null);
+    setNotificationsOpen(false);
+    setSidebarOpen(false);
+  }, [location.pathname]);
   const saveRecord = async (kind, record, isEdit) => {
     const savedRecord =
       kind === 'ward'
@@ -383,6 +417,9 @@ export default function HospitalAdminLayout() {
     roomCount: rooms.filter((room) => room.wardId === ward.id).length,
     bedCount: beds.filter((bed) => bed.wardId === ward.id).length,
   }));
+  if (activeModule === null) {
+    return <Navigate to={{ pathname: '/hospital-admin', search: location.search, hash: location.hash }} replace />;
+  }
   return (
     <div className="hms-shell">
       <HospitalAdminSidebar

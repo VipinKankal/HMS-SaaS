@@ -30,7 +30,18 @@ export default defineConfig({
     port: PORT,
     host: true,
     allowedHosts: ['localhost', '.localhost'],
-    proxy: { '/api': { target: 'http://localhost:8080', changeOrigin: false } },
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: false,
+        configure(proxy) {
+          proxy.on('proxyReq', (proxyRequest, request) => {
+            const host = request.headers.host;
+            if (host) proxyRequest.setHeader('Host', host);
+          });
+        },
+      },
+    },
   },
   preview: { port: PORT, host: true },
 });

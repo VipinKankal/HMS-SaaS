@@ -229,6 +229,7 @@ public class AuthService {
 
         // SEC-051: Concurrent session control — limit active sessions per user
         List<RefreshToken> activeTokens = refreshTokenRepository.findByUserIdAndRevokedAtIsNull(user.getId());
+        List<UUID> revokedSessionIds = new ArrayList<>();
         if (activeTokens.size() >= MAX_CONCURRENT_SESSIONS) {
             // Revoke oldest sessions to make room
             activeTokens.stream()
@@ -238,10 +239,13 @@ public class AuthService {
                         return ta.compareTo(tb);
                     })
                     .limit(activeTokens.size() - MAX_CONCURRENT_SESSIONS + 1)
-                    .forEach(token -> token.setRevokedAt(Instant.now()));
+                    .forEach(token -> {
+                        token.setRevokedAt(Instant.now());
+                        revokedSessionIds.add(token.getId());
+                    });
         }
 
-        AuthResponse response = issue(user);
+        AuthResponse response = issue(user, revokedSessionIds);
         loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", true, null);
         return response;
     }
@@ -264,7 +268,43 @@ public class AuthService {
 
         RefreshTokenService.IssuedRefreshToken rotated = refreshTokenService.rotate(current);
         loginAuditService.record(user.getId(), user.getOrganizationId(), user.getEmail(), "REFRESH", true, null);
-        return build(user, rotated.rawToken(), rotated.sessionId());
+        return build(user, rotated);
+    }
+
+    @Transactional
+    public AuthResponse refreshHospital(RefreshRequest request, String requestHost, UUID sessionId) {
+        RefreshToken current = refreshTokenService.requireActiveForHospitalRefresh(
+                request.refreshToken(), sessionId);
+        User user = userRepository.findById(current.getUserId())
+                .orElseThrow(() -> new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID",
+                        "Refresh token is invalid"));
+        if (!STATUS_ACTIVE.equals(user.getStatus()) || user.getOrganizationId() == null) {
+            throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token is invalid");
+        }
+        requireRefreshHostMatches(user, requestHost);
+
+        RefreshTokenService.IssuedRefreshToken rotated = refreshTokenService.rotateHospitalInPlace(current);
+        loginAuditService.record(user.getId(), user.getOrganizationId(), user.getEmail(), "REFRESH", true, null);
+        return build(user, rotated);
+    }
+
+    @Transactional
+    public AuthResponse recoverHospitalAccess(String rawRefreshToken, String requestHost, UUID sessionId) {
+        RefreshToken current = refreshTokenService.requireActiveForRefresh(rawRefreshToken);
+        if (!sessionId.equals(current.getId())) {
+            throw new UnauthorizedException("AUTH_REFRESH_SESSION_INVALID", "Refresh session is invalid");
+        }
+        User user = userRepository.findById(current.getUserId())
+                .orElseThrow(() -> new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID",
+                        "Refresh token is invalid"));
+        if (!STATUS_ACTIVE.equals(user.getStatus()) || user.getOrganizationId() == null) {
+            throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token is invalid");
+        }
+        requireRefreshHostMatches(user, requestHost);
+        AccessContextService.UserAccessContext context = accessContextService.resolve(user);
+        String generation = RefreshTokenService.generationFingerprint(current.getTokenHash());
+        String accessToken = createAccessToken(user, context, current.getId(), generation);
+        return toResponse(user, context, accessToken, null, current.getId(), List.of());
     }
 
     private void requireRefreshHostMatches(User user, String requestHost) {
@@ -312,6 +352,26 @@ public class AuthService {
         refreshTokenService.revoke(request.refreshToken());
         loginAuditService.record(token.getUserId(), user == null ? null : user.getOrganizationId(),
                 user == null ? null : user.getEmail(), "LOGOUT", true, null);
+    }
+
+    @Transactional
+    public void logoutHospitalSession(UUID authenticatedUserId, UUID sessionId, String rawRefreshToken,
+                                      String requestHost) {
+        RefreshToken token = refreshTokenService.requireActiveForHospitalLogout(sessionId, rawRefreshToken);
+        if (authenticatedUserId != null && !authenticatedUserId.equals(token.getUserId())) {
+            throw invalidCredentials();
+        }
+        User user = userRepository.findById(token.getUserId()).orElse(null);
+        if (user == null || user.getOrganizationId() == null) {
+            throw new UnauthorizedException("AUTH_REFRESH_HOST_INVALID",
+                    "Refresh token is not valid for this hostname");
+        }
+        requireRefreshHostMatches(user, requestHost);
+        if (token.getRevokedAt() == null) {
+            token.setRevokedAt(Instant.now());
+            refreshTokenRepository.save(token);
+        }
+        loginAuditService.record(token.getUserId(), user.getOrganizationId(), user.getEmail(), "LOGOUT", true, null);
     }
 
     @Transactional
@@ -368,22 +428,25 @@ public class AuthService {
         sessionManagementService.logoutAll(userId);
     }
 
-    private AuthResponse issue(User user) {
+    private AuthResponse issue(User user, List<UUID> revokedSessionIds) {
         AccessContextService.UserAccessContext context = accessContextService.resolve(user);
         RefreshTokenService.IssuedRefreshToken issued = context.roles().contains("SUPER_ADMIN")
                 ? refreshTokenService.issueSuperAdmin(user.getId())
                 : refreshTokenService.issue(user.getId());
-        String accessToken = createAccessToken(user, context, issued.sessionId());
-        return toResponse(user, context, accessToken, issued.rawToken());
+        String generation = user.getOrganizationId() == null ? null : issued.generationFingerprint();
+        String accessToken = createAccessToken(user, context, issued.sessionId(), generation);
+        return toResponse(user, context, accessToken, issued.rawToken(), issued.sessionId(), revokedSessionIds);
     }
 
-    private AuthResponse build(User user, String refreshToken, UUID sessionId) {
+    private AuthResponse build(User user, RefreshTokenService.IssuedRefreshToken issued) {
         AccessContextService.UserAccessContext context = accessContextService.resolve(user);
-        String accessToken = createAccessToken(user, context, sessionId);
-        return toResponse(user, context, accessToken, refreshToken);
+        String generation = user.getOrganizationId() == null ? null : issued.generationFingerprint();
+        String accessToken = createAccessToken(user, context, issued.sessionId(), generation);
+        return toResponse(user, context, accessToken, issued.rawToken(), issued.sessionId(), List.of());
     }
 
-    private String createAccessToken(User user, AccessContextService.UserAccessContext context, UUID sessionId) {
+    private String createAccessToken(User user, AccessContextService.UserAccessContext context,
+                                     UUID sessionId, String refreshGeneration) {
         JwtAccessTokenClaims claims = new JwtAccessTokenClaims(
                 user.getId().toString(),
                 user.getId().toString(),
@@ -392,14 +455,18 @@ public class AuthService {
                 List.copyOf(context.roles()),
                 List.copyOf(context.permissions()),
                 userService.credentialFor(user.getId()).getTokenVersion(),
-                sessionId == null ? null : sessionId.toString());
+                sessionId == null ? null : sessionId.toString(),
+                context.organization() == null ? null : com.hms.security.ProductCode.HMS,
+                refreshGeneration);
         return jwtAccessTokenService.createAccessToken(claims);
     }
 
     private AuthResponse toResponse(User user,
             AccessContextService.UserAccessContext context,
             String accessToken,
-            String refreshToken) {
+            String refreshToken,
+            UUID sessionId,
+            List<UUID> revokedSessionIds) {
         Organization organization = context.organization();
         AuthOrganizationSummary organizationSummary = organization == null ? null
                 : new AuthOrganizationSummary(organization.getId(), organization.getName(), organization.getCode());
@@ -418,7 +485,9 @@ public class AuthService {
                 branches,
                 new ArrayList<>(context.roles()),
                 new ArrayList<>(context.permissions()),
-                new ArrayList<>(context.features()));
+                new ArrayList<>(context.features()),
+                sessionId,
+                List.copyOf(revokedSessionIds));
     }
 
     private static UnauthorizedException invalidCredentials() {

@@ -510,6 +510,7 @@ class IpdPricingPostgresTest {
     void depositsPartialPaymentsNotesAndRefundsReconcileWithoutChangingIssuedTotals() {
         closedAdmission();
         billing.postCharges(admission);
+        authenticate("RECEPTIONIST", org, branch);
         var serviceIds = jdbc.query("select distinct service_id from patient_charges where admission_id=?",
                 (rs, n) -> rs.getObject(1, UUID.class), admission);
         for (UUID service : serviceIds)

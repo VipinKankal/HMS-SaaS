@@ -102,6 +102,7 @@ class IpdPricingPostgresTest {
         var principal = new AuthenticatedUser(user, tenant, scope, Set.of(role),
                 Set.of("PATIENT_BILL_VIEW", "PATIENT_CHARGE_CREATE", "PATIENT_PAYMENT_CREATE",
                 "IPD_BILLING_CLEARANCE_APPROVE", "PATIENT_BILL_CREATE",
+                "PATIENT_REFUND_EXECUTE",
                 "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
                 "PATIENT_REFUND_NON_CONSULTATION_PROCESS",
                 "PATIENT_REFUND_NON_CONSULTATION_REQUEST", "IPD_PACKAGE_ACTIVATE",
@@ -554,6 +555,7 @@ class IpdPricingPostgresTest {
         var payment = payments.create(issued.id(), new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
                 method, new BigDecimal("4300"), "INR", "balance"));
         assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);
+        authenticate("HOSPITAL_OWNER", org, branch);
         finance.entry(admission, new IpdFinancialService.Entry("CREDIT_NOTE", new BigDecimal("100"), issued.id(),
                 "Owner correction", null, UUID.randomUUID(), null));
         assertThat(bills.get(issued.id()).grandTotal()).isEqualByComparingTo("5300");
@@ -562,12 +564,15 @@ class IpdPricingPostgresTest {
         jdbc.update(
                 "insert into refund_methods(id,organization_id,name,code,status) values(?,?,'Cash','CASH','ACTIVE')",
                 refundMethod, org);
+        authenticate("RECEPTIONIST", org, branch);
         refunds.executeDirect(new com.hms.modules.patientbilling.dto.request.DirectPatientRefundRequest(
                 payment.id(), refundMethod, new BigDecimal("100"), "Refund approved credit",
                 "CASH", null, "IPD direct offline refund"));
         assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);
+        authenticate("HOSPITAL_OWNER", org, branch);
         finance.entry(admission, new IpdFinancialService.Entry("DEBIT_NOTE", new BigDecimal("200"), issued.id(),
                 "Owner additional correction", null, UUID.randomUUID(), null));
+        authenticate("RECEPTIONIST", org, branch);
         payments.create(issued.id(), new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(method,
                 new BigDecimal("200"), "INR", "debit settlement"));
         assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);

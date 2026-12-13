@@ -192,7 +192,7 @@ public class TenantRoleProvisioner {
                 "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
                 "PATIENT_REFUND_NON_CONSULTATION_PROCESS"));
         Set<UUID> obsoleteIds = obsoletePermissions.stream()
-                .map(Permission::getId)
+                .map(permission -> permission.getId())
                 .collect(java.util.stream.Collectors.toSet());
         rolePermissionRepository.findByRoleId(role.getId()).stream()
                 .filter(link -> obsoleteIds.contains(link.getPermissionId()))

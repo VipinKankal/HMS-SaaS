@@ -510,7 +510,6 @@ class IpdPricingPostgresTest {
     void depositsPartialPaymentsNotesAndRefundsReconcileWithoutChangingIssuedTotals() {
         closedAdmission();
         billing.postCharges(admission);
-        authenticate("RECEPTIONIST", org, branch);
         var serviceIds = jdbc.query("select distinct service_id from patient_charges where admission_id=?",
                 (rs, n) -> rs.getObject(1, UUID.class), admission);
         for (UUID service : serviceIds)
@@ -537,6 +536,7 @@ class IpdPricingPostgresTest {
         List<?> paymentMethodItems = (List<?>) pricing.paymentMethods().get("items");
         assertThat(paymentMethodItems).extracting(item -> (Object) ((Map<?, ?>) item).get("id")).contains(method)
                 .doesNotContain(foreignMethod);
+        authenticate("RECEPTIONIST", org, branch);
         finance.entry(admission, new IpdFinancialService.Entry("DEPOSIT", new BigDecimal("1000"), null,
                 "Advance received", "receipt", UUID.randomUUID(), null));
         UUID applyKey = UUID.randomUUID();

@@ -27,7 +27,7 @@ BEGIN
        OR NEW.collected_by_name IS DISTINCT FROM OLD.collected_by_name
        OR NEW.collected_at IS DISTINCT FROM OLD.collected_at
        OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
-        RAISE EXCEPTION 'Patient payment collection identity and attribution are immutable';
+        RAISE EXCEPTION 'Patient payment collection identity and scope are immutable; attribution is immutable';
     END IF;
     RETURN NEW;
 END;

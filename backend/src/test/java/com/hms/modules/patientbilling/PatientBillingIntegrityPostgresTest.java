@@ -127,10 +127,12 @@ class PatientBillingIntegrityPostgresTest {
             UUID rejectedId = UUID.randomUUID();
             assertThatThrownBy(() -> jdbc.update("""
                     INSERT INTO patient_refunds(id, patient_payment_id, patient_bill_id,
-                        amount, status, reason, created_at, updated_at)
+                        amount, status, reason, execution_method, executed_amount,
+                        processed_at, processed_by, processed_by_name, created_at, updated_at)
                     VALUES (?, ?, ?, 1000, 'PROCESSED', 'Excess processed refund',
-                        ?, ?)
+                        'CASH', 1000, ?, ?, 'Legacy Processor', ?, ?)
                     """, rejectedId, fixture.paymentId(), fixture.billId(),
+                    Timestamp.from(Instant.now()), UUID.randomUUID(),
                     Timestamp.from(Instant.now()), Timestamp.from(Instant.now())))
                     .hasMessageContaining("Cumulative approved and processed refunds");
 

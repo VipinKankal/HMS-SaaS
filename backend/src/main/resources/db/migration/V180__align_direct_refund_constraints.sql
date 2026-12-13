@@ -47,7 +47,7 @@ BEGIN
                OR NEW.processed_by IS NULL
                OR NEW.processed_by_name IS NULL
                OR char_length(btrim(NEW.processed_by_name)) = 0 THEN
-                RAISE EXCEPTION 'Direct PROCESSED refund requires execution and authenticated receptionist attribution';
+                RAISE EXCEPTION 'Direct PROCESSED refund requires execution, manual execution identity, and authenticated receptionist attribution';
             END IF;
             IF consultation_refund AND NEW.approved_by IS NOT NULL THEN
                 RAISE EXCEPTION 'Direct consultation refund cannot require legacy approval';

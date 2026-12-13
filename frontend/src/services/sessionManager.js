@@ -13,7 +13,10 @@ const SESSION_KEYS = {
 const HOSPITAL_SESSION_ROLES = Object.keys(SESSION_KEYS).filter((role) => role !== 'SUPER_ADMIN');
 const TAB_ID = `${Date.now()}-${Math.random()}`;
 let hospitalReplacementChannel = null;
+const hospitalLogoutRequests = new Map();
+const hospitalLogoutRecoveryWindows = new WeakSet();
 const HOSPITAL_REPLACEMENT_STORAGE_KEY = 'hms-hospital-session-replacement';
+const HOSPITAL_PENDING_LOGOUT_PREFIX = 'hms-hospital-pending-logout:';
 const REFRESH_PROTOCOL_HEADER = 'X-HMS-Refresh-Protocol';
 const REFRESH_SESSION_HEADER = 'X-HMS-Refresh-Session-Id';
 const REFRESH_MIGRATION_HEADER = 'X-HMS-Refresh-Migration';
@@ -160,14 +163,73 @@ async function logoutHospitalSession(sessionId) {
   if (!headers.has('X-CSRF-Token')) {
     throw new Error('Unable to confirm logout for a previous hospital session.');
   }
-  const response = await fetch(new URL('/api/v1/auth/logout', window.location.origin), {
-    method: 'POST',
-    headers,
-    credentials: 'include',
-  });
+  let response;
+  try {
+    response = await fetch(new URL('/api/v1/auth/logout', window.location.origin), {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+    });
+  } catch {
+    throw new Error('Unable to contact the server. Hospital logout remains pending; retry when online.');
+  }
   if (!response.ok) {
     throw new Error('Unable to confirm logout for a previous hospital session.');
   }
+}
+
+function pendingHospitalLogoutIds() {
+  const storage = globalThis.localStorage;
+  const sessionIds = [];
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index);
+    if (key?.startsWith(HOSPITAL_PENDING_LOGOUT_PREFIX)) {
+      const sessionId = key.slice(HOSPITAL_PENDING_LOGOUT_PREFIX.length);
+      if (isValidSessionId(sessionId)) sessionIds.push(sessionId);
+    }
+  }
+  return sessionIds;
+}
+
+function revokeHospitalSession(sessionId) {
+  if (!isValidSessionId(sessionId)) {
+    return Promise.reject(new Error('Unable to confirm logout for an invalid hospital session.'));
+  }
+  const existing = hospitalLogoutRequests.get(sessionId);
+  if (existing) return existing;
+
+  const request = (async () => {
+    const key = `${HOSPITAL_PENDING_LOGOUT_PREFIX}${sessionId}`;
+    globalThis.localStorage.setItem(key, 'pending');
+    await logoutHospitalSession(sessionId);
+    globalThis.localStorage.removeItem(key);
+  })();
+  hospitalLogoutRequests.set(sessionId, request);
+  return request.finally(() => hospitalLogoutRequests.delete(sessionId));
+}
+
+async function retryPendingHospitalLogouts() {
+  const results = await Promise.all(pendingHospitalLogoutIds().map((sessionId) => (
+    revokeHospitalSession(sessionId).then(() => null, (error) => error)
+  )));
+  const failure = results.find(Boolean);
+  if (failure) throw failure;
+}
+
+function installHospitalLogoutRecovery() {
+  if (typeof window === 'undefined' || hospitalLogoutRecoveryWindows.has(window)) return;
+  hospitalLogoutRecoveryWindows.add(window);
+  const retry = () => retryPendingHospitalLogouts().then(
+    () => undefined,
+    (error) => console.error('Unable to confirm pending hospital session logout.', error),
+  );
+  window.addEventListener('online', retry);
+  window.addEventListener('focus', retry);
+  window.addEventListener('pageshow', retry);
+  window.addEventListener('storage', (event) => {
+    if (event.key?.startsWith(HOSPITAL_PENDING_LOGOUT_PREFIX) && event.newValue) retry();
+  });
+  retry();
 }
 
 async function replaceHospitalAuth(replacementSessionId = null) {
@@ -181,7 +243,7 @@ async function replaceHospitalAuth(replacementSessionId = null) {
     return null;
   }).filter(Boolean);
 
-  const sessionIds = new Set(hospitalCookieSessionIds()
+  const sessionIds = new Set([...hospitalCookieSessionIds(), ...pendingHospitalLogoutIds()]
     .filter((sessionId) => sessionId !== replacementSessionId));
   const pendingLogouts = [];
   managers.forEach((manager) => {
@@ -212,7 +274,7 @@ async function replaceHospitalAuth(replacementSessionId = null) {
   channel?.postMessage(replacementMessage);
   clearHospitalAuth();
 
-  pendingLogouts.push(...[...sessionIds].map((sessionId) => logoutHospitalSession(sessionId)));
+  pendingLogouts.push(...[...sessionIds].map((sessionId) => revokeHospitalSession(sessionId)));
   const results = await Promise.all(pendingLogouts.map((logout) => logout.then(
     () => null,
     (error) => error,
@@ -352,6 +414,7 @@ class SessionManager {
     this.peerRefreshSuccesses = new Map();
     this.remoteRefreshVersion = 0;
     this.lastRecoveryError = null;
+    this.pendingLogoutSessionId = null;
     this.lastHospitalReplacementEventId = null;
     this.logoutChannel = null;
     if (typeof BroadcastChannel !== 'undefined') {
@@ -359,6 +422,7 @@ class SessionManager {
       this.logoutChannel.addEventListener('message', (event) => this.handleBroadcastMessage(event.data || {}));
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      if (this.role !== 'SUPER_ADMIN') installHospitalLogoutRecovery();
       window.addEventListener('storage', (event) => {
         if (event.key !== HOSPITAL_REPLACEMENT_STORAGE_KEY || !event.newValue) return;
         try {
@@ -748,7 +812,21 @@ class SessionManager {
   async logout() {
     const auth = this.getAuth() || getStoredAuth(this.storageKey);
     const sessionId = this.getOwnedSessionId()
+      || this.pendingLogoutSessionId
       || (isValidSessionId(auth?.sessionId) ? auth.sessionId : null);
+    const hospitalV2 = this.role !== 'SUPER_ADMIN'
+      && (auth?.sessionProtocol === REFRESH_PROTOCOL || isValidSessionId(sessionId));
+    if (hospitalV2) {
+      this.pendingLogoutSessionId = sessionId;
+      this.clearLocalSession(sessionId);
+      this.broadcastLogout(sessionId, REFRESH_PROTOCOL);
+      if (!isValidSessionId(sessionId)) {
+        throw new Error('Logout could not be confirmed because the hospital session ID is unavailable.');
+      }
+      await revokeHospitalSession(sessionId);
+      this.pendingLogoutSessionId = null;
+      return;
+    }
     const accessToken = this.getAuth()?.accessToken
       || globalThis.sessionStorage?.getItem(getAccessTokenStorageKey(this.storageKey))
       || auth?.accessToken;

@@ -148,4 +148,24 @@ describe('Super Admin protected layout', () => {
 
     expect(document.documentElement.getAttribute('data-hms-auth-suspended')).toBe('true');
   });
+
+  it('revalidates before showing protected content when a suspended tab resumes', async () => {
+    let resolveResumeVerification;
+    mocks.manager.verifySession
+      .mockResolvedValueOnce(verifiedAuth)
+      .mockReturnValueOnce(new Promise((resolve) => {
+        resolveResumeVerification = resolve;
+      }));
+    renderProtectedPage();
+    expect(await screen.findByText('Protected platform content')).toBeTruthy();
+
+    fireEvent.focus(window);
+
+    expect(screen.queryByText('Protected platform content')).toBeNull();
+    expect(screen.getByRole('status', { name: 'Verifying session' })).toBeTruthy();
+    resolveResumeVerification(null);
+
+    expect(await screen.findByText('Super Admin login')).toBeTruthy();
+    expect(screen.queryByText('Protected platform content')).toBeNull();
+  });
 });

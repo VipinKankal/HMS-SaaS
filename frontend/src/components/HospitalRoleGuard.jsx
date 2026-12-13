@@ -60,15 +60,26 @@ export function HospitalRoleGuard({ role, children }) {
     const handlePageHide = (event) => {
       if (event.persisted) suspendCachedPage();
     };
+    const handleResume = () => {
+      if (document.visibilityState === 'hidden') return;
+      suspendCachedPage();
+      void verify(true);
+    };
 
     void verify();
     window.addEventListener('pageshow', handlePageShow);
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('focus', handleResume);
+    window.addEventListener('online', handleResume);
+    document.addEventListener('visibilitychange', handleResume);
     return () => {
       active = false;
       verificationId += 1;
       window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('focus', handleResume);
+      window.removeEventListener('online', handleResume);
+      document.removeEventListener('visibilitychange', handleResume);
       unsubscribe();
     };
   }, [location.key, manager, retry]);

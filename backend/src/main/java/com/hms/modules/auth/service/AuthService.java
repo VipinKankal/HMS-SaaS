@@ -357,7 +357,7 @@ public class AuthService {
     @Transactional
     public void logoutHospitalSession(UUID authenticatedUserId, UUID sessionId, String rawRefreshToken,
                                       String requestHost) {
-        RefreshToken token = refreshTokenService.requireActiveForHospitalLogout(sessionId, rawRefreshToken);
+        RefreshToken token = refreshTokenService.requireHospitalLogoutSession(sessionId, rawRefreshToken);
         if (authenticatedUserId != null && !authenticatedUserId.equals(token.getUserId())) {
             throw invalidCredentials();
         }
@@ -370,8 +370,8 @@ public class AuthService {
         if (token.getRevokedAt() == null) {
             token.setRevokedAt(Instant.now());
             refreshTokenRepository.save(token);
+            loginAuditService.record(token.getUserId(), user.getOrganizationId(), user.getEmail(), "LOGOUT", true, null);
         }
-        loginAuditService.record(token.getUserId(), user.getOrganizationId(), user.getEmail(), "LOGOUT", true, null);
     }
 
     @Transactional

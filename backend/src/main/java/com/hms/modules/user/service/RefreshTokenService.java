@@ -122,7 +122,7 @@ public class RefreshTokenService {
     }
 
     @Transactional
-    public RefreshToken requireActiveForHospitalLogout(UUID sessionId, String rawRefreshToken) {
+    public RefreshToken requireHospitalLogoutSession(UUID sessionId, String rawRefreshToken) {
         if (sessionId == null || rawRefreshToken == null || rawRefreshToken.isBlank()
                 || rawRefreshToken.length() > 1024) {
             throw invalidSession();
@@ -135,15 +135,16 @@ public class RefreshTokenService {
             throw invalidSession();
         }
         Instant now = Instant.now();
-        if (session.getRevokedAt() != null || session.getExpiresAt() == null
-                || !session.getExpiresAt().isAfter(now)
+        if (session.getExpiresAt() == null || !session.getExpiresAt().isAfter(now)
                 || (session.getAbsoluteExpiresAt() != null && !session.getAbsoluteExpiresAt().isAfter(now))
                 || (session.getIdleExpiresAt() != null && !session.getIdleExpiresAt().isAfter(now))) {
             throw invalidSession();
         }
-        UserCredential credential = credentials.findByUserIdForUpdate(session.getUserId())
-                .orElseThrow(RefreshTokenService::invalidSession);
-        if (credential.getTokenVersion() != session.getTokenVersion()) throw invalidSession();
+        if (session.getRevokedAt() == null) {
+            UserCredential credential = credentials.findByUserIdForUpdate(session.getUserId())
+                    .orElseThrow(RefreshTokenService::invalidSession);
+            if (credential.getTokenVersion() != session.getTokenVersion()) throw invalidSession();
+        }
         return session;
     }
 

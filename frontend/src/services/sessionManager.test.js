@@ -20,6 +20,8 @@ function createStorage() {
     setItem: (key, value) => values.set(key, String(value)),
     removeItem: (key) => values.delete(key),
     clear: () => values.clear(),
+    key: (index) => [...values.keys()][index] ?? null,
+    get length() { return values.size; },
   };
 }
 
@@ -882,6 +884,37 @@ describe('tenant-origin session transport', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
     await expect(manager.logout()).rejects.toThrow('Logout failed');
     expect(manager.getAuth()).toBeNull();
+  });
+
+  it('clears a hospital session immediately and retries exact-session revocation when online', async () => {
+    document.cookie = `hms-hospital-csrf-${SESSION_ID}=csrf-value`;
+    const manager = new SessionManager('doctor-session', 'DOCTOR');
+    manager.setAuth({
+      accessToken: 'doctor-access-secret',
+      sessionId: SESSION_ID,
+      sessionProtocol: 'session-v2',
+    });
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(manager.logout()).rejects.toThrow('logout remains pending');
+
+    expect(manager.getAuth()).toBeNull();
+    expect(tabStorage.getItem('doctor-session:access-token')).toBeNull();
+    expect(storage.getItem(`hms-hospital-pending-logout:${SESSION_ID}`)).toBe('pending');
+    expect([...Array(storage.length).keys()].map((index) => storage.key(index)).join(' '))
+      .not.toContain('doctor-access-secret');
+
+    await windowListeners.online[0]();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [, options] = fetchMock.mock.calls[1];
+    expect(options.headers.get('X-HMS-Refresh-Session-Id')).toBe(SESSION_ID);
+    expect(options.headers.get('X-CSRF-Token')).toBe('csrf-value');
+    expect(options.headers.has('Authorization')).toBe(false);
+    expect(storage.getItem(`hms-hospital-pending-logout:${SESSION_ID}`)).toBeNull();
   });
 
   it('clears expired local credentials and reports an unconfirmed logout 401', async () => {

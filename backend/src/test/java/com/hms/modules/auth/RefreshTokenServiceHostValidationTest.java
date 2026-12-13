@@ -231,12 +231,12 @@ class RefreshTokenServiceHostValidationTest {
         when(tokens.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
         when(credentials.findByUserIdForUpdate(userId)).thenReturn(Optional.of(credential));
 
-        assertThat(service.requireActiveForHospitalLogout(sessionId, "matching-refresh-cookie"))
+        assertThat(service.requireHospitalLogoutSession(sessionId, "matching-refresh-cookie"))
                 .isSameAs(session);
-        assertThatThrownBy(() -> service.requireActiveForHospitalLogout(sessionId, "another-session-cookie"))
+        assertThatThrownBy(() -> service.requireHospitalLogoutSession(sessionId, "another-session-cookie"))
                 .isInstanceOf(com.hms.common.exception.UnauthorizedException.class)
                 .hasMessage("Refresh session is invalid");
-        assertThatThrownBy(() -> service.requireActiveForHospitalLogout(sessionId, ""))
+        assertThatThrownBy(() -> service.requireHospitalLogoutSession(sessionId, ""))
                 .isInstanceOf(com.hms.common.exception.UnauthorizedException.class)
                 .hasMessage("Refresh session is invalid");
         assertThat(session.getRevokedAt()).isNull();
@@ -245,7 +245,7 @@ class RefreshTokenServiceHostValidationTest {
     }
 
     @Test
-    void hospitalLogoutRejectsExpiredOrRevokedSessionsWithoutChangingThem() {
+    void hospitalLogoutRejectsExpiredSessionsAndAcceptsOnlyTheMatchingRevokedSessionForRetry() {
         RefreshTokenRepository tokens = mock(RefreshTokenRepository.class);
         UserCredentialRepository credentials = mock(UserCredentialRepository.class);
         RefreshTokenService service = new RefreshTokenService(tokens, 30, credentials);
@@ -259,14 +259,16 @@ class RefreshTokenServiceHostValidationTest {
         session.setExpiresAt(Instant.now().minusSeconds(1));
         when(tokens.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
 
-        assertThatThrownBy(() -> service.requireActiveForHospitalLogout(sessionId, "matching-refresh-cookie"))
+        assertThatThrownBy(() -> service.requireHospitalLogoutSession(sessionId, "matching-refresh-cookie"))
                 .isInstanceOf(com.hms.common.exception.UnauthorizedException.class)
                 .hasMessage("Refresh session is invalid");
         assertThat(session.getRevokedAt()).isNull();
 
         session.setExpiresAt(Instant.now().plusSeconds(3600));
         session.setRevokedAt(Instant.now());
-        assertThatThrownBy(() -> service.requireActiveForHospitalLogout(sessionId, "matching-refresh-cookie"))
+        assertThat(service.requireHospitalLogoutSession(sessionId, "matching-refresh-cookie"))
+                .isSameAs(session);
+        assertThatThrownBy(() -> service.requireHospitalLogoutSession(sessionId, "another-session-cookie"))
                 .isInstanceOf(com.hms.common.exception.UnauthorizedException.class)
                 .hasMessage("Refresh session is invalid");
         verify(tokens, never()).save(session);

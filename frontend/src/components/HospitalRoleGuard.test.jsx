@@ -127,4 +127,21 @@ describe('HospitalRoleGuard', () => {
     expect(await screen.findByText('Hospital Admin dashboard')).toBeInTheDocument();
     expect(document.documentElement).not.toHaveAttribute('data-hms-auth-suspended');
   });
+
+  it('revalidates before showing protected content when a suspended tab resumes', async () => {
+    verifySession.mockResolvedValueOnce({ roles: ['HOSPITAL_ADMIN'] });
+    renderGuard();
+    expect(await screen.findByText('Hospital Admin dashboard')).toBeInTheDocument();
+
+    let resolveResume;
+    verifySession.mockReturnValueOnce(new Promise((resolve) => { resolveResume = resolve; }));
+    fireEvent.focus(window);
+
+    expect(screen.getByRole('status', { name: 'Verifying session' })).toBeInTheDocument();
+    expect(screen.queryByText('Hospital Admin dashboard')).not.toBeInTheDocument();
+    await act(async () => resolveResume(null));
+
+    expect(await screen.findByText('Hospital login')).toBeInTheDocument();
+    expect(screen.queryByText('Hospital Admin dashboard')).not.toBeInTheDocument();
+  });
 });

@@ -66,6 +66,8 @@ class AuthServiceTest {
         private SubscriptionActivationRequestService subscriptionActivationRequestService;
         @Mock
         private RefreshTokenRepository refreshTokenRepository;
+        @Mock
+        private com.hms.modules.auth.service.TenantHostResolver tenantHostResolver;
         private AuthService service;
 
         @BeforeEach
@@ -73,8 +75,7 @@ class AuthServiceTest {
                 service = new AuthService(userRepository, userService, refreshTokenService, loginAuditService,
                                 accessContextService, jwtAccessTokenService, passwordEncoder, passwordResetService,
                                 sessionManagementService, subscriptionActivationRequestService, null, null, null,
-                                refreshTokenRepository, org.mockito.Mockito.mock(
-                                        com.hms.modules.auth.service.TenantHostResolver.class));
+                        refreshTokenRepository, tenantHostResolver);
         }
 
         @Test
@@ -122,6 +123,36 @@ class AuthServiceTest {
 
                 verify(refreshTokenService).findForLogout(refreshToken);
                 verify(refreshTokenService, never()).revoke(any());
+        }
+
+        @Test
+        void hospitalLogoutRetryDoesNotRevokeOrAuditAnAlreadyRevokedExactSession() {
+                UUID userId = UUID.randomUUID();
+                UUID organizationId = UUID.randomUUID();
+                UUID sessionId = UUID.randomUUID();
+                String refreshToken = "matching-session-cookie";
+                String host = "citycare.hms.com";
+                RefreshToken session = new RefreshToken();
+                session.setId(sessionId);
+                session.setUserId(userId);
+                session.setRevokedAt(Instant.now());
+                User user = new User();
+                user.setId(userId);
+                user.setOrganizationId(organizationId);
+                user.setEmail("admin@example.test");
+                when(refreshTokenService.requireHospitalLogoutSession(sessionId, refreshToken))
+                                .thenReturn(session);
+                when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+                when(tenantHostResolver.classify(host)).thenReturn(new com.hms.modules.auth.service.TenantHostResolver.HostResolution(
+                                com.hms.modules.auth.service.TenantHostResolver.HostType.TENANT,
+                                host, organizationId));
+
+                service.logoutHospitalSession(null, sessionId, refreshToken, host);
+
+                verify(refreshTokenService).requireHospitalLogoutSession(sessionId, refreshToken);
+                verify(refreshTokenRepository, never()).save(session);
+                verify(loginAuditService, never()).record(any(), any(), any(), any(),
+                                org.mockito.ArgumentMatchers.anyBoolean(), any());
         }
 
         @Test

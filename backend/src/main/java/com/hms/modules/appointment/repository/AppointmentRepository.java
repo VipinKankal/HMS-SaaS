@@ -38,11 +38,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>,
 
     List<Appointment> findByDoctorIdAndStatusIn(UUID doctorId, List<String> statuses);
 
-    @Query("SELECT a FROM Appointment a WHERE a.doctorId = :doctorId AND a.scheduledStartAt < :end AND a.scheduledEndAt > :start")
-    List<Appointment> findOverlappingAppointments(@Param("doctorId") UUID doctorId,
-                                                  @Param("start") Instant start,
-                                                  @Param("end") Instant end);
-
     boolean existsByDoctorIdAndScheduledStartAtAndStatusNotIn(UUID doctorId, Instant startAt,
                                                               List<String> excludedStatuses);
 

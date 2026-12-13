@@ -41,6 +41,7 @@ import {
 import {
   fetchDepartments,
   createAppointment,
+  confirmAppointment,
   fetchBookingDoctors,
   fetchAppointmentList,
   fetchConsultationFee,
@@ -138,7 +139,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const [step, setStep] = useState('details');
   const [patientQuery, setPatientQuery] = useState('');
   const [consultationType, setConsultationType] = useState('');
-  const [paymentChoice, setPaymentChoice] = useState('PAY_LATER');
+  const [paymentChoice, setPaymentChoice] = useState('');
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [paymentMethodsLoading, setPaymentMethodsLoading] = useState(true);
@@ -197,7 +198,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     setFee(null);
     setFeeLoading(false);
     setFeeError(null);
-    setPaymentChoice('PAY_LATER');
+    setPaymentChoice('');
     setPaymentMethodId('');
     setAmountReceived('');
   }
@@ -218,7 +219,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
 
   function cancelPayNow() {
     setPaymentDialogOpen(false);
-    setPaymentChoice('PAY_LATER');
+    setPaymentChoice('');
     setPaymentMethodId('');
     setAmountReceived('');
     clearFieldErrors('paymentMethod', 'amountReceived');
@@ -258,6 +259,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
       errors.time = 'Select a valid appointment time.';
     if (!visitMode) errors.consultationMode = 'Select a consultation mode.';
     if (!appointmentTypeId) errors.consultationType = 'Select a consultation type.';
+    if (!paymentChoice) errors.paymentChoice = 'Select a payment choice.';
     if (paymentChoice === 'PAY_NOW') {
       if (paymentMethodsLoading) errors.paymentMethod = 'Wait while payment methods load.';
       else if (!paymentMethods.length)
@@ -310,15 +312,17 @@ export function AppointmentBookingPage({ onBack, onToast }) {
         setSubmitError('Adjust the amount received to match the consultation fee.');
         return;
       }
-      setFee({
+      const validatedFee = {
         amount: feeResult.fee,
         currency: feeResult.currencyCode,
         consultationType: feeResult.consultationType,
         eligibleUntil: feeResult.eligibleUntil ?? feeResult.eligibility?.eligibilityExpiresOn,
         followUpEligible: Boolean(feeResult.eligibility?.eligible),
         readOnly: feeResult.readOnly !== false,
-      });
+      };
+      setFee(validatedFee);
       setStep('review');
+      await createNewAppointment(validatedFee);
     } catch (error) {
       setSubmitError(error.message || 'Consultation fee could not be loaded.');
       setFeeError(error.message || 'Consultation fee could not be loaded.');
@@ -526,6 +530,11 @@ export function AppointmentBookingPage({ onBack, onToast }) {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!paymentDialogOpen || fee?.amount == null) return;
+    setAmountReceived((current) => current || String(fee.amount));
+  }, [paymentDialogOpen, fee?.amount]);
 
   useEffect(() => {
     const q = patientQuery.trim();
@@ -1143,7 +1152,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                   </fieldset>
                   <fieldset
                     className="appointment-choice-field appointment-payment-field"
-                    aria-invalid={Boolean(fieldErrors.paymentMethod || fieldErrors.amountReceived)}
+                    aria-invalid={Boolean(fieldErrors.paymentChoice || fieldErrors.paymentMethod || fieldErrors.amountReceived)}
                   >
                     <legend>
                       <CreditCard size={12} aria-hidden="true" /> Payment choice
@@ -1158,7 +1167,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                           onChange={() => {
                             setPaymentChoice('PAY_NOW');
                             setPaymentDialogOpen(true);
-                            clearFieldErrors('paymentMethod', 'amountReceived');
+                            clearFieldErrors('paymentChoice', 'paymentMethod', 'amountReceived');
                           }}
                         />
                         <span>
@@ -1176,7 +1185,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                             setPaymentChoice('PAY_LATER');
                             setPaymentMethodId('');
                             setAmountReceived('');
-                            clearFieldErrors('paymentMethod', 'amountReceived');
+                            clearFieldErrors('paymentChoice', 'paymentMethod', 'amountReceived');
                           }}
                         />
                         <span>
@@ -1185,6 +1194,11 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                         </span>
                       </label>
                     </div>
+                    {fieldErrors.paymentChoice && (
+                      <span className="field-hint error" role="alert">
+                        {fieldErrors.paymentChoice}
+                      </span>
+                    )}
                     {paymentChoice === 'PAY_NOW' && (
                       <Dialog
                         open={paymentDialogOpen}
@@ -1232,10 +1246,10 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                           </label>
                           <label className="appointment-field">
                             <span>
-                              Amount received ({fee?.currency || 'INR'}) <span>*</span>
+                              Amount ({fee?.currency || 'INR'}) <span>*</span>
                             </span>
                             <input
-                              aria-label="Amount received *"
+                              aria-label="Amount *"
                               type="number"
                               min="0.01"
                               max={fee?.amount ?? undefined}
@@ -1246,7 +1260,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                                 setAmountReceived(event.target.value);
                                 clearFieldErrors('amountReceived');
                               }}
-                              placeholder="Enter amount"
+                              placeholder="Amount"
                             />
                             {fieldErrors.amountReceived && (
                               <span className="field-hint error" role="alert">
@@ -1463,8 +1477,12 @@ export function AppointmentBookingPage({ onBack, onToast }) {
               <div className="appointment-eyebrow">
                 APPOINTMENT MANAGEMENT <span>•</span> REVIEW
               </div>
-              <h1>Review appointment</h1>
-              <p>Check the details before booking.</p>
+              <h1>
+                {success
+                  ? `Appointment token: ${success.opdToken || success.appointmentNumber || success.id}`
+                  : 'Booking appointment'}
+              </h1>
+              <p>{success ? 'Your appointment has been confirmed.' : 'Creating your appointment.'}</p>
             </div>
             <button type="button" className="appointment-page-back" onClick={returnToAppointments}>
               ← Back to appointments
@@ -1474,7 +1492,6 @@ export function AppointmentBookingPage({ onBack, onToast }) {
             <section className="review-card">
               <div className="review-card-header">
                 <div>
-                  <span className="field-kicker">APPOINTMENT DETAILS</span>
                   <strong>Confirm booking information</strong>
                 </div>
               </div>
@@ -1534,7 +1551,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                       <strong>{selectedPaymentMethod?.name || '—'}</strong>
                     </div>
                     <div>
-                      <span>Amount received</span>
+                      <span>Amount</span>
                       <strong>{formatCurrencyAmount(Number(amountReceived), fee?.currency)}</strong>
                     </div>
                     <div>
@@ -1575,6 +1592,8 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                   <strong>Appointment created successfully.</strong> Appointment ID: {success.id}
                   <br />
                   Booking date & time: {formatBookingDateTime(success.bookedAt)}
+                  <br />
+                  Appointment status: {success.status || 'CONFIRMED'}
                   <br />
                   Payment status: {success.paymentStatus || 'UNPAID'}
                   {success.billNumber && <> · Bill: {success.billNumber}</>}
@@ -1628,13 +1647,13 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   }
 
   // --- Appointment creation ---
-  async function createNewAppointment() {
+  async function createNewAppointment(validatedFee = fee) {
     if (!validateBookingForm()) {
       setStep('details');
       setSubmitError('Complete the required fields and choose a valid appointment date and time.');
       return;
     }
-    if (!branchId || !appointmentTypeId || !fee) {
+    if (!branchId || !appointmentTypeId || !validatedFee) {
       setStep('details');
       setSubmitError('Appointment details or consultation fee are not ready. Try again.');
       return;
@@ -1659,7 +1678,9 @@ export function AppointmentBookingPage({ onBack, onToast }) {
         paymentMethodId,
         amountReceived,
       });
-      const response = await createAppointment(payload);
+      const createdAppointment = await createAppointment(payload);
+      const confirmedAppointment = await confirmAppointment(createdAppointment.id);
+      const response = { ...createdAppointment, ...confirmedAppointment };
       setSubmitting(false);
       setSuccess(response);
       setSubmitError(null);

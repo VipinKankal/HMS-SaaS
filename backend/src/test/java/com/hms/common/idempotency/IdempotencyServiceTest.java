@@ -67,6 +67,41 @@ class IdempotencyServiceTest {
         assertThat(secondResponse).isEqualTo("stored-result");
     }
 
+    @Test
+    void authorizationCheckRunsBeforeReturningAnIdempotentReplay() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        ObjectMapper mapper = new ObjectMapper();
+        AuthorizationService authorization = mock(AuthorizationService.class);
+        when(authorization.requireOrganizationId()).thenReturn(UUID.randomUUID());
+        when(authorization.requireBranchId()).thenReturn(UUID.randomUUID());
+        when(authorization.currentUserId()).thenReturn(UUID.randomUUID());
+        IdempotencyService service = new IdempotencyService(jdbc, mapper, authorization);
+        Map<String, Object> request = Map.of("paymentId", "payment-1");
+        String requestHash = invokeHash(service, mapper.writeValueAsString(request));
+        when(jdbc.queryForObject(
+                eq("SELECT count(*) FROM pg_advisory_xact_lock(hashtextextended(?, 0))"),
+                eq(Long.class),
+                any(Object[].class)))
+                .thenReturn(0L);
+        when(jdbc.queryForList(
+                eq("SELECT request_hash, response_body FROM idempotency_records WHERE scope=? AND request_key=?"),
+                any(Object[].class)))
+                .thenReturn(List.of(Map.of("request_hash", requestHash, "response_body", "\"stored-result\"")));
+        AtomicInteger authorizationChecks = new AtomicInteger();
+        AtomicInteger actions = new AtomicInteger();
+
+        String response = service.executeWithAuthorization(
+                "replay-key", "REFUND", request, String.class, authorizationChecks::incrementAndGet,
+                () -> {
+                    actions.incrementAndGet();
+                    return "new-result";
+                });
+
+        assertThat(response).isEqualTo("stored-result");
+        assertThat(authorizationChecks).hasValue(1);
+        assertThat(actions).hasValue(0);
+    }
+
     private String invokeHash(IdempotencyService service, String json) throws Exception {
         Method method = IdempotencyService.class.getDeclaredMethod("hash", String.class);
         method.setAccessible(true);

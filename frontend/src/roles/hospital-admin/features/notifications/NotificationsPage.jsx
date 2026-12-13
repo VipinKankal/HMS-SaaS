@@ -1,7 +1,7 @@
 import './NotificationsPage.css';
 
 import { useState } from 'react';
-import { X, Bell, Check, Clock3, FileText, UserRound, ArrowRight, CheckCheck, ShieldCheck, FlaskConical, UserRoundCog } from 'lucide-react';
+import { X, Bell, Check, Clock3, FileText, ArrowRight, CheckCheck, FlaskConical, UserRoundCog } from 'lucide-react';
 
 import { hospitalAdminBranch } from '../../lib/hospital-admin-demo-data';
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
@@ -10,14 +10,11 @@ const filters = ['All', 'Unread', 'Read', 'Archived'];
 const destinations = {
   staff: 'staff',
   radiology: 'radiology',
-  profile: 'profile',
   departments: 'departments',
 };
 const categoryIcons = {
   Staff: UserRoundCog,
   Services: FlaskConical,
-  Profile: UserRound,
-  Security: ShieldCheck,
 };
 const emptyStates = {
   All: { title: 'No notifications yet', message: 'Updates and activities will appear here.' },

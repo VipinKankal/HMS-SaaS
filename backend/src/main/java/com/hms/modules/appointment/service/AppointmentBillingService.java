@@ -126,7 +126,6 @@ public class AppointmentBillingService {
                     "Choose Pay Now or Pay Later");
         }
 
-        PaymentMethod method = null;
         BigDecimal amountReceived = request.amountReceived();
         if (PAY_NOW.equals(choice)) {
             authorizationService.requirePermission("PATIENT_PAYMENT_CREATE");
@@ -139,11 +138,17 @@ public class AppointmentBillingService {
                 throw new BusinessValidationException("APPOINTMENT_PAYMENT_AMOUNT_INVALID",
                         "Amount received must be greater than zero and no more than the consultation fee");
             }
-            method = paymentMethodRepository.findById(request.paymentMethodId())
+            PaymentMethod method = paymentMethodRepository.findById(request.paymentMethodId())
                     .filter(item -> "ACTIVE".equalsIgnoreCase(item.getStatus())
                             && authorizationService.requireOrganizationId().equals(item.getOrganizationId()))
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "PAYMENT_METHOD_NOT_FOUND", "Active payment method not found"));
+            String code = method.getCode() == null ? ""
+                    : method.getCode().trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_");
+            if (!CONSULTATION_PAYMENT_METHODS.contains(code)) {
+                throw new BusinessValidationException("APPOINTMENT_PAYMENT_METHOD_INVALID",
+                        "Choose Cash, UPI, Card, or Bank Transfer");
+            }
         } else if (request.paymentMethodId() != null || amountReceived != null) {
             throw new BusinessValidationException("APPOINTMENT_PAYMENT_FIELDS_NOT_ALLOWED",
                     "Payment method and amount are only accepted when Pay Now is selected");
@@ -204,7 +209,7 @@ public class AppointmentBillingService {
         }
 
         var payment = paymentService.create(bill.getId(), new PatientPaymentRequest(
-                method.getId(), amountReceived, appointment.getConsultationCurrency(), null));
+                request.paymentMethodId(), amountReceived, appointment.getConsultationCurrency(), null));
         billRepository.flush();
         String receiptNumber = receiptRepository.findByPatientPaymentId(payment.id()).stream()
                 .findFirst()
@@ -462,7 +467,8 @@ public class AppointmentBillingService {
             for (RefundHistoryEntry refund : refunds) {
                 if ("APPROVED".equals(refund.status()) || "PROCESSED".equals(refund.status())) {
                     committedRefunds.merge(refund.paymentId(),
-                            refund.amount() == null ? BigDecimal.ZERO : refund.amount(), BigDecimal::add);
+                            refund.amount() == null ? BigDecimal.ZERO : refund.amount(),
+                            (current, added) -> current.add(added));
                 }
                 refundsByPayment.computeIfAbsent(refund.paymentId(), ignored -> new ArrayList<>())
                         .add(refund.response());

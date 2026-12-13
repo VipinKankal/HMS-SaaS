@@ -47,6 +47,9 @@ public class PatientPayment {
     @Column(name = "mixed_collection_id", nullable = true, columnDefinition = "UUID")
     private UUID mixedCollectionId;
 
+    @Column(name = "patient_payment_collection_id", nullable = false, columnDefinition = "UUID")
+    private UUID patientPaymentCollectionId;
+
     @Column(name = "created_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
 
@@ -91,6 +94,11 @@ public class PatientPayment {
 
     public UUID getMixedCollectionId() { return mixedCollectionId; }
     public void setMixedCollectionId(UUID mixedCollectionId) { this.mixedCollectionId = mixedCollectionId; }
+
+    public UUID getPatientPaymentCollectionId() { return patientPaymentCollectionId; }
+    public void setPatientPaymentCollectionId(UUID patientPaymentCollectionId) {
+        this.patientPaymentCollectionId = patientPaymentCollectionId;
+    }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

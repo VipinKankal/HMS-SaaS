@@ -62,6 +62,7 @@ public class TenantRoleProvisioner {
                             "HOSPITAL_ADMIN_DASHBOARD", "STAFF_AUDIT_VIEW",
                             "DOCUMENT_VIEW", "DOCUMENT_UPLOAD", "DOCUMENT_DOWNLOAD", "DOCUMENT_DELETE",
                             "PATIENT_VIEW", "PATIENT_CREATE", "PATIENT_UPDATE", "PATIENT_ARCHIVE",
+                            "PATIENT_REFUND_VIEW",
                             "DEPARTMENT_CREATE", "DEPARTMENT_UPDATE", "DEPARTMENT_ARCHIVE"))),
             Map.entry(HOSPITAL_ADMIN, new RoleDefinition("Hospital Administrator",
                     "Administers a hospital branch and its staff accounts",
@@ -81,9 +82,13 @@ public class TenantRoleProvisioner {
                             "CLINICAL_NOTE_VIEW"))),
             Map.entry("RECEPTIONIST", new RoleDefinition("Receptionist", "Front-desk registration, scheduling, and patient services",
                     Set.of("PATIENT_VIEW", "PATIENT_CREATE", "PATIENT_UPDATE", "DEPARTMENT_VIEW",
+                            "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE",
+                            "PATIENT_PAYMENT_VIEW", "PATIENT_PAYMENT_CREATE",
                             "PATIENT_IDENTIFIER_VIEW", "PATIENT_IDENTIFIER_CREATE",
                             "PATIENT_IDENTIFIER_UPDATE", "APPOINTMENT_VIEW", "APPOINTMENT_CREATE",
                             "APPOINTMENT_UPDATE", "APPOINTMENT_CANCEL", "APPOINTMENT_CHECK_IN",
+                            "PATIENT_REFUND_VIEW", "PATIENT_REFUND_REQUEST",
+                            "PATIENT_REFUND_APPROVE", "PATIENT_REFUND_PROCESS",
                             "DOCTOR_VIEW",
                             "RECEP_ADMISSION_VIEW", "RECEP_BED_VIEW",
                             "IPD_ADMISSION_CREATE", "IPD_BED_ASSIGN", "IPD_BED_TRANSFER", "IPD_DISCHARGE"))),
@@ -131,39 +136,72 @@ public class TenantRoleProvisioner {
     public Role ensureRole(UUID organizationId, String roleCode) {
         Optional<Role> existing = roleRepository.findFirstByOrganizationIdAndCode(organizationId, roleCode);
         if (existing.isPresent()) {
-            return existing.get();
+            Role role = existing.get();
+            reconcileReceptionistBillingPermissions(role);
+            return role;
         }
         Optional<Role> global = roleRepository.findFirstByOrganizationIdIsNullAndCode(roleCode);
         if (global.isPresent()) {
-            return global.get();
+            Role role = global.get();
+            reconcileReceptionistBillingPermissions(role);
+            return role;
         }
         RoleDefinition definition = CATALOG.get(roleCode);
         if (definition == null) {
             throw new IllegalArgumentException("No role definition registered for " + roleCode);
         }
         Instant now = Instant.now();
-        Role role = new Role();
-        role.setOrganizationId(organizationId);
-        role.setCode(roleCode);
-        role.setName(definition.name());
-        role.setDescription(definition.description());
-        role.setScopeType(SCOPE_ORGANIZATION);
-        role.setSystemRole(true);
-        role.setStatus(STATUS_ACTIVE);
-        role.setCreatedAt(now);
-        role.setUpdatedAt(now);
+        Role entity = new Role();
+        entity.setOrganizationId(organizationId);
+        entity.setCode(roleCode);
+        entity.setName(definition.name());
+        entity.setDescription(definition.description());
+        entity.setScopeType(SCOPE_ORGANIZATION);
+        entity.setSystemRole(true);
+        entity.setStatus(STATUS_ACTIVE);
+        entity.setCreatedAt(now);
+        entity.setUpdatedAt(now);
         Role saved;
         try {
-            saved = roleRepository.save(role);
+            saved = roleRepository.save(entity);
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
             Optional<Role> existingRole = roleRepository.findFirstByOrganizationIdAndCode(organizationId, roleCode);
             if (existingRole.isPresent()) {
-                return existingRole.get();
+                Role role = existingRole.get();
+                reconcileReceptionistBillingPermissions(role);
+                return role;
             }
             throw new IllegalStateException("Role creation race condition: " + e.getMessage());
         }
         linkPermissions(saved, definition.permissionCodes(), now);
         return saved;
+    }
+
+    private void reconcileReceptionistBillingPermissions(Role role) {
+        if (!"RECEPTIONIST".equals(role.getCode()) || !STATUS_ACTIVE.equals(role.getStatus())) {
+            return;
+        }
+        Set<UUID> existingPermissionIds = new LinkedHashSet<>();
+        for (RolePermission rolePermission : rolePermissionRepository.findByRoleId(role.getId())) {
+            existingPermissionIds.add(rolePermission.getPermissionId());
+        }
+        List<Permission> permissions = permissionRepository.findByCodeIn(Set.of(
+                "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE"));
+        Instant now = Instant.now();
+        List<RolePermission> links = new ArrayList<>();
+        for (Permission permission : permissions) {
+            if (!STATUS_ACTIVE.equals(permission.getStatus()) || existingPermissionIds.contains(permission.getId())) {
+                continue;
+            }
+            RolePermission link = new RolePermission();
+            link.setRoleId(role.getId());
+            link.setPermissionId(permission.getId());
+            link.setCreatedAt(now);
+            links.add(link);
+        }
+        if (!links.isEmpty()) {
+            rolePermissionRepository.saveAll(links);
+        }
     }
 
     /** Ensures an active {@link UserRole} assignment exists for the user, returning it. */

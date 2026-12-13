@@ -83,12 +83,103 @@ export async function requestPatientRefund(payload, idempotencyKey) {
   return readApiResponse(response, 'Patient refund');
 }
 
+export async function fetchPatientRefund(refundId) {
+  const response = await receptionistFetch(
+    `/api/v1/patient-refunds/${encodeURIComponent(refundId)}`,
+    { method: 'GET' }
+  );
+  return readApiResponse(response, 'Patient refund');
+}
+
+export async function approvePatientRefund(refundId) {
+  const response = await receptionistFetch(
+    `/api/v1/patient-refunds/${encodeURIComponent(refundId)}/approve`,
+    { method: 'POST' }
+  );
+  return readApiResponse(response, 'Approved patient refund');
+}
+
+export async function processPatientRefund(refundId, payload, idempotencyKey) {
+  const response = await receptionistFetch(
+    `/api/v1/patient-refunds/${encodeURIComponent(refundId)}/process`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+  return readApiResponse(response, 'Processed patient refund');
+}
+
 export async function fetchPatientRefundReceipt(refundId) {
   const response = await receptionistFetch(
     `/api/v1/patient-refunds/${encodeURIComponent(refundId)}/receipt`,
     { method: 'GET' }
   );
   return readApiResponse(response, 'Patient refund receipt');
+}
+
+export async function fetchPatientReceiptForPayment(paymentId) {
+  const response = await receptionistFetch(
+    `/api/v1/patient-receipts/payment/${encodeURIComponent(paymentId)}`,
+    { method: 'GET' }
+  );
+  return readApiResponse(response, 'Patient payment receipt');
+}
+
+export async function fetchPatientCollectionReceipt(collectionId) {
+  const response = await receptionistFetch(
+    `/api/v1/patient-receipts/collection/${encodeURIComponent(collectionId)}`,
+    { method: 'GET' }
+  );
+  return readApiResponse(response, 'Mixed payment collection receipt');
+}
+
+async function readPdfResponse(response, label, fallbackName) {
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const message = body?.message || body?.error?.message;
+    throw new Error(message || `${label} request failed (${response.status}).`);
+  }
+  const contentType = response.headers?.get?.('Content-Type');
+  if (contentType && !contentType.toLowerCase().startsWith('application/pdf')) {
+    throw new Error(`${label} response was not a PDF.`);
+  }
+  const disposition = response.headers?.get?.('Content-Disposition') || '';
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  return {
+    blob: await response.blob(),
+    fileName: match?.[1] || fallbackName,
+  };
+}
+
+export async function fetchPatientReceiptPdf(receiptId, { download = false } = {}) {
+  const response = await receptionistFetch(
+    `/api/v1/patient-receipts/${encodeURIComponent(receiptId)}/pdf?download=${download}`,
+    { method: 'GET' }
+  );
+  return readPdfResponse(response, 'Patient receipt PDF', 'payment-receipt.pdf');
+}
+
+export async function fetchPatientCollectionReceiptPdf(collectionId, { download = false } = {}) {
+  const response = await receptionistFetch(
+    `/api/v1/patient-receipts/collection/${encodeURIComponent(collectionId)}/pdf?download=${download}`,
+    { method: 'GET' }
+  );
+  return readPdfResponse(
+    response, 'Mixed payment collection receipt PDF', `collection-${collectionId}.pdf`
+  );
+}
+
+export async function fetchPatientRefundReceiptPdf(refundId, { download = false } = {}) {
+  const response = await receptionistFetch(
+    `/api/v1/patient-refunds/${encodeURIComponent(refundId)}/receipt/pdf?download=${download}`,
+    { method: 'GET' }
+  );
+  return readPdfResponse(response, 'Patient refund receipt PDF', 'refund-receipt.pdf');
 }
 
 export async function collectAppointmentPayment(appointmentId, payload, idempotencyKey) {

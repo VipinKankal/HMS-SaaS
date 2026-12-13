@@ -25,15 +25,12 @@ import {
   ChevronRight,
   FlaskConical,
   ClipboardList,
-  MoreHorizontal,
   LayoutDashboard,
 } from 'lucide-react';
 
-import { MyProfilePage } from '../../../../features/account-profile';
 import { useIpdPricing } from '../../hooks/services-pricing/useIpdPricing';
 import { useDoctorFees } from '../../hooks/services-pricing/useDoctorFees';
 import { ownerManagementApi } from '../../services/api/ownerManagementApi';
-import { getAuth, SESSION_KEYS } from '../../../../services/sessionManager';
 import { doctorFeeApi } from '../../services/api/services-pricing/doctorFeeApi';
 import PricingStats from '../../components/services-pricing/common/PricingStats';
 import PricingSearch from '../../components/services-pricing/common/PricingSearch';
@@ -48,6 +45,7 @@ import { useWardRoomBedPricing } from '../../hooks/services-pricing/useWardRoomB
 import OwnerAdminInvitations from '../../components/admin-invitations/OwnerAdminInvitations';
 import { pricingComponentsByModule } from '../../components/services-pricing/moduleComponents';
 import PricingConfirmDialog from '../../components/services-pricing/common/PricingConfirmDialog';
+import { getAuth, SESSION_KEYS, hasSessionPermission } from '../../../../services/sessionManager';
 import DoctorMonitoring from '../../components/doctor-management/doctor-overview/DoctorMonitoring';
 import CarePointIpdPricing from '../../components/services-pricing/ipd-pricing/CarePointIpdPricing';
 import OwnerPlanRecommendations from '../../components/plan-recommendations/OwnerPlanRecommendations';
@@ -59,27 +57,16 @@ import {
   recordsByModule,
 } from '../../models/services-pricing/pricingData';
 import { HOSPITAL_OWNER_BASE_PATH, HOSPITAL_OWNER_ROUTE_PATHS, HOSPITAL_OWNER_MODULE_PATHS } from '../../routes/paths';
-import {
-  getHospitalOwnerProfile,
-  updateHospitalOwnerProfile,
-} from '../../services/api/hospitalOwnerProfileApi';
 
 export default function ServicesPricingLayout() {
-  const ownerProfileApi = useMemo(() => ({
-    getProfile: getHospitalOwnerProfile,
-    updateProfile: updateHospitalOwnerProfile,
-  }), []);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const active =
     pathname === HOSPITAL_OWNER_BASE_PATH
       ? 'Doctor monitoring'
-      : pathname === `${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.profile}`
-        ? 'My Profile'
-        : Object.keys(HOSPITAL_OWNER_MODULE_PATHS).find(
-            (key) => HOSPITAL_OWNER_MODULE_PATHS[key] === pathname
-          ) || 'Doctor monitoring';
-  const isProfile = active === 'My Profile';
+      : Object.keys(HOSPITAL_OWNER_MODULE_PATHS).find(
+          (key) => HOSPITAL_OWNER_MODULE_PATHS[key] === pathname
+        ) || 'Doctor monitoring';
   const isWardRoomBed = active === 'Ward / room / bed';
   const wardPricing = useWardRoomBedPricing(isWardRoomBed);
   const selectedWardBranch = wardPricing.branches.find((item) => item.id === wardPricing.branchId);
@@ -319,7 +306,7 @@ export default function ServicesPricingLayout() {
       }
     : null;
   const pageIcon = modules.find((item) => item.key === active)?.icon ?? FlaskConical;
-  const Icon = isProfile ? UserRound : pageIcon;
+  const Icon = pageIcon;
   const PricingTable = moduleComponents?.Table;
   const PricingForm = moduleComponents?.Form;
   const PricingDetails = moduleComponents?.Details;
@@ -937,6 +924,18 @@ export default function ServicesPricingLayout() {
             <UsersRound size={17} />
             Staff Management
           </button>
+          {hasSessionPermission('HOSPITAL_OWNER', 'PATIENT_REFUND_VIEW') && (
+            <button
+              className="nav-item"
+              onClick={() => {
+                setMobileNav(false);
+                navigate(`${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.refundHistory}`);
+              }}
+            >
+              <ClipboardList size={17} />
+              <span>Refund History</span>
+            </button>
+          )}
           <div className="nav-label nav-label-spaced">SERVICES & PRICING</div>
           {modules
             .filter((item) => item.group === 'SERVICES & PRICING')
@@ -952,19 +951,6 @@ export default function ServicesPricingLayout() {
                 {active === key && <span className="nav-dot" />}
               </button>
             ))}
-          <div className="nav-label nav-label-spaced">ACCOUNT</div>
-          <button
-            className={`nav-item ${isProfile ? 'nav-active' : ''}`}
-            onClick={() => {
-              setMobileNav(false);
-              navigate(`${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.profile}`);
-            }}
-            aria-current={isProfile ? 'page' : undefined}
-          >
-            <UserRound size={17} />
-            <span>My Profile</span>
-            {isProfile && <span className="nav-dot" />}
-          </button>
         </nav>
         <div className="sidebar-help">
           <div className="help-icon">
@@ -976,17 +962,6 @@ export default function ServicesPricingLayout() {
           </div>
           <ChevronRight size={15} />
         </div>
-        <button
-          className="user-profile"
-          onClick={() => navigate(`${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.profile}`)}
-        >
-          <div className="avatar avatar-owner">AK</div>
-          <div>
-            <b>Arjun Khanna</b>
-            <span>Hospital Owner</span>
-          </div>
-          <MoreHorizontal size={18} />
-        </button>
       </aside>
       {mobileNav && (
         <button
@@ -1022,7 +997,6 @@ export default function ServicesPricingLayout() {
           </div>
         </header>
         <div className="page-content">
-          {!isProfile && (
           <div className="page-heading">
             <div>
               <div className="breadcrumb">
@@ -1145,16 +1119,8 @@ export default function ServicesPricingLayout() {
               </label>
             </div>
           </div>
-          )}
 
-          {isProfile ? (
-            <MyProfilePage
-              role="HOSPITAL_OWNER"
-              roleName="Hospital Owner"
-              embedded
-              profileApi={ownerProfileApi}
-            />
-          ) : isDoctor ? (
+          {isDoctor ? (
             <>
               <OwnerPlanRecommendations />
               <OwnerAdminInvitations organizationId={ownerOrganizationId} branch={mainBranch} />

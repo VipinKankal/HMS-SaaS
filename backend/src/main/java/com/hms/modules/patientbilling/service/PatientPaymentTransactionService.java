@@ -26,6 +26,7 @@ public class PatientPaymentTransactionService {
 
     private static final String PAYMENT_NOT_FOUND_CODE = "PATIENT_PAYMENT_NOT_FOUND";
     private static final String PERMISSION_CREATE = "PATIENT_PAYMENT_CREATE";
+    private static final String PERMISSION_VIEW = "PATIENT_PAYMENT_VIEW";
     private static final String AUDIT_MODULE = "BILLING";
     private static final String AUDIT_ENTITY_TYPE = "PatientPaymentTransaction";
     private static final String STATUS_PENDING = "PENDING";
@@ -51,8 +52,7 @@ public class PatientPaymentTransactionService {
     @Transactional
     public PatientPaymentTransactionResponse create(UUID paymentId, PatientPaymentTransactionRequest request) {
         authorizationService.requirePermission(PERMISSION_CREATE);
-        PatientPayment payment = requirePayment(paymentId);
-        authorizationService.requireOrganizationMatch(requireBill(payment.getPatientBillId()).getOrganizationId());
+        PatientPayment payment = requirePaymentInScope(paymentId);
         if (request.amount() != null && request.amount().compareTo(payment.getAmount()) > 0) {
             throw new ConflictException("PATIENT_PAYMENT_TRANSACTION_AMOUNT_INVALID",
                     "Transaction amount cannot exceed the payment amount");
@@ -77,10 +77,20 @@ public class PatientPaymentTransactionService {
 
     @Transactional(readOnly = true)
     public List<PatientPaymentTransactionResponse> listByPayment(UUID paymentId) {
-        PatientPayment payment = requirePayment(paymentId);
-        authorizationService.requireOrganizationMatch(requireBill(payment.getPatientBillId()).getOrganizationId());
+        authorizationService.requirePermission(PERMISSION_VIEW);
+        requirePaymentInScope(paymentId);
         return repository.findByPatientPaymentId(paymentId).stream()
                 .map(PatientPaymentTransactionMapper::toResponse).toList();
+    }
+
+    private PatientPayment requirePaymentInScope(UUID paymentId) {
+        PatientPayment payment = requirePayment(paymentId);
+        PatientBill bill = requireBill(payment.getPatientBillId());
+        authorizationService.requireOrganizationMatch(bill.getOrganizationId());
+        if (!authorizationService.requireBranchId().equals(bill.getBranchId())) {
+            throw new ResourceNotFoundException(PAYMENT_NOT_FOUND_CODE, "Patient payment not found");
+        }
+        return payment;
     }
 
     private PatientPayment requirePayment(UUID id) {

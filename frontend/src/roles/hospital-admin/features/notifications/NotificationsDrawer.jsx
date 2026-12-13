@@ -1,7 +1,7 @@
 import './NotificationsDrawer.css';
 
 import { useRef, useState, useEffect } from 'react';
-import { X, Bell, Check, Archive, Settings2, UserRound, ShieldCheck, FlaskConical, UserRoundCog } from 'lucide-react';
+import { X, Bell, Check, Archive, Settings2, FlaskConical, UserRoundCog } from 'lucide-react';
 
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 
@@ -9,14 +9,10 @@ const filters = ['All', 'Unread', 'Archived'];
 const categoryIcons = {
   Staff: UserRoundCog,
   Services: FlaskConical,
-  Profile: UserRound,
-  Security: ShieldCheck,
 };
 const destinations = {
   staff: 'staff',
   radiology: 'radiology',
-  profile: 'profile',
-  security: 'profile',
 };
 const emptyStates = {
   All: 'You are all caught up. New updates will appear here.',

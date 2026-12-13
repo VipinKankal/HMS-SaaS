@@ -32,7 +32,7 @@ public final class AppointmentMapper {
                 entity.getConsultationFeeVersionId(), entity.getConsultationFeeType(), entity.getConsultationFee(),
                 entity.getConsultationCurrency(), entity.getFollowUpValidityDaysSnapshot(),
                 entity.getFollowUpEligibleUntil(), true, entity.getBookedAt(),
-                entity.getConsultationMode(), entity.getReason(), null, null);
+                entity.getConsultationMode(), entity.getReason(), null, null, null, null, null, null);
     }
 
     public static AppointmentResponse withDisplay(Appointment entity, java.util.Map<String, Object> display) {
@@ -51,7 +51,9 @@ public final class AppointmentMapper {
                 entity.getConsultationCurrency(), entity.getFollowUpValidityDaysSnapshot(),
                 entity.getFollowUpEligibleUntil(), true, base.bookedAt(),
                 base.consultationMode(), base.reason(), uuid(display, "patient_bill_id"),
-                decimal(display, "total_amount"));
+                decimal(display, "total_amount"), decimal(display, "gross_collected"),
+                decimal(display, "total_refunded"), decimal(display, "net_retained"),
+                decimal(display, "outstanding_balance"));
     }
 
     private static UUID uuid(java.util.Map<String, Object> values, String key) {

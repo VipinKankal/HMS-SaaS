@@ -19,6 +19,9 @@ public class PatientRefundReceipt {
     @Column(name = "patient_refund_id", nullable = false, columnDefinition = "UUID")
     private UUID patientRefundId;
 
+    @Column(name = "patient_bill_id", nullable = false, columnDefinition = "UUID")
+    private UUID patientBillId;
+
     @Column(name = "organization_id", nullable = false, columnDefinition = "UUID")
     private UUID organizationId;
 
@@ -49,6 +52,9 @@ public class PatientRefundReceipt {
 
     public UUID getPatientRefundId() { return patientRefundId; }
     public void setPatientRefundId(UUID patientRefundId) { this.patientRefundId = patientRefundId; }
+
+    public UUID getPatientBillId() { return patientBillId; }
+    public void setPatientBillId(UUID patientBillId) { this.patientBillId = patientBillId; }
 
     public UUID getOrganizationId() { return organizationId; }
     public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }

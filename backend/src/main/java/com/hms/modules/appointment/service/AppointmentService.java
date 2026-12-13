@@ -42,7 +42,6 @@ import com.hms.modules.doctor.repository.DoctorFeeRepository;
 public class AppointmentService {
 
     private static final String NOT_FOUND_CODE = "APPOINTMENT_NOT_FOUND";
-    private static final Set<String> TERMINAL_STATUSES = Set.of("COMPLETED", "CANCELLED", "NO_SHOW");
     private static final Set<String> SUPPORTED_CONSULTATION_MODES =
             Set.of("Hospital Visit", "Online Consultation");
 
@@ -491,14 +490,16 @@ public class AppointmentService {
         if (appointments.isEmpty())
             return Map.of();
         UUID[] ids = appointments.stream().map(appointment -> appointment.getId()).toArray(UUID[]::new);
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
         return jdbc.query(
                 "select a.id, p.uhid patient_mrn, concat_ws(' ', p.first_name, p.middle_name, p.last_name) patient_name, "
                         + "coalesce(date_part('year', age(current_date, p.date_of_birth))::int, p.estimated_age_years) patient_age, "
                         + "coalesce(gm.name, gm.code) patient_gender, "
                         + "concat_ws(' ', u.first_name, u.last_name) doctor_name, d.name department_name, at.name appointment_type_name, "
                         + "a.consultation_fee_snapshot booking_fee, ov.visit_number opd_token, ov.status queue_status "
-                        + ", coalesce(payment_totals.collected_amount, 0) collected_amount, "
-                        + "coalesce(refund_totals.processed_refund_amount, 0) processed_refund_amount, "
+                        + ", coalesce(payment_totals.gross_collected, 0) gross_collected, "
+                        + "coalesce(refund_totals.total_refunded, 0) total_refunded, "
                         + "coalesce(pb.outstanding_amount, a.consultation_fee_snapshot) outstanding_amount, "
                         + "pb.bill_number, receipt.receipt_number, pb.id patient_bill_id, "
                         + "pb.grand_total total_amount "
@@ -508,19 +509,28 @@ public class AppointmentService {
                         + "join departments d on d.id=a.department_id join appointment_types at on at.id=a.appointment_type_id "
                         + "left join opd_visits ov on ov.appointment_id=a.id "
                         + "left join patient_bills pb on pb.appointment_id=a.id "
-                        + "left join lateral (select coalesce(sum(pp.amount), 0) collected_amount "
+                        + "and pb.organization_id=a.organization_id and pb.branch_id=a.branch_id "
+                        + "and pb.patient_id=a.patient_id "
+                        + "left join lateral (select coalesce(sum(pp.amount), 0) gross_collected "
                         + "from patient_payments pp where pp.patient_bill_id=pb.id "
+                        + "and pb.organization_id=a.organization_id and pb.branch_id=a.branch_id "
                         + "and pp.status in ('SUCCESS', 'COMPLETED')) payment_totals on true "
-                        + "left join lateral (select coalesce(sum(r.amount), 0) processed_refund_amount "
-                        + "from patient_refunds r join patient_payments pp on pp.id=r.patient_payment_id "
-                        + "where pp.patient_bill_id=pb.id and pp.status in ('SUCCESS', 'COMPLETED') "
+                        + "left join lateral (select coalesce(sum(r.amount), 0) total_refunded "
+                        + "from patient_refunds r join patient_payments pp "
+                        + "on pp.id=r.patient_payment_id and pp.patient_bill_id=pb.id "
+                        + "where pb.organization_id=a.organization_id and pb.branch_id=a.branch_id "
+                        + "and pp.status in ('SUCCESS', 'COMPLETED') "
                         + "and r.status='PROCESSED') refund_totals on true "
                         + "left join lateral (select pr.receipt_number from patient_payments pp "
                         + "join patient_receipts pr on pr.patient_payment_id=pp.id "
                         + "where pp.patient_bill_id=pb.id and pp.status in ('SUCCESS','COMPLETED') "
                         + "order by pr.issued_at desc limit 1) receipt on true "
-                        + "where a.id = any (?::uuid[])",
-                statement -> statement.setArray(1, statement.getConnection().createArrayOf("uuid", ids)),
+                        + "where a.id = any (?::uuid[]) and a.organization_id=? and a.branch_id=?",
+                statement -> {
+                    statement.setArray(1, statement.getConnection().createArrayOf("uuid", ids));
+                    statement.setObject(2, organizationId);
+                    statement.setObject(3, branchId);
+                },
                 resultSet -> {
                     Map<UUID, Map<String, Object>> result = new HashMap<>();
                     while (resultSet.next()) {
@@ -528,7 +538,7 @@ public class AppointmentService {
                         for (String column : List.of("patient_mrn", "patient_name", "patient_age", "patient_gender",
                                 "doctor_name", "department_name",
                                 "appointment_type_name", "booking_fee", "opd_token", "queue_status",
-                                "collected_amount", "processed_refund_amount", "outstanding_amount", "bill_number",
+                                "gross_collected", "total_refunded", "outstanding_amount", "bill_number",
                                 "receipt_number", "patient_bill_id", "total_amount"))
                             row.put(column, resultSet.getObject(column));
                         BigDecimal fee = resultSet.getBigDecimal("total_amount");
@@ -538,10 +548,14 @@ public class AppointmentService {
                         AppointmentPaymentStatusPolicy.Summary paymentSummary =
                                 AppointmentPaymentStatusPolicy.summarize(
                                         fee,
-                                        resultSet.getBigDecimal("collected_amount"),
-                                        resultSet.getBigDecimal("processed_refund_amount"));
+                                        resultSet.getBigDecimal("gross_collected"),
+                                        resultSet.getBigDecimal("total_refunded"));
                         row.put("payment_status", paymentSummary.status());
                         row.put("paid_amount", paymentSummary.netRetainedAmount());
+                        row.put("gross_collected", paymentSummary.grossCollected());
+                        row.put("total_refunded", paymentSummary.totalRefunded());
+                        row.put("net_retained", paymentSummary.netRetainedAmount());
+                        row.put("outstanding_balance", resultSet.getBigDecimal("outstanding_amount"));
                         result.put(resultSet.getObject("id", UUID.class), row);
                     }
                     return result;
@@ -622,9 +636,6 @@ public class AppointmentService {
         if (start == null || !end.isAfter(start))
             throw new com.hms.common.exception.BusinessValidationException("APPOINTMENT_TIME_INVALID",
                     "End must be after start");
-        // Transaction-scoped PostgreSQL lock serializes first booking and rescheduling
-        // for this doctor.
-        jdbc.execute("select pg_advisory_xact_lock(hashtextextended('appointment:" + request.doctorId() + "', 0))");
         Integer valid = jdbc.queryForObject(
                 "select count(*) from doctor_profiles d join users u on u.id=d.user_id "
                         + "join user_branches ub on ub.user_id=u.id and ub.organization_id=u.organization_id "
@@ -682,11 +693,6 @@ public class AppointmentService {
                     || unavailable > 0)
                 throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Doctor slot is not available");
         }
-        boolean overlap = repository.findOverlappingAppointments(request.doctorId(), start, end).stream()
-                .anyMatch(a -> !a.getId().equals(exclude) && !TERMINAL_STATUSES.contains(a.getStatus()));
-        if (overlap)
-            throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE",
-                    "Appointment slot conflicts with existing booking");
     }
 
     private Instant toBranchInstant(LocalDate date, LocalTime time, UUID branch, boolean rejectPastDate) {

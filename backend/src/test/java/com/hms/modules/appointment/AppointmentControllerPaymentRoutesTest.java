@@ -63,8 +63,6 @@ class AppointmentControllerPaymentRoutesTest {
         UUID billId = UUID.randomUUID();
         UUID patientId = UUID.randomUUID();
         UUID methodId = UUID.randomUUID();
-        PatientPaymentRequest request = new PatientPaymentRequest(
-                methodId, new BigDecimal("125.00"), "INR", "UPI-REF-1");
         PatientPaymentResponse response = new PatientPaymentResponse(
                 paymentId, billId, patientId, methodId, new BigDecimal("125.00"),
                 "INR", "SUCCESS", null, "PAY-1", null, null);
@@ -96,10 +94,6 @@ class AppointmentControllerPaymentRoutesTest {
         UUID methodId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
         UUID collectionId = UUID.randomUUID();
-        AppointmentMixedPaymentRequest request = new AppointmentMixedPaymentRequest(
-                List.of(new AppointmentMixedPaymentRequest.Entry(
-                        methodId, new BigDecimal("125.00"), null)),
-                "INR");
         AppointmentMixedPaymentResponse response = new AppointmentMixedPaymentResponse(
                 collectionId, new BigDecimal("125.00"), List.of(new PatientPaymentResponse(
                         paymentId, UUID.randomUUID(), UUID.randomUUID(), methodId,

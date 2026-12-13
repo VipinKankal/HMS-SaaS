@@ -53,28 +53,7 @@ const RadiologyNotifications = lazy(() => import('../roles/radiology/pages/Notif
 const LaboratoryNotifications = lazy(() => import('../roles/laboratory/pages/Notifications'));
 const LaboratoryReportsHistory = lazy(() => import('../roles/laboratory/pages/ReportsHistory'));
 const LabReportDocumentPage = lazy(() => import('../pdftemplate/LabReportDocument'));
-const LaboratoryProfileSettings = lazy(() =>
-  import('../features/account-profile/pages/MyProfilePage').then((module) => ({
-    default: function LaboratoryProfileSettings() {
-      return <module.MyProfilePage role="LABORATORY_STAFF" roleName="Laboratory Staff" embedded />;
-    },
-  }))
-);
 const RadiologyCompletedStudies = lazy(() => import('../roles/radiology/pages/CompletedStudies'));
-const DoctorMyProfile = lazy(() =>
-  import('../features/account-profile/pages/MyProfilePage').then((module) => ({
-    default: function DoctorMyProfile() {
-      return <module.MyProfilePage role="DOCTOR" roleName="Doctor" embedded />;
-    },
-  }))
-);
-const RadiologyMyProfile = lazy(() =>
-  import('../features/account-profile/pages/MyProfilePage').then((module) => ({
-    default: function RadiologyMyProfile() {
-      return <module.MyProfilePage role="RADIOLOGY_STAFF" roleName="Radiology Staff" embedded />;
-    },
-  }))
-);
 const AddOnPlansPage = lazyNamed(
   () => import('../roles/super-admin/pages/addons/AddOnPlansPage'),
   'AddOnPlansPage'
@@ -331,7 +310,6 @@ const routesSection = [
       { path: 'result-entry', element: <LaboratoryResultEntry /> },
       { path: 'reports-history', element: <LaboratoryReportsHistory /> },
       { path: 'notifications', element: <LaboratoryNotifications /> },
-      { path: 'profile-settings', element: <LaboratoryProfileSettings /> },
     ],
   },
   {
@@ -345,7 +323,6 @@ const routesSection = [
       { path: 'study-qc', element: <RadiologyStudyQc /> },
       { path: 'completed-studies', element: <RadiologyCompletedStudies /> },
       { path: 'notifications', element: <RadiologyNotifications /> },
-      { path: 'profile', element: <RadiologyMyProfile /> },
     ],
   },
   {

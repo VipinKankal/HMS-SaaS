@@ -59,7 +59,7 @@ public class ServiceMasterService {
 
     @Transactional(readOnly = true)
     public PageResponse<ServiceMasterResponse> list(String status, UUID departmentId, int page, int size) {
-        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER");
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER", "RECEPTIONIST");
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
         Page<ServiceMaster> results = repository.search(authorizationService.requireOrganizationId(),
                 authorizationService.requireBranchId(), status == null || status.isBlank() ? null : status,

@@ -20,6 +20,9 @@ public class PatientRefund {
     @Column(name = "patient_payment_id", nullable = true, columnDefinition = "UUID")
     private UUID patientPaymentId;
 
+    @Column(name = "patient_bill_id", nullable = true, columnDefinition = "UUID")
+    private UUID patientBillId;
+
     @Column(name = "refund_method_id", nullable = true, columnDefinition = "UUID")
     private UUID refundMethodId;
 
@@ -38,8 +41,26 @@ public class PatientRefund {
     @Column(name = "approved_by", nullable = true, columnDefinition = "UUID")
     private UUID approvedBy;
 
+    @Column(name = "approved_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant approvedAt;
+
     @Column(name = "processed_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant processedAt;
+
+    @Column(name = "execution_method", nullable = true, columnDefinition = "VARCHAR(24)")
+    private String executionMethod;
+
+    @Column(name = "executed_amount", nullable = true, precision = 19, scale = 4)
+    private BigDecimal executedAmount;
+
+    @Column(name = "execution_reference", nullable = true, columnDefinition = "VARCHAR(255)")
+    private String executionReference;
+
+    @Column(name = "execution_notes", nullable = true, columnDefinition = "VARCHAR(500)")
+    private String executionNotes;
+
+    @Column(name = "processed_by", nullable = true, columnDefinition = "UUID")
+    private UUID processedBy;
 
     @Column(name = "created_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
@@ -62,6 +83,9 @@ public class PatientRefund {
     public UUID getPatientPaymentId() { return patientPaymentId; }
     public void setPatientPaymentId(UUID patientPaymentId) { this.patientPaymentId = patientPaymentId; }
 
+    public UUID getPatientBillId() { return patientBillId; }
+    public void setPatientBillId(UUID patientBillId) { this.patientBillId = patientBillId; }
+
     public UUID getRefundMethodId() { return refundMethodId; }
     public void setRefundMethodId(UUID refundMethodId) { this.refundMethodId = refundMethodId; }
 
@@ -80,8 +104,26 @@ public class PatientRefund {
     public UUID getApprovedBy() { return approvedBy; }
     public void setApprovedBy(UUID approvedBy) { this.approvedBy = approvedBy; }
 
+    public Instant getApprovedAt() { return approvedAt; }
+    public void setApprovedAt(Instant approvedAt) { this.approvedAt = approvedAt; }
+
     public Instant getProcessedAt() { return processedAt; }
     public void setProcessedAt(Instant processedAt) { this.processedAt = processedAt; }
+
+    public String getExecutionMethod() { return executionMethod; }
+    public void setExecutionMethod(String executionMethod) { this.executionMethod = executionMethod; }
+
+    public BigDecimal getExecutedAmount() { return executedAmount; }
+    public void setExecutedAmount(BigDecimal executedAmount) { this.executedAmount = executedAmount; }
+
+    public String getExecutionReference() { return executionReference; }
+    public void setExecutionReference(String executionReference) { this.executionReference = executionReference; }
+
+    public String getExecutionNotes() { return executionNotes; }
+    public void setExecutionNotes(String executionNotes) { this.executionNotes = executionNotes; }
+
+    public UUID getProcessedBy() { return processedBy; }
+    public void setProcessedBy(UUID processedBy) { this.processedBy = processedBy; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

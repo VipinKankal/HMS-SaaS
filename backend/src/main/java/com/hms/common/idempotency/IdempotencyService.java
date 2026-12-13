@@ -36,6 +36,18 @@ public class IdempotencyService {
     @Transactional
     public <T> T execute(String key, String operation, String permission, Object request, Class<T> responseType, Supplier<T> action) {
         authorization.requirePermission(permission);
+        return executeWithAuthorization(key, operation, request, responseType, () -> { }, action);
+    }
+
+    @Transactional
+    public <T> T executeWithAuthorization(
+            String key,
+            String operation,
+            Object request,
+            Class<T> responseType,
+            Runnable authorizationCheck,
+            Supplier<T> action) {
+        authorizationCheck.run();
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}")) {
             throw new BusinessValidationException("INVALID_IDEMPOTENCY_KEY", "Idempotency-Key must contain 1 to 128 letters, digits, dots, underscores, colons or hyphens");
         }

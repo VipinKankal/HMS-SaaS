@@ -7,12 +7,17 @@ import {
   fetchRefundMethods,
   fetchBookingDoctors,
   requestPatientRefund,
+  fetchPatientReceiptPdf,
   fetchAppointmentDetails,
   fetchPatientRefundReceipt,
   collectAppointmentPayment,
+  fetchPatientRefundReceiptPdf,
+  fetchPatientCollectionReceipt,
+  fetchPatientReceiptForPayment,
   fetchAppointmentBookingContext,
   fetchAppointmentPaymentHistory,
   collectMixedAppointmentPayment,
+  fetchPatientCollectionReceiptPdf,
 } from './appointmentApi';
 
 vi.mock('../../../../../services/roleApiClient', () => ({
@@ -190,13 +195,114 @@ describe('appointment API', () => {
       status: 200,
       json: async () => ({ data: { refundReceiptNumber: 'RFR-1' } }),
     });
-
     await expect(fetchPatientRefundReceipt('refund-1')).resolves.toEqual({
       refundReceiptNumber: 'RFR-1',
     });
     expect(roleApiFetch).toHaveBeenCalledWith(
       'RECEPTIONIST',
       '/api/v1/patient-refunds/refund-1/receipt',
+      { method: 'GET' }
+    );
+  });
+
+  it('loads a payment receipt by payment ID and downloads its PDF response', async () => {
+    const blob = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+    roleApiFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { id: 'receipt-1', receiptNumber: 'RCP-1' } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename="RCP-1.pdf"',
+        }),
+        blob: async () => blob,
+      });
+
+    await expect(fetchPatientReceiptForPayment('payment-1')).resolves.toEqual({
+      id: 'receipt-1',
+      receiptNumber: 'RCP-1',
+    });
+    await expect(fetchPatientReceiptPdf('receipt-1', { download: true })).resolves.toEqual({
+      blob,
+      fileName: 'RCP-1.pdf',
+    });
+    expect(roleApiFetch).toHaveBeenNthCalledWith(
+      1,
+      'RECEPTIONIST',
+      '/api/v1/patient-receipts/payment/payment-1',
+      { method: 'GET' }
+    );
+    expect(roleApiFetch).toHaveBeenNthCalledWith(
+      2,
+      'RECEPTIONIST',
+      '/api/v1/patient-receipts/receipt-1/pdf?download=true',
+      { method: 'GET' }
+    );
+  });
+
+  it('loads the consolidated collection receipt and requests its PDF separately', async () => {
+    const blob = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+    roleApiFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { collectionId: 'collection-1', tenders: [] } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename="collection-collection-1.pdf"',
+        }),
+        blob: async () => blob,
+      });
+
+    await expect(fetchPatientCollectionReceipt('collection-1')).resolves.toEqual({
+      collectionId: 'collection-1',
+      tenders: [],
+    });
+    await expect(fetchPatientCollectionReceiptPdf('collection-1', { download: true })).resolves.toEqual({
+      blob,
+      fileName: 'collection-collection-1.pdf',
+    });
+    expect(roleApiFetch).toHaveBeenNthCalledWith(
+      1,
+      'RECEPTIONIST',
+      '/api/v1/patient-receipts/collection/collection-1',
+      { method: 'GET' }
+    );
+    expect(roleApiFetch).toHaveBeenNthCalledWith(
+      2,
+      'RECEPTIONIST',
+      '/api/v1/patient-receipts/collection/collection-1/pdf?download=true',
+      { method: 'GET' }
+    );
+  });
+
+  it('requests an authorized refund receipt PDF with a download disposition', async () => {
+    const blob = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+    roleApiFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'attachment; filename="RFR-1.pdf"',
+      }),
+      blob: async () => blob,
+    });
+    await expect(fetchPatientRefundReceiptPdf('refund-1', { download: true })).resolves.toEqual({
+      blob,
+      fileName: 'RFR-1.pdf',
+    });
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'RECEPTIONIST',
+      '/api/v1/patient-refunds/refund-1/receipt/pdf?download=true',
       { method: 'GET' }
     );
   });

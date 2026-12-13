@@ -19,6 +19,9 @@ public interface PatientPaymentRepository extends JpaRepository<PatientPayment, 
 
     List<PatientPayment> findByPatientBillId(UUID patientBillId);
 
+    java.util.Optional<PatientPayment> findFirstByPatientPaymentCollectionIdAndStatusInOrderByPaidAtAscCreatedAtAsc(
+            UUID patientPaymentCollectionId, List<String> statuses);
+
     @Query("""
             select p from PatientPayment p
             join PatientBill b on p.patientBillId = b.id

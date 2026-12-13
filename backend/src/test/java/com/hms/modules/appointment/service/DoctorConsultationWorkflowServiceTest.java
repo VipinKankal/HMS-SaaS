@@ -125,7 +125,8 @@ class DoctorConsultationWorkflowServiceTest {
                 status,null,doctorUserId,Instant.now(),Instant.now(),"Patient","MRN-1",34,"F",
                 "Doctor","Medicine","Consultation",null,null,null,null,null,null,null,status,
                 UUID.randomUUID(),"NEW",
-                new java.math.BigDecimal("500"),"INR",7,null,true,Instant.now(),"Hospital Visit",null,null,null);
+                new java.math.BigDecimal("500"),"INR",7,null,true,Instant.now(),"Hospital Visit",
+                null,null,null,null,null,null,null);
     }
 
     private ConsultationResponse consultation(String status) {

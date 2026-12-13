@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   fetchGenderMasters: vi.fn(),
   fetchPaymentMethods: vi.fn(),
   createAppointment: vi.fn(),
+  confirmAppointment: vi.fn(),
 }));
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate }));
@@ -29,6 +30,7 @@ vi.mock('../../appointments/services/appointmentApi', () => ({
   fetchPatientDirectory: mocks.fetchPatientDirectory,
   getReceptionistContext: mocks.getReceptionistContext,
   createAppointment: mocks.createAppointment,
+  confirmAppointment: mocks.confirmAppointment,
 }));
 vi.mock('../../patients/services/patientApi', () => ({
   fetchGenderMasters: mocks.fetchGenderMasters,
@@ -184,9 +186,13 @@ describe('AppointmentBookingPage', () => {
     ]);
     mocks.createAppointment.mockResolvedValue({
       id: 'appointment-1',
+      appointmentNumber: 'APT-000001',
       bookedAt: '2026-12-10T12:00:00Z',
       paymentStatus: 'UNPAID',
       billNumber: 'BL-000001',
+    });
+    mocks.confirmAppointment.mockResolvedValue({
+      status: 'CONFIRMED',
     });
   });
 
@@ -267,6 +273,7 @@ describe('AppointmentBookingPage', () => {
     expect(await screen.findByText('Select an appointment date.')).toBeTruthy();
     expect(screen.getByText('Select a valid appointment time.')).toBeTruthy();
     expect(screen.getByText('Select a consultation mode.')).toBeTruthy();
+    expect(screen.getByText('Select a payment choice.')).toBeTruthy();
   });
 
   it('rejects a date earlier than the branch-local current date', async () => {
@@ -407,13 +414,12 @@ describe('AppointmentBookingPage', () => {
     fireEvent.change(dateInput, { target: { value: nextDate } });
     fireEvent.change(screen.getByLabelText('Appointment time'), { target: { value: '08:15 PM' } });
     fireEvent.change(screen.getByLabelText(/Appointment reason/), { target: { value: 'Follow-up' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Pay later/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Review appointment from summary' }));
-    expect(await screen.findByRole('heading', { name: 'Review appointment' })).toBeTruthy();
+    expect(await screen.findByText(/Appointment created successfully/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Appointment token: APT-000001' })).toBeTruthy();
     expect(screen.getByText('Follow-up')).toBeTruthy();
     expect(screen.getByText('Hospital Visit')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
-    expect(await screen.findByText(/Appointment created successfully/)).toBeTruthy();
     expect(screen.getByText(/Booking date & time:/)).toBeTruthy();
     expect(mocks.createAppointment).toHaveBeenCalledWith(expect.objectContaining({
       patientId: 'patient-1',
@@ -427,6 +433,7 @@ describe('AppointmentBookingPage', () => {
       paymentMethodId: null,
       amountReceived: null,
     }));
+    expect(mocks.confirmAppointment).toHaveBeenCalledWith('appointment-1');
     expect(mocks.fetchConsultationFee).toHaveBeenCalledWith(expect.objectContaining({
       appointmentDate: nextDate,
       appointmentTime: '20:15',
@@ -450,8 +457,9 @@ describe('AppointmentBookingPage', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Pay now/ }));
     expect(await screen.findByRole('dialog', { name: 'Collect consultation payment' })).toBeTruthy();
     await waitFor(() => expect(screen.getByLabelText('Payment method *').disabled).toBe(false));
+    await waitFor(() => expect(screen.getByLabelText('Amount *').value).toBe('500'));
     fireEvent.change(screen.getByLabelText('Payment method *'), { target: { value: 'payment-upi' } });
-    fireEvent.change(screen.getByLabelText('Amount received *'), { target: { value: '125' } });
+    fireEvent.change(screen.getByLabelText('Amount *'), { target: { value: '125' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save payment details' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const appointmentSummary = within(
@@ -467,10 +475,9 @@ describe('AppointmentBookingPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Review appointment from summary' }));
 
-    expect(await screen.findByRole('heading', { name: 'Review appointment' })).toBeTruthy();
+    expect(await screen.findByText(/Appointment created successfully/)).toBeTruthy();
     expect(screen.getByText('UPI')).toBeTruthy();
     expect(screen.getByText(/125/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
 
     expect(await screen.findByText(/Receipt: RCP-000002/)).toBeTruthy();
     expect(mocks.createAppointment).toHaveBeenCalledWith(expect.objectContaining({
@@ -480,7 +487,7 @@ describe('AppointmentBookingPage', () => {
     }));
   });
 
-  it('cancels the Pay Now dialog and reverts to Pay Later', async () => {
+  it('cancels the Pay Now dialog and clears the payment choice', async () => {
     render(<AppointmentBookingPage />);
     await screen.findByLabelText(/Select patient/);
 
@@ -489,7 +496,7 @@ describe('AppointmentBookingPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByRole('radio', { name: /Pay later/ }).checked).toBe(true);
+    expect(screen.getByRole('radio', { name: /Pay later/ }).checked).toBe(false);
   });
 
   it('provides a Review appointment action in the appointment summary', async () => {

@@ -37,6 +37,8 @@ public class RefundReportProvider implements ReportDataProvider {
                 ReportFilters.text(filters, "status"),
                 organizationId,
                 branchId,
+                true,
+                true,
                 pageable).map(RefundReportProvider::toRow);
     }
 

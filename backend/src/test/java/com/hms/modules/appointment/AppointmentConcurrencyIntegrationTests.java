@@ -62,7 +62,7 @@ class AppointmentConcurrencyIntegrationTests {
     AuditService auditService;
 
     @Test
-    void concurrentFirstBookingsProduceOneAppointmentAndOneConflict() throws Exception {
+    void concurrentIdenticalBookingsProduceTwoAppointments() throws Exception {
         Fixture f = fixture();
         CountDownLatch ready = new CountDownLatch(2), start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
@@ -75,8 +75,6 @@ class AppointmentConcurrencyIntegrationTests {
                     try {
                         service.create(f.request());
                         return true;
-                    } catch (com.hms.common.exception.ConflictException expected) {
-                        return false;
                     } finally {
                         SecurityContextHolder.clearContext();
                     }
@@ -87,13 +85,13 @@ class AppointmentConcurrencyIntegrationTests {
             for (var result : attempts)
                 if (result.get(30, TimeUnit.SECONDS))
                     successes++;
-            assertThat(successes).isEqualTo(1);
+            assertThat(successes).isEqualTo(2);
             assertThat(jdbc.queryForObject("select count(*) from appointments where doctor_id=?", Integer.class,
-                    f.doctor())).isEqualTo(1);
+                    f.doctor())).isEqualTo(2);
             assertThat(jdbc.queryForObject(
                     "select count(*) from patient_bills where appointment_id in "
                             + "(select id from appointments where doctor_id=?)",
-                    Integer.class, f.doctor())).isEqualTo(1);
+                    Integer.class, f.doctor())).isEqualTo(2);
         }
     }
 
@@ -135,6 +133,46 @@ class AppointmentConcurrencyIntegrationTests {
             assertThat(jdbc.queryForObject(
                     "select scheduled_start_at from appointments where id=?",
                     java.sql.Timestamp.class, created.id()).toInstant()).isEqualTo(expected);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void receptionistCanBookIdenticalAndOverlappingAppointmentsForTheSameDoctor() {
+        Fixture f = fixture();
+        ZoneId zone = ZoneId.of("Asia/Kolkata");
+        LocalDate appointmentDate = LocalDate.now(zone).plusDays(3);
+        LocalTime appointmentTime = LocalTime.of(11, 0);
+        AppointmentRequest first = new AppointmentRequest(
+                f.request().patientId(), f.request().doctorId(), f.request().departmentId(),
+                f.request().appointmentTypeId(), null, null, "First identical slot",
+                null, "Hospital Visit", "PAY_LATER", null, null,
+                appointmentDate, appointmentTime);
+        AppointmentRequest identical = new AppointmentRequest(
+                f.request().patientId(), f.request().doctorId(), f.request().departmentId(),
+                f.request().appointmentTypeId(), null, null, "Second identical slot",
+                null, "Hospital Visit", "PAY_LATER", null, null,
+                appointmentDate, appointmentTime);
+        AppointmentRequest overlapping = new AppointmentRequest(
+                f.request().patientId(), f.request().doctorId(), f.request().departmentId(),
+                f.request().appointmentTypeId(), null, null, "Overlapping slot",
+                null, "Hospital Visit", "PAY_LATER", null, null,
+                appointmentDate, LocalTime.of(11, 15));
+        authenticate(f);
+        try {
+            var firstCreated = service.create(first);
+            var identicalCreated = service.create(identical);
+            var overlappingCreated = service.create(overlapping);
+
+            Instant identicalStart = appointmentDate.atTime(appointmentTime).atZone(zone).toInstant();
+            Instant overlappingStart = appointmentDate.atTime(11, 15).atZone(zone).toInstant();
+            assertThat(firstCreated.scheduledStartAt()).isEqualTo(identicalStart);
+            assertThat(identicalCreated.scheduledStartAt()).isEqualTo(identicalStart);
+            assertThat(overlappingCreated.scheduledStartAt()).isEqualTo(overlappingStart);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from appointments where doctor_id=?",
+                    Integer.class, f.doctor())).isEqualTo(3);
         } finally {
             SecurityContextHolder.clearContext();
         }
@@ -330,8 +368,12 @@ class AppointmentConcurrencyIntegrationTests {
             var afterCollections = service.get(appointment.id());
             assertThat(afterCollections.status()).isEqualTo("BOOKED");
             assertThat(afterCollections.paymentStatus()).isEqualTo("PAID");
-            jdbc.update("update patient_payments set paid_at=now()-interval '2 minutes' where id=?", first.id());
-            jdbc.update("update patient_payments set paid_at=now()-interval '1 minute' where id=?", second.id());
+            java.sql.Timestamp firstPaidAt = jdbc.queryForObject(
+                    "select paid_at from patient_payments where id=?", java.sql.Timestamp.class, first.id());
+            java.sql.Timestamp secondPaidAt = jdbc.queryForObject(
+                    "select paid_at from patient_payments where id=?", java.sql.Timestamp.class, second.id());
+            assertThat(firstPaidAt).isNotNull();
+            assertThat(secondPaidAt).isAfter(firstPaidAt);
             var history = appointmentBillingService.paymentHistory(appointment.id());
             assertThat(history).hasSize(2);
             assertThat(history.getFirst().paymentId()).isEqualTo(second.id());
@@ -366,9 +408,9 @@ class AppointmentConcurrencyIntegrationTests {
 
             assertThat(response.collectedAmount()).isEqualByComparingTo("500");
             assertThat(response.payments()).hasSize(2);
-            assertThat(response.payments()).extracting(
-                    com.hms.modules.patientbilling.dto.response.PatientPaymentResponse::paymentMethodId)
-                    .containsExactlyInAnyOrder(cashMethodId, upiMethodId);
+            assertThat(response.payments().stream()
+                    .map(payment -> payment.paymentMethodId())
+                    .toList()).containsExactlyInAnyOrder(cashMethodId, upiMethodId);
             assertThat(response.payments()).anySatisfy(payment -> {
                 assertThat(payment.paymentMethodId()).isEqualTo(cashMethodId);
                 assertThat(payment.amount()).isEqualByComparingTo("200");
@@ -399,7 +441,8 @@ class AppointmentConcurrencyIntegrationTests {
             var history = appointmentBillingService.paymentHistory(appointment.id());
             assertThat(history).hasSize(2).allSatisfy(payment ->
                     assertThat(payment.collectionId()).isEqualTo(response.collectionId()));
-            assertThat(history).extracting(AppointmentPaymentHistoryResponse::paymentMethod)
+            assertThat(history).extracting(
+                            (AppointmentPaymentHistoryResponse payment) -> payment.paymentMethod())
                     .containsExactlyInAnyOrder("Cash", "UPI");
             assertThat(history).allSatisfy(payment ->
                     assertThat(payment.transactionReference()).isNull());
@@ -446,9 +489,9 @@ class AppointmentConcurrencyIntegrationTests {
             var history = appointmentBillingService.paymentHistory(appointment.id());
             assertThat(history).hasSize(3).allSatisfy(payment ->
                     assertThat(payment.collectionId()).isEqualTo(response.collectionId()));
-            assertThat(history).extracting(AppointmentPaymentHistoryResponse::paymentMethod)
+            assertThat(history).extracting(payment -> payment.paymentMethod())
                     .containsExactlyInAnyOrder("Cash", "Card", "Bank Transfer");
-            assertThat(history).extracting(AppointmentPaymentHistoryResponse::transactionReference)
+            assertThat(history).extracting(payment -> payment.transactionReference())
                     .containsExactlyInAnyOrder(null, "CARD-REF-1", "BANK-REF-1");
             assertThat(history).allSatisfy(payment -> assertThat(payment.receiptNumber()).startsWith("RCP-"));
         } finally {
@@ -557,10 +600,9 @@ class AppointmentConcurrencyIntegrationTests {
                     () -> appointmentBillingService.collectMixedPayment(appointment.id(), request));
 
             assertThat(repeated.collectionId()).isEqualTo(first.collectionId());
-            assertThat(repeated.payments()).extracting(
-                    com.hms.modules.patientbilling.dto.response.PatientPaymentResponse::id)
+            assertThat(repeated.payments()).extracting(payment -> payment.id())
                     .containsExactlyElementsOf(first.payments().stream()
-                            .map(com.hms.modules.patientbilling.dto.response.PatientPaymentResponse::id).toList());
+                            .map(payment -> payment.id()).toList());
             assertThat(jdbc.queryForObject(
                     "select count(*) from patient_payments where patient_bill_id=?",
                     Integer.class, appointment.patientBillId())).isEqualTo(2);
@@ -827,18 +869,37 @@ class AppointmentConcurrencyIntegrationTests {
     }
 
     @Test
-    void repeatingBookingRequestDoesNotCreateAnotherAppointmentOrBill() {
+    void payNowRejectsUnsupportedActivePaymentMethodBeforeCreatingBillOrPayment() {
+        Fixture f = fixture();
+        UUID methodId = createPaymentMethod(f.organization(), "Cheque", "CHEQUE", "ACTIVE");
+        authenticate(f);
+        try {
+            assertThatThrownBy(() -> service.create(paymentRequest(
+                    f, "PAY_NOW", methodId, new java.math.BigDecimal("100.00"))))
+                    .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                    .satisfies(exception -> assertThat(
+                            ((com.hms.common.exception.BusinessValidationException) exception).getCode())
+                            .isEqualTo("APPOINTMENT_PAYMENT_METHOD_INVALID"));
+            assertNoAppointmentBillOrPayment(f);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void directRepeatingServiceRequestsCanCreateIdenticalAppointments() {
         Fixture f = fixture();
         authenticate(f);
         try {
             var created = service.create(f.request());
-
-            assertThatThrownBy(() -> service.create(f.request()))
-                    .isInstanceOf(com.hms.common.exception.ConflictException.class);
+            var repeated = service.create(f.request());
             assertThat(jdbc.queryForObject(
-                    "select count(*) from appointments where doctor_id=?", Integer.class, f.doctor())).isEqualTo(1);
+                    "select count(*) from appointments where doctor_id=?", Integer.class, f.doctor())).isEqualTo(2);
             assertThat(jdbc.queryForObject(
                     "select count(*) from patient_bills where appointment_id=?", Integer.class, created.id()))
+                    .isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_bills where appointment_id=?", Integer.class, repeated.id()))
                     .isEqualTo(1);
             assertThat(jdbc.queryForObject(
                     "select count(*) from patient_payments p join patient_bills b on b.id=p.patient_bill_id "

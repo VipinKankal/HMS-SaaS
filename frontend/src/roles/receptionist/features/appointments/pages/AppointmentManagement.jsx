@@ -3,10 +3,13 @@ import '../styles/AppointmentManagement.css';
 import { useRef, useMemo, Fragment, useState, useEffect } from 'react';
 import { X, Plus, Check, Clock3, Search, AlertCircle, CalendarDays } from 'lucide-react';
 
+import RefundReceiptPreview from '../components/RefundReceiptPreview';
 import { formatBookingDateTime } from '../services/appointmentMappers';
+import PaymentReceiptPreview from '../components/PaymentReceiptPreview';
 import { fetchPaymentMethods } from '../../billing/services/billingApi';
 import { hasSessionPermission } from '../../../../../services/sessionManager';
 import PopupFilterMenu from '../../../../../components/common/PopupFilterMenu';
+import PaymentCollectionReceiptPreview from '../components/PaymentCollectionReceiptPreview';
 import {
   cancelAppointment,
   checkInAppointment,
@@ -14,12 +17,19 @@ import {
   fetchRefundMethods,
   fetchAppointmentList,
   requestPatientRefund,
+  approvePatientRefund,
+  processPatientRefund,
+  fetchPatientReceiptPdf,
   fetchAppointmentDetails,
   collectAppointmentPayment,
   fetchPatientRefundReceipt,
+  fetchPatientRefundReceiptPdf,
+  fetchPatientCollectionReceipt,
+  fetchPatientReceiptForPayment,
   collectMixedAppointmentPayment,
   fetchAppointmentBookingContext,
   fetchAppointmentPaymentHistory,
+  fetchPatientCollectionReceiptPdf,
 } from '../services/appointmentApi';
 
 function normalizePaymentMethodCode(method) {
@@ -32,6 +42,10 @@ function normalizePaymentMethodCode(method) {
 
 function formatCurrency(value, currency = 'INR') {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(Number(value) || 0);
+}
+
+function formatOptionalCurrency(value, currency = 'INR') {
+  return value == null ? '—' : formatCurrency(value, currency);
 }
 
 function createIdempotencyKey() {
@@ -78,6 +92,15 @@ function canCancel(status) {
   );
 }
 
+function savePdf({ blob, fileName }) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function AppointmentManagement({ onBook, onToast }) {
   const [appointments, setAppointments] = useState([]);
   const [query, setQuery] = useState('');
@@ -101,19 +124,44 @@ export function AppointmentManagement({ onBook, onToast }) {
   const [detailsError, setDetailsError] = useState('');
   const [refundDraft, setRefundDraft] = useState(null);
   const [refundSubmitting, setRefundSubmitting] = useState(false);
+  const [refundActionSubmitting, setRefundActionSubmitting] = useState('');
+  const [refundExecutionDraft, setRefundExecutionDraft] = useState(null);
   const [refundReceipt, setRefundReceipt] = useState(null);
   const [refundReceiptLoading, setRefundReceiptLoading] = useState(false);
+  const [refundReceiptPdfUrl, setRefundReceiptPdfUrl] = useState('');
+  const [paymentReceipt, setPaymentReceipt] = useState(null);
+  const [paymentReceiptPdfUrl, setPaymentReceiptPdfUrl] = useState('');
+  const [paymentReceiptLoading, setPaymentReceiptLoading] = useState(false);
+  const [paymentCollectionReceipt, setPaymentCollectionReceipt] = useState(null);
+  const [paymentCollectionReceiptPdfUrl, setPaymentCollectionReceiptPdfUrl] = useState('');
   const detailsRequest = useRef(0);
   const paymentAttempt = useRef(null);
   const refundAttempt = useRef(null);
   const canViewRefunds = hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_VIEW');
+  const canViewPayments = hasSessionPermission('RECEPTIONIST', 'PATIENT_PAYMENT_VIEW');
   const canRequestRefunds = hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_REQUEST');
+  const canApproveRefunds = hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_APPROVE');
+  const canProcessRefunds = hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_PROCESS');
   const selectedPaymentMethod = paymentMethods.find((method) => method.id === paymentMethodId);
-  const outstandingBalance = Number(selectedAppointment?.outstandingAmount) || 0;
+  const outstandingBalance = Number(
+    selectedAppointment?.outstandingBalance ?? selectedAppointment?.outstandingAmount
+  ) || 0;
   const mixedCollectionAmount = mixedPaymentEntries.reduce(
     (totalCents, entry) => totalCents + Math.round((Number(entry.amount) || 0) * 100),
     0
   ) / 100;
+
+  useEffect(() => () => {
+    if (paymentReceiptPdfUrl) URL.revokeObjectURL(paymentReceiptPdfUrl);
+  }, [paymentReceiptPdfUrl]);
+
+  useEffect(() => () => {
+    if (paymentCollectionReceiptPdfUrl) URL.revokeObjectURL(paymentCollectionReceiptPdfUrl);
+  }, [paymentCollectionReceiptPdfUrl]);
+
+  useEffect(() => () => {
+    if (refundReceiptPdfUrl) URL.revokeObjectURL(refundReceiptPdfUrl);
+  }, [refundReceiptPdfUrl]);
 
   useEffect(() => {
     let active = true;
@@ -191,7 +239,13 @@ export function AppointmentManagement({ onBook, onToast }) {
     setCollectionMode('SINGLE');
     setMixedPaymentEntries([createMixedPaymentEntry()]);
     setRefundDraft(null);
+    setRefundExecutionDraft(null);
     setRefundReceipt(null);
+    setRefundReceiptPdfUrl('');
+    setPaymentReceipt(null);
+    setPaymentReceiptPdfUrl('');
+    setPaymentCollectionReceipt(null);
+    setPaymentCollectionReceiptPdfUrl('');
     try {
       const [details, history, methods] = await Promise.all([
         fetchAppointmentDetails(appointment.id),
@@ -240,7 +294,13 @@ export function AppointmentManagement({ onBook, onToast }) {
     paymentAttempt.current = null;
     refundAttempt.current = null;
     setRefundDraft(null);
+    setRefundExecutionDraft(null);
     setRefundReceipt(null);
+    setRefundReceiptPdfUrl('');
+    setPaymentReceipt(null);
+    setPaymentReceiptPdfUrl('');
+    setPaymentCollectionReceipt(null);
+    setPaymentCollectionReceiptPdfUrl('');
   }
 
   async function submitAppointmentPayment(event) {
@@ -453,15 +513,158 @@ export function AppointmentManagement({ onBook, onToast }) {
     }
   }
 
+  async function refreshRefundHistory() {
+    const [details, history] = await Promise.all([
+      fetchAppointmentDetails(selectedAppointment.id),
+      fetchAppointmentPaymentHistory(selectedAppointment.id),
+    ]);
+    setSelectedAppointment(details);
+    setPaymentHistory(history);
+    setReloadKey((key) => key + 1);
+  }
+
+  async function approveRefund(refundId) {
+    setDetailsError('');
+    setRefundActionSubmitting(refundId);
+    try {
+      await approvePatientRefund(refundId);
+      await refreshRefundHistory();
+      onToast?.('Refund approved.');
+    } catch (failure) {
+      setDetailsError(failure.message || 'Refund could not be approved.');
+    } finally {
+      setRefundActionSubmitting('');
+    }
+  }
+
+  function startRefundExecution(refund) {
+    setDetailsError('');
+    setRefundExecutionDraft({
+      refundId: refund.refundId,
+      executionMethod: '',
+      executedAmount: String(refund.amount ?? ''),
+      executedAt: new Date().toISOString().slice(0, 16),
+      executionReference: '',
+      executionNotes: '',
+    });
+  }
+
+  async function submitRefundExecution(event) {
+    event.preventDefault();
+    if (!refundExecutionDraft) return;
+    const method = refundExecutionDraft.executionMethod;
+    const amountUnits = parseMoneyUnits(refundExecutionDraft.executedAmount);
+    if (!['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'].includes(method)) {
+      setDetailsError('Select an execution method.');
+      return;
+    }
+    if (amountUnits === null || amountUnits <= 0n) {
+      setDetailsError('Enter a valid executed amount.');
+      return;
+    }
+    if (!refundExecutionDraft.executedAt) {
+      setDetailsError('Enter the actual execution date and time.');
+      return;
+    }
+
+    setDetailsError('');
+    setRefundActionSubmitting(refundExecutionDraft.refundId);
+    try {
+      await processPatientRefund(
+        refundExecutionDraft.refundId,
+        {
+          executionMethod: method,
+          executedAmount: refundExecutionDraft.executedAmount.trim(),
+          executedAt: new Date(refundExecutionDraft.executedAt).toISOString(),
+          executionReference: refundExecutionDraft.executionReference.trim() || null,
+          executionNotes: refundExecutionDraft.executionNotes.trim() || null,
+        },
+        createIdempotencyKey()
+      );
+      setRefundExecutionDraft(null);
+      await refreshRefundHistory();
+      onToast?.('Refund processed and receipt issued.');
+    } catch (failure) {
+      setDetailsError(failure.message || 'Manual refund could not be confirmed.');
+    } finally {
+      setRefundActionSubmitting('');
+    }
+  }
+
   async function showRefundReceipt(refundId) {
     setRefundReceiptLoading(true);
     setDetailsError('');
     try {
-      setRefundReceipt(await fetchPatientRefundReceipt(refundId));
+      const receipt = await fetchPatientRefundReceipt(refundId);
+      const pdf = await fetchPatientRefundReceiptPdf(refundId);
+      setRefundReceipt(receipt);
+      setRefundReceiptPdfUrl(URL.createObjectURL(pdf.blob));
     } catch (failure) {
       setDetailsError(failure.message || 'Refund receipt could not be loaded.');
     } finally {
       setRefundReceiptLoading(false);
+    }
+  }
+
+  async function showPaymentReceipt(paymentId) {
+    setPaymentReceiptLoading(true);
+    setDetailsError('');
+    setPaymentCollectionReceipt(null);
+    setPaymentCollectionReceiptPdfUrl('');
+    try {
+      const receipt = await fetchPatientReceiptForPayment(paymentId);
+      const pdf = await fetchPatientReceiptPdf(receipt.id);
+      setPaymentReceipt(receipt);
+      setPaymentReceiptPdfUrl(URL.createObjectURL(pdf.blob));
+    } catch (failure) {
+      setDetailsError(failure.message || 'Payment receipt could not be loaded.');
+    } finally {
+      setPaymentReceiptLoading(false);
+    }
+  }
+
+  async function downloadPaymentReceipt(paymentId) {
+    setDetailsError('');
+    try {
+      const receipt = await fetchPatientReceiptForPayment(paymentId);
+      savePdf(await fetchPatientReceiptPdf(receipt.id, { download: true }));
+    } catch (failure) {
+      setDetailsError(failure.message || 'Payment receipt could not be downloaded.');
+    }
+  }
+
+  async function showPaymentCollectionReceipt(collectionId) {
+    setPaymentReceiptLoading(true);
+    setDetailsError('');
+    setPaymentReceipt(null);
+    setPaymentReceiptPdfUrl('');
+    try {
+      const receipt = await fetchPatientCollectionReceipt(collectionId);
+      const pdf = await fetchPatientCollectionReceiptPdf(collectionId);
+      setPaymentCollectionReceipt(receipt);
+      setPaymentCollectionReceiptPdfUrl(URL.createObjectURL(pdf.blob));
+    } catch (failure) {
+      setDetailsError(failure.message || 'Mixed payment collection receipt could not be loaded.');
+    } finally {
+      setPaymentReceiptLoading(false);
+    }
+  }
+
+  async function downloadPaymentCollectionReceipt(collectionId) {
+    setDetailsError('');
+    try {
+      savePdf(await fetchPatientCollectionReceiptPdf(collectionId, { download: true }));
+    } catch (failure) {
+      setDetailsError(failure.message || 'Mixed payment collection receipt could not be downloaded.');
+    }
+  }
+
+  async function downloadRefundReceipt(refundId) {
+    setDetailsError('');
+    try {
+      savePdf(await fetchPatientRefundReceiptPdf(refundId, { download: true }));
+    } catch (failure) {
+      setDetailsError(failure.message || 'Refund receipt could not be downloaded.');
     }
   }
 
@@ -507,7 +710,14 @@ export function AppointmentManagement({ onBook, onToast }) {
               <tr key={appointment.id}>
                 <td>{formatTime(appointment.scheduledStartAt, timezone)}</td>
                 <td>
-                  <strong>{appointment.appointmentNumber || appointment.id}</strong>
+                  <button
+                    type="button"
+                    className="appointment-number-link"
+                    disabled={submittingId === appointment.id}
+                    onClick={() => void openAppointmentDetails(appointment)}
+                  >
+                    {appointment.appointmentNumber || appointment.id}
+                  </button>
                   {appointment.bookedAt && (
                     <small className="appointment-booking-time">
                       Booked {formatBookingDateTime(appointment.bookedAt)}
@@ -526,13 +736,6 @@ export function AppointmentManagement({ onBook, onToast }) {
                   )}
                 </td>
                 <td><div className="appointment-row-actions">
-                  <button
-                    type="button"
-                    disabled={submittingId === appointment.id}
-                    onClick={() => void openAppointmentDetails(appointment)}
-                  >
-                    Details
-                  </button>
                   {['BOOKED', 'SCHEDULED'].includes(String(appointment.status).toUpperCase()) && <button type="button" disabled={submittingId === appointment.id} onClick={() => void performAction(appointment, 'confirm')}>Confirm</button>}
                   {canCheckIn(appointment.status) && <button type="button" disabled={submittingId === appointment.id} onClick={() => void performAction(appointment, 'check-in')}>Check in</button>}
                   {canCancel(appointment.status) && <button type="button" disabled={submittingId === appointment.id} onClick={() => void performAction(appointment, 'cancel')}>Cancel</button>}
@@ -553,7 +756,6 @@ export function AppointmentManagement({ onBook, onToast }) {
           >
             <header className="appointment-details-header">
               <div>
-                <span className="appointment-details-kicker">APPOINTMENT DETAILS</span>
                 <h2 id="appointment-details-title">
                   {selectedAppointment.appointmentNumber || selectedAppointment.id}
                 </h2>
@@ -576,8 +778,10 @@ export function AppointmentManagement({ onBook, onToast }) {
                   <div><dt>Bill number</dt><dd>{selectedAppointment.billNumber || '—'}</dd></div>
                   <div><dt>Consultation fee snapshot</dt><dd>{formatCurrency(selectedAppointment.consultationFee, selectedAppointment.currency)}</dd></div>
                   <div><dt>Total amount</dt><dd>{formatCurrency(selectedAppointment.totalAmount, selectedAppointment.currency)}</dd></div>
-                  <div><dt>Net retained amount</dt><dd>{formatCurrency(selectedAppointment.paidAmount, selectedAppointment.currency)}</dd></div>
-                  <div><dt>Outstanding balance</dt><dd>{formatCurrency(selectedAppointment.outstandingAmount, selectedAppointment.currency)}</dd></div>
+                  <div><dt>Gross collected</dt><dd>{formatOptionalCurrency(selectedAppointment.grossCollected, selectedAppointment.currency)}</dd></div>
+                  <div><dt>Total refunded</dt><dd>{formatOptionalCurrency(selectedAppointment.totalRefunded, selectedAppointment.currency)}</dd></div>
+                  <div><dt>Net retained</dt><dd>{formatOptionalCurrency(selectedAppointment.netRetained ?? selectedAppointment.paidAmount, selectedAppointment.currency)}</dd></div>
+                  <div><dt>Outstanding balance</dt><dd>{formatOptionalCurrency(selectedAppointment.outstandingBalance ?? selectedAppointment.outstandingAmount, selectedAppointment.currency)}</dd></div>
                   <div><dt>Payment status</dt><dd>{String(selectedAppointment.paymentStatus || 'UNPAID').replaceAll('_', ' ')}</dd></div>
                 </dl>
                 {selectedAppointment.patientBillId && Number(selectedAppointment.outstandingAmount) > 0 && (
@@ -770,13 +974,42 @@ export function AppointmentManagement({ onBook, onToast }) {
                           </tr>
                         </thead>
                         <tbody>
-                          {paymentHistory.map((payment) => (
+                          {paymentHistory.map((payment, index) => (
                             <Fragment key={payment.paymentId}>
                             <tr key={payment.paymentId}>
                               <td title={payment.collectionId || undefined}>
                                 {payment.collectionId ? payment.collectionId.slice(0, 8) : '—'}
                               </td>
-                              <td>{payment.receiptNumber || '—'}</td>
+                              <td>
+                                {payment.receiptNumber || '—'}
+                                {canViewPayments && payment.receiptNumber && (
+                                  <div className="appointment-receipt-row-actions">
+                                    <button type="button" onClick={() => void showPaymentReceipt(payment.paymentId)}>
+                                      View Payment Receipt
+                                    </button>
+                                    <button type="button" onClick={() => void downloadPaymentReceipt(payment.paymentId)}>
+                                      Download Payment Receipt
+                                    </button>
+                                  </div>
+                                )}
+                                {canViewPayments && payment.collectionId
+                                  && paymentHistory.findIndex((entry) => entry.collectionId === payment.collectionId) === index && (
+                                  <div className="appointment-receipt-row-actions">
+                                    <button
+                                      type="button"
+                                      onClick={() => void showPaymentCollectionReceipt(payment.collectionId)}
+                                    >
+                                      View Mixed Collection Receipt
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void downloadPaymentCollectionReceipt(payment.collectionId)}
+                                    >
+                                      Download Mixed Collection Receipt
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
                               <td>{formatBookingDateTime(payment.paidAt)}</td>
                               <td>{formatCurrency(payment.amount, selectedAppointment.currency)}</td>
                               <td>{payment.paymentMethod || '—'}</td>
@@ -880,6 +1113,26 @@ export function AppointmentManagement({ onBook, onToast }) {
                                         <span>{refund.refundMethod || '—'}</span>
                                         <span>{String(refund.status || '').replace(/_/g, ' ')}</span>
                                         <span>{refund.reason || 'No reason provided'}</span>
+                                      {canApproveRefunds && refund.status === 'REQUESTED' && (
+                                        <button
+                                          type="button"
+                                          disabled={refundActionSubmitting === refund.refundId}
+                                          onClick={() => void approveRefund(refund.refundId)}
+                                        >
+                                          {refundActionSubmitting === refund.refundId
+                                            ? 'Approving…'
+                                            : 'Approve refund'}
+                                        </button>
+                                      )}
+                                      {canProcessRefunds && refund.status === 'APPROVED' && (
+                                        <button
+                                          type="button"
+                                          disabled={refundActionSubmitting === refund.refundId}
+                                          onClick={() => startRefundExecution(refund)}
+                                        >
+                                          Confirm manual execution
+                                        </button>
+                                      )}
                                         {refund.status === 'PROCESSED' && refund.receiptNumber && (
                                           <button
                                             type="button"
@@ -891,6 +1144,101 @@ export function AppointmentManagement({ onBook, onToast }) {
                                       </div>
                                     ))}
                                   </div>
+                                  {refundExecutionDraft?.refundId
+                                    && payment.refunds.some((refund) =>
+                                      refund.refundId === refundExecutionDraft.refundId) && (
+                                    <form
+                                      className="appointment-refund-request"
+                                      onSubmit={(event) => void submitRefundExecution(event)}
+                                    >
+                                      <h4>Confirm offline refund execution</h4>
+                                      <label>
+                                        Execution method
+                                        <select
+                                          aria-label="Refund execution method"
+                                          value={refundExecutionDraft.executionMethod}
+                                          onChange={(event) => setRefundExecutionDraft((draft) => ({
+                                            ...draft,
+                                            executionMethod: event.target.value,
+                                            executionReference: event.target.value === 'CASH'
+                                              ? '' : draft.executionReference,
+                                          }))}
+                                          required
+                                        >
+                                          <option value="">Select a method</option>
+                                          <option value="CASH">Cash</option>
+                                          <option value="UPI">UPI</option>
+                                          <option value="CARD">Card</option>
+                                          <option value="BANK_TRANSFER">Bank Transfer</option>
+                                        </select>
+                                      </label>
+                                      <label>
+                                        Executed amount
+                                        <input
+                                          aria-label="Executed refund amount"
+                                          type="number"
+                                          min="0.0001"
+                                          step="0.0001"
+                                          value={refundExecutionDraft.executedAmount}
+                                          onChange={(event) => setRefundExecutionDraft((draft) => ({
+                                            ...draft,
+                                            executedAmount: event.target.value,
+                                          }))}
+                                          required
+                                        />
+                                      </label>
+                                      <label>
+                                        Execution date and time
+                                        <input
+                                          aria-label="Refund execution date and time"
+                                          type="datetime-local"
+                                          value={refundExecutionDraft.executedAt}
+                                          onChange={(event) => setRefundExecutionDraft((draft) => ({
+                                            ...draft,
+                                            executedAt: event.target.value,
+                                          }))}
+                                          required
+                                        />
+                                      </label>
+                                      <label>
+                                        External transaction/reference (optional)
+                                        <input
+                                          aria-label="Refund execution reference"
+                                          maxLength={255}
+                                          value={refundExecutionDraft.executionReference}
+                                          onChange={(event) => setRefundExecutionDraft((draft) => ({
+                                            ...draft,
+                                            executionReference: event.target.value,
+                                          }))}
+                                        />
+                                      </label>
+                                      <label>
+                                        Confirmation notes
+                                        <input
+                                          aria-label="Refund execution notes"
+                                          maxLength={500}
+                                          value={refundExecutionDraft.executionNotes}
+                                          onChange={(event) => setRefundExecutionDraft((draft) => ({
+                                            ...draft,
+                                            executionNotes: event.target.value,
+                                          }))}
+                                        />
+                                      </label>
+                                      <div className="appointment-refund-actions">
+                                        <button type="button" onClick={() => setRefundExecutionDraft(null)}>
+                                          Cancel
+                                        </button>
+                                        <button
+                                          type="submit"
+                                          disabled={refundActionSubmitting === refundExecutionDraft.refundId}
+                                        >
+                                          {refundActionSubmitting === refundExecutionDraft.refundId
+                                            ? 'Confirming…'
+                                            : 'Confirm manual execution'}
+                                        </button>
+                                      </div>
+                                    </form>
+                                  )}
                                 </td>
                               </tr>
                             )}
@@ -901,32 +1249,41 @@ export function AppointmentManagement({ onBook, onToast }) {
                     </div>
                   ) : <p className="appointment-payment-history-empty">No successful collections yet.</p>}
                 </section>
-                {refundReceiptLoading && <p role="status">Loading refund receipt…</p>}
-                {refundReceipt && (
-                  <section className="appointment-refund-receipt" aria-label="Refund receipt">
-                    <header>
-                      <h3>{refundReceipt.hospitalName || 'Refund receipt'}</h3>
-                      <button type="button" onClick={() => window.print()}>Print receipt</button>
-                      <button type="button" onClick={() => setRefundReceipt(null)}>Close receipt</button>
-                    </header>
-                    <dl>
-                      <div><dt>Refund receipt</dt><dd>{refundReceipt.refundReceiptNumber}</dd></div>
-                      <div><dt>Original receipt</dt><dd>{refundReceipt.originalReceiptNumber || '—'}</dd></div>
-                      <div><dt>Hospital / branch</dt><dd>{refundReceipt.branchName || '—'}</dd></div>
-                      <div><dt>Hospital contact</dt><dd>{refundReceipt.hospitalPhone || refundReceipt.hospitalEmail || '—'}</dd></div>
-                      <div><dt>Address</dt><dd>{refundReceipt.hospitalAddress || '—'}</dd></div>
-                      <div><dt>Patient</dt><dd>{refundReceipt.patientName} · {refundReceipt.patientUhid}</dd></div>
-                      <div><dt>Appointment</dt><dd>{refundReceipt.appointmentNumber || '—'}</dd></div>
-                      <div><dt>Refund date</dt><dd>{formatBookingDateTime(refundReceipt.refundDateTime)}</dd></div>
-                      <div><dt>Original method</dt><dd>{refundReceipt.originalPaymentMethod}</dd></div>
-                      <div><dt>Transaction reference</dt><dd>{refundReceipt.originalTransactionReference || '—'}</dd></div>
-                      <div><dt>Refund amount</dt><dd>{formatCurrency(refundReceipt.refundAmount, refundReceipt.currencyCode)}</dd></div>
-                      <div><dt>Reason</dt><dd>{refundReceipt.refundReason || '—'}</dd></div>
-                      <div><dt>Status</dt><dd>{refundReceipt.refundStatus}</dd></div>
-                      <div><dt>Approved by</dt><dd>{refundReceipt.approvedBy || '—'}</dd></div>
-                      <div><dt>Processed by</dt><dd>{refundReceipt.processedBy || '—'}</dd></div>
-                    </dl>
-                  </section>
+                {(refundReceiptLoading || paymentReceiptLoading) && (
+                  <p role="status">Loading receipt document…</p>
+                )}
+                {canViewPayments && paymentReceipt && paymentReceiptPdfUrl && (
+                  <PaymentReceiptPreview
+                    receipt={paymentReceipt}
+                    pdfUrl={paymentReceiptPdfUrl}
+                    onDownload={() => void downloadPaymentReceipt(paymentReceipt.patientPaymentId)}
+                    onClose={() => {
+                      setPaymentReceipt(null);
+                      setPaymentReceiptPdfUrl('');
+                    }}
+                  />
+                )}
+                {canViewPayments && paymentCollectionReceipt && paymentCollectionReceiptPdfUrl && (
+                  <PaymentCollectionReceiptPreview
+                    receipt={paymentCollectionReceipt}
+                    pdfUrl={paymentCollectionReceiptPdfUrl}
+                    onDownload={() => void downloadPaymentCollectionReceipt(paymentCollectionReceipt.collectionId)}
+                    onClose={() => {
+                      setPaymentCollectionReceipt(null);
+                      setPaymentCollectionReceiptPdfUrl('');
+                    }}
+                  />
+                )}
+                {canViewRefunds && refundReceipt && refundReceiptPdfUrl && (
+                  <RefundReceiptPreview
+                    receipt={refundReceipt}
+                    pdfUrl={refundReceiptPdfUrl}
+                    onDownload={() => void downloadRefundReceipt(refundReceipt.refundId)}
+                    onClose={() => {
+                      setRefundReceipt(null);
+                      setRefundReceiptPdfUrl('');
+                    }}
+                  />
                 )}
               </>
             )}

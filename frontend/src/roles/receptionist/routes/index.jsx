@@ -28,6 +28,6 @@ export const receptionistRoutes = [
   { path: 'patients', element: loading(<ReceptionWorkspace initialNav="Patients" />) },
   { path: 'billing', element: loading(<ReceptionWorkspace initialNav="Billing & Payments" />) },
   { path: 'ipd', element: loading(<ReceptionWorkspace initialNav="IPD Management" />) },
-  { path: 'profile', element: loading(<ReceptionWorkspace initialNav="My Profile" />) },
+
   { path: '*', element: <Navigate to="/receptionist/dashboard" replace /> },
 ];

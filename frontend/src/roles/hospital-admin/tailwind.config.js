@@ -1,7 +1,6 @@
 export default {
   content: [
     './src/roles/hospital-admin/**/*.{js,jsx}',
-    './src/features/account-profile/**/*.{js,jsx}',
   ],
   corePlugins: { preflight: false },
   theme: {

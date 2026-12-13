@@ -20,7 +20,6 @@ import { HospitalAdminAuxiliaryScreen } from './features/shared/AuxiliaryPage';
 import { IPDManagement } from '../receptionist/features/ipd/pages/IPDManagement';
 import { StaffManagement } from './features/staff-management/StaffManagementPage';
 import WardRoomBedManagement from './features/ward-room-bed/WardRoomBedManagement';
-import { MyProfilePage } from '../../features/account-profile/pages/MyProfilePage';
 import { WorkflowDialog } from './features/ward-room-bed/components/WorkflowDialog';
 import ChangeStatusDialog from './features/ward-room-bed/components/ChangeStatusDialog';
 import { HospitalAdminNotifications } from './features/notifications/NotificationsPage';
@@ -29,7 +28,6 @@ import { HospitalAdminNotificationsDrawer } from './features/notifications/Notif
 import RemoveConfirmationDialog from './features/ward-room-bed/components/RemoveConfirmationDialog';
 import { getHospitalAdminDashboard } from './features/dashboard/services/hospitalAdminDashboardApi';
 import HardDeleteConfirmationDialog from './features/ward-room-bed/components/HardDeleteConfirmationDialog';
-import { getAccountProfile as getHospitalAdminProfile } from '../../features/account-profile/services/profileService';
 import {
   bedTypeOptions,
   roomTypeOptions,
@@ -125,21 +123,10 @@ export default function HospitalAdminLayout() {
   const unreadNotificationCount = notifications.filter(
     (notification) => !notification.read && !notification.archived
   ).length;
-  const [adminProfile, setAdminProfile] = useState(null);
   const [dashboardData, setDashboardData] = useState(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState('');
   const [dashboardReload, setDashboardReload] = useState(0);
-  const [profileInitialSection, setProfileInitialSection] = useState('personal');
-  const missingProfileFields = [
-    !adminProfile?.residentialAddress?.trim() && 'Residential address',
-    !adminProfile?.emergencyContact?.trim() && 'Emergency contact',
-  ].filter(Boolean);
-  const profileCompletion = {
-    isComplete: Boolean(adminProfile) && missingProfileFields.length === 0,
-    percentage: adminProfile ? Math.round(((2 - missingProfileFields.length) / 2) * 100) : 0,
-    missingFields: missingProfileFields,
-  };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [activeModule, setActiveModule] = useState('dashboard');
@@ -157,17 +144,6 @@ export default function HospitalAdminLayout() {
     hasSessionPermission('HOSPITAL_ADMIN', 'PATIENT_IDENTIFIER_VIEW') ||
     hasSessionPermission('HOSPITAL_ADMIN', 'RECEP_ADMISSION_VIEW') ||
     hasSessionPermission('HOSPITAL_ADMIN', 'IPD_ADMISSION_VIEW');
-  useEffect(() => {
-    let active = true;
-    getHospitalAdminProfile()
-      .then((profile) => {
-        if (active) setAdminProfile(profile);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
   useEffect(() => {
     if (activeModule !== 'dashboard') return undefined;
     let active = true;
@@ -190,12 +166,6 @@ export default function HospitalAdminLayout() {
       active = false;
     };
   }, [activeModule, dashboardReload]);
-  useEffect(
-    () => () => {
-      if (adminProfile?.photoUrl?.startsWith('blob:')) URL.revokeObjectURL(adminProfile.photoUrl);
-    },
-    [adminProfile?.photoUrl]
-  );
   useEffect(() => {
     let active = true;
     const loadInventory = async () => {
@@ -283,10 +253,6 @@ export default function HospitalAdminLayout() {
     setSelected(null);
     setFormState(null);
     setWorkflow(null);
-  };
-  const openProfile = (section = 'personal') => {
-    setProfileInitialSection(section);
-    selectModule('profile');
   };
   const saveRecord = async (kind, record, isEdit) => {
     const savedRecord =
@@ -439,22 +405,11 @@ export default function HospitalAdminLayout() {
         />
         {activeModule === 'dashboard' ? (
           <HospitalAdminDashboard
-            onNavigate={(module) =>
-              module === 'profile'
-                ? openProfile(profileCompletion.isComplete ? 'personal' : 'contact')
-                : selectModule(module)
-            }
-            profile={adminProfile}
+            onNavigate={selectModule}
             overview={dashboardData}
             loading={dashboardLoading}
             error={dashboardError}
             onRetry={() => setDashboardReload((current) => current + 1)}
-          />
-        ) : activeModule === 'profile' ? (
-           <MyProfilePage
-            role="HOSPITAL_ADMIN"
-            roleName="Hospital Admin"
-            initialSection={profileInitialSection}
           />
          ) : activeModule === 'notifications' ? (
           <HospitalAdminNotifications

@@ -147,6 +147,7 @@ class ServiceMasterServiceTest {
 
         service.list("ACTIVE", departmentId, 0, 20);
 
+        verify(authorizationService).requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER", "RECEPTIONIST");
         verify(repository).search(eq(org), eq(branch), eq("ACTIVE"), eq(departmentId), any(Pageable.class));
     }
 

@@ -16,6 +16,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -55,6 +56,7 @@ import com.hms.modules.patientbilling.service.PatientPaymentService;
 import com.hms.modules.patientbilling.service.PatientPaymentTransactionService;
 import com.hms.modules.patientbilling.service.PatientReceiptService;
 import com.hms.modules.patientbilling.service.PatientRefundService;
+import com.hms.modules.patientbilling.service.PatientReceiptPdfService;
 import com.hms.modules.patientbilling.service.PaymentMethodService;
 import com.hms.modules.patientbilling.service.RefundMethodService;
 @ExtendWith(MockitoExtension.class)
@@ -72,6 +74,8 @@ class PatientBillingControllerWebTest {
     private PatientRefundService refundService;
     @Mock
     private PatientReceiptService receiptService;
+    @Mock
+    private PatientReceiptPdfService receiptPdfService;
     @Mock
     private PaymentMethodService paymentMethodService;
     @Mock
@@ -94,8 +98,8 @@ class PatientBillingControllerWebTest {
                         new PatientPaymentWebhookController(paymentService, signatures,
                                 new com.fasterxml.jackson.databind.ObjectMapper(),
                                 validatorFactory.getValidator()),
-                        new PatientRefundController(refundService, idempotency),
-                        new PatientReceiptController(receiptService),
+                        new PatientRefundController(refundService, idempotency, receiptPdfService),
+                        new PatientReceiptController(receiptService, receiptPdfService),
                         new PaymentMethodController(paymentMethodService),
                         new RefundMethodController(refundMethodService))
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -211,7 +215,7 @@ class PatientBillingControllerWebTest {
         mockMvc.perform(post("/api/v1/patient-bills/{billId}/payments", UUID.randomUUID())
                         .contentType("application/json")
                         .content("""
-                                {"paymentMethodId":"%s","amount":500}
+                                {"paymentMethodId":"%s","amount":500,"currencyCode":"INR"}
                                 """.formatted(UUID.randomUUID())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
@@ -228,7 +232,7 @@ class PatientBillingControllerWebTest {
         mockMvc.perform(post("/api/v1/patient-bills/{billId}/payments", UUID.randomUUID())
                         .contentType("application/json")
                         .content("""
-                                {"paymentMethodId":"%s","amount":5000}
+                                {"paymentMethodId":"%s","amount":5000,"currencyCode":"INR"}
                                 """.formatted(UUID.randomUUID())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("PATIENT_PAYMENT_EXCEEDS_OUTSTANDING"));
@@ -295,6 +299,22 @@ class PatientBillingControllerWebTest {
     }
 
     @Test
+    void bodylessRefundProcessPreservesLegacyIpdRoute() throws Exception {
+        UUID refundId = UUID.randomUUID();
+        when(refundService.process(refundId))
+                .thenReturn(new PatientRefundResponse(refundId, UUID.randomUUID(), UUID.randomUUID(),
+                        new BigDecimal("100.0000"), "overpaid", "PROCESSED", UUID.randomUUID(),
+                        UUID.randomUUID(), Instant.now(), Instant.now(), Instant.now()));
+
+        mockMvc.perform(post("/api/v1/patient-refunds/{refundId}/process", refundId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.status").value("PROCESSED"));
+
+        verify(refundService).process(refundId);
+    }
+
+    @Test
     void consultationRefundReceiptReturnsStructuredReceiptData() throws Exception {
         UUID refundId = UUID.randomUUID();
         when(refundService.receipt(refundId)).thenReturn(new PatientRefundReceiptResponse(
@@ -312,6 +332,26 @@ class PatientBillingControllerWebTest {
     }
 
     @Test
+    void consultationRefundReceiptPdfReturnsDownloadHeaders() throws Exception {
+        UUID refundId = UUID.randomUUID();
+        when(refundService.receipt(refundId)).thenReturn(new PatientRefundReceiptResponse(
+                refundId, "General Hospital", null, null, null, null, null,
+                "Main Branch", null, null, "RFR-2", "RCP-2", "Patient Two", "UHID-2",
+                "APT-2", Instant.now(), Instant.now(), "Cash", null,
+                new BigDecimal("10.0000"), "INR", "Overpayment", "PROCESSED", null, "Cashier"));
+        when(receiptPdfService.refund(any())).thenReturn("%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+
+        mockMvc.perform(get("/api/v1/patient-refunds/{refundId}/receipt/pdf", refundId))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().contentType("application/pdf"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Content-Disposition", org.hamcrest.Matchers.containsString("RFR-2.pdf")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().bytes("%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+    }
+
+    @Test
     void receiptsListReturnsStandardEnvelope() throws Exception {
         when(receiptService.list(any(), anyInt(), anyInt()))
                 .thenReturn(PageResponse.of(List.of(), 0, 20, 0, 0));
@@ -323,15 +363,21 @@ class PatientBillingControllerWebTest {
     }
 
     @Test
-    void receiptPdfReturnsNotImplemented() throws Exception {
+    void receiptPdfReturnsPdfContentAndReceiptFilename() throws Exception {
         UUID receiptId = UUID.randomUUID();
         when(receiptService.get(receiptId))
                 .thenReturn(new PatientReceiptResponse(receiptId, UUID.randomUUID(), "RCP-000001",
                         null, Instant.now(), Instant.now()));
+        when(receiptPdfService.payment(any())).thenReturn("%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
 
         mockMvc.perform(get("/api/v1/patient-receipts/{receiptId}/pdf", receiptId))
-                .andExpect(status().isNotImplemented())
-                .andExpect(jsonPath("$.success").value(true));
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().contentType("application/pdf"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Content-Disposition", org.hamcrest.Matchers.containsString("RCP-000001.pdf")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().bytes("%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
     }
 
     @Test

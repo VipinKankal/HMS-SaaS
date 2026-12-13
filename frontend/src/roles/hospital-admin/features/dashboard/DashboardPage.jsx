@@ -5,7 +5,6 @@ import {
   MapPin,
   FileText,
   Building2,
-  UserRound,
   ArrowRight,
   CalendarDays,
   CheckCircle2,
@@ -51,18 +50,10 @@ const quickAccess = [
     destination: 'branches',
     tone: 'blue',
   },
-  {
-    title: 'My Profile',
-    description: 'Review your account information',
-    icon: UserRound,
-    destination: 'profile',
-    tone: 'teal',
-  },
 ];
 
 export function HospitalAdminDashboard({
   onNavigate,
-  profile,
   overview,
   loading,
   error,
@@ -74,11 +65,7 @@ export function HospitalAdminDashboard({
   const activeStaff = dashboard?.activeStaff ?? 0;
   const inactiveStaff = dashboard?.inactiveStaff ?? 0;
   const activeServices = overview?.activeServices ?? 0;
-  const currentBranch = profile?.branchName
-    ? profile
-    : branches[0]
-      ? { branchName: branches[0].name, branchCode: branches[0].code }
-      : {};
+  const currentBranch = branches[0] ?? {};
   const today = new Intl.DateTimeFormat('en-US', {
     weekday: 'long',
     month: 'long',
@@ -99,10 +86,10 @@ export function HospitalAdminDashboard({
         <div>
           <span className="eyebrow">BRANCH WORKSPACE</span>
           <h1 id="dashboard-title">
-            Welcome, {profile?.fullName?.split(' ')[0] || 'Hospital Admin'}
+            Welcome, Hospital Admin
           </h1>
           <p>
-            Operational overview for <strong>{currentBranch.branchName || 'your branch'}</strong>.
+            Operational overview for <strong>{currentBranch.name || currentBranch.branchName || 'your branch'}</strong>.
           </p>
         </div>
         <div className="admin-date">
@@ -110,7 +97,7 @@ export function HospitalAdminDashboard({
             <CalendarDays size={14} aria-hidden="true" /> {today}
           </span>
           <span className="admin-role">
-            <CheckCircle2 size={13} aria-hidden="true" /> {profile?.role || 'Hospital Admin'}
+            <CheckCircle2 size={13} aria-hidden="true" /> Hospital Admin
           </span>
         </div>
       </section>
@@ -232,23 +219,23 @@ export function HospitalAdminDashboard({
               <Building2 size={19} aria-hidden="true" />
             </span>
             <div>
-              <strong>{currentBranch.branchName || 'Not provided'}</strong>
+              <strong>{currentBranch.name || currentBranch.branchName || 'Not provided'}</strong>
               <span>
-                {currentBranch.branchCode || '—'} <i>·</i> {profile?.branchStatus || 'Not provided'}
+                {currentBranch.code || currentBranch.branchCode || '—'} <i>·</i> {currentBranch.status || currentBranch.branchStatus || 'Not provided'}
               </span>
             </div>
           </div>
           <div className="branch-detail-row">
             <span>Hospital</span>
-            <strong>{profile?.hospitalName || 'Not provided'}</strong>
+            <strong>{currentBranch.hospitalName || 'Not provided'}</strong>
           </div>
           <div className="branch-detail-row">
             <span>Department</span>
-            <strong>{profile?.department || 'Not provided'}</strong>
+            <strong>{currentBranch.department || 'Not provided'}</strong>
           </div>
           <div className="branch-detail-row">
             <span>Work unit</span>
-            <strong>{profile?.workUnit || 'Not provided'}</strong>
+            <strong>{currentBranch.workUnit || 'Not provided'}</strong>
           </div>
           <button type="button" className="text-action" onClick={() => onNavigate('branches')}>
             View authorized branch details <ArrowRight size={13} aria-hidden="true" />

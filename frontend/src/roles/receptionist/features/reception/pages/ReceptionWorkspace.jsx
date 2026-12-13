@@ -8,7 +8,6 @@ import {
   LogOut,
   Activity,
   BedDouble,
-  UserRound,
   CreditCard,
   ChevronDown,
   CalendarDays,
@@ -27,7 +26,6 @@ import { HospitalLogoutDialog } from '../../../../../components/HospitalLogoutDi
 import { AppointmentManagement } from '../../appointments/pages/AppointmentManagement';
 import { PatientRegistrationPage } from '../../patients/forms/PatientRegistrationPage';
 import { AppointmentBookingPage } from '../../appointments/forms/AppointmentBookingPage';
-import { MyProfilePage } from '../../../../../features/account-profile/pages/MyProfilePage';
 
 const navItems = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -35,7 +33,6 @@ const navItems = [
   { label: 'Patients', icon: Users },
   { label: 'Billing & Payments', icon: CreditCard },
   { label: 'IPD Management', icon: BedDouble },
-  { label: 'My Profile', icon: UserRound },
 ];
 
 function ReceptionOverview({ onNavigate, onBook }) {
@@ -275,12 +272,6 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
               canDischarge={canDischarge}
               canViewDischarges={canViewDischarges}
               canViewPatientIdentifiers={canViewPatientIdentifiers}
-            />
-          ) : activeNav === 'My Profile' ? (
-            <MyProfilePage
-              role="RECEPTIONIST"
-              roleName="Receptionist"
-              embedded
             />
           ) : (
             <ReceptionOverview onNavigate={navigate} onBook={bookAppointment} />

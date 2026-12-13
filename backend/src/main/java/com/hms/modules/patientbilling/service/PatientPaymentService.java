@@ -9,10 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
@@ -23,12 +25,14 @@ import com.hms.modules.patientbilling.dto.request.PatientPaymentWebhookRequest;
 import com.hms.modules.patientbilling.dto.response.PatientPaymentResponse;
 import com.hms.modules.patientbilling.entity.PatientBill;
 import com.hms.modules.patientbilling.entity.PatientPayment;
+import com.hms.modules.patientbilling.entity.PatientPaymentCollection;
 import com.hms.modules.patientbilling.entity.PatientPaymentTransaction;
 import com.hms.modules.patientbilling.entity.PatientReceipt;
 import com.hms.modules.patientbilling.entity.PaymentMethod;
 import com.hms.modules.patientbilling.mapper.PatientPaymentMapper;
 import com.hms.modules.patientbilling.repository.PatientBillRepository;
 import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
+import com.hms.modules.patientbilling.repository.PatientPaymentCollectionRepository;
 import com.hms.modules.patientbilling.repository.PatientPaymentTransactionRepository;
 import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
 import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
@@ -53,6 +57,7 @@ public class PatientPaymentService {
     private static final String STATUS_COMPLETED = "COMPLETED";
 
     private final PatientPaymentRepository repository;
+    private final PatientPaymentCollectionRepository collectionRepository;
     private final PatientBillRepository billRepository;
     private final PatientReceiptRepository receiptRepository;
     private final PatientPaymentTransactionRepository transactionRepository;
@@ -62,6 +67,7 @@ public class PatientPaymentService {
     private final AuditService auditService;
 
     public PatientPaymentService(PatientPaymentRepository repository,
+            PatientPaymentCollectionRepository collectionRepository,
             PatientBillRepository billRepository,
             PatientReceiptRepository receiptRepository,
             PatientPaymentTransactionRepository transactionRepository,
@@ -70,6 +76,7 @@ public class PatientPaymentService {
             AuthorizationService authorizationService,
             AuditService auditService, com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy) {
         this.repository = repository;
+        this.collectionRepository = collectionRepository;
         this.billRepository = billRepository;
         this.receiptRepository = receiptRepository;
         this.transactionRepository = transactionRepository;
@@ -97,7 +104,8 @@ public class PatientPaymentService {
         PatientBill bill = billRepository.findForUpdate(billId)
                 .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
         requireBillAccess(bill);
-        ipdPolicy.requirePaymentCurrency(bill.getId(), request.currencyCode());
+        String currencyCode = requireCurrencyCode(request.currencyCode());
+        ipdPolicy.requirePaymentCurrency(bill.getId(), currencyCode);
         if (!STATUS_ISSUED.equals(bill.getStatus())) {
             throw new ConflictException("PATIENT_PAYMENT_BILL_NOT_ISSUED",
                     "Payment is only allowed on issued bills");
@@ -112,12 +120,14 @@ public class PatientPaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException(METHOD_NOT_FOUND_CODE, "Payment method not found"));
         authorizationService.requireOrganizationMatch(method.getOrganizationId());
 
+        PatientPaymentCollection collection = prepareCollection(bill, currencyCode, mixedCollectionId);
         PatientPayment payment = new PatientPayment();
         payment.setPatientBillId(bill.getId());
         payment.setPatientId(bill.getPatientId());
+        payment.setPatientPaymentCollectionId(collection.getId());
         payment.setPaymentMethodId(request.paymentMethodId());
         payment.setAmount(request.amount());
-        payment.setCurrencyCode(request.currencyCode());
+        payment.setCurrencyCode(currencyCode);
         payment.setStatus(STATUS_SUCCESS);
         payment.setPaidAt(Instant.now());
         payment.setReferenceNumber(request.referenceNumber() == null || request.referenceNumber().isBlank()
@@ -128,12 +138,21 @@ public class PatientPaymentService {
         payment.setCreatedAt(now);
         payment.setUpdatedAt(now);
         PatientPayment saved = repository.save(payment);
+        addSuccessfulAmount(collection, saved.getAmount());
         applyPaymentToBill(bill, saved.getAmount());
         issueReceipt(saved, bill);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "PATIENT_PAYMENT_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
         return PatientPaymentMapper.toResponse(saved);
+    }
+
+    private String requireCurrencyCode(String currencyCode) {
+        if (currencyCode == null || !currencyCode.trim().matches("[A-Za-z]{3}")) {
+            throw new BusinessValidationException("INVALID_PAYMENT_CURRENCY",
+                    "Payment currency must be a valid three-letter currency code");
+        }
+        return currencyCode.trim().toUpperCase(Locale.ROOT);
     }
 
     @Transactional(readOnly = true)
@@ -209,6 +228,11 @@ public class PatientPaymentService {
             payment.setPaidAt(Instant.now());
             payment.setUpdatedAt(Instant.now());
             PatientPayment saved = repository.save(payment);
+            addSuccessfulAmount(
+                    collectionRepository.findForUpdate(payment.getPatientPaymentCollectionId())
+                            .orElseThrow(() -> new ResourceNotFoundException(
+                                    "PATIENT_PAYMENT_COLLECTION_NOT_FOUND", "Payment collection not found")),
+                    saved.getAmount());
             applyPaymentToBill(bill, saved.getAmount());
             issueReceipt(saved, bill);
             auditService.record(new AuditService.AuditEntry(AUDIT_MODULE, "PATIENT_PAYMENT_WEBHOOK", AUDIT_ENTITY_TYPE,
@@ -290,14 +314,73 @@ public class PatientPaymentService {
         billRepository.save(bill);
     }
 
+    private PatientPaymentCollection prepareCollection(
+            PatientBill bill, String currencyCode, UUID mixedCollectionId) {
+        Instant now = Instant.now();
+        PatientPaymentCollection collection;
+        if (mixedCollectionId == null) {
+            collection = new PatientPaymentCollection();
+            collection.setId(UUID.randomUUID());
+            collection.setCollectionType("SINGLE");
+            collection.setTotalAmount(BigDecimal.ZERO);
+            collection.setOrganizationId(bill.getOrganizationId());
+            collection.setBranchId(bill.getBranchId());
+            collection.setPatientBillId(bill.getId());
+            collection.setPatientId(bill.getPatientId());
+            collection.setCurrencyCode(currencyCode);
+            collection.setCollectedAt(now);
+            collection.setCollectedBy(authorizationService.currentUserId());
+            collection.setCreatedAt(now);
+            return collectionRepository.save(collection);
+        }
+
+        collection = collectionRepository.findForUpdate(mixedCollectionId).orElse(null);
+        if (collection != null) {
+            if (!"MIXED".equals(collection.getCollectionType())
+                    || !bill.getOrganizationId().equals(collection.getOrganizationId())
+                    || !bill.getBranchId().equals(collection.getBranchId())
+                    || !bill.getId().equals(collection.getPatientBillId())
+                    || !java.util.Objects.equals(bill.getPatientId(), collection.getPatientId())
+                    || !currencyCode.equalsIgnoreCase(collection.getCurrencyCode())) {
+                throw new ConflictException("PATIENT_PAYMENT_COLLECTION_SCOPE_MISMATCH",
+                        "Payment tender does not match its collection scope");
+            }
+            return collection;
+        }
+
+        collection = new PatientPaymentCollection();
+        collection.setId(mixedCollectionId);
+        collection.setCollectionType("MIXED");
+        collection.setTotalAmount(BigDecimal.ZERO);
+        collection.setOrganizationId(bill.getOrganizationId());
+        collection.setBranchId(bill.getBranchId());
+        collection.setPatientBillId(bill.getId());
+        collection.setPatientId(bill.getPatientId());
+        collection.setCurrencyCode(currencyCode);
+        collection.setCollectedAt(now);
+        collection.setCollectedBy(authorizationService.currentUserId());
+        collection.setCreatedAt(now);
+        return collectionRepository.save(collection);
+    }
+
+    private void addSuccessfulAmount(PatientPaymentCollection collection, BigDecimal amount) {
+        collection.setTotalAmount(
+                (collection.getTotalAmount() == null ? BigDecimal.ZERO : collection.getTotalAmount()).add(amount));
+        collectionRepository.save(collection);
+    }
+
     private void issueReceipt(PatientPayment payment, PatientBill bill) {
         PatientReceipt receipt = new PatientReceipt();
         receipt.setPatientPaymentId(payment.getId());
+        receipt.setPatientBillId(bill.getId());
+        receipt.setOrganizationId(bill.getOrganizationId());
+        receipt.setBranchId(bill.getBranchId());
         receipt.setReceiptNumber(numberingService.next(SEQUENCE_RECEIPT, bill.getOrganizationId(), bill.getBranchId(),
                 RECEIPT_PREFIX));
         if (receiptRepository.findByPatientPaymentId(payment.getId()).isEmpty()) {
             receipt.setIssuedAt(payment.getPaidAt());
             receipt.setCreatedAt(Instant.now());
+            receipt.setRemainingBalanceSnapshot(bill.getOutstandingAmount());
             receiptRepository.save(receipt);
         }
     }

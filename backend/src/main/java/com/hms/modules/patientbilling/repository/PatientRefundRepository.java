@@ -28,11 +28,15 @@ public interface PatientRefundRepository extends JpaRepository<PatientRefund, UU
               and (:status is null or r.status = :status)
               and b.organizationId = :organizationId
               and b.branchId = :branchId
+              and ((:includeConsultation = true and b.appointmentId is not null)
+                or (:includeNonConsultation = true and b.appointmentId is null))
             """)
     Page<PatientRefund> search(@Param("patientId") UUID patientId,
                                @Param("status") String status,
                                @Param("organizationId") UUID organizationId,
                                @Param("branchId") UUID branchId,
+                               @Param("includeConsultation") boolean includeConsultation,
+                               @Param("includeNonConsultation") boolean includeNonConsultation,
                                Pageable pageable);
 
     @Query("""

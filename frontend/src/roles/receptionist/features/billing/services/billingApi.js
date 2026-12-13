@@ -21,6 +21,19 @@ async function fetchPage(path) {
   return result?.content ?? [];
 }
 
+async function fetchAllPages(pathForPage) {
+  const records = [];
+  let page = 0;
+  let totalPages = 1;
+  while (page < totalPages) {
+    const result = await request(pathForPage(page));
+    records.push(...(result?.content ?? []));
+    totalPages = Number.isInteger(result?.totalPages) ? result.totalPages : page + 1;
+    page += 1;
+  }
+  return records;
+}
+
 export function fetchPatientCharges(patientId) {
   const params = new URLSearchParams({ patientId, page: '0', size: '100' });
   return fetchPage(`/api/v1/patient-charges?${params}`);
@@ -34,6 +47,27 @@ export function fetchPatientBills(patientId) {
 export function fetchAllPatientBills() {
   const params = new URLSearchParams({ page: '0', size: '1' });
   return request(`/api/v1/patient-bills?${params}`);
+}
+
+export async function fetchBillingRecords() {
+  return fetchAllPages((page) => {
+    const params = new URLSearchParams({ page: String(page), size: '100' });
+    return `/api/v1/patient-bills?${params}`;
+  });
+}
+
+export function fetchPatientPayments(patientId) {
+  return fetchAllPages((page) => {
+    const params = new URLSearchParams({ patientId, page: String(page), size: '100' });
+    return `/api/v1/patient-payments?${params}`;
+  });
+}
+
+export function fetchPatientRefunds(patientId) {
+  return fetchAllPages((page) => {
+    const params = new URLSearchParams({ patientId, page: String(page), size: '100' });
+    return `/api/v1/patient-refunds?${params}`;
+  });
 }
 
 export function fetchPaymentMethods() {

@@ -101,8 +101,10 @@ class IpdPricingPostgresTest {
     void authenticate(String role, UUID tenant, UUID scope) {
         var principal = new AuthenticatedUser(user, tenant, scope, Set.of(role),
                 Set.of("PATIENT_BILL_VIEW", "PATIENT_CHARGE_CREATE", "PATIENT_PAYMENT_CREATE",
-                        "IPD_BILLING_CLEARANCE_APPROVE", "PATIENT_BILL_CREATE", "PATIENT_REFUND_APPROVE",
-                        "PATIENT_REFUND_PROCESS", "PATIENT_REFUND_REQUEST", "IPD_PACKAGE_ACTIVATE",
+                "IPD_BILLING_CLEARANCE_APPROVE", "PATIENT_BILL_CREATE",
+                "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
+                "PATIENT_REFUND_NON_CONSULTATION_PROCESS",
+                "PATIENT_REFUND_NON_CONSULTATION_REQUEST", "IPD_PACKAGE_ACTIVATE",
                         "IPD_ADMISSION_CREATE", "IPD_BED_ASSIGN", "IPD_VIEW"),
                 0);
         SecurityContextHolder.getContext()
@@ -561,7 +563,8 @@ class IpdPricingPostgresTest {
         var refund = refunds.request(new com.hms.modules.patientbilling.dto.request.PatientRefundRequest(payment.id(),
                 refundMethod, new BigDecimal("100"), "Refund approved credit"));
         refunds.approve(refund.id());
-        refunds.process(refund.id());
+        refunds.process(refund.id(), new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
+                "CASH", new BigDecimal("100"), Instant.now(), null, "IPD approved offline refund"));
         assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);
         finance.entry(admission, new IpdFinancialService.Entry("DEBIT_NOTE", new BigDecimal("200"), issued.id(),
                 "Owner additional correction", null, UUID.randomUUID(), null));

@@ -15,7 +15,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -29,11 +31,13 @@ import com.hms.modules.patientbilling.dto.request.PatientPaymentWebhookRequest;
 import com.hms.modules.patientbilling.dto.response.PatientPaymentResponse;
 import com.hms.modules.patientbilling.entity.PatientBill;
 import com.hms.modules.patientbilling.entity.PatientPayment;
+import com.hms.modules.patientbilling.entity.PatientPaymentCollection;
 import com.hms.modules.patientbilling.entity.PatientPaymentTransaction;
 import com.hms.modules.patientbilling.entity.PatientReceipt;
 import com.hms.modules.patientbilling.entity.PaymentMethod;
 import com.hms.modules.patientbilling.repository.PatientBillRepository;
 import com.hms.modules.patientbilling.repository.PatientPaymentRepository;
+import com.hms.modules.patientbilling.repository.PatientPaymentCollectionRepository;
 import com.hms.modules.patientbilling.repository.PatientPaymentTransactionRepository;
 import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
 import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
@@ -44,6 +48,8 @@ class PatientPaymentServiceTest {
 
     @Mock
     private PatientPaymentRepository repository;
+    @Mock
+    private PatientPaymentCollectionRepository collectionRepository;
     @Mock
     private PatientBillRepository billRepository;
     @Mock
@@ -61,6 +67,12 @@ class PatientPaymentServiceTest {
 
     @InjectMocks
     private PatientPaymentService service;
+
+    @org.junit.jupiter.api.BeforeEach
+    void returnSavedCollections() {
+        lenient().when(collectionRepository.save(any(PatientPaymentCollection.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+    }
 
     private PatientBill issuedBill(UUID billId, UUID organizationId, BigDecimal grandTotal, BigDecimal outstanding) {
         PatientBill bill = new PatientBill();
@@ -101,7 +113,7 @@ class PatientPaymentServiceTest {
         });
         when(billRepository.save(any(PatientBill.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PatientPaymentRequest request = new PatientPaymentRequest(methodId, new BigDecimal("500.0000"), null, null);
+        PatientPaymentRequest request = new PatientPaymentRequest(methodId, new BigDecimal("500.0000"), "INR", null);
         PatientPaymentResponse response = service.create(billId, request);
 
         assertThat(response.status()).isEqualTo("SUCCESS");
@@ -109,6 +121,13 @@ class PatientPaymentServiceTest {
         assertThat(response.amount()).isEqualTo(new BigDecimal("500.0000"));
         assertThat(bill.getPaidAmount()).isEqualTo(new BigDecimal("500.0000"));
         assertThat(bill.getOutstandingAmount()).isEqualTo(new BigDecimal("500.0000"));
+        org.mockito.ArgumentCaptor<PatientPaymentCollection> collections =
+                org.mockito.ArgumentCaptor.forClass(PatientPaymentCollection.class);
+        verify(collectionRepository, times(2)).save(collections.capture());
+        PatientPaymentCollection savedCollection = collections.getAllValues().getLast();
+        assertThat(savedCollection.getId()).isNotNull();
+        assertThat(savedCollection.getCollectionType()).isEqualTo("SINGLE");
+        assertThat(savedCollection.getTotalAmount()).isEqualTo(new BigDecimal("500.0000"));
         verify(authorizationService).requirePermission("PATIENT_PAYMENT_CREATE");
         verify(receiptRepository).save(any(PatientReceipt.class));
         verify(auditService).record(any(AuditService.AuditEntry.class));
@@ -123,11 +142,26 @@ class PatientPaymentServiceTest {
         when(authorizationService.requireBranchId()).thenReturn(bill.getBranchId());
 
         PatientPaymentRequest request = new PatientPaymentRequest(
-                UUID.randomUUID(), new BigDecimal("500.0000"), null, null);
+                UUID.randomUUID(), new BigDecimal("500.0000"), "INR", null);
 
         assertThatThrownBy(() -> service.create(billId, request))
                 .isInstanceOf(ConflictException.class);
         verify(repository, never()).save(any(PatientPayment.class));
+    }
+
+    @Test
+    void createRejectsMissingCollectionCurrencyBeforeWriting() {
+        UUID billId = UUID.randomUUID();
+        PatientBill bill = issuedBill(billId, UUID.randomUUID(), BigDecimal.TEN, BigDecimal.TEN);
+        when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
+        when(authorizationService.requireBranchId()).thenReturn(bill.getBranchId());
+
+        assertThatThrownBy(() -> service.create(billId,
+                new PatientPaymentRequest(UUID.randomUUID(), BigDecimal.ONE, null, null)))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .hasMessageContaining("currency");
+        verify(repository, never()).save(any(PatientPayment.class));
+        verify(collectionRepository, never()).save(any(PatientPaymentCollection.class));
     }
 
     @Test
@@ -144,7 +178,7 @@ class PatientPaymentServiceTest {
         when(authorizationService.requireBranchId()).thenReturn(bill.getBranchId());
 
         PatientPaymentRequest request = new PatientPaymentRequest(
-                UUID.randomUUID(), new BigDecimal("100.0000"), null, null);
+                UUID.randomUUID(), new BigDecimal("100.0000"), "INR", null);
 
         assertThatThrownBy(() -> service.create(billId, request))
                 .isInstanceOf(ConflictException.class)
@@ -159,7 +193,7 @@ class PatientPaymentServiceTest {
                 .when(authorizationService).requirePermission("PATIENT_PAYMENT_CREATE");
 
         PatientPaymentRequest request = new PatientPaymentRequest(
-                UUID.randomUUID(), new BigDecimal("10.0000"), null, null);
+                UUID.randomUUID(), new BigDecimal("10.0000"), "INR", null);
 
         assertThatThrownBy(() -> service.create(UUID.randomUUID(), request))
                 .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
@@ -171,6 +205,7 @@ class PatientPaymentServiceTest {
         UUID paymentId = UUID.randomUUID();
         UUID billId = UUID.randomUUID();
         UUID organizationId = UUID.randomUUID();
+        UUID collectionId = UUID.randomUUID();
 
         PatientPayment payment = new PatientPayment();
         payment.setId(paymentId);
@@ -178,6 +213,13 @@ class PatientPaymentServiceTest {
         payment.setPatientId(UUID.randomUUID());
         payment.setAmount(new BigDecimal("250.0000"));
         payment.setStatus("PENDING");
+        payment.setPatientPaymentCollectionId(collectionId);
+
+        PatientPaymentCollection collection = new PatientPaymentCollection();
+        collection.setId(collectionId);
+        collection.setCollectionType("SINGLE");
+        collection.setTotalAmount(BigDecimal.ZERO);
+        when(collectionRepository.findForUpdate(collectionId)).thenReturn(Optional.of(collection));
 
         PatientBill bill = issuedBill(billId, organizationId, new BigDecimal("250.0000"), new BigDecimal("250.0000"));
 
@@ -202,6 +244,58 @@ class PatientPaymentServiceTest {
         service.completeFromGateway(request);
         verify(receiptRepository).save(any(PatientReceipt.class));
         verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void multipleMixedTendersShareOneParentAndAccumulateExactTotal() {
+        UUID billId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID methodId = UUID.randomUUID();
+        UUID collectionId = UUID.randomUUID();
+        PatientBill bill = issuedBill(
+                billId, organizationId, new BigDecimal("1000.0000"), new BigDecimal("1000.0000"));
+        PaymentMethod method = new PaymentMethod();
+        method.setId(methodId);
+        method.setOrganizationId(organizationId);
+        java.util.concurrent.atomic.AtomicReference<PatientPaymentCollection> storedCollection =
+                new java.util.concurrent.atomic.AtomicReference<>();
+
+        when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
+        when(authorizationService.requireBranchId()).thenReturn(bill.getBranchId());
+        when(paymentMethodRepository.findById(methodId)).thenReturn(Optional.of(method));
+        when(numberingService.next("PATIENT_PAYMENT", organizationId, bill.getBranchId(), "PAY-"))
+                .thenReturn("PAY-000001", "PAY-000002");
+        when(numberingService.next("PATIENT_RECEIPT", organizationId, bill.getBranchId(), "RCP-"))
+                .thenReturn("RCP-000001", "RCP-000002");
+        when(collectionRepository.findForUpdate(collectionId)).thenAnswer(invocation ->
+                Optional.ofNullable(storedCollection.get()));
+        when(collectionRepository.save(any(PatientPaymentCollection.class))).thenAnswer(invocation -> {
+            PatientPaymentCollection collection = invocation.getArgument(0);
+            storedCollection.set(collection);
+            return collection;
+        });
+        when(repository.save(any(PatientPayment.class))).thenAnswer(invocation -> {
+            PatientPayment payment = invocation.getArgument(0);
+            payment.setId(UUID.randomUUID());
+            return payment;
+        });
+        when(billRepository.save(any(PatientBill.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.create(billId, new PatientPaymentRequest(
+                methodId, new BigDecimal("200.0000"), "INR", null), collectionId);
+        service.create(billId, new PatientPaymentRequest(
+                methodId, new BigDecimal("100.0000"), "INR", null), collectionId);
+
+        assertThat(storedCollection.get().getCollectionType()).isEqualTo("MIXED");
+        assertThat(storedCollection.get().getTotalAmount()).isEqualTo(new BigDecimal("300.0000"));
+        org.mockito.ArgumentCaptor<PatientPayment> payments =
+                org.mockito.ArgumentCaptor.forClass(PatientPayment.class);
+        verify(repository, times(2)).save(payments.capture());
+        assertThat(payments.getAllValues())
+                .allSatisfy(payment -> {
+                    assertThat(payment.getPatientPaymentCollectionId()).isEqualTo(collectionId);
+                    assertThat(payment.getMixedCollectionId()).isEqualTo(collectionId);
+                });
     }
 
     @Test
@@ -242,7 +336,8 @@ class PatientPaymentServiceTest {
         PatientBill bill = issuedBill(billId, UUID.randomUUID(), BigDecimal.TEN, BigDecimal.TEN);
         when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
         when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
-        assertThatThrownBy(() -> service.create(billId, new PatientPaymentRequest(UUID.randomUUID(), BigDecimal.ONE, null, null)))
+        assertThatThrownBy(() -> service.create(billId,
+                new PatientPaymentRequest(UUID.randomUUID(), BigDecimal.ONE, "INR", null)))
                 .isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).save(any());
     }

@@ -10,8 +10,10 @@ describe('Hospital Admin overview', () => {
     render(
       <HospitalAdminDashboard
         onNavigate={() => {}}
-        profile={{ fullName: 'Hospital Admin', role: 'Hospital Admin', branchName: 'Main Branch' }}
-        overview={{ dashboard: {}, branches: [] }}
+        overview={{
+          dashboard: {},
+          branches: [{ name: 'Main Branch', code: 'BR-001', status: 'Active' }],
+        }}
         loading={false}
       />
     );
@@ -20,5 +22,6 @@ describe('Hospital Admin overview', () => {
     expect(screen.queryByRole('heading', { name: 'Recent activities' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Operational overview' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Quick Access' })).toBeTruthy();
+    expect(screen.getByText(/BR-001/)).toBeTruthy();
   });
 });

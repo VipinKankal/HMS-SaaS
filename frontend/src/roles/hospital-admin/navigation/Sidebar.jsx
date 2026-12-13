@@ -7,7 +7,6 @@ import {
   BedDouble,
   Building2,
   Settings2,
-  UserRound,
   ChevronDown,
   ShieldCheck,
   Stethoscope,
@@ -149,14 +148,6 @@ export default function HospitalAdminSidebar({
         >
           <Bell size={17} />
           <span>Notifications</span>
-        </button>
-        <button
-          className={`nav-item ${activeModule === 'profile' ? 'nav-item-active' : ''}`}
-          aria-current={activeModule === 'profile' ? 'page' : undefined}
-          onClick={() => selectModule('profile')}
-        >
-          <UserRound size={17} />
-          <span>My Profile</span>
         </button>
       </nav> 
     </aside>

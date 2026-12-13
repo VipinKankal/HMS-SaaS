@@ -4,7 +4,11 @@ import java.math.BigDecimal;
 
 public final class AppointmentPaymentStatusPolicy {
 
-    public record Summary(String status, BigDecimal netRetainedAmount) { }
+    public record Summary(
+            String status,
+            BigDecimal grossCollected,
+            BigDecimal totalRefunded,
+            BigDecimal netRetainedAmount) { }
 
     private AppointmentPaymentStatusPolicy() { }
 
@@ -23,20 +27,20 @@ public final class AppointmentPaymentStatusPolicy {
 
         BigDecimal netRetained = collected.subtract(refunded).max(BigDecimal.ZERO);
         if (collected.signum() == 0) {
-            return new Summary("UNPAID", BigDecimal.ZERO);
+            return new Summary("UNPAID", collected, refunded, BigDecimal.ZERO);
         }
         if (refunded.compareTo(collected) >= 0) {
-            return new Summary("REFUNDED", netRetained);
+            return new Summary("REFUNDED", collected, refunded, netRetained);
         }
         if (refunded.signum() > 0) {
-            return new Summary("PARTIALLY_REFUNDED", netRetained);
+            return new Summary("PARTIALLY_REFUNDED", collected, refunded, netRetained);
         }
         if (netRetained.compareTo(fee) >= 0) {
-            return new Summary("PAID", netRetained);
+            return new Summary("PAID", collected, refunded, netRetained);
         }
         if (netRetained.signum() > 0) {
-            return new Summary("PARTIALLY_PAID", netRetained);
+            return new Summary("PARTIALLY_PAID", collected, refunded, netRetained);
         }
-        return new Summary("UNPAID", BigDecimal.ZERO);
+        return new Summary("UNPAID", collected, refunded, BigDecimal.ZERO);
     }
 }

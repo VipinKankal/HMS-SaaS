@@ -15,5 +15,26 @@ public record PatientRefundResponse(
         UUID approvedBy,
         Instant processedAt,
         Instant createdAt,
-        Instant updatedAt
-) { }
+        Instant updatedAt,
+        String executionMethod,
+        BigDecimal executedAmount,
+        String executionReference,
+        String executionNotes,
+        UUID processedBy
+) {
+    public PatientRefundResponse(
+            UUID id,
+            UUID patientPaymentId,
+            UUID refundMethodId,
+            BigDecimal amount,
+            String reason,
+            String status,
+            UUID requestedBy,
+            UUID approvedBy,
+            Instant processedAt,
+            Instant createdAt,
+            Instant updatedAt) {
+        this(id, patientPaymentId, refundMethodId, amount, reason, status, requestedBy, approvedBy,
+                processedAt, createdAt, updatedAt, null, null, null, null, null);
+    }
+}

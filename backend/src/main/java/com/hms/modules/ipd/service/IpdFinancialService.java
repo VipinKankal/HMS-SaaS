@@ -60,7 +60,7 @@ public class IpdFinancialService {
     public Map<String,Object> entry(UUID admission,Entry entry) {
         if(entry==null || entry.type()==null || !Set.of("DEPOSIT","DEPOSIT_APPLIED","DEPOSIT_REFUND","CREDIT_NOTE","DEBIT_NOTE","FINANCIAL_EXCEPTION").contains(entry.type())) throw invalid("Unknown entry type");
         if(Set.of("CREDIT_NOTE","DEBIT_NOTE","FINANCIAL_EXCEPTION").contains(entry.type())) auth.requireRole("HOSPITAL_OWNER");
-        else if("DEPOSIT_REFUND".equals(entry.type())) {auth.requirePermission("PATIENT_REFUND_APPROVE");auth.requirePermission("PATIENT_REFUND_PROCESS");}
+        else if("DEPOSIT_REFUND".equals(entry.type())) {auth.requirePermission("PATIENT_REFUND_NON_CONSULTATION_APPROVE");auth.requirePermission("PATIENT_REFUND_NON_CONSULTATION_PROCESS");}
         else auth.requirePermission("PATIENT_PAYMENT_CREATE");
         var a=billing.admission(admission,true);
         amount(entry.amount());reason(entry.reason());

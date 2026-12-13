@@ -46,6 +46,10 @@ public record AppointmentResponse(
         String consultationMode,
         String reason,
         UUID patientBillId,
-        BigDecimal totalAmount
+        BigDecimal totalAmount,
+        BigDecimal grossCollected,
+        BigDecimal totalRefunded,
+        BigDecimal netRetained,
+        BigDecimal outstandingBalance
 ) {
 }

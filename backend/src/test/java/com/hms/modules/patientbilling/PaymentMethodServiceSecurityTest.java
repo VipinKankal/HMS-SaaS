@@ -75,8 +75,9 @@ class PaymentMethodServiceSecurityTest {
 
         service.ensureDefaultMethods(organizationId);
 
-        assertThat(savedMethods).extracting(PaymentMethod::getCode)
-                .containsExactly("CASH", "UPI", "CARD", "BANK_TRANSFER");
+        List<String> savedCodes = new java.util.ArrayList<>();
+        savedMethods.forEach(method -> savedCodes.add(method.getCode()));
+        assertThat(savedCodes).containsExactly("CASH", "UPI", "CARD", "BANK_TRANSFER");
         assertThat(savedMethods).allSatisfy(method -> {
             assertThat(method.getOrganizationId()).isEqualTo(organizationId);
             assertThat(method.getStatus()).isEqualTo("ACTIVE");

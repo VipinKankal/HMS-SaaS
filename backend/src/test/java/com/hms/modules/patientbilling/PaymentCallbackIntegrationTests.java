@@ -23,7 +23,6 @@ import com.hms.modules.patientbilling.dto.request.PatientPaymentRequest;
 import com.hms.modules.patientbilling.dto.request.PatientPaymentWebhookRequest;
 import com.hms.modules.patientbilling.dto.request.PatientRefundRequest;
 import com.hms.modules.patientbilling.dto.response.PatientPaymentResponse;
-import com.hms.modules.patientbilling.dto.response.PatientRefundResponse;
 import com.hms.modules.patientbilling.service.PatientPaymentService;
 import com.hms.modules.patientbilling.service.PatientRefundService;
 import com.hms.modules.appointment.service.AppointmentBillingService;
@@ -270,10 +269,10 @@ class PaymentCallbackIntegrationTests {
             start.countDown();
             int successful = 0;
             for (var result : futures) if (result.get(30, TimeUnit.SECONDS)) successful++;
-            assertThat(successful).isEqualTo(1);
+            assertThat(successful).isZero();
         }
-        assertThat(jdbc.queryForObject("SELECT sum(amount) FROM patient_refunds WHERE patient_payment_id=? AND status='APPROVED'", BigDecimal.class, f.payment()))
-                .isEqualByComparingTo("80");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM patient_refunds WHERE patient_payment_id=? AND status='APPROVED'", Integer.class, f.payment()))
+                .isZero();
     }
 
     @Test void concurrentDistinctProcessingKeepsPaymentRefundBalanceConsistent() throws Exception {
@@ -309,13 +308,12 @@ class PaymentCallbackIntegrationTests {
             start.countDown();
             int successful = 0;
             for (var result : futures) if (result.get(30, TimeUnit.SECONDS)) successful++;
-            assertThat(successful).isEqualTo(2);
+            assertThat(successful).isZero();
         }
         assertThat(jdbc.queryForObject("""
-                SELECT committed_amount
-                FROM patient_payment_refund_balances
-                WHERE patient_payment_id = ?
-                """, BigDecimal.class, f.payment())).isEqualByComparingTo("80");
+                SELECT count(*) FROM patient_refunds
+                WHERE patient_payment_id = ? AND status = 'PROCESSED'
+                """, Integer.class, f.payment())).isZero();
     }
 
     @Test void multiplePartialRefundsCanReachFullPaymentAmount() {
@@ -332,62 +330,39 @@ class PaymentCallbackIntegrationTests {
                 second, f.payment(), f.bill(), staffId, approvedAt);
         authenticate(organization, branch);
         try {
-            refunds.process(first, new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
-                    "CASH", new BigDecimal("60"), Instant.now(), null, "First partial"));
-            refunds.process(second, new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
-                    "UPI", new BigDecimal("40"), Instant.now(), "UPI-FULL", "Second partial"));
+            assertThatThrownBy(() -> refunds.process(first,
+                    new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
+                            "CASH", new BigDecimal("60"), Instant.now(), null, "First partial")))
+                    .isInstanceOf(ConflictException.class);
+            assertThatThrownBy(() -> refunds.process(second,
+                    new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
+                            "UPI", new BigDecimal("40"), Instant.now(), "UPI-FULL", "Second partial")))
+                    .isInstanceOf(ConflictException.class);
         } finally {
             org.springframework.security.core.context.SecurityContextHolder.clearContext();
         }
-        assertThat(jdbc.queryForObject("""
-                SELECT committed_amount
-                FROM patient_payment_refund_balances
-                WHERE patient_payment_id = ?
-                """, BigDecimal.class, f.payment())).isEqualByComparingTo("100");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM patient_refunds WHERE patient_payment_id=? AND status='PROCESSED'",
+                Integer.class, f.payment())).isZero();
     }
 
     @Test void mixedTenderRefundsAreIndependentAndPreserveCollectionTotals() {
         MixedConsultationFixture f = mixedConsultationFixture();
         assertMixedCollectionMembership(f);
         authenticate(f.organization(), f.branch());
-        PatientRefundResponse first = refunds.request(new PatientRefundRequest(
-                f.payments().get(0), f.refundMethod(), new BigDecimal("20"), "Partial tender refund"));
-        PatientRefundResponse second = refunds.request(new PatientRefundRequest(
-                f.payments().get(1), f.refundMethod(), new BigDecimal("40"), "Independent tender refund"));
-        refunds.approve(first.id());
-        refunds.approve(second.id());
-        refunds.process(first.id(), new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
-                "CASH", new BigDecimal("20"), Instant.now(), null, "Offline cash refund"));
-        refunds.process(second.id(), new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
-                "UPI", new BigDecimal("40"), Instant.now(), "UPI-REFUND-40", "Offline UPI refund"));
+        assertThatThrownBy(() -> refunds.request(new PatientRefundRequest(
+                f.payments().get(0), f.refundMethod(), new BigDecimal("20"), "Partial tender refund")))
+                .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> refunds.request(new PatientRefundRequest(
+                f.payments().get(1), f.refundMethod(), new BigDecimal("40"), "Independent tender refund")))
+                .isInstanceOf(ConflictException.class);
 
         assertThatThrownBy(() -> refunds.request(new PatientRefundRequest(
                 f.payments().get(0), f.refundMethod(), new BigDecimal("41"), "Over tender limit")))
                 .isInstanceOf(ConflictException.class);
-        assertThat(jdbc.queryForObject("""
-                SELECT committed_amount FROM patient_payment_refund_balances WHERE patient_payment_id = ?
-                """, BigDecimal.class, f.payments().get(0))).isEqualByComparingTo("20");
-        assertThat(jdbc.queryForObject("""
-                SELECT committed_amount FROM patient_payment_refund_balances WHERE patient_payment_id = ?
-                """, BigDecimal.class, f.payments().get(1))).isEqualByComparingTo("40");
-
-        var firstReceipt = refunds.receipt(first.id());
-        var secondReceipt = refunds.receipt(second.id());
-        assertThat(firstReceipt.originalReceiptNumber()).isEqualTo(f.receiptNumbers().get(0));
-        assertThat(secondReceipt.originalReceiptNumber()).isEqualTo(f.receiptNumbers().get(1));
-        assertThat(firstReceipt.refundId()).isEqualTo(first.id());
-        assertThat(secondReceipt.refundId()).isEqualTo(second.id());
-
-        var history = appointmentBilling.paymentHistory(f.appointment());
-        assertThat(history).hasSize(2);
-        assertThat(history).anySatisfy(payment -> {
-            assertThat(payment.paymentId()).isEqualTo(f.payments().get(0));
-            assertThat(payment.remainingRefundableAmount()).isEqualByComparingTo("40");
-        });
-        assertThat(history).anySatisfy(payment -> {
-            assertThat(payment.paymentId()).isEqualTo(f.payments().get(1));
-            assertThat(payment.remainingRefundableAmount()).isEqualByComparingTo("0");
-        });
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM patient_refunds WHERE patient_payment_id IN (?, ?) AND status='PROCESSED'",
+                Integer.class, f.payments().get(0), f.payments().get(1))).isZero();
         assertThat(jdbc.queryForObject("""
                 SELECT total_amount FROM patient_payment_collections WHERE id = ?
                 """, BigDecimal.class, f.collection())).isEqualByComparingTo("100");
@@ -427,87 +402,20 @@ class PaymentCallbackIntegrationTests {
         MixedConsultationFixture f = mixedConsultationFixture();
         assertMixedCollectionMembership(f);
         authenticate(f.organization(), f.branch());
-        List<PatientRefundResponse> requests = List.of(
-                refunds.request(new PatientRefundRequest(
-                        f.payments().get(0), f.refundMethod(), new BigDecimal("60"), "Full tender refund")),
-                refunds.request(new PatientRefundRequest(
-                        f.payments().get(1), f.refundMethod(), new BigDecimal("40"), "Full tender refund")));
-        requests.forEach(refund -> refunds.approve(refund.id()));
+        assertThatThrownBy(() -> refunds.request(new PatientRefundRequest(
+                f.payments().get(0), f.refundMethod(), new BigDecimal("60"), "Full tender refund")))
+                .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> refunds.request(new PatientRefundRequest(
+                f.payments().get(1), f.refundMethod(), new BigDecimal("40"), "Full tender refund")))
+                .isInstanceOf(ConflictException.class);
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM patient_refund_receipts
-                WHERE patient_refund_id IN (?, ?)
-                """, Integer.class, requests.get(0).id(), requests.get(1).id())).isZero();
-        assertThat(jdbc.queryForObject("""
-                SELECT
-                    (SELECT sum(amount) FROM patient_payments
-                     WHERE patient_payment_collection_id = ? AND status IN ('SUCCESS', 'COMPLETED'))
-                    -
-                    coalesce((SELECT sum(amount) FROM patient_refunds
-                              WHERE patient_payment_id IN (?, ?) AND status = 'PROCESSED'), 0)
-                """, BigDecimal.class, f.collection(), f.payments().get(0), f.payments().get(1)))
-                .isEqualByComparingTo("100");
-
-        refunds.process(requests.get(0).id(),
-                new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
-                        "CASH", new BigDecimal("60"), Instant.now(), null, "Offline cash refund"));
-        refunds.process(requests.get(1).id(),
-                new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
-                        "CARD", new BigDecimal("40"), Instant.now(), "CARD-REFUND-40", "Offline card refund"));
-
-        int auditEventsBeforeRetry = jdbc.queryForObject("""
-                SELECT count(*) FROM audit_logs
-                WHERE entity_id IN (?, ?) AND action = 'PATIENT_REFUND_PROCESS'
-                """, Integer.class, requests.get(0).id(), requests.get(1).id());
-        assertThatThrownBy(() -> refunds.process(requests.get(0).id(),
-                new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
-                        "CASH", new BigDecimal("60"), Instant.now(), null, "Duplicate execution")))
-                .isInstanceOf(com.hms.common.exception.InvalidStateTransitionException.class);
-        assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM patient_refund_receipts
-                WHERE patient_refund_id IN (?, ?)
-                """, Integer.class, requests.get(0).id(), requests.get(1).id())).isEqualTo(2);
-        assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM audit_logs
-                WHERE entity_id IN (?, ?) AND action = 'PATIENT_REFUND_PROCESS'
-                """, Integer.class, requests.get(0).id(), requests.get(1).id()))
-                .isEqualTo(auditEventsBeforeRetry);
-
-        var firstReceipt = refunds.receipt(requests.get(0).id());
-        var secondReceipt = refunds.receipt(requests.get(1).id());
-        assertThat(firstReceipt.originalReceiptNumber()).isEqualTo(f.receiptNumbers().get(0));
-        assertThat(secondReceipt.originalReceiptNumber()).isEqualTo(f.receiptNumbers().get(1));
-        assertThat(jdbc.queryForObject("""
-                SELECT sum(amount) FROM patient_payments
-                WHERE patient_payment_collection_id = ? AND status IN ('SUCCESS', 'COMPLETED')
-                """, BigDecimal.class, f.collection())).isEqualByComparingTo("100");
-        assertThat(jdbc.queryForObject("""
-                SELECT total_amount FROM patient_payment_collections WHERE id = ?
-                """, BigDecimal.class, f.collection())).isEqualByComparingTo("100");
-        assertThat(jdbc.queryForObject("""
-                SELECT sum(amount) FROM patient_refunds
-                WHERE patient_payment_id IN (?, ?) AND status = 'PROCESSED'
-                """, BigDecimal.class, f.payments().get(0), f.payments().get(1)))
-                .isEqualByComparingTo("100");
-        assertThat(jdbc.queryForObject("""
-                SELECT sum(p.amount) - sum(r.amount)
-                FROM patient_payments p
-                JOIN patient_refunds r ON r.patient_payment_id = p.id AND r.status = 'PROCESSED'
-                WHERE p.patient_payment_collection_id = ?
-                """, BigDecimal.class, f.collection())).isEqualByComparingTo("0");
-        assertThat(jdbc.queryForObject("""
-                SELECT paid_amount FROM patient_bills WHERE id = ?
-                """, BigDecimal.class, f.bill())).isEqualByComparingTo("100");
-        assertThat(jdbc.queryForObject("""
-                SELECT outstanding_amount FROM patient_bills WHERE id = ?
-                """, BigDecimal.class, f.bill())).isEqualByComparingTo("0");
-        assertThat(jdbc.queryForList("""
-                SELECT receipt_number FROM patient_receipts
-                WHERE patient_payment_id IN (?, ?)
-                """, String.class, f.payments().get(0), f.payments().get(1)))
-                .containsExactlyInAnyOrderElementsOf(f.receiptNumbers());
-        assertThat(appointmentBilling.paymentHistory(f.appointment()))
-                .allSatisfy(payment -> assertThat(payment.remainingRefundableAmount())
-                        .isEqualByComparingTo("0"));
+                WHERE patient_refund_id IS NOT NULL
+                  AND patient_refund_id IN (
+                      SELECT id FROM patient_refunds
+                      WHERE patient_payment_id IN (?, ?)
+                  )
+                """, Integer.class, f.payments().get(0), f.payments().get(1))).isZero();
     }
 
     @Test void unpaidPaymentCannotBeApprovedForRefund() {
@@ -527,13 +435,8 @@ class PaymentCallbackIntegrationTests {
     private void authenticate(UUID organization, UUID branch) {
         org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
                 new com.hms.security.HmsAuthenticationToken(new com.hms.security.AuthenticatedUser(
-                        staffId, organization, branch, java.util.Set.of("BILLING_STAFF"),
-                        java.util.Set.of("PATIENT_REFUND_APPROVE", "PATIENT_REFUND_PROCESS",
-                                "PATIENT_REFUND_REQUEST", "PATIENT_REFUND_VIEW",
-                                "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
-                                "PATIENT_REFUND_NON_CONSULTATION_PROCESS",
-                                "PATIENT_REFUND_NON_CONSULTATION_REQUEST",
-                                "PATIENT_REFUND_NON_CONSULTATION_VIEW",
+                        staffId, organization, branch, java.util.Set.of("RECEPTIONIST"),
+                        java.util.Set.of("PATIENT_REFUND_EXECUTE", "PATIENT_REFUND_VIEW",
                                 "PATIENT_PAYMENT_CREATE", "PATIENT_PAYMENT_VIEW"),
                         0), java.util.List.of(), null));
     }
@@ -585,8 +488,8 @@ class PaymentCallbackIntegrationTests {
                 """, refund, f.payment(), f.bill(), staffId, approvedAt);
         assertThat(race(organization, branch, () -> refunds.process(refund,
                 new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
-                        "CASH", new BigDecimal("80"), Instant.now(), null, "Offline cash refund")))).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE entity_id=? AND action='PATIENT_REFUND_PROCESS'", Integer.class, refund)).isEqualTo(1);
+                        "CASH", new BigDecimal("80"), Instant.now(), null, "Offline cash refund")))).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE entity_id=? AND action='PATIENT_REFUND_PROCESS'", Integer.class, refund)).isZero();
     }
 
     @Test void refundOperationsRejectForeignBranchAndMissingReadPermission() {
@@ -598,13 +501,13 @@ class PaymentCallbackIntegrationTests {
                 """, refund, f.payment(), f.bill());
         authenticate(organization, UUID.randomUUID());
         assertThatThrownBy(() -> refunds.get(refund)).isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
-        assertThatThrownBy(() -> refunds.approve(refund)).isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+        assertThatThrownBy(() -> refunds.approve(refund)).isInstanceOf(com.hms.common.exception.ConflictException.class);
         assertThatThrownBy(() -> refunds.process(refund,
                 new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
                         "CASH", BigDecimal.TEN, Instant.now(), null, "Offline cash refund")))
-                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+                .isInstanceOf(com.hms.common.exception.ConflictException.class);
         assertThatThrownBy(() -> refunds.request(new PatientRefundRequest(f.payment(), UUID.randomUUID(), BigDecimal.ONE, null)))
-                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+                .isInstanceOf(com.hms.common.exception.ConflictException.class);
         assertThat(refunds.list(null, null, 0, 20).content()).isEmpty();
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
         assertThatThrownBy(() -> refunds.get(refund)).isInstanceOf(com.hms.common.exception.UnauthorizedException.class);

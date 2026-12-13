@@ -241,16 +241,27 @@ public class PasswordResetService {
     public void resetPassword(ResetPasswordRequest request) {
         String raw = request.token();
         if (raw == null || raw.isBlank() || raw.length() > 1024) throw invalidToken();
-        PasswordResetToken resetToken = tokens.findByTokenHashForUpdate(hash(raw))
+        String tokenHash = hash(raw);
+        PasswordResetToken candidate = tokens.findByTokenHash(tokenHash)
                 .orElseThrow(PasswordResetService::invalidToken);
+        UUID userId = candidate.getUserId();
+        if (userId == null) throw invalidToken();
+        User user = users.findByIdForUpdate(userId).orElseThrow(PasswordResetService::invalidToken);
+        if (credentials != null) {
+            credentials.findByUserIdForUpdate(userId);
+        } else {
+            userService.credentialForUpdate(userId);
+        }
+        PasswordResetToken resetToken = tokens.findByTokenHashForUpdate(tokenHash)
+                .orElseThrow(PasswordResetService::invalidToken);
+        if (!userId.equals(resetToken.getUserId())) throw invalidToken();
         if (resetToken.getVerifiedAt() != null || resetToken.getConsumedAt() != null || resetToken.getExpiresAt() == null
                 || !resetToken.getExpiresAt().isAfter(Instant.now())) throw invalidToken();
-        User user = users.findById(resetToken.getUserId()).orElseThrow(PasswordResetService::invalidToken);
         if (!STATUS_ACTIVE.equals(user.getStatus())) {
             throw new UnauthorizedException("AUTH_ACCOUNT_LOCKED", "Account is not active");
         }
         userService.setPassword(user.getId(), request.newPassword(), false);
-        refreshTokenService.revokeAll(user.getId());
+        refreshTokenService.revokeAllForPasswordResetInIdOrder(user.getId());
         resetToken.setConsumedAt(Instant.now());
         tokens.save(resetToken);
         loginAuditService.record(user.getId(), user.getOrganizationId(), user.getEmail(),

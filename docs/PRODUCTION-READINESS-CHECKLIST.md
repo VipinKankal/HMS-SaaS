@@ -15,6 +15,7 @@ Before deployment:
 - [ ] Keep `HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED=false` after controlled provisioning.
 - [ ] Take a PostgreSQL backup and run Flyway migration validation against a staging clone.
 - [ ] Verify TLS termination, forwarded headers, DNS, and tenant wildcard certificates.
+- [ ] Record the deployed reverse-proxy configuration and verify tenant `/api/*` requests remain on the tenant origin, reach the backend with the tenant host used by `TenantHostResolver`, and return the expected organization from `/api/v1/auth/tenant-context` without a cross-origin redirect.
 - [ ] Run `/actuator/health` from the deployment health check.
 - [ ] Run login, refresh, logout, invitation, tenant-isolation, and permission smoke tests.
 - [ ] Confirm CI is green and retain the exact backend/frontend build artifacts.

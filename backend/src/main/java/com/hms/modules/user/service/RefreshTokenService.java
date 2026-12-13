@@ -310,6 +310,12 @@ public class RefreshTokenService {
     }
 
     @Transactional
+    public void revokeAllForPasswordResetInIdOrder(UUID userId) {
+        repository.findByUserIdAndRevokedAtIsNullForUpdateOrderById(userId)
+                .forEach(this::revokeEntity);
+    }
+
+    @Transactional
     public RecoveryCredential enrollRecovery(UUID sessionId, UUID ownerId, UUID organizationId) {
         RefreshToken candidate = repository.findById(sessionId)
                 .orElseThrow(RefreshTokenService::invalidSession);

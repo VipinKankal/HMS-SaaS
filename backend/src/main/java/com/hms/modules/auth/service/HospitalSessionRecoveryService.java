@@ -61,6 +61,7 @@ public class HospitalSessionRecoveryService {
         if (storedHash == null
                 || token.getRecoveryIssuedAt() == null
                 || token.getRecoveryExpiresAt() == null
+                || token.getSessionProtocol() != RefreshToken.SessionProtocol.HOSPITAL_V2
                 || !token.getRecoveryExpiresAt().isAfter(now)
                 || token.getRecoveryExpiresAt().isAfter(token.getRecoveryIssuedAt().plus(java.time.Duration.ofDays(30)))
                 || !constantTimeHexEquals(storedHash, suppliedHash)) {

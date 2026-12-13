@@ -113,7 +113,22 @@ public class AuthService {
 
     @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
     public AuthResponse login(LoginRequest request, UUID trustedOrganizationId, String ipAddress, String userAgent) {
-        return loginInternal(request, trustedOrganizationId, ipAddress, userAgent, false);
+        return loginInternal(request, trustedOrganizationId, ipAddress, userAgent, false, false);
+    }
+
+    @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
+    public AuthResponse loginHospitalV2(LoginRequest request, UUID trustedOrganizationId, String requestHost,
+                                        String ipAddress, String userAgent) {
+        if (trustedOrganizationId == null || requestHost == null || requestHost.isBlank()
+                || tenantHostResolver == null) {
+            throw new UnauthorizedException("AUTH_TENANT_HOST_INVALID", "This hospital login URL is unavailable");
+        }
+        TenantHostResolver.HostResolution host = tenantHostResolver.classify(requestHost);
+        if (host.type() != TenantHostResolver.HostType.TENANT
+                || !trustedOrganizationId.equals(host.organizationId())) {
+            throw new UnauthorizedException("AUTH_TENANT_HOST_INVALID", "This hospital login URL is unavailable");
+        }
+        return loginInternal(request, trustedOrganizationId, ipAddress, userAgent, false, true);
     }
 
     /** Authenticates only a platform-scoped Super Admin; never selects a hospital from client input. */
@@ -123,11 +138,11 @@ public class AuthService {
             throw new UnauthorizedException("AUTH_PLATFORM_LOGIN_SCOPE_INVALID",
                     "A platform login cannot select a hospital organization");
         }
-        return loginInternal(request, null, ipAddress, userAgent, true);
+        return loginInternal(request, null, ipAddress, userAgent, true, false);
     }
 
     private AuthResponse loginInternal(LoginRequest request, UUID trustedOrganizationId, String ipAddress,
-            String userAgent, boolean platformOnly) {
+            String userAgent, boolean platformOnly, boolean hospitalV2Protocol) {
         if (trustedOrganizationId != null && request.organizationId() != null
                 && !trustedOrganizationId.equals(request.organizationId())) {
             throw new UnauthorizedException("AUTH_TENANT_MISMATCH", "This login URL belongs to another hospital");
@@ -255,7 +270,7 @@ public class AuthService {
                     });
         }
 
-        AuthResponse response = issue(user, revokedSessionIds);
+        AuthResponse response = issue(user, revokedSessionIds, hospitalV2Protocol);
         loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", true, null);
         return response;
     }
@@ -447,11 +462,13 @@ public class AuthService {
         sessionManagementService.logoutAll(userId);
     }
 
-    private AuthResponse issue(User user, List<UUID> revokedSessionIds) {
+    private AuthResponse issue(User user, List<UUID> revokedSessionIds, boolean hospitalV2Protocol) {
         AccessContextService.UserAccessContext context = accessContextService.resolve(user);
         RefreshTokenService.IssuedRefreshToken issued = context.roles().contains("SUPER_ADMIN")
                 ? refreshTokenService.issueSuperAdmin(user.getId())
-                : refreshTokenService.issue(user.getId());
+                : hospitalV2Protocol && user.getOrganizationId() != null
+                        ? refreshTokenService.issueHospitalV2(user.getId())
+                        : refreshTokenService.issue(user.getId());
         String generation = user.getOrganizationId() == null ? null : issued.generationFingerprint();
         String accessToken = createAccessToken(user, context, issued.sessionId(), generation);
         return toResponse(user, context, accessToken, issued.rawToken(), issued.sessionId(), revokedSessionIds);

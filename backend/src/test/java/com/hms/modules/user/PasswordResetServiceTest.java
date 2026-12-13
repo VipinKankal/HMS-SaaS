@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -21,6 +22,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -141,13 +143,12 @@ class PasswordResetServiceTest {
         User user = activeUser(userId, "user@example.test");
         String rawUrlToken = "u5E3x_9-a1B2"; // base64url shape as issued
         PasswordResetToken stored = resetToken(userId, sha256Hex(rawUrlToken), Instant.now().plusSeconds(600));
-        when(tokens.findByTokenHashForUpdate(sha256Hex(rawUrlToken))).thenReturn(Optional.of(stored));
-        when(users.findById(userId)).thenReturn(Optional.of(user));
+        stubResetToken(rawUrlToken, stored, user);
 
         service.resetPassword(new ResetPasswordRequest(rawUrlToken, "Changed-pass-12345!"));
 
         verify(userService).setPassword(userId, "Changed-pass-12345!", false);
-        verify(refreshTokenService).revokeAll(userId);
+        verify(refreshTokenService).revokeAllForPasswordResetInIdOrder(userId);
         assertThat(stored.getConsumedAt()).isNotNull();
         verify(tokens).save(stored);
         verify(loginAuditService).record(eq(userId), eq(user.getOrganizationId()),
@@ -155,17 +156,39 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void resetPasswordLocksUserCredentialChallengeAndSessionsInCanonicalOrder() {
+        UUID userId = UUID.randomUUID();
+        User user = activeUser(userId, "user@example.test");
+        String rawUrlToken = "ordered-reset-token";
+        PasswordResetToken stored = resetToken(userId, sha256Hex(rawUrlToken), Instant.now().plusSeconds(600));
+        stubResetToken(rawUrlToken, stored, user);
+
+        service.resetPassword(new ResetPasswordRequest(rawUrlToken, "Changed-pass-12345!"));
+
+        var lockOrder = inOrder(tokens, users, userService, refreshTokenService, loginAuditService);
+        lockOrder.verify(tokens).findByTokenHash(sha256Hex(rawUrlToken));
+        lockOrder.verify(users).findByIdForUpdate(userId);
+        lockOrder.verify(userService).credentialForUpdate(userId);
+        lockOrder.verify(tokens).findByTokenHashForUpdate(sha256Hex(rawUrlToken));
+        lockOrder.verify(userService).setPassword(userId, "Changed-pass-12345!", false);
+        lockOrder.verify(refreshTokenService).revokeAllForPasswordResetInIdOrder(userId);
+        lockOrder.verify(tokens).save(stored);
+        lockOrder.verify(loginAuditService).record(userId, user.getOrganizationId(), user.getEmail(),
+                "PASSWORD_RESET", true, null);
+    }
+
+    @Test
     void expiredTokenIsRejectedWithoutSideEffects() {
         User user = activeUser("user@example.test");
         String rawUrlToken = "expired-token";
         PasswordResetToken stored = resetToken(user.getId(), sha256Hex(rawUrlToken), Instant.now().minusSeconds(60));
-        when(tokens.findByTokenHashForUpdate(sha256Hex(rawUrlToken))).thenReturn(Optional.of(stored));
+        stubResetToken(rawUrlToken, stored, user);
 
         assertThatThrownBy(() -> service.resetPassword(new ResetPasswordRequest(rawUrlToken, "Changed-pass-12345!")))
                 .isInstanceOf(BusinessValidationException.class);
 
         verify(userService, never()).setPassword(any(), any(), anyBoolean());
-        verify(refreshTokenService, never()).revokeAll(any());
+        verify(refreshTokenService, never()).revokeAllForPasswordResetInIdOrder(any());
         verify(tokens, never()).save(any());
     }
 
@@ -175,26 +198,26 @@ class PasswordResetServiceTest {
         String rawUrlToken = "consumed-token";
         PasswordResetToken stored = resetToken(user.getId(), sha256Hex(rawUrlToken), Instant.now().plusSeconds(600));
         stored.setConsumedAt(Instant.now());
-        when(tokens.findByTokenHashForUpdate(sha256Hex(rawUrlToken))).thenReturn(Optional.of(stored));
+        stubResetToken(rawUrlToken, stored, user);
 
         assertThatThrownBy(() -> service.resetPassword(new ResetPasswordRequest(rawUrlToken, "Changed-pass-12345!")))
                 .isInstanceOf(BusinessValidationException.class);
 
         verify(userService, never()).setPassword(any(), any(), anyBoolean());
-        verify(refreshTokenService, never()).revokeAll(any());
+        verify(refreshTokenService, never()).revokeAllForPasswordResetInIdOrder(any());
         verify(tokens, never()).save(any());
     }
 
     @Test
     void unknownTokenIsRejectedWithoutSideEffects() {
         String rawUrlToken = "unknown-token";
-        when(tokens.findByTokenHashForUpdate(sha256Hex(rawUrlToken))).thenReturn(Optional.empty());
+        when(tokens.findByTokenHash(sha256Hex(rawUrlToken))).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.resetPassword(new ResetPasswordRequest(rawUrlToken, "Changed-pass-12345!")))
                 .isInstanceOf(BusinessValidationException.class);
 
         verify(userService, never()).setPassword(any(), any(), anyBoolean());
-        verify(refreshTokenService, never()).revokeAll(any());
+        verify(refreshTokenService, never()).revokeAllForPasswordResetInIdOrder(any());
         verify(tokens, never()).save(any());
     }
 
@@ -205,14 +228,59 @@ class PasswordResetServiceTest {
         user.setStatus("INACTIVE");
         String rawUrlToken = "inactive-token";
         PasswordResetToken stored = resetToken(userId, sha256Hex(rawUrlToken), Instant.now().plusSeconds(600));
-        when(tokens.findByTokenHashForUpdate(sha256Hex(rawUrlToken))).thenReturn(Optional.of(stored));
-        when(users.findById(userId)).thenReturn(Optional.of(user));
+        stubResetToken(rawUrlToken, stored, user);
 
         assertThatThrownBy(() -> service.resetPassword(new ResetPasswordRequest(rawUrlToken, "Changed-pass-12345!")))
                 .isInstanceOf(UnauthorizedException.class);
 
         verify(userService, never()).setPassword(any(), any(), anyBoolean());
-        verify(refreshTokenService, never()).revokeAll(any());
+        verify(refreshTokenService, never()).revokeAllForPasswordResetInIdOrder(any());
+    }
+
+    @Test
+    void onlySuccessfullyVerifiedOtpRequestsRecoveryEnrollment() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        User user = activeUser(userId, "user@example.test");
+        user.setOrganizationId(organizationId);
+        PasswordResetToken challenge = resetToken(userId, "unused", Instant.now().plusSeconds(600));
+        challenge.setOtpHash(new BCryptPasswordEncoder(4).encode("123456"));
+        challenge.setOtpExpiresAt(Instant.now().plusSeconds(600));
+        Instant recoveryExpiry = Instant.now().plusSeconds(30 * 24 * 60 * 60);
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId("user@example.test", organizationId))
+                .thenReturn(List.of(user));
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
+        when(tokens.findFirstByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(challenge));
+        when(refreshTokenService.enrollRecovery(sessionId, userId, organizationId))
+                .thenReturn(new RefreshTokenService.RecoveryCredential("opaque-proof", recoveryExpiry));
+
+        var result = service.verifyHospitalOtp(organizationId, user.getEmail(), "123456", sessionId);
+
+        assertThat(result.recovery()).isNotNull();
+        assertThat(result.recovery().secret()).isEqualTo("opaque-proof");
+        verify(refreshTokenService).enrollRecovery(sessionId, userId, organizationId);
+    }
+
+    @Test
+    void failedOtpCannotEnrollRecovery() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        User user = activeUser(userId, "user@example.test");
+        user.setOrganizationId(organizationId);
+        PasswordResetToken challenge = resetToken(userId, "unused", Instant.now().plusSeconds(600));
+        challenge.setOtpHash(new BCryptPasswordEncoder(4).encode("123456"));
+        challenge.setOtpExpiresAt(Instant.now().plusSeconds(600));
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId("user@example.test", organizationId))
+                .thenReturn(List.of(user));
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
+        when(tokens.findFirstByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(challenge));
+
+        assertThatThrownBy(() -> service.verifyHospitalOtp(
+                organizationId, user.getEmail(), "654321", UUID.randomUUID()))
+                .isInstanceOf(BusinessValidationException.class);
+
+        verify(refreshTokenService, never()).enrollRecovery(any(), any(), any());
     }
 
     private static User activeUser(UUID id, String email) {
@@ -238,6 +306,13 @@ class PasswordResetServiceTest {
         token.setExpiresAt(expiresAt);
         token.setCreatedAt(Instant.now());
         return token;
+    }
+
+    private void stubResetToken(String rawToken, PasswordResetToken token, User user) {
+        String tokenHash = sha256Hex(rawToken);
+        when(tokens.findByTokenHash(tokenHash)).thenReturn(Optional.of(token));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(tokens.findByTokenHashForUpdate(tokenHash)).thenReturn(Optional.of(token));
     }
 
     private static String sha256Hex(String value) {

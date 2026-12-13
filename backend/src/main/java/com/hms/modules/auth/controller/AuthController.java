@@ -121,9 +121,13 @@ public class AuthController {
         if (tenantOrganizationId == null) {
             throw new UnauthorizedException("AUTH_TENANT_HOST_INVALID", "This hospital login URL is unavailable");
         }
-        AuthResponse auth = authService.login(request, tenantOrganizationId, clientIp(httpRequest), httpRequest.getHeader("User-Agent"));
-        return authResponse(auth, "Login successful", requestId, authCookieSecure,
-                isHospitalProtocol(httpRequest));
+        boolean hospitalV2Protocol = isHospitalProtocol(httpRequest);
+        AuthResponse auth = hospitalV2Protocol
+                ? authService.loginHospitalV2(request, tenantOrganizationId, requestHost,
+                        clientIp(httpRequest), httpRequest.getHeader("User-Agent"))
+                : authService.login(request, tenantOrganizationId, clientIp(httpRequest),
+                        httpRequest.getHeader("User-Agent"));
+        return authResponse(auth, "Login successful", requestId, authCookieSecure, hospitalV2Protocol);
     }
 
     boolean isAuthRoutingDiagnosticsEnabled() {

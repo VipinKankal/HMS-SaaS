@@ -137,6 +137,39 @@ class DatabaseFoundationIntegrationTests {
                 .andExpect(jsonPath("$.components.db.status").value("UP"));
     }
 
+    @Test
+    void v182PreflightAbortsWhenRecoveryMetadataAlreadyExists() throws Exception {
+        String migration = Files.readString(Path.of(
+                "src", "main", "resources", "db", "migration", "V182__refresh_token_session_protocol.sql"));
+        int ddlStart = migration.indexOf("ALTER TABLE refresh_tokens");
+        assertThat(ddlStart).isPositive();
+        String preflight = migration.substring(0, ddlStart).trim();
+
+        jdbcTemplate.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+            try (var statement = connection.createStatement()) {
+                try {
+                    statement.execute("""
+                            CREATE TEMPORARY TABLE refresh_tokens (
+                                recovery_secret_hash VARCHAR(64),
+                                recovery_issued_at TIMESTAMPTZ,
+                                recovery_expires_at TIMESTAMPTZ
+                            )
+                            """);
+                    statement.execute("""
+                            INSERT INTO refresh_tokens (recovery_secret_hash)
+                            VALUES ('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+                            """);
+                    assertThatThrownBy(() -> statement.execute(preflight))
+                            .isInstanceOf(java.sql.SQLException.class)
+                            .hasMessageContaining("V182 preflight failed");
+                } finally {
+                    statement.execute("DROP TABLE IF EXISTS pg_temp.refresh_tokens");
+                }
+            }
+            return null;
+        });
+    }
+
     private void assertCompleteCanonicalCatalog() throws Exception {
         Path specificationPath = firstExisting(
                 Path.of("..", "docs", "HMS_SaaS_backend_5_Documents",
@@ -184,6 +217,10 @@ class DatabaseFoundationIntegrationTests {
         expected.get("clinical_notes").put("consultation_id", typeExpectation("UUID", "UNSPECIFIED"));
         expected.get("user_credentials").put("token_version", typeExpectation("BIGINT", "YES"));
         expected.get("refresh_tokens").put("token_version", typeExpectation("BIGINT", "YES"));
+        expected.get("refresh_tokens").put("session_protocol", typeExpectation("VARCHAR(32)", "NO"));
+        expected.get("refresh_tokens").put("recovery_secret_hash", typeExpectation("VARCHAR(64)", "UNSPECIFIED"));
+        expected.get("refresh_tokens").put("recovery_issued_at", typeExpectation("TIMESTAMPTZ", "UNSPECIFIED"));
+        expected.get("refresh_tokens").put("recovery_expires_at", typeExpectation("TIMESTAMPTZ", "UNSPECIFIED"));
         // V35: login-account lifecycle state kept separate from employment status.
         expected.get("users").put("account_status", typeExpectation("VARCHAR(30)", "YES"));
         // V41: globally unique tenant-host routing identity.
@@ -626,7 +663,10 @@ class DatabaseFoundationIntegrationTests {
                        'ck_patient_payment_collections_total',
                        'ck_patient_payment_collections_currency',
                        'ck_patient_payments_collection_legacy_id',
-                       'ck_patient_payments_successful_amount')
+                       'ck_patient_payments_successful_amount',
+                       'chk_refresh_tokens_recovery_metadata',
+                       'chk_refresh_tokens_session_protocol',
+                       'chk_refresh_tokens_recovery_protocol')
                 """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(unexpectedChecks).as("unexpected check constraints").isEmpty();
     }
@@ -674,6 +714,9 @@ class DatabaseFoundationIntegrationTests {
                        'ix_branches_setup_status', 'ix_organizations_hospital_setup_status',
                        'uq_roles_platform_code', 'ix_refresh_tokens_active_absolute_expiry',
                        'ix_refresh_tokens_active_idle_expiry',
+                       'uq_refresh_tokens_recovery_secret_hash',
+                       'ix_refresh_tokens_recovery_expiry',
+                       'uq_audit_logs_hospital_session_revoked',
                        'uq_roles_company_global_code',
                        'uq_roles_organization_code',
                        'uq_user_roles_user_role_active', 'idx_patients_organization_branch',

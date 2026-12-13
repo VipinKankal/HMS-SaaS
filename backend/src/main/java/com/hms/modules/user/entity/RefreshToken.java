@@ -2,6 +2,8 @@ package com.hms.modules.user.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
@@ -22,8 +24,14 @@ public class RefreshToken {
     @Column(name = "token_version", nullable = false)
     private long tokenVersion;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "session_protocol", nullable = false, length = 32)
+    private SessionProtocol sessionProtocol = SessionProtocol.LEGACY;
+
     public long getTokenVersion() { return tokenVersion; }
     public void setTokenVersion(long tokenVersion) { this.tokenVersion = tokenVersion; }
+    public SessionProtocol getSessionProtocol() { return sessionProtocol; }
+    public void setSessionProtocol(SessionProtocol sessionProtocol) { this.sessionProtocol = sessionProtocol; }
 
     @Column(name = "token_hash", nullable = false, columnDefinition = "VARCHAR(500)")
     private String tokenHash;
@@ -118,4 +126,8 @@ public class RefreshToken {
     public Instant getRecoveryExpiresAt() { return recoveryExpiresAt; }
     public void setRecoveryExpiresAt(Instant recoveryExpiresAt) { this.recoveryExpiresAt = recoveryExpiresAt; }
 
+    public enum SessionProtocol {
+        LEGACY,
+        HOSPITAL_V2
+    }
 }

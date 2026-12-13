@@ -198,6 +198,8 @@ class AuthServiceTest {
                                 organizationId);
                 verify(subscriptionActivationRequestService, org.mockito.Mockito.times(2))
                                 .requestForHospitalAdminLogin(userId, organizationId);
+                verify(refreshTokenService, org.mockito.Mockito.times(2)).issue(userId);
+                verify(refreshTokenService, never()).issueHospitalV2(userId);
         }
 
         @Test
@@ -284,10 +286,11 @@ class AuthServiceTest {
         }
 
         @Test
-        void tenantLoginUsesTrustedHostnameOrganization() {
+        void hospitalV2LoginUsesServerValidatedTenantAndV2Protocol() {
                 UUID userId = UUID.randomUUID();
                 UUID organizationId = UUID.randomUUID();
                 UUID sessionId = UUID.randomUUID();
+                String host = "citycare.hms.com";
                 User user = new User();
                 user.setId(userId);
                 user.setOrganizationId(organizationId);
@@ -305,21 +308,44 @@ class AuthServiceTest {
                                 user, organization, null, Set.of("HOSPITAL_OWNER"), Set.of(), List.of(), Set.of());
                 when(userRepository.findTop2ByEmailIgnoreCaseAndOrganizationId("owner@example.test", organizationId))
                                 .thenReturn(List.of(user));
+                when(tenantHostResolver.classify(host)).thenReturn(
+                                new com.hms.modules.auth.service.TenantHostResolver.HostResolution(
+                                                com.hms.modules.auth.service.TenantHostResolver.HostType.TENANT,
+                                                host, organizationId));
                 when(accessContextService.resolve(user)).thenReturn(context);
                 when(userService.credentialForUpdate(userId)).thenReturn(credential);
                 when(passwordEncoder.matches("pw", "hash")).thenReturn(true);
                 when(refreshTokenRepository.findByUserIdAndRevokedAtIsNull(userId)).thenReturn(List.of());
-                when(refreshTokenService.issue(userId)).thenReturn(
+                when(refreshTokenService.issueHospitalV2(userId)).thenReturn(
                                 new RefreshTokenService.IssuedRefreshToken("refresh", Instant.now(), sessionId));
                 when(userService.credentialFor(userId)).thenReturn(credential);
                 when(jwtAccessTokenService.createAccessToken(any())).thenReturn("access");
                 when(jwtAccessTokenService.accessTokenLifetime()).thenReturn(Duration.ofMinutes(15));
 
-                var response = service.login(new LoginRequest("owner@example.test", "pw"),
-                                organizationId, "127.0.0.1", "test-agent");
+                var response = service.loginHospitalV2(new LoginRequest("owner@example.test", "pw"),
+                                organizationId, host, "127.0.0.1", "test-agent");
 
                 assertThat(response.roles()).containsExactly("HOSPITAL_OWNER");
                 verify(userRepository).findTop2ByEmailIgnoreCaseAndOrganizationId("owner@example.test", organizationId);
+                verify(refreshTokenService).issueHospitalV2(userId);
+                verify(refreshTokenService, never()).issue(userId);
+        }
+
+        @Test
+        void hospitalV2LoginRejectsPlatformHostBeforeAccountLookup() {
+                UUID organizationId = UUID.randomUUID();
+                String host = "hms.com";
+                when(tenantHostResolver.classify(host)).thenReturn(
+                                new com.hms.modules.auth.service.TenantHostResolver.HostResolution(
+                                                com.hms.modules.auth.service.TenantHostResolver.HostType.PLATFORM,
+                                                host, null));
+
+                assertThatThrownBy(() -> service.loginHospitalV2(
+                                new LoginRequest("owner@example.test", "pw"),
+                                organizationId, host, "127.0.0.1", "test-agent"))
+                                .isInstanceOf(UnauthorizedException.class);
+
+                verify(userRepository, never()).findTop2ByEmailIgnoreCaseAndOrganizationId(any(), any());
         }
 
         @Test

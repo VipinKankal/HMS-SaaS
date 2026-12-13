@@ -69,19 +69,34 @@ public class RefreshTokenService {
 
     @Transactional
     public IssuedRefreshToken issue(UUID userId) {
-        return issue(userId, null);
+        return issue(userId, null, RefreshToken.SessionProtocol.LEGACY);
     }
 
     @Transactional
     public IssuedRefreshToken issueSuperAdmin(UUID userId) {
-        return issue(userId, Instant.now().plus(SUPER_ADMIN_ABSOLUTE_TIMEOUT));
+        return issue(userId, Instant.now().plus(SUPER_ADMIN_ABSOLUTE_TIMEOUT),
+                RefreshToken.SessionProtocol.LEGACY);
     }
 
-    private IssuedRefreshToken issue(UUID userId, Instant absoluteExpiry) {
+    @Transactional
+    public IssuedRefreshToken issueHospitalV2(UUID userId) {
+        if (users == null) {
+            throw invalidSession();
+        }
+        User user = users.findByIdForUpdate(userId).orElseThrow(RefreshTokenService::invalidSession);
+        if (user.getOrganizationId() == null || !STATUS_ACTIVE.equals(user.getStatus())) {
+            throw invalidSession();
+        }
+        return issue(userId, null, RefreshToken.SessionProtocol.HOSPITAL_V2);
+    }
+
+    private IssuedRefreshToken issue(UUID userId, Instant absoluteExpiry,
+                                     RefreshToken.SessionProtocol sessionProtocol) {
         String raw = generateRawToken();
         Instant now = Instant.now();
         RefreshToken token = new RefreshToken();
         token.setUserId(userId);
+        token.setSessionProtocol(sessionProtocol);
         token.setTokenVersion(
                 credentials.findByUserIdForUpdate(userId).orElseThrow(RefreshTokenService::invalid).getTokenVersion());
         token.setTokenHash(hash(raw));
@@ -119,6 +134,9 @@ public class RefreshTokenService {
             credentials.findByUserIdForUpdate(candidate.getUserId()).orElseThrow(RefreshTokenService::invalidSession);
             RefreshToken token = repository.findByIdForUpdate(expectedSessionId)
                     .orElseThrow(RefreshTokenService::invalidSession);
+            if (!Objects.equals(tokenHash, token.getTokenHash())) {
+                throw new UnauthorizedException("AUTH_REFRESH_TOKEN_STALE", "Refresh token was already rotated");
+            }
             return validateActive(token, false);
         }
 
@@ -286,9 +304,7 @@ public class RefreshTokenService {
         if (credential.getTokenVersion() != current.getTokenVersion())
             throw invalid();
         revokeEntity(current);
-        return current.getAbsoluteExpiresAt() == null
-                ? issue(current.getUserId())
-                : issue(current.getUserId(), current.getAbsoluteExpiresAt());
+        return issue(current.getUserId(), current.getAbsoluteExpiresAt(), current.getSessionProtocol());
     }
 
     @Transactional
@@ -343,7 +359,8 @@ public class RefreshTokenService {
                 || token.getExpiresAt() == null
                 || !token.getExpiresAt().isAfter(now)
                 || token.getAbsoluteExpiresAt() != null
-                || token.getIdleExpiresAt() != null) {
+                || token.getIdleExpiresAt() != null
+                || token.getSessionProtocol() != RefreshToken.SessionProtocol.HOSPITAL_V2) {
             throw invalidSession();
         }
         return issueRecoveryCredentialNow(token);

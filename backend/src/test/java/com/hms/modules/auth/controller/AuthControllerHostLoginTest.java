@@ -96,6 +96,7 @@ class AuthControllerHostLoginTest {
 
                 verify(authService).loginPlatform(eq(request), any(), any());
                 verify(authService, never()).login(eq(request), any(), any(), any());
+                verify(authService, never()).loginHospitalV2(any(), any(), any(), any(), any());
         }
 
         @Test
@@ -109,7 +110,7 @@ class AuthControllerHostLoginTest {
                 when(resolver.classify(host))
                                 .thenReturn(new HostResolution(HostType.TENANT, host, organizationId));
                 when(resolver.requireKnownOrganizationForLogin(host)).thenReturn(organizationId);
-                when(authService.login(eq(request), eq(organizationId), any(), any()))
+                when(authService.loginHospitalV2(eq(request), eq(organizationId), eq(host), any(), any()))
                                 .thenReturn(authResponse(sessionId, "opaque-session-refresh-token"));
 
                 var response = controller.login(request, servletRequest, null);
@@ -121,6 +122,8 @@ class AuthControllerHostLoginTest {
                                 .anySatisfy(cookie -> assertThat(cookie).contains("hms-hospital-csrf-" + sessionId))
                                 .noneSatisfy(cookie -> assertThat(cookie).contains("hms-refresh-token"))
                                 .noneSatisfy(cookie -> assertThat(cookie).contains("; Secure"));
+                verify(authService).loginHospitalV2(eq(request), eq(organizationId), eq(host), any(), any());
+                verify(authService, never()).login(eq(request), any(), any(), any());
                 verify(authService, never()).loginPlatform(any(), any(), any());
         }
 
@@ -143,6 +146,7 @@ class AuthControllerHostLoginTest {
                                 .anySatisfy(cookie -> assertThat(cookie).contains("hms-csrf-token"))
                                 .noneSatisfy(cookie -> assertThat(cookie).contains("hms-hospital-refresh-"))
                                 .noneSatisfy(cookie -> assertThat(cookie).contains("; Secure"));
+                verify(authService, never()).loginHospitalV2(any(), any(), any(), any(), any());
         }
 
         @Test
@@ -155,7 +159,8 @@ class AuthControllerHostLoginTest {
                 when(resolver.classify(tenantHost))
                                 .thenReturn(new HostResolution(HostType.TENANT, tenantHost, organizationId));
                 when(resolver.requireKnownOrganizationForLogin(tenantHost)).thenReturn(organizationId);
-                when(authService.login(eq(hospitalLogin), eq(organizationId), any(), any()))
+                when(authService.loginHospitalV2(
+                                eq(hospitalLogin), eq(organizationId), eq(tenantHost), any(), any()))
                                 .thenReturn(authResponse(sessionId, "tenant-refresh-token"));
                 MockHttpServletRequest hospitalRequest = request(tenantHost);
                 hospitalRequest.addHeader("X-HMS-Refresh-Protocol", "session-v2");
@@ -215,7 +220,26 @@ class AuthControllerHostLoginTest {
                 controller.login(request, servletRequest, null);
 
                 verify(authService).login(eq(request), eq(organizationId), any(), any());
+                verify(authService, never()).loginHospitalV2(any(), any(), any(), any(), any());
                 verify(authService, never()).loginPlatform(any(), any(), any());
+        }
+
+        @Test
+        void unsupportedTenantProtocolHeaderUsesLegacyLogin() {
+                var organizationId = java.util.UUID.randomUUID();
+                LoginRequest request = new LoginRequest("owner@example.test", "pw");
+                MockHttpServletRequest servletRequest = request("citycare.hms.com");
+                servletRequest.addHeader("X-HMS-Refresh-Protocol", "session-v3");
+                when(resolver.classify("citycare.hms.com"))
+                                .thenReturn(new HostResolution(HostType.TENANT, "citycare.hms.com", organizationId));
+                when(resolver.requireKnownOrganizationForLogin("citycare.hms.com")).thenReturn(organizationId);
+                when(authService.login(eq(request), eq(organizationId), any(), any()))
+                                .thenReturn(mock(AuthResponse.class));
+
+                controller.login(request, servletRequest, null);
+
+                verify(authService).login(eq(request), eq(organizationId), any(), any());
+                verify(authService, never()).loginHospitalV2(any(), any(), any(), any(), any());
         }
 
         @Test

@@ -1,8 +1,12 @@
 package com.hms.modules.auth;
 
 import com.hms.modules.user.entity.RefreshToken;
+import com.hms.modules.user.entity.RefreshToken.SessionProtocol;
+import com.hms.modules.user.entity.User;
 import com.hms.modules.user.entity.UserCredential;
+import com.hms.modules.audit.service.AuditService;
 import com.hms.modules.user.repository.RefreshTokenRepository;
+import com.hms.modules.user.repository.UserRepository;
 import com.hms.modules.user.repository.UserCredentialRepository;
 import com.hms.modules.user.service.RefreshTokenService;
 import org.junit.jupiter.api.Test;
@@ -41,11 +45,87 @@ class RefreshTokenServiceHostValidationTest {
         var saved = org.mockito.ArgumentCaptor.forClass(RefreshToken.class);
         verify(tokens).save(saved.capture());
         RefreshToken session = saved.getValue();
+        assertThat(session.getSessionProtocol()).isEqualTo(SessionProtocol.LEGACY);
         assertThat(session.getIdleExpiresAt())
                 .isEqualTo(session.getLastActivityAt().plus(Duration.ofMinutes(15)));
         assertThat(Duration.between(session.getLastActivityAt(), session.getAbsoluteExpiresAt()))
                 .isBetween(Duration.ofHours(8).minusSeconds(1), Duration.ofHours(8));
         assertThat(issued.sessionId()).isEqualTo(session.getId());
+    }
+
+    @Test
+    void ordinaryIssueDefaultsToLegacyProtocol() {
+        RefreshTokenRepository tokens = mock(RefreshTokenRepository.class);
+        UserCredentialRepository credentials = mock(UserCredentialRepository.class);
+        RefreshTokenService service = new RefreshTokenService(tokens, 30, credentials);
+        UUID userId = UUID.randomUUID();
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setTokenVersion(1);
+        when(credentials.findByUserIdForUpdate(userId)).thenReturn(Optional.of(credential));
+        when(tokens.save(any(RefreshToken.class))).thenAnswer(invocation -> {
+            RefreshToken saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        service.issue(userId);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(RefreshToken.class);
+        verify(tokens).save(saved.capture());
+        assertThat(saved.getValue().getSessionProtocol()).isEqualTo(SessionProtocol.LEGACY);
+    }
+
+    @Test
+    void hospitalV2IssueRequiresTenantUserAndSetsProtocolOnNewSession() {
+        RefreshTokenRepository tokens = mock(RefreshTokenRepository.class);
+        UserCredentialRepository credentials = mock(UserCredentialRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        AuditService auditService = mock(AuditService.class);
+        RefreshTokenService service = new RefreshTokenService(tokens, 30, credentials, users, auditService);
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(UUID.randomUUID());
+        user.setStatus("ACTIVE");
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setTokenVersion(4);
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
+        when(credentials.findByUserIdForUpdate(userId)).thenReturn(Optional.of(credential));
+        when(tokens.save(any(RefreshToken.class))).thenAnswer(invocation -> {
+            RefreshToken saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        service.issueHospitalV2(userId);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(RefreshToken.class);
+        verify(tokens).save(saved.capture());
+        assertThat(saved.getValue().getSessionProtocol()).isEqualTo(SessionProtocol.HOSPITAL_V2);
+        var lockOrder = inOrder(users, credentials);
+        lockOrder.verify(users).findByIdForUpdate(userId);
+        lockOrder.verify(credentials).findByUserIdForUpdate(userId);
+    }
+
+    @Test
+    void hospitalV2IssueRejectsPlatformUser() {
+        RefreshTokenRepository tokens = mock(RefreshTokenRepository.class);
+        UserCredentialRepository credentials = mock(UserCredentialRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        RefreshTokenService service = new RefreshTokenService(
+                tokens, 30, credentials, users, mock(AuditService.class));
+        UUID userId = UUID.randomUUID();
+        User platformUser = new User();
+        platformUser.setId(userId);
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(platformUser));
+
+        assertThatThrownBy(() -> service.issueHospitalV2(userId))
+                .isInstanceOf(com.hms.common.exception.UnauthorizedException.class);
+
+        verify(credentials, never()).findByUserIdForUpdate(userId);
+        verify(tokens, never()).save(any(RefreshToken.class));
     }
 
     @Test
@@ -163,6 +243,7 @@ class RefreshTokenServiceHostValidationTest {
         token.setUserId(userId);
         token.setTokenVersion(3);
         token.setTokenHash(hash("old-raw-token"));
+        token.setSessionProtocol(SessionProtocol.HOSPITAL_V2);
         token.setExpiresAt(Instant.now().plusSeconds(3600));
         UserCredential credential = new UserCredential();
         credential.setUserId(userId);
@@ -178,7 +259,103 @@ class RefreshTokenServiceHostValidationTest {
         assertThat(rotated.generationFingerprint())
                 .isEqualTo(RefreshTokenService.generationFingerprint(token.getTokenHash()))
                 .isNotEqualTo(hash("old-raw-token"));
+        assertThat(token.getSessionProtocol()).isEqualTo(SessionProtocol.HOSPITAL_V2);
         verify(tokens).save(token);
+    }
+
+    @Test
+    void generalRotationPreservesTheExistingProtocol() {
+        RefreshTokenRepository tokens = mock(RefreshTokenRepository.class);
+        UserCredentialRepository credentials = mock(UserCredentialRepository.class);
+        RefreshTokenService service = new RefreshTokenService(tokens, 30, credentials);
+        UUID userId = UUID.randomUUID();
+        RefreshToken current = new RefreshToken();
+        current.setId(UUID.randomUUID());
+        current.setUserId(userId);
+        current.setTokenVersion(2);
+        current.setTokenHash(hash("hospital-v2-token"));
+        current.setSessionProtocol(SessionProtocol.HOSPITAL_V2);
+        current.setExpiresAt(Instant.now().plusSeconds(3600));
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setTokenVersion(2);
+        when(tokens.findByTokenHashForUpdate(current.getTokenHash())).thenReturn(Optional.of(current));
+        when(credentials.findByUserIdForUpdate(userId)).thenReturn(Optional.of(credential));
+        when(tokens.save(any(RefreshToken.class))).thenAnswer(invocation -> {
+            RefreshToken saved = invocation.getArgument(0);
+            if (saved.getId() == null) saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        service.rotate(current);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(RefreshToken.class);
+        verify(tokens, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues().get(1).getSessionProtocol()).isEqualTo(SessionProtocol.HOSPITAL_V2);
+    }
+
+    @Test
+    void recoveryEnrollmentRejectsLockedLegacySession() {
+        var tokens = mock(RefreshTokenRepository.class);
+        var users = mock(UserRepository.class);
+        var credentials = mock(UserCredentialRepository.class);
+        var service = new RefreshTokenService(tokens, 30, credentials, users, mock(AuditService.class));
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        RefreshToken session = recoveryEligibleSession(userId, sessionId, SessionProtocol.LEGACY);
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        user.setStatus("ACTIVE");
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setTokenVersion(session.getTokenVersion());
+        when(tokens.findById(sessionId)).thenReturn(Optional.of(session));
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
+        when(credentials.findByUserIdForUpdate(userId)).thenReturn(Optional.of(credential));
+        when(tokens.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
+
+        assertThatThrownBy(() -> service.enrollRecovery(sessionId, userId, organizationId))
+                .isInstanceOf(com.hms.common.exception.UnauthorizedException.class);
+
+        var lockOrder = inOrder(users, credentials, tokens);
+        lockOrder.verify(tokens).findById(sessionId);
+        lockOrder.verify(users).findByIdForUpdate(userId);
+        lockOrder.verify(credentials).findByUserIdForUpdate(userId);
+        lockOrder.verify(tokens).findByIdForUpdate(sessionId);
+        verify(tokens, never()).save(any(RefreshToken.class));
+    }
+
+    @Test
+    void recoveryEnrollmentAcceptsOnlyTheLockedHospitalV2Session() {
+        var tokens = mock(RefreshTokenRepository.class);
+        var users = mock(UserRepository.class);
+        var credentials = mock(UserCredentialRepository.class);
+        var service = new RefreshTokenService(tokens, 30, credentials, users, mock(AuditService.class));
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        RefreshToken session = recoveryEligibleSession(userId, sessionId, SessionProtocol.HOSPITAL_V2);
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizationId(organizationId);
+        user.setStatus("ACTIVE");
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setTokenVersion(session.getTokenVersion());
+        when(tokens.findById(sessionId)).thenReturn(Optional.of(session));
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
+        when(credentials.findByUserIdForUpdate(userId)).thenReturn(Optional.of(credential));
+        when(tokens.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
+        when(tokens.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var issued = service.enrollRecovery(sessionId, userId, organizationId);
+
+        assertThat(session.getSessionProtocol()).isEqualTo(SessionProtocol.HOSPITAL_V2);
+        assertThat(session.getRecoverySecretHash()).hasSize(64);
+        assertThat(issued.secret()).isNotBlank();
+        assertThat(session.getRecoveryExpiresAt()).isEqualTo(issued.expiresAt());
     }
 
     @Test
@@ -303,6 +480,40 @@ class RefreshTokenServiceHostValidationTest {
     }
 
     @Test
+    void matchedHospitalTokenIsRecheckedAfterWaitingForTheSessionLock() {
+        RefreshTokenRepository tokens = mock(RefreshTokenRepository.class);
+        UserCredentialRepository credentials = mock(UserCredentialRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        RefreshTokenService service = new RefreshTokenService(
+                tokens, 30, credentials, users, mock(AuditService.class));
+        UUID userId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        RefreshToken candidate = new RefreshToken();
+        candidate.setId(sessionId);
+        candidate.setUserId(userId);
+        candidate.setTokenHash(hash("previous-token"));
+        RefreshToken current = new RefreshToken();
+        current.setId(sessionId);
+        current.setUserId(userId);
+        current.setTokenHash(hash("current-token"));
+        current.setTokenVersion(2);
+        current.setExpiresAt(Instant.now().plusSeconds(3600));
+        UserCredential credential = new UserCredential();
+        credential.setUserId(userId);
+        credential.setTokenVersion(2);
+        when(tokens.findByTokenHash(hash("previous-token"))).thenReturn(Optional.of(candidate));
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(new User()));
+        when(credentials.findByUserIdForUpdate(userId)).thenReturn(Optional.of(credential));
+        when(tokens.findByIdForUpdate(sessionId)).thenReturn(Optional.of(current));
+
+        assertThatThrownBy(() -> service.requireActiveForHospitalRefresh("previous-token", sessionId))
+                .isInstanceOf(com.hms.common.exception.UnauthorizedException.class)
+                .hasMessage("Refresh token was already rotated");
+
+        verify(tokens, never()).save(current);
+    }
+
+    @Test
     void inPlaceHospitalRotationRejectsPlatformSessions() {
         RefreshTokenRepository tokens = mock(RefreshTokenRepository.class);
         RefreshTokenService service = new RefreshTokenService(
@@ -340,6 +551,17 @@ class RefreshTokenServiceHostValidationTest {
 
     private record Fixture(RefreshTokenRepository tokens, UserCredentialRepository credentials,
                            RefreshTokenService service, RefreshToken token) { }
+
+    private static RefreshToken recoveryEligibleSession(UUID userId, UUID sessionId, SessionProtocol protocol) {
+        RefreshToken token = new RefreshToken();
+        token.setId(sessionId);
+        token.setUserId(userId);
+        token.setTokenVersion(5);
+        token.setTokenHash(hash("recovery-refresh-token"));
+        token.setSessionProtocol(protocol);
+        token.setExpiresAt(Instant.now().plusSeconds(3600));
+        return token;
+    }
 
     private static String hash(String raw) {
         try {

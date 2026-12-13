@@ -191,7 +191,22 @@ function pendingHospitalLogoutIds() {
   return sessionIds;
 }
 
-function revokeHospitalSession(sessionId) {
+function clearHospitalSessionLocally(sessionId) {
+  Object.values(sessionManagers).forEach((manager) => {
+    if (!manager || manager.role === 'SUPER_ADMIN') return;
+    if (manager.pendingLogoutSessionId === sessionId) manager.pendingLogoutSessionId = null;
+    if (manager.getOwnedSessionId() === sessionId) manager.clearLocalSession(sessionId);
+  });
+}
+
+function confirmHospitalSessionRevoked(sessionId, notifyTabs) {
+  clearHospitalSessionLocally(sessionId);
+  if (!notifyTabs) return;
+  const notifier = Object.values(sessionManagers).find((manager) => manager?.role !== 'SUPER_ADMIN');
+  notifier?.broadcastLogout(sessionId, REFRESH_PROTOCOL);
+}
+
+function revokeHospitalSession(sessionId, notifyTabs = true) {
   if (!isValidSessionId(sessionId)) {
     return Promise.reject(new Error('Unable to confirm logout for an invalid hospital session.'));
   }
@@ -202,6 +217,7 @@ function revokeHospitalSession(sessionId) {
     const key = `${HOSPITAL_PENDING_LOGOUT_PREFIX}${sessionId}`;
     globalThis.localStorage.setItem(key, 'pending');
     await logoutHospitalSession(sessionId);
+    confirmHospitalSessionRevoked(sessionId, notifyTabs);
     globalThis.localStorage.removeItem(key);
   })();
   hospitalLogoutRequests.set(sessionId, request);
@@ -227,7 +243,11 @@ function installHospitalLogoutRecovery() {
   window.addEventListener('focus', retry);
   window.addEventListener('pageshow', retry);
   window.addEventListener('storage', (event) => {
-    if (event.key?.startsWith(HOSPITAL_PENDING_LOGOUT_PREFIX) && event.newValue) retry();
+    if (!event.key?.startsWith(HOSPITAL_PENDING_LOGOUT_PREFIX)) return;
+    const sessionId = event.key.slice(HOSPITAL_PENDING_LOGOUT_PREFIX.length);
+    if (!isValidSessionId(sessionId)) return;
+    if (event.newValue) retry();
+    else clearHospitalSessionLocally(sessionId);
   });
   retry();
 }
@@ -823,7 +843,7 @@ class SessionManager {
       if (!isValidSessionId(sessionId)) {
         throw new Error('Logout could not be confirmed because the hospital session ID is unavailable.');
       }
-      await revokeHospitalSession(sessionId);
+      await revokeHospitalSession(sessionId, false);
       this.pendingLogoutSessionId = null;
       return;
     }

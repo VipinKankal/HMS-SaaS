@@ -134,6 +134,12 @@ public class RefreshTokenService {
             credentials.findByUserIdForUpdate(candidate.getUserId()).orElseThrow(RefreshTokenService::invalidSession);
             RefreshToken token = repository.findByIdForUpdate(expectedSessionId)
                     .orElseThrow(RefreshTokenService::invalidSession);
+            if (!repository.existsByIdAndTokenHashAndRevokedAtIsNull(expectedSessionId, tokenHash)) {
+                if (repository.existsByIdAndRevokedAtIsNull(expectedSessionId)) {
+                    throw new UnauthorizedException("AUTH_REFRESH_TOKEN_STALE", "Refresh token was already rotated");
+                }
+                throw invalidSession();
+            }
             if (!Objects.equals(tokenHash, token.getTokenHash())) {
                 throw new UnauthorizedException("AUTH_REFRESH_TOKEN_STALE", "Refresh token was already rotated");
             }
@@ -146,6 +152,12 @@ public class RefreshTokenService {
         credentials.findByUserIdForUpdate(candidate.getUserId()).orElseThrow(RefreshTokenService::invalidSession);
         RefreshToken current = repository.findByIdForUpdate(expectedSessionId)
                 .orElseThrow(RefreshTokenService::invalidSession);
+        if (!repository.existsByIdAndTokenHashAndRevokedAtIsNull(expectedSessionId, tokenHash)) {
+            if (repository.existsByIdAndRevokedAtIsNull(expectedSessionId)) {
+                throw new UnauthorizedException("AUTH_REFRESH_TOKEN_STALE", "Refresh token was already rotated");
+            }
+            throw invalidSession();
+        }
         validateActive(current, false);
         if (!Objects.equals(current.getTokenHash(), tokenHash)) {
             throw new UnauthorizedException("AUTH_REFRESH_TOKEN_STALE", "Refresh token was already rotated");
@@ -222,6 +234,9 @@ public class RefreshTokenService {
         RefreshToken token = repository.findByIdForUpdate(candidate.getId())
                 .orElseThrow(() -> new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID",
                         "Refresh token is invalid"));
+        if (!repository.existsByIdAndTokenHashAndRevokedAtIsNull(candidate.getId(), tokenHash)) {
+            throw new UnauthorizedException("AUTH_REFRESH_TOKEN_INVALID", "Refresh token is invalid");
+        }
         if (!Objects.equals(tokenHash, token.getTokenHash())) {
             throw new UnauthorizedException("AUTH_REFRESH_TOKEN_STALE", "Refresh token was already rotated");
         }

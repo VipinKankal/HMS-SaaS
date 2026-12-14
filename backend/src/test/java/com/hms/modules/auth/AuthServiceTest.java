@@ -164,6 +164,7 @@ class AuthServiceTest {
                 user.setOrganizationId(organizationId);
                 user.setEmail("admin@example.test");
                 user.setStatus("ACTIVE");
+                when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
                 UserCredential credential = new UserCredential();
                 credential.setUserId(userId);
                 credential.setPasswordHash("hash");
@@ -210,6 +211,7 @@ class AuthServiceTest {
                 user.setOrganizationId(null);
                 user.setEmail("platform@example.test");
                 user.setStatus("ACTIVE");
+                when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
                 UserCredential credential = new UserCredential();
                 credential.setUserId(userId);
                 credential.setLockedUntil(Instant.now().plusSeconds(120));
@@ -259,6 +261,7 @@ class AuthServiceTest {
                 user.setOrganizationId(null);
                 user.setEmail("platform@example.test");
                 user.setStatus("ACTIVE");
+                when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
                 UserCredential credential = new UserCredential();
                 credential.setUserId(userId);
                 credential.setPasswordHash("hash");
@@ -270,7 +273,6 @@ class AuthServiceTest {
                 when(accessContextService.resolve(user)).thenReturn(context);
                 when(userService.credentialForUpdate(userId)).thenReturn(credential);
                 when(passwordEncoder.matches("pw", "hash")).thenReturn(true);
-                when(refreshTokenRepository.findByUserIdAndRevokedAtIsNull(userId)).thenReturn(List.of());
                 when(refreshTokenService.issueSuperAdmin(userId)).thenReturn(
                                 new RefreshTokenService.IssuedRefreshToken("refresh", Instant.now(), sessionId));
                 when(userService.credentialFor(userId)).thenReturn(credential);
@@ -296,6 +298,7 @@ class AuthServiceTest {
                 user.setOrganizationId(organizationId);
                 user.setEmail("owner@example.test");
                 user.setStatus("ACTIVE");
+                when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
                 UserCredential credential = new UserCredential();
                 credential.setUserId(userId);
                 credential.setPasswordHash("hash");
@@ -315,7 +318,6 @@ class AuthServiceTest {
                 when(accessContextService.resolve(user)).thenReturn(context);
                 when(userService.credentialForUpdate(userId)).thenReturn(credential);
                 when(passwordEncoder.matches("pw", "hash")).thenReturn(true);
-                when(refreshTokenRepository.findByUserIdAndRevokedAtIsNull(userId)).thenReturn(List.of());
                 when(refreshTokenService.issueHospitalV2(userId)).thenReturn(
                                 new RefreshTokenService.IssuedRefreshToken("refresh", Instant.now(), sessionId));
                 when(userService.credentialFor(userId)).thenReturn(credential);

@@ -411,6 +411,7 @@ class Flow03HospitalOwnerBackendIntegrationTests {
                 Integer.class, branchId)).isZero();
         JsonNode platformNotifications = okData(getJson("/api/v1/notifications", env.platformToken()));
         assertThat(platformNotifications.path("content").findValuesAsText("eventType"))
+                .as("platform notification inbox: %s", platformNotifications)
                 .contains("BRANCH_REQUEST_CREATED");
         assertThat(onboarding.path("status").asText()).isEqualTo("PENDING_APPROVAL");
         assertThat(onboarding.path("monthlyVisitsEstimate").asInt()).isEqualTo(1000);
@@ -471,6 +472,7 @@ class Flow03HospitalOwnerBackendIntegrationTests {
                 Integer.class, branchId, ownerUserId)).isEqualTo(1);
         JsonNode ownerInbox = okData(getJson("/api/v1/notifications", ownerToken));
         assertThat(ownerInbox.path("content").findValuesAsText("eventType"))
+                .as("owner notification inbox: %s", ownerInbox)
                 .contains("BRANCH_VISIT_REQUIRED");
         JsonNode platformInbox = okData(getJson("/api/v1/notifications", env.platformToken()));
         JsonNode requestAlert = null;

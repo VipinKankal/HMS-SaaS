@@ -173,6 +173,7 @@ class RefreshTokenServiceHostValidationTest {
         when(tokens.findByTokenHash(hash("raw-token"))).thenReturn(Optional.of(token));
         when(credentials.findByUserIdForUpdate(userId)).thenReturn(Optional.of(credential));
         when(tokens.findByIdForUpdate(token.getId())).thenReturn(Optional.of(token));
+        when(tokens.existsByIdAndTokenHashAndRevokedAtIsNull(token.getId(), hash("raw-token"))).thenReturn(true);
 
         assertThat(service.requireActiveForRefresh("raw-token")).isSameAs(token);
 
@@ -606,6 +607,7 @@ class RefreshTokenServiceHostValidationTest {
         when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(new User()));
         when(tokens.findByIdForUpdate(sessionId)).thenReturn(Optional.of(current));
         when(credentials.findByUserIdForUpdate(userId)).thenReturn(Optional.of(credential));
+        when(tokens.existsByIdAndRevokedAtIsNull(sessionId)).thenReturn(true);
 
         assertThatThrownBy(() -> service.requireActiveForHospitalRefresh("previous-token", sessionId))
                 .isInstanceOf(com.hms.common.exception.UnauthorizedException.class)
@@ -641,6 +643,7 @@ class RefreshTokenServiceHostValidationTest {
         when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(new User()));
         when(credentials.findByUserIdForUpdate(userId)).thenReturn(Optional.of(credential));
         when(tokens.findByIdForUpdate(sessionId)).thenReturn(Optional.of(current));
+        when(tokens.existsByIdAndRevokedAtIsNull(sessionId)).thenReturn(true);
 
         assertThatThrownBy(() -> service.requireActiveForHospitalRefresh("previous-token", sessionId))
                 .isInstanceOf(com.hms.common.exception.UnauthorizedException.class)
@@ -682,6 +685,8 @@ class RefreshTokenServiceHostValidationTest {
         token.setExpiresAt(Instant.now().plusSeconds(3600));
         when(tokens.findByTokenHash(hash("raw-token"))).thenReturn(Optional.of(token));
         when(tokens.findByIdForUpdate(token.getId())).thenReturn(Optional.of(token));
+        lenient().when(tokens.existsByIdAndTokenHashAndRevokedAtIsNull(token.getId(), hash("raw-token")))
+                .thenReturn(true);
         when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(new User()));
         UserCredential credential = new UserCredential();
         credential.setUserId(userId);

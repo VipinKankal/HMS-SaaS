@@ -86,6 +86,9 @@ class UserAdminServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock
+    private com.hms.modules.user.service.RefreshTokenService refreshTokenService;
+
     @InjectMocks
     private UserAdminService service;
 
@@ -227,7 +230,7 @@ class UserAdminServiceTest {
         User user = new User();
         user.setId(userId);
         user.setOrganizationId(UUID.randomUUID());
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
 
         assertThatThrownBy(() -> service.changeStatus(userId, new UserStatusRequest("BOGUS")))
                 .isInstanceOf(BusinessValidationException.class);
@@ -240,7 +243,7 @@ class UserAdminServiceTest {
         user.setId(userId);
         user.setOrganizationId(UUID.randomUUID());
         user.setStatus("INACTIVE");
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserResponse response = service.changeStatus(userId, new UserStatusRequest("active"));
@@ -255,7 +258,7 @@ class UserAdminServiceTest {
         User user = new User();
         user.setId(userId);
         user.setOrganizationId(UUID.randomUUID());
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
 
         service.resetPassword(userId, new ResetPasswordRequest("brandNew123", true));
 
@@ -397,7 +400,7 @@ class UserAdminServiceTest {
         User user = new User();
         user.setId(userId);
         user.setOrganizationId(organizationId);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
         doThrow(new com.hms.common.exception.AuthorizationException("ORGANIZATION_ACCESS_DENIED", "cross org"))
                 .when(access).requireOrganization(organizationId);
 
@@ -412,7 +415,7 @@ class UserAdminServiceTest {
         User user = new User();
         user.setId(userId);
         user.setOrganizationId(UUID.randomUUID());
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
         doThrow(new com.hms.common.exception.AuthorizationException("ACCESS_DENIED", "Missing USER_DISABLE"))
                 .when(access).permission("USER_DISABLE");
 

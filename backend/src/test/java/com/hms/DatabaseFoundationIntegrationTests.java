@@ -217,7 +217,7 @@ class DatabaseFoundationIntegrationTests {
         expected.get("clinical_notes").put("consultation_id", typeExpectation("UUID", "UNSPECIFIED"));
         expected.get("user_credentials").put("token_version", typeExpectation("BIGINT", "YES"));
         expected.get("refresh_tokens").put("token_version", typeExpectation("BIGINT", "YES"));
-        expected.get("refresh_tokens").put("session_protocol", typeExpectation("VARCHAR(32)", "NO"));
+        expected.get("refresh_tokens").put("session_protocol", typeExpectation("VARCHAR(32)", "YES"));
         expected.get("refresh_tokens").put("recovery_secret_hash", typeExpectation("VARCHAR(64)", "UNSPECIFIED"));
         expected.get("refresh_tokens").put("recovery_issued_at", typeExpectation("TIMESTAMPTZ", "UNSPECIFIED"));
         expected.get("refresh_tokens").put("recovery_expires_at", typeExpectation("TIMESTAMPTZ", "UNSPECIFIED"));

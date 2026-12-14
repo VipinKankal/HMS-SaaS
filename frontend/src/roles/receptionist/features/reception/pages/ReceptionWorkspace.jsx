@@ -224,21 +224,9 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
         <nav aria-label="Main navigation" className="nav-list">
           {navItems.map(({ label, icon: Icon }) => (
             <div key={label} className="nav-entry">
-              <button onClick={() => navigate(label)} aria-expanded={label === 'IPD Management' ? activeNav === label : undefined} className={`nav-item ${activeNav === label ? 'active' : ''}`}>
+              <button onClick={() => navigate(label)} className={`nav-item ${activeNav === label ? 'active' : ''}`}>
                 <Icon size={17} /><span>{label}</span>
-                {label === 'IPD Management' && <ChevronDown className={`nav-chevron ${activeNav === label ? 'expanded' : ''}`} size={14} />}
               </button>
-              {label === 'IPD Management' && activeNav === label && (
-                <div className="nav-submenu" aria-label="IPD Management submenu">
-                  {[
-                    ['availability', 'Ward & bed availability'],
-                    ['admissions', 'Admissions'],
-                    ['discharges', 'Discharges'],
-                  ].map(([value, title]) => (
-                    <button key={value} className={activeIPDSection === value ? 'active' : ''} aria-current={activeIPDSection === value ? 'page' : undefined} onClick={() => updateIPDSection(value)}>{title}</button>
-                  ))}
-                </div>
-              )}
             </div>
           ))}
         </nav>

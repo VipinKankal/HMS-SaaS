@@ -17,6 +17,9 @@ vi.mock('../../patients/pages/PatientManagement', () => ({
 vi.mock('../../appointments/pages/AppointmentManagement', () => ({
   AppointmentManagement: () => <div>Appointment management page</div>,
 }));
+vi.mock('../../ipd/pages/IPDManagement', () => ({
+  IPDManagement: () => <div>IPD management page</div>,
+}));
 vi.mock('../../../../../services/sessionManager', async (importOriginal) => ({
   ...await importOriginal(),
   hasSessionPermission: () => false,
@@ -96,5 +99,15 @@ describe('ReceptionWorkspace route state', () => {
     renderWorkspace('/receptionist/appointments');
 
     expect(screen.queryByRole('link', { name: 'Browser Recovery' })).toBeNull();
+  });
+
+  it('shows IPD Management without sidebar submenu items', () => {
+    renderWorkspace('/receptionist/ipd');
+
+    expect(screen.getByRole('button', { name: 'IPD Management' })).toBeInTheDocument();
+    expect(screen.getByText('IPD management page')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ward & bed availability' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Admissions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Discharges' })).toBeNull();
   });
 });

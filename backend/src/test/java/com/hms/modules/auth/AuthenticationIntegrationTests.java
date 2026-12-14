@@ -166,9 +166,13 @@ class AuthenticationIntegrationTests {
 
                 Instant issuedAt = Instant.now().minusSeconds(1);
                 String recoveryHash = sha256Hex(UUID.randomUUID().toString());
-                assertThatThrownBy(() -> jdbc.update(
+                Throwable recoveryUpdateFailure = catchThrowable(() -> jdbc.update(
                                 "UPDATE refresh_tokens SET recovery_secret_hash = ?, recovery_issued_at = ?, recovery_expires_at = ? WHERE id = ?",
-                                recoveryHash, issuedAt, issuedAt.plusSeconds(600), legacySessionId))
+                                recoveryHash, java.sql.Timestamp.from(issuedAt),
+                                java.sql.Timestamp.from(issuedAt.plusSeconds(600)), legacySessionId));
+                assertThat(recoveryUpdateFailure)
+                                .withFailMessage("Expected a V182 constraint failure, got %s",
+                                        recoveryUpdateFailure == null ? "no exception" : recoveryUpdateFailure.getCause())
                                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
                 assertThatThrownBy(() -> jdbc.update(
                                 "UPDATE refresh_tokens SET session_protocol = 'UNSUPPORTED' WHERE id = ?",
@@ -179,7 +183,8 @@ class AuthenticationIntegrationTests {
                                 new LoginRequest(f.email(), PASSWORD), f.organization(), host(f), null, null);
                 jdbc.update(
                                 "UPDATE refresh_tokens SET recovery_secret_hash = ?, recovery_issued_at = ?, recovery_expires_at = ? WHERE id = ?",
-                                recoveryHash, issuedAt, issuedAt.plusSeconds(600), v2.sessionId());
+                                recoveryHash, java.sql.Timestamp.from(issuedAt),
+                                java.sql.Timestamp.from(issuedAt.plusSeconds(600)), v2.sessionId());
                 assertThat(jdbc.queryForObject(
                                 "SELECT recovery_secret_hash FROM refresh_tokens WHERE id = ?", String.class,
                                 v2.sessionId()))

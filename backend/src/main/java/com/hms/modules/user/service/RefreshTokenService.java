@@ -353,25 +353,25 @@ public class RefreshTokenService {
                 .orElseThrow(RefreshTokenService::invalidSession);
         RefreshToken token = repository.findByIdForUpdate(sessionId)
                 .orElseThrow(RefreshTokenService::invalidSession);
+        Instant issuedAt = Instant.now();
         if (credential.getTokenVersion() != token.getTokenVersion()
                 || !ownerId.equals(token.getUserId())
                 || token.getRevokedAt() != null
                 || token.getExpiresAt() == null
-                || !token.getExpiresAt().isAfter(now)
+                || !token.getExpiresAt().isAfter(issuedAt)
                 || token.getAbsoluteExpiresAt() != null
                 || token.getIdleExpiresAt() != null
                 || token.getSessionProtocol() != RefreshToken.SessionProtocol.HOSPITAL_V2) {
             throw invalidSession();
         }
-        return issueRecoveryCredentialNow(token);
+        return issueRecoveryCredentialNow(token, issuedAt);
     }
 
-    private RecoveryCredential issueRecoveryCredentialNow(RefreshToken token) {
+    private RecoveryCredential issueRecoveryCredentialNow(RefreshToken token, Instant issuedAt) {
         byte[] secretBytes = new byte[32];
         RANDOM.nextBytes(secretBytes);
         String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(secretBytes);
         String hash = sha256Hex(secret);
-        Instant issuedAt = Instant.now();
         Instant expiresAt = issuedAt.plus(Duration.ofDays(30));
         token.setRecoverySecretHash(hash);
         token.setRecoveryIssuedAt(issuedAt);

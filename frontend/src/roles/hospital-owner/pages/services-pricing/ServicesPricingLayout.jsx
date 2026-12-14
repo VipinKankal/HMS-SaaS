@@ -951,6 +951,7 @@ export default function ServicesPricingLayout() {
                 {active === key && <span className="nav-dot" />}
               </button>
             ))}
+          <div className="nav-label nav-label-spaced">ACCOUNT</div>
         </nav>
         <div className="sidebar-help">
           <div className="help-icon">

@@ -257,11 +257,40 @@ describe('tenant-origin session transport', () => {
     expect(options.credentials).toBe('include');
   });
 
-  it('does not complete replacement when server revocation cannot be confirmed', async () => {
-    document.cookie = `hms-hospital-csrf-${SESSION_ID}=old-csrf`;
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })));
+  it('handles old sessions independently, deduplicates IDs, and continues after a rejected proof', async () => {
+    const secondSessionId = 'e40d38cb-4bdb-40d1-89b9-7ea0b32e4022';
+    const newSessionId = '95e91a4e-1b9a-4a80-8b6a-4db425e63eea';
+    clearHospitalAuth();
+    const platform = getSessionManager('SUPER_ADMIN');
+    platform.setAuth({ accessToken: 'platform-session' });
+    document.cookie = [
+      `hms-hospital-csrf-${SESSION_ID}=old-csrf`,
+      `hms-hospital-csrf-${SESSION_ID}=duplicate-csrf`,
+      `hms-hospital-csrf-${secondSessionId}=other-csrf`,
+      `hms-hospital-csrf-${newSessionId}=new-csrf`,
+    ].join('; ');
+    const fetchMock = vi.fn((_url, options) => Promise.resolve(new Response('{}', {
+      status: options.headers.get('X-HMS-Refresh-Session-Id') === SESSION_ID ? 401 : 200,
+    })));
+    vi.stubGlobal('fetch', fetchMock);
+    const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    await expect(replaceHospitalAuth()).rejects.toThrow('Please sign in again');
+    await expect(replaceHospitalAuth(newSessionId)).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(new Set(fetchMock.mock.calls.map(([, options]) => (
+      options.headers.get('X-HMS-Refresh-Session-Id')
+    )))).toEqual(new Set([SESSION_ID, secondSessionId]));
+    expect(storage.getItem(`hms-hospital-pending-logout:${SESSION_ID}`)).toBeNull();
+    expect(diagnostic).toHaveBeenCalledOnce();
+    expect(diagnostic.mock.calls[0]).toEqual([
+      'Unable to confirm logout for a previous hospital session.',
+      'Logout could not be confirmed. Please sign in again.',
+    ]);
+
+    setHospitalRoleAuth('RECEPTIONIST', { accessToken: 'new-hospital-session' });
+    expect(getSessionManager('RECEPTIONIST').getAuth().accessToken).toBe('new-hospital-session');
+    expect(platform.getAuth().accessToken).toBe('platform-session');
   });
 
   it('clears an old tab when the storage fallback reports hospital login replacement', () => {
@@ -949,10 +978,15 @@ describe('tenant-origin session transport', () => {
       sessionId: SESSION_ID,
       sessionProtocol: 'session-v2',
     });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
 
     await expect(manager.logout()).rejects.toThrow('Please sign in again');
     expect(storage.getItem(`hms-hospital-pending-logout:${SESSION_ID}`)).toBeNull();
+    await Promise.all(['online', 'focus', 'pageshow'].flatMap((event) => (
+      (windowListeners[event] || []).map((listener) => listener())
+    )));
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it('clears expired local credentials and reports an unconfirmed logout 401', async () => {
@@ -970,6 +1004,57 @@ describe('tenant-origin session transport', () => {
 
     await expect(manager.apiFetch('https://api.example.test/api/v1/appointments')).rejects.toThrow(/current HMS origin/);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends tenant Hospital V2 login without Authorization and keeps cookie credentials', async () => {
+    const manager = new SessionManager('hospital-login-no-auth', 'HOSPITAL');
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await manager.apiFetch('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'X-HMS-Refresh-Protocol': 'session-v2' },
+      body: '{}',
+    });
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url.origin).toBe('http://citycare.localhost:5173');
+    expect(url.pathname).toBe('/api/v1/auth/login');
+    expect(options.headers.has('Authorization')).toBe(false);
+    expect(options.headers.get('X-HMS-Refresh-Protocol')).toBe('session-v2');
+    expect(options.credentials).toBe('include');
+  });
+
+  it('does not send stale in-memory auth on login and preserves session CSRF headers', async () => {
+    const manager = new SessionManager('hospital-login-stale-auth', 'HOSPITAL');
+    manager.setAuth({ accessToken: 'stale-access-fixture', sessionId: SESSION_ID });
+    document.cookie = `hms-hospital-csrf-${SESSION_ID}=csrf-fixture`;
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await manager.apiFetch('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'X-HMS-Refresh-Protocol': 'session-v2' },
+      body: '{}',
+    });
+
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options.headers.has('Authorization')).toBe(false);
+    expect(options.headers.get('X-CSRF-Token')).toBe('csrf-fixture');
+    expect(options.headers.get('X-HMS-Refresh-Protocol')).toBe('session-v2');
+    expect(options.credentials).toBe('include');
+  });
+
+  it('keeps bearer authorization on authenticated API requests', async () => {
+    const manager = new SessionManager('hospital-authenticated-request', 'HOSPITAL_ADMIN');
+    manager.setAuth({ accessToken: 'active-access-fixture' });
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await manager.apiFetch('/api/v1/me');
+
+    expect(fetchMock.mock.calls[0][1].headers.get('Authorization'))
+      .toBe('Bearer active-access-fixture');
   });
 
   it('recovers a failed tenant session without leaving the hospital hostname', async () => {

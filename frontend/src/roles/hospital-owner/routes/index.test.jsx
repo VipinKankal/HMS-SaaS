@@ -349,6 +349,13 @@ describe('hospital owner routes', () => {
     ).toBeTruthy();
   }, 10000);
 
+  it('does not show Browser Recovery in owner navigation', async () => {
+    renderOwnerRoute(HOSPITAL_OWNER_BASE_PATH);
+
+    await screen.findByRole('heading', { name: 'Doctor Management' });
+    expect(screen.queryByRole('link', { name: 'Browser Recovery' })).toBeNull();
+  });
+
   it('supports direct links and keeps navigation, URL, and workspace state in sync', async () => {
     const user = userEvent.setup();
     const router = renderOwnerRoute(
@@ -512,7 +519,10 @@ describe('hospital owner routes', () => {
       .filter((route) => route.path && route.path !== '*')
       .map((route) => route.path);
 
-    expect(childPaths).toEqual(Object.values(HOSPITAL_OWNER_ROUTE_PATHS));
+    expect(childPaths).toEqual(expect.arrayContaining([
+      ...Object.values(HOSPITAL_OWNER_ROUTE_PATHS),
+    ]));
+    expect(childPaths).toHaveLength(Object.values(HOSPITAL_OWNER_ROUTE_PATHS).length);
     expect(childPaths.every((path) => !path.startsWith('/') && !path.includes('#'))).toBe(true);
   });
 });

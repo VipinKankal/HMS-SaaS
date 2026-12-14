@@ -176,14 +176,24 @@ public class PasswordResetService {
 
     @Transactional(noRollbackFor = BusinessValidationException.class)
     public String verifyHospitalOtp(UUID organizationId, String email, String otp) {
-        return verifyHospitalOtp(organizationId, email, otp, null).resetToken();
+        return verifyHospitalOtpInternal(organizationId, email, otp, null, null).resetToken();
     }
 
     @Transactional(noRollbackFor = BusinessValidationException.class)
-    public HospitalReauthResult verifyHospitalOtp(UUID organizationId, String email, String otp, UUID sessionId) {
+    public HospitalReauthResult verifyHospitalOtpForRecovery(
+            UUID organizationId, String email, String otp, UUID authenticatedUserId, UUID sessionId) {
+        if (authenticatedUserId == null || sessionId == null) throw invalidOtp();
+        return verifyHospitalOtpInternal(organizationId, email, otp, authenticatedUserId, sessionId);
+    }
+
+    private HospitalReauthResult verifyHospitalOtpInternal(
+            UUID organizationId, String email, String otp, UUID authenticatedUserId, UUID sessionId) {
         String normalizedEmail = UserService.normalizeEmail(email);
         List<User> matches = users.findTop2ByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organizationId);
-        if (matches.size() != 1 || !STATUS_ACTIVE.equals(matches.get(0).getStatus())) throw invalidOtp();
+        if (matches.size() != 1 || !STATUS_ACTIVE.equals(matches.get(0).getStatus())
+                || (authenticatedUserId != null && !authenticatedUserId.equals(matches.get(0).getId()))) {
+            throw invalidOtp();
+        }
         User user = users.findByIdForUpdate(matches.get(0).getId()).orElseThrow(PasswordResetService::invalidOtp);
         if (credentials != null) {
             credentials.findByUserIdForUpdate(user.getId())
@@ -200,14 +210,18 @@ public class PasswordResetService {
             tokens.save(challenge);
             throw invalidOtp();
         }
-        String authorization = generateRawToken();
-        challenge.setTokenHash(hash(authorization));
-        challenge.setExpiresAt(now.plus(RESET_AUTH_LIFETIME));
+        String authorization = null;
+        if (sessionId == null) {
+            authorization = generateRawToken();
+            challenge.setTokenHash(hash(authorization));
+            challenge.setExpiresAt(now.plus(RESET_AUTH_LIFETIME));
+        }
         challenge.setVerifiedAt(now);
         challenge.setOtpHash(null);
         tokens.save(challenge);
         RefreshTokenService.RecoveryCredential recovery = null;
         if (sessionId != null) {
+            if (authenticatedUserId == null) throw invalidOtp();
             recovery = refreshTokenService.enrollRecovery(sessionId, user.getId(), organizationId);
         }
         return new HospitalReauthResult(authorization, sessionId, recovery);

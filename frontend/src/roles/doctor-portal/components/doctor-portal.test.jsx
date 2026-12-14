@@ -91,4 +91,10 @@ describe('DoctorPortal route state', () => {
       expect(screen.getByLabelText('Current path')).toHaveTextContent('/doctor/appointments');
     });
   });
+
+  it('does not show Browser Recovery in doctor navigation', () => {
+    renderPortal('/doctor/dashboard');
+
+    expect(screen.queryByRole('link', { name: 'Browser Recovery' })).toBeNull();
+  });
 });

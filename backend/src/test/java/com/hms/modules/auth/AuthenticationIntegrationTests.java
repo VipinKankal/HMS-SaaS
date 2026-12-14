@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -45,7 +46,7 @@ import com.hms.security.JwtAccessTokenService;
 
 @SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN",
                 "hms.tenant.base-domain=localhost" })
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @EnabledIf("databaseAvailable")
 class AuthenticationIntegrationTests {
         static boolean databaseAvailable() {
@@ -777,6 +778,146 @@ class AuthenticationIntegrationTests {
                                 .isInstanceOf(UnauthorizedException.class);
                 assertThat(auth.login(new LoginRequest(hospital.email(), "Changed-regression-password-42"))
                                 .accessToken()).isNotBlank();
+        }
+
+        @Test
+        void concurrentRecoveryEnrollmentWithOneOtpSucceedsOnlyOnce() throws Exception {
+                Fixture hospital = fixture();
+                AuthResponse authenticatedSession = auth.loginHospitalV2(
+                                new LoginRequest(hospital.email(), PASSWORD),
+                                hospital.organization(), host(hospital), null, null);
+                mvc.perform(post("/api/v1/auth/forgot-password").header("Host", host(hospital))
+                                .contentType("application/json")
+                                .content(mapper.writeValueAsString(Map.of("email", hospital.email()))))
+                                .andExpect(status().isOk());
+                String emailBody = jdbc.queryForObject(
+                                "SELECT body FROM notifications WHERE event_type = 'HOSPITAL_PASSWORD_RESET_OTP' AND recipient = ? ORDER BY created_at DESC LIMIT 1",
+                                String.class, hospital.email());
+                java.util.regex.Matcher code = java.util.regex.Pattern.compile("code is ([0-9]{6})")
+                                .matcher(emailBody);
+                assertThat(code.find()).isTrue();
+                String payload = mapper.writeValueAsString(
+                                Map.of("email", hospital.email(), "otp", code.group(1)));
+                CountDownLatch start = new CountDownLatch(1);
+                Callable<MvcResult> enroll = () -> {
+                        start.await(10, TimeUnit.SECONDS);
+                        return mvc.perform(post("/api/v1/auth/verify-reset-otp")
+                                        .header("Host", host(hospital))
+                                        .header("Authorization", "Bearer " + authenticatedSession.accessToken())
+                                        .header("X-HMS-Refresh-Session-Id", authenticatedSession.sessionId().toString())
+                                        .contentType("application/json")
+                                        .content(payload))
+                                        .andReturn();
+                };
+                try (var pool = Executors.newFixedThreadPool(2)) {
+                        var first = pool.submit(enroll);
+                        var second = pool.submit(enroll);
+                        start.countDown();
+                        List<MvcResult> attempts = List.of(
+                                        first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
+                        assertThat(attempts.stream().map(result -> result.getResponse().getStatus()).toList())
+                                        .containsExactlyInAnyOrder(200, 400);
+                        MvcResult success = attempts.stream()
+                                        .filter(result -> result.getResponse().getStatus() == 200)
+                                        .findFirst().orElseThrow();
+                        String proofCookie = success.getResponse().getHeaders("Set-Cookie").stream()
+                                        .filter(value -> value.startsWith(
+                                                        "__Secure-hms-hospital-recovery-"
+                                                                        + authenticatedSession.sessionId() + "="))
+                                        .findFirst().orElseThrow();
+                        assertThat(proofCookie).contains("HttpOnly", "Secure", "SameSite=Strict")
+                                        .contains("Path=/api/v1/auth/hospital/session-recovery/logout");
+                        String proof = proofCookie.substring(proofCookie.indexOf('=') + 1)
+                                        .split(";", 2)[0];
+                        assertThat(success.getResponse().getContentAsString()).doesNotContain(proof);
+                        assertThat(success.getResponse().getContentAsString()).doesNotContain("resetToken");
+                }
+                assertThat(jdbc.queryForObject(
+                                "SELECT count(*) FROM refresh_tokens WHERE id = ? AND recovery_secret_hash IS NOT NULL",
+                                Integer.class, authenticatedSession.sessionId())).isEqualTo(1);
+        }
+
+        @Test
+        void recoveryLogoutRevokesOnlyItsSessionAndAuditsOnce() throws Exception {
+                Fixture hospital = fixture();
+                AuthResponse target = auth.loginHospitalV2(
+                                new LoginRequest(hospital.email(), PASSWORD),
+                                hospital.organization(), host(hospital), null, null);
+                AuthResponse other = auth.loginHospitalV2(
+                                new LoginRequest(hospital.email(), PASSWORD),
+                                hospital.organization(), host(hospital), null, null);
+                String proof = "integration-proof-" + UUID.randomUUID();
+                jdbc.update(
+                                "UPDATE refresh_tokens SET recovery_secret_hash = ?, recovery_issued_at = now(), recovery_expires_at = now() + interval '30 days' WHERE id = ?",
+                                sha256Hex(proof), target.sessionId());
+
+                MvcResult crossOrigin = recoveryLogout(
+                                hospital, target.sessionId(), proof, "http://attacker.invalid", "cross-site");
+                assertThat(crossOrigin.getResponse().getStatus()).isIn(401, 403);
+                assertThat(jdbc.queryForObject(
+                                "SELECT revoked_at FROM refresh_tokens WHERE id = ?", Instant.class,
+                                target.sessionId())).isNull();
+
+                MvcResult invalid = recoveryLogout(hospital, target.sessionId(), "invalid-proof");
+                assertThat(invalid.getResponse().getStatus()).isEqualTo(401);
+                assertThat(jdbc.queryForObject(
+                                "SELECT revoked_at FROM refresh_tokens WHERE id = ?", Instant.class,
+                                target.sessionId())).isNull();
+                assertThat(jdbc.queryForObject(
+                                "SELECT count(*) FROM audit_logs WHERE entity_id = ? AND module = 'AUTH_SESSION' AND action = 'SESSION_REVOKED'",
+                                Integer.class, target.sessionId())).isZero();
+
+                MvcResult success = recoveryLogout(hospital, target.sessionId(), proof);
+                assertThat(success.getResponse().getStatus()).isEqualTo(200);
+                String responseBody = success.getResponse().getContentAsString();
+                assertThat(responseBody.contains(proof)).isFalse();
+                String expiredCookie = success.getResponse().getHeaders("Set-Cookie").stream()
+                                .filter(value -> value.startsWith(
+                                                "__Secure-hms-hospital-recovery-" + target.sessionId() + "="))
+                                .findFirst().orElseThrow();
+                assertThat(expiredCookie).contains("HttpOnly", "Secure", "SameSite=Strict", "Max-Age=0")
+                                .contains("Path=/api/v1/auth/hospital/session-recovery/logout");
+
+                assertThat(jdbc.queryForObject(
+                                "SELECT revoked_at FROM refresh_tokens WHERE id = ?", Instant.class,
+                                target.sessionId())).isNotNull();
+                assertThat(jdbc.queryForObject(
+                                "SELECT revoked_at FROM refresh_tokens WHERE id = ?", Instant.class,
+                                other.sessionId())).isNull();
+                assertThat(jdbc.queryForObject(
+                                "SELECT count(*) FROM audit_logs WHERE entity_id = ? AND module = 'AUTH_SESSION' AND action = 'SESSION_REVOKED'",
+                                Integer.class, target.sessionId())).isEqualTo(1);
+                assertThat(jdbc.queryForObject(
+                                "SELECT count(*) FROM audit_logs WHERE entity_id = ? AND module = 'AUTH_SESSION' AND action = 'SESSION_REVOKED' AND user_id IS NULL",
+                                Integer.class, target.sessionId())).isEqualTo(1);
+                String auditSnapshot = jdbc.queryForObject(
+                                "SELECT new_values::text FROM audit_logs WHERE entity_id = ? AND module = 'AUTH_SESSION' AND action = 'SESSION_REVOKED'",
+                                String.class, target.sessionId());
+                assertThat(auditSnapshot).contains("RECOVERY_PROOF_HOLDER", hospital.user().toString());
+
+                MvcResult duplicate = recoveryLogout(hospital, target.sessionId(), proof);
+                assertThat(duplicate.getResponse().getStatus()).isEqualTo(200);
+                assertThat(jdbc.queryForObject(
+                                "SELECT count(*) FROM audit_logs WHERE entity_id = ? AND module = 'AUTH_SESSION' AND action = 'SESSION_REVOKED'",
+                                Integer.class, target.sessionId())).isEqualTo(1);
+        }
+
+        private MvcResult recoveryLogout(Fixture hospital, UUID sessionId, String proof) throws Exception {
+                return recoveryLogout(hospital, sessionId, proof,
+                                "http://" + host(hospital), "same-origin");
+        }
+
+        private MvcResult recoveryLogout(
+                        Fixture hospital, UUID sessionId, String proof, String origin, String fetchSite)
+                        throws Exception {
+                return mvc.perform(post("/api/v1/auth/hospital/session-recovery/logout")
+                                .header("Host", host(hospital))
+                                .header("Origin", origin)
+                                .header("Sec-Fetch-Site", fetchSite)
+                                .header("Sec-Fetch-Mode", "same-origin")
+                                .header("X-HMS-Refresh-Session-Id", sessionId.toString())
+                                .cookie(new Cookie("__Secure-hms-hospital-recovery-" + sessionId, proof)))
+                                .andReturn();
         }
 
         @Test

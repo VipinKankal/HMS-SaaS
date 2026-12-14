@@ -91,4 +91,10 @@ describe('ReceptionWorkspace route state', () => {
       expect(screen.getByLabelText('Current path')).toHaveTextContent('/receptionist/appointments');
     });
   });
+
+  it('does not show Browser Recovery in receptionist navigation', () => {
+    renderWorkspace('/receptionist/appointments');
+
+    expect(screen.queryByRole('link', { name: 'Browser Recovery' })).toBeNull();
+  });
 });

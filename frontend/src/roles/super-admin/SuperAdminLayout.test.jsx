@@ -2,6 +2,8 @@ import { Route, Routes, MemoryRouter } from 'react-router-dom';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
+import { superAdminNavData } from './nav-config';
+
 const mocks = vi.hoisted(() => ({
   manager: {
     getAuth: vi.fn(),
@@ -54,6 +56,10 @@ describe('Super Admin protected layout', () => {
     vi.useRealTimers();
     vi.clearAllMocks();
     document.documentElement.removeAttribute('data-hms-auth-suspended');
+  });
+
+  it('does not include Browser Recovery in the Super Admin navigation', () => {
+    expect(JSON.stringify(superAdminNavData)).not.toContain('Browser Recovery');
   });
 
   it('does not render a cached Super Admin session before backend verification', async () => {

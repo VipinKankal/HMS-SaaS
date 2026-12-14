@@ -5,14 +5,18 @@ import com.hms.common.response.ApiErrorResponseWriter;
 import com.hms.common.web.IpLocationService;
 import com.hms.modules.audit.repository.LoginAuditLogRepository;
 import com.hms.modules.auth.dto.request.LoginRequest;
+import com.hms.modules.auth.dto.request.VerifyResetOtpRequest;
 import com.hms.modules.auth.dto.response.AuthResponse;
 import com.hms.modules.auth.dto.response.AuthUserSummary;
 import com.hms.modules.auth.service.AuthService;
+import com.hms.modules.user.service.PasswordResetService;
 import com.hms.modules.auth.service.TenantHostResolver;
 import com.hms.modules.auth.service.TenantHostResolver.HostResolution;
 import com.hms.modules.auth.service.TenantHostResolver.HostType;
 import com.hms.modules.user.repository.UserRepository;
 import com.hms.security.AuthorizationService;
+import com.hms.security.AuthenticatedUser;
+import com.hms.security.ProductCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
@@ -97,6 +101,105 @@ class AuthControllerHostLoginTest {
                 verify(authService).loginPlatform(eq(request), any(), any());
                 verify(authService, never()).login(eq(request), any(), any(), any());
                 verify(authService, never()).loginHospitalV2(any(), any(), any(), any(), any());
+        }
+
+        @Test
+        void recoveryOtpRequiresMatchingAuthenticatedHospitalSessionAndKeepsProofOutOfJson() {
+                UUID userId = UUID.randomUUID();
+                UUID organizationId = UUID.randomUUID();
+                UUID sessionId = UUID.randomUUID();
+                String host = "citycare.hms.com";
+                when(resolver.requireKnownOrganizationForLogin(host)).thenReturn(organizationId);
+                when(authorizationService.currentUser()).thenReturn(new AuthenticatedUser(
+                                userId, organizationId, null, java.util.Set.of("HOSPITAL_OWNER"), java.util.Set.of(),
+                                1, ProductCode.HMS, sessionId, "refresh-generation"));
+                when(authService.verifyHospitalPasswordOtpForRecovery(
+                                organizationId, "owner@example.test", "123456", userId, sessionId))
+                                .thenReturn(new PasswordResetService.HospitalReauthResult(
+                                                "reset-authorization",
+                                                sessionId,
+                                                new com.hms.modules.user.service.RefreshTokenService.RecoveryCredential(
+                                                                "recovery-proof-secret",
+                                                                java.time.Instant.now().plusSeconds(3600))));
+                MockHttpServletRequest request = request(host);
+                request.addHeader("X-HMS-Refresh-Session-Id", sessionId.toString());
+
+                var response = controller.verifyResetOtp(
+                                new VerifyResetOtpRequest("owner@example.test", "123456"), request, null);
+
+                assertThat(response.getHeaders().getFirst("Set-Cookie"))
+                                .contains("__Secure-hms-hospital-recovery-" + sessionId)
+                                .contains("recovery-proof-secret")
+                                .contains("HttpOnly")
+                                .contains("Secure")
+                                .contains("SameSite=Strict")
+                                .contains("Path=/api/v1/auth/hospital/session-recovery/logout");
+                assertThat(response.getBody().data().toString())
+                                .contains("recoveryEnabled=true")
+                                .doesNotContain("resetToken")
+                                .doesNotContain("reset-authorization")
+                                .doesNotContain("recovery-proof-secret");
+                verify(authService).verifyHospitalPasswordOtpForRecovery(
+                                organizationId, "owner@example.test", "123456", userId, sessionId);
+        }
+
+        @Test
+        void recoveryEnrollmentRejectsMissingAuthenticationAndMismatchedSessionId() {
+                UUID organizationId = UUID.randomUUID();
+                UUID requestedSessionId = UUID.randomUUID();
+                String host = "citycare.hms.com";
+                when(resolver.requireKnownOrganizationForLogin(host)).thenReturn(organizationId);
+                MockHttpServletRequest request = request(host);
+                request.addHeader("X-HMS-Refresh-Session-Id", requestedSessionId.toString());
+                doThrow(new UnauthorizedException("UNAUTHORIZED", "Authentication is required"))
+                                .when(authorizationService).currentUser();
+
+                assertThatThrownBy(() -> controller.verifyResetOtp(
+                                new VerifyResetOtpRequest("owner@example.test", "123456"), request, null))
+                                .isInstanceOf(UnauthorizedException.class);
+
+                UUID anotherSessionId = UUID.randomUUID();
+                doReturn(new AuthenticatedUser(
+                                UUID.randomUUID(), organizationId, null, java.util.Set.of("HOSPITAL_OWNER"),
+                                java.util.Set.of(), 1, ProductCode.HMS, anotherSessionId, "refresh-generation"))
+                                .when(authorizationService).currentUser();
+                assertThatThrownBy(() -> controller.verifyResetOtp(
+                                new VerifyResetOtpRequest("owner@example.test", "123456"), request, null))
+                                .isInstanceOf(UnauthorizedException.class);
+                verify(authService, never()).verifyHospitalPasswordOtpForRecovery(
+                                any(), any(), any(), any(), any());
+
+                UUID superAdminSessionId = UUID.randomUUID();
+                doReturn(new AuthenticatedUser(
+                                UUID.randomUUID(), organizationId, null, java.util.Set.of("SUPER_ADMIN"),
+                                java.util.Set.of(), 1, ProductCode.HMS, superAdminSessionId, "refresh-generation"))
+                                .when(authorizationService).currentUser();
+                MockHttpServletRequest superAdminRequest = request(host);
+                superAdminRequest.addHeader("X-HMS-Refresh-Session-Id", superAdminSessionId.toString());
+                assertThatThrownBy(() -> controller.verifyResetOtp(
+                                new VerifyResetOtpRequest("owner@example.test", "123456"), superAdminRequest, null))
+                                .isInstanceOf(UnauthorizedException.class);
+                verify(authService, never()).verifyHospitalPasswordOtpForRecovery(
+                                any(), any(), any(), any(), any());
+        }
+
+        @Test
+        void passwordResetOtpWithoutSessionStillUsesThePublicResetFlow() {
+                UUID organizationId = UUID.randomUUID();
+                String host = "citycare.hms.com";
+                when(resolver.requireKnownOrganizationForLogin(host)).thenReturn(organizationId);
+                when(authService.verifyHospitalPasswordOtp(organizationId, "owner@example.test", "123456"))
+                                .thenReturn("reset-authorization");
+
+                var response = controller.verifyResetOtp(
+                                new VerifyResetOtpRequest("owner@example.test", "123456"), request(host), null);
+
+                assertThat(response.getHeaders().get("Set-Cookie")).isNull();
+                assertThat(response.getBody().data().toString())
+                                .contains("reset-authorization")
+                                .doesNotContain("recovery");
+                verify(authService).verifyHospitalPasswordOtp(organizationId, "owner@example.test", "123456");
+                verify(authorizationService, never()).currentUser();
         }
 
         @Test

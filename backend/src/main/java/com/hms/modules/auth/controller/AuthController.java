@@ -71,7 +71,7 @@ public class AuthController {
     private static final String REFRESH_COOKIE_PREFIX = "hms-hospital-refresh-";
     private static final String CSRF_COOKIE_PREFIX = "hms-hospital-csrf-";
     private static final String RECOVERY_COOKIE_PREFIX = "__Secure-hms-hospital-recovery-";
-    private static final String RECOVERY_COOKIE_PATH = "/api/v1/auth/hospital/session-recovery/";
+    private static final String RECOVERY_COOKIE_PATH = "/api/v1/auth/hospital/session-recovery/logout";
 
     private final AuthService authService;
     private final HospitalSessionRecoveryService recoveryService;
@@ -525,19 +525,32 @@ public class AuthController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         UUID tenantId = tenantHostResolver.requireKnownOrganizationForLogin(httpRequest.getServerName());
         if (tenantId == null) throw new UnauthorizedException("AUTH_TENANT_HOST_INVALID", "Hospital URL required");
-        UUID sessionId = httpRequest.getHeader(SESSION_ID_HEADER) == null
-                ? null
-                : requiredSessionId(httpRequest.getHeader(SESSION_ID_HEADER));
-        var result = authService.verifyHospitalPasswordOtp(
-                tenantId, request.email(), request.otp(), sessionId);
+        String rawSessionId = httpRequest.getHeader(SESSION_ID_HEADER);
+        UUID sessionId = rawSessionId == null ? null : requiredSessionId(rawSessionId);
+        com.hms.modules.user.service.PasswordResetService.HospitalReauthResult result;
+        if (sessionId == null) {
+            String resetToken = authService.verifyHospitalPasswordOtp(tenantId, request.email(), request.otp());
+            return ResponseEntity.ok(ApiResponse.success(
+                    java.util.Map.of("resetToken", resetToken, "expiresInSeconds", 600),
+                    "OTP verified", requestId));
+        }
+        com.hms.security.AuthenticatedUser authenticated = authorizationService.currentUser();
+        if (authenticated.hasRole("SUPER_ADMIN")
+                || !tenantId.equals(authenticated.organizationId())
+                || !sessionId.equals(authenticated.sessionId())) {
+            throw new UnauthorizedException("AUTH_RECOVERY_REAUTH_REQUIRED",
+                    "Authenticated Hospital session is required");
+        }
+        result = authService.verifyHospitalPasswordOtpForRecovery(
+                tenantId, request.email(), request.otp(), authenticated.userId(), sessionId);
         var response = ResponseEntity.ok();
         if (sessionId != null && result.recovery() != null) {
             response.header(HttpHeaders.SET_COOKIE,
                     recoveryCookie(sessionId, result.recovery().secret(), result.recovery().expiresAt()));
         }
         return response.body(ApiResponse.success(
-                java.util.Map.of("resetToken", result.resetToken(), "expiresInSeconds", 600),
-                "OTP verified", requestId));
+                java.util.Map.of("recoveryEnabled", true),
+                "Browser session recovery enabled", requestId));
     }
     @PostMapping("/reset-password")
     public ResponseEntity<ApiResponse<Void>> resetPassword(

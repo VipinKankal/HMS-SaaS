@@ -519,6 +519,7 @@ export default function DoctorPortal() {
               </button>
             ))}
           </nav>
+          <p className="portal-nav-label">ACCOUNT</p>
           <div className="portal-sidebar-bottom">
             <div className="portal-user">
               <span className="portal-avatar">RM</span>
@@ -592,6 +593,7 @@ export default function DoctorPortal() {
             </button>
           ))}
         </nav>
+        <p className="portal-nav-label">ACCOUNT</p>
         <div className="portal-sidebar-bottom">
           <div className="portal-user">
             <span className="portal-avatar">RM</span>

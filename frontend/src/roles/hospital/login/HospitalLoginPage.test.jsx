@@ -1,5 +1,5 @@
-import { MemoryRouter } from 'react-router-dom';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
+import { useLocation, useNavigate, MemoryRouter } from 'react-router-dom';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 const { apiFetch, replaceHospitalAuth, setHospitalRoleAuth } = vi.hoisted(() => ({
@@ -17,6 +17,18 @@ vi.mock('../../../services/sessionManager', () => ({
 import { HospitalLoginPage } from './HospitalLoginPage';
 
 const SESSION_ID = '6b3f0b5b-1a49-4c54-9f8c-18438e1ec859';
+
+function LocationProbe() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output data-testid="current-path">{pathname}</output>
+      <button type="button" onClick={() => navigate(-1)}>Back</button>
+      <button type="button" onClick={() => navigate(1)}>Forward</button>
+    </>
+  );
+}
 
 function response(data, sessionId = null) {
   return {
@@ -79,9 +91,29 @@ describe('hospital login session protocol', () => {
     expect(replaceHospitalAuth).not.toHaveBeenCalled();
   });
 
-  it('does not activate the new role when prior browser sessions cannot be revoked', async () => {
+  it('replaces the login history entry and preserves browser back and forward navigation', async () => {
+    render(
+      <MemoryRouter initialEntries={['/before-login', '/login']} initialIndex={1}>
+        <HospitalLoginPage />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    fireEvent.change(document.querySelector('input[type="email"]'), {
+      target: { value: 'receptionist@hospital.test' },
+    });
+    fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => expect(screen.getByTestId('current-path').textContent).toBe('/receptionist'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.getByTestId('current-path').textContent).toBe('/before-login'));
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    await waitFor(() => expect(screen.getByTestId('current-path').textContent).toBe('/receptionist'));
+  });
+
+  it('does not activate the new role when session replacement itself fails', async () => {
     replaceHospitalAuth.mockRejectedValue(
-      new Error('Unable to confirm logout for a previous hospital session.'),
+      new Error('Unable to initialize hospital session replacement.'),
     );
     render(<MemoryRouter><HospitalLoginPage /></MemoryRouter>);
     fireEvent.change(document.querySelector('input[type="email"]'), {
@@ -90,7 +122,7 @@ describe('hospital login session protocol', () => {
     fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'password' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByText('Unable to confirm logout for a previous hospital session.')).toBeTruthy();
+    expect(await screen.findByText('Unable to initialize hospital session replacement.')).toBeTruthy();
     expect(setHospitalRoleAuth).not.toHaveBeenCalled();
   });
 });

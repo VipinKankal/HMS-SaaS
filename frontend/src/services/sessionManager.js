@@ -307,8 +307,12 @@ async function replaceHospitalAuth(replacementSessionId = null) {
     () => null,
     (error) => error,
   )));
-  const failure = results.find(Boolean);
-  if (failure) throw failure;
+  results.filter(Boolean).forEach((failure) => {
+    console.error(
+      'Unable to confirm logout for a previous hospital session.',
+      failure instanceof Error ? failure.message : 'Unknown cleanup error',
+    );
+  });
 }
 
 function getStoredAuth(storageKey) {
@@ -1041,6 +1045,7 @@ class SessionManager {
     if (requestUrl.origin !== window.location.origin) {
       throw new Error('API requests must use the current HMS origin.');
     }
+    const isLoginRequest = requestUrl.pathname === '/api/v1/auth/login';
 
     const generation = this.sessionGeneration;
     const requestController = new AbortController();
@@ -1050,7 +1055,9 @@ class SessionManager {
     else externalSignal?.addEventListener('abort', abortRequest, { once: true });
     this.inFlightRequests.add(requestController);
 
-    if (auth?.accessToken) {
+    if (isLoginRequest) {
+      headers.delete('Authorization');
+    } else if (auth?.accessToken) {
       headers.set('Authorization', `Bearer ${auth.accessToken}`);
     }
 
@@ -1069,7 +1076,7 @@ class SessionManager {
         return new Response(null, { status: 401 });
       }
 
-      if (response.status === 401 && path !== '/api/v1/auth/login' && path !== '/api/v1/auth/refresh') {
+      if (response.status === 401 && !isLoginRequest && path !== '/api/v1/auth/refresh') {
         const requestSessionId = this.role === 'SUPER_ADMIN' ? null : this.getOwnedSessionId();
         const currentAuth = this.getAuth();
         const refreshed = currentAuth?.accessToken && currentAuth.accessToken !== auth?.accessToken

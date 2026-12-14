@@ -427,9 +427,10 @@ public class AuthService {
     }
 
     @Transactional(noRollbackFor = com.hms.common.exception.BusinessValidationException.class)
-    public PasswordResetService.HospitalReauthResult verifyHospitalPasswordOtp(
-            UUID organizationId, String email, String otp, UUID sessionId) {
-        return passwordResetService.verifyHospitalOtp(organizationId, email, otp, sessionId);
+    public PasswordResetService.HospitalReauthResult verifyHospitalPasswordOtpForRecovery(
+            UUID organizationId, String email, String otp, UUID authenticatedUserId, UUID sessionId) {
+        return passwordResetService.verifyHospitalOtpForRecovery(
+                organizationId, email, otp, authenticatedUserId, sessionId);
     }
 
     @Transactional

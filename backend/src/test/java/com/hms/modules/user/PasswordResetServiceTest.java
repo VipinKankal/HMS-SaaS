@@ -255,9 +255,11 @@ class PasswordResetServiceTest {
         when(refreshTokenService.enrollRecovery(sessionId, userId, organizationId))
                 .thenReturn(new RefreshTokenService.RecoveryCredential("opaque-proof", recoveryExpiry));
 
-        var result = service.verifyHospitalOtp(organizationId, user.getEmail(), "123456", sessionId);
+        var result = service.verifyHospitalOtpForRecovery(
+                organizationId, user.getEmail(), "123456", userId, sessionId);
 
         assertThat(result.recovery()).isNotNull();
+        assertThat(result.resetToken()).isNull();
         assertThat(result.recovery().secret()).isEqualTo("opaque-proof");
         verify(refreshTokenService).enrollRecovery(sessionId, userId, organizationId);
     }
@@ -276,8 +278,69 @@ class PasswordResetServiceTest {
         when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
         when(tokens.findFirstByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(challenge));
 
-        assertThatThrownBy(() -> service.verifyHospitalOtp(
-                organizationId, user.getEmail(), "654321", UUID.randomUUID()))
+        assertThatThrownBy(() -> service.verifyHospitalOtpForRecovery(
+                organizationId, user.getEmail(), "654321", userId, UUID.randomUUID()))
+                .isInstanceOf(BusinessValidationException.class);
+
+        verify(refreshTokenService, never()).enrollRecovery(any(), any(), any());
+    }
+
+    @Test
+    void recoveryEnrollmentRejectsAnOtpForADifferentAuthenticatedOwner() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        User user = activeUser(userId, "user@example.test");
+        user.setOrganizationId(organizationId);
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId("user@example.test", organizationId))
+                .thenReturn(List.of(user));
+
+        assertThatThrownBy(() -> service.verifyHospitalOtpForRecovery(
+                organizationId, user.getEmail(), "123456", UUID.randomUUID(), sessionId))
+                .isInstanceOf(BusinessValidationException.class);
+
+        verify(users, never()).findByIdForUpdate(any());
+        verify(refreshTokenService, never()).enrollRecovery(any(), any(), any());
+    }
+
+    @Test
+    void expiredOtpCannotEnrollRecovery() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        User user = activeUser(userId, "user@example.test");
+        user.setOrganizationId(organizationId);
+        PasswordResetToken challenge = resetToken(userId, "unused", Instant.now().plusSeconds(600));
+        challenge.setOtpHash(new BCryptPasswordEncoder(4).encode("123456"));
+        challenge.setOtpExpiresAt(Instant.now().minusSeconds(1));
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId("user@example.test", organizationId))
+                .thenReturn(List.of(user));
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
+        when(tokens.findFirstByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(challenge));
+
+        assertThatThrownBy(() -> service.verifyHospitalOtpForRecovery(
+                organizationId, user.getEmail(), "123456", userId, UUID.randomUUID()))
+                .isInstanceOf(BusinessValidationException.class);
+
+        verify(refreshTokenService, never()).enrollRecovery(any(), any(), any());
+    }
+
+    @Test
+    void reusedOtpCannotEnrollRecovery() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        User user = activeUser(userId, "user@example.test");
+        user.setOrganizationId(organizationId);
+        PasswordResetToken challenge = resetToken(userId, "unused", Instant.now().plusSeconds(600));
+        challenge.setOtpHash(new BCryptPasswordEncoder(4).encode("123456"));
+        challenge.setOtpExpiresAt(Instant.now().plusSeconds(600));
+        challenge.setVerifiedAt(Instant.now());
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId("user@example.test", organizationId))
+                .thenReturn(List.of(user));
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
+        when(tokens.findFirstByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(challenge));
+
+        assertThatThrownBy(() -> service.verifyHospitalOtpForRecovery(
+                organizationId, user.getEmail(), "123456", userId, UUID.randomUUID()))
                 .isInstanceOf(BusinessValidationException.class);
 
         verify(refreshTokenService, never()).enrollRecovery(any(), any(), any());

@@ -24,8 +24,8 @@ public class IpdTariffSnapshots {
         if(deposit!=null) jdbc.update("insert into ipd_admission_deposit_requirements(admission_id,price_version_id,amount,currency_code,scope_branch_id,locked_at) values(?,?,?,?,?,?) on conflict do nothing",admission.getId(),deposit.versionId(),deposit.amount(),deposit.currency(),deposit.scopeBranchId(),Timestamp.from(admission.getAdmittedAt()));
         var price=pricing.resolve(admission.getOrganizationId(),"IPD_ADMISSION",admission.getOrganizationId(),admission.getBranchId(),admission.getAdmittedAt());
         if(price==null) {
-            if(emergency(admission.getId())) {review(admission.getId(),"ADMISSION_TARIFF_MISSING",admission.getId());return;}
-            throw new BusinessValidationException("IPD_ADMISSION_PRICING_REQUIRED","Standard admission pricing requires Owner publication; clinical advice remains available");
+            if(emergency(admission.getId())) review(admission.getId(),"ADMISSION_TARIFF_MISSING",admission.getId());
+            return;
         }
         jdbc.update("""
             insert into ipd_admission_pricing(admission_id,organization_id,branch_id,tariff_version_id,amount,currency_code,scope_branch_id,locked_at)

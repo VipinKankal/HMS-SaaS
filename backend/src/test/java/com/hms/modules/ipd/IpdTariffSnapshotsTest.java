@@ -1,6 +1,5 @@
 package com.hms.modules.ipd;
 
-import com.hms.common.exception.BusinessValidationException;
 import com.hms.modules.ipd.entity.Admission;
 import com.hms.modules.ipd.service.IpdBillingService;
 import com.hms.modules.ipd.service.IpdTariffSnapshots;
@@ -12,7 +11,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -41,14 +39,14 @@ class IpdTariffSnapshotsTest {
     }
 
     @Test
-    void nonEmergencyAdmissionStillRequiresPublishedAdmissionPricing() {
+    void nonEmergencyAdmissionCanProceedWithoutSeparateAdmissionPricing() {
         UUID admissionId = UUID.randomUUID();
         when(pricing.resolve(any(), anyString(), any(), any(), any())).thenReturn(null);
         when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(admissionId))).thenReturn(false);
 
-        assertThatThrownBy(() -> service.admission(admission(admissionId)))
-                .isInstanceOf(BusinessValidationException.class)
-                .hasMessageContaining("Standard admission pricing requires Owner publication");
+        Admission admission = admission(admissionId);
+        admission.setAdmissionTypeCode("ELECTIVE");
+        assertThatCode(() -> service.admission(admission)).doesNotThrowAnyException();
     }
 
     private static Admission admission(UUID id) {

@@ -131,7 +131,7 @@ public class AdmissionService {
     public AdmissionResponse create(AdmissionRequest request) {
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
-        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER", "RECEPTIONIST");
         authorizationService.requirePermission("IPD_ADMISSION_CREATE");
         if (request.patientId() == null) {
             throw new BusinessValidationException("PATIENT_ID_REQUIRED", "The patientId is required");
@@ -140,7 +140,7 @@ public class AdmissionService {
             throw new BusinessValidationException("BED_ID_REQUIRED",
                     "Receptionist admissions require an available, price-ready bed.");
         }
-        String admissionTypeCode = resolveNewAdmissionType(request);
+        String admissionTypeCode = resolveNewAdmissionType(request, organizationId);
         Patient patient = patientRepository.findForAdmissionByIdAndOrganizationId(
                 request.patientId(), organizationId).orElseThrow(() ->
                 new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found"));
@@ -255,12 +255,18 @@ public class AdmissionService {
         return toResponse(saved);
     }
 
-    private String resolveNewAdmissionType(AdmissionRequest request) {
-        if (request.admissionTypeId() != null) {
-            String code = request.admissionTypeCode() == null ? "LEGACY_ADMISSION_TYPE_NOT_ALLOWED"
-                    : "ADMISSION_TYPE_AMBIGUOUS";
-            throw new BusinessValidationException(code,
+    private String resolveNewAdmissionType(AdmissionRequest request, UUID organizationId) {
+        if (request.admissionTypeId() != null && request.admissionTypeCode() != null) {
+            throw new BusinessValidationException("ADMISSION_TYPE_AMBIGUOUS",
                     "New admissions must use one approved admissionTypeCode without an admissionTypeId.");
+        }
+        if (request.admissionTypeId() != null) {
+            return admissionTypeRepository.findByIdAndOrganizationId(request.admissionTypeId(), organizationId)
+                    .filter(type -> "ACTIVE".equals(type.getStatus()))
+                    .map(type -> type.getCode())
+                    .filter(code -> code != null && !code.isBlank())
+                    .orElseThrow(() -> new BusinessValidationException("ADMISSION_TYPE_INVALID",
+                            "The admission type is not approved or is inactive."));
         }
         if (request.admissionTypeCode() == null || request.admissionTypeCode().isBlank()) {
             throw new BusinessValidationException("ADMISSION_TYPE_REQUIRED",

@@ -89,7 +89,7 @@ public class DischargeService {
 
     @Transactional
     public DischargeResponse create(UUID admissionId, DischargeRequest request) {
-        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER", "DOCTOR", "RECEPTIONIST");
         authorizationService.requirePermission("IPD_DISCHARGE");
         Admission admission = requireAdmissionForUpdate(admissionId);
         requireOpenAdmission(admission);

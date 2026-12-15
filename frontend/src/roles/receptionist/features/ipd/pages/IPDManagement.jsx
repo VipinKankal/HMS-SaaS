@@ -1375,6 +1375,7 @@ export function IPDManagement({
       {showAdmissionModal && mayCreateAdmission && (
         <IPDAdmissionForm
           sessionRole={sessionRole}
+          showAvailableBedAlias
           onCancel={() => setShowAdmissionModal(false)}
           onSubmit={handleAdmissionCreated}
         />

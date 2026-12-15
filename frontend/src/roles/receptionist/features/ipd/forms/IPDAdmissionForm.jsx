@@ -701,30 +701,15 @@ export function IPDAdmissionForm({
                     </div>
                     <div className="ipd-form-group">
                       <label id="ipd-admission-bed-label" htmlFor="ipd-admission-bed">
-                        Bed
+                        {showAvailableBedAlias ? 'Available bed' : 'Bed'}
                       </label>
-                      {showAvailableBedAlias && (
-                        <select
-                          aria-label="Available bed"
-                          value={bedId}
-                          onChange={(event) => setBedId(event.target.value)}
-                          style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
-                        >
-                          <option value="">Select bed</option>
-                          {bedOptions.map((bed) => (
-                            <option key={bed.id} value={bed.id}>
-                              {bed.wardName || bed.wardId || 'Ward'} · Room {bed.roomNumber || bed.roomId || '—'} · {bed.bedNumber || bed.id}
-                            </option>
-                          ))}
-                        </select>
-                      )}
                       <div className="ipd-select-wrap full">
                         <Select
                           id="ipd-admission-bed"
                           labelId="ipd-admission-bed-label"
                           value={bedId}
                           displayEmpty
-                          disabled={false}
+                          disabled={!roomId && !showAvailableBedAlias}
                           fullWidth
                           size="small"
                           onChange={(event) => setBedId(event.target.value)}
@@ -732,7 +717,9 @@ export function IPDAdmissionForm({
                           <MenuItem value="">Select bed</MenuItem>
                           {bedOptions.map((bed) => (
                             <MenuItem key={bed.id} value={bed.id}>
-                              Bed {bed.bedNumber || bed.id}
+                              {showAvailableBedAlias
+                                ? `${bed.wardName || bed.wardId || 'Ward'} · Room ${bed.roomNumber || bed.roomId || '—'} · ${bed.bedNumber || bed.id}`
+                                : `Bed ${bed.bedNumber || bed.id}`}
                             </MenuItem>
                           ))}
                         </Select>

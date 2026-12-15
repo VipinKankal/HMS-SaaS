@@ -23,7 +23,9 @@ public final class DischargeMapper {
                 entity.getFinalizedBy(),
                 entity.getFinalizedAt(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getFinalizedByName(),
+                entity.getFinalizedByRole());
     }
 
     public static void apply(Discharge entity, DischargeRequest request) {

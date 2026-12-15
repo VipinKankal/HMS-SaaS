@@ -25,6 +25,7 @@ import {
 
 import { apiFetch } from '../../../../services/apiClient';
 import { DashboardContent } from '../../../../layouts/dashboard';
+import { toIndianPhoneDigits } from '../../../../components/IndianPhoneInput';
 import { HospitalRegistrationSuccessPage } from './HospitalRegistrationSuccessPage';
 
 const steps = ['Hospital Information', 'Contact Information', 'Owner Details', 'Review & Register', 'Hospital Registered'];
@@ -64,7 +65,7 @@ export function buildHospitalRegistrationPayload(formValues) {
     gstin: formValues.gstin || undefined,
     licenseNumber: formValues.licenseNumber || undefined,
     officialEmail: formValues.officialEmail,
-    contactNumber: formValues.contactNumber,
+    contactNumber: toIndianPhoneDigits(formValues.contactNumber),
     website: formValues.website || undefined,
     address: formValues.address,
     city: formValues.city,
@@ -73,7 +74,7 @@ export function buildHospitalRegistrationPayload(formValues) {
     country: formValues.country || 'India',
     ownerName: formValues.ownerName,
     ownerEmail: formValues.ownerEmail,
-    ownerMobile: formValues.ownerMobile || undefined,
+    ownerMobile: toIndianPhoneDigits(formValues.ownerMobile) || undefined,
     notes: formValues.notes || undefined,
   };
 }
@@ -82,7 +83,7 @@ export function buildOrganizationUpdatePayload(formValues, organizationMetadata)
   return {
     name: formValues.hospitalName,
     email: formValues.officialEmail,
-    phone: formValues.contactNumber || undefined,
+    phone: toIndianPhoneDigits(formValues.contactNumber) || undefined,
     addressLine1: formValues.address || undefined,
     city: formValues.city || undefined,
     state: formValues.state || undefined,
@@ -226,7 +227,7 @@ function CreateHospitalPage() {
               gstin: data.gstin || '',
               licenseNumber: data.licenseNumber || data.registrationNumber || '',
               officialEmail: data.email || '',
-              contactNumber: data.phone || '',
+              contactNumber: toIndianPhoneDigits(data.phone),
               website: data.website || '',
               address: data.addressLine1 || '',
               city: data.city || '',
@@ -235,7 +236,7 @@ function CreateHospitalPage() {
               country: data.country || 'India',
               ownerName: data.ownerName || '',
               ownerEmail: data.ownerEmail || '',
-              ownerMobile: data.ownerMobile || '',
+              ownerMobile: toIndianPhoneDigits(data.ownerMobile),
               notes: data.notes || '',
             });
           }
@@ -247,6 +248,7 @@ function CreateHospitalPage() {
   }, [hospitalId, isEditMode]);
 
   const handleFieldChange = useCallback((name, value) => {
+    if (name === 'contactNumber' || name === 'ownerMobile') value = toIndianPhoneDigits(value);
     setFormValues((prev) => ({ ...prev, [name]: value }));
     setError('');
     setErrorDetails([]);
@@ -525,6 +527,11 @@ function CreateHospitalPage() {
                   name="contactNumber"
                   value={formValues.contactNumber}
                   onChange={(e) => handleFieldChange('contactNumber', e.target.value)}
+                  type="tel"
+                  slotProps={{
+                    input: { startAdornment: <InputAdornment position="start">+91</InputAdornment> },
+                    htmlInput: { inputMode: 'numeric', maxLength: 16 },
+                  }}
                   error={Boolean(fieldErrors.contactNumber)}
                   helperText={fieldErrors.contactNumber}
                 />
@@ -648,6 +655,11 @@ function CreateHospitalPage() {
                   name="ownerMobile"
                   value={formValues.ownerMobile}
                   onChange={(e) => handleFieldChange('ownerMobile', e.target.value)}
+                  type="tel"
+                  slotProps={{
+                    input: { startAdornment: <InputAdornment position="start">+91</InputAdornment> },
+                    htmlInput: { inputMode: 'numeric', maxLength: 16 },
+                  }}
                   error={Boolean(fieldErrors.ownerMobile)}
                   helperText={fieldErrors.ownerMobile}
                 />

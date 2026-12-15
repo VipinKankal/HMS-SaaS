@@ -151,11 +151,11 @@ export default function HospitalAdminLayout() {
   const [dashboardReload, setDashboardReload] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [ipdSection, setIpdSection] = useState('admissions');
   const [clinicalOpen, setClinicalOpen] = useState(true);
   const [facilitiesOpen, setFacilitiesOpen] = useState(true);
   const canTransfer = hasSessionPermission('HOSPITAL_ADMIN', 'IPD_BED_TRANSFER');
   const canAdmit = hasSessionPermission('HOSPITAL_ADMIN', 'IPD_ADMISSION_CREATE');
+  const canAssignBed = hasSessionPermission('HOSPITAL_ADMIN', 'IPD_BED_ASSIGN');
   const canDischarge = hasSessionPermission('HOSPITAL_ADMIN', 'IPD_DISCHARGE');
   const canViewDischarges =
     canDischarge ||
@@ -463,11 +463,10 @@ export default function HospitalAdminLayout() {
         ) : activeModule === 'ipd-management' ? (
           <IPDManagement
             onToast={setNotice}
-            section={ipdSection}
-            onSectionChange={setIpdSection}
             sessionRole="HOSPITAL_ADMIN"
             canTransfer={canTransfer}
             canAdmit={canAdmit}
+            canAssignBed={canAssignBed}
             canDischarge={canDischarge}
             canViewDischarges={canViewDischarges}
             canViewPatientIdentifiers={canViewPatientIdentifiers}

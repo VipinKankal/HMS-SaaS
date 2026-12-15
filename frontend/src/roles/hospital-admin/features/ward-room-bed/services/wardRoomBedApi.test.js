@@ -1,6 +1,7 @@
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 
 import { apiFetch } from '../../../../../services/apiClient';
+import { getSessionManager } from '../../../../../services/sessionManager';
 import {
   saveBed,
   listBeds,
@@ -9,16 +10,21 @@ import {
   listRooms,
   listWards,
   getFacilitySetup,
+  completeBedCleaning,
   changeFacilityStatus,
   removeFacilityRecord,
-  getBedInventoryOptions,
-  permanentlyDeleteFacilityRecord,
   changeBedReservation,
   changeBedMaintenance,
-  completeBedCleaning,
+  getBedInventoryOptions,
+  permanentlyDeleteFacilityRecord,
 } from './wardRoomBedApi';
 
+const { sessionApiFetch } = vi.hoisted(() => ({ sessionApiFetch: vi.fn() }));
+
 vi.mock('../../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../../../../services/sessionManager', () => ({
+  getSessionManager: vi.fn(() => ({ apiFetch: sessionApiFetch })),
+}));
 
 function response(data, status = 200) {
   return {
@@ -126,6 +132,30 @@ describe('Ward / Room / Bed API', () => {
       status: 'Active',
       occupancy: 'Cleaning',
     });
+  });
+
+  it('uses the explicitly selected session when loading IPD hierarchy records', async () => {
+    sessionApiFetch.mockResolvedValue(response({
+      content: [{
+        id: 'ward-1',
+        code: 'WRD-001',
+        name: 'North General',
+        wardType: 'General Ward',
+        status: 'ACTIVE',
+      }],
+      totalPages: 1,
+    }));
+
+    await expect(listWards('HOSPITAL_ADMIN')).resolves.toMatchObject([
+      { id: 'ward-1', name: 'North General' },
+    ]);
+
+    expect(getSessionManager).toHaveBeenCalledWith('HOSPITAL_ADMIN');
+    expect(sessionApiFetch).toHaveBeenCalledWith(
+      '/api/v1/wards?status=ALL&page=0&size=100',
+      expect.any(Object),
+    );
+    expect(apiFetch).not.toHaveBeenCalled();
   });
 
   it('submits create and update requests using the backend DTO fields', async () => {

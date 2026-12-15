@@ -18,5 +18,7 @@ public record DischargeResponse(
         UUID finalizedBy,
         Instant finalizedAt,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String finalizedByName,
+        String finalizedByRole
 ) { }

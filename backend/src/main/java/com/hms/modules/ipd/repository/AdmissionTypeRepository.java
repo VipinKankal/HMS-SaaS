@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.UUID;
 import java.util.Optional;
+import java.util.Collection;
+import java.util.List;
 
 import com.hms.modules.ipd.entity.AdmissionType;
 public interface AdmissionTypeRepository extends JpaRepository<AdmissionType, UUID> {
@@ -16,7 +18,11 @@ public interface AdmissionTypeRepository extends JpaRepository<AdmissionType, UU
 
     Optional<AdmissionType> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
+    List<AdmissionType> findByIdInAndOrganizationId(Collection<UUID> ids, UUID organizationId);
+
     boolean existsByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    boolean existsByIdAndOrganizationIdAndStatus(UUID id, UUID organizationId, String status);
 
     boolean existsByOrganizationIdAndCodeIgnoreCase(UUID organizationId, String code);
 

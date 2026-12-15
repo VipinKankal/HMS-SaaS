@@ -45,7 +45,7 @@ public class DoctorProfileController {
     }
     @GetMapping("/booking-options")
     public ResponseEntity<ApiResponse<java.util.List<DoctorBookingOptionResponse>>> bookingOptions(
-            @RequestParam UUID departmentId,
+            @RequestParam(required = false) UUID departmentId,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.bookingOptions(departmentId), "Booking doctors retrieved", requestId));

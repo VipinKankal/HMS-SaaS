@@ -7,6 +7,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -24,12 +30,17 @@ import com.hms.modules.ipd.dto.request.AdmissionRequest;
 import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
 import com.hms.modules.ipd.dto.response.AdmissionResponse;
 import com.hms.modules.ipd.entity.Admission;
+import com.hms.modules.ipd.enums.AdmissionType;
+import com.hms.modules.ipd.enums.LegacyAdmissionTypeCode;
 import com.hms.modules.ipd.mapper.AdmissionMapper;
 import com.hms.modules.ipd.repository.AdmissionRepository;
 import com.hms.modules.ipd.repository.AdmissionTypeRepository;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.patient.entity.Patient;
 import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserRepository;
 @Service
 public class AdmissionService {
 
@@ -38,6 +49,7 @@ public class AdmissionService {
     private static final String DEFAULT_STATUS = "ADMITTED";
     private static final String DISCHARGED_STATUS = "DISCHARGED";
     private static final String CANCELLED_STATUS = "CANCELLED";
+    private static final Set<String> ACTIVE_STATUSES = Set.of("ADMITTED", "ON_HOLD");
     private static final Set<String> CLOSING_STATUSES = Set.of(DISCHARGED_STATUS, CANCELLED_STATUS);
     private static final String SEQUENCE_TYPE = "ADMISSION";
     private static final String NUMBER_PREFIX = "ADM-";
@@ -47,30 +59,36 @@ public class AdmissionService {
     private final AdmissionRepository repository;
     private final AdmissionTypeRepository admissionTypeRepository;
     private final PatientRepository patientRepository;
+    private final DoctorProfileRepository doctorProfileRepository;
     private final BedAssignmentService bedAssignmentService;
     private final AdmissionStateTransitionPolicy transitionPolicy;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final NumberingService numberingService;
     private final IpdTariffSnapshots tariffSnapshots;
+    private final UserRepository userRepository;
 
     public AdmissionService(AdmissionRepository repository,
                             AdmissionTypeRepository admissionTypeRepository,
                             PatientRepository patientRepository,
+                            DoctorProfileRepository doctorProfileRepository,
                             BedAssignmentService bedAssignmentService,
                             AdmissionStateTransitionPolicy transitionPolicy,
                             AuthorizationService authorizationService,
                             AuditService auditService,
-                            NumberingService numberingService, IpdTariffSnapshots tariffSnapshots) {
+                            NumberingService numberingService, IpdTariffSnapshots tariffSnapshots,
+                            UserRepository userRepository) {
         this.repository = repository;
         this.admissionTypeRepository = admissionTypeRepository;
         this.patientRepository = patientRepository;
+        this.doctorProfileRepository = doctorProfileRepository;
         this.bedAssignmentService = bedAssignmentService;
         this.transitionPolicy = transitionPolicy;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.numberingService = numberingService;
         this.tariffSnapshots = tariffSnapshots;
+        this.userRepository = userRepository;
     }
 
     @Transactional(readOnly = true)
@@ -84,19 +102,36 @@ public class AdmissionService {
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "admittedAt"));
         Page<Admission> results = repository.searchForTenant(
                 organizationId, branchId, patientId, doctorId, statusFilter, pageable);
-        return PageResponse.from(results, AdmissionMapper::toResponse);
+        Map<UUID, com.hms.modules.ipd.entity.AdmissionType> legacyTypes =
+                legacyTypesFor(results.getContent(), organizationId);
+        return PageResponse.from(results,
+                admission -> AdmissionMapper.toResponse(admission, legacyTypes.get(admission.getAdmissionTypeId())));
     }
 
     @Transactional(readOnly = true)
     public AdmissionResponse get(UUID id) {
         requireViewAccess();
-        return AdmissionMapper.toResponse(require(id));
+        return toResponse(require(id));
+    }
+
+    private Instant resolveAdmissionTime(AdmissionRequest request) {
+        if (request.admissionDate() == null || request.admissionTime() == null) {
+            return Instant.now();
+        }
+        try {
+            return LocalDateTime.of(request.admissionDate(), request.admissionTime())
+                    .toInstant(ZoneOffset.UTC);
+        } catch (DateTimeParseException requestError) {
+            throw new BusinessValidationException("INVALID_ADMISSION_DATE_TIME",
+                    "The admission date and time are invalid.");
+        }
     }
 
     @Transactional
     public AdmissionResponse create(AdmissionRequest request) {
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
         authorizationService.requirePermission("IPD_ADMISSION_CREATE");
         if (request.patientId() == null) {
             throw new BusinessValidationException("PATIENT_ID_REQUIRED", "The patientId is required");
@@ -105,18 +140,40 @@ public class AdmissionService {
             throw new BusinessValidationException("BED_ID_REQUIRED",
                     "Receptionist admissions require an available, price-ready bed.");
         }
-        validateAdmissionType(request.admissionTypeId(), organizationId);
-        validatePatient(request.patientId(), organizationId, branchId);
+        String admissionTypeCode = resolveNewAdmissionType(request);
+        Patient patient = patientRepository.findForAdmissionByIdAndOrganizationId(
+                request.patientId(), organizationId).orElseThrow(() ->
+                new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found"));
+        validatePatientForAdmission(patient, organizationId, branchId);
+        if (repository.existsByOrganizationIdAndPatientIdAndStatusIn(
+                organizationId, request.patientId(), ACTIVE_STATUSES)) {
+            throw new ConflictException("ACTIVE_ADMISSION_EXISTS",
+                    "Patient already has an active IPD admission.");
+        }
+        validateAdmittingDoctor(request.admittingDoctorId(), organizationId, branchId);
+        validateAdmittingDoctor(request.attendingDoctorId(), organizationId, branchId);
+        var actor = authorizationService.currentUser();
+        User staff = userRepository.findByIdAndOrganizationId(actor.userId(), organizationId)
+                .orElseThrow(() -> new AuthorizationException(
+                        "AUTHENTICATED_STAFF_NOT_FOUND", "Authenticated staff record is unavailable"));
         Admission entity = new Admission();
         AdmissionMapper.apply(entity, request);
+        entity.setAdmissionTypeCode(admissionTypeCode);
         entity.setOrganizationId(organizationId);
         entity.setBranchId(branchId);
         entity.setPatientId(request.patientId());
+        entity.setCreatedBy(actor.userId());
+        entity.setCreatedByName(java.util.stream.Stream.of(
+                        staff.getFirstName(), staff.getMiddleName(), staff.getLastName())
+                .filter(part -> part != null && !part.isBlank())
+                .collect(java.util.stream.Collectors.joining(" ")));
+        entity.setCreatedByRole(String.join(", ", actor.roles().stream().sorted().toList()));
         String number = numberingService.next(SEQUENCE_TYPE, organizationId, branchId, NUMBER_PREFIX);
         entity.setAdmissionNumber(number);
         Instant now = Instant.now();
+        Instant admittedAt = resolveAdmissionTime(request);
         entity.setStatus(DEFAULT_STATUS);
-        entity.setAdmittedAt(now);
+        entity.setAdmittedAt(admittedAt);
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         Admission saved = repository.save(entity);
@@ -124,12 +181,12 @@ public class AdmissionService {
         tariffSnapshots.admission(saved);
         if (request.bedId() != null) {
             bedAssignmentService.assignBedAt(saved.getId(),
-                    new BedAssignmentRequest(request.bedId(), "INITIAL_ADMISSION"), now);
+                    new BedAssignmentRequest(request.bedId(), "INITIAL_ADMISSION"), admittedAt);
         }
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "ADMISSION_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
-        return AdmissionMapper.toResponse(saved);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -141,15 +198,38 @@ public class AdmissionService {
             throw new ConflictException("INVALID_ADMISSION_STATE",
                     "A closed admission cannot be updated");
         }
-        validateAdmissionType(request.admissionTypeId(), entity.getOrganizationId());
-        validatePatient(request.patientId(), entity.getOrganizationId(), entity.getBranchId());
+        String admissionTypeCode = resolveUpdatedAdmissionTypeCode(request, entity.getOrganizationId());
+        validateAdmittingDoctor(request.admittingDoctorId(), entity.getOrganizationId(), entity.getBranchId());
+        validateAdmittingDoctor(request.attendingDoctorId(), entity.getOrganizationId(), entity.getBranchId());
+        if (ACTIVE_STATUSES.contains(entity.getStatus())
+                && !Objects.equals(entity.getPatientId(), request.patientId())) {
+            Patient patient = patientRepository.findForAdmissionByIdAndOrganizationId(
+                    request.patientId(), entity.getOrganizationId()).orElseThrow(() ->
+                    new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found"));
+            validatePatientForAdmission(patient, entity.getOrganizationId(), entity.getBranchId());
+            if (repository.existsByOrganizationIdAndPatientIdAndStatusInAndIdNot(
+                    entity.getOrganizationId(), request.patientId(), ACTIVE_STATUSES, entity.getId())) {
+                throw new ConflictException("ACTIVE_ADMISSION_EXISTS",
+                        "Patient already has an active IPD admission.");
+            }
+        } else {
+            validatePatient(request.patientId(), entity.getOrganizationId(), entity.getBranchId());
+        }
         AdmissionMapper.apply(entity, request);
+        entity.setAdmissionTypeCode(admissionTypeCode);
+        if (request.admissionDate() != null || request.admissionTime() != null) {
+            if (request.admissionDate() == null || request.admissionTime() == null) {
+                throw new BusinessValidationException("INVALID_ADMISSION_DATE_TIME",
+                        "Admission date and time must be provided together.");
+            }
+            entity.setAdmittedAt(resolveAdmissionTime(request));
+        }
         entity.setUpdatedAt(Instant.now());
         Admission saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "ADMISSION_UPDATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
-        return AdmissionMapper.toResponse(saved);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -172,14 +252,80 @@ public class AdmissionService {
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "ADMISSION_STATUS_CHANGE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
-        return AdmissionMapper.toResponse(saved);
+        return toResponse(saved);
     }
 
-    private void validateAdmissionType(UUID admissionTypeId, UUID organizationId) {
-        if (admissionTypeId != null
-                && !admissionTypeRepository.existsByIdAndOrganizationId(admissionTypeId, organizationId)) {
-            throw new ResourceNotFoundException(ADMISSION_TYPE_NOT_FOUND_CODE, "Admission type not found");
+    private String resolveNewAdmissionType(AdmissionRequest request) {
+        if (request.admissionTypeId() != null) {
+            String code = request.admissionTypeCode() == null ? "LEGACY_ADMISSION_TYPE_NOT_ALLOWED"
+                    : "ADMISSION_TYPE_AMBIGUOUS";
+            throw new BusinessValidationException(code,
+                    "New admissions must use one approved admissionTypeCode without an admissionTypeId.");
         }
+        if (request.admissionTypeCode() == null || request.admissionTypeCode().isBlank()) {
+            throw new BusinessValidationException("ADMISSION_TYPE_REQUIRED",
+                    "An approved admission type is required.");
+        }
+        return AdmissionType.fromCode(request.admissionTypeCode())
+                .map(type -> type.name())
+                .orElseThrow(() -> new BusinessValidationException(
+                        "ADMISSION_TYPE_INVALID", "The admission type code is not approved."));
+    }
+
+    private String resolveUpdatedAdmissionTypeCode(AdmissionRequest request, UUID organizationId) {
+        com.hms.modules.ipd.entity.AdmissionType legacyType = null;
+        if (request.admissionTypeId() != null) {
+            legacyType = admissionTypeRepository.findByIdAndOrganizationId(
+                    request.admissionTypeId(), organizationId)
+                    .filter(type -> "ACTIVE".equals(type.getStatus()))
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            ADMISSION_TYPE_NOT_FOUND_CODE, "Admission type not found"));
+        }
+
+        String requestedCode = normalizeAdmissionTypeCode(request.admissionTypeCode());
+        boolean approvedCode = AdmissionType.fromCode(requestedCode).isPresent();
+        boolean legacyCode = LegacyAdmissionTypeCode.fromCode(requestedCode).isPresent();
+        if (requestedCode != null && !approvedCode && !legacyCode) {
+            throw new BusinessValidationException("ADMISSION_TYPE_INVALID",
+                    "The admission type code is not recognized.");
+        }
+        String masterCode = legacyType == null ? null : normalizeAdmissionTypeCode(legacyType.getCode());
+        if (requestedCode != null && masterCode != null && !requestedCode.equals(masterCode)) {
+            throw new BusinessValidationException("ADMISSION_TYPE_MISMATCH",
+                    "The enum admission type does not match the selected legacy admission type.");
+        }
+        if (requestedCode != null) return requestedCode;
+        if (masterCode != null && (AdmissionType.fromCode(masterCode).isPresent()
+                || LegacyAdmissionTypeCode.fromCode(masterCode).isPresent())) {
+            return masterCode;
+        }
+        return null;
+    }
+
+    private static String normalizeAdmissionTypeCode(String code) {
+        return code == null || code.isBlank() ? null : code.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    private AdmissionResponse toResponse(Admission admission) {
+        com.hms.modules.ipd.entity.AdmissionType legacyType = admission.getAdmissionTypeId() == null
+                ? null
+                : admissionTypeRepository.findByIdAndOrganizationId(
+                        admission.getAdmissionTypeId(), admission.getOrganizationId()).orElse(null);
+        return AdmissionMapper.toResponse(admission, legacyType);
+    }
+
+    private Map<UUID, com.hms.modules.ipd.entity.AdmissionType> legacyTypesFor(
+            List<Admission> admissions, UUID organizationId) {
+        List<UUID> ids = admissions.stream()
+                .map(admission -> admission == null ? null : admission.getAdmissionTypeId())
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) return Map.of();
+        Map<UUID, com.hms.modules.ipd.entity.AdmissionType> types = new HashMap<>();
+        admissionTypeRepository.findByIdInAndOrganizationId(ids, organizationId)
+                .forEach(type -> types.put(type.getId(), type));
+        return types;
     }
 
     private void validatePatient(UUID patientId, UUID organizationId, UUID branchId) {
@@ -189,6 +335,21 @@ public class AdmissionService {
                 || (authorizationService.hasRole("RECEPTIONIST")
                     && !Objects.equals(patient.getBranchId(), branchId))) {
             throw new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found");
+        }
+    }
+
+    private void validatePatientForAdmission(Patient patient, UUID organizationId, UUID branchId) {
+        if (!Objects.equals(patient.getOrganizationId(), organizationId)
+                || !Objects.equals(patient.getBranchId(), branchId)) {
+            throw new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found");
+        }
+    }
+
+    private void validateAdmittingDoctor(UUID doctorId, UUID organizationId, UUID branchId) {
+        if (doctorId != null && !doctorProfileRepository.existsEligibleForAdmission(
+                doctorId, organizationId, branchId)) {
+            throw new ResourceNotFoundException("DOCTOR_NOT_FOUND",
+                    "Doctor profile is not active or eligible for this branch.");
         }
     }
 

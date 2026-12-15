@@ -2,6 +2,7 @@
   --ipd-bg: #f6f8f7;
   --ipd-surface: #ffffff;
   --ipd-surface-subtle: #f8faf9;
+  --ipd-field-bg: #ffffff;
   --ipd-border: #e5eae7;
   --ipd-border-strong: #d4dcd8;
   --ipd-text-main: #11181c;
@@ -19,7 +20,7 @@
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--ipd-bg);
   color: var(--ipd-text-main);
-   min-height: 100%;
+  min-height: 100%;
   box-sizing: border-box;
 }
 
@@ -311,6 +312,16 @@
   border-radius: 999px;
 }
 
+.ipd-seg-demo {
+  background: var(--ipd-amber-soft);
+  color: var(--ipd-amber-text);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
 .ipd-seg-btn.active .ipd-seg-count {
   background: var(--ipd-primary-soft);
   color: var(--ipd-primary);
@@ -357,7 +368,9 @@
 
 .ipd-toolbar-filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
 }
 
@@ -365,7 +378,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  width: 225px;
+  gap: 8px;
 }
 
 .ipd-search-wide {
@@ -533,6 +546,31 @@
   justify-content: space-between;
 }
 
+.ipd-census-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 120px;
+  color: var(--ipd-text-secondary);
+  font-size: 13px;
+}
+
+.ipd-census-error {
+  flex-direction: column;
+  color: var(--ipd-rose-text);
+}
+
+.ipd-unassigned-section {
+  margin-top: 24px;
+}
+
+.ipd-unassigned-section h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .ipd-meta-muted {
   display: block;
   font-size: 11.5px;
@@ -576,7 +614,19 @@
   color: var(--ipd-amber-text);
 }
 
-.ipd-status-pill.neutral {
+.ipd-status-pill.reserved,
+.ipd-status-pill.cleaning {
+  background: var(--ipd-amber-soft);
+  color: var(--ipd-amber-text);
+}
+
+.ipd-status-pill.maintenance {
+  background: var(--ipd-rose-soft);
+  color: var(--ipd-rose-text);
+}
+
+.ipd-status-pill.neutral,
+.ipd-status-pill.unknown {
   background: #f1f5f3;
   color: var(--ipd-text-secondary);
 }
@@ -685,6 +735,11 @@
   border-color: var(--ipd-border);
 }
 
+.ipd-icon-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .ipd-complete-discharge-btn {
   height: 28px;
   padding: 0 10px;
@@ -722,7 +777,7 @@
   gap: 7px;
 }
 
-/* Modals (New Admission, Transfer Bed, Discharge Patient) */
+/* Modals (Transfer Bed, Discharge Patient) */
 .ipd-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -736,7 +791,7 @@
 
 .ipd-modal-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 800px;
   background: var(--ipd-surface);
   border-radius: 16px;
   border: 1px solid var(--ipd-border);
@@ -744,11 +799,73 @@
   overflow: hidden;
 }
 
+/* Centered admission modal */
+.ipd-admission-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background: rgba(17, 24, 28, 0.42);
+  animation: ipd-modal-backdrop-in 180ms ease-out;
+}
+
+.ipd-admission-drawer {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: min(820px, 100%);
+  max-height: min(900px, 88vh);
+  max-height: min(900px, 88dvh);
+  overflow: hidden;
+  background: var(--ipd-surface);
+  border: 1px solid var(--ipd-border);
+  border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(16, 24, 20, 0.24);
+  animation: ipd-modal-enter 220ms ease-out;
+}
+
+@keyframes ipd-modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ipd-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ipd-admission-drawer-backdrop,
+  .ipd-admission-drawer {
+    animation: none;
+  }
+}
+
 .ipd-modal-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  padding: 20px 22px 16px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 18px 22px 16px;
   border-bottom: 1px solid var(--ipd-border);
 }
 
@@ -756,6 +873,11 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  min-width: 0;
+}
+
+.ipd-modal-title-group > div {
+  min-width: 0;
 }
 
 .ipd-modal-icon {
@@ -780,10 +902,15 @@
 }
 
 .ipd-modal-title {
-  margin: 0;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 600;
   color: var(--ipd-text-main);
+  height: 36px;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+  margin-top: 2px;
+
 }
 
 .ipd-modal-subtitle {
@@ -795,11 +922,12 @@
 .ipd-modal-close {
   width: 28px;
   height: 28px;
+  flex-shrink: 0;
   border-radius: 7px;
-  border: 1px solid var(--ipd-border);
-  background: var(--ipd-surface);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--ipd-text-secondary);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
@@ -807,6 +935,8 @@
 
 .ipd-modal-close:hover {
   background: var(--ipd-surface-subtle);
+  border-color: var(--ipd-border);
+  color: var(--ipd-text-main);
 }
 
 .ipd-modal-body {
@@ -814,6 +944,56 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.ipd-admission-drawer .ipd-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 22px 0;
+  gap: 18px;
+}
+
+.ipd-variant-group {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.ipd-variant-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ipd-text-muted);
+}
+
+.ipd-variant-eyebrow::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--ipd-border);
+}
+
+.ipd-variant-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ipd-text-main);
+}
+
+.ipd-variant-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 12px;
+  background: var(--ipd-surface);
 }
 
 .ipd-placement-box {
@@ -842,6 +1022,48 @@
   gap: 12px;
 }
 
+.ipd-admission-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ipd-bed-allocation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ipd-bed-availability {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ipd-bed-availability-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ipd-bed-availability-count strong {
+  font-size: 13px;
+}
+
+.ipd-bed-availability-count.is-available {
+  color: var(--ipd-primary-soft-text);
+  background: var(--ipd-primary-soft);
+}
+
+.ipd-bed-availability-count.is-unavailable {
+  color: var(--ipd-amber-text);
+  background: var(--ipd-amber-soft);
+}
+
 .ipd-form-group {
   display: flex;
   flex-direction: column;
@@ -849,9 +1071,9 @@
 }
 
 .ipd-form-group label {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
-  color: var(--ipd-text-main);
+  color: var(--ipd-text-secondary);
 }
 
 .ipd-form-group input,
@@ -864,13 +1086,233 @@
   font-size: 13px;
   font-family: inherit;
   color: var(--ipd-text-main);
-  background: var(--ipd-surface);
+  background: var(--ipd-field-bg);
   outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ipd-form-group input:focus,
 .ipd-form-group textarea:focus {
   border-color: var(--ipd-primary);
+  box-shadow: 0 0 0 3px rgba(31, 110, 80, 0.12);
+}
+
+.ipd-admission-drawer .ipd-select-wrap select {
+  background: var(--ipd-field-bg);
+  border-color: var(--ipd-border-strong);
+  border-radius: 8px;
+}
+
+.ipd-admission-drawer .ipd-select-wrap select:focus {
+  border-color: var(--ipd-primary);
+  box-shadow: 0 0 0 3px rgba(31, 110, 80, 0.12);
+}
+
+.ipd-pricing-chip {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ipd-primary-soft);
+  color: var(--ipd-primary-soft-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ipd-form-alert {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.ipd-form-alert-error {
+  background: var(--ipd-rose-soft);
+  color: var(--ipd-rose-text);
+}
+
+.ipd-form-status,
+.ipd-form-hint {
+  font-size: 12px;
+  color: var(--ipd-text-secondary);
+}
+
+.ipd-review-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--ipd-surface-subtle);
+  border: 1px solid var(--ipd-border);
+  border-radius: 12px;
+  padding: 15px;
+}
+
+.ipd-review-card h4 {
+  margin: 0 0 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ipd-review-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ipd-border);
+  font-size: 12.5px;
+}
+
+.ipd-review-row span {
+  color: var(--ipd-text-secondary);
+}
+
+.ipd-review-row strong {
+  text-align: right;
+  color: var(--ipd-text-main);
+}
+
+.ipd-patient-search {
+  position: relative;
+}
+
+.ipd-patient-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  color: var(--ipd-text-muted);
+  z-index: 1;
+}
+
+.ipd-patient-search input {
+  padding-left: 36px;
+  padding-right: 82px;
+}
+
+.ipd-patient-searching {
+  position: absolute;
+  right: 12px;
+  top: 11px;
+  font-size: 11.5px;
+  color: var(--ipd-text-muted);
+}
+
+.ipd-patient-dropdown {
+  position: absolute;
+  z-index: 20;
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  top: calc(100% + 4px);
+  background: var(--ipd-surface);
+  border: 1px solid var(--ipd-border-strong);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(16, 24, 20, 0.12);
+}
+
+.ipd-patient-dropdown button {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--ipd-border);
+  background: var(--ipd-surface);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 12px;
+  text-align: left;
+  color: var(--ipd-primary);
+  cursor: pointer;
+}
+
+.ipd-patient-dropdown button:last-child {
+  border-bottom: 0;
+}
+
+.ipd-patient-dropdown button:hover {
+  background: var(--ipd-primary-soft);
+}
+
+.ipd-patient-dropdown button span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ipd-text-main);
+}
+
+.ipd-patient-dropdown button small {
+  color: var(--ipd-text-muted);
+}
+
+.ipd-patient-verified {
+  margin-top: 2px;
+}
+
+.ipd-patient-name {
+  position: relative;
+}
+
+.ipd-patient-name input {
+  padding-right: 38px;
+  background: var(--ipd-surface-subtle);
+}
+
+.ipd-patient-name svg {
+  position: absolute;
+  right: 12px;
+  top: 11px;
+  color: var(--ipd-primary);
+}
+
+/* Pill Toggle Switch Styled Checkbox */
+.ipd-section-checkbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ipd-section-checkbox input {
+  position: absolute;
+  opacity: 0;
+  width: 34px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.ipd-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: #d5ddd9;
+  transition: background 0.16s ease;
+  flex-shrink: 0;
+}
+
+.ipd-switch-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 20, 0.22);
+  transform: translateX(2px);
+  transition: transform 0.16s ease;
+}
+
+.ipd-section-checkbox input:checked + .ipd-switch-track {
+  background: var(--ipd-primary);
+}
+
+.ipd-section-checkbox input:checked + .ipd-switch-track .ipd-switch-thumb {
+  transform: translateX(18px);
+}
+
+.ipd-section-checkbox input:focus-visible + .ipd-switch-track {
+  box-shadow: 0 0 0 3px rgba(31, 110, 80, 0.2);
 }
 
 .ipd-modal-footer {
@@ -881,11 +1323,23 @@
   margin-top: 6px;
 }
 
+.ipd-admission-drawer .ipd-modal-footer {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -22px;
+  padding: 14px 22px 16px;
+  background: var(--ipd-surface);
+  border-top: 1px solid var(--ipd-border);
+}
+
 @media (max-width: 1100px) {
   .ipd-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ipd-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ipd-admission-meta-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -902,7 +1356,18 @@
   }
   .ipd-kpi-grid,
   .ipd-grid-3,
-  .ipd-form-grid-2 {
+  .ipd-form-grid-2,
+  .ipd-admission-meta-grid,
+  .ipd-bed-allocation-grid {
     grid-template-columns: 1fr;
+  }
+  .ipd-admission-drawer-backdrop {
+    padding: 12px;
+  }
+  .ipd-admission-drawer {
+    width: 100%;
+    max-height: 94vh;
+    max-height: 94dvh;
+    border-radius: 14px;
   }
 }

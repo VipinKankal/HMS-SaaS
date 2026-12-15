@@ -19,11 +19,13 @@ import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
+import InputAdornment from '@mui/material/InputAdornment';
 
 import { Iconify } from '../../../../components/iconify';
 import { apiFetch } from '../../../../services/apiClient';
 import { DashboardContent } from '../../../../layouts/dashboard';
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
+import { toIndianPhoneDigits } from '../../../../components/IndianPhoneInput';
 
 function MyProfileSecurityPage() {
   const [drawer, setDrawer] = useState('');
@@ -128,7 +130,7 @@ function MyProfileSecurityPage() {
   };
   const openProfile = () => {
     setProfileError('');
-    setProfileDraft(profile ? { ...profile } : null);
+    setProfileDraft(profile ? { ...profile, phone: toIndianPhoneDigits(profile.phone) } : null);
     setDrawer('profile');
   };
   const saveProfile = async () => {
@@ -277,7 +279,16 @@ function MyProfileSecurityPage() {
               <TextField label="Middle name" value={profileDraft?.middleName || ''} disabled={profileBusy} onChange={(event) => setProfileDraft({ ...profileDraft, middleName: event.target.value })} />
               <TextField required label="Last name" value={profileDraft?.lastName || ''} disabled={profileBusy} onChange={(event) => setProfileDraft({ ...profileDraft, lastName: event.target.value })} />
               <TextField required type="email" label="Email" value={profileDraft?.email || ''} disabled={profileBusy} onChange={(event) => setProfileDraft({ ...profileDraft, email: event.target.value })} />
-              <TextField required label="Phone number" inputProps={{ inputMode: 'numeric', maxLength: 10 }} value={profileDraft?.phone || ''} disabled={profileBusy} onChange={(event) => setProfileDraft({ ...profileDraft, phone: event.target.value.replace(/\D/g, '') })} />
+              <TextField
+                required type="tel" label="Phone number"
+                slotProps={{
+                  input: { startAdornment: <InputAdornment position="start">+91</InputAdornment> },
+                  htmlInput: { inputMode: 'numeric', maxLength: 16 },
+                }}
+                value={toIndianPhoneDigits(profileDraft?.phone)}
+                disabled={profileBusy}
+                onChange={(event) => setProfileDraft({ ...profileDraft, phone: toIndianPhoneDigits(event.target.value) })}
+              />
               <Button type="submit" variant="contained" disabled={profileBusy || !validProfile(profileDraft)}>Save profile</Button>
             </Box>
           ) : (

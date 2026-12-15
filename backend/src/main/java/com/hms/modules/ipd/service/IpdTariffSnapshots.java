@@ -46,7 +46,23 @@ public class IpdTariffSnapshots {
         assignment.setIpdCurrencyCode(price.currency()); assignment.setIpdScopeBranchId(price.scopeBranchId());
     }
     private boolean emergency(UUID admission) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from admissions a join admission_types t on t.id=a.admission_type_id and t.organization_id=a.organization_id where a.id=? and upper(t.code)='EMERGENCY')",Boolean.class,admission));
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists(
+                    select 1
+                    from admissions a
+                    where a.id = ?
+                      and (
+                          a.admission_type_code = 'EMERGENCY'
+                          or exists (
+                              select 1
+                              from admission_types t
+                              where t.id = a.admission_type_id
+                                and t.organization_id = a.organization_id
+                                and upper(t.code) = 'EMERGENCY'
+                          )
+                      )
+                )
+                """, Boolean.class, admission));
     }
     private void review(UUID admission,String type,UUID source) {
         jdbc.update("insert into ipd_financial_review_requests(id,admission_id,review_type,source_id,reason) values(?,?,?,?,?) on conflict do nothing",UUID.randomUUID(),admission,type,source,"Emergency clinical care continued without a financial default; Owner reconciliation is required before financial clearance");

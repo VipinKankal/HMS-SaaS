@@ -3,6 +3,7 @@ import '../styles/PatientManagement.css';
 import { useState, useEffect } from 'react';
 import { UserPlus, AlertCircle, ShieldCheck } from 'lucide-react';
 
+import { IndianPhoneInput } from '../../../../../components/IndianPhoneInput';
 import {
   registerPatient,
   fetchGenderMasters,
@@ -274,18 +275,20 @@ export function PatientRegistrationPage({ mode = 'normal', onCancel, onToast, on
               </Section>
               <Section title="Contact information">
                 <Field label="Mobile number" required error={fieldErrors.mobile}>
-                  <input
+                  <IndianPhoneInput
                     name="mobile"
                     type="tel"
                     required
-                    placeholder="+91 98765 43210"
+                    inputMode="numeric"
+                    maxLength={16}
+                    placeholder="98765 43210"
                   />
                 </Field>
                 <Field label="Emergency contact name" error={fieldErrors.emergencyName}>
                   <input name="emergencyName" placeholder="Contact name" />
                 </Field>
                 <Field label="Emergency contact number" error={fieldErrors.emergencyNumber}>
-                  <input name="emergencyNumber" type="tel" placeholder="Phone number" />
+                  <IndianPhoneInput name="emergencyNumber" type="tel" inputMode="numeric" maxLength={16} placeholder="Phone number" />
                 </Field>
                 <Field label="Relationship" error={fieldErrors.relationship}>
                   <Select name="relationship" aria-label="relationship">
@@ -426,7 +429,7 @@ export function PatientRegistrationPage({ mode = 'normal', onCancel, onToast, on
                   <input name="age" type="number" min="0" max="130" placeholder="Years" />
                 </Field>
                 <Field label="Mobile number">
-                  <input name="mobile" type="tel" placeholder="Optional" />
+                  <IndianPhoneInput name="mobile" type="tel" inputMode="numeric" maxLength={16} placeholder="Optional" />
                 </Field>
               </Section>
               <Section title="Attendant information">
@@ -434,7 +437,7 @@ export function PatientRegistrationPage({ mode = 'normal', onCancel, onToast, on
                   <input name="attendantName" placeholder="Name" />
                 </Field>
                 <Field label="Attendant mobile">
-                  <input name="attendantMobile" type="tel" placeholder="Phone number" />
+                  <IndianPhoneInput name="attendantMobile" type="tel" inputMode="numeric" maxLength={16} placeholder="Phone number" />
                 </Field>
                 <Field label="Relationship with patient">
                   <Select name="relationship" aria-label="relationship">

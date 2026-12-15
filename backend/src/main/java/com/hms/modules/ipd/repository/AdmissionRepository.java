@@ -10,11 +10,18 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 import java.util.Optional;
+import java.util.Collection;
 
 import com.hms.modules.ipd.entity.Admission;
 public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
 
     Optional<Admission> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    boolean existsByOrganizationIdAndPatientIdAndStatusIn(
+            UUID organizationId, UUID patientId, Collection<String> statuses);
+
+    boolean existsByOrganizationIdAndPatientIdAndStatusInAndIdNot(
+            UUID organizationId, UUID patientId, Collection<String> statuses, UUID excludedAdmissionId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Admission a where a.id = :id and a.organizationId = :organizationId")

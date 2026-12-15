@@ -126,7 +126,7 @@
                         <configuration>
                             <rules>
                                 <requireJavaVersion>
-                                    <version>[25,26)</version>
+                                    <version>[25,26]</version>
                                     <message>HMS SaaS tests require JDK 25. Set JAVA_HOME to JDK 25 and retry.</message>
                                 </requireJavaVersion>
                             </rules>

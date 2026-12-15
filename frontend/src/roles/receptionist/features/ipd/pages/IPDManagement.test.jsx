@@ -1,77 +1,585 @@
+import '@testing-library/jest-dom/vitest';
+
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { useLocation, useNavigate, MemoryRouter } from 'react-router-dom';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import { IPDManagement } from './IPDManagement';
-import { fetchBeds, fetchPatient, fetchAdmissions, fetchActiveBedAssignment } from '../services/ipdApi';
+import {
+  listRooms,
+  listWards,
+} from '../../../../hospital-admin/features/ward-room-bed/services/wardRoomBedApi';
+import {
+  fetchBed,
+  transferBed,
+  fetchAllBeds,
+  fetchPatient,
+  searchPatients,
+  createAdmission,
+  fetchAvailableBeds,
+  fetchAllAdmissions,
+  fetchEligibleDoctors,
+  fetchActiveBedAssignment,
+  fetchEffectiveBedPricing,
+  fetchAdmissionTypeOptions,
+} from '../services/ipdApi';
 
 vi.mock('../services/ipdApi', () => ({
+  createAdmission: vi.fn(),
   fetchActiveBedAssignment: vi.fn(),
-  fetchAdmissions: vi.fn(),
-  fetchBeds: vi.fn(),
+  fetchAllAdmissions: vi.fn(),
+  fetchAllBeds: vi.fn(),
+  fetchAdmissionTypeOptions: vi.fn(),
+  fetchAvailableBeds: vi.fn(),
+  fetchBed: vi.fn(),
+  fetchEffectiveBedPricing: vi.fn(),
+  fetchEligibleDoctors: vi.fn(),
   fetchPatient: vi.fn(),
+  searchPatients: vi.fn(),
+  transferBed: vi.fn(),
+}));
+vi.mock('../../../../hospital-admin/features/ward-room-bed/services/wardRoomBedApi', () => ({
+  listRooms: vi.fn(),
+  listWards: vi.fn(),
 }));
 
-vi.mock('../forms/IPDTransferForm', () => ({
-  IPDTransferForm: ({ sessionRole }) => <div>Direct transfer form for {sessionRole}</div>,
-}));
+const STORAGE_KEY = 'hms-ipd-demo-v1';
 
-afterEach(cleanup);
+function RouteState() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output aria-label="Current URL">{location.pathname}{location.search}</output>
+      <button onClick={() => navigate(-1)}>Back</button>
+      <button onClick={() => navigate(1)}>Forward</button>
+    </>
+  );
+}
 
-describe('IPDManagement active admissions', () => {
+function renderIPDManagement(
+  path = '/ipd-management?ipdSection=admissions',
+  { initialEntries = [path], initialIndex, componentProps = {} } = {},
+) {
+  return render(
+    <MemoryRouter initialEntries={initialEntries} initialIndex={initialIndex}>
+      <IPDManagement
+        onToast={vi.fn()}
+        canAdmit
+        canAssignBed
+        canTransfer
+        canDischarge
+        canViewDischarges
+        canViewPatientIdentifiers
+        sessionRole="RECEPTIONIST"
+        {...componentProps}
+      />
+      <RouteState />
+    </MemoryRouter>,
+  );
+}
+
+function expectActiveTab(label) {
+  expect(screen.getByRole('button', { name: new RegExp(`^${label}`) })).toHaveClass('active');
+}
+
+async function selectIPDOption(label, optionName) {
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: label }));
+  fireEvent.click(await screen.findByRole('option', { name: optionName }));
+}
+
+function getStoredDemoState() {
+  return JSON.parse(sessionStorage.getItem(STORAGE_KEY));
+}
+
+function getKpiValues(container) {
+  return Array.from(container.querySelectorAll('.ipd-kpi-value'), (element) => element.textContent);
+}
+
+function loadAdmissionFixture() {
+  const admission = {
+    id: 'admission-a',
+    patientId: 'patient-a',
+    admissionNumber: 'IPD-1001',
+    admissionTypeLabel: 'Custom Legacy Type',
+    admissionTypeCode: null,
+    admissionTypeLegacyCode: 'CUSTOM',
+    reason: 'Observation',
+    admittedAt: '2026-04-15T10:00:00Z',
+    status: 'ADMITTED',
+  };
+  const assignment = {
+    id: 'assignment-a',
+    admissionId: admission.id,
+    bedId: 'bed-a',
+    assignedAt: '2026-04-15T10:05:00Z',
+    status: 'ACTIVE',
+  };
+  fetchAllBeds.mockResolvedValue({
+    content: [
+      { id: 'bed-a', wardId: 'ward-a', roomId: 'room-a', bedNumber: 'A-01', bedType: 'STANDARD', status: 'OCCUPIED' },
+      { id: 'bed-b', wardId: 'ward-b', roomId: 'room-b', bedNumber: 'B-01', bedType: 'STANDARD', status: 'AVAILABLE' },
+    ],
+    totalElements: 2,
+    totalPages: 1,
+  });
+  fetchAllAdmissions.mockResolvedValue({ content: [admission], totalElements: 1, totalPages: 1 });
+  fetchPatient.mockResolvedValue({ id: 'patient-a', firstName: 'Nila', lastName: 'Shah', uhid: 'UHID-1001' });
+  fetchActiveBedAssignment.mockResolvedValue(assignment);
+  fetchBed.mockResolvedValue({
+    id: 'bed-a',
+    wardName: 'North Ward',
+    roomNumber: '101',
+    bedNumber: 'A-01',
+    status: 'OCCUPIED',
+  });
+  listWards.mockResolvedValue([{ id: 'ward-a', name: 'North Ward', wardType: 'GENERAL' }]);
+  listRooms.mockResolvedValue([{ id: 'room-a', wardId: 'ward-a', roomNumber: '101', roomType: 'GENERAL' }]);
+  return { admission, assignment };
+}
+
+describe('IPDManagement URL and demo persistence', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     vi.clearAllMocks();
-    fetchBeds.mockResolvedValue([
-      { id: 'bed-1', wardId: 'ward-1', wardName: 'North Ward', roomId: 'room-1', roomNumber: '101', bedNumber: '101-A', status: 'OCCUPIED' },
+    fetchAllBeds.mockResolvedValue({ content: [], totalElements: 0, totalPages: 0 });
+    fetchAllAdmissions.mockResolvedValue({ content: [], totalElements: 0, totalPages: 0 });
+    fetchPatient.mockResolvedValue({});
+    fetchActiveBedAssignment.mockResolvedValue(null);
+    fetchAvailableBeds.mockResolvedValue([]);
+    fetchAdmissionTypeOptions.mockResolvedValue([
+      { code: 'EMERGENCY', label: 'Emergency' },
+      { code: 'ELECTIVE', label: 'Elective' },
+      { code: 'MEDICAL', label: 'Medical' },
+      { code: 'SURGICAL', label: 'Surgical' },
+      { code: 'MATERNITY', label: 'Maternity' },
+      { code: 'DAY_CARE', label: 'Day Care' },
+      { code: 'OBSERVATION', label: 'Observation' },
+      { code: 'TRANSFER', label: 'Inter-hospital Transfer' },
     ]);
-    fetchAdmissions.mockImplementation(({ status }) => Promise.resolve(
-      status === 'ADMITTED'
-        ? [{ id: 'admission-1', patientId: 'patient-1', admissionNumber: 'ADM-001', admittedAt: '2026-12-01T10:00:00Z', status: 'ADMITTED' }]
-        : [],
-    ));
-    fetchPatient.mockResolvedValue({ id: 'patient-1', firstName: 'Asha', lastName: 'Verma', uhid: 'UH-001' });
-    fetchActiveBedAssignment.mockResolvedValue({ id: 'assignment-1', admissionId: 'admission-1', bedId: 'bed-1' });
+    fetchEffectiveBedPricing.mockResolvedValue({
+      status: 'PRICE_READY',
+      price: { amount: 2400, currency: 'INR' },
+    });
+    fetchEligibleDoctors.mockResolvedValue([]);
+    searchPatients.mockResolvedValue([]);
+    fetchBed.mockResolvedValue({});
+    createAdmission.mockResolvedValue({ id: 'admission-created' });
+    transferBed.mockResolvedValue({ id: 'assignment-next' });
+    listWards.mockResolvedValue([]);
+    listRooms.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
   });
 
-  it('shows patient, admission identifier/date, current bed placement, and returned status', async () => {
-    render(<IPDManagement
-      section="admissions"
-      onSectionChange={vi.fn()}
-      onToast={vi.fn()}
-      canViewPatientIdentifiers
-    />);
+  it('shows backend admissions instead of fictional sample rows', async () => {
+    loadAdmissionFixture();
+    renderIPDManagement();
+    expect(await screen.findByText('Nila Shah')).toBeInTheDocument();
+    expect(screen.getByText(/IPD-1001 · admission-a/)).toBeInTheDocument();
+    expect(screen.getByText('Custom Legacy Type · CUSTOM')).toBeInTheDocument();
+    expect(screen.queryByText('Aarav Sharma')).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByText('ADM-001')).toBeTruthy();
-    expect(screen.getByText(/Asha Verma · UH-001/)).toBeTruthy();
-    expect(screen.getByText(/North Ward · 101 · 101-A/)).toBeTruthy();
-    expect(screen.getAllByText('ADMITTED').length).toBeGreaterThan(1);
+  it('opens the backend-connected transfer form for an admission', async () => {
+    loadAdmissionFixture();
+    fetchAvailableBeds.mockResolvedValue([
+      { id: 'bed-b', wardName: 'South Ward', roomNumber: '202', bedNumber: 'B-01', status: 'AVAILABLE' },
+    ]);
+    renderIPDManagement('/ipd-management?ipdSection=admissions');
+    fireEvent.click(await screen.findByTitle('Transfer bed'));
+    expect(await screen.findByRole('heading', { name: 'Transfer bed' })).toBeInTheDocument();
+  });
+
+  it('opens a new admission from the census tab', async () => {
+    renderIPDManagement('/ipd-management?ipdSection=census');
+
+    fireEvent.click(screen.getByRole('button', { name: /New admission/ }));
+
+    expect(await screen.findByRole('dialog', { name: 'New IPD admission' })).toBeInTheDocument();
+  });
+
+  it.each(['census', 'admissions', 'discharges'])(
+    'restores the %s tab from the URL after refresh',
+    (section) => {
+      renderIPDManagement(`/ipd-management?ipdSection=${section}`);
+
+      expectActiveTab(section.charAt(0).toUpperCase() + section.slice(1));
+    },
+  );
+
+  it.each(['', '?ipdSection=unknown'])(
+    'defaults to Census for a missing or invalid tab parameter (%s)',
+    (query) => {
+      renderIPDManagement(`/ipd-management${query}`);
+
+      expectActiveTab('Census');
+    },
+  );
+
+  it('updates the URL without dropping other query parameters', () => {
+    renderIPDManagement('/ipd-management?tenant=demo&ipdSection=census&filter=open');
+    fireEvent.click(screen.getByRole('button', { name: /^Admissions/ }));
+
+    expect(screen.getByLabelText('Current URL')).toHaveTextContent(
+      '/ipd-management?tenant=demo&ipdSection=admissions&filter=open',
+    );
+  });
+
+  it('restores tab selection on Back and Forward navigation', () => {
+    renderIPDManagement('/ipd-management?ipdSection=census');
+    fireEvent.click(screen.getByRole('button', { name: /^Admissions/ }));
+    expectActiveTab('Admissions');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expectActiveTab('Census');
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    expectActiveTab('Admissions');
+  });
+
+  it('does not add a history entry when selecting the current tab', () => {
+    renderIPDManagement(undefined, {
+      initialEntries: [
+        '/ipd-management?ipdSection=census&source=previous',
+        '/ipd-management?ipdSection=census&source=current',
+      ],
+      initialIndex: 1,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Census' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen.getByLabelText('Current URL')).toHaveTextContent('source=previous');
+  });
+
+  it('creates an admission with backend IDs and reloads the live list', async () => {
+    const newAdmission = {
+      id: 'admission-new',
+      patientId: 'patient-new',
+      admissionNumber: 'IPD-NEW',
+      reason: 'Observation',
+      admittedAt: '2026-04-15T10:00:00Z',
+      status: 'ADMITTED',
+    };
+    fetchAllBeds.mockResolvedValue({
+      content: [{ id: 'bed-new', wardId: 'ward-new', roomId: 'room-new', bedNumber: 'N-01', status: 'AVAILABLE' }],
+      totalElements: 1,
+      totalPages: 1,
+    });
+    fetchAllAdmissions
+      .mockResolvedValueOnce({ content: [], totalElements: 0, totalPages: 0 })
+      .mockResolvedValueOnce({ content: [newAdmission], totalElements: 1, totalPages: 1 });
+    fetchAvailableBeds.mockResolvedValue([
+      { id: 'bed-new', wardName: 'North Ward', roomNumber: '101', bedNumber: 'N-01', status: 'AVAILABLE' },
+    ]);
+    searchPatients.mockResolvedValue([{ id: 'patient-new', firstName: 'Asha', lastName: 'Verma', uhid: 'UH-NEW' }]);
+    fetchPatient.mockResolvedValue({ id: 'patient-new', firstName: 'Asha', lastName: 'Verma', uhid: 'UH-NEW' });
+    fetchActiveBedAssignment.mockResolvedValue({
+      id: 'assignment-new',
+      admissionId: 'admission-new',
+      bedId: 'bed-new',
+      status: 'ACTIVE',
+    });
+    createAdmission.mockResolvedValue(newAdmission);
+
+    renderIPDManagement('/ipd-management?ipdSection=admissions');
+    fireEvent.click(screen.getByRole('button', { name: /New admission/ }));
+    fireEvent.change(await screen.findByLabelText('Search patient'), {
+      target: { value: 'Asha' },
+    });
+    fireEvent.click(await screen.findByRole('option', { name: /Asha Verma.*UH-NEW/ }));
+    await selectIPDOption('Admission type', 'Emergency');
+    fireEvent.change(screen.getByLabelText('Admission reason'), { target: { value: 'Observation' } });
+    await selectIPDOption('Available bed', /North Ward.*101.*N-01/);
+    await screen.findByText(/2400 INR \/ day/);
+    fireEvent.click(screen.getByRole('button', { name: 'Review admission' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm admission' }));
+
+    await waitFor(() => expect(createAdmission).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patientId: 'patient-new',
+        admissionTypeCode: 'EMERGENCY',
+        bedId: 'bed-new',
+        reason: 'Observation',
+      }),
+      'RECEPTIONIST',
+    ));
+    expect(createAdmission.mock.calls[0][0]).not.toHaveProperty('admissionTypeId');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New IPD admission' }))
+      .not.toBeInTheDocument());
+    expect(await screen.findByText('Asha Verma')).toBeInTheDocument();
+    await waitFor(() => expect(fetchAllAdmissions).toHaveBeenCalledTimes(2));
+  });
+
+  it('submits a real transfer and reloads the current assignment', async () => {
+    const { assignment } = loadAdmissionFixture();
+    fetchAvailableBeds.mockResolvedValue([
+      { id: 'bed-b', wardName: 'South Ward', roomNumber: '202', bedNumber: 'B-01', status: 'AVAILABLE' },
+    ]);
+    let assignmentCalls = 0;
+    fetchActiveBedAssignment.mockImplementation(async () => {
+      assignmentCalls += 1;
+      return assignmentCalls < 4 ? assignment : { ...assignment, id: 'assignment-next', bedId: 'bed-b' };
+    });
+    transferBed.mockResolvedValue({ id: 'assignment-next', bedId: 'bed-b', status: 'ACTIVE' });
+
+    renderIPDManagement('/ipd-management?ipdSection=admissions');
+    fireEvent.click(await screen.findByTitle('Transfer bed'));
+    fireEvent.change(await screen.findByLabelText('Available destination bed'), { target: { value: 'bed-b' } });
+    fireEvent.change(screen.getByLabelText('Transfer reason'), { target: { value: 'Clinical requirement' } });
+    await screen.findByText(/2400 INR \/ day/);
+    fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm transfer' }));
+
+    await waitFor(() => expect(transferBed).toHaveBeenCalledWith('admission-a', {
+      bedId: 'bed-b',
+      reason: 'Clinical requirement',
+    }, 'RECEPTIONIST'));
+    await waitFor(() => expect(fetchAllAdmissions).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(/Bed B-01/)).toBeInTheDocument();
+  });
+
+  it('keeps the live-row discharge icon disabled and does not mutate demo or backend records', async () => {
+    loadAdmissionFixture();
+    const view = renderIPDManagement('/ipd-management?ipdSection=admissions');
+    const discharge = await screen.findByTitle('Discharge patient (demo-only; unavailable for live admissions)');
+    expect(discharge).toBeDisabled();
+    fireEvent.click(discharge);
+    expect(screen.queryByRole('heading', { name: 'Discharge patient' })).not.toBeInTheDocument();
+    expect(transferBed).not.toHaveBeenCalled();
+    expect(createAdmission).not.toHaveBeenCalled();
+    expect(view.container.querySelector('.ipd-table tbody tr')).toBeInTheDocument();
   });
 
   it.each([
-    ['Receptionist', 'RECEPTIONIST'],
-    ['Hospital Admin', 'HOSPITAL_ADMIN'],
-  ])('%s with transfer permission can open the direct transfer form', async (_label, sessionRole) => {
-    render(<IPDManagement
-      section="admissions"
-      onSectionChange={vi.fn()}
-      onToast={vi.fn()}
-      canTransfer
-      sessionRole={sessionRole}
-    />);
+    'not valid JSON',
+    '{"version":1,"beds":[],"admissions":[],"discharges":[]}',
+  ])('does not expose demo records in census when session storage is invalid: %s', async (corruptedData) => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    sessionStorage.setItem(STORAGE_KEY, corruptedData);
 
-    fireEvent.click(await screen.findByRole('button', { name: /Transfer/ }));
+    renderIPDManagement('/ipd-management?ipdSection=census');
 
-    expect(await screen.findByText(`Direct transfer form for ${sessionRole}`)).toBeTruthy();
+    expect(warning).toHaveBeenCalled();
+    expect(await screen.findByText('No IPD census records were returned by the hospital.')).toBeInTheDocument();
+    expect(screen.queryByText('Aarav Sharma')).not.toBeInTheDocument();
+    expect(getStoredDemoState().beds).toHaveLength(12);
+    expect(getStoredDemoState().admissions).toHaveLength(6);
   });
 
-  it('does not show Transfer without transfer permission', async () => {
-    render(<IPDManagement
-      section="admissions"
-      onSectionChange={vi.fn()}
-      onToast={vi.fn()}
-      sessionRole="HOSPITAL_ADMIN"
-    />);
+  it('renders live bed hierarchy, patient assignment, raw status, and backend totals', async () => {
+    fetchAllBeds.mockResolvedValue({
+      content: [
+        { id: 'bed-a', wardId: 'ward-a', roomId: 'room-a', bedNumber: 'A-01', bedType: 'STANDARD', status: 'OCCUPIED' },
+        { id: 'bed-b', wardId: 'ward-b', roomId: 'room-b', bedNumber: 'B-01', bedType: 'PRIVATE', status: 'CLEANING' },
+      ],
+      totalElements: 2,
+      totalPages: 1,
+    });
+    fetchAllAdmissions.mockResolvedValue({
+      content: [{
+        id: 'admission-a',
+        patientId: 'patient-a',
+        admissionNumber: 'IPD-1001',
+        admittedAt: '2026-04-15T10:00:00Z',
+        status: 'ADMITTED',
+      }],
+      totalElements: 37,
+      totalPages: 1,
+    });
+    fetchPatient.mockResolvedValue({
+      id: 'patient-a',
+      firstName: 'Nila',
+      lastName: 'Shah',
+      uhid: 'UHID-1001',
+    });
+    fetchActiveBedAssignment.mockResolvedValue({
+      id: 'assignment-a',
+      admissionId: 'admission-a',
+      bedId: 'bed-a',
+      assignedAt: '2026-04-15T10:05:00Z',
+      status: 'ACTIVE',
+    });
+    listWards.mockResolvedValue([
+      { id: 'ward-a', name: 'North Ward', wardType: 'GENERAL' },
+      { id: 'ward-b', name: 'South Ward', wardType: 'SURGICAL' },
+    ]);
+    listRooms.mockResolvedValue([
+      { id: 'room-a', wardId: 'ward-a', roomNumber: '101', roomType: 'GENERAL' },
+      { id: 'room-b', wardId: 'ward-b', roomNumber: '101', roomType: 'PRIVATE' },
+    ]);
 
-    await screen.findByText('ADM-001');
-    expect(screen.queryByRole('button', { name: /Transfer/ })).toBeNull();
+    const view = renderIPDManagement('/ipd-management?ipdSection=census');
+
+    expect(await screen.findByText('Nila Shah')).toBeInTheDocument();
+    expect(screen.getByText('UHID-1001')).toBeInTheDocument();
+    expect(screen.getByText('admission-a')).toBeInTheDocument();
+    expect(screen.getByText('IPD-1001')).toBeInTheDocument();
+    expect(screen.getByText('assignment-a')).toBeInTheDocument();
+    expect(screen.getByText('A-01 (ACTIVE)')).toBeInTheDocument();
+    expect(screen.getAllByText(/2026/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/North Ward → GENERAL → Room 101/)).toBeInTheDocument();
+    expect(screen.getAllByText('CLEANING').length).toBeGreaterThan(0);
+    expect(getKpiValues(view.container)).toEqual(['1', '0', '37', '2']);
+    expect(fetchAllBeds).toHaveBeenCalledTimes(1);
+    expect(fetchAllAdmissions).toHaveBeenCalledWith('RECEPTIONIST');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rooms' }));
+    await waitFor(() => {
+      expect(screen.getAllByRole('heading', { name: 'Room 101' })).toHaveLength(2);
+    });
+    expect(screen.getAllByText('GENERAL').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('PRIVATE').length).toBeGreaterThan(0);
+  });
+
+  it('shows an empty census when the API returns no records', async () => {
+    renderIPDManagement('/ipd-management?ipdSection=census');
+
+    expect(await screen.findByText('No IPD census records were returned by the hospital.')).toBeInTheDocument();
+    expect(screen.queryByText('Aarav Sharma')).not.toBeInTheDocument();
+    expect(getKpiValues(document.body)).toEqual(['0', '0', '0', '0']);
+  });
+
+  it('shows API errors and retries without falling back to demo records', async () => {
+    fetchAllBeds
+      .mockRejectedValueOnce(new Error('Census API unavailable'))
+      .mockResolvedValueOnce({ content: [], totalElements: 0, totalPages: 0 });
+    renderIPDManagement('/ipd-management?ipdSection=census');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Census API unavailable');
+    expect(screen.queryByText('Aarav Sharma')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry census' }));
+
+    expect(await screen.findByText('No IPD census records were returned by the hospital.')).toBeInTheDocument();
+    expect(fetchAllBeds).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves the current URL section when refreshing the census', async () => {
+    renderIPDManagement('/ipd-management?tenant=demo&ipdSection=census');
+    await screen.findByText('No IPD census records were returned by the hospital.');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh census' }));
+
+    await waitFor(() => expect(fetchAllBeds).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText('Current URL')).toHaveTextContent(
+      '/ipd-management?tenant=demo&ipdSection=census',
+    );
+  });
+
+  it('shows only permission-authorized actions for a Hospital Admin', async () => {
+    loadAdmissionFixture();
+    renderIPDManagement('/ipd-management?ipdSection=admissions', {
+      componentProps: {
+        sessionRole: 'HOSPITAL_ADMIN',
+        canAdmit: false,
+        canTransfer: true,
+        canDischarge: false,
+        canViewDischarges: false,
+      },
+    });
+
+    expect(screen.queryByRole('button', { name: /New admission/ })).not.toBeInTheDocument();
+    expect(await screen.findAllByTitle('Transfer bed')).toHaveLength(1);
+    expect(screen.queryByTitle(/Discharge patient/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['RECEPTIONIST', true, true, true],
+    ['RECEPTIONIST', true, false, false],
+    ['HOSPITAL_ADMIN', false, false, false],
+    ['HOSPITAL_OWNER', true, true, false],
+    ['DOCTOR', true, true, false],
+    ['SUPER_ADMIN', true, true, false],
+  ])('gates New Admission for %s by role and both permissions', (sessionRole, canAdmit, canAssignBed, visible) => {
+    renderIPDManagement('/ipd-management?ipdSection=admissions', {
+      componentProps: {
+        sessionRole,
+        canAdmit,
+        canAssignBed,
+        canTransfer: false,
+        canDischarge: false,
+        canViewDischarges: false,
+      },
+    });
+
+    expect(Boolean(screen.queryByRole('button', { name: /New admission/ }))).toBe(visible);
+  });
+
+  it('does not expose transfer actions to a Hospital Owner', () => {
+    renderIPDManagement('/ipd-management?ipdSection=admissions', {
+      componentProps: {
+        sessionRole: 'HOSPITAL_OWNER',
+        canAdmit: true,
+        canTransfer: true,
+        canDischarge: false,
+        canViewDischarges: false,
+      },
+    });
+
+    expect(screen.queryByTitle('Transfer bed')).not.toBeInTheDocument();
+  });
+
+  it('does not request or display patient identifiers without permission', async () => {
+    fetchAllBeds.mockResolvedValue({
+      content: [{
+        id: 'bed-a',
+        wardId: 'ward-a',
+        roomId: 'room-a',
+        bedNumber: 'A-01',
+        bedType: 'STANDARD',
+        status: 'OCCUPIED',
+      }],
+      totalElements: 1,
+      totalPages: 1,
+    });
+    fetchAllAdmissions.mockResolvedValue({
+      content: [{
+        id: 'admission-a',
+        patientId: 'patient-a',
+        admissionNumber: 'IPD-1001',
+        status: 'ADMITTED',
+      }],
+      totalElements: 1,
+      totalPages: 1,
+    });
+    fetchActiveBedAssignment.mockResolvedValue({
+      id: 'assignment-a',
+      bedId: 'bed-a',
+    });
+    listWards.mockResolvedValue([{ id: 'ward-a', name: 'North Ward' }]);
+    listRooms.mockResolvedValue([{ id: 'room-a', wardId: 'ward-a', roomNumber: '101', roomType: 'GENERAL' }]);
+    renderIPDManagement('/ipd-management?ipdSection=census', {
+      componentProps: { canViewPatientIdentifiers: false },
+    });
+
+    expect(await screen.findAllByText('Restricted')).toHaveLength(2);
+    expect(fetchPatient).not.toHaveBeenCalled();
+  });
+
+  it('does not let saved demo records override live backend admissions', async () => {
+    const firstRender = renderIPDManagement('/ipd-management?ipdSection=admissions');
+    const savedState = getStoredDemoState();
+    savedState.admissions[0].patientName = 'Restored Demo Patient';
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
+    firstRender.unmount();
+
+    loadAdmissionFixture();
+    renderIPDManagement('/ipd-management?ipdSection=admissions');
+
+    expect(await screen.findByText('Nila Shah')).toBeInTheDocument();
+    expect(screen.queryByText('Restored Demo Patient')).not.toBeInTheDocument();
+  });
+
+  it('shows admissions API failure and retry without fictional admissions', async () => {
+    fetchAllAdmissions
+      .mockRejectedValueOnce(new Error('Admissions API unavailable'))
+      .mockResolvedValueOnce({ content: [], totalElements: 0, totalPages: 0 });
+    renderIPDManagement('/ipd-management?ipdSection=admissions');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Admissions API unavailable');
+    expect(screen.queryByText('Aarav Sharma')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry admissions' }));
+
+    expect(await screen.findByText('No active IPD admissions were returned by the hospital.')).toBeInTheDocument();
   });
 });

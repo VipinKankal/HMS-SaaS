@@ -25,6 +25,7 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.ipd.dto.request.AdmissionTypeRequest;
 import com.hms.modules.ipd.dto.response.AdmissionTypeResponse;
+import com.hms.modules.ipd.dto.response.AdmissionTypeOptionResponse;
 import com.hms.modules.ipd.entity.AdmissionType;
 import com.hms.modules.ipd.repository.AdmissionTypeRepository;
 import com.hms.modules.ipd.service.AdmissionTypeService;
@@ -109,5 +110,22 @@ class AdmissionTypeServiceTest {
         service.list(null, 0, 20);
 
         verify(repository).findByOrganizationId(eq(organizationId), any(Pageable.class));
+    }
+
+    @Test
+    void optionsReturnsAllApprovedEnumCodesAndLabelsInStableOrder() {
+        when(authorizationService.requireOrganizationId()).thenReturn(UUID.randomUUID());
+
+        assertThat(service.options()).containsExactly(
+                new AdmissionTypeOptionResponse("EMERGENCY", "Emergency"),
+                new AdmissionTypeOptionResponse("ELECTIVE", "Elective"),
+                new AdmissionTypeOptionResponse("MEDICAL", "Medical"),
+                new AdmissionTypeOptionResponse("SURGICAL", "Surgical"),
+                new AdmissionTypeOptionResponse("MATERNITY", "Maternity"),
+                new AdmissionTypeOptionResponse("DAY_CARE", "Day Care"),
+                new AdmissionTypeOptionResponse("OBSERVATION", "Observation"),
+                new AdmissionTypeOptionResponse("TRANSFER", "Inter-hospital Transfer"));
+
+        verify(authorizationService).requireOrganizationId();
     }
 }

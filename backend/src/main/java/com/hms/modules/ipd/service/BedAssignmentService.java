@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.Objects;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
@@ -88,7 +89,8 @@ public class BedAssignmentService {
         }
         Bed bed = requireAvailableBed(request.bedId());
         allocationPolicy.requireEligible(admission, bed);
-        BedAssignment saved = createAssignment(admissionId, bed, assignedAt);
+        BedAssignment saved = createAssignment(admissionId, bed, assignedAt,
+                authorizationService.hasRole("RECEPTIONIST"));
         markOccupied(bed);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "BED_ASSIGN", AUDIT_ENTITY_TYPE, saved.getId())
@@ -102,7 +104,19 @@ public class BedAssignmentService {
         Admission admission = requireAdmission(admissionId);
         requireTenantScope(admission);
         requireAssignable(admission);
+        boolean excludedRole = authorizationService.hasRole("HOSPITAL_OWNER")
+                || authorizationService.hasRole("DOCTOR")
+                || authorizationService.hasRole("SUPER_ADMIN");
+        if (excludedRole || (!authorizationService.hasRole("HOSPITAL_ADMIN")
+                && !authorizationService.hasRole("RECEPTIONIST"))) {
+            throw new AuthorizationException("ACCESS_DENIED",
+                    "Only Hospital Admin and Receptionist may transfer beds");
+        }
         authorizationService.requirePermission("IPD_BED_TRANSFER");
+        if (request.reason() == null || request.reason().isBlank()) {
+            throw new BusinessValidationException("TRANSFER_REASON_REQUIRED",
+                    "A transfer reason is required.");
+        }
         requireNoDischargeDraft(admissionId);
         BedAssignment current = repository
                 .findActiveForUpdate(admissionId, ACTIVE)
@@ -115,14 +129,13 @@ public class BedAssignmentService {
         Bed currentBed = requireOccupiedBed(admission, current);
         Bed newBed = requireAvailableBed(request.bedId());
         allocationPolicy.requireEligible(admission, newBed);
-        String reason = (request.reason() == null || request.reason().isBlank())
-                ? "BED_TRANSFER" : request.reason();
+        String reason = request.reason().trim();
         Instant transferredAt = Instant.now();
         release(current, reason, transferredAt);
         // Free the unique active-admission slot before inserting its replacement.
         repository.flush();
-        releaseBedResource(currentBed, false);
-        BedAssignment saved = createAssignment(admissionId, newBed, transferredAt);
+        releaseBedResource(currentBed, true);
+        BedAssignment saved = createAssignment(admissionId, newBed, transferredAt, true);
         markOccupied(newBed);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "BED_TRANSFER", AUDIT_ENTITY_TYPE, saved.getId())
@@ -235,7 +248,7 @@ public class BedAssignmentService {
         return Optional.of(BedAssignmentMapper.toResponse(assignment));
     }
 
-    private BedAssignment createAssignment(UUID admissionId, Bed bed, Instant now) {
+    private BedAssignment createAssignment(UUID admissionId, Bed bed, Instant now, boolean requirePrice) {
         BedAssignment entity = new BedAssignment();
         entity.setId(UUID.randomUUID());
         entity.setAdmissionId(admissionId);
@@ -245,7 +258,7 @@ public class BedAssignmentService {
         entity.setAssignedBy(currentUserId());
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
-        tariffSnapshots.occupancy(entity, bed, now, authorizationService.hasRole("RECEPTIONIST"));
+        tariffSnapshots.occupancy(entity, bed, now, requirePrice);
         return repository.save(entity);
     }
 

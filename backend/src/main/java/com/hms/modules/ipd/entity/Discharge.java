@@ -49,6 +49,12 @@ public class Discharge {
     @Column(name = "finalized_by", nullable = true, columnDefinition = "UUID")
     private UUID finalizedBy;
 
+    @Column(name = "finalized_by_name", nullable = true, length = 300)
+    private String finalizedByName;
+
+    @Column(name = "finalized_by_role", nullable = true, length = 200)
+    private String finalizedByRole;
+
     @Column(name = "finalized_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant finalizedAt;
 
@@ -102,6 +108,12 @@ public class Discharge {
 
     public UUID getFinalizedBy() { return finalizedBy; }
     public void setFinalizedBy(UUID finalizedBy) { this.finalizedBy = finalizedBy; }
+
+    public String getFinalizedByName() { return finalizedByName; }
+    public void setFinalizedByName(String finalizedByName) { this.finalizedByName = finalizedByName; }
+
+    public String getFinalizedByRole() { return finalizedByRole; }
+    public void setFinalizedByRole(String finalizedByRole) { this.finalizedByRole = finalizedByRole; }
 
     public Instant getFinalizedAt() { return finalizedAt; }
     public void setFinalizedAt(Instant finalizedAt) { this.finalizedAt = finalizedAt; }

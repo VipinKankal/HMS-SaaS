@@ -8,6 +8,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -26,14 +28,17 @@ import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.ipd.controller.AdmissionController;
+import com.hms.modules.ipd.controller.AdmissionTypeController;
 import com.hms.modules.ipd.controller.BedController;
 import com.hms.modules.ipd.controller.DischargeController;
 import com.hms.modules.ipd.controller.WardController;
 import com.hms.modules.ipd.dto.request.AdmissionRequest;
 import com.hms.modules.ipd.dto.response.AdmissionResponse;
+import com.hms.modules.ipd.dto.response.AdmissionTypeOptionResponse;
 import com.hms.modules.ipd.dto.response.DischargeResponse;
 import com.hms.modules.ipd.service.AdmissionDoctorService;
 import com.hms.modules.ipd.service.AdmissionService;
+import com.hms.modules.ipd.service.AdmissionTypeService;
 import com.hms.modules.ipd.service.BedAssignmentService;
 import com.hms.modules.ipd.service.BedService;
 import com.hms.modules.ipd.service.DischargeService;
@@ -51,6 +56,9 @@ class IpdControllerWebTest {
     private AdmissionService admissionService;
 
     @Mock
+    private AdmissionTypeService admissionTypeService;
+
+    @Mock
     private BedAssignmentService bedAssignmentService;
 
     @Mock
@@ -66,6 +74,7 @@ class IpdControllerWebTest {
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new WardController(wardService),
                         new BedController(bedService),
+                        new AdmissionTypeController(admissionTypeService),
                         new AdmissionController(admissionService, bedAssignmentService,
                                 dischargeService, admissionDoctorService),
                         new DischargeController(dischargeService))
@@ -108,11 +117,60 @@ class IpdControllerWebTest {
 
         mockMvc.perform(post("/api/v1/admissions")
                         .contentType("application/json")
-                        .content("{\"patientId\":\"" + patientId + "\"}"))
+                .content("{\"patientId\":\"" + patientId
+                        + "\",\"admissionTypeCode\":\"EMERGENCY\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(id.toString()))
                 .andExpect(jsonPath("$.data.status").value("ADMITTED"));
+    }
+
+    @Test
+    void admissionTypeOptionsReturnsEnumCodesAndLabels() throws Exception {
+        when(admissionTypeService.options()).thenReturn(List.of(
+                new AdmissionTypeOptionResponse("EMERGENCY", "Emergency"),
+                new AdmissionTypeOptionResponse("ELECTIVE", "Elective"),
+                new AdmissionTypeOptionResponse("MEDICAL", "Medical"),
+                new AdmissionTypeOptionResponse("SURGICAL", "Surgical"),
+                new AdmissionTypeOptionResponse("MATERNITY", "Maternity"),
+                new AdmissionTypeOptionResponse("DAY_CARE", "Day Care"),
+                new AdmissionTypeOptionResponse("OBSERVATION", "Observation"),
+                new AdmissionTypeOptionResponse("TRANSFER", "Inter-hospital Transfer")));
+
+        mockMvc.perform(get("/api/v1/admission-types/options"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].code").value("EMERGENCY"))
+                .andExpect(jsonPath("$.data[0].label").value("Emergency"))
+                .andExpect(jsonPath("$.data[1].code").value("ELECTIVE"))
+                .andExpect(jsonPath("$.data[1].label").value("Elective"))
+                .andExpect(jsonPath("$.data[7].code").value("TRANSFER"))
+                .andExpect(jsonPath("$.data[7].label").value("Inter-hospital Transfer"));
+    }
+
+    @Test
+    void createAdmissionForwardsEnumCode() throws Exception {
+        UUID patientId = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        AdmissionResponse response = new AdmissionResponse(
+                id, UUID.randomUUID(), UUID.randomUUID(), patientId, null, "ADM-000002", null,
+                Instant.now(), null, "ADMITTED", "Observation", Instant.now(), Instant.now(),
+                "EMERGENCY", "Emergency", null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null);
+        when(admissionService.create(any(AdmissionRequest.class))).thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/admissions")
+                        .contentType("application/json")
+                        .content("{\"patientId\":\"" + patientId
+                                + "\",\"admissionTypeCode\":\"EMERGENCY\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.admissionTypeCode").value("EMERGENCY"));
+
+        ArgumentCaptor<AdmissionRequest> request = ArgumentCaptor.forClass(AdmissionRequest.class);
+        verify(admissionService).create(request.capture());
+        org.assertj.core.api.Assertions.assertThat(request.getValue().admissionTypeCode())
+                .isEqualTo("EMERGENCY");
     }
 
     @Test
@@ -134,7 +192,7 @@ class IpdControllerWebTest {
         UUID dischargeId = UUID.randomUUID();
         DischargeResponse response = new DischargeResponse(dischargeId, UUID.randomUUID(), "DIS-000001",
                 null, null, null, null, null, null, "FINALIZED", Instant.now(), UUID.randomUUID(), Instant.now(),
-                Instant.now(), Instant.now());
+                Instant.now(), Instant.now(), null, null);
         when(dischargeService.finalize(dischargeId)).thenReturn(response);
 
         mockMvc.perform(post("/api/v1/discharges/{id}/finalize", dischargeId))

@@ -63,6 +63,9 @@ class DischargeServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(authorizationService.currentUser())
+                .thenReturn(new com.hms.security.AuthenticatedUser(
+                        UUID.randomUUID(), null, null, java.util.Set.of("RECEPTIONIST"), java.util.Set.of(), 0));
         service = new DischargeService(repository, admissionRepository, bedAssignmentService,
                 authorizationService, auditService, numberingService, dischargeGate, billingService,
                 medicalClearanceAuthorization, jdbc);
@@ -290,16 +293,22 @@ class DischargeServiceTest {
         when(repository.save(any(Discharge.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(bedAssignmentService.releaseActiveBedAt(admissionId, "DISCHARGE", cutoff))
                 .thenReturn(Optional.of(assignment(admissionId, cutoff)));
+        when(jdbc.queryForObject(anyString(), eq(String.class), any(UUID.class), any(UUID.class)))
+                .thenReturn("Reception Staff");
 
         DischargeResponse response = service.finalize(dischargeId);
 
         assertThat(response.status()).isEqualTo("FINALIZED");
         assertThat(response.finalizedAt()).isNotNull();
+        assertThat(response.finalizedBy()).isNotNull();
+        assertThat(response.finalizedByName()).isEqualTo("Reception Staff");
+        assertThat(response.finalizedByRole()).isEqualTo("RECEPTIONIST");
         assertThat(admission.getStatus()).isEqualTo("DISCHARGED");
         assertThat(admission.getDischargeAt()).isEqualTo(cutoff);
         verify(admissionRepository).save(admission);
         verify(bedAssignmentService).releaseActiveBedAt(admissionId, "DISCHARGE", cutoff);
         verify(dischargeGate).finalization(admissionId);
+        verify(authorizationService).requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
     }
 
     @Test

@@ -15,12 +15,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import java.util.List;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.ipd.dto.request.AdmissionTypeRequest;
 import com.hms.modules.ipd.dto.response.AdmissionTypeResponse;
+import com.hms.modules.ipd.dto.response.AdmissionTypeOptionResponse;
 import com.hms.modules.ipd.service.AdmissionTypeService;
 @RestController
 @RequestMapping("/api/v1/admission-types")
@@ -31,6 +33,13 @@ public class AdmissionTypeController {
     public AdmissionTypeController(AdmissionTypeService service) {
         this.service = service;
     }
+    @GetMapping("/options")
+    public ResponseEntity<ApiResponse<List<AdmissionTypeOptionResponse>>> options(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.options(), "Admission type options retrieved", requestId));
+    }
+
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<AdmissionTypeResponse>>> list(
             @RequestParam(required = false) String status,

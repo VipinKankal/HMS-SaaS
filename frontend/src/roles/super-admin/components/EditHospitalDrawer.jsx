@@ -13,9 +13,11 @@ import {
   TextField,
   IconButton,
   Typography,
+  InputAdornment,
 } from '@mui/material';
 
 import { apiFetch } from '../../../services/apiClient';
+import { toIndianPhoneDigits } from '../../../components/IndianPhoneInput';
 import { HospitalUrlControls } from '../pages/hospitals/hospital-url/HospitalUrlPage';
 
 const currentYear = new Date().getFullYear();
@@ -28,10 +30,10 @@ const emptyForm = {
 const toForm = (data = {}) => ({
   name: data.name || '', hospitalType: data.hospitalType || '', establishedYear: data.establishedYear == null ? '' : String(data.establishedYear),
   gstin: data.gstin || '', registrationNumber: data.registrationNumber || '', email: data.email || '',
-  phone: data.phone || '', website: data.website || '', addressLine1: data.addressLine1 || '',
+  phone: toIndianPhoneDigits(data.phone), website: data.website || '', addressLine1: data.addressLine1 || '',
   addressLine2: data.addressLine2 || '', city: data.city || '', state: data.state || '',
   postalCode: data.postalCode || '', country: data.country || 'India', ownerName: data.ownerName || '',
-  ownerMobile: data.ownerMobile || '', registrationNotes: data.registrationNotes || '',
+  ownerMobile: toIndianPhoneDigits(data.ownerMobile), registrationNotes: data.registrationNotes || '',
 });
 
 const parseErrors = (body) => (body?.error?.details || []).reduce((result, detail) => {
@@ -40,15 +42,24 @@ const parseErrors = (body) => (body?.error?.details || []).reduce((result, detai
   return result;
 }, {});
 
-function Field({ name, label, form, errors, onChange, ...props }) {
+function Field({ name, label, form, errors, onChange, indianPhone = false, ...props }) {
+  const phoneSlotProps = indianPhone
+    ? {
+      ...props.slotProps,
+      input: { ...props.slotProps?.input, startAdornment: <InputAdornment position="start">+91</InputAdornment> },
+      htmlInput: { ...props.slotProps?.htmlInput, inputMode: 'numeric', maxLength: 16 },
+    }
+    : props.slotProps;
   return (
     <TextField
       {...props}
+      type={indianPhone ? 'tel' : props.type}
+      slotProps={phoneSlotProps}
       fullWidth
       size="small"
       label={label}
-      value={form[name]}
-      onChange={(event) => onChange(name, event.target.value)}
+      value={indianPhone ? toIndianPhoneDigits(form[name]) : form[name]}
+      onChange={(event) => onChange(name, indianPhone ? toIndianPhoneDigits(event.target.value) : event.target.value)}
       error={Boolean(errors[name])}
       helperText={errors[name] || ' '}
     />
@@ -153,13 +164,13 @@ function EditHospitalDrawer({ open, hospitalId, hospital, onClose, onSaved, trig
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: form.name, legalName: metadata.legalName || null, code: metadata.code || null,
-          registrationNumber: form.registrationNumber || null, email: form.email, phone: form.phone || null,
+          registrationNumber: form.registrationNumber || null, email: form.email,           phone: toIndianPhoneDigits(form.phone) || null,
           addressLine1: form.addressLine1, addressLine2: form.addressLine2 || null, city: form.city,
           state: form.state, country: form.country || 'India', postalCode: form.postalCode,
           timezone: metadata.timezone, currencyCode: metadata.currencyCode, status: metadata.status || 'ACTIVE',
           hospitalType: form.hospitalType, establishedYear: form.establishedYear ? Number(form.establishedYear) : null,
           gstin: form.gstin, website: form.website, ownerName: form.ownerName,
-          ownerMobile: form.ownerMobile, registrationNotes: form.registrationNotes,
+          ownerMobile: toIndianPhoneDigits(form.ownerMobile) || null, registrationNotes: form.registrationNotes,
         }),
       });
       const body = await response.json().catch(() => ({}));
@@ -211,7 +222,7 @@ function EditHospitalDrawer({ open, hospitalId, hospital, onClose, onSaved, trig
               <Divider />
               <Section title="Contact Information">
                 <Field name="email" label="Official email" form={form} errors={errors} onChange={updateField} type="email" required />
-                <Field name="phone" label="Contact number" form={form} errors={errors} onChange={updateField} />
+                <Field name="phone" label="Contact number" form={form} errors={errors} onChange={updateField} indianPhone />
                 <Field name="website" label="Website" form={form} errors={errors} onChange={updateField} />
               </Section>
               <Divider />
@@ -230,7 +241,7 @@ function EditHospitalDrawer({ open, hospitalId, hospital, onClose, onSaved, trig
               <Divider />
               <Section title="Owner Information">
                 <Field name="ownerName" label="Owner name" form={form} errors={errors} onChange={updateField} />
-                <Field name="ownerMobile" label="Owner mobile" form={form} errors={errors} onChange={updateField} />
+                <Field name="ownerMobile" label="Owner mobile" form={form} errors={errors} onChange={updateField} indianPhone />
                 <TextField fullWidth size="small" label="Owner login email" value={metadata.ownerEmail || 'Not available'} disabled helperText="Owner login identity cannot be changed here." />
                 <Field name="registrationNotes" label="Registration notes" form={form} errors={errors} onChange={updateField} multiline minRows={3} />
               </Section>

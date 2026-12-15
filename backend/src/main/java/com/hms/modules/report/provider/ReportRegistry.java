@@ -109,6 +109,7 @@ public class ReportRegistry {
                         new ReportColumn("admissionNumber", "Admission Number"),
                         new ReportColumn("patientId", "Patient"),
                         new ReportColumn("admissionTypeId", "Admission Type"),
+                        new ReportColumn("admissionTypeCode", "Admission Type Code"),
                         new ReportColumn("admittingDoctorId", "Admitting Doctor"),
                         new ReportColumn("admittedAt", "Admitted At"),
                         new ReportColumn("dischargeAt", "Discharge At"),

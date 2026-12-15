@@ -15,8 +15,8 @@ import {
   LayoutDashboard,
 } from 'lucide-react';
 
-import { fetchAdmissions } from '../../ipd/services/ipdApi';
 import { IPDManagement } from '../../ipd/pages/IPDManagement';
+import { fetchAdmissionsPage } from '../../ipd/services/ipdApi';
 import { BillingPayments } from '../../billing/pages/BillingPayments';
 import { fetchAllPatientBills } from '../../billing/services/billingApi';
 import { PatientManagement } from '../../patients/pages/PatientManagement';
@@ -50,11 +50,12 @@ function ReceptionOverview({ onNavigate, onBook }) {
     let active = true;
     setLoading(true);
     setError('');
+    setIpdTotal(null);
     Promise.allSettled([
       fetchAppointmentList({ size: 10 }),
       fetchPatientDirectory({ page: 0, size: 1 }),
       fetchAllPatientBills(),
-      fetchAdmissions({ status: 'ADMITTED', page: 0, size: 100 }),
+      fetchAdmissionsPage({ status: 'ADMITTED', page: 0, size: 1 }),
     ])
       .then(([appointmentsResult, patientsResult, billsResult, admissionsResult]) => {
         if (!active) return;
@@ -71,7 +72,7 @@ function ReceptionOverview({ onNavigate, onBook }) {
           setBillTotal(billsResult.value?.totalElements ?? billsResult.value?.content?.length ?? 0);
         }
         if (admissionsResult.status === 'fulfilled') {
-          setIpdTotal(admissionsResult.value?.totalElements ?? admissionsResult.value?.length ?? 0);
+          setIpdTotal(admissionsResult.value.totalElements);
         }
         const failures = [appointmentsResult, patientsResult, billsResult, admissionsResult]
           .filter((result) => result.status === 'rejected');
@@ -157,13 +158,11 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
   }[location.pathname.split('/')[2]] || initialNav;
   const canTransfer = hasSessionPermission('RECEPTIONIST', 'IPD_BED_TRANSFER');
   const canAdmit = hasSessionPermission('RECEPTIONIST', 'IPD_ADMISSION_CREATE');
+  const canAssignBed = hasSessionPermission('RECEPTIONIST', 'IPD_BED_ASSIGN');
   const canDischarge = hasSessionPermission('RECEPTIONIST', 'IPD_DISCHARGE');
   const canViewDischarges = canDischarge;
   const canViewPatientIdentifiers = hasSessionPermission('RECEPTIONIST', 'PATIENT_IDENTIFIER_VIEW')
     || hasSessionPermission('RECEPTIONIST', 'RECEP_ADMISSION_VIEW');
-  const activeIPDSection = ['availability', 'admissions', 'discharges'].includes(searchParams.get('ipdSection'))
-    ? searchParams.get('ipdSection')
-    : 'availability';
   const isBookingAppointmentPage =
     location.pathname === '/receptionist/appointments' && searchParams.get('booking') === 'new';
   const patientProfileId =
@@ -193,10 +192,6 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
       search: params.toString() ? `?${params.toString()}` : '',
       hash: location.hash,
     }, { replace });
-  }
-
-  function updateIPDSection(section) {
-    updateSearchParameter('ipdSection', section, true);
   }
 
   function showToast(message) {
@@ -281,11 +276,10 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
           ) : activeNav === 'IPD Management' ? (
             <IPDManagement
               onToast={showToast}
-              section={activeIPDSection}
-              onSectionChange={updateIPDSection}
               sessionRole="RECEPTIONIST"
               canTransfer={canTransfer}
               canAdmit={canAdmit}
+              canAssignBed={canAssignBed}
               canDischarge={canDischarge}
               canViewDischarges={canViewDischarges}
               canViewPatientIdentifiers={canViewPatientIdentifiers}

@@ -17,12 +17,14 @@ import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
+import InputAdornment from '@mui/material/InputAdornment';
 import { useRef, useMemo, useState, useEffect } from 'react';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { apiFetch } from '../../../../services/apiClient';
 import { DashboardContent } from '../../../../layouts/dashboard';
+import { toIndianPhoneDigits } from '../../../../components/IndianPhoneInput';
 import { BranchSetupResume } from '../../../../components/branch-setup/BranchSetupResume';
 
 
@@ -45,7 +47,7 @@ function buildBranchRegistrationRequest(
 ) {
   const branches = [mainHospital, ...extraBranches].map((item, index) => ({
     name: item.name,
-    phone: item.contact,
+    phone: toIndianPhoneDigits(item.contact),
     email: item.email,
     address: item.address,
     city: item.city,
@@ -316,7 +318,7 @@ function InitialBranchOnboardingPage() {
     id: onboardingHospital ? `${onboardingHospital.id}-main` : 'main-branch',
     name: onboardingHospital?.hospitalName || '',
     code: onboardingHospital?.hospitalCode || '',
-    contact: onboardingHospital?.contactNumber || '',
+    contact: toIndianPhoneDigits(onboardingHospital?.contactNumber),
     email: onboardingHospital?.officialEmail || '',
     address: onboardingHospital?.address || '',
     city: onboardingHospital?.city || '',
@@ -365,7 +367,7 @@ function InitialBranchOnboardingPage() {
       ...current,
       name: current.name || onboardingHospital.hospitalName || '',
       code: current.code || onboardingHospital.hospitalCode || '',
-      contact: current.contact || onboardingHospital.contactNumber || '',
+      contact: toIndianPhoneDigits(current.contact || onboardingHospital.contactNumber),
       email: current.email || onboardingHospital.officialEmail || '',
       address: current.address || onboardingHospital.address || '',
       city: current.city || onboardingHospital.city || '',
@@ -389,7 +391,10 @@ function InitialBranchOnboardingPage() {
     if (nextStructure === 'single' && extraBranches.length && !window.confirm('Keep additional branch drafts for later? Select Cancel to keep Multiple Branches.')) return;
   };
   const updateMainHospital = (field) => (event) =>
-    setMainHospital((current) => ({ ...current, [field]: event.target.value }));
+    setMainHospital((current) => ({
+      ...current,
+      [field]: field === 'contact' ? toIndianPhoneDigits(event.target.value) : event.target.value,
+    }));
   const setMainAddressFromHospital = (checked) => {
     setMainSameAddress(checked);
     if (checked && onboardingHospital)
@@ -580,7 +585,14 @@ function InitialBranchOnboardingPage() {
                   />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField fullWidth required label="Contact Number" value={mainHospital.contact} onChange={updateMainHospital('contact')} />
+                  <TextField
+                    fullWidth required type="tel" label="Contact Number" value={toIndianPhoneDigits(mainHospital.contact)}
+                    onChange={updateMainHospital('contact')}
+                    slotProps={{
+                      input: { startAdornment: <InputAdornment position="start">+91</InputAdornment> },
+                      htmlInput: { inputMode: 'numeric', maxLength: 16 },
+                    }}
+                  />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <TextField
@@ -651,7 +663,14 @@ function InitialBranchOnboardingPage() {
                       <TextField fullWidth required label="Branch Name" value={extraBranch.name || ''} onChange={(event) => setExtraBranches((current) => current.map((item) => item.id === extraBranch.id ? { ...item, name: event.target.value } : item))} />
                     </Grid>
                     <Grid size={{ xs: 12, md: 6 }}>
-                      <TextField fullWidth required label="Contact Number" value={extraBranch.contact || ''} onChange={(event) => setExtraBranches((current) => current.map((item) => item.id === extraBranch.id ? { ...item, contact: event.target.value } : item))} />
+                      <TextField
+                        fullWidth required type="tel" label="Contact Number" value={toIndianPhoneDigits(extraBranch.contact)}
+                        onChange={(event) => setExtraBranches((current) => current.map((item) => item.id === extraBranch.id ? { ...item, contact: toIndianPhoneDigits(event.target.value) } : item))}
+                        slotProps={{
+                          input: { startAdornment: <InputAdornment position="start">+91</InputAdornment> },
+                          htmlInput: { inputMode: 'numeric', maxLength: 16 },
+                        }}
+                      />
                     </Grid>
                     <Grid size={{ xs: 12, md: 6 }}>
                       <TextField fullWidth required type="email" label="Branch Email" value={extraBranch.email || ''} onChange={(event) => setExtraBranches((current) => current.map((item) => item.id === extraBranch.id ? { ...item, email: event.target.value } : item))} />

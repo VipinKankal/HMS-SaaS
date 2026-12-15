@@ -1,6 +1,7 @@
 import '../styles/IPDManagement.css';
 
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Plus,
   LogOut,
@@ -14,7 +15,16 @@ import {
 
 import IPDTransferForm from '../forms/IPDTransferForm';
 import IPDAdmissionForm from '../forms/IPDAdmissionForm';
-import IPDDischargeForm from '../forms/IPDDischargeForm';
+import {
+  listRooms,
+  listWards,
+} from '../../../../hospital-admin/features/ward-room-bed/services/wardRoomBedApi';
+import {
+  fetchAllBeds,
+  fetchPatient,
+  fetchAllAdmissions,
+  fetchActiveBedAssignment,
+} from '../services/ipdApi';
 
 const INITIAL_BEDS = [
   { id: '101-A', room: '101', ward: 'North Medical', type: 'Private', status: 'Occupied' },
@@ -124,217 +134,527 @@ const INITIAL_ADMISSIONS = [
   },
 ];
 
-export function IPDManagement() {
-  const [beds, setBeds] = useState(INITIAL_BEDS);
-  const [admissions, setAdmissions] = useState(INITIAL_ADMISSIONS);
-  const [discharges, setDischarges] = useState([]);
+const DEMO_STORAGE_KEY = 'hms-ipd-demo-v1';
+const EMPTY_DEMO_STATE = {
+  beds: INITIAL_BEDS,
+  admissions: INITIAL_ADMISSIONS,
+  discharges: [],
+};
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function isAdmissionRecord(record, statuses) {
+  return (
+    record &&
+    isNonEmptyString(record.id) &&
+    isNonEmptyString(record.uhid) &&
+    isNonEmptyString(record.patientName) &&
+    isNonEmptyString(record.initials) &&
+    Number.isFinite(record.age) &&
+    record.age >= 0 &&
+    record.age <= 120 &&
+    isNonEmptyString(record.sex) &&
+    isNonEmptyString(record.diagnosis) &&
+    isNonEmptyString(record.ward) &&
+    isNonEmptyString(record.room) &&
+    isNonEmptyString(record.bedId) &&
+    isNonEmptyString(record.admittedAt) &&
+    Number.isFinite(record.balance) &&
+    record.balance >= 0 &&
+    statuses.includes(record.status) &&
+    (record.dischargeNote === undefined || typeof record.dischargeNote === 'string')
+  );
+}
+
+function isValidDemoState(value) {
+  if (
+    !value ||
+    value.version !== 1 ||
+    !Array.isArray(value.beds) ||
+    value.beds.length === 0 ||
+    !Array.isArray(value.admissions) ||
+    !Array.isArray(value.discharges)
+  ) {
+    return false;
+  }
+
+  const bedIds = new Set();
+  for (const bed of value.beds) {
+    if (
+      !bed ||
+      !isNonEmptyString(bed.id) ||
+      !isNonEmptyString(bed.room) ||
+      !isNonEmptyString(bed.ward) ||
+      !isNonEmptyString(bed.type) ||
+      !['Available', 'Occupied'].includes(bed.status) ||
+      bedIds.has(bed.id)
+    ) {
+      return false;
+    }
+    bedIds.add(bed.id);
+  }
+
+  const occupiedBedIds = new Set();
+  const admissionIds = new Set();
+  for (const admission of value.admissions) {
+    if (
+      !isAdmissionRecord(admission, ['Admitted', 'Discharge Draft']) ||
+      admissionIds.has(admission.id)
+    ) {
+      return false;
+    }
+    const bed = value.beds.find((candidate) => candidate.id === admission.bedId);
+    if (
+      !bed ||
+      bed.status !== 'Occupied' ||
+      bed.ward !== admission.ward ||
+      bed.room !== admission.room ||
+      occupiedBedIds.has(admission.bedId)
+    ) {
+      return false;
+    }
+    admissionIds.add(admission.id);
+    occupiedBedIds.add(admission.bedId);
+  }
+
+  if (value.beds.some((bed) => (bed.status === 'Occupied') !== occupiedBedIds.has(bed.id))) {
+    return false;
+  }
+
+  const dischargeIds = new Set();
+  for (const discharge of value.discharges) {
+    if (
+      !isAdmissionRecord(discharge, ['Discharged']) ||
+      !isNonEmptyString(discharge.dischargedAt) ||
+      !bedIds.has(discharge.bedId) ||
+      admissionIds.has(discharge.id) ||
+      dischargeIds.has(discharge.id)
+    ) {
+      return false;
+    }
+    dischargeIds.add(discharge.id);
+  }
+  return true;
+}
+
+function loadDemoState() {
+  try {
+    const stored = sessionStorage.getItem(DEMO_STORAGE_KEY);
+    if (!stored) return EMPTY_DEMO_STATE;
+
+    const parsed = JSON.parse(stored);
+    if (isValidDemoState(parsed)) {
+      return {
+        beds: parsed.beds,
+        admissions: parsed.admissions,
+        discharges: parsed.discharges,
+      };
+    }
+    console.warn('Ignoring invalid IPD demo data in session storage.');
+  } catch (error) {
+    console.warn('Unable to restore IPD demo data from session storage.', error);
+  }
+  return EMPTY_DEMO_STATE;
+}
+
+function patientDisplayName(patient) {
+  return [patient.firstName, patient.middleName, patient.lastName]
+    .filter((part) => typeof part === 'string' && part.trim())
+    .join(' ');
+}
+
+function formatCensusDateTime(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+}
+
+export function IPDManagement({
+  sessionRole,
+  canAdmit = false,
+  canAssignBed = false,
+  canTransfer = false,
+  canDischarge = false,
+  canViewDischarges = false,
+  canViewPatientIdentifiers = false,
+} = {}) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [demoState, setDemoState] = useState(loadDemoState);
+  const { beds, admissions, discharges } = demoState;
+  const [censusData, setCensusData] = useState(null);
+  const [censusLoading, setCensusLoading] = useState(true);
+  const [censusError, setCensusError] = useState('');
+  const [censusReloadKey, setCensusReloadKey] = useState(0);
 
   // Tabs & Filters
-  const [mainTab, setMainTab] = useState('census'); // 'census' | 'admissions' | 'discharges'
+  const requestedTab = new URLSearchParams(location.search).get('ipdSection');
+  const mayTransfer =
+    canTransfer && (sessionRole === 'HOSPITAL_ADMIN' || sessionRole === 'RECEPTIONIST');
+  const mayCreateAdmission =
+    canAdmit &&
+    canAssignBed &&
+    (sessionRole === 'HOSPITAL_ADMIN' || sessionRole === 'RECEPTIONIST');
+  const mayViewAdmissions = mayCreateAdmission || mayTransfer || canDischarge;
+  const mayViewDemoDischarges = canViewDischarges;
+  const mainTab =
+    requestedTab === 'admissions' && mayViewAdmissions
+      ? 'admissions'
+      : requestedTab === 'discharges' && mayViewDemoDischarges
+        ? 'discharges'
+        : 'census';
   const [censusSubTab, setCensusSubTab] = useState('beds'); // 'wards' | 'rooms' | 'beds'
   const [searchQuery, setSearchQuery] = useState('');
-  const [wardFilter, setWardFilter] = useState('All wards');
+  const [wardFilter, setWardFilter] = useState('all');
+  const [roomCategoryFilter, setRoomCategoryFilter] = useState('all');
+  const [bedStatusFilter, setBedStatusFilter] = useState('ALL');
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify({ version: 1, ...demoState }));
+    } catch (error) {
+      console.error('Unable to save IPD demo data to session storage.', error);
+    }
+  }, [demoState]);
+
+  useEffect(() => {
+    let active = true;
+    setCensusData(null);
+    setCensusLoading(true);
+    setCensusError('');
+
+    async function loadCensus() {
+      try {
+        const [bedPage, admissionPage, wards, rooms] = await Promise.all([
+          fetchAllBeds(sessionRole),
+          fetchAllAdmissions(sessionRole),
+          listWards(sessionRole),
+          listRooms(sessionRole),
+        ]);
+        const patientIds = [
+          ...new Set(
+            admissionPage.content.map((admission) => {
+              if (!admission.patientId) {
+                throw new Error('An admitted patient record is missing its patient ID.');
+              }
+              return admission.patientId;
+            })
+          ),
+        ];
+        const [patientEntries, assignmentEntries] = await Promise.all([
+          canViewPatientIdentifiers
+            ? Promise.all(
+                patientIds.map(async (patientId) => [
+                  patientId,
+                  await fetchPatient(patientId, sessionRole),
+                ])
+              )
+            : Promise.resolve([]),
+          Promise.all(
+            admissionPage.content.map(async (admission) => [
+              admission.id,
+              await fetchActiveBedAssignment(admission.id, sessionRole),
+            ])
+          ),
+        ]);
+        const patientsById = new Map(patientEntries);
+        const assignmentsByAdmissionId = new Map(assignmentEntries);
+        const enrichedAdmissions = admissionPage.content.map((admission) => {
+          const patient = patientsById.get(admission.patientId);
+          return {
+            ...admission,
+            patientName: canViewPatientIdentifiers
+              ? patientDisplayName(patient || {}) || 'Name unavailable'
+              : 'Restricted',
+            uhid: canViewPatientIdentifiers ? patient?.uhid : null,
+            assignment: assignmentsByAdmissionId.get(admission.id) || null,
+          };
+        });
+
+        if (!active) return;
+        setCensusData({
+          beds: bedPage.content,
+          bedTotalElements: bedPage.totalElements,
+          admissions: enrichedAdmissions,
+          admissionTotalElements: admissionPage.totalElements,
+          wards,
+          rooms,
+        });
+      } catch (error) {
+        if (active) setCensusError(error.message || 'The IPD census could not be loaded.');
+      } finally {
+        if (active) setCensusLoading(false);
+      }
+    }
+
+    loadCensus();
+    return () => {
+      active = false;
+    };
+  }, [sessionRole, canViewPatientIdentifiers, censusReloadKey]);
+
+  const selectMainTab = (tab) => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('ipdSection') !== tab) {
+      params.set('ipdSection', tab);
+      navigate({
+        pathname: location.pathname,
+        search: `?${params.toString()}`,
+        hash: location.hash,
+      });
+    }
+    setSearchQuery('');
+  };
 
   // Modal States
   const [showAdmissionModal, setShowAdmissionModal] = useState(false);
   const [transferTarget, setTransferTarget] = useState(null);
-  const [dischargeTarget, setDischargeTarget] = useState(null);
+  const demoTotalBeds = beds.length;
 
-  // Derived KPI metrics
-  const totalBeds = beds.length;
-  const occupiedBedsCount = beds.filter((b) => b.status === 'Occupied').length;
-  const availableBedsCount = totalBeds - occupiedBedsCount;
-  const occupancyPercent = Math.round((occupiedBedsCount / totalBeds) * 100);
-  const activeAdmissionsCount = admissions.length;
-  const dischargeDraftsCount = admissions.filter((a) => a.status === 'Discharge Draft').length;
-
-  const availableBedsList = useMemo(
-    () => beds.filter((b) => b.status === 'Available'),
-    [beds]
-  );
-
- 
-
-  // Create New Admission
-  const handleCreateAdmission = (formData) => {
-    const selectedBed = beds.find((b) => b.id === formData.bedId);
-    if (!selectedBed) return;
-
-    const initials = formData.patientName
-      .trim()
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
-
-    const newAdmission = {
-      id: `IPD-${Math.floor(260143 + Math.random() * 800)}`,
-      uhid: `CP-${Math.floor(10500 + Math.random() * 8999)}`,
-      patientName: formData.patientName.trim(),
-      initials: initials || 'PT',
-      age: Number(formData.age) || 35,
-      sex: formData.sex,
-      diagnosis: formData.diagnosis.trim() || 'General observation',
-      ward: selectedBed.ward,
-      room: selectedBed.room,
-      bedId: selectedBed.id,
-      admittedAt: 'Just now',
-      balance: 0,
-      status: 'Admitted',
-    };
-
-    setAdmissions((prev) => [newAdmission, ...prev]);
-    setBeds((prev) =>
-      prev.map((b) => (b.id === selectedBed.id ? { ...b, status: 'Occupied' } : b))
-    );
+  const handleAdmissionCreated = () => {
     setShowAdmissionModal(false);
+    setCensusReloadKey((key) => key + 1);
   };
 
-  // Confirm Bed Transfer
-  const handleConfirmTransfer = (admissionId, destinationBedId) => {
-    const admission = admissions.find((a) => a.id === admissionId);
-    const destBed = beds.find((b) => b.id === destinationBedId);
-    if (!admission || !destBed) return;
-
-    const oldBedId = admission.bedId;
-
-    setBeds((prev) =>
-      prev.map((b) => {
-        if (b.id === oldBedId) return { ...b, status: 'Available' };
-        if (b.id === destBed.id) return { ...b, status: 'Occupied' };
-        return b;
-      })
-    );
-
-    setAdmissions((prev) =>
-      prev.map((a) =>
-        a.id === admissionId
-          ? { ...a, ward: destBed.ward, room: destBed.room, bedId: destBed.id }
-          : a
-      )
-    );
-
+  const handleTransferCompleted = () => {
     setTransferTarget(null);
+    setCensusReloadKey((key) => key + 1);
   };
 
-  // Create Discharge Draft / Complete Discharge
-  const handleCreateDischargeDraft = (admissionId, summaryNote) => {
-    const target = admissions.find((a) => a.id === admissionId);
-    if (!target) return;
-
-    setAdmissions((prev) =>
-      prev.map((a) =>
-        a.id === admissionId
-          ? { ...a, status: 'Discharge Draft', dischargeNote: summaryNote }
-          : a
-      )
+  const censusBeds = useMemo(() => {
+    if (!censusData) return [];
+    const wardsById = new Map(censusData.wards.map((ward) => [ward.id, ward]));
+    const roomsById = new Map(censusData.rooms.map((room) => [room.id, room]));
+    const admissionsByBedId = new Map(
+      censusData.admissions
+        .filter((admission) => admission.assignment?.bedId)
+        .map((admission) => [admission.assignment.bedId, admission])
     );
-    setDischargeTarget(null);
-  };
 
-  const handleFinalizeDischarge = (admissionId) => {
-    const target = admissions.find((a) => a.id === admissionId);
-    if (!target) return;
-
-    setAdmissions((prev) => prev.filter((a) => a.id !== admissionId));
-    setBeds((prev) =>
-      prev.map((b) => (b.id === target.bedId ? { ...b, status: 'Available' } : b))
-    );
-    setDischarges((prev) => [
-      { ...target, dischargedAt: 'Today, Just now', status: 'Discharged' },
-      ...prev,
-    ]);
-  };
-
-  // Census Data Grouping (Rooms & Wards)
-  const roomsData = useMemo(() => {
-    const map = new Map();
-    beds.forEach((bed) => {
-      if (!map.has(bed.room)) {
-        map.set(bed.room, {
-          room: bed.room,
-          ward: bed.ward,
-          types: new Set(),
-          total: 0,
-          occupied: 0,
-        });
-      }
-      const entry = map.get(bed.room);
-      entry.types.add(bed.type);
-      entry.total += 1;
-      if (bed.status === 'Occupied') entry.occupied += 1;
+    return censusData.beds.map((bed) => {
+      const ward = wardsById.get(bed.wardId);
+      const room = roomsById.get(bed.roomId);
+      return {
+        ...bed,
+        bedNumber: bed.bedNumber || bed.id,
+        wardName: ward?.name || bed.wardName || '—',
+        roomNumber: room?.roomNumber || bed.roomNumber || '—',
+        roomCategory: room?.roomType || room?.type || '—',
+        admission: admissionsByBedId.get(bed.id) || null,
+      };
     });
+  }, [censusData]);
 
-    return Array.from(map.values())
-      .map((r) => ({
-        ...r,
-        bedTypesLabel: Array.from(r.types).join(', '),
-        available: r.total - r.occupied,
-      }))
-      .filter((r) => {
-        const matchesWard = wardFilter === 'All wards' || r.ward === wardFilter;
-        const q = searchQuery.toLowerCase();
-        const matchesSearch =
-          !q || r.room.toLowerCase().includes(q) || r.ward.toLowerCase().includes(q);
-        return matchesWard && matchesSearch;
-      });
-  }, [beds, wardFilter, searchQuery]);
+  const filteredBeds = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return censusBeds.filter((bed) => {
+      if (wardFilter !== 'all' && bed.wardId !== wardFilter) return false;
+      if (
+        roomCategoryFilter !== 'all' &&
+        bed.roomCategory.toLowerCase() !== roomCategoryFilter.toLowerCase()
+      )
+        return false;
+      if (bedStatusFilter !== 'ALL' && String(bed.status).toUpperCase() !== bedStatusFilter)
+        return false;
+      if (!query) return true;
+      const admission = bed.admission;
+      return [
+        bed.bedNumber,
+        bed.status,
+        bed.wardName,
+        bed.roomNumber,
+        bed.roomCategory,
+        admission?.patientName,
+        canViewPatientIdentifiers ? admission?.uhid : '',
+        admission?.admissionNumber,
+        admission?.id,
+      ].some((value) =>
+        String(value ?? '')
+          .toLowerCase()
+          .includes(query)
+      );
+    });
+  }, [
+    censusBeds,
+    wardFilter,
+    roomCategoryFilter,
+    bedStatusFilter,
+    searchQuery,
+    canViewPatientIdentifiers,
+  ]);
+
+  const roomsData = useMemo(() => {
+    if (!censusData) return [];
+    const query = searchQuery.trim().toLowerCase();
+    return censusData.rooms.flatMap((room) => {
+      const ward = censusData.wards.find((item) => item.id === room.wardId);
+      const wardName = ward?.name || '—';
+      const roomCategory = room.roomType || room.type || '—';
+      const roomBeds = filteredBeds.filter((bed) => bed.roomId === room.id);
+      const matchesSearch =
+        !query ||
+        [room.roomNumber, roomCategory, wardName].some((value) =>
+          String(value ?? '')
+            .toLowerCase()
+            .includes(query)
+        ) ||
+        roomBeds.length > 0;
+      if (
+        (wardFilter !== 'all' && room.wardId !== wardFilter) ||
+        (roomCategoryFilter !== 'all' &&
+          roomCategory.toLowerCase() !== roomCategoryFilter.toLowerCase()) ||
+        (bedStatusFilter !== 'ALL' && roomBeds.length === 0) ||
+        !matchesSearch
+      )
+        return [];
+      return [
+        {
+          id: room.id,
+          wardId: room.wardId,
+          roomNumber: room.roomNumber,
+          wardName,
+          roomCategory,
+          status: room.status,
+          total: roomBeds.length,
+          occupied: roomBeds.filter((bed) => String(bed.status).toUpperCase() === 'OCCUPIED')
+            .length,
+          available: roomBeds.filter((bed) => String(bed.status).toUpperCase() === 'AVAILABLE')
+            .length,
+        },
+      ];
+    });
+  }, [censusData, filteredBeds, wardFilter, roomCategoryFilter, bedStatusFilter, searchQuery]);
 
   const wardsData = useMemo(() => {
-    const map = new Map();
-    beds.forEach((bed) => {
-      if (!map.has(bed.ward)) {
-        map.set(bed.ward, { ward: bed.ward, rooms: new Set(), total: 0, occupied: 0 });
-      }
-      const entry = map.get(bed.ward);
-      entry.rooms.add(bed.room);
-      entry.total += 1;
-      if (bed.status === 'Occupied') entry.occupied += 1;
+    if (!censusData) return [];
+    const query = searchQuery.trim().toLowerCase();
+    return censusData.wards.flatMap((ward) => {
+      const wardBeds = filteredBeds.filter((bed) => bed.wardId === ward.id);
+      const wardRooms = roomsData.filter((room) => room.wardId === ward.id);
+      const matchesSearch =
+        !query ||
+        ward.name.toLowerCase().includes(query) ||
+        wardRooms.length > 0 ||
+        wardBeds.length > 0;
+      if (
+        (wardFilter !== 'all' && ward.id !== wardFilter) ||
+        (bedStatusFilter !== 'ALL' && wardBeds.length === 0) ||
+        !matchesSearch
+      )
+        return [];
+      const occupied = wardBeds.filter(
+        (bed) => String(bed.status).toUpperCase() === 'OCCUPIED'
+      ).length;
+      const available = wardBeds.filter(
+        (bed) => String(bed.status).toUpperCase() === 'AVAILABLE'
+      ).length;
+      return [
+        {
+          id: ward.id,
+          ward: ward.name,
+          type: ward.wardType || ward.type || '—',
+          roomCount: wardRooms.length,
+          total: wardBeds.length,
+          occupied,
+          available,
+          occupancy: wardBeds.length ? Math.round((occupied / wardBeds.length) * 100) : 0,
+        },
+      ];
     });
+  }, [censusData, filteredBeds, roomsData, wardFilter, bedStatusFilter, searchQuery]);
 
-    return Array.from(map.values())
-      .map((w) => ({
-        ...w,
-        roomCount: w.rooms.size,
-        available: w.total - w.occupied,
-        occupancy: Math.round((w.occupied / w.total) * 100),
-      }))
-      .filter((w) => {
-        const matchesWard = wardFilter === 'All wards' || w.ward === wardFilter;
-        const q = searchQuery.toLowerCase();
-        return matchesWard && (!q || w.ward.toLowerCase().includes(q));
-      });
-  }, [beds, wardFilter, searchQuery]);
-
-  const filteredBeds = useMemo(() => beds
-      .map((b) => {
-        const occupant = admissions.find((a) => a.bedId === b.id);
-        return { ...b, assignedPatient: occupant ? occupant.patientName : 'Unassigned' };
-      })
-      .filter((b) => {
-        const matchesWard = wardFilter === 'All wards' || b.ward === wardFilter;
-        const q = searchQuery.toLowerCase();
-        const matchesSearch =
-          !q ||
-          b.id.toLowerCase().includes(q) ||
-          b.room.toLowerCase().includes(q) ||
-          b.ward.toLowerCase().includes(q) ||
-          b.assignedPatient.toLowerCase().includes(q);
-        return matchesWard && matchesSearch;
-      }), [beds, admissions, wardFilter, searchQuery]);
+  const admissionRows = useMemo(() => {
+    if (!censusData) return [];
+    const bedsById = new Map(censusData.beds.map((bed) => [bed.id, bed]));
+    const wardsById = new Map(censusData.wards.map((ward) => [ward.id, ward]));
+    const roomsById = new Map(censusData.rooms.map((room) => [room.id, room]));
+    return censusData.admissions.map((admission) => {
+      const bed = bedsById.get(admission.assignment?.bedId);
+      const room = bed ? roomsById.get(bed.roomId) : null;
+      const ward = bed ? wardsById.get(bed.wardId) : null;
+      return {
+        ...admission,
+        initials:
+          admission.patientName === 'Restricted'
+            ? '—'
+            : admission.patientName
+                .split(/\s+/)
+                .map((part) => part[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase(),
+        diagnosis: admission.reason || '—',
+        wardName: bed ? ward?.name || bed.wardName || '—' : '—',
+        roomCategory: room?.roomType || room?.type || '—',
+        roomNumber: bed ? room?.roomNumber || bed.roomNumber || '—' : '—',
+        bedNumber: bed?.bedNumber || bed?.id || '—',
+      };
+    });
+  }, [censusData]);
 
   const filteredAdmissions = useMemo(() => {
-    const q = searchQuery.toLowerCase();
-    return admissions.filter(
-      (a) =>
-        !q ||
-        a.patientName.toLowerCase().includes(q) ||
-        a.uhid.toLowerCase().includes(q) ||
-        a.id.toLowerCase().includes(q) ||
-        a.diagnosis.toLowerCase().includes(q)
+    const query = searchQuery.trim().toLowerCase();
+    return admissionRows.filter(
+      (admission) =>
+        !query ||
+        [
+          admission.patientName,
+          admission.uhid,
+          admission.id,
+          admission.admissionNumber,
+          admission.reason,
+          admission.wardName,
+          admission.roomCategory,
+          admission.roomNumber,
+          admission.bedNumber,
+        ].some((value) =>
+          String(value ?? '')
+            .toLowerCase()
+            .includes(query)
+        )
     );
-  }, [admissions, searchQuery]);
+  }, [admissionRows, searchQuery]);
+
+  const totalBeds = censusData?.bedTotalElements ?? 0;
+  const occupiedBedsCount =
+    censusData?.beds.filter((bed) => String(bed.status).toUpperCase() === 'OCCUPIED').length ?? 0;
+  const availableBedsCount =
+    censusData?.beds.filter((bed) => String(bed.status).toUpperCase() === 'AVAILABLE').length ?? 0;
+  const activeAdmissionsCount = censusData?.admissionTotalElements ?? 0;
+  const occupancyPercent = totalBeds ? Math.round((occupiedBedsCount / totalBeds) * 100) : 0;
+  const roomCount = censusData?.rooms.length ?? 0;
+  const censusStatuses = [
+    ...new Set(censusData?.beds.map((bed) => String(bed.status).toUpperCase()) ?? []),
+  ].sort();
+  const censusCategories = [
+    ...new Set(censusData?.rooms.map((room) => room.roomType || room.type).filter(Boolean) ?? []),
+  ].sort();
+  const unassignedAdmissions = (censusData?.admissions ?? []).filter((admission) => {
+    const bedId = admission.assignment?.bedId;
+    if (bedId && censusData.beds.some((bed) => bed.id === bedId)) return false;
+    if (wardFilter !== 'all' || roomCategoryFilter !== 'all' || bedStatusFilter !== 'ALL')
+      return false;
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return true;
+    return [
+      admission.patientName,
+      canViewPatientIdentifiers ? admission.uhid : '',
+      admission.admissionNumber,
+      admission.id,
+    ].some((value) =>
+      String(value ?? '')
+        .toLowerCase()
+        .includes(query)
+    );
+  });
+  const noCensusRecords =
+    censusData &&
+    censusData.beds.length === 0 &&
+    censusData.admissions.length === 0 &&
+    censusData.rooms.length === 0 &&
+    censusData.wards.length === 0;
 
   return (
     <div className="ipd-page">
@@ -347,32 +667,38 @@ export function IPDManagement() {
           </div>
           <h1 className="ipd-title">IPD management</h1>
           <p className="ipd-subtitle">
-            Ward census, admissions, bed movement, and discharge workflow.
+            {mainTab === 'census'
+              ? 'Live ward, room, bed, and admitted-patient census.'
+              : mainTab === 'admissions'
+                ? 'Live admitted patients and their current bed assignments.'
+                : 'Demo-only discharge preview.'}
           </p>
         </div>
 
-        <div className="ipd-header-actions">
-          <button
-            type="button"
-            className="ipd-btn-primary"
-            onClick={() => setShowAdmissionModal(true)}
-          >
-            <Plus size={16} />
-            <span>New admission</span>
-          </button>
+        {mayCreateAdmission && (
+          <div className="ipd-header-actions">
+            <button
+              type="button"
+              className="ipd-btn-primary"
+              onClick={() => setShowAdmissionModal(true)}
+            >
+              <Plus size={16} />
+              <span>New admission</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {mainTab === 'discharges' && (
+        <div className="ipd-demo-banner">
+          <ShieldCheck size={16} className="ipd-banner-icon" />
+          <span>
+            <strong>Demo-only preview</strong> — these sample records are not connected to hospital
+            records.
+          </span>
         </div>
-      </div>
+      )}
 
-      {/* Fictional Demo Banner */}
-      <div className="ipd-demo-banner">
-        <ShieldCheck size={16} className="ipd-banner-icon" />
-        <span>
-          <strong>Fictional demo data</strong> — this IPD module does not connect to the
-          hospital system. Changes are temporary and reset when you reload.
-        </span>
-      </div>
-
-      {/* 4 KPI Summary Cards */}
       <div className="ipd-kpi-grid">
         <div className="ipd-kpi-card">
           <div className="ipd-kpi-top">
@@ -382,10 +708,16 @@ export function IPDManagement() {
             </span>
           </div>
           <div className="ipd-kpi-value-row">
-            <span className="ipd-kpi-value">{occupiedBedsCount}</span>
-            <span className="ipd-kpi-total">/ {totalBeds} beds</span>
+            <span className="ipd-kpi-value">
+              {censusLoading || !censusData ? '—' : occupiedBedsCount}
+            </span>
+            <span className="ipd-kpi-total">
+              / {censusLoading || !censusData ? '—' : totalBeds} beds
+            </span>
           </div>
-          <div className="ipd-kpi-foot ipd-foot-green">{occupancyPercent}% occupancy</div>
+          <div className="ipd-kpi-foot ipd-foot-green">
+            {censusLoading || !censusData ? '—' : `${occupancyPercent}% occupancy`}
+          </div>
         </div>
 
         <div className="ipd-kpi-card">
@@ -396,9 +728,13 @@ export function IPDManagement() {
             </span>
           </div>
           <div className="ipd-kpi-value-row">
-            <span className="ipd-kpi-value">{availableBedsCount}</span>
+            <span className="ipd-kpi-value">
+              {censusLoading || !censusData ? '—' : availableBedsCount}
+            </span>
           </div>
-          <div className="ipd-kpi-foot">Across 3 wards</div>
+          <div className="ipd-kpi-foot">
+            {censusLoading || !censusData ? '—' : `Across ${censusData.wards.length} wards`}
+          </div>
         </div>
 
         <div className="ipd-kpi-card">
@@ -409,24 +745,24 @@ export function IPDManagement() {
             </span>
           </div>
           <div className="ipd-kpi-value-row">
-            <span className="ipd-kpi-value">{activeAdmissionsCount}</span>
+            <span className="ipd-kpi-value">
+              {censusLoading || !censusData ? '—' : activeAdmissionsCount}
+            </span>
           </div>
-          <div className="ipd-kpi-foot">
-            {dischargeDraftsCount} discharge drafts in progress
-          </div>
+          <div className="ipd-kpi-foot">Backend-reported ADMITTED total</div>
         </div>
 
         <div className="ipd-kpi-card">
           <div className="ipd-kpi-top">
-            <span className="ipd-kpi-label">Discharges today</span>
+            <span className="ipd-kpi-label">Rooms configured</span>
             <span className="ipd-kpi-icon ipd-icon-rose">
-              <LogOut size={16} />
+              <Building2 size={16} />
             </span>
           </div>
           <div className="ipd-kpi-value-row">
-            <span className="ipd-kpi-value">{discharges.length}</span>
+            <span className="ipd-kpi-value">{censusLoading || !censusData ? '—' : roomCount}</span>
           </div>
-          <div className="ipd-kpi-foot">Completed in this demo session</div>
+          <div className="ipd-kpi-foot">Loaded across all pages</div>
         </div>
       </div>
 
@@ -436,10 +772,20 @@ export function IPDManagement() {
           <div>
             <div className="ipd-workspace-title-row">
               <h2 className="ipd-workspace-title">Inpatient workspace</h2>
-              <span className="ipd-pill-badge">Demo census</span>
+              <span className="ipd-pill-badge">
+                {mainTab === 'census'
+                  ? 'Live API census'
+                  : mainTab === 'admissions'
+                    ? 'Live API admissions'
+                    : 'Demo-only'}
+              </span>
             </div>
             <p className="ipd-workspace-subtitle">
-              Explore sample records and simulate common IPD tasks.
+              {mainTab === 'census'
+                ? 'Ward → room category → room → bed, from current backend records.'
+                : mainTab === 'admissions'
+                  ? 'Current admitted patients and assignments returned by the backend.'
+                  : 'Sample discharge records for preview only.'}
             </p>
           </div>
 
@@ -448,35 +794,29 @@ export function IPDManagement() {
             <button
               type="button"
               className={`ipd-seg-btn ${mainTab === 'census' ? 'active' : ''}`}
-              onClick={() => {
-                setMainTab('census');
-                setSearchQuery('');
-              }}
+              onClick={() => selectMainTab('census')}
             >
               Census
             </button>
-            <button
-              type="button"
-              className={`ipd-seg-btn ${mainTab === 'admissions' ? 'active' : ''}`}
-              onClick={() => {
-                setMainTab('admissions');
-                setSearchQuery('');
-              }}
-            >
-              Admissions
-              <span className="ipd-seg-count">{admissions.length}</span>
-            </button>
-            <button
-              type="button"
-              className={`ipd-seg-btn ${mainTab === 'discharges' ? 'active' : ''}`}
-              onClick={() => {
-                setMainTab('discharges');
-                setSearchQuery('');
-              }}
-            >
-              Discharges
-              <span className="ipd-seg-count">{discharges.length}</span>
-            </button>
+            {mayViewAdmissions && (
+              <button
+                type="button"
+                className={`ipd-seg-btn ${mainTab === 'admissions' ? 'active' : ''}`}
+                onClick={() => selectMainTab('admissions')}
+              >
+                Admissions
+              </button>
+            )}
+            {mayViewDemoDischarges && (
+              <button
+                type="button"
+                className={`ipd-seg-btn ${mainTab === 'discharges' ? 'active' : ''}`}
+                onClick={() => selectMainTab('discharges')}
+              >
+                Discharges
+                <span className="ipd-seg-demo">Demo</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -501,24 +841,62 @@ export function IPDManagement() {
                 <Search size={14} className="ipd-search-icon" />
                 <input
                   type="text"
-                  placeholder="Search ward, room, or bed"
+                  placeholder="Search ward, category, room, bed, patient, or admission"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
 
               <div className="ipd-select-wrap">
-                <select
-                  value={wardFilter}
-                  onChange={(e) => setWardFilter(e.target.value)}
-                >
-                  <option value="All wards">All wards</option>
-                  <option value="North Medical">North Medical</option>
-                  <option value="South Surgical">South Surgical</option>
-                  <option value="Critical Care">Critical Care</option>
+                <select value={wardFilter} onChange={(e) => setWardFilter(e.target.value)}>
+                  <option value="all">All wards</option>
+                  {(censusData?.wards ?? []).map((ward) => (
+                    <option key={ward.id} value={ward.id}>
+                      {ward.name}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown size={14} className="ipd-select-chevron" />
               </div>
+
+              <div className="ipd-select-wrap">
+                <select
+                  aria-label="Filter by room category"
+                  value={roomCategoryFilter}
+                  onChange={(e) => setRoomCategoryFilter(e.target.value)}
+                >
+                  <option value="all">All categories</option>
+                  {censusCategories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={14} className="ipd-select-chevron" />
+              </div>
+
+              <div className="ipd-select-wrap">
+                <select
+                  aria-label="Filter by bed status"
+                  value={bedStatusFilter}
+                  onChange={(e) => setBedStatusFilter(e.target.value)}
+                >
+                  <option value="ALL">All bed statuses</option>
+                  {censusStatuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={14} className="ipd-select-chevron" />
+              </div>
+              <button
+                type="button"
+                className="ipd-btn-secondary"
+                onClick={() => setCensusReloadKey((key) => key + 1)}
+              >
+                Refresh census
+              </button>
             </div>
           </div>
         ) : (
@@ -534,7 +912,11 @@ export function IPDManagement() {
             </div>
             <span className="ipd-record-count">
               {mainTab === 'admissions'
-                ? `${filteredAdmissions.length} active records`
+                ? `${
+                    searchQuery
+                      ? filteredAdmissions.length
+                      : (censusData?.admissionTotalElements ?? '—')
+                  } active records`
                 : `${discharges.length} discharged records`}
             </span>
           </div>
@@ -543,110 +925,253 @@ export function IPDManagement() {
         {/* TAB 1: CENSUS VIEW */}
         {mainTab === 'census' && (
           <div className="ipd-census-content">
-            {censusSubTab === 'wards' && (
-              <div className="ipd-grid-3">
-                {wardsData.map((w) => (
-                  <div key={w.ward} className="ipd-entity-card">
-                    <div className="ipd-entity-card-top">
-                      <div>
-                        <span className="ipd-micro-label">WARD</span>
-                        <h3 className="ipd-entity-title">{w.ward}</h3>
-                        <p className="ipd-entity-sub">{w.roomCount} rooms configured</p>
-                      </div>
-                      <span className="ipd-ward-tag">{w.occupancy}% full</span>
-                    </div>
-                    <div className="ipd-entity-divider" />
-                    <div className="ipd-entity-stats-3">
-                      <div>
-                        <span className="ipd-stat-num">{w.total}</span>
-                        <span className="ipd-stat-lbl">Beds</span>
-                      </div>
-                      <div>
-                        <span className="ipd-stat-num">{w.occupied}</span>
-                        <span className="ipd-stat-lbl">Occupied</span>
-                      </div>
-                      <div>
-                        <span className="ipd-stat-num">{w.available}</span>
-                        <span className="ipd-stat-lbl">Available</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+            {censusLoading && (
+              <div className="ipd-census-state" role="status">
+                Loading IPD census…
+              </div>
+            )}
+            {!censusLoading && censusError && (
+              <div className="ipd-empty-state" role="alert">
+                <div>{censusError}</div>
+                <button
+                  type="button"
+                  className="ipd-btn-secondary"
+                  onClick={() => setCensusReloadKey((key) => key + 1)}
+                >
+                  Retry census
+                </button>
               </div>
             )}
 
-            {censusSubTab === 'rooms' && (
-              <div className="ipd-grid-3">
-                {roomsData.map((r) => (
-                  <div key={r.room} className="ipd-entity-card">
-                    <div className="ipd-entity-card-top">
-                      <div>
-                        <span className="ipd-micro-label">ROOM</span>
-                        <h3 className="ipd-entity-title">{r.room}</h3>
-                      </div>
-                      <span className="ipd-ward-tag">{r.ward}</span>
-                    </div>
-                    <div className="ipd-room-type-block">
-                      <span className="ipd-meta-muted">Bed type</span>
-                      <span className="ipd-meta-strong">{r.bedTypesLabel}</span>
-                    </div>
-                    <div className="ipd-entity-stats-3">
-                      <div>
-                        <span className="ipd-stat-num">{r.total}</span>
-                        <span className="ipd-stat-lbl">Beds</span>
-                      </div>
-                      <div>
-                        <span className="ipd-stat-num">{r.occupied}</span>
-                        <span className="ipd-stat-lbl">Occupied</span>
-                      </div>
-                      <div>
-                        <span className="ipd-stat-num">{r.available}</span>
-                        <span className="ipd-stat-lbl">Available</span>
-                      </div>
-                    </div>
+            {!censusLoading && !censusError && censusData && (
+              <>
+                {noCensusRecords ? (
+                  <div className="ipd-empty-state" role="status">
+                    No IPD census records were returned by the hospital.
                   </div>
-                ))}
-              </div>
-            )}
+                ) : null}
 
-            {censusSubTab === 'beds' && (
-              <div className="ipd-grid-3">
-                {filteredBeds.map((b) => {
-                  const isOccupied = b.status === 'Occupied';
-                  return (
-                    <div key={b.id} className="ipd-entity-card">
-                      <div className="ipd-entity-card-top">
-                        <div>
-                          <span className="ipd-micro-label">BED</span>
-                          <h3 className="ipd-entity-title">{b.id}</h3>
-                          <p className="ipd-entity-sub">
-                            {b.ward} · Room {b.room}
-                          </p>
+                {!noCensusRecords &&
+                  censusSubTab === 'wards' &&
+                  (wardsData.length > 0 ? (
+                    <div className="ipd-grid-3">
+                      {wardsData.map((ward) => (
+                        <div key={ward.id} className="ipd-entity-card">
+                          <div className="ipd-entity-card-top">
+                            <div>
+                              <span className="ipd-micro-label">WARD</span>
+                              <h3 className="ipd-entity-title">{ward.ward}</h3>
+                              <p className="ipd-entity-sub">
+                                {ward.type} · {ward.roomCount} rooms
+                              </p>
+                            </div>
+                            <span className="ipd-ward-tag">{ward.occupancy}% occupied</span>
+                          </div>
+                          <div className="ipd-entity-divider" />
+                          <div className="ipd-entity-stats-3">
+                            <div>
+                              <span className="ipd-stat-num">{ward.total}</span>
+                              <span className="ipd-stat-lbl">Beds</span>
+                            </div>
+                            <div>
+                              <span className="ipd-stat-num">{ward.occupied}</span>
+                              <span className="ipd-stat-lbl">Occupied</span>
+                            </div>
+                            <div>
+                              <span className="ipd-stat-num">{ward.available}</span>
+                              <span className="ipd-stat-lbl">Available</span>
+                            </div>
+                          </div>
                         </div>
-                        <span
-                          className={`ipd-status-pill ${
-                            isOccupied ? 'occupied' : 'available'
-                          }`}
-                        >
-                          <span className="ipd-status-dot" />
-                          {b.status}
-                        </span>
-                      </div>
-                      <div className="ipd-entity-divider" />
-                      <div className="ipd-bed-meta-2">
-                        <div>
-                          <span className="ipd-meta-muted">Bed type</span>
-                          <span className="ipd-meta-strong">{b.type}</span>
-                        </div>
-                        <div>
-                          <span className="ipd-meta-muted">Assigned patient</span>
-                          <span className="ipd-meta-strong">{b.assignedPatient}</span>
-                        </div>
-                      </div>
+                      ))}
                     </div>
-                  );
-                })}
-              </div>
+                  ) : (
+                    <div className="ipd-empty-state" role="status">
+                      No wards match the current filters.
+                    </div>
+                  ))}
+
+                {!noCensusRecords &&
+                  censusSubTab === 'rooms' &&
+                  (roomsData.length > 0 ? (
+                    <div className="ipd-grid-3">
+                      {roomsData.map((room) => (
+                        <div key={room.id} className="ipd-entity-card">
+                          <div className="ipd-entity-card-top">
+                            <div>
+                              <span className="ipd-micro-label">ROOM</span>
+                              <h3 className="ipd-entity-title">Room {room.roomNumber}</h3>
+                              <p className="ipd-entity-sub">{room.wardName}</p>
+                            </div>
+                            <span className="ipd-ward-tag">{room.status || '—'}</span>
+                          </div>
+                          <div className="ipd-room-type-block">
+                            <span className="ipd-meta-muted">Room category</span>
+                            <span className="ipd-meta-strong">{room.roomCategory}</span>
+                          </div>
+                          <div className="ipd-entity-stats-3">
+                            <div>
+                              <span className="ipd-stat-num">{room.total}</span>
+                              <span className="ipd-stat-lbl">Beds</span>
+                            </div>
+                            <div>
+                              <span className="ipd-stat-num">{room.occupied}</span>
+                              <span className="ipd-stat-lbl">Occupied</span>
+                            </div>
+                            <div>
+                              <span className="ipd-stat-num">{room.available}</span>
+                              <span className="ipd-stat-lbl">Available</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="ipd-empty-state" role="status">
+                      No rooms match the current filters.
+                    </div>
+                  ))}
+
+                {!noCensusRecords && censusSubTab === 'beds' && (
+                  <>
+                    {filteredBeds.length > 0 && (
+                      <div className="ipd-grid-3">
+                        {filteredBeds.map((bed) => {
+                          const status = String(bed.status || 'UNKNOWN')
+                            .toLowerCase()
+                            .replace(/_/g, '-');
+                          const admission = bed.admission;
+                          return (
+                            <div key={bed.id} className="ipd-entity-card">
+                              <div className="ipd-entity-card-top">
+                                <div>
+                                  <span className="ipd-micro-label">BED</span>
+                                  <h3 className="ipd-entity-title">{bed.bedNumber}</h3>
+                                  <p className="ipd-entity-sub">
+                                    {bed.wardName} → {bed.roomCategory} → Room {bed.roomNumber}
+                                  </p>
+                                </div>
+                                <span className={`ipd-status-pill ${status}`}>
+                                  <span className="ipd-status-dot" />
+                                  {bed.status || 'UNKNOWN'}
+                                </span>
+                              </div>
+                              <div className="ipd-entity-divider" />
+                              <div className="ipd-bed-meta-2">
+                                <div>
+                                  <span className="ipd-meta-muted">Room category</span>
+                                  <span className="ipd-meta-strong">{bed.roomCategory}</span>
+                                </div>
+                                <div>
+                                  <span className="ipd-meta-muted">Bed type</span>
+                                  <span className="ipd-meta-strong">{bed.bedType || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="ipd-meta-muted">Patient name</span>
+                                  <span className="ipd-meta-strong">
+                                    {admission?.patientName || 'No active admission'}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="ipd-meta-muted">UHID</span>
+                                  <span className="ipd-meta-strong">
+                                    {canViewPatientIdentifiers
+                                      ? admission?.uhid || '—'
+                                      : 'Restricted'}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="ipd-meta-muted">Admission ID</span>
+                                  <span className="ipd-meta-strong">{admission?.id || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="ipd-meta-muted">Admission number</span>
+                                  <span className="ipd-meta-strong">
+                                    {admission?.admissionNumber || '—'}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="ipd-meta-muted">Admission date/time</span>
+                                  <span className="ipd-meta-strong">
+                                    {formatCensusDateTime(admission?.admittedAt)}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="ipd-meta-muted">Current bed assignment</span>
+                                  <span className="ipd-meta-strong">
+                                    {admission?.assignment
+                                      ? `${bed.bedNumber} (${admission.assignment.status || 'ACTIVE'})`
+                                      : '—'}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="ipd-meta-muted">Assignment ID</span>
+                                  <span className="ipd-meta-strong">
+                                    {admission?.assignment?.id || '—'}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="ipd-meta-muted">Assigned at</span>
+                                  <span className="ipd-meta-strong">
+                                    {formatCensusDateTime(admission?.assignment?.assignedAt)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {unassignedAdmissions.length > 0 && (
+                      <section
+                        className="ipd-unassigned-section"
+                        aria-label="Admissions without a bed assignment"
+                      >
+                        <h3>Admitted patients without a current bed assignment</h3>
+                        <div className="ipd-grid-3">
+                          {unassignedAdmissions.map((admission) => (
+                            <article key={admission.id} className="ipd-entity-card">
+                              <div className="ipd-entity-card-top">
+                                <div>
+                                  <span className="ipd-micro-label">ADMISSION</span>
+                                  <h4 className="ipd-entity-title">{admission.patientName}</h4>
+                                  <p className="ipd-entity-sub">
+                                    {admission.admissionNumber || admission.id}
+                                  </p>
+                                </div>
+                                <span className="ipd-status-pill neutral">No bed assignment</span>
+                              </div>
+                              <div className="ipd-bed-meta-2">
+                                <div>
+                                  <span className="ipd-meta-muted">UHID</span>
+                                  <span className="ipd-meta-strong">
+                                    {canViewPatientIdentifiers
+                                      ? admission.uhid || '—'
+                                      : 'Restricted'}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="ipd-meta-muted">Admission date/time</span>
+                                  <span className="ipd-meta-strong">
+                                    {formatCensusDateTime(admission.admittedAt)}
+                                  </span>
+                                </div>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                    {filteredBeds.length === 0 && unassignedAdmissions.length === 0 && (
+                      <div className="ipd-empty-state" role="status">
+                        {censusData.beds.length === 0
+                          ? 'No beds are configured for this census.'
+                          : 'No census beds match the current filters.'}
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
             )}
           </div>
         )}
@@ -654,85 +1179,123 @@ export function IPDManagement() {
         {/* TAB 2: ADMISSIONS TABLE */}
         {mainTab === 'admissions' && (
           <div className="ipd-table-wrap">
-            <table className="ipd-table">
-              <thead>
-                <tr>
-                  <th>ADMISSION / PATIENT</th>
-                  <th>DIAGNOSIS</th>
-                  <th>BED PLACEMENT</th>
-                  <th>ADMITTED</th>
-                  <th>BALANCE</th>
-                  <th>STATUS</th>
-                  <th aria-label="Actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {filteredAdmissions.map((adm) => (
-                  <tr key={adm.id}>
-                    <td>
-                      <div className="ipd-patient-cell">
-                        <div className="ipd-avatar">{adm.initials}</div>
-                        <div>
-                          <div className="ipd-patient-name">{adm.patientName}</div>
-                          <div className="ipd-patient-ids">
-                            {adm.id} · {adm.uhid}
+            {censusLoading && (
+              <div className="ipd-census-state" role="status">
+                Loading admissions…
+              </div>
+            )}
+            {!censusLoading && censusError && (
+              <div className="ipd-empty-state" role="alert">
+                <div>{censusError}</div>
+                <button
+                  type="button"
+                  className="ipd-btn-secondary"
+                  onClick={() => setCensusReloadKey((key) => key + 1)}
+                >
+                  Retry admissions
+                </button>
+              </div>
+            )}
+
+            {!censusLoading && !censusError && filteredAdmissions.length === 0 && (
+              <div className="ipd-empty-state" role="status">
+                {admissionRows.length === 0
+                  ? 'No active IPD admissions were returned by the hospital.'
+                  : 'No admissions match the current search.'}
+              </div>
+            )}
+            {!censusLoading && !censusError && filteredAdmissions.length > 0 && (
+              <table className="ipd-table">
+                <thead>
+                  <tr>
+                    <th>ADMISSION / PATIENT</th>
+                    <th>DIAGNOSIS</th>
+                    <th>BED PLACEMENT</th>
+                    <th>ADMITTED</th>
+                    <th>BALANCE</th>
+                    <th>STATUS</th>
+                    {(mayTransfer || canDischarge) && <th>Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAdmissions.map((adm) => (
+                    <tr key={adm.id}>
+                      <td>
+                        <div className="ipd-patient-cell">
+                          <div className="ipd-avatar">{adm.initials}</div>
+                          <div>
+                            <div className="ipd-patient-name">{adm.patientName}</div>
+                            <div className="ipd-patient-ids">
+                              {adm.admissionNumber || adm.id} · {adm.id}
+                              {canViewPatientIdentifiers
+                                ? ` · ${adm.uhid || 'UHID unavailable'}`
+                                : ''}
+                            </div>
+                            <div className="ipd-patient-ids">
+                              {adm.admissionTypeLabel || 'Legacy Admission Type'}
+                              {adm.admissionTypeLegacyCode
+                                ? ` · ${adm.admissionTypeLegacyCode}`
+                                : adm.admissionTypeCode
+                                  ? ` · ${adm.admissionTypeCode}`
+                                  : ''}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="ipd-cell-muted">{adm.diagnosis}</td>
-                    <td className="ipd-cell-muted">
-                      {adm.ward} · {adm.room} · {adm.bedId}
-                    </td>
-                    <td className="ipd-cell-muted">{adm.admittedAt}</td>
-                    <td className="ipd-cell-strong">
-                      ₹{adm.balance.toLocaleString('en-IN')}
-                    </td>
-                    <td>
-                      <span
-                        className={`ipd-status-pill ${
-                          adm.status === 'Discharge Draft' ? 'draft' : 'available'
-                        }`}
-                      >
-                        <span className="ipd-status-dot" />
-                        {adm.status}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="ipd-row-actions">
-                        <button
-                          type="button"
-                          className="ipd-icon-action"
-                          title="Transfer bed"
-                          onClick={() => setTransferTarget(adm)}
+                      </td>
+                      <td className="ipd-cell-muted">{adm.diagnosis}</td>
+                      <td className="ipd-cell-muted">
+                        {adm.assignment?.bedId
+                          ? `${adm.wardName} · ${adm.roomCategory} · Room ${adm.roomNumber} · Bed ${adm.bedNumber}`
+                          : 'No active bed assignment'}
+                      </td>
+                      <td className="ipd-cell-muted">{formatCensusDateTime(adm.admittedAt)}</td>
+                      <td className="ipd-cell-strong">—</td>
+                      <td>
+                        <span
+                          className={`ipd-status-pill ${String(adm.status).toLowerCase().replace(/_/g, '-')}`}
                         >
-                          <ArrowLeftRight size={15} />
-                        </button>
-                        {adm.status === 'Discharge Draft' ? (
-                          <button
-                            type="button"
-                            className="ipd-complete-discharge-btn"
-                            title="Complete discharge"
-                            onClick={() => handleFinalizeDischarge(adm.id)}
-                          >
-                            Finalize
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="ipd-icon-action"
-                            title="Discharge patient"
-                            onClick={() => setDischargeTarget(adm)}
-                          >
-                            <LogOut size={15} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                          <span className="ipd-status-dot" />
+                          {adm.status}
+                        </span>
+                      </td>
+                      {(mayTransfer || canDischarge) && (
+                        <td>
+                          <div className="ipd-row-actions">
+                            {mayTransfer && (
+                              <button
+                                type="button"
+                                className="ipd-icon-action"
+                                title={
+                                  adm.assignment?.status === 'ACTIVE'
+                                    ? 'Transfer bed'
+                                    : 'No active bed assignment to transfer'
+                                }
+                                aria-label={`Transfer bed for ${adm.admissionNumber || adm.id}`}
+                                disabled={adm.assignment?.status !== 'ACTIVE'}
+                                onClick={() => setTransferTarget(adm)}
+                              >
+                                <ArrowLeftRight size={15} />
+                              </button>
+                            )}
+                            {canDischarge && (
+                              <button
+                                type="button"
+                                className="ipd-icon-action"
+                                title="Discharge patient (demo-only; unavailable for live admissions)"
+                                aria-label={`Discharge patient (demo-only) for ${adm.admissionNumber || adm.id}`}
+                                disabled
+                              >
+                                <LogOut size={15} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         )}
 
@@ -741,8 +1304,8 @@ export function IPDManagement() {
           <div className="ipd-table-wrap">
             {discharges.length === 0 ? (
               <div className="ipd-empty-state">
-                No discharges completed in this demo session yet. Use the discharge icon on
-                an admitted patient to start a draft.
+                No demo discharges have been recorded. Live discharge workflows are not part of this
+                phase.
               </div>
             ) : (
               <table className="ipd-table">
@@ -775,9 +1338,7 @@ export function IPDManagement() {
                         {dis.ward} · {dis.room} · {dis.bedId}
                       </td>
                       <td className="ipd-cell-muted">{dis.dischargedAt}</td>
-                      <td className="ipd-cell-strong">
-                        ₹{dis.balance.toLocaleString('en-IN')}
-                      </td>
+                      <td className="ipd-cell-strong">₹{dis.balance.toLocaleString('en-IN')}</td>
                       <td>
                         <span className="ipd-status-pill neutral">
                           <span className="ipd-status-dot" />
@@ -796,37 +1357,36 @@ export function IPDManagement() {
         <div className="ipd-workspace-footer">
           <div className="ipd-footer-left">
             <ShieldCheck size={14} />
-            <span>All patient and billing details above are fictional sample records.</span>
+            <span>
+              {mainTab === 'census' || mainTab === 'admissions'
+                ? 'Live census and admissions from the hospital API. Patient identifiers follow current permissions.'
+                : 'Sample records only. Demo actions do not update hospital records.'}
+            </span>
           </div>
           <div className="ipd-footer-right">
-            {totalBeds} beds · {admissions.length} admissions
+            {mainTab === 'census' || mainTab === 'admissions'
+              ? `${censusData?.bedTotalElements ?? '—'} beds · ${censusData?.admissionTotalElements ?? '—'} admissions`
+              : `${demoTotalBeds} demo beds · ${admissions.length} demo admissions`}
           </div>
         </div>
       </div>
 
       {/* Modals */}
-      {showAdmissionModal && (
+      {showAdmissionModal && mayCreateAdmission && (
         <IPDAdmissionForm
-          availableBeds={availableBedsList}
-          onClose={() => setShowAdmissionModal(false)}
-          onSubmit={handleCreateAdmission}
+          sessionRole={sessionRole}
+          onCancel={() => setShowAdmissionModal(false)}
+          onSubmit={handleAdmissionCreated}
         />
       )}
 
-      {transferTarget && (
+      {transferTarget && mayTransfer && (
         <IPDTransferForm
           admission={transferTarget}
-          availableBeds={availableBedsList}
-          onClose={() => setTransferTarget(null)}
-          onConfirm={handleConfirmTransfer}
-        />
-      )}
-
-      {dischargeTarget && (
-        <IPDDischargeForm
-          admission={dischargeTarget}
-          onClose={() => setDischargeTarget(null)}
-          onSubmit={handleCreateDischargeDraft}
+          patient={transferTarget}
+          sessionRole={sessionRole}
+          onCancel={() => setTransferTarget(null)}
+          onSubmit={handleTransferCompleted}
         />
       )}
     </div>

@@ -17,6 +17,7 @@ import {
 
 import { getStaffRoleIcon } from '../staffRoleIcons';
 import { listIpdDepartments } from '../../clinical-config/services/ipdDepartmentApi';
+import { IndianPhoneInput, toIndianPhoneDigits } from '../../../../../components/IndianPhoneInput';
 import {
   fullName,
   staffRoles,
@@ -50,7 +51,7 @@ const emptyDraft = () => ({
   labSection: '',
   modalityExpertise: '',
 });
-const indianMobilePattern = /^\+91[ -]?[6-9]\d{4}[ -]?\d{5}$/;
+const indianMobilePattern = /^[6-9]\d{9}$/;
 const clearProfessionalFields = (draft) => ({
   ...draft,
   doctorLevel: '',
@@ -67,7 +68,7 @@ const clearProfessionalFields = (draft) => ({
   modalityExpertise: '',
 });
 export function StaffFormDialog({ existing, onCancel, onSave }) {
-  const [draft, setDraft] = useState(() => (existing ? { ...existing } : emptyDraft()));
+  const [draft, setDraft] = useState(() => (existing ? { ...existing, mobile: toIndianPhoneDigits(existing.mobile) } : emptyDraft()));
   const [invitationRequested, setInvitationRequested] = useState(false);
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
@@ -88,7 +89,7 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
   const continueToReview = () => {
     if (!formRef.current?.reportValidity()) return;
     if (!indianMobilePattern.test(draft.mobile.trim())) {
-      setError('Enter an Indian mobile number as +91 98765 43210 (10 digits starting with 6–9).');
+      setError('Enter a 10-digit Indian mobile number starting with 6–9.');
       return;
     }
     if (draft.dateOfBirth && draft.joiningDate && draft.dateOfBirth >= draft.joiningDate) {
@@ -309,16 +310,16 @@ export function StaffFormDialog({ existing, onCancel, onSave }) {
                   <Field
                     label="Mobile"
                     required
-                    hint="Use +91 followed by 10 digits starting with 6–9."
+                    hint="Enter 10 digits starting with 6–9."
                   >
-                    <input
+                    <IndianPhoneInput
                       type="tel"
                       autoComplete="tel"
-                      inputMode="tel"
+                      inputMode="numeric"
                       value={draft.mobile}
                       onChange={(event) => update('mobile', event.target.value)}
-                      placeholder="+91 98765 43210"
-                      maxLength={24}
+                      placeholder="98765 43210"
+                      maxLength={16}
                     />
                   </Field>
                   <Field label="Date of birth" required>

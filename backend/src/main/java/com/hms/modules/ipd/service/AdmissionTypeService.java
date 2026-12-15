@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
@@ -18,6 +20,7 @@ import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.ipd.dto.request.AdmissionTypeRequest;
 import com.hms.modules.ipd.dto.response.AdmissionTypeResponse;
+import com.hms.modules.ipd.dto.response.AdmissionTypeOptionResponse;
 import com.hms.modules.ipd.entity.AdmissionType;
 import com.hms.modules.ipd.mapper.AdmissionTypeMapper;
 import com.hms.modules.ipd.repository.AdmissionTypeRepository;
@@ -50,6 +53,14 @@ public class AdmissionTypeService {
                 ? repository.findByOrganizationId(organizationId, pageable)
                 : repository.findByOrganizationIdAndStatus(organizationId, status, pageable);
         return PageResponse.from(results, AdmissionTypeMapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdmissionTypeOptionResponse> options() {
+        authorizationService.requireOrganizationId();
+        return Arrays.stream(com.hms.modules.ipd.enums.AdmissionType.values())
+                .map(type -> new AdmissionTypeOptionResponse(type.name(), type.getDisplayLabel()))
+                .toList();
     }
 
     @Transactional(readOnly = true)

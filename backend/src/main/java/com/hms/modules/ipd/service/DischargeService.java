@@ -89,6 +89,7 @@ public class DischargeService {
 
     @Transactional
     public DischargeResponse create(UUID admissionId, DischargeRequest request) {
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
         authorizationService.requirePermission("IPD_DISCHARGE");
         Admission admission = requireAdmissionForUpdate(admissionId);
         requireOpenAdmission(admission);
@@ -514,6 +515,7 @@ public class DischargeService {
 
     @Transactional
     public DischargeResponse finalize(UUID dischargeId) {
+        authorizationService.requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
         authorizationService.requirePermission("IPD_DISCHARGE");
         Discharge requested = repository.findById(dischargeId).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Discharge not found"));
@@ -542,8 +544,15 @@ public class DischargeService {
         dischargeGate.finalization(admission.getId());
 
         Instant now = Instant.now();
+        var actor = authorizationService.currentUser();
         entity.setStatus(FINALIZED_STATUS);
-        entity.setFinalizedBy(currentUserId());
+        entity.setFinalizedBy(actor.userId());
+        entity.setFinalizedByName(jdbc.queryForObject("""
+                select concat_ws(' ', first_name, middle_name, last_name)
+                from users
+                where id = ? and organization_id = ?
+                """, String.class, actor.userId(), admission.getOrganizationId()));
+        entity.setFinalizedByRole(String.join(", ", actor.roles().stream().sorted().toList()));
         entity.setFinalizedAt(now);
         entity.setUpdatedAt(now);
         admission.setStatus(DISCHARGED_STATUS);
@@ -852,10 +861,6 @@ public class DischargeService {
     private Discharge requireDischargeByAdmission(UUID admissionId) {
         return repository.findFirstByAdmissionIdOrderByCreatedAtDesc(admissionId)
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Discharge not found"));
-    }
-
-    private UUID currentUserId() {
-        return authorizationService.currentUserOptional().map(user -> user.userId()).orElse(null);
     }
 
     private static Instant instant(Timestamp timestamp) {

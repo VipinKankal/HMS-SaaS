@@ -1,10 +1,27 @@
 import '@testing-library/jest-dom/vitest';
 
-import { it, vi, expect, describe, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { Route, Routes, useLocation, useNavigate, MemoryRouter } from 'react-router-dom';
+import { render, screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import { ReceptionWorkspace } from './ReceptionWorkspace';
+import { fetchAdmissionsPage } from '../../ipd/services/ipdApi';
+import { fetchAllPatientBills } from '../../billing/services/billingApi';
+import { fetchPatientDirectory } from '../../patients/services/patientApi';
+import { fetchAppointmentList } from '../../appointments/services/appointmentApi';
+
+vi.mock('../../ipd/services/ipdApi', () => ({
+  fetchAdmissionsPage: vi.fn(),
+}));
+vi.mock('../../appointments/services/appointmentApi', () => ({
+  fetchAppointmentList: vi.fn(),
+}));
+vi.mock('../../billing/services/billingApi', () => ({
+  fetchAllPatientBills: vi.fn(),
+}));
+vi.mock('../../patients/services/patientApi', () => ({
+  fetchPatientDirectory: vi.fn(),
+}));
 
 vi.mock('../../patients/pages/PatientManagement', () => ({
   PatientManagement: ({ initialProfilePatientId, onProfileOpened }) => (
@@ -49,6 +66,14 @@ function renderWorkspace(path) {
 }
 
 describe('ReceptionWorkspace route state', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchAdmissionsPage.mockResolvedValue({ content: [], totalElements: 0, totalPages: 0 });
+    fetchAppointmentList.mockResolvedValue({ content: [], totalElements: 0 });
+    fetchAllPatientBills.mockResolvedValue({ content: [], totalElements: 0 });
+    fetchPatientDirectory.mockResolvedValue({ content: [], totalElements: 0 });
+  });
+
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
@@ -109,5 +134,34 @@ describe('ReceptionWorkspace route state', () => {
     expect(screen.queryByRole('button', { name: 'Ward & bed availability' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Admissions' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Discharges' })).toBeNull();
+  });
+
+  it('uses the backend admission pagination total instead of the returned page size', async () => {
+    fetchAdmissionsPage.mockResolvedValue({
+      content: [{ id: 'admission-one' }],
+      totalElements: 143,
+      totalPages: 143,
+    });
+    renderWorkspace('/receptionist/dashboard');
+
+    await waitFor(() => {
+      const card = screen.getByText('Inpatient services').closest('.stat-card');
+      expect(within(card).getByText('143')).toBeInTheDocument();
+    });
+    expect(fetchAdmissionsPage).toHaveBeenCalledWith({
+      status: 'ADMITTED',
+      page: 0,
+      size: 1,
+    });
+  });
+
+  it('shows an unavailable IPD total when the census request fails', async () => {
+    fetchAdmissionsPage.mockRejectedValue(new Error('Admissions unavailable'));
+    renderWorkspace('/receptionist/dashboard');
+
+    await waitFor(() => {
+      const card = screen.getByText('Inpatient services').closest('.stat-card');
+      expect(within(card).getByText('—')).toBeInTheDocument();
+    });
   });
 });

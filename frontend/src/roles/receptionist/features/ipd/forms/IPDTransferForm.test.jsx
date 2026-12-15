@@ -1,3 +1,5 @@
+import '@testing-library/jest-dom/vitest';
+
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
@@ -36,6 +38,14 @@ function renderTransfer(props = {}) {
   />);
 }
 
+async function chooseDestination(reason = 'Clinical requirement') {
+  fireEvent.change(await screen.findByLabelText('Available destination bed'), {
+    target: { value: targetBed.id },
+  });
+  fireEvent.change(screen.getByLabelText('Transfer reason'), { target: { value: reason } });
+  await screen.findByText(/2400 INR \/ day/);
+}
+
 afterEach(cleanup);
 
 describe('IPDTransferForm', () => {
@@ -53,15 +63,14 @@ describe('IPDTransferForm', () => {
     renderTransfer({ onSubmit, sessionRole: 'HOSPITAL_ADMIN' });
 
     expect(await screen.findByText(/North Ward · Room 101 · Bed 101-A/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Available destination bed'), { target: { value: targetBed.id } });
-    expect(await screen.findByText(/2400 INR \/ day/)).toBeTruthy();
+    await chooseDestination('Move for clinical observation');
     fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
     expect(await screen.findByRole('region', { name: 'Transfer review' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm transfer' }));
 
     await waitFor(() => expect(transferBed).toHaveBeenCalledWith(admission.id, {
       bedId: targetBed.id,
-      reason: null,
+      reason: 'Move for clinical observation',
     }, 'HOSPITAL_ADMIN'));
     expect(onSubmit).toHaveBeenCalledWith({ id: 'assignment-next', bedId: targetBed.id, status: 'ACTIVE' });
   });
@@ -78,13 +87,53 @@ describe('IPDTransferForm', () => {
     expect([...select.options].some((option) => option.value === currentBed.id)).toBe(false);
   });
 
+  it('retries active assignment and available-bed loading', async () => {
+    fetchActiveBedAssignment
+      .mockRejectedValueOnce(new Error('Assignment service unavailable.'))
+      .mockResolvedValueOnce(assignment);
+    renderTransfer();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Assignment service unavailable.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry transfer options' }));
+
+    expect(await screen.findByLabelText('Available destination bed')).toBeInTheDocument();
+    expect(fetchActiveBedAssignment).toHaveBeenCalledTimes(2);
+  });
+
+  it('requires a transfer reason before review', async () => {
+    renderTransfer();
+    fireEvent.change(await screen.findByLabelText('Available destination bed'), {
+      target: { value: targetBed.id },
+    });
+    await screen.findByText(/2400 INR \/ day/);
+
+    expect(screen.getByRole('button', { name: 'Review transfer' })).toBeDisabled();
+  });
+
+  it('retries destination pricing without clearing the transfer reason', async () => {
+    fetchEffectiveBedPricing
+      .mockRejectedValueOnce(new Error('Pricing service unavailable.'))
+      .mockResolvedValueOnce(pricing);
+    renderTransfer();
+    fireEvent.change(await screen.findByLabelText('Available destination bed'), {
+      target: { value: targetBed.id },
+    });
+    const reason = screen.getByLabelText('Transfer reason');
+    fireEvent.change(reason, { target: { value: 'Move for observation' } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pricing service unavailable.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry bed pricing' }));
+
+    await screen.findByText(/2400 INR \/ day/);
+    expect(reason).toHaveValue('Move for observation');
+  });
+
   it('rejects a destination that became unavailable before confirmation', async () => {
     fetchAvailableBeds
       .mockResolvedValueOnce([targetBed])
       .mockResolvedValueOnce([]);
     renderTransfer();
-    fireEvent.change(await screen.findByLabelText('Available destination bed'), { target: { value: targetBed.id } });
-    await screen.findByText(/2400 INR \/ day/);
+    await chooseDestination();
     fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm transfer' }));
 
@@ -97,8 +146,7 @@ describe('IPDTransferForm', () => {
       .mockResolvedValueOnce(assignment)
       .mockResolvedValueOnce({ ...assignment, id: 'assignment-replaced' });
     renderTransfer();
-    fireEvent.change(await screen.findByLabelText('Available destination bed'), { target: { value: targetBed.id } });
-    await screen.findByText(/2400 INR \/ day/);
+    await chooseDestination();
     fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm transfer' }));
 
@@ -110,8 +158,7 @@ describe('IPDTransferForm', () => {
     let finishTransfer;
     transferBed.mockImplementation(() => new Promise((resolve) => { finishTransfer = resolve; }));
     renderTransfer();
-    fireEvent.change(await screen.findByLabelText('Available destination bed'), { target: { value: targetBed.id } });
-    await screen.findByText(/2400 INR \/ day/);
+    await chooseDestination();
     fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
     const confirmButton = await screen.findByRole('button', { name: 'Confirm transfer' });
     fireEvent.click(confirmButton);
@@ -123,8 +170,7 @@ describe('IPDTransferForm', () => {
   it('surfaces transfer API errors', async () => {
     transferBed.mockRejectedValue(new Error('Transfer permission denied.'));
     renderTransfer();
-    fireEvent.change(await screen.findByLabelText('Available destination bed'), { target: { value: targetBed.id } });
-    await screen.findByText(/2400 INR \/ day/);
+    await chooseDestination();
     fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm transfer' }));
 

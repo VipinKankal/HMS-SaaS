@@ -1,0 +1,24 @@
+.hms-indian-phone-input {
+  position: relative;
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+
+.hms-indian-phone-input__code {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  padding-right: 8px;
+  border-right: 1px solid #d5ddda;
+  color: #64736d;
+  font-size: 0.875em;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.hms-indian-phone-input__field {
+  padding-left: 54px !important;
+}

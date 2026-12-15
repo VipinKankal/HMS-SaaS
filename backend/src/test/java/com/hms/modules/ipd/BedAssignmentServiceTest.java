@@ -17,9 +17,11 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.eq;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
+import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
@@ -71,6 +73,7 @@ class BedAssignmentServiceTest {
                 tariffSnapshots,
                 org.mockito.Mockito.mock(FacilitySetupService.class));
         lenient().when(authorizationService.requireBranchId()).thenReturn(branchId);
+        lenient().when(authorizationService.hasRole("HOSPITAL_ADMIN")).thenReturn(true);
     }
 
     @Test
@@ -154,14 +157,17 @@ class BedAssignmentServiceTest {
         });
         when(bedRepository.save(any(Bed.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        BedAssignmentResponse response = service.transferBed(admissionId, new BedAssignmentRequest(newBedId, null));
+        BedAssignmentResponse response = service.transferBed(
+                admissionId, new BedAssignmentRequest(newBedId, "Room change"));
 
         assertThat(response.bedId()).isEqualTo(newBedId);
+        assertThat(response.admissionId()).isEqualTo(admissionId);
         assertThat(response.status()).isEqualTo("ACTIVE");
         assertThat(current.getStatus()).isEqualTo("RELEASED");
-        assertThat(oldBed.getStatus()).isEqualTo("AVAILABLE");
+        assertThat(oldBed.getStatus()).isEqualTo("CLEANING");
         assertThat(newBed.getStatus()).isEqualTo("OCCUPIED");
         verify(tariffSnapshots).lockAdmission(admissionId);
+        verify(tariffSnapshots).occupancy(any(BedAssignment.class), eq(newBed), any(java.time.Instant.class), eq(true));
         verify(authorizationService).requirePermission("IPD_BED_TRANSFER");
         verify(repository).flush();
     }
@@ -186,6 +192,35 @@ class BedAssignmentServiceTest {
                         .isEqualTo("BED_NOT_AVAILABLE"));
         verify(repository, never()).save(any(BedAssignment.class));
         verify(bedRepository, never()).save(any(Bed.class));
+    }
+
+    @Test
+    void transferRejectsCurrentBedAsDestination() {
+        UUID admissionId = UUID.randomUUID();
+        UUID bedId = UUID.randomUUID();
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
+        when(repository.findActiveForUpdate(admissionId, "ACTIVE"))
+                .thenReturn(Optional.of(activeAssignment(admissionId, bedId)));
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(bedId, "Room change")))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .satisfies(exception -> assertThat(
+                        ((com.hms.common.exception.BusinessValidationException) exception).getCode())
+                        .isEqualTo("SAME_BED_TRANSFER"));
+
+        verify(repository, never()).save(any(BedAssignment.class));
+        verify(bedRepository, never()).save(any(Bed.class));
+    }
+
+    @Test
+    void transferRejectsMissingReason() {
+        assertTransferReasonRequired(null);
+    }
+
+    @Test
+    void transferRejectsBlankReason() {
+        assertTransferReasonRequired(" \t ");
     }
 
     @Test
@@ -263,6 +298,41 @@ class BedAssignmentServiceTest {
         verify(repository, never()).save(any(BedAssignment.class));
         verify(bedRepository, never()).save(any(Bed.class));
         verify(auditService, never()).record(any());
+    }
+
+    @Test
+    void receptionistMayTransferOnlyAfterTheTransferPermissionCheck() {
+        UUID admissionId = UUID.randomUUID();
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
+        lenient().when(authorizationService.hasRole("HOSPITAL_ADMIN")).thenReturn(false);
+        lenient().when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
+        when(repository.findActiveForUpdate(admissionId, "ACTIVE")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(UUID.randomUUID(), "Room change")))
+                .isInstanceOf(ConflictException.class);
+
+        verify(authorizationService).requirePermission("IPD_BED_TRANSFER");
+        verify(repository, never()).save(any(BedAssignment.class));
+    }
+
+    @Test
+    void transferRejectsOwnerDoctorAndSuperAdminEvenIfTheyCouldOtherwisePassPermissionChecks() {
+        UUID admissionId = UUID.randomUUID();
+        when(admissionRepository.findById(admissionId)).thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
+        lenient().when(authorizationService.hasRole("HOSPITAL_ADMIN")).thenReturn(false);
+        lenient().when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(false);
+
+        for (String role : new String[] { "HOSPITAL_OWNER", "DOCTOR", "SUPER_ADMIN" }) {
+            lenient().when(authorizationService.hasRole(role)).thenReturn(true);
+            assertThatThrownBy(() -> service.transferBed(
+                    admissionId, new BedAssignmentRequest(UUID.randomUUID(), "Room change")))
+                    .isInstanceOf(AuthorizationException.class);
+        }
+
+        verify(authorizationService, never()).requirePermission("IPD_BED_TRANSFER");
+        verify(repository, never()).save(any(BedAssignment.class));
+        verify(bedRepository, never()).save(any(Bed.class));
     }
 
     @Test
@@ -445,5 +515,21 @@ class BedAssignmentServiceTest {
         assignment.setBedId(bedId);
         assignment.setStatus("ACTIVE");
         return assignment;
+    }
+
+    private void assertTransferReasonRequired(String reason) {
+        UUID admissionId = UUID.randomUUID();
+        when(admissionRepository.findById(admissionId))
+                .thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(UUID.randomUUID(), reason)))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(exception -> assertThat(((BusinessValidationException) exception).getCode())
+                        .isEqualTo("TRANSFER_REASON_REQUIRED"));
+
+        verify(authorizationService).requirePermission("IPD_BED_TRANSFER");
+        verify(repository, never()).save(any(BedAssignment.class));
+        verify(bedRepository, never()).save(any(Bed.class));
     }
 }

@@ -57,4 +57,14 @@ describe('MyProfileSecurityPage session actions', () => {
     await waitFor(() => expect(screen.getByText('Session could not be revoked.')).toBeTruthy());
     expect(screen.getByText('Other browser')).toBeTruthy();
   });
+
+  it('shows the fixed +91 prefix while editing the local phone number', async () => {
+    render(<MemoryRouter><MyProfileSecurityPage /></MemoryRouter>);
+
+    await screen.findByText('Other browser');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit Profile' })[0]);
+
+    expect(await screen.findByDisplayValue('9876543210')).toBeTruthy();
+    expect(screen.getByText('+91')).toBeTruthy();
+  });
 });

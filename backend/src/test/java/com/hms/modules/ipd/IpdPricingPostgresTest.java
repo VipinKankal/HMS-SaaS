@@ -376,7 +376,9 @@ class IpdPricingPostgresTest {
         publish(row("IPD_ADMISSION", org, null, "500", now.minusSeconds(1), null), "INITIAL");
         publish(row("IPD_BED", bed, branch, "2400", now.minusSeconds(1), null), "INITIAL");
         var admitted = admissions.create(
-                new com.hms.modules.ipd.dto.request.AdmissionRequest(patient, null, null, bed, "Clinical admission"));
+                new com.hms.modules.ipd.dto.request.AdmissionRequest(
+                        patient, null, "MEDICAL",
+                        null, bed, "Clinical admission"));
         var assigned = jdbc.queryForMap("select * from bed_assignments where admission_id=?", admitted.id());
         assertThat(jdbc.queryForObject("select sum(gross_amount) from patient_charges where admission_id=?",
                 BigDecimal.class, admitted.id())).isEqualByComparingTo("500");

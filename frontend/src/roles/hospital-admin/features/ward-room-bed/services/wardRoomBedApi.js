@@ -1,4 +1,5 @@
 import { apiFetch } from '../../../../../services/apiClient';
+import { getSessionManager } from '../../../../../services/sessionManager';
 
 const ENDPOINTS = {
   ward: '/api/v1/wards',
@@ -136,13 +137,15 @@ async function readApiResponse(response, entity) {
   return body?.data ?? body;
 }
 
-async function listAll(kind, normalize, status = 'ALL') {
+async function listAll(kind, normalize, status = 'ALL', sessionRole) {
   const records = [];
   let page = 0;
   let totalPages = 1;
+  const sessionManager = sessionRole ? getSessionManager(sessionRole) : null;
+  const fetch = sessionManager ? sessionManager.apiFetch.bind(sessionManager) : apiFetch;
   while (page < totalPages) {
     const statusParameter = kind === 'bed' ? 'configurationStatus' : 'status';
-    const response = await apiFetch(
+    const response = await fetch(
       `${ENDPOINTS[kind]}?${statusParameter}=${encodeURIComponent(status)}&page=${page}&size=${PAGE_SIZE}`, {
       method: 'GET',
       });
@@ -232,8 +235,8 @@ async function save(kind, record, isEdit) {
   return normalizeBed(result, record.bedTypes || []);
 }
 
-export const listWards = () => listAll('ward', normalizeWard);
-export const listRooms = () => listAll('room', normalizeRoom);
+export const listWards = (sessionRole) => listAll('ward', normalizeWard, 'ALL', sessionRole);
+export const listRooms = (sessionRole) => listAll('room', normalizeRoom, 'ALL', sessionRole);
 
 export async function listBeds(bedTypes) {
   return listAll('bed', (record) => normalizeBed(record, bedTypes));

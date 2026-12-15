@@ -26,7 +26,6 @@ FROM (VALUES
     ('PATIENT_REFUND_REQUEST', 'Request Patient Refund', 'PATIENT_BILLING', 'REQUEST', 'ACTIVE'),
     ('PATIENT_REFUND_APPROVE', 'Approve Patient Refund', 'PATIENT_BILLING', 'APPROVE', 'ACTIVE'),
     ('PATIENT_REFUND_PROCESS', 'Process Patient Refund', 'PATIENT_BILLING', 'PROCESS', 'ACTIVE'),
-    ('PATIENT_REFUND_EXECUTE', 'Execute Patient Refund', 'PATIENT_BILLING', 'EXECUTE', 'ACTIVE'),
     ('RADIOLOGY_REPORT_FINALIZE', 'Finalize Radiology Report', 'RADIOLOGY', 'FINALIZE', 'ACTIVE'),
     ('RADIOLOGY_REPORT_AMEND', 'Amend Radiology Report', 'RADIOLOGY', 'AMEND', 'ACTIVE'),
     ('BREAK_GLASS_REQUEST', 'Request Break Glass Access', 'BREAK_GLASS', 'REQUEST', 'ACTIVE')

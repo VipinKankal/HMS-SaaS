@@ -1162,6 +1162,14 @@
   {
     "module": "Inpatient Care",
     "method": "GET",
+    "endpoint": "/api/v1/admission-types/options",
+    "auth": "Staff JWT",
+    "description": "list fixed IPD Admission Type enum codes and display labels. Subject to hospital authentication.",
+    "handler": "AdmissionTypeController.options"
+  },
+  {
+    "module": "Inpatient Care",
+    "method": "GET",
     "endpoint": "/api/v1/admission-types",
     "auth": "Staff JWT",
     "description": "list Admission Type. Subject to service authorization, tenant scope and subscription feature checks.",

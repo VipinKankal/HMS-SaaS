@@ -23,6 +23,38 @@ Page<DoctorProfile> findByStatus(String status, Pageable pageable);
 
     Page<DoctorProfile> findBySpecialization(String specialization, Pageable pageable);
 
+@org.springframework.data.jpa.repository.Query("""
+        select count(distinct d) > 0
+        from DoctorProfile d, User u, UserBranch ub, UserRole ur, Role r,
+             UserDepartment ud, Department department
+        where d.id = :doctorId
+          and d.userId = u.id
+          and d.status = 'ACTIVE'
+          and u.organizationId = :organizationId
+          and u.status = 'ACTIVE'
+          and ub.userId = u.id
+          and ub.organizationId = :organizationId
+          and ub.branchId = :branchId
+          and ub.status = 'ACTIVE'
+          and ur.userId = u.id
+          and ur.organizationId = :organizationId
+          and ur.branchId = :branchId
+          and ur.status = 'ACTIVE'
+          and ur.roleId = r.id
+          and r.code = 'DOCTOR'
+          and r.status = 'ACTIVE'
+          and ud.userId = u.id
+          and ud.status = 'ACTIVE'
+          and department.id = ud.departmentId
+          and department.organizationId = :organizationId
+          and department.branchId = :branchId
+          and department.status = 'ACTIVE'
+        """)
+boolean existsEligibleForAdmission(
+        @org.springframework.data.repository.query.Param("doctorId") UUID doctorId,
+        @org.springframework.data.repository.query.Param("organizationId") UUID organizationId,
+        @org.springframework.data.repository.query.Param("branchId") UUID branchId);
+
         @org.springframework.data.jpa.repository.Query("""
                 select distinct new com.hms.modules.doctor.dto.response.DoctorBookingOptionResponse(
                     d.id, u.firstName, u.middleName, u.lastName, d.qualification, d.consultationDurationMinutes)
@@ -44,8 +76,8 @@ Page<DoctorProfile> findByStatus(String status, Pageable pageable);
                   and r.code = 'DOCTOR'
                   and r.status = 'ACTIVE'
                   and ud.userId = u.id
-                  and ud.departmentId = :departmentId
                   and ud.status = 'ACTIVE'
+                  and (:departmentId is null or ud.departmentId = :departmentId)
                   and department.id = ud.departmentId
                   and department.organizationId = :organizationId
                   and department.branchId = :branchId

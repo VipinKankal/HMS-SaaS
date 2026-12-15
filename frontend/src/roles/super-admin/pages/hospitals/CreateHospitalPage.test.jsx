@@ -31,7 +31,7 @@ describe('hospital payload contracts', () => {
       hospitalType: 'GENERAL',
       establishedYear: 2015,
       officialEmail: 'owner@aarogya.example',
-      contactNumber: '+911234567890',
+      contactNumber: '1234567890',
     });
   });
 
@@ -43,7 +43,7 @@ describe('hospital payload contracts', () => {
     })).toEqual({
       name: 'Aarogya Hospital',
       email: 'owner@aarogya.example',
-      phone: '+911234567890',
+      phone: '1234567890',
       addressLine1: 'Main Road',
       city: 'Jaipur',
       state: 'Rajasthan',

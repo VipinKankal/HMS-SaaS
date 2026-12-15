@@ -4,6 +4,7 @@ import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
 import com.hms.modules.ipd.service.BedAssignmentService;
+import com.hms.modules.ipd.service.BedService;
 import com.hms.modules.pricing.service.IpdPricingService;
 import com.hms.security.AuthenticatedUser;
 import com.hms.testing.PostgresTestDatabase;
@@ -61,6 +62,9 @@ class BedTransferPostgresIntegrationTest {
     @Autowired
     private BedAssignmentService transfers;
 
+    @Autowired
+    private BedService beds;
+
     private UUID organizationId;
     private UUID branchId;
     private UUID userId;
@@ -114,7 +118,7 @@ class BedTransferPostgresIntegrationTest {
 
         assertThat(result.bedId()).isEqualTo(targetBedId);
         assertThat(jdbc.queryForObject("select status from beds where id=?", String.class, currentBedId))
-                .isEqualTo("AVAILABLE");
+                .isEqualTo("CLEANING");
         assertThat(jdbc.queryForObject("select status from beds where id=?", String.class, targetBedId))
                 .isEqualTo("OCCUPIED");
         assertThat(jdbc.queryForObject(
@@ -123,6 +127,11 @@ class BedTransferPostgresIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "select count(*) from bed_assignments where admission_id=? and status='RELEASED' and bed_id=?",
                 Integer.class, admissionId, currentBedId)).isEqualTo(1);
+
+        authenticate("HOSPITAL_ADMIN", Set.of("IPD_BED_TRANSFER"));
+        beds.completeCleaning(currentBedId);
+        assertThat(jdbc.queryForObject("select status from beds where id=?", String.class, currentBedId))
+                .isEqualTo("AVAILABLE");
     }
 
     @Test

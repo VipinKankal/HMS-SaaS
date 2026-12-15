@@ -43,6 +43,7 @@ public class AdmissionReportProvider implements ReportDataProvider {
         row.put("admissionNumber", admission.getAdmissionNumber());
         row.put("patientId", admission.getPatientId() == null ? null : admission.getPatientId().toString());
         row.put("admissionTypeId", admission.getAdmissionTypeId() == null ? null : admission.getAdmissionTypeId().toString());
+        row.put("admissionTypeCode", admission.getAdmissionTypeCode());
         row.put("admittingDoctorId", admission.getAdmittingDoctorId() == null ? null : admission.getAdmittingDoctorId().toString());
         row.put("admittedAt", admission.getAdmittedAt() == null ? null : admission.getAdmittedAt().toString());
         row.put("dischargeAt", admission.getDischargeAt() == null ? null : admission.getDischargeAt().toString());

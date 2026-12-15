@@ -1,0 +1,138 @@
+import { it, vi, expect, describe, afterEach } from 'vitest';
+
+import { apiFetch } from '../../../../../services/apiClient';
+import { getSessionManager } from '../../../../../services/sessionManager';
+import {
+  fetchAllAdmissions,
+  fetchAvailableBeds,
+  fetchAdmissionsPage,
+  fetchEligibleDoctors,
+} from './ipdApi';
+
+const { sessionApiFetch } = vi.hoisted(() => ({
+  sessionApiFetch: vi.fn(),
+}));
+
+vi.mock('../../../../../services/apiClient', () => ({
+  apiFetch: vi.fn(),
+}));
+vi.mock('../../../../../services/sessionManager', () => ({
+  getSessionManager: vi.fn(() => ({ apiFetch: sessionApiFetch })),
+}));
+
+function response(data) {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ data }),
+  };
+}
+
+describe('IPD census API pagination', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('loads every admission page and retains the backend total', async () => {
+    apiFetch
+      .mockResolvedValueOnce(response({
+        content: [{ id: 'admission-1' }],
+        totalElements: 2,
+        totalPages: 2,
+      }))
+      .mockResolvedValueOnce(response({
+        content: [{ id: 'admission-2' }],
+        totalElements: 2,
+        totalPages: 2,
+      }));
+
+    const result = await fetchAllAdmissions();
+
+    expect(apiFetch).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/admissions?page=0&size=100&status=ADMITTED',
+      expect.any(Object),
+    );
+    expect(apiFetch).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/admissions?page=1&size=100&status=ADMITTED',
+      expect.any(Object),
+    );
+    expect(result).toEqual({
+      content: [{ id: 'admission-1' }, { id: 'admission-2' }],
+      totalElements: 2,
+      totalPages: 2,
+    });
+  });
+
+  it('uses the explicitly selected session for role-specific requests', async () => {
+    sessionApiFetch.mockResolvedValue(response({
+      content: [],
+      totalElements: 0,
+      totalPages: 0,
+    }));
+
+    await fetchAdmissionsPage(
+      { status: 'ADMITTED', page: 0, size: 1 },
+      'HOSPITAL_ADMIN',
+    );
+
+    expect(getSessionManager).toHaveBeenCalledWith('HOSPITAL_ADMIN');
+    expect(sessionApiFetch).toHaveBeenCalledWith(
+      '/api/v1/admissions?page=0&size=1&status=ADMITTED',
+      expect.any(Object),
+    );
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects a response without pagination metadata', async () => {
+    apiFetch.mockResolvedValue(response({ content: [] }));
+
+    await expect(fetchAdmissionsPage()).rejects.toThrow(
+      'The IPD census response has invalid pagination metadata.',
+    );
+  });
+
+  it('loads all available-bed pages through the explicitly selected session', async () => {
+    sessionApiFetch
+      .mockResolvedValueOnce(response({
+        content: [{ id: 'bed-1', status: 'AVAILABLE' }],
+        totalElements: 2,
+        totalPages: 2,
+      }))
+      .mockResolvedValueOnce(response({
+        content: [{ id: 'bed-2', status: 'AVAILABLE' }],
+        totalElements: 2,
+        totalPages: 2,
+      }));
+
+    await expect(fetchAvailableBeds('RECEPTIONIST')).resolves.toEqual([
+      { id: 'bed-1', status: 'AVAILABLE' },
+      { id: 'bed-2', status: 'AVAILABLE' },
+    ]);
+
+    expect(sessionApiFetch).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/beds/available?page=0&size=100',
+      expect.any(Object),
+    );
+    expect(sessionApiFetch).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/beds/available?page=1&size=100',
+      expect.any(Object),
+    );
+  });
+
+  it('loads eligible doctors using the current role session', async () => {
+    const doctors = [{ doctorId: 'doctor-1', firstName: 'Asha' }];
+    sessionApiFetch.mockResolvedValue(response(doctors));
+
+    await expect(fetchEligibleDoctors('HOSPITAL_ADMIN')).resolves.toEqual(doctors);
+
+    expect(getSessionManager).toHaveBeenCalledWith('HOSPITAL_ADMIN');
+    expect(sessionApiFetch).toHaveBeenCalledWith(
+      '/api/v1/doctors/booking-options',
+      expect.any(Object),
+    );
+  });
+});

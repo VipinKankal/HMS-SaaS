@@ -106,4 +106,4 @@ jobs:
       with:
         name: hms-saas-frontend-${{ github.sha }}
         path: frontend/dist
-        retention-days: 7
+        retention-days: 1

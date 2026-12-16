@@ -405,7 +405,7 @@ class IpdPricingPostgresTest {
                 "insert into admission_types(id,organization_id,name,code,status) values(?,?,'Emergency','EMERGENCY','ACTIVE')",
                 type, org);
         var admitted = admissions.create(
-                new com.hms.modules.ipd.dto.request.AdmissionRequest(patient, type, null, bed, "Emergency care"));
+                new com.hms.modules.ipd.dto.request.AdmissionRequest(patient, null, "EMERGENCY", null, bed, "Emergency care"));
         assertThat(admitted.status()).isEqualTo("ADMITTED");
         assertThat(jdbc.queryForObject("select count(*) from ipd_financial_review_requests where admission_id=?",
                 Integer.class, admitted.id())).isEqualTo(2);
@@ -423,7 +423,7 @@ class IpdPricingPostgresTest {
                 type, org);
         authenticate("RECEPTIONIST", org, branch);
         assertThatThrownBy(() -> admissions.create(
-                new com.hms.modules.ipd.dto.request.AdmissionRequest(patient, type, null, bed, "Emergency care")))
+                new com.hms.modules.ipd.dto.request.AdmissionRequest(patient, null, "EMERGENCY", null, bed, "Emergency care")))
                 .isInstanceOf(BusinessValidationException.class)
                 .hasMessageContaining("require an effective published");
         assertThat(jdbc.queryForObject("select count(*) from admissions where organization_id=?",
@@ -433,7 +433,7 @@ class IpdPricingPostgresTest {
         publish(row("IPD_BED", bed, branch, "2400", Instant.now().minusSeconds(1), null), "INITIAL");
         authenticate("RECEPTIONIST", org, branch);
         var admitted = admissions.create(
-                new com.hms.modules.ipd.dto.request.AdmissionRequest(patient, type, null, bed, "Emergency care"));
+                new com.hms.modules.ipd.dto.request.AdmissionRequest(patient, null, "EMERGENCY", null, bed, "Emergency care"));
         assertThat(jdbc.queryForObject("select ipd_daily_tariff from bed_assignments where admission_id=?",
                 BigDecimal.class, admitted.id())).isEqualByComparingTo("2400");
     }

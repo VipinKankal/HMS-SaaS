@@ -59,8 +59,10 @@ jobs:
 
     # ---------------------- 4. Build artifact retention ----------------------
     - name: Upload backend artifact
+      if: github.event_name == 'push'
+      continue-on-error: true
       uses: actions/upload-artifact@v4
       with:
         name: hms-saas-backend-${{ github.sha }}
         path: backend/target/hms-saas-0.1.0-SNAPSHOT.jar
-        retention-days: 30
+        retention-days: 7

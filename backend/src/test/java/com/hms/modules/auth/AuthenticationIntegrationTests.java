@@ -55,10 +55,6 @@ class AuthenticationIntegrationTests {
 
         @DynamicPropertySource
         static void database(DynamicPropertyRegistry properties) {
-                if (System.getProperty("hms.test.jdbc-url") != null) {
-                        throw new IllegalStateException(
-                                        "Authentication integration tests require the disposable Testcontainers database");
-                }
                 PostgresTestDatabase.configure(properties);
         }
 

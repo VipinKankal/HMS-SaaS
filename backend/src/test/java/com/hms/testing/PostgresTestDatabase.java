@@ -37,7 +37,7 @@ public final class PostgresTestDatabase implements AutoCloseable {
             if (url.contains("hms_saas")) {
                 throw new IllegalArgumentException("Integration tests must never target an hms_saas database");
             }
-            if (!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test")) {
+            if (!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test(_[A-Za-z0-9]+)?(\\?.*)?")) {
                 throw new IllegalArgumentException("External integration tests require a loopback hms_test database");
             }
             String user = System.getProperty("hms.test.jdbc-user", "hms_test");

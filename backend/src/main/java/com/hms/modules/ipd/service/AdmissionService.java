@@ -257,39 +257,19 @@ public class AdmissionService {
 
     private String resolveNewAdmissionType(AdmissionRequest request, UUID organizationId) {
         if (request.admissionTypeId() != null && request.admissionTypeCode() != null) {
-            String requestedCode = normalizeAdmissionTypeCode(request.admissionTypeCode());
-            com.hms.modules.ipd.entity.AdmissionType legacyType =
-                    admissionTypeRepository.findByIdAndOrganizationId(request.admissionTypeId(), organizationId)
-                            .filter(type -> "ACTIVE".equals(type.getStatus()))
-                            .orElseThrow(() -> new ResourceNotFoundException(
-                                    ADMISSION_TYPE_NOT_FOUND_CODE, "Admission type not found"));
-            String legacyCode = normalizeAdmissionTypeCode(legacyType.getCode());
-            if (!Objects.equals(requestedCode, legacyCode)
-                    || AdmissionType.fromCode(requestedCode).isEmpty()) {
-                throw new BusinessValidationException("ADMISSION_TYPE_INVALID",
-                        "The admission type code is not approved.");
-            }
-            return requestedCode;
+            throw new BusinessValidationException("ADMISSION_TYPE_AMBIGUOUS",
+                    "Provide either a legacy admission type ID or an approved admission type code, not both.");
         }
         if (request.admissionTypeId() != null) {
-            com.hms.modules.ipd.entity.AdmissionType legacyType =
-                    admissionTypeRepository.findByIdAndOrganizationId(request.admissionTypeId(), organizationId)
-                            .filter(type -> "ACTIVE".equals(type.getStatus()))
-                            .orElseThrow(() -> new ResourceNotFoundException(
-                                    ADMISSION_TYPE_NOT_FOUND_CODE, "Admission type not found"));
-            String legacyCode = normalizeAdmissionTypeCode(legacyType.getCode());
-            if (AdmissionType.fromCode(legacyCode).isEmpty()) {
-                throw new BusinessValidationException("ADMISSION_TYPE_INVALID",
-                        "The admission type code is not approved.");
-            }
-            return legacyCode;
+            throw new BusinessValidationException("LEGACY_ADMISSION_TYPE_NOT_ALLOWED",
+                    "Legacy admission type IDs are no longer accepted. Use an approved admission type code.");
         }
         if (request.admissionTypeCode() == null || request.admissionTypeCode().isBlank()) {
             throw new BusinessValidationException("ADMISSION_TYPE_REQUIRED",
                     "An approved admission type is required.");
         }
         return AdmissionType.fromCode(request.admissionTypeCode())
-                .map(type -> type.name())
+                .map(Enum::name)
                 .orElseThrow(() -> new BusinessValidationException(
                         "ADMISSION_TYPE_INVALID", "The admission type code is not approved."));
     }

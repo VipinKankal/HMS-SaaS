@@ -6,6 +6,7 @@ import com.hms.common.exception.*;
 import com.hms.security.AuthenticatedUser;
 import com.hms.testing.PostgresTestDatabase;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,10 +21,15 @@ import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN",
         "hms.pricing.notification-initial-delay-ms=3600000" })
+@EnabledIf("databaseAvailable")
 class IpdPricingPostgresTest {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry r) {
         PostgresTestDatabase.configure(r);
+    }
+
+    static boolean databaseAvailable() {
+        return PostgresTestDatabase.available();
     }
 
     @Autowired

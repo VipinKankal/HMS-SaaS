@@ -140,7 +140,7 @@ public class AdmissionService {
             throw new BusinessValidationException("BED_ID_REQUIRED",
                     "Receptionist admissions require an available, price-ready bed.");
         }
-        String admissionTypeCode = resolveNewAdmissionType(request);
+        String admissionTypeCode = resolveNewAdmissionType(request, organizationId);
         Patient patient = patientRepository.findForAdmissionByIdAndOrganizationId(
                 request.patientId(), organizationId).orElseThrow(() ->
                 new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found"));
@@ -255,14 +255,34 @@ public class AdmissionService {
         return toResponse(saved);
     }
 
-    private String resolveNewAdmissionType(AdmissionRequest request) {
+    private String resolveNewAdmissionType(AdmissionRequest request, UUID organizationId) {
         if (request.admissionTypeId() != null && request.admissionTypeCode() != null) {
-            throw new BusinessValidationException("ADMISSION_TYPE_AMBIGUOUS",
-                    "New admissions must use one approved admissionTypeCode without an admissionTypeId.");
+            String requestedCode = normalizeAdmissionTypeCode(request.admissionTypeCode());
+            com.hms.modules.ipd.entity.AdmissionType legacyType =
+                    admissionTypeRepository.findByIdAndOrganizationId(request.admissionTypeId(), organizationId)
+                            .filter(type -> "ACTIVE".equals(type.getStatus()))
+                            .orElseThrow(() -> new ResourceNotFoundException(
+                                    ADMISSION_TYPE_NOT_FOUND_CODE, "Admission type not found"));
+            String legacyCode = normalizeAdmissionTypeCode(legacyType.getCode());
+            if (!Objects.equals(requestedCode, legacyCode)
+                    || AdmissionType.fromCode(requestedCode).isEmpty()) {
+                throw new BusinessValidationException("ADMISSION_TYPE_INVALID",
+                        "The admission type code is not approved.");
+            }
+            return requestedCode;
         }
         if (request.admissionTypeId() != null) {
-            throw new BusinessValidationException("LEGACY_ADMISSION_TYPE_NOT_ALLOWED",
-                    "New admissions must use an approved admissionTypeCode.");
+            com.hms.modules.ipd.entity.AdmissionType legacyType =
+                    admissionTypeRepository.findByIdAndOrganizationId(request.admissionTypeId(), organizationId)
+                            .filter(type -> "ACTIVE".equals(type.getStatus()))
+                            .orElseThrow(() -> new ResourceNotFoundException(
+                                    ADMISSION_TYPE_NOT_FOUND_CODE, "Admission type not found"));
+            String legacyCode = normalizeAdmissionTypeCode(legacyType.getCode());
+            if (AdmissionType.fromCode(legacyCode).isEmpty()) {
+                throw new BusinessValidationException("ADMISSION_TYPE_INVALID",
+                        "The admission type code is not approved.");
+            }
+            return legacyCode;
         }
         if (request.admissionTypeCode() == null || request.admissionTypeCode().isBlank()) {
             throw new BusinessValidationException("ADMISSION_TYPE_REQUIRED",

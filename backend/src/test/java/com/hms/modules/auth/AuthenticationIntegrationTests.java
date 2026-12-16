@@ -45,7 +45,7 @@ import com.hms.security.JwtAccessTokenClaims;
 import com.hms.security.JwtAccessTokenService;
 
 @SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN",
-                "hms.tenant.base-domain=localhost" })
+                "hms.tenant.base-domain=localhost", "hms.rate-limit.enabled=false" })
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @EnabledIf("databaseAvailable")
 class AuthenticationIntegrationTests {

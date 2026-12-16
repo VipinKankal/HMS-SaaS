@@ -14,9 +14,11 @@ class RadiologyMigrationChainTest {
         String url=System.getProperty("hms.test.jdbc-url");
         Assumptions.assumeTrue(url!=null,"Disposable loopback PostgreSQL is required");
         if(url==null) return;
-        if(!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test")) throw new IllegalArgumentException("Disposable loopback database required");
+        if(!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test(_[A-Za-z0-9]+)*(\\?.*)?")) throw new IllegalArgumentException("Disposable loopback database required");
         String schema="radiology_chain_"+UUID.randomUUID().toString().replace("-","");
-        var dataSource=new DriverManagerDataSource(url+"?currentSchema="+schema,"hms_test","");
+        var dataSource=new DriverManagerDataSource(url+"?currentSchema="+schema,
+                System.getProperty("hms.test.jdbc-user","hms_test"),
+                System.getProperty("hms.test.jdbc-password",""));
         Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
     }
 }

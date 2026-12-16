@@ -1,5 +1,5 @@
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 
 import { PatientManagement } from './PatientManagement';
 import { fetchPatientProfile, fetchPatientDirectory } from '../services/patientApi';
@@ -219,11 +219,11 @@ describe('PatientManagement', () => {
     render(<PatientManagement initialProfilePatientId="patient-1" />);
 
     expect(await screen.findByRole('dialog', { name: 'Patient profile' })).toBeTruthy();
-    expect(screen.getByText('Demo Test Patient')).toBeTruthy();
-    expect(screen.getByText('UHID-DEMO-1')).toBeTruthy();
-    expect(screen.getByText('07700900100')).toBeTruthy();
-    expect(screen.getByText('DEMO-REG-0001')).toBeTruthy();
+    expect(await screen.findByText('Demo Test Patient')).toBeTruthy();
+    expect(await screen.findByText('UHID-DEMO-1')).toBeTruthy();
+    expect(await screen.findByText('07700900100')).toBeTruthy();
+    expect(await screen.findByText('DEMO-REG-0001')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close patient profile' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

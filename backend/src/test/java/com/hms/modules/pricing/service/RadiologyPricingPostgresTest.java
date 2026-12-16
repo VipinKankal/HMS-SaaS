@@ -38,10 +38,12 @@ class RadiologyPricingPostgresTest {
         Assumptions.assumeTrue(url != null, "Run with Test-Postgres.ps1 against its disposable database");
         if (url == null)
             return;
-        if (!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test"))
+        if (!url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]+/hms_test(_[A-Za-z0-9]+)*(\\?.*)?"))
             throw new IllegalArgumentException("Disposable loopback database required");
         String schema = "radiology_" + UUID.randomUUID().toString().replace("-", "");
-        var ds = new DriverManagerDataSource(url + "?currentSchema=" + schema, "hms_test", "");
+        var ds = new DriverManagerDataSource(url + "?currentSchema=" + schema,
+                System.getProperty("hms.test.jdbc-user", "hms_test"),
+                System.getProperty("hms.test.jdbc-password", ""));
         Flyway.configure().dataSource(ds).schemas(schema).defaultSchema(schema).load().migrate();
         jdbc = new JdbcTemplate(ds);
         tx = new TransactionTemplate(new DataSourceTransactionManager(ds));

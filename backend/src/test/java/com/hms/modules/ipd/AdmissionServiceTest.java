@@ -132,7 +132,7 @@ class AdmissionServiceTest {
         assertThat(response.createdByName()).isEqualTo("Test Receptionist");
         assertThat(response.createdByRole()).isEqualTo("RECEPTIONIST");
         assertThat(response.createdAt()).isNotNull();
-        verify(authorizationService).requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
+        verify(authorizationService).requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER", "RECEPTIONIST");
         verify(auditService).record(any());
     }
 

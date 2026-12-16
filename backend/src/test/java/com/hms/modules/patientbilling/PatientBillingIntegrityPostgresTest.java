@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -23,7 +22,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.core.io.ClassPathResource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
-import com.hms.testing.PostgresTestDatabase;
 
 @EnabledIf("databaseAvailable")
 class PatientBillingIntegrityPostgresTest {

@@ -269,7 +269,7 @@ public class AdmissionService {
                     "An approved admission type is required.");
         }
         return AdmissionType.fromCode(request.admissionTypeCode())
-                .map(Enum::name)
+            .map(admissionType -> admissionType.name())
                 .orElseThrow(() -> new BusinessValidationException(
                         "ADMISSION_TYPE_INVALID", "The admission type code is not approved."));
     }

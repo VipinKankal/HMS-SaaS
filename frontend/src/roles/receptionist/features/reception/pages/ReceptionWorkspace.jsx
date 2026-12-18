@@ -283,6 +283,7 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
               canDischarge={canDischarge}
               canViewDischarges={canViewDischarges}
               canViewPatientIdentifiers={canViewPatientIdentifiers}
+              onOpenBilling={() => navigate('Billing & Payments')}
             />
           ) : (
             <ReceptionOverview onNavigate={navigate} onBook={bookAppointment} />

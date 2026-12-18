@@ -41,7 +41,18 @@ public record AdmissionResponse(
         String attendantMobile,
         UUID createdBy,
         String createdByName,
-        String createdByRole
+        String createdByRole,
+        BigDecimal balance,
+        String billingStatus,
+        UUID billId,
+        String billNumber,
+        BigDecimal totalCharges,
+        BigDecimal paidAmount,
+        BigDecimal outstandingAmount,
+        String paymentStatus,
+        UUID receiptId,
+        String receiptNumber,
+        boolean financialReviewRequired
 ) {
     public AdmissionResponse(UUID id, UUID organizationId, UUID branchId, UUID patientId,
                              UUID admissionTypeId, String admissionNumber, UUID admittingDoctorId,
@@ -52,6 +63,31 @@ public record AdmissionResponse(
                 null, null, null, null, null, null, null, null, null, null,
                 null, null, null,
                 null, null, null, null, null, null, null, null,
-                null, null, null);
+                null, null, null, null);
+    }
+
+    public AdmissionResponse(UUID id, UUID organizationId, UUID branchId, UUID patientId,
+                             UUID admissionTypeId, String admissionNumber, UUID admittingDoctorId,
+                             Instant admittedAt, Instant dischargeAt, String status, String reason,
+                             Instant createdAt, Instant updatedAt, String admissionTypeCode,
+                             String admissionTypeLabel, String admissionTypeLegacyCode,
+                             String admissionSource, String admissionPriority, UUID attendingDoctorId,
+                             String referringDoctorName, String referringHospital,
+                             String departmentSpecialty, String referralNotes, String paymentCategory,
+                             String insuranceCompany, String policyNumber, String tpaName,
+                             String corporateCompanyName, String preAuthorizationNumber,
+                             BigDecimal estimatedDepositAmount, String paymentRemarks,
+                             String attendantName, String attendantRelationship, String attendantMobile,
+                             UUID createdBy, String createdByName, String createdByRole,
+                             BigDecimal balance) {
+        this(id, organizationId, branchId, patientId, admissionTypeId, admissionNumber,
+                admittingDoctorId, admittedAt, dischargeAt, status, reason, createdAt, updatedAt,
+                admissionTypeCode, admissionTypeLabel, admissionTypeLegacyCode, admissionSource,
+                admissionPriority, attendingDoctorId, referringDoctorName, referringHospital,
+                departmentSpecialty, referralNotes, paymentCategory, insuranceCompany, policyNumber,
+                tpaName, corporateCompanyName, preAuthorizationNumber, estimatedDepositAmount,
+                paymentRemarks, attendantName, attendantRelationship, attendantMobile, createdBy,
+                createdByName, createdByRole, balance,
+                null, null, null, null, null, null, null, null, null, false);
     }
 }

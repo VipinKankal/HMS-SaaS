@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, BedDouble, ChevronDown, ArrowLeftRight } from 'lucide-react';
 
+import IPDPatientAdmissionFields from './IPDPatientAdmissionFields';
 import {
   fetchBed,
   transferBed,
@@ -19,12 +20,13 @@ function bedLabel(bed) {
 }
 
 export function IPDTransferForm({
-  admission,
-  patient,
+  admission = null,
+  patient = null,
   sessionRole,
   onCancel = () => {},
   onSubmit = () => {},
 }) {
+  const [selectedAdmission, setSelectedAdmission] = useState(() => (admission?.id ? admission : null));
   const [loading, setLoading] = useState(true);
   const [loadingError, setLoadingError] = useState('');
   const [optionsAttempt, setOptionsAttempt] = useState(0);
@@ -41,6 +43,15 @@ export function IPDTransferForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [closed, setClosed] = useState(false);
+  const activeAdmission = admission?.id ? admission : selectedAdmission;
+
+  function handleAdmissionSelection({ admission: nextAdmission }) {
+    setSelectedAdmission(nextAdmission);
+    setDestinationBedId('');
+    setReason('');
+    setReview(false);
+    setError('');
+  }
 
   function handleCancel(event) {
     event?.preventDefault();
@@ -51,9 +62,13 @@ export function IPDTransferForm({
 
   useEffect(() => {
     let active = true;
-    if (!admission?.id) {
+    if (!activeAdmission?.id) {
       setLoading(false);
-      setLoadingError('The selected admission is unavailable.');
+      setLoadingError('');
+      setAssignment(null);
+      setCurrentBed(null);
+      setAvailableBeds([]);
+      setDestinationBedId('');
       return () => {
         active = false;
       };
@@ -61,7 +76,7 @@ export function IPDTransferForm({
     setLoading(true);
     setLoadingError('');
     Promise.all([
-      fetchActiveBedAssignment(admission.id, sessionRole),
+      fetchActiveBedAssignment(activeAdmission.id, sessionRole),
       fetchAvailableBeds(sessionRole),
     ]).then(async ([currentAssignment, beds]) => {
       if (!currentAssignment?.id || !currentAssignment?.bedId
@@ -82,7 +97,7 @@ export function IPDTransferForm({
     return () => {
       active = false;
     };
-  }, [admission?.id, sessionRole, optionsAttempt]);
+  }, [activeAdmission?.id, sessionRole, optionsAttempt]);
 
   useEffect(() => {
     let active = true;
@@ -118,7 +133,7 @@ export function IPDTransferForm({
     setSubmitting(true);
     try {
       const [currentAssignment, refreshedBeds, refreshedPricing] = await Promise.all([
-        fetchActiveBedAssignment(admission.id, sessionRole),
+        fetchActiveBedAssignment(activeAdmission.id, sessionRole),
         fetchAvailableBeds(sessionRole),
         fetchEffectiveBedPricing(destinationBedId, sessionRole),
       ]);
@@ -140,7 +155,7 @@ export function IPDTransferForm({
         setReview(false);
         throw new Error('Published pricing is not available for the selected bed.');
       }
-      const result = await transferBed(admission.id, {
+      const result = await transferBed(activeAdmission.id, {
         bedId: destinationBedId,
         reason: reason.trim(),
       }, sessionRole);
@@ -153,17 +168,24 @@ export function IPDTransferForm({
   }
 
   return (
-    <div className="ipd-modal-backdrop" onClick={handleCancel}>
-      <div className="ipd-modal-card" onClick={(event) => event.stopPropagation()}>
+    <div className="ipd-admission-drawer-backdrop" onClick={handleCancel}>
+      <div
+        className="ipd-admission-drawer ipd-discharge-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ipd-transfer-title"
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="ipd-modal-header">
           <div className="ipd-modal-title-group">
             <span className="ipd-modal-icon"><BedDouble size={18} /></span>
             <div>
-              <div className="ipd-modal-eyebrow">LIVE IPD WORKFLOW</div>
-              <h3 className="ipd-modal-title">Transfer bed</h3>
-              <p className="ipd-modal-subtitle">
-                {patient?.firstName || admission.patientName || 'Patient'} · {admission.admissionNumber || admission.id}
-              </p>
+              <h3 id="ipd-transfer-title" className="ipd-modal-title">Transfer bed</h3>
+              {activeAdmission && (
+                <p className="ipd-modal-subtitle">
+                  {patient?.firstName || activeAdmission.patientName || 'Patient'} · {activeAdmission.admissionNumber || activeAdmission.id}
+                </p>
+              )}
             </div>
           </div>
           <button type="button" className="ipd-modal-close" aria-label="Close" onClick={handleCancel}>
@@ -171,11 +193,17 @@ export function IPDTransferForm({
           </button>
         </div>
 
-        <form className="ipd-modal-body" onSubmit={(event) => {
+        <form className="ipd-modal-body ipd-discharge-modal-body" onSubmit={(event) => {
           event.preventDefault();
           if (!review && canReview) setReview(true);
           else if (review) handleConfirm();
         }}>
+          <IPDPatientAdmissionFields
+            sessionRole={sessionRole}
+            initialAdmission={admission?.id ? admission : null}
+            initialPatient={patient}
+            onSelectionChange={handleAdmissionSelection}
+          />
           {loading && <div role="status">Loading active bed assignment…</div>}
           {loadingError && (
             <div role="alert">
@@ -198,14 +226,18 @@ export function IPDTransferForm({
             </div>
           )}
 
-          {!loading && assignment && currentBed && !review && (
+          {!review && (
             <>
+              {activeAdmission && !loading && !assignment && !loadingError && (
+                <div role="status">Select an active admission to load the current bed placement.</div>
+              )}
               <div className="ipd-form-group">
                 <label htmlFor="ipd-transfer-bed">Available destination bed</label>
                 <div className="ipd-select-wrap full">
                   <select
                     id="ipd-transfer-bed"
                     value={destinationBedId}
+                    disabled={loading || !assignment}
                     onChange={(event) => {
                       setError('');
                       setDestinationBedId(event.target.value);
@@ -244,6 +276,7 @@ export function IPDTransferForm({
                   id="ipd-transfer-reason"
                   rows={3}
                   value={reason}
+                  disabled={loading || !assignment}
                   onChange={(event) => setReason(event.target.value)}
                   required
                 />

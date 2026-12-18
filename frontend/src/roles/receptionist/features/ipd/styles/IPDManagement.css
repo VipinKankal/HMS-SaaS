@@ -72,6 +72,32 @@
   padding-top: 12px;
 }
 
+.ipd-header-action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--ipd-text-secondary);
+  background: #eef0f1;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.ipd-header-action-pill:hover:not(:disabled) {
+  background: #e4e7e8;
+}
+
+.ipd-header-action-pill:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 /* Buttons */
 .ipd-btn-secondary {
   display: inline-flex;
@@ -118,23 +144,10 @@
   cursor: not-allowed;
 }
 
-/* Demo Notice Banner */
-.ipd-demo-banner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--ipd-surface);
-  border: 1px solid var(--ipd-border);
-  border-radius: 10px;
-  padding: 11px 16px;
-  font-size: 12.5px;
-  color: var(--ipd-text-secondary);
-  margin-bottom: 18px;
-}
-
-.ipd-demo-banner strong {
-  color: var(--ipd-text-main);
-  font-weight: 600;
+.ipd-admissions-add-button {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
 }
 
 .ipd-banner-icon {
@@ -295,6 +308,11 @@
   color: var(--ipd-text-secondary);
   cursor: pointer;
   transition: all 0.15s ease;
+}
+
+.ipd-seg-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .ipd-seg-btn.active {
@@ -489,6 +507,15 @@
   font-size: 17px;
   font-weight: 600;
   color: var(--ipd-text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ipd-bed-type-inline {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ipd-text-muted);
 }
 
 .ipd-entity-sub {
@@ -594,6 +621,8 @@
   font-weight: 500;
   padding: 3px 10px;
   border-radius: 999px;
+  white-space: nowrap;
+  text-transform: capitalize;
 }
 
 .ipd-status-dot {
@@ -639,8 +668,69 @@
 
 .ipd-table {
   width: 100%;
+  min-width: 760px;
+  table-layout: fixed;
   border-collapse: collapse;
   text-align: left;
+}
+
+.ipd-table th,
+.ipd-table td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.ipd-admissions-table.has-actions th:nth-child(1) { width: 24%; }
+.ipd-admissions-table.has-actions th:nth-child(2) { width: 18%; }
+.ipd-admissions-table.has-actions th:nth-child(3) { width: 14%; }
+.ipd-admissions-table.has-actions th:nth-child(4) { width: 14%; }
+.ipd-admissions-table.has-actions th:nth-child(5) { width: 9%; }
+.ipd-admissions-table.has-actions th:nth-child(6) { width: 10%; }
+.ipd-admissions-table.has-actions th:nth-child(7) { width: 11%; }
+
+.ipd-table.ipd-admissions-table th {
+  padding: 8px;
+  font-size: 9px;
+}
+
+.ipd-table.ipd-admissions-table td {
+  padding: 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ipd-admissions-table .ipd-patient-cell {
+  gap: 8px;
+}
+
+.ipd-admissions-table .ipd-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 10px;
+}
+
+.ipd-admissions-table .ipd-patient-name,
+.ipd-admissions-table .ipd-patient-ids {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ipd-admissions-table .ipd-patient-name {
+  font-size: 12px;
+}
+
+.ipd-admissions-table .ipd-patient-ids {
+  margin-top: 1px;
+  font-size: 10px;
+}
+
+.ipd-admissions-table .ipd-status-pill {
+  padding: 3px 7px;
+  font-size: 10px;
 }
 
 .ipd-table th {
@@ -672,6 +762,10 @@
   display: flex;
   align-items: center;
   gap: 11px;
+}
+
+.ipd-patient-cell > div {
+  min-width: 0;
 }
 
 .ipd-avatar {
@@ -720,24 +814,25 @@
   width: 30px;
   height: 30px;
   border-radius: 7px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ipd-primary);
+  border: 1px solid var(--ipd-border);
+  background: var(--ipd-surface);
+  color: var(--ipd-text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.ipd-icon-action:hover {
-  background: #f1f5f3;
-  color: var(--ipd-text-main);
-  border-color: var(--ipd-border);
+.ipd-icon-action:hover:not(:disabled) {
+  background: var(--ipd-primary-soft);
+  color: var(--ipd-primary);
+  border-color: var(--ipd-primary-soft);
 }
 
 .ipd-icon-action:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 .ipd-complete-discharge-btn {
@@ -946,6 +1041,566 @@
   gap: 14px;
 }
 
+.ipd-discharge-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ipd-discharge-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ipd-discharge-field > label {
+  color: var(--ipd-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ipd-discharge-field input,
+.ipd-discharge-field select,
+.ipd-discharge-field textarea {
+  width: 100%;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--ipd-border-strong);
+  border-radius: 8px;
+  outline: none;
+  color: var(--ipd-text-main);
+  background: var(--ipd-field-bg);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ipd-discharge-field textarea {
+  min-height: 62px;
+  resize: vertical;
+}
+
+.ipd-discharge-field input:focus,
+.ipd-discharge-field select:focus,
+.ipd-discharge-field textarea:focus {
+  border-color: var(--ipd-primary);
+  box-shadow: 0 0 0 3px rgba(31, 110, 80, 0.12);
+}
+
+.ipd-discharge-from {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 10px;
+  background: var(--ipd-surface-subtle);
+}
+
+.ipd-discharge-from-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ipd-discharge-from-header h4 {
+  margin: 0;
+  color: var(--ipd-text-main);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ipd-discharge-from-header [role="status"] {
+  color: var(--ipd-text-muted);
+  font-size: 11px;
+}
+
+.ipd-discharge-location-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0;
+}
+
+.ipd-discharge-location-grid > div {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 8px;
+  background: var(--ipd-surface);
+}
+
+.ipd-discharge-location-grid dt {
+  color: var(--ipd-text-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.ipd-discharge-location-grid dd {
+  overflow-wrap: anywhere;
+  margin: 5px 0 0;
+  color: var(--ipd-text-main);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ipd-discharge-location-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ipd-rose-text);
+  font-size: 12px;
+}
+
+.ipd-discharge-review-button {
+  align-self: flex-start;
+}
+
+.ipd-discharge-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 10px;
+  background: var(--ipd-surface-subtle);
+}
+
+.ipd-discharge-form > h4 {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ipd-text-main);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ipd-discharge-reason {
+  grid-column: 1 / -1;
+}
+
+.ipd-discharge-form > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.ipd-financial-verification {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 12px;
+  background: var(--ipd-surface);
+}
+
+.ipd-financial-verification-header,
+.ipd-financial-verification-body {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ipd-financial-verification-header {
+  align-items: center;
+}
+
+.ipd-financial-verification-icon {
+  display: flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: #16877d;
+  background: #e8f6f3;
+}
+
+.ipd-financial-status {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: var(--ipd-amber-text);
+  background: var(--ipd-amber-soft);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.ipd-financial-status > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ipd-financial-status.is-paid {
+  color: var(--ipd-primary-soft-text);
+  background: var(--ipd-primary-soft);
+}
+
+.ipd-financial-verification-body {
+  align-items: stretch;
+  border: 1px solid var(--ipd-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.ipd-financial-summary {
+  min-width: 0;
+  flex: 1;
+  padding: 16px;
+}
+
+.ipd-financial-outstanding {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ipd-border);
+}
+
+.ipd-financial-outstanding > span {
+  color: var(--ipd-text-secondary);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.ipd-financial-outstanding > strong {
+  color: var(--ipd-amber-text);
+  font-size: 23px;
+  font-weight: 650;
+}
+
+.ipd-financial-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ipd-border);
+}
+
+.ipd-financial-breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ipd-text-muted);
+  font-size: 10px;
+}
+
+.ipd-financial-breakdown dt {
+  min-width: 0;
+}
+
+.ipd-financial-breakdown dt small {
+  display: block;
+  margin-top: 2px;
+  font-size: 8px;
+}
+
+.ipd-financial-breakdown dd {
+  margin: 0;
+  color: var(--ipd-text-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ipd-financial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-top: 12px;
+}
+
+.ipd-financial-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  color: #16877d;
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ipd-financial-notice {
+  display: flex;
+  flex: 0 0 230px;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  color: #7d9996;
+  background: #f4f8f7;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.ipd-financial-notice svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.ipd-financial-notice p {
+  margin: 0;
+}
+
+.ipd-handover-information {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 12px;
+  background: var(--ipd-surface);
+}
+
+.ipd-handover-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ipd-handover-header h4 {
+  margin: 0;
+  color: var(--ipd-text-main);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ipd-handover-header > span {
+  flex-shrink: 0;
+  padding: 5px 8px;
+  border-radius: 999px;
+  color: var(--ipd-text-muted);
+  background: var(--ipd-surface-subtle);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.ipd-handover-header > span.is-verified {
+  color: var(--ipd-primary-soft-text);
+  background: var(--ipd-primary-soft);
+}
+
+.ipd-handover-staff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 8px;
+  background: var(--ipd-surface-subtle);
+}
+
+.ipd-handover-staff > span {
+  color: var(--ipd-text-muted);
+  font-size: 10px;
+}
+
+.ipd-handover-staff > strong {
+  color: var(--ipd-text-main);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ipd-handover-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ipd-medical-clearance {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 12px;
+  background: var(--ipd-surface);
+}
+
+.ipd-medical-clearance-header,
+.ipd-medical-clearance-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ipd-medical-clearance-header {
+  justify-content: space-between;
+}
+
+.ipd-medical-clearance-icon {
+  display: flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: #16877d;
+  background: #e8f6f3;
+}
+
+.ipd-medical-clearance-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ipd-medical-clearance-title-row > span {
+  color: var(--ipd-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.ipd-medical-clearance-title-row h4 {
+  margin: 0;
+  color: var(--ipd-text-main);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ipd-medical-clearance-heading p,
+.ipd-medical-clearance-content p {
+  margin: 3px 0 0;
+  color: var(--ipd-text-muted);
+  font-size: 11px;
+}
+
+.ipd-medical-clearance-status {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: var(--ipd-text-secondary);
+  background: var(--ipd-surface-subtle);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.ipd-medical-clearance-status > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ipd-text-muted);
+}
+
+.ipd-medical-clearance-status.is-cleared {
+  color: var(--ipd-primary-soft-text);
+  background: var(--ipd-primary-soft);
+}
+
+.ipd-medical-clearance-status.is-cleared > span {
+  background: var(--ipd-primary);
+}
+
+.ipd-medical-clearance-status.is-pending > span {
+  background: var(--ipd-amber-text);
+}
+
+.ipd-medical-clearance-status.is-rejected {
+  color: var(--ipd-rose-text);
+  background: var(--ipd-rose-soft);
+}
+
+.ipd-medical-clearance-status.is-rejected > span {
+  background: var(--ipd-rose-text);
+}
+
+.ipd-medical-clearance-record {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 10px;
+  background: var(--ipd-surface-subtle);
+}
+
+.ipd-medical-clearance-record.is-cleared {
+  background: #f5faf8;
+}
+
+.ipd-medical-clearance-check {
+  display: flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--ipd-text-muted);
+  background: var(--ipd-surface);
+}
+
+.ipd-medical-clearance-record.is-cleared .ipd-medical-clearance-check {
+  color: var(--ipd-primary);
+  background: var(--ipd-primary-soft);
+}
+
+.ipd-medical-clearance-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.ipd-medical-clearance-content > strong {
+  color: var(--ipd-text-main);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ipd-medical-clearance-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 10px;
+}
+
+.ipd-medical-clearance-meta > span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ipd-medical-clearance-meta small {
+  color: var(--ipd-text-muted);
+  font-size: 8px;
+  font-weight: 500;
+}
+
+.ipd-medical-clearance-meta strong {
+  color: var(--ipd-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.ipd-medical-clearance-shield {
+  display: flex;
+  flex: 0 0 38px;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 42px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 8px;
+  color: var(--ipd-primary);
+  background: var(--ipd-surface);
+}
+
 .ipd-admission-drawer .ipd-modal-body {
   flex: 1;
   min-height: 0;
@@ -1044,6 +1699,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   padding: 6px 10px;
   border-radius: 999px;
   font-size: 12px;
@@ -1068,6 +1724,31 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.ipd-form-inline-options {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.ipd-form-inline-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ipd-text-primary);
+  cursor: pointer;
+}
+
+.ipd-form-inline-options input[type="radio"] {
+  width: auto;
+  margin: 0;
+}
+
+.ipd-payment-heading {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ipd-border);
 }
 
 .ipd-form-group label {
@@ -1108,15 +1789,47 @@
   box-shadow: 0 0 0 3px rgba(31, 110, 80, 0.12);
 }
 
-.ipd-pricing-chip {
-  display: inline-flex;
-  align-self: flex-start;
-  padding: 4px 10px;
-  border-radius: 999px;
+.ipd-admission-price-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
   background: var(--ipd-primary-soft);
   color: var(--ipd-primary-soft-text);
   font-size: 12px;
-  font-weight: 600;
+}
+
+.ipd-admission-price-summary strong {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ipd-admission-balance-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 8px;
+  background: var(--ipd-surface);
+}
+
+.ipd-admission-balance-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ipd-admission-balance-summary span {
+  color: var(--ipd-text-muted);
+  font-size: 12px;
+}
+
+.ipd-admission-balance-summary strong {
+  color: var(--ipd-text-main);
+  font-size: 14px;
 }
 
 .ipd-form-alert {
@@ -1361,13 +2074,57 @@
   .ipd-bed-allocation-grid {
     grid-template-columns: 1fr;
   }
+  .ipd-admission-balance-summary {
+    grid-template-columns: 1fr;
+  }
   .ipd-admission-drawer-backdrop {
     padding: 12px;
+  }
+  .ipd-modal-backdrop {
+    padding: 12px;
+  }
+  .ipd-discharge-form {
+    grid-template-columns: 1fr;
+  }
+  .ipd-financial-verification-body {
+    flex-direction: column;
+  }
+  .ipd-handover-fields {
+    grid-template-columns: 1fr;
+  }
+  .ipd-financial-notice {
+    flex-basis: auto;
+  }
+  .ipd-discharge-location-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ipd-medical-clearance-header {
+    align-items: flex-start;
+  }
+  .ipd-medical-clearance-record {
+    align-items: flex-start;
+  }
+  .ipd-medical-clearance-shield {
+    display: none;
+  }
+  .ipd-discharge-form > button {
+    grid-column: auto;
   }
   .ipd-admission-drawer {
     width: 100%;
     max-height: 94vh;
     max-height: 94dvh;
     border-radius: 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  .ipd-discharge-location-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ipd-discharge-location-error {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }

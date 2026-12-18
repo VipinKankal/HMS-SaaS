@@ -62,8 +62,8 @@ export function fetchAllBeds(sessionRole) {
   return fetchAllPages(fetchBedsPage, { size: 100 }, sessionRole);
 }
 
-export function fetchAllAdmissions(sessionRole) {
-  return fetchAllPages(fetchAdmissionsPage, { status: 'ADMITTED', size: 100 }, sessionRole);
+export function fetchAllAdmissions(sessionRole, status = 'ADMITTED') {
+  return fetchAllPages(fetchAdmissionsPage, { status, size: 100 }, sessionRole);
 }
 
 export async function fetchBeds(sessionRole) {
@@ -119,6 +119,10 @@ export async function fetchEligibleDoctors(sessionRole) {
 
 export function fetchBed(bedId, sessionRole) {
   return request(`/api/v1/beds/${encodeURIComponent(bedId)}`, {}, sessionRole);
+}
+
+export function fetchRoom(roomId, sessionRole) {
+  return request(`/api/v1/rooms/${encodeURIComponent(roomId)}`, {}, sessionRole);
 }
 
 export function fetchActiveBedAssignment(admissionId, sessionRole) {

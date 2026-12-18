@@ -3,6 +3,7 @@ import { it, vi, expect, describe, afterEach } from 'vitest';
 import { apiFetch } from '../../../../../services/apiClient';
 import { getSessionManager } from '../../../../../services/sessionManager';
 import {
+  fetchRoom,
   fetchAllAdmissions,
   fetchAvailableBeds,
   fetchAdmissionsPage,
@@ -63,6 +64,22 @@ describe('IPD census API pagination', () => {
       totalElements: 2,
       totalPages: 2,
     });
+  });
+
+  it('loads discharged admissions using the backend status filter', async () => {
+    apiFetch.mockResolvedValue(response({
+      content: [{ id: 'admission-discharged', status: 'DISCHARGED' }],
+      totalElements: 1,
+      totalPages: 1,
+    }));
+
+    const result = await fetchAllAdmissions(undefined, 'DISCHARGED');
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/admissions?page=0&size=100&status=DISCHARGED',
+      expect.any(Object),
+    );
+    expect(result.content).toEqual([{ id: 'admission-discharged', status: 'DISCHARGED' }]);
   });
 
   it('uses the explicitly selected session for role-specific requests', async () => {
@@ -132,6 +149,21 @@ describe('IPD census API pagination', () => {
     expect(getSessionManager).toHaveBeenCalledWith('HOSPITAL_ADMIN');
     expect(sessionApiFetch).toHaveBeenCalledWith(
       '/api/v1/doctors/booking-options',
+      expect.any(Object),
+    );
+  });
+
+  it('loads current room details using the current role session', async () => {
+    sessionApiFetch.mockResolvedValue(response({ id: 'room-1', roomType: 'GENERAL' }));
+
+    await expect(fetchRoom('room-1', 'RECEPTIONIST')).resolves.toEqual({
+      id: 'room-1',
+      roomType: 'GENERAL',
+    });
+
+    expect(getSessionManager).toHaveBeenCalledWith('RECEPTIONIST');
+    expect(sessionApiFetch).toHaveBeenCalledWith(
+      '/api/v1/rooms/room-1',
       expect.any(Object),
     );
   });

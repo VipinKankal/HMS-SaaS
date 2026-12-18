@@ -48,6 +48,33 @@ describe('BillingPayments', () => {
     fetchPatientRefunds.mockResolvedValue([]);
   });
 
+  it('shows built-in billing groups and compact payment controls in the header', async () => {
+    fetchPaymentMethods.mockResolvedValue([]);
+    fetchPatientDirectory.mockResolvedValue({ content: [], totalPages: 1 });
+    fetchBillingRecords.mockResolvedValue([]);
+
+    render(<BillingPayments />);
+
+    expect(await screen.findByText('New admission')).toBeInTheDocument();
+    for (const group of [
+      'New admission',
+      'Discharge',
+      'Transfer',
+      'Lab services',
+      'Radiology services',
+    ]) {
+      expect(screen.getByText(group)).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('button', { name: 'Add group' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collect payment' })).toHaveClass(
+      'billing-group-pill'
+    );
+    const invoiceSection = screen.getByRole('region', { name: 'Patient invoices' });
+    expect(within(invoiceSection).getByRole('button', { name: 'Export' })).toHaveClass(
+      'billing-export-button'
+    );
+  });
+
   it('shows invoice rows and opens the payment dialog from an outstanding invoice', async () => {
     fetchPaymentMethods.mockResolvedValue([]);
     fetchPatientDirectory.mockResolvedValue({

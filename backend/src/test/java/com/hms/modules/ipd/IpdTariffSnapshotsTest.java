@@ -1,5 +1,6 @@
 package com.hms.modules.ipd;
 
+import com.hms.modules.ipd.dto.request.AdmissionRequest;
 import com.hms.modules.ipd.entity.Admission;
 import com.hms.modules.ipd.service.IpdBillingService;
 import com.hms.modules.ipd.service.IpdTariffSnapshots;
@@ -7,6 +8,8 @@ import com.hms.modules.pricing.service.IpdPricingService;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,29 +27,36 @@ class IpdTariffSnapshotsTest {
     private final IpdTariffSnapshots service = new IpdTariffSnapshots(pricing, jdbc, billing);
 
     @Test
-    void emergencyLookupSupportsEnumCodesAndLegacyMasterCodes() {
+    void missingAllAdmissionPricingReturnsPendingReview() {
         UUID admissionId = UUID.randomUUID();
         when(pricing.resolve(any(), anyString(), any(), any(), any())).thenReturn(null);
-        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(admissionId))).thenReturn(true);
 
-        assertThatCode(() -> service.admission(admission(admissionId))).doesNotThrowAnyException();
+        IpdBillingService.AdmissionBillingResult result = service.admission(admission(admissionId));
 
-        org.mockito.ArgumentCaptor<String> query = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(jdbc).queryForObject(query.capture(), eq(Boolean.class), eq(admissionId));
-        assertThat(query.getValue()).contains("a.admission_type_code = 'EMERGENCY'")
-                .contains("from admission_types t")
-                .contains("upper(t.code) = 'EMERGENCY'");
+        assertThat(result.financialReviewRequired()).isTrue();
     }
 
     @Test
-    void nonEmergencyAdmissionCanProceedWithoutSeparateAdmissionPricing() {
+    void nonEmergencyAdmissionUsesEffectiveBedPricingWhenSeparateAdmissionPricingIsMissing() {
         UUID admissionId = UUID.randomUUID();
-        when(pricing.resolve(any(), anyString(), any(), any(), any())).thenReturn(null);
-        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(admissionId))).thenReturn(false);
-
+        UUID bedId = UUID.randomUUID();
         Admission admission = admission(admissionId);
         admission.setAdmissionTypeCode("ELECTIVE");
-        assertThatCode(() -> service.admission(admission)).doesNotThrowAnyException();
+        admission.setAdmittedAt(Instant.parse("2026-12-17T12:00:00Z"));
+        IpdPricingService.Effective accommodation = new IpdPricingService.Effective(
+                UUID.randomUUID(), new BigDecimal("1999.0000"), "INR", admission.getBranchId(),
+                admission.getAdmittedAt(), "IPD_BED", bedId, UUID.randomUUID());
+        when(pricing.resolve(any(), anyString(), any(), any(), any())).thenReturn(null);
+        when(pricing.accommodation(admission.getOrganizationId(), admission.getBranchId(), bedId,
+                admission.getAdmittedAt())).thenReturn(accommodation);
+        when(jdbc.queryForMap(anyString(), eq(admissionId))).thenReturn(java.util.Map.of());
+
+        AdmissionRequest request = new AdmissionRequest(UUID.randomUUID(), null, "ELECTIVE", null,
+                bedId, "Observation");
+        assertThatCode(() -> service.admission(admission, request)).doesNotThrowAnyException();
+
+        verify(pricing).accommodation(admission.getOrganizationId(), admission.getBranchId(), bedId,
+                admission.getAdmittedAt());
     }
 
     private static Admission admission(UUID id) {

@@ -1,21 +1,39 @@
 package com.hms.modules.ipd.mapper;
 
+import java.math.BigDecimal;
+
 import com.hms.modules.ipd.dto.request.AdmissionRequest;
 import com.hms.modules.ipd.dto.response.AdmissionResponse;
 import com.hms.modules.ipd.entity.Admission;
 import com.hms.modules.ipd.enums.AdmissionType;
 import com.hms.modules.ipd.enums.LegacyAdmissionTypeCode;
+import com.hms.modules.ipd.service.IpdBillingService.AdmissionBillingResult;
 
 public final class AdmissionMapper {
 
     private AdmissionMapper() { }
 
     public static AdmissionResponse toResponse(Admission entity) {
-        return toResponse(entity, null);
+        return toResponse(entity, null, null);
     }
 
     public static AdmissionResponse toResponse(
             Admission entity, com.hms.modules.ipd.entity.AdmissionType legacyType) {
+        return toResponse(entity, legacyType, null);
+    }
+
+    public static AdmissionResponse toResponse(
+            Admission entity,
+            com.hms.modules.ipd.entity.AdmissionType legacyType,
+            BigDecimal balance) {
+        return toResponse(entity, legacyType, balance, null);
+    }
+
+    public static AdmissionResponse toResponse(
+            Admission entity,
+            com.hms.modules.ipd.entity.AdmissionType legacyType,
+            BigDecimal balance,
+            AdmissionBillingResult billing) {
         String storedCode = entity.getAdmissionTypeCode();
         String masterCode = legacyType == null ? null : legacyType.getCode();
         String code = storedCode == null ? masterCode : storedCode;
@@ -68,7 +86,18 @@ public final class AdmissionMapper {
                 entity.getAttendantMobile(),
                 entity.getCreatedBy(),
                 entity.getCreatedByName(),
-                entity.getCreatedByRole());
+                entity.getCreatedByRole(),
+                balance,
+                billing == null ? null : billing.billingStatus(),
+                billing == null ? null : billing.billId(),
+                billing == null ? null : billing.billNumber(),
+                billing == null ? null : billing.totalCharges(),
+                billing == null ? null : billing.paidAmount(),
+                billing == null ? null : billing.outstandingAmount(),
+                billing == null ? null : billing.paymentStatus(),
+                billing == null ? null : billing.receiptId(),
+                billing == null ? null : billing.receiptNumber(),
+                billing != null && billing.financialReviewRequired());
     }
 
     public static void apply(Admission entity, AdmissionRequest request) {

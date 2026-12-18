@@ -5,6 +5,7 @@ import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 
 import { IPDAdmissionForm } from './IPDAdmissionForm';
+import { fetchPaymentMethods } from '../../billing/services/billingApi';
 import {
   fetchPatient,
   searchPatients,
@@ -27,6 +28,9 @@ vi.mock('../services/ipdApi', () => ({
   fetchEffectiveAdmissionPricing: vi.fn(),
   fetchEffectiveBedPricing: vi.fn(),
   fetchEligibleDoctors: vi.fn(),
+}));
+vi.mock('../../billing/services/billingApi', () => ({
+  fetchPaymentMethods: vi.fn(),
 }));
 
 afterEach(cleanup);
@@ -65,15 +69,38 @@ describe('IPDAdmissionForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     fetchAvailableBeds.mockResolvedValue([
-      { id: 'bed-1', wardId: 'ward-1', wardName: 'North Ward', roomId: 'room-1', roomNumber: '101', bedNumber: '101-A', bedType: 'STANDARD', status: 'AVAILABLE' },
+      {
+        id: 'bed-1',
+        wardId: 'ward-1',
+        wardName: 'North Ward',
+        roomId: 'room-1',
+        roomNumber: '101',
+        bedNumber: '101-A',
+        bedType: 'STANDARD',
+        status: 'AVAILABLE',
+      },
     ]);
     fetchAllBeds.mockResolvedValue({
       content: [
-        { id: 'bed-1', wardId: 'ward-1', wardName: 'North Ward', roomId: 'room-1', roomNumber: '101', bedNumber: '101-A', bedType: 'STANDARD', status: 'AVAILABLE' },
+        {
+          id: 'bed-1',
+          wardId: 'ward-1',
+          wardName: 'North Ward',
+          roomId: 'room-1',
+          roomNumber: '101',
+          bedNumber: '101-A',
+          bedType: 'STANDARD',
+          status: 'AVAILABLE',
+        },
       ],
     });
     fetchAdmissionTypeOptions.mockResolvedValue(admissionTypeOptions);
     fetchEligibleDoctors.mockResolvedValue([]);
+    fetchPaymentMethods.mockResolvedValue([]);
+    fetchEffectiveAdmissionPricing.mockResolvedValue({
+      status: 'CONFIGURED',
+      price: { amount: 2400, currency: 'INR' },
+    });
   });
 
   it('closes through both Close and Cancel callbacks', async () => {
@@ -95,16 +122,72 @@ describe('IPDAdmissionForm', () => {
 
   it('filters rooms by ward and beds by room, clearing dependent selections when ward changes', async () => {
     fetchAvailableBeds.mockResolvedValue([
-      { id: 'bed-101-a', wardId: 'ward-north', wardName: 'North Ward', roomId: 'room-101', roomNumber: '101', bedNumber: '101-A', status: 'AVAILABLE' },
-      { id: 'bed-102-a', wardId: 'ward-north', wardName: 'North Ward', roomId: 'room-102', roomNumber: '102', bedNumber: '102-A', status: 'AVAILABLE' },
-      { id: 'bed-201-a', wardId: 'ward-south', wardName: 'South Ward', roomId: 'room-201', roomNumber: '201', bedNumber: '201-A', status: 'AVAILABLE' },
+      {
+        id: 'bed-101-a',
+        wardId: 'ward-north',
+        wardName: 'North Ward',
+        roomId: 'room-101',
+        roomNumber: '101',
+        bedNumber: '101-A',
+        status: 'AVAILABLE',
+      },
+      {
+        id: 'bed-102-a',
+        wardId: 'ward-north',
+        wardName: 'North Ward',
+        roomId: 'room-102',
+        roomNumber: '102',
+        bedNumber: '102-A',
+        status: 'AVAILABLE',
+      },
+      {
+        id: 'bed-201-a',
+        wardId: 'ward-south',
+        wardName: 'South Ward',
+        roomId: 'room-201',
+        roomNumber: '201',
+        bedNumber: '201-A',
+        status: 'AVAILABLE',
+      },
     ]);
     fetchAllBeds.mockResolvedValue({
       content: [
-        { id: 'bed-101-a', wardId: 'ward-north', wardName: 'North Ward', roomId: 'room-101', roomNumber: '101', bedNumber: '101-A', status: 'AVAILABLE' },
-        { id: 'bed-102-a', wardId: 'ward-north', wardName: 'North Ward', roomId: 'room-102', roomNumber: '102', bedNumber: '102-A', status: 'AVAILABLE' },
-        { id: 'bed-102-b', wardId: 'ward-north', wardName: 'North Ward', roomId: 'room-102', roomNumber: '102', bedNumber: '102-B', status: 'OCCUPIED' },
-        { id: 'bed-201-a', wardId: 'ward-south', wardName: 'South Ward', roomId: 'room-201', roomNumber: '201', bedNumber: '201-A', status: 'AVAILABLE' },
+        {
+          id: 'bed-101-a',
+          wardId: 'ward-north',
+          wardName: 'North Ward',
+          roomId: 'room-101',
+          roomNumber: '101',
+          bedNumber: '101-A',
+          status: 'AVAILABLE',
+        },
+        {
+          id: 'bed-102-a',
+          wardId: 'ward-north',
+          wardName: 'North Ward',
+          roomId: 'room-102',
+          roomNumber: '102',
+          bedNumber: '102-A',
+          status: 'AVAILABLE',
+        },
+        {
+          id: 'bed-102-b',
+          wardId: 'ward-north',
+          wardName: 'North Ward',
+          roomId: 'room-102',
+          roomNumber: '102',
+          bedNumber: '102-B',
+          status: 'OCCUPIED',
+        },
+        {
+          id: 'bed-201-a',
+          wardId: 'ward-south',
+          wardName: 'South Ward',
+          roomId: 'room-201',
+          roomNumber: '201',
+          bedNumber: '201-A',
+          status: 'AVAILABLE',
+        },
       ],
     });
     fetchEffectiveBedPricing.mockResolvedValue({
@@ -115,8 +198,12 @@ describe('IPDAdmissionForm', () => {
 
     await selectOption('Ward', 'North Ward');
     await selectOption('Room', 'Room 102');
-    expect(container.querySelector('.ipd-bed-availability-count.is-available strong')).toHaveTextContent('1');
-    expect(container.querySelector('.ipd-bed-availability-count.is-unavailable strong')).toHaveTextContent('1');
+    expect(
+      container.querySelector('.ipd-bed-availability-count.is-available strong')
+    ).toHaveTextContent('1');
+    expect(
+      container.querySelector('.ipd-bed-availability-count.is-unavailable strong')
+    ).toHaveTextContent('1');
     const rooms = await openOptions('Room');
     expect(rooms.map((option) => option.textContent.trim())).toEqual([
       'Select room',
@@ -125,10 +212,7 @@ describe('IPDAdmissionForm', () => {
     ]);
     fireEvent.click(await screen.findByRole('option', { name: 'Room 102' }));
     const beds = await openOptions('Bed');
-    expect(beds.map((option) => option.textContent.trim())).toEqual([
-      'Select bed',
-      'Bed 102-A',
-    ]);
+    expect(beds.map((option) => option.textContent.trim())).toEqual(['Select bed', 'Bed 102-A']);
     fireEvent.click(await screen.findByRole('option', { name: 'Bed 102-A' }));
     expect(screen.getByText('North Ward / Room 102 / Bed 102-A')).toBeInTheDocument();
 
@@ -177,6 +261,7 @@ describe('IPDAdmissionForm', () => {
     expect(screen.getByRole('combobox', { name: 'Bed' })).toHaveTextContent('Bed 101-A');
     expect(screen.getByText('North Ward / Room 101 / Bed 101-A')).toBeInTheDocument();
     await screen.findByText(/2400 INR \/ day/i);
+    expect(screen.getByText('Ward / Room / Bed Allocation amount')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Review admission' }));
     expect(await screen.findByText('Review before confirmation')).toBeTruthy();
@@ -203,8 +288,10 @@ describe('IPDAdmissionForm', () => {
     cleanup();
     render(<IPDAdmissionForm />);
     expect(await screen.findByText('No admission type options are available.')).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Admission type' }))
-      .toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Admission type' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('shows an error and retry without rendering hardcoded admission options', async () => {
@@ -249,8 +336,9 @@ describe('IPDAdmissionForm', () => {
     await selectOption('Admission type', 'Emergency');
 
     expect(screen.getByLabelText('Patient Name (Auto-filled)')).toHaveValue('Asha');
-    expect(screen.getByRole('combobox', { name: 'Admitting doctor (optional)' }))
-      .toHaveTextContent('Meera Shah');
+    expect(screen.getByRole('combobox', { name: 'Admitting doctor (optional)' })).toHaveTextContent(
+      'Meera Shah'
+    );
     expect(screen.getByLabelText('Admission reason')).toHaveValue('Observation');
     expect(screen.getByRole('combobox', { name: 'Bed' })).toHaveTextContent('Bed 101-A');
   });
@@ -281,60 +369,55 @@ describe('IPDAdmissionForm', () => {
     render(<IPDAdmissionForm />);
 
     const doctorSection = await screen.findByRole('checkbox', { name: 'Doctor Information' });
-    const attendantSection = screen.getByRole('checkbox', { name: 'Attendant / Emergency Contact' });
-    const paymentSection = screen.getByRole('checkbox', { name: 'Insurance / Payment Information' });
+    const attendantSection = screen.getByRole('checkbox', {
+      name: 'Attendant / Emergency Contact',
+    });
+    const insuranceSection = screen.getByRole('checkbox', { name: 'Insurance & Coverage' });
 
     expect(screen.queryByLabelText('Admitting doctor (optional)')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Contact name')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Payment category')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Insurance company')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Amount received now')).not.toBeInTheDocument();
 
     fireEvent.click(doctorSection);
     fireEvent.click(attendantSection);
-    fireEvent.click(paymentSection);
+    fireEvent.click(insuranceSection);
 
     expect(doctorSection).toBeChecked();
     expect(attendantSection).toBeChecked();
-    expect(paymentSection).toBeChecked();
+    expect(insuranceSection).toBeChecked();
     expect(screen.getByLabelText('Admitting doctor (optional)')).toBeInTheDocument();
     expect(screen.getByLabelText('Contact name')).toBeInTheDocument();
-    expect(screen.getByLabelText('Payment category')).toBeInTheDocument();
+    expect(screen.getByLabelText('Insurance company')).toBeInTheDocument();
 
     fireEvent.click(doctorSection);
     fireEvent.click(attendantSection);
-    fireEvent.click(paymentSection);
+    fireEvent.click(insuranceSection);
 
     expect(doctorSection).not.toBeChecked();
     expect(attendantSection).not.toBeChecked();
-    expect(paymentSection).not.toBeChecked();
+    expect(insuranceSection).not.toBeChecked();
     expect(screen.queryByLabelText('Admitting doctor (optional)')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Contact name')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Payment category')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Insurance company')).not.toBeInTheDocument();
   });
 
-  it('shows only payment fields relevant to the selected category', async () => {
+  it('shows insurance coverage fields when enabled', async () => {
     render(<IPDAdmissionForm />);
-    fireEvent.click(await screen.findByRole('checkbox', {
-      name: 'Insurance / Payment Information',
-    }));
+    fireEvent.click(
+      await screen.findByRole('checkbox', {
+        name: 'Insurance & Coverage',
+      })
+    );
 
-    await selectOption('Payment category', 'Insurance');
     expect(screen.getByLabelText('Insurance company')).toBeInTheDocument();
     expect(screen.getByLabelText('Policy number')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Corporate / company name')).not.toBeInTheDocument();
-
-    await selectOption('Payment category', 'Corporate');
-    expect(screen.queryByLabelText('Insurance company')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Corporate / company name')).toBeInTheDocument();
-
-    await selectOption('Payment category', 'Self Pay');
-    expect(screen.queryByLabelText('Insurance company')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Corporate / company name')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('TPA name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Pre-authorization number')).toBeInTheDocument();
   });
 
   it('blocks review for invalid attendant mobile and estimated deposit', async () => {
-    searchPatients.mockResolvedValue([
-      { id: 'patient-1', firstName: 'Asha', uhid: 'UH-001' },
-    ]);
+    searchPatients.mockResolvedValue([{ id: 'patient-1', firstName: 'Asha', uhid: 'UH-001' }]);
     fetchPatient.mockResolvedValue({
       id: 'patient-1',
       firstName: 'Asha',
@@ -360,25 +443,83 @@ describe('IPDAdmissionForm', () => {
     fireEvent.change(screen.getByLabelText('Mobile number'), {
       target: { value: '123' },
     });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Insurance / Payment Information' }));
-    fireEvent.change(screen.getByLabelText('Estimated deposit / advance amount'), {
+    fireEvent.click(screen.getByRole('radio', { name: 'Pay Now' }));
+    const paymentMethod = screen.getByRole('combobox', { name: 'Payment method' });
+    const advanceAmount = screen.getByLabelText('Amount received now');
+    fireEvent.change(screen.getByLabelText('Amount received now'), {
       target: { value: '-100' },
     });
 
+    expect(paymentMethod.closest('.ipd-form-grid-2')).toBe(
+      advanceAmount.closest('.ipd-form-grid-2')
+    );
     expect(screen.getByText(/10 to 15 digits/i)).toBeInTheDocument();
     expect(screen.getByText(/zero or a positive amount/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review admission' })).toBeDisabled();
   });
 
+  it('shows remaining admission balance after entering the amount received', async () => {
+    fetchAvailableBeds.mockResolvedValue([
+      {
+        id: 'bed-102-a',
+        wardId: 'ward-north',
+        wardName: 'North Ward',
+        roomId: 'room-102',
+        roomNumber: '102',
+        bedNumber: '102-A',
+        status: 'AVAILABLE',
+      },
+    ]);
+    fetchAllBeds.mockResolvedValue({
+      content: [
+        {
+          id: 'bed-102-a',
+          wardId: 'ward-north',
+          wardName: 'North Ward',
+          roomId: 'room-102',
+          roomNumber: '102',
+          bedNumber: '102-A',
+          status: 'AVAILABLE',
+        },
+      ],
+    });
+    fetchEffectiveBedPricing.mockResolvedValue({
+      status: 'PRICE_READY',
+      price: { amount: 2400, currency: 'INR' },
+    });
+    render(<IPDAdmissionForm />);
+
+    await selectOption('Ward', 'North Ward');
+    await selectOption('Room', 'Room 102');
+    await selectOption('Bed', 'Bed 102-A');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Pay Now' }));
+    await screen.findByText('Estimated admission bill total');
+    expect(screen.getAllByText('2400 INR')).toHaveLength(2);
+    expect(screen.getByText('Estimated remaining after amount received')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Amount received now'), {
+      target: { value: '600' },
+    });
+    expect(screen.getByText('1800 INR')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Amount received now'), {
+      target: { value: '2500' },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Amount received cannot exceed the admission bill total.'
+    );
+  });
+
   it('shows bed option errors without clearing entered admission values', async () => {
-    fetchAvailableBeds
-      .mockRejectedValue(new Error('Bed options unavailable.'));
+    fetchAvailableBeds.mockRejectedValue(new Error('Bed options unavailable.'));
     render(<IPDAdmissionForm />);
 
     const patientSearch = await screen.findByLabelText('Search patient');
     fireEvent.change(patientSearch, { target: { value: 'Asha' } });
     await selectOption('Admission type', 'Emergency');
-    fireEvent.change(screen.getByLabelText('Admission reason'), { target: { value: 'Observation' } });
+    fireEvent.change(screen.getByLabelText('Admission reason'), {
+      target: { value: 'Observation' },
+    });
 
     await screen.findByText('Bed options unavailable.');
     expect(patientSearch).toHaveValue('Asha');
@@ -399,7 +540,9 @@ describe('IPDAdmissionForm', () => {
     fireEvent.change(patientSearch, { target: { value: 'Asha' } });
     fireEvent.click(await screen.findByRole('option', { name: /Asha.*UH-001/i }));
     await selectOption('Admission type', 'Emergency');
-    fireEvent.change(screen.getByLabelText('Admission reason'), { target: { value: 'Observation' } });
+    fireEvent.change(screen.getByLabelText('Admission reason'), {
+      target: { value: 'Observation' },
+    });
     await selectAvailableBed();
     await screen.findByText(/2400 INR \/ day/i);
 
@@ -469,14 +612,27 @@ describe('IPDAdmissionForm', () => {
       price: { amount: 2400, currency: 'INR', effectiveFrom: '2026-12-01T00:00:00Z' },
     });
     fetchAvailableBeds
-      .mockResolvedValueOnce([{ id: 'bed-1', wardId: 'ward-1', wardName: 'North Ward', roomId: 'room-1', roomNumber: '101', bedNumber: '101-A', bedType: 'STANDARD', status: 'AVAILABLE' }])
+      .mockResolvedValueOnce([
+        {
+          id: 'bed-1',
+          wardId: 'ward-1',
+          wardName: 'North Ward',
+          roomId: 'room-1',
+          roomNumber: '101',
+          bedNumber: '101-A',
+          bedType: 'STANDARD',
+          status: 'AVAILABLE',
+        },
+      ])
       .mockResolvedValueOnce([]);
 
     render(<IPDAdmissionForm onCancel={vi.fn()} onSubmit={vi.fn()} onToast={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText('Search patient'), { target: { value: 'Asha' } });
     fireEvent.click(await screen.findByRole('option', { name: /Asha.*UH-001/i }));
     await selectOption('Admission type', 'Emergency');
-    fireEvent.change(screen.getByLabelText('Admission reason'), { target: { value: 'Observation' } });
+    fireEvent.change(screen.getByLabelText('Admission reason'), {
+      target: { value: 'Observation' },
+    });
     await selectAvailableBed();
     await screen.findByText(/2400 INR \/ day/i);
     fireEvent.click(screen.getByRole('button', { name: 'Review admission' }));
@@ -494,19 +650,41 @@ describe('IPDAdmissionForm', () => {
       price: { amount: 2400, currency: 'INR', effectiveFrom: '2026-12-01T00:00:00Z' },
     });
     fetchAvailableBeds.mockResolvedValue([
-      { id: 'bed-1', wardId: 'ward-1', wardName: 'North Ward', roomId: 'room-1', roomNumber: '101', bedNumber: '101-A', bedType: 'STANDARD', status: 'AVAILABLE' },
+      {
+        id: 'bed-1',
+        wardId: 'ward-1',
+        wardName: 'North Ward',
+        roomId: 'room-1',
+        roomNumber: '101',
+        bedNumber: '101-A',
+        bedType: 'STANDARD',
+        status: 'AVAILABLE',
+      },
     ]);
-    createAdmission.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ id: 'admission-1', admissionNumber: 'ADM-001' }), 50)));
+    createAdmission.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve({ id: 'admission-1', admissionNumber: 'ADM-001' }), 50)
+        )
+    );
     const onSubmit = vi.fn();
 
-    render(<IPDAdmissionForm sessionRole="RECEPTIONIST" onCancel={vi.fn()} onSubmit={onSubmit} onToast={vi.fn()} />);
+    render(
+      <IPDAdmissionForm
+        sessionRole="RECEPTIONIST"
+        onCancel={vi.fn()}
+        onSubmit={onSubmit}
+        onToast={vi.fn()}
+      />
+    );
     fireEvent.change(await screen.findByLabelText('Search patient'), { target: { value: 'Asha' } });
     fireEvent.click(await screen.findByRole('option', { name: /Asha.*UH-001/i }));
     await selectOption('Admission type', 'Emergency');
-    fireEvent.change(screen.getByLabelText('Admission reason'), { target: { value: 'Observation' } });
+    fireEvent.change(screen.getByLabelText('Admission reason'), {
+      target: { value: 'Observation' },
+    });
     await selectAvailableBed();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Attendant / Emergency Contact' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Insurance / Payment Information' }));
     fireEvent.change(screen.getByLabelText('Contact name'), { target: { value: 'Ravi Verma' } });
     const relationship = screen.getByRole('combobox', { name: 'Relationship' });
     expect((await openOptions('Relationship')).map((option) => option.textContent.trim())).toEqual([
@@ -521,7 +699,6 @@ describe('IPDAdmissionForm', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Sibling' }));
     expect(relationship).toHaveTextContent('Sibling');
     fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '9876543210' } });
-    fireEvent.change(screen.getByLabelText('Estimated deposit / advance amount'), { target: { value: '2500' } });
     await screen.findByText(/2400 INR \/ day/i);
     fireEvent.click(screen.getByRole('button', { name: 'Review admission' }));
     const confirm = await screen.findByRole('button', { name: 'Confirm admission' });
@@ -531,34 +708,42 @@ describe('IPDAdmissionForm', () => {
     await waitFor(() => expect(createAdmission).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole('status')).toHaveTextContent('Admission created successfully.');
     expect(screen.getByRole('dialog', { name: 'New IPD admission' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Confirm admission' })).toBeDisabled();
-    expect(createAdmission).toHaveBeenCalledWith({
-      patientId: 'patient-1',
-      admissionTypeCode: 'EMERGENCY',
-      admissionDate: expect.any(String),
-      admissionTime: expect.any(String),
-      admissionSource: 'OPD',
-      admissionPriority: 'ROUTINE',
-      admittingDoctorId: null,
-      attendingDoctorId: null,
-      referringDoctorName: null,
-      referringHospital: null,
-      departmentSpecialty: null,
-      referralNotes: null,
-      paymentCategory: 'SELF_PAY',
-      insuranceCompany: null,
-      policyNumber: null,
-      tpaName: null,
-      corporateCompanyName: null,
-      preAuthorizationNumber: null,
-      estimatedDepositAmount: 2500,
-      paymentRemarks: null,
-      attendantName: 'Ravi Verma',
-      attendantRelationship: 'Sibling',
-      attendantMobile: '9876543210',
-      bedId: 'bed-1',
-      reason: 'Observation',
-    }, 'RECEPTIONIST');
+    expect(screen.getByRole('button', { name: 'Done' })).toBeEnabled();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onSubmit).toHaveBeenCalledWith({ id: 'admission-1', admissionNumber: 'ADM-001' });
+    expect(createAdmission).toHaveBeenCalledWith(
+      {
+        patientId: 'patient-1',
+        admissionTypeCode: 'EMERGENCY',
+        admissionDate: expect.any(String),
+        admissionTime: expect.any(String),
+        admissionSource: 'OPD',
+        admissionPriority: 'ROUTINE',
+        admittingDoctorId: null,
+        attendingDoctorId: null,
+        referringDoctorName: null,
+        referringHospital: null,
+        departmentSpecialty: null,
+        referralNotes: null,
+        paymentCategory: 'SELF_PAY',
+        insuranceCompany: null,
+        policyNumber: null,
+        tpaName: null,
+        corporateCompanyName: null,
+        preAuthorizationNumber: null,
+        estimatedDepositAmount: null,
+        paymentChoice: 'PAY_LATER',
+        paymentMethodId: null,
+        amountReceived: null,
+        attendantName: 'Ravi Verma',
+        attendantRelationship: 'Sibling',
+        attendantMobile: '9876543210',
+        bedId: 'bed-1',
+        reason: 'Observation',
+      },
+      'RECEPTIONIST'
+    );
     expect(onSubmit).toHaveBeenCalledWith({ id: 'admission-1', admissionNumber: 'ADM-001' });
   });
 
@@ -575,12 +760,113 @@ describe('IPDAdmissionForm', () => {
     fireEvent.change(await screen.findByLabelText('Search patient'), { target: { value: 'Asha' } });
     fireEvent.click(await screen.findByRole('option', { name: /Asha.*UH-001/i }));
     await selectOption('Admission type', 'Emergency');
-    fireEvent.change(screen.getByLabelText('Admission reason'), { target: { value: 'Observation' } });
+    fireEvent.change(screen.getByLabelText('Admission reason'), {
+      target: { value: 'Observation' },
+    });
     await selectAvailableBed();
     await screen.findByText(/2400 INR \/ day/i);
     fireEvent.click(screen.getByRole('button', { name: 'Review admission' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm admission' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Patient already has an active IPD admission.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Patient already has an active IPD admission.'
+    );
+  });
+
+  it('submits estimate and amount received separately and shows the persisted financial result', async () => {
+    searchPatients.mockResolvedValue([{ id: 'patient-1', firstName: 'Asha', uhid: 'UH-001' }]);
+    fetchPatient.mockResolvedValue({ id: 'patient-1', firstName: 'Asha', uhid: 'UH-001' });
+    fetchEffectiveBedPricing.mockResolvedValue({
+      status: 'PRICE_READY',
+      price: { amount: 2400, currency: 'INR' },
+    });
+    fetchPaymentMethods.mockResolvedValue([{ id: 'method-1', name: 'Cash' }]);
+    const created = {
+      id: 'admission-1',
+      admissionNumber: 'ADM-001',
+      billingStatus: 'BILLED',
+      billNumber: 'BL-100',
+      totalCharges: '2500.00',
+      paidAmount: '400.00',
+      outstandingAmount: '2100.00',
+      paymentStatus: 'SUCCESS',
+      receiptNumber: 'RCP-100',
+      financialReviewRequired: false,
+    };
+    createAdmission.mockResolvedValue(created);
+    const onSubmit = vi.fn();
+
+    render(<IPDAdmissionForm sessionRole="RECEPTIONIST" onSubmit={onSubmit} />);
+    fireEvent.change(await screen.findByLabelText('Search patient'), { target: { value: 'Asha' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Asha.*UH-001/i }));
+    await selectOption('Admission type', 'Emergency');
+    await selectAvailableBed();
+    fireEvent.click(screen.getByRole('radio', { name: 'Pay Now' }));
+    await selectOption('Payment method', 'Cash');
+    fireEvent.change(screen.getByLabelText('Estimated deposit (optional)'), {
+      target: { value: '500' },
+    });
+    fireEvent.change(screen.getByLabelText('Amount received now'), {
+      target: { value: '400' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review admission' }));
+    expect(screen.getByText('Estimated deposit')).toBeInTheDocument();
+    expect(screen.getByText('Amount received now')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm admission' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Admission created successfully.');
+    expect(createAdmission).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentChoice: 'PAY_NOW',
+        paymentMethodId: 'method-1',
+        estimatedDepositAmount: 500,
+        amountReceived: 400,
+      }),
+      'RECEPTIONIST'
+    );
+    expect(screen.getByText('BILLED')).toBeInTheDocument();
+    expect(screen.getByText('BL-100')).toBeInTheDocument();
+    expect(screen.getByText('2500.00')).toBeInTheDocument();
+    expect(screen.getByText('400.00')).toBeInTheDocument();
+    expect(screen.getByText('2100.00')).toBeInTheDocument();
+    expect(screen.getByText('SUCCESS')).toBeInTheDocument();
+    expect(screen.getByText('RCP-100')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onSubmit).toHaveBeenCalledWith(created);
+  });
+
+  it('shows pending financial review instead of a bill or receipt when the tariff is missing', async () => {
+    searchPatients.mockResolvedValue([{ id: 'patient-1', firstName: 'Asha', uhid: 'UH-001' }]);
+    fetchPatient.mockResolvedValue({ id: 'patient-1', firstName: 'Asha', uhid: 'UH-001' });
+    fetchEffectiveBedPricing.mockResolvedValue({
+      status: 'PRICE_READY',
+      price: { amount: 2400, currency: 'INR' },
+    });
+    createAdmission.mockResolvedValue({
+      id: 'admission-1',
+      admissionNumber: 'ADM-001',
+      billingStatus: 'PENDING_FINANCIAL_REVIEW',
+      financialReviewRequired: true,
+      billNumber: null,
+      receiptNumber: null,
+    });
+
+    render(<IPDAdmissionForm sessionRole="RECEPTIONIST" onSubmit={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText('Search patient'), { target: { value: 'Asha' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Asha.*UH-001/i }));
+    await selectOption('Admission type', 'Emergency');
+    await selectAvailableBed();
+    await screen.findByText(/2400 INR \/ day/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Review admission' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm admission' }));
+
+    expect(await screen.findByText('Pending financial review')).toBeInTheDocument();
+    expect(screen.getByText(/no bill or receipt was issued/i)).toBeInTheDocument();
+    expect(screen.queryByText('Bill number')).not.toBeInTheDocument();
+    expect(screen.queryByText('Receipt number')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeEnabled();
   });
 });

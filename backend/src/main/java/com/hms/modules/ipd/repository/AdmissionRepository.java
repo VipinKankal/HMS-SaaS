@@ -8,12 +8,19 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import java.util.Optional;
 import java.util.Collection;
 
 import com.hms.modules.ipd.entity.Admission;
 public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
+
+    interface AdmissionBalanceProjection {
+        UUID getAdmissionId();
+        BigDecimal getBalance();
+    }
 
     Optional<Admission> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
@@ -42,6 +49,20 @@ public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
                                     @Param("doctorId") UUID doctorId,
                                     @Param("status") String status,
                                     Pageable pageable);
+
+    @Query(value = """
+            select linked.admission_id as "admissionId", sum(linked.outstanding_amount) as balance
+            from (
+                select distinct c.admission_id, b.id as bill_id, b.outstanding_amount
+                from patient_charges c
+                join patient_bill_items i on i.patient_charge_id = c.id
+                join patient_bills b on b.id = i.patient_bill_id
+                where c.admission_id in (:admissionIds)
+            ) linked
+            group by linked.admission_id
+            """, nativeQuery = true)
+    List<AdmissionBalanceProjection> findOutstandingBalancesByAdmissionIds(
+            @Param("admissionIds") Collection<UUID> admissionIds);
 
     @Query("""
             select a from Admission a

@@ -556,12 +556,12 @@ public class DischargeService {
         entity.setFinalizedAt(now);
         entity.setUpdatedAt(now);
         admission.setStatus(DISCHARGED_STATUS);
-        admission.setDischargeAt(entity.getEffectiveDischargeAt());
+        admission.setDischargeAt(now);
         admission.setUpdatedAt(now);
         admissionRepository.save(admission);
         Discharge saved = repository.save(entity);
         if (bedAssignmentService.releaseActiveBedAt(
-                admission.getId(), "DISCHARGE", entity.getEffectiveDischargeAt()).isEmpty()) {
+                admission.getId(), "DISCHARGE", now).isEmpty()) {
             throw new ConflictException("NO_ACTIVE_BED_ASSIGNMENT",
                     "The active bed assignment changed before discharge could be finalized");
         }

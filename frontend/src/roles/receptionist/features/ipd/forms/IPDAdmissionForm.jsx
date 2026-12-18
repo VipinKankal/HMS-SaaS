@@ -2,6 +2,7 @@ import { Select, MenuItem } from '@mui/material';
 import React, { useRef, useState, useEffect } from 'react';
 import { X, Plus, Search, BedDouble, CheckCircle2, XCircle } from 'lucide-react';
 
+import { fetchPaymentMethods } from '../../billing/services/billingApi';
 import { IndianPhoneInput } from '../../../../../components/IndianPhoneInput';
 import {
   fetchPatient,
@@ -11,6 +12,7 @@ import {
   fetchAllBeds,
   fetchEligibleDoctors,
   fetchEffectiveBedPricing,
+  fetchEffectiveAdmissionPricing,
   fetchAdmissionTypeOptions,
 } from '../services/ipdApi';
 
@@ -81,7 +83,14 @@ export function IPDAdmissionForm({
   const [corporateCompanyName, setCorporateCompanyName] = useState('');
   const [preAuthorizationNumber, setPreAuthorizationNumber] = useState('');
   const [estimatedDepositAmount, setEstimatedDepositAmount] = useState('');
-  const [paymentRemarks, setPaymentRemarks] = useState('');
+  const [amountReceived, setAmountReceived] = useState('');
+  const [paymentChoice, setPaymentChoice] = useState('PAY_LATER');
+  const [paymentMethods, setPaymentMethods] = useState([]);
+  const [paymentMethodsLoading, setPaymentMethodsLoading] = useState(true);
+  const [paymentMethodId, setPaymentMethodId] = useState('');
+  const [admissionPricing, setAdmissionPricing] = useState(null);
+  const [admissionPricingLoading, setAdmissionPricingLoading] = useState(false);
+  const [admissionPricingError, setAdmissionPricingError] = useState('');
   const [attendantName, setAttendantName] = useState('');
   const [attendantRelationship, setAttendantRelationship] = useState('');
   const [attendantMobile, setAttendantMobile] = useState('');
@@ -93,12 +102,33 @@ export function IPDAdmissionForm({
   const [bedPricingLoading, setBedPricingLoading] = useState(false);
   const [showDoctorInfo, setShowDoctorInfo] = useState(false);
   const [showAttendantInfo, setShowAttendantInfo] = useState(false);
-  const [showPaymentInfo, setShowPaymentInfo] = useState(false);
+  const [showInsuranceInfo, setShowInsuranceInfo] = useState(false);
   const [searching, setSearching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [step, setStep] = useState('details');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [completedAdmission, setCompletedAdmission] = useState(null);
+
+  const financialRows = completedAdmission
+    ? completedAdmission.financialReviewRequired
+      ? [
+          ['Billing status', 'Pending financial review'],
+          [
+            'Review note',
+            'The admission tariff requires financial review; no bill or receipt was issued.',
+          ],
+        ]
+      : [
+          ['Billing status', completedAdmission.billingStatus],
+          ['Bill number', completedAdmission.billNumber],
+          ['Total charges', completedAdmission.totalCharges],
+          ['Paid amount', completedAdmission.paidAmount],
+          ['Outstanding amount', completedAdmission.outstandingAmount],
+          ['Payment status', completedAdmission.paymentStatus],
+          ['Receipt number', completedAdmission.receiptNumber],
+        ].filter(([, value]) => value !== null && value !== undefined && value !== '')
+    : [];
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -131,7 +161,9 @@ export function IPDAdmissionForm({
           setInventoryBeds(inventoryResult.value.content);
           setInventoryError('');
         } else {
-          setInventoryError(inventoryResult.reason?.message || 'Bed availability counts could not be loaded.');
+          setInventoryError(
+            inventoryResult.reason?.message || 'Bed availability counts could not be loaded.'
+          );
         }
         if (doctorsResult.status === 'fulfilled') {
           setDoctors(doctorsResult.value);
@@ -179,6 +211,24 @@ export function IPDAdmissionForm({
 
   useEffect(() => {
     let active = true;
+    setPaymentMethodsLoading(true);
+    fetchPaymentMethods()
+      .then((methods) => {
+        if (active) setPaymentMethods(methods);
+      })
+      .catch(() => {
+        if (active) setPaymentMethods([]);
+      })
+      .finally(() => {
+        if (active) setPaymentMethodsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     setBedPricing(null);
     setBedPricingError('');
     setBedPricingLoading(Boolean(bedId));
@@ -202,24 +252,58 @@ export function IPDAdmissionForm({
     };
   }, [bedId, sessionRole, bedPricingAttempt]);
 
-  const wardOptions = [...new Map(
-    inventoryBeds.filter((bed) => bed.wardId).map((bed) => [
-      bed.wardId,
-      { id: bed.wardId, label: bed.wardName || bed.wardId },
-    ])
-  ).values()];
-  const roomOptions = [...new Map(
-    inventoryBeds.filter((bed) => bed.wardId === wardId && bed.roomId).map((bed) => [
-      bed.roomId,
-      { id: bed.roomId, label: bed.roomNumber || bed.roomId },
-    ])
-  ).values()];
-  const bedOptions = beds.filter((bed) => {
-    if (!wardId && !roomId) return true;
-    const bedWard = bed.wardId || bed.wardName;
-    const bedRoom = bed.roomId || bed.roomNumber;
-    return (!wardId || bedWard === wardId) && (!roomId || bedRoom === roomId);
-  });
+  useEffect(() => {
+    if (paymentChoice !== 'PAY_NOW') return undefined;
+    let active = true;
+    setAdmissionPricing(null);
+    setAdmissionPricingError('');
+    setAdmissionPricingLoading(Boolean(bedId));
+    if (!bedId || !isPriceReady(bedPricing, 'PRICE_READY')) {
+      setAdmissionPricingLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+    if (active) {
+      setAdmissionPricing({
+        status: 'CONFIGURED',
+        price: bedPricing.price,
+      });
+      setAdmissionPricingLoading(false);
+    }
+    return () => {
+      active = false;
+    };
+  }, [paymentChoice, bedId, bedPricing, sessionRole]);
+
+  const wardOptions = [
+    ...new Map(
+      inventoryBeds
+        .filter((bed) => bed.wardId)
+        .map((bed) => [bed.wardId, { id: bed.wardId, label: bed.wardName || bed.wardId }])
+    ).values(),
+  ];
+  const roomOptions = [
+    ...new Map(
+      inventoryBeds
+        .filter((bed) => bed.wardId === wardId && bed.roomId)
+        .map((bed) => [bed.roomId, { id: bed.roomId, label: bed.roomNumber || bed.roomId }])
+    ).values(),
+  ];
+  const bedOptions = beds
+    .filter((bed) => {
+      if (!wardId && !roomId) return true;
+      const bedWard = bed.wardId || bed.wardName;
+      const bedRoom = bed.roomId || bed.roomNumber;
+      return (!wardId || bedWard === wardId) && (!roomId || bedRoom === roomId);
+    })
+    .sort((left, right) =>
+      String(left.bedNumber || left.id).localeCompare(
+        String(right.bedNumber || right.id),
+        undefined,
+        { numeric: true, sensitivity: 'base' }
+      )
+    );
   const selectedBed = bedOptions.find((bed) => bed.id === bedId);
   const selectableBedIds = new Set(beds.map((bed) => bed.id));
   const bedsInSelection = inventoryBeds.filter(
@@ -227,13 +311,33 @@ export function IPDAdmissionForm({
   );
   const availableCount = bedsInSelection.filter((bed) => selectableBedIds.has(bed.id)).length;
   const notAvailableCount = bedsInSelection.length - availableCount;
+  const admissionBillTotal =
+    isPriceReady(admissionPricing, 'CONFIGURED') &&
+    admissionPricing.price.amount !== null &&
+    admissionPricing.price.amount !== undefined
+      ? Number(admissionPricing.price.amount)
+      : null;
+  const admissionBillTotalAvailable =
+    admissionBillTotal !== null && Number.isFinite(admissionBillTotal);
+  const receivedAmountValue = amountReceived === '' ? 0 : Number(amountReceived);
+  const remainingAmount =
+    admissionBillTotalAvailable && Number.isFinite(receivedAmountValue)
+      ? Math.max(0, Number((admissionBillTotal - receivedAmountValue).toFixed(2)))
+      : null;
+  const amountReceivedExceedsAdmissionTotal =
+    admissionBillTotalAvailable &&
+    amountReceived !== '' &&
+    Number(amountReceived) > admissionBillTotal;
   const attendantMobileInvalid =
-    attendantMobile.trim() !== '' &&
-    !/^\+?[0-9]{10,15}$/.test(attendantMobile.trim());
+    attendantMobile.trim() !== '' && !/^\+?[0-9]{10,15}$/.test(attendantMobile.trim());
   const estimatedDepositInvalid =
     estimatedDepositAmount !== '' &&
-    (!Number.isFinite(Number(estimatedDepositAmount)) ||
-      Number(estimatedDepositAmount) < 0);
+    (!Number.isFinite(Number(estimatedDepositAmount)) || Number(estimatedDepositAmount) < 0);
+  const amountReceivedInvalid =
+    amountReceived !== '' &&
+    (!Number.isFinite(Number(amountReceived)) ||
+      Number(amountReceived) < 0 ||
+      amountReceivedExceedsAdmissionTotal);
   const valid = Boolean(
     selectedPatient?.id &&
       admissionTypeCode &&
@@ -244,6 +348,9 @@ export function IPDAdmissionForm({
       bedId &&
       !attendantMobileInvalid &&
       !estimatedDepositInvalid &&
+      !amountReceivedInvalid &&
+      (paymentChoice !== 'PAY_NOW' ||
+        (paymentMethodId && Number(amountReceived) > 0 && admissionBillTotalAvailable)) &&
       isPriceReady(bedPricing, 'PRICE_READY')
   );
 
@@ -313,9 +420,7 @@ export function IPDAdmissionForm({
         setError('The selected bed is no longer available. Choose another available bed.');
         return;
       }
-      if (
-        !isPriceReady(currentBedPricing, 'PRICE_READY')
-      ) {
+      if (!isPriceReady(currentBedPricing, 'PRICE_READY')) {
         setStep('details');
         setError('Published bed pricing must be available before admission.');
         return;
@@ -342,17 +447,20 @@ export function IPDAdmissionForm({
           preAuthorizationNumber: preAuthorizationNumber.trim() || null,
           estimatedDepositAmount:
             estimatedDepositAmount === '' ? null : Number(estimatedDepositAmount),
-          paymentRemarks: paymentRemarks.trim() || null,
           attendantName: attendantName.trim() || null,
           attendantRelationship: attendantRelationship.trim() || null,
           attendantMobile: attendantMobile.trim() || null,
+          paymentChoice,
+          paymentMethodId: paymentChoice === 'PAY_NOW' ? paymentMethodId : null,
+          amountReceived:
+            paymentChoice === 'PAY_NOW' && amountReceived !== '' ? Number(amountReceived) : null,
           bedId,
           reason: reason.trim() || null,
         },
         sessionRole
       );
       setSuccess('Admission created successfully.');
-      onSubmit(created);
+      setCompletedAdmission(created);
     } catch (requestError) {
       setError(requestError.message || 'Admission could not be created.');
     } finally {
@@ -425,6 +533,16 @@ export function IPDAdmissionForm({
           {success && (
             <div className="ipd-form-alert" role="status">
               {success}
+            </div>
+          )}
+          {financialRows.length > 0 && (
+            <div className="ipd-admission-financial-result" aria-live="polite">
+              {financialRows.map(([label, value]) => (
+                <div className="ipd-review-row" key={label}>
+                  <span>{label}</span>
+                  <strong>{String(value)}</strong>
+                </div>
+              ))}
             </div>
           )}
 
@@ -546,11 +664,13 @@ export function IPDAdmissionForm({
                         </button>
                       </>
                     )}
-                    {admissionTypeOptionsLoaded && admissionTypeOptions.length === 0 && (
-                      !admissionTypeError && <span className="ipd-form-hint" role="status">
-                        No admission type options are available.
-                      </span>
-                    )}
+                    {admissionTypeOptionsLoaded &&
+                      admissionTypeOptions.length === 0 &&
+                      !admissionTypeError && (
+                        <span className="ipd-form-hint" role="status">
+                          No admission type options are available.
+                        </span>
+                      )}
                   </div>
                 </div>
 
@@ -636,7 +756,9 @@ export function IPDAdmissionForm({
                     <span className="ipd-bed-availability-count is-unavailable">
                       <XCircle size={16} aria-hidden="true" />
                       <span>Not available</span>
-                      <strong>{inventoryLoading || inventoryError ? '—' : notAvailableCount}</strong>
+                      <strong>
+                        {inventoryLoading || inventoryError ? '—' : notAvailableCount}
+                      </strong>
                     </span>
                   </div>
                   {inventoryError && (
@@ -709,19 +831,18 @@ export function IPDAdmissionForm({
                           labelId="ipd-admission-bed-label"
                           value={bedId}
                           displayEmpty
-                          disabled={!roomId && !showAvailableBedAlias}
+                          disabled={!roomId}
                           fullWidth
                           size="small"
                           onChange={(event) => setBedId(event.target.value)}
                         >
                           <MenuItem value="">Select bed</MenuItem>
-                          {bedOptions.map((bed) => (
-                            <MenuItem key={bed.id} value={bed.id}>
-                              {showAvailableBedAlias
-                                ? `${bed.wardName || bed.wardId || 'Ward'} · Room ${bed.roomNumber || bed.roomId || '—'} · ${bed.bedNumber || bed.id}`
-                                : `Bed ${bed.bedNumber || bed.id}`}
-                            </MenuItem>
-                          ))}
+                          {roomId &&
+                            bedOptions.map((bed) => (
+                              <MenuItem key={bed.id} value={bed.id}>
+                                {`Bed ${bed.bedNumber || bed.id}`}
+                              </MenuItem>
+                            ))}
                         </Select>
                       </div>
                     </div>
@@ -739,10 +860,13 @@ export function IPDAdmissionForm({
                   )}
                   <div className="ipd-form-group">
                     {bedPricing && isPriceReady(bedPricing, 'PRICE_READY') && (
-                      <span className="ipd-pricing-chip">
-                        {bedPricing.price.amount}{' '}
-                        {bedPricing.price.currency || bedPricing.price.currencyCode} / day
-                      </span>
+                      <div className="ipd-admission-price-summary">
+                        <span>Ward / Room / Bed Allocation amount</span>
+                        <strong>
+                          {bedPricing.price.amount}{' '}
+                          {bedPricing.price.currency || bedPricing.price.currencyCode} / day
+                        </strong>
+                      </div>
                     )}
                     {bedPricingError && (
                       <span className="ipd-form-alert ipd-form-alert-error" role="alert">
@@ -800,7 +924,9 @@ export function IPDAdmissionForm({
                               setDoctors(options);
                             })
                             .catch((requestError) => {
-                              setDoctorError(requestError.message || 'Eligible doctors could not be loaded.');
+                              setDoctorError(
+                                requestError.message || 'Eligible doctors could not be loaded.'
+                              );
                             });
                         }}
                       >
@@ -936,7 +1062,10 @@ export function IPDAdmissionForm({
                         />
                       </div>
                       <div className="ipd-form-group">
-                        <label id="ipd-attendant-relationship-label" htmlFor="ipd-attendant-relationship">
+                        <label
+                          id="ipd-attendant-relationship-label"
+                          htmlFor="ipd-attendant-relationship"
+                        >
                           Relationship
                         </label>
                         <Select
@@ -989,90 +1118,141 @@ export function IPDAdmissionForm({
                   <label className="ipd-section-checkbox">
                     <input
                       type="checkbox"
-                      aria-label="Insurance / Payment Information"
-                      checked={showPaymentInfo}
-                      onChange={(event) => setShowPaymentInfo(event.target.checked)}
+                      aria-label="Insurance & Coverage"
+                      checked={showInsuranceInfo}
+                      onChange={(event) => {
+                        setShowInsuranceInfo(event.target.checked);
+                        setPaymentCategory(event.target.checked ? 'INSURANCE' : 'SELF_PAY');
+                      }}
                     />
                     <span className="ipd-switch-track" aria-hidden="true">
                       <span className="ipd-switch-thumb" />
                     </span>
-                    <span>Insurance / Payment Information</span>
+                    <span>Insurance & Coverage</span>
                   </label>
                 </h4>
 
-                {showPaymentInfo && (
+                {showInsuranceInfo && (
                   <div className="ipd-variant-card">
                     <div className="ipd-form-grid-2">
                       <div className="ipd-form-group">
-                        <label id="ipd-payment-category-label" htmlFor="ipd-payment-category">
-                          Payment category
-                        </label>
-                        <div className="ipd-select-wrap full">
+                        <label htmlFor="ipd-insurance-company">Insurance company</label>
+                        <input
+                          id="ipd-insurance-company"
+                          value={insuranceCompany}
+                          onChange={(event) => setInsuranceCompany(event.target.value)}
+                        />
+                      </div>
+                      <div className="ipd-form-group">
+                        <label htmlFor="ipd-policy-number">Policy number</label>
+                        <input
+                          id="ipd-policy-number"
+                          value={policyNumber}
+                          onChange={(event) => setPolicyNumber(event.target.value)}
+                        />
+                      </div>
+                      <div className="ipd-form-group">
+                        <label htmlFor="ipd-tpa-name">TPA name</label>
+                        <input
+                          id="ipd-tpa-name"
+                          value={tpaName}
+                          onChange={(event) => setTpaName(event.target.value)}
+                        />
+                      </div>
+                      <div className="ipd-form-group">
+                        <label htmlFor="ipd-pre-authorization">Pre-authorization number</label>
+                        <input
+                          id="ipd-pre-authorization"
+                          value={preAuthorizationNumber}
+                          onChange={(event) => setPreAuthorizationNumber(event.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <h4 className="ipd-variant-heading ipd-payment-heading">Admission Payment</h4>
+                <div className="ipd-variant-card">
+                  <div className="ipd-form-group">
+                    <label>Admission payment</label>
+                    <div
+                      className="ipd-form-inline-options"
+                      role="radiogroup"
+                      aria-label="Admission payment"
+                    >
+                      <label>
+                        <input
+                          type="radio"
+                          name="ipd-payment-choice"
+                          value="PAY_LATER"
+                          checked={paymentChoice === 'PAY_LATER'}
+                          onChange={() => {
+                            setPaymentChoice('PAY_LATER');
+                            setEstimatedDepositAmount('');
+                            setPaymentMethodId('');
+                          }}
+                        />
+                        Pay Later
+                      </label>
+                      <label>
+                        <input
+                          type="radio"
+                          name="ipd-payment-choice"
+                          value="PAY_NOW"
+                          checked={paymentChoice === 'PAY_NOW'}
+                          onChange={() => setPaymentChoice('PAY_NOW')}
+                        />
+                        Pay Now
+                      </label>
+                    </div>
+                  </div>
+                  {paymentChoice === 'PAY_NOW' && (
+                    <>
+                      <div className="ipd-form-grid-2">
+                        <div className="ipd-form-group">
+                          <label id="ipd-payment-method-label" htmlFor="ipd-payment-method">
+                            Payment method
+                          </label>
                           <Select
-                            id="ipd-payment-category"
-                            labelId="ipd-payment-category-label"
-                            value={paymentCategory}
+                            id="ipd-payment-method"
+                            labelId="ipd-payment-method-label"
+                            value={paymentMethodId}
+                            displayEmpty
                             fullWidth
                             size="small"
-                            onChange={(event) => setPaymentCategory(event.target.value)}
+                            disabled={paymentMethodsLoading}
+                            onChange={(event) => setPaymentMethodId(event.target.value)}
                           >
-                            <MenuItem value="SELF_PAY">Self Pay</MenuItem>
-                            <MenuItem value="INSURANCE">Insurance</MenuItem>
-                            <MenuItem value="CORPORATE">Corporate</MenuItem>
-                            <MenuItem value="GOVERNMENT_SCHEME">Government Scheme</MenuItem>
+                            <MenuItem value="">Select payment method</MenuItem>
+                            {paymentMethods.map((method) => (
+                              <MenuItem key={method.id} value={method.id}>
+                                {method.name || method.code}
+                              </MenuItem>
+                            ))}
                           </Select>
                         </div>
-                      </div>
-                      {paymentCategory === 'INSURANCE' && (
-                        <>
-                          <div className="ipd-form-group">
-                            <label htmlFor="ipd-insurance-company">Insurance company</label>
-                            <input
-                              id="ipd-insurance-company"
-                              value={insuranceCompany}
-                              onChange={(event) => setInsuranceCompany(event.target.value)}
-                            />
-                          </div>
-                          <div className="ipd-form-group">
-                            <label htmlFor="ipd-policy-number">Policy number</label>
-                            <input
-                              id="ipd-policy-number"
-                              value={policyNumber}
-                              onChange={(event) => setPolicyNumber(event.target.value)}
-                            />
-                          </div>
-                          <div className="ipd-form-group">
-                            <label htmlFor="ipd-tpa-name">TPA name</label>
-                            <input
-                              id="ipd-tpa-name"
-                              value={tpaName}
-                              onChange={(event) => setTpaName(event.target.value)}
-                            />
-                          </div>
-                          <div className="ipd-form-group">
-                            <label htmlFor="ipd-pre-authorization">Pre-authorization number</label>
-                            <input
-                              id="ipd-pre-authorization"
-                              value={preAuthorizationNumber}
-                              onChange={(event) => setPreAuthorizationNumber(event.target.value)}
-                            />
-                          </div>
-                        </>
-                      )}
-                      {paymentCategory === 'CORPORATE' && (
                         <div className="ipd-form-group">
-                          <label htmlFor="ipd-corporate-company">Corporate / company name</label>
+                          <label htmlFor="ipd-amount-received">Amount received now</label>
                           <input
-                            id="ipd-corporate-company"
-                            value={corporateCompanyName}
-                            onChange={(event) => setCorporateCompanyName(event.target.value)}
+                            id="ipd-amount-received"
+                            type="number"
+                            min="0"
+                            max={admissionBillTotalAvailable ? admissionBillTotal : undefined}
+                            step="0.01"
+                            value={amountReceived}
+                            onChange={(event) => setAmountReceived(event.target.value)}
                           />
+                          {amountReceivedInvalid && (
+                            <span className="ipd-form-hint ipd-form-alert-error" role="alert">
+                              {amountReceivedExceedsAdmissionTotal
+                                ? 'Amount received cannot exceed the admission bill total.'
+                                : 'Amount received must be zero or a positive amount.'}
+                            </span>
+                          )}
                         </div>
-                      )}
+                      </div>
                       <div className="ipd-form-group">
-                        <label htmlFor="ipd-estimated-deposit">
-                          Estimated deposit / advance amount
-                        </label>
+                        <label htmlFor="ipd-estimated-deposit">Estimated deposit (optional)</label>
                         <input
                           id="ipd-estimated-deposit"
                           type="number"
@@ -1087,18 +1267,44 @@ export function IPDAdmissionForm({
                           </span>
                         )}
                       </div>
-                    </div>
-                    <div className="ipd-form-group">
-                      <label htmlFor="ipd-payment-remarks">Remarks</label>
-                      <textarea
-                        id="ipd-payment-remarks"
-                        rows={2}
-                        value={paymentRemarks}
-                        onChange={(event) => setPaymentRemarks(event.target.value)}
-                      />
-                    </div>
-                  </div>
-                )}
+                      {admissionPricingLoading && (
+                        <span className="ipd-form-hint">
+                          Loading estimated admission bill total…
+                        </span>
+                      )}
+                      {admissionPricingError && (
+                        <span className="ipd-form-hint ipd-form-alert-error" role="alert">
+                          {admissionPricingError}
+                        </span>
+                      )}
+                      {admissionBillTotalAvailable && remainingAmount !== null && (
+                        <div className="ipd-admission-balance-summary" aria-live="polite">
+                          <div>
+                            <span>Estimated admission bill total</span>
+                            <strong>
+                              {admissionBillTotal}{' '}
+                              {admissionPricing.price.currency ||
+                                admissionPricing.price.currencyCode}
+                            </strong>
+                          </div>
+                          <div>
+                            <span>Estimated remaining after amount received</span>
+                            <strong>
+                              {remainingAmount}{' '}
+                              {admissionPricing.price.currency ||
+                                admissionPricing.price.currencyCode}
+                            </strong>
+                          </div>
+                          <div>
+                            <span>
+                              Estimate only — final outstanding comes from the admission response.
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
 
               <div className="ipd-variant-group">
@@ -1114,7 +1320,6 @@ export function IPDAdmissionForm({
                     onChange={(event) => setReason(event.target.value)}
                   />
                 </div>
-
               </div>
             </>
           )}
@@ -1160,9 +1365,14 @@ export function IPDAdmissionForm({
                     <span>Admitting doctor</span>
                     <strong>
                       {doctors.find((doctor) => doctor.doctorId === admittingDoctorId)
-                        ? [doctors.find((doctor) => doctor.doctorId === admittingDoctorId).firstName,
-                           doctors.find((doctor) => doctor.doctorId === admittingDoctorId).middleName,
-                           doctors.find((doctor) => doctor.doctorId === admittingDoctorId).lastName]
+                        ? [
+                            doctors.find((doctor) => doctor.doctorId === admittingDoctorId)
+                              .firstName,
+                            doctors.find((doctor) => doctor.doctorId === admittingDoctorId)
+                              .middleName,
+                            doctors.find((doctor) => doctor.doctorId === admittingDoctorId)
+                              .lastName,
+                          ]
                             .filter(Boolean)
                             .join(' ')
                         : 'Not provided'}
@@ -1172,9 +1382,14 @@ export function IPDAdmissionForm({
                     <span>Attending doctor</span>
                     <strong>
                       {doctors.find((doctor) => doctor.doctorId === attendingDoctorId)
-                        ? [doctors.find((doctor) => doctor.doctorId === attendingDoctorId).firstName,
-                           doctors.find((doctor) => doctor.doctorId === attendingDoctorId).middleName,
-                           doctors.find((doctor) => doctor.doctorId === attendingDoctorId).lastName]
+                        ? [
+                            doctors.find((doctor) => doctor.doctorId === attendingDoctorId)
+                              .firstName,
+                            doctors.find((doctor) => doctor.doctorId === attendingDoctorId)
+                              .middleName,
+                            doctors.find((doctor) => doctor.doctorId === attendingDoctorId)
+                              .lastName,
+                          ]
                             .filter(Boolean)
                             .join(' ')
                         : 'Not provided'}
@@ -1185,12 +1400,14 @@ export function IPDAdmissionForm({
                     ['Referring hospital / clinic', referringHospital],
                     ['Department / specialty', departmentSpecialty],
                     ['Referral notes', referralNotes],
-                  ].filter(([, value]) => value.trim()).map(([label, value]) => (
-                    <div className="ipd-review-row" key={label}>
-                      <span>{label}</span>
-                      <strong>{value}</strong>
-                    </div>
-                  ))}
+                  ]
+                    .filter(([, value]) => value.trim())
+                    .map(([label, value]) => (
+                      <div className="ipd-review-row" key={label}>
+                        <span>{label}</span>
+                        <strong>{value}</strong>
+                      </div>
+                    ))}
                 </>
               )}
               {showAttendantInfo && (attendantName || attendantRelationship || attendantMobile) && (
@@ -1199,50 +1416,54 @@ export function IPDAdmissionForm({
                     ['Contact name', attendantName],
                     ['Relationship', attendantRelationship],
                     ['Mobile number', attendantMobile],
-                  ].filter(([, value]) => value.trim()).map(([label, value]) => (
-                    <div className="ipd-review-row" key={label}>
-                      <span>{label}</span>
-                      <strong>{value}</strong>
-                    </div>
-                  ))}
+                  ]
+                    .filter(([, value]) => value.trim())
+                    .map(([label, value]) => (
+                      <div className="ipd-review-row" key={label}>
+                        <span>{label}</span>
+                        <strong>{value}</strong>
+                      </div>
+                    ))}
                 </>
               )}
-              {showPaymentInfo && (
-                <>
-                  <div className="ipd-review-row">
-                    <span>Payment category</span>
-                    <strong>{paymentCategory.replaceAll('_', ' ')}</strong>
-                  </div>
-                  {paymentCategory === 'INSURANCE' && [
-                    ['Insurance company', insuranceCompany],
-                    ['Policy number', policyNumber],
-                    ['TPA name', tpaName],
-                    ['Pre-authorization number', preAuthorizationNumber],
-                  ].filter(([, value]) => value.trim()).map(([label, value]) => (
+              {showInsuranceInfo &&
+                [
+                  ['Insurance company', insuranceCompany],
+                  ['Policy number', policyNumber],
+                  ['TPA name', tpaName],
+                  ['Pre-authorization number', preAuthorizationNumber],
+                ]
+                  .filter(([, value]) => value.trim())
+                  .map(([label, value]) => (
                     <div className="ipd-review-row" key={label}>
                       <span>{label}</span>
                       <strong>{value}</strong>
                     </div>
                   ))}
-                  {paymentCategory === 'CORPORATE' && corporateCompanyName.trim() && (
-                    <div className="ipd-review-row">
-                      <span>Corporate / company name</span>
-                      <strong>{corporateCompanyName}</strong>
-                    </div>
-                  )}
-                  {estimatedDepositAmount !== '' && (
-                    <div className="ipd-review-row">
-                      <span>Estimated deposit / advance (not collected)</span>
-                      <strong>{estimatedDepositAmount}</strong>
-                    </div>
-                  )}
-                  {paymentRemarks.trim() && (
-                    <div className="ipd-review-row">
-                      <span>Payment remarks</span>
-                      <strong>{paymentRemarks}</strong>
-                    </div>
-                  )}
-                </>
+              {estimatedDepositAmount !== '' && (
+                <div className="ipd-review-row">
+                  <span>Estimated deposit</span>
+                  <strong>{estimatedDepositAmount}</strong>
+                </div>
+              )}
+              {paymentChoice === 'PAY_NOW' && amountReceived !== '' && (
+                <div className="ipd-review-row">
+                  <span>Amount received now</span>
+                  <strong>{amountReceived}</strong>
+                </div>
+              )}
+              <div className="ipd-review-row">
+                <span>Admission payment</span>
+                <strong>{paymentChoice === 'PAY_NOW' ? 'Pay Now' : 'Pay Later'}</strong>
+              </div>
+              {paymentChoice === 'PAY_NOW' && paymentMethodId && (
+                <div className="ipd-review-row">
+                  <span>Payment method</span>
+                  <strong>
+                    {paymentMethods.find((method) => method.id === paymentMethodId)?.name ||
+                      paymentMethods.find((method) => method.id === paymentMethodId)?.code}
+                  </strong>
+                </div>
               )}
             </section>
           )}
@@ -1251,7 +1472,7 @@ export function IPDAdmissionForm({
             <button type="button" className="ipd-btn-secondary" onClick={onCancel}>
               Cancel
             </button>
-            {step === 'review' && (
+            {step === 'review' && !completedAdmission && (
               <button
                 type="button"
                 className="ipd-btn-secondary"
@@ -1264,7 +1485,15 @@ export function IPDAdmissionForm({
                 Edit admission
               </button>
             )}
-            {step === 'details' ? (
+            {completedAdmission ? (
+              <button
+                type="button"
+                className="ipd-btn-primary"
+                onClick={() => onSubmit?.(completedAdmission)}
+              >
+                Done
+              </button>
+            ) : step === 'details' ? (
               <button
                 type="submit"
                 className="ipd-btn-primary"

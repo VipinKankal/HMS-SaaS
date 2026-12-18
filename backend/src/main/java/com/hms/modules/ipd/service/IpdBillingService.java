@@ -3,6 +3,13 @@ package com.hms.modules.ipd.service;
 import com.hms.common.exception.*;
 import com.hms.modules.audit.service.AuditService;
 import com.hms.modules.ipd.service.IpdAccommodationCalculator.*;
+import com.hms.modules.ipd.dto.request.AdmissionRequest;
+import com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest;
+import com.hms.modules.patientbilling.dto.request.PatientPaymentRequest;
+import com.hms.modules.patientbilling.dto.response.PatientBillResponse;
+import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
+import com.hms.modules.patientbilling.service.PatientBillService;
+import com.hms.modules.patientbilling.service.PatientPaymentService;
 import com.hms.security.AuthorizationService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -33,11 +40,19 @@ public class IpdBillingService {
     private final ObjectMapper json;
     private final com.hms.modules.ipdpackage.service.IpdPackageAccommodation packageAccommodation;
     private final IpdBillingIdentities identities;
+    private final PatientBillService patientBills;
+    private final PatientPaymentService patientPayments;
+    private final PatientReceiptRepository patientReceipts;
     public IpdBillingService(JdbcTemplate jdbc,AuthorizationService auth,AuditService audit,ObjectMapper json,
-                             com.hms.modules.ipdpackage.service.IpdPackageAccommodation packageAccommodation,IpdBillingIdentities identities) {
+                             com.hms.modules.ipdpackage.service.IpdPackageAccommodation packageAccommodation,IpdBillingIdentities identities,
+                             PatientBillService patientBills,PatientPaymentService patientPayments,
+                             PatientReceiptRepository patientReceipts) {
         this.jdbc=jdbc;this.auth=auth;this.audit=audit;this.json=json;
         this.packageAccommodation=packageAccommodation;
         this.identities=identities;
+        this.patientBills=patientBills;
+        this.patientPayments=patientPayments;
+        this.patientReceipts=patientReceipts;
     }
     public Map<String,Object> admission(UUID id,boolean lock) {
         var rows=jdbc.queryForList("select * from admissions where id=? and organization_id=?"+(lock?" for update":""),id,auth.requireOrganizationId());
@@ -98,11 +113,12 @@ public class IpdBillingService {
         audit.record(AuditService.AuditEntry.of("IPD","POST_LOCKED_CHARGES","Admission",id).withOrganization((UUID)a.get("organization_id")));
         return jdbc.queryForList("select s.*,c.gross_amount,c.status from ipd_charge_sources s join patient_charges c on c.id=s.patient_charge_id where s.admission_id=? order by s.source_key",id);
     }
-    private void charge(Map<String,Object> a,UUID admission,String key,BigDecimal amount,Object calculation) {
+    private UUID charge(Map<String,Object> a,UUID admission,String key,BigDecimal amount,Object calculation) {
         var existing=jdbc.queryForList("select c.gross_amount from ipd_charge_sources s join patient_charges c on c.id=s.patient_charge_id where s.admission_id=? and s.source_key=?",admission,key);
         if(!existing.isEmpty()) {
-            if(amount.compareTo((BigDecimal)existing.getFirst().get("gross_amount"))!=0) throw invalid("Existing charge differs from recalculated locked occupancy; use financial adjustment review");
-            return;
+            if(amount.compareTo((BigDecimal)existing.getFirst().get("gross_amount"))!=0)
+                throw invalid("Existing charge differs from recalculated locked occupancy; use financial adjustment review");
+            return jdbc.queryForObject("select s.patient_charge_id from ipd_charge_sources s where s.admission_id=? and s.source_key=?",UUID.class,admission,key);
         }
         UUID service=billingIdentity(a,key.equals("ADMISSION")?"ADMISSION":key.startsWith("PACKAGE:")?"PACKAGE":"ACCOMMODATION");
         UUID id=UUID.randomUUID();
@@ -116,6 +132,7 @@ public class IpdBillingService {
             """,id,a.get("organization_id"),a.get("branch_id"),a.get("patient_id"),service,admission,amount,amount,incurred,auth.currentUserId());
         jdbc.update("insert into ipd_charge_sources(id,admission_id,source_key,patient_charge_id,calculation) values(?,?,?,?,?::jsonb)",
             UUID.randomUUID(),admission,key,id,json.writeValueAsString(calculation));
+        return id;
     }
     @Transactional
     public void postPackageActivation(UUID admission,Map<String,Object> activation) {
@@ -149,10 +166,85 @@ public class IpdBillingService {
     private UUID billingIdentity(Map<String,Object> a,String kind) {
         return identities.require((UUID)a.get("organization_id"),(UUID)a.get("branch_id"),kind);
     }
+    public record AdmissionBillingResult(String billingStatus, UUID billId, String billNumber,
+            BigDecimal totalCharges, BigDecimal paidAmount, BigDecimal outstandingAmount,
+            String paymentStatus, UUID receiptId, String receiptNumber, boolean financialReviewRequired) {
+        public static AdmissionBillingResult pendingReview() {
+            return new AdmissionBillingResult("PENDING_FINANCIAL_REVIEW", null, null, null, null, null, null, null, null, true);
+        }
+        public static AdmissionBillingResult billed(PatientBillResponse bill) {
+            return new AdmissionBillingResult("BILLED", bill.id(), bill.billNumber(), bill.grandTotal(), bill.paidAmount(), bill.outstandingAmount(), "UNPAID", null, null, false);
+        }
+        public static AdmissionBillingResult billed(UUID billId, String billNumber, BigDecimal totalCharges,
+                BigDecimal paidAmount, BigDecimal outstandingAmount) {
+            return new AdmissionBillingResult("BILLED", billId, billNumber, totalCharges, paidAmount,
+                    outstandingAmount, "UNPAID", null, null, false);
+        }
+        public static AdmissionBillingResult paid(UUID billId, String billNumber, BigDecimal totalCharges,
+                BigDecimal paidAmount, BigDecimal outstandingAmount, String paymentStatus,
+                UUID receiptId, String receiptNumber) {
+            return new AdmissionBillingResult("BILLED", billId, billNumber, totalCharges, paidAmount,
+                    outstandingAmount, paymentStatus, receiptId, receiptNumber, false);
+        }
+    }
+
     @Transactional
-    public void postAdmission(com.hms.modules.ipd.entity.Admission admission,Map<String,Object> snapshot) {
+    public AdmissionBillingResult postAdmission(com.hms.modules.ipd.entity.Admission admission,Map<String,Object> snapshot) {
+        return postAdmission(admission,snapshot,null);
+    }
+
+    @Transactional
+    public AdmissionBillingResult postAdmission(com.hms.modules.ipd.entity.Admission admission,Map<String,Object> snapshot,AdmissionRequest request) {
         // Invoked only inside the authorized canonical admission creation transaction.
-        charge(admission(admission.getId(),true),admission.getId(),"ADMISSION",(BigDecimal)snapshot.get("amount"),Map.of("tariff",snapshot));
+        UUID chargeId=charge(admission(admission.getId(),true),admission.getId(),"ADMISSION",(BigDecimal)snapshot.get("amount"),Map.of("tariff",snapshot));
+        var existingBills=jdbc.queryForList("""
+            select distinct b.id,b.status
+            from ipd_charge_sources s
+            join patient_bill_items i on i.patient_charge_id=s.patient_charge_id
+            join patient_bills b on b.id=i.patient_bill_id
+            where s.admission_id=? and s.source_key='ADMISSION'
+            """,admission.getId());
+        if(!existingBills.isEmpty()) {
+            UUID existingBillId=(UUID)existingBills.getFirst().get("id");
+            var existingBill=jdbc.queryForMap("""
+                select id,bill_number,grand_total,paid_amount,outstanding_amount
+                from patient_bills where id=?
+                """,existingBillId);
+            return AdmissionBillingResult.billed(existingBillId, (String)existingBill.get("bill_number"),
+                    (BigDecimal)existingBill.get("grand_total"), (BigDecimal)existingBill.get("paid_amount"),
+                    (BigDecimal)existingBill.get("outstanding_amount"));
+        }
+        var bill=patientBills.create(new PatientBillCreateRequest(
+            admission.getPatientId(),List.of(chargeId),null,admission.getId(),null,null,null,null,null));
+        bill=patientBills.issue(bill.id());
+        String choice=request==null || request.paymentChoice()==null || request.paymentChoice().isBlank()
+            ? "PAY_LATER" : request.paymentChoice().trim().toUpperCase(java.util.Locale.ROOT);
+        if(!"PAY_NOW".equals(choice) && !"PAY_LATER".equals(choice))
+            throw invalid("Choose Pay Now or Pay Later for the admission bill");
+        if("PAY_LATER".equals(choice)) {
+            if(request!=null && (request.paymentMethodId()!=null || request.amountReceived()!=null))
+                throw invalid("Payment method and amount are only accepted for Pay Now");
+            return AdmissionBillingResult.billed(bill);
+        }
+        if(request == null || request.paymentMethodId()==null)
+            throw invalid("A payment method is required for Pay Now");
+        BigDecimal amount=request.amountReceived();
+        if(amount==null || amount.signum()<=0)
+            throw invalid("A valid amount received is required for Pay Now");
+        if(amount.compareTo(bill.outstandingAmount())>0)
+            throw invalid("Admission advance cannot exceed the issued admission bill outstanding amount");
+        var payment=patientPayments.create(bill.id(),new PatientPaymentRequest(
+            request.paymentMethodId(),amount,String.valueOf(snapshot.get("currency_code")).trim(),null));
+        var receipt=patientReceipts.findByPatientPaymentId(payment.id()).stream().findFirst()
+            .orElseThrow(() -> new IllegalStateException("Payment was recorded without generating its receipt"));
+        var settledBill=jdbc.queryForMap("""
+            select bill_number,grand_total,paid_amount,outstanding_amount
+            from patient_bills where id=?
+            """,bill.id());
+        return AdmissionBillingResult.paid(bill.id(), (String)settledBill.get("bill_number"),
+            (BigDecimal)settledBill.get("grand_total"), (BigDecimal)settledBill.get("paid_amount"),
+            (BigDecimal)settledBill.get("outstanding_amount"), payment.status(),
+            receipt.getId(), receipt.getReceiptNumber());
     }
     @Transactional(readOnly=true)
     public Map<String,Object> reconciliation(UUID id) {

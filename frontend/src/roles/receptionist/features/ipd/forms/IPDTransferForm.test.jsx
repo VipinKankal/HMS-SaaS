@@ -7,6 +7,9 @@ import { IPDTransferForm } from './IPDTransferForm';
 import {
   fetchBed,
   transferBed,
+  fetchPatient,
+  searchPatients,
+  fetchAdmissions,
   fetchAvailableBeds,
   fetchActiveBedAssignment,
   fetchEffectiveBedPricing,
@@ -14,9 +17,12 @@ import {
 
 vi.mock('../services/ipdApi', () => ({
   fetchActiveBedAssignment: vi.fn(),
+  fetchAdmissions: vi.fn(),
+  fetchPatient: vi.fn(),
   fetchAvailableBeds: vi.fn(),
   fetchBed: vi.fn(),
   fetchEffectiveBedPricing: vi.fn(),
+  searchPatients: vi.fn(),
   transferBed: vi.fn(),
 }));
 
@@ -51,10 +57,13 @@ afterEach(cleanup);
 describe('IPDTransferForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    fetchAdmissions.mockResolvedValue([]);
+    fetchPatient.mockResolvedValue(patient);
     fetchActiveBedAssignment.mockResolvedValue(assignment);
     fetchAvailableBeds.mockResolvedValue([targetBed]);
     fetchBed.mockResolvedValue(currentBed);
     fetchEffectiveBedPricing.mockResolvedValue(pricing);
+    searchPatients.mockResolvedValue([patient]);
     transferBed.mockResolvedValue({ id: 'assignment-next', bedId: targetBed.id, status: 'ACTIVE' });
   });
 
@@ -73,6 +82,20 @@ describe('IPDTransferForm', () => {
       reason: 'Move for clinical observation',
     }, 'HOSPITAL_ADMIN'));
     expect(onSubmit).toHaveBeenCalledWith({ id: 'assignment-next', bedId: targetBed.id, status: 'ACTIVE' });
+  });
+
+  it('lets the header transfer workflow select an active admission', async () => {
+    fetchAdmissions.mockResolvedValue([admission]);
+    renderTransfer({ admission: null, patient: null });
+
+    fireEvent.change(screen.getByLabelText('Search patient'), { target: { value: 'Asha' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Asha Verma.*UH-001/ }));
+
+    expect(await screen.findByLabelText('Active admission (Auto-filled)')).toHaveValue('ADM-001');
+    expect(await screen.findByText(/North Ward · Room 101 · Bed 101-A/)).toBeTruthy();
+    expect(fetchActiveBedAssignment).toHaveBeenCalledWith(admission.id, undefined);
+    expect(screen.getByLabelText('Available destination bed')).toBeEnabled();
+    expect(screen.getByLabelText('Transfer reason')).toBeEnabled();
   });
 
   it('does not offer the current bed as a destination', async () => {

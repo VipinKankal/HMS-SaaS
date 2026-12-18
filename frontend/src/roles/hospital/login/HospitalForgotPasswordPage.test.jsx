@@ -10,18 +10,33 @@ vi.mock('../../../services/apiClient', () => ({ apiFetch }));
 const response = (data = null) => ({ ok: true, json: async () => ({ success: true, data }) });
 
 beforeEach(() => {
-  apiFetch.mockImplementation(async (path) => response(path.endsWith('/verify-reset-otp') ? { resetToken: 'short-lived-token' } : null));
+  apiFetch.mockImplementation(async (path) =>
+    response(path.endsWith('/verify-reset-otp') ? { resetToken: 'short-lived-token' } : null)
+  );
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
-function start() { render(<MemoryRouter><HospitalForgotPasswordPage /></MemoryRouter>); }
+function start() {
+  render(
+    <MemoryRouter>
+      <HospitalForgotPasswordPage />
+    </MemoryRouter>
+  );
+}
 
 async function reachPasswordStep() {
   start();
-  fireEvent.change(document.querySelector('input[type="email"]'), { target: { value: 'owner@hospital.test' } });
+  fireEvent.change(document.querySelector('input[type="email"]'), {
+    target: { value: 'owner@hospital.test' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Send OTP' }));
   await screen.findByRole('heading', { name: 'Verify OTP' });
-  fireEvent.change(document.querySelector('input[inputmode="numeric"]'), { target: { value: '123456' } });
+  fireEvent.change(document.querySelector('input[inputmode="numeric"]'), {
+    target: { value: '123456' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Verify OTP' }));
   await screen.findByText('Create New Password');
 }
@@ -34,13 +49,34 @@ describe('hospital password reset screens', () => {
     fireEvent.change(confirm, { target: { value: 'Changed-regression-password-42' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset Password' }));
     expect(await screen.findByText('Password Reset Successfully')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Return to Hospital Login' }).getAttribute('href')).toBe('/login');
+    expect(
+      screen.getByRole('link', { name: 'Return to Hospital Login' }).getAttribute('href')
+    ).toBe('/login');
     const calls = apiFetch.mock.calls.map(([path, options]) => [path, JSON.parse(options.body)]);
     expect(calls).toEqual([
       ['/api/v1/auth/forgot-password', { email: 'owner@hospital.test' }],
       ['/api/v1/auth/verify-reset-otp', { email: 'owner@hospital.test', otp: '123456' }],
-      ['/api/v1/auth/reset-password', { token: 'short-lived-token', newPassword: 'Changed-regression-password-42' }],
+      [
+        '/api/v1/auth/reset-password',
+        { token: 'short-lived-token', newPassword: 'Changed-regression-password-42' },
+      ],
     ]);
+  });
+
+  it('shows retry time when OTP requests are rate limited', async () => {
+    apiFetch.mockResolvedValue({
+      ok: false,
+      status: 429,
+      headers: new Headers({ 'Retry-After': '180' }),
+      json: async () => ({ success: false, message: 'Too many requests' }),
+    });
+    start();
+    fireEvent.change(document.querySelector('input[type="email"]'), {
+      target: { value: 'owner@hospital.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send OTP' }));
+
+    expect(await screen.findByText(/Try again in about 3 minutes/)).toBeTruthy();
   });
 
   it('keeps the password form open when confirmation does not match', async () => {

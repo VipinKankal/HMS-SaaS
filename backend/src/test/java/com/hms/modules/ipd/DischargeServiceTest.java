@@ -92,6 +92,10 @@ class DischargeServiceTest {
         DischargeResponse response = service.create(admissionId, request(cutoff));
 
         assertThat(response.status()).isEqualTo("DRAFT");
+        assertThat(response.dischargeReason()).isEqualTo("Routine discharge");
+        assertThat(response.handoverReceivedBy()).isEqualTo("Asha Verma");
+        assertThat(response.handoverRelationship()).isEqualTo("SELF");
+        assertThat(response.handoverContactNumber()).isEqualTo("+919876543210");
         assertThat(response.effectiveDischargeAt()).isEqualTo(cutoff);
         assertThat(admission.getStatus()).isEqualTo("ADMITTED");
         assertThat(admission.getDischargeAt()).isNull();
@@ -278,7 +282,7 @@ class DischargeServiceTest {
     }
 
     @Test
-    void finalizeClosesAdmissionAndReleasesBedAtLockedCutoff() {
+    void finalizeClosesAdmissionAndReleasesBedAtServerTimestamp() {
         UUID dischargeId = UUID.randomUUID();
         UUID admissionId = UUID.randomUUID();
         Instant cutoff = Instant.now().minusSeconds(60);
@@ -291,7 +295,8 @@ class DischargeServiceTest {
         when(bedAssignmentService.requireActiveAssignmentForDischarge(admission))
                 .thenReturn(assignment(admissionId, cutoff.minusSeconds(30)));
         when(repository.save(any(Discharge.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(bedAssignmentService.releaseActiveBedAt(admissionId, "DISCHARGE", cutoff))
+        when(bedAssignmentService.releaseActiveBedAt(
+                eq(admissionId), eq("DISCHARGE"), any(Instant.class)))
                 .thenReturn(Optional.of(assignment(admissionId, cutoff)));
         when(jdbc.queryForObject(anyString(), eq(String.class), any(UUID.class), any(UUID.class)))
                 .thenReturn("Reception Staff");
@@ -304,11 +309,40 @@ class DischargeServiceTest {
         assertThat(response.finalizedByName()).isEqualTo("Reception Staff");
         assertThat(response.finalizedByRole()).isEqualTo("RECEPTIONIST");
         assertThat(admission.getStatus()).isEqualTo("DISCHARGED");
-        assertThat(admission.getDischargeAt()).isEqualTo(cutoff);
+        assertThat(response.effectiveDischargeAt()).isEqualTo(cutoff);
+        assertThat(admission.getDischargeAt()).isEqualTo(response.finalizedAt());
         verify(admissionRepository).save(admission);
-        verify(bedAssignmentService).releaseActiveBedAt(admissionId, "DISCHARGE", cutoff);
+        verify(bedAssignmentService).releaseActiveBedAt(
+                admissionId, "DISCHARGE", response.finalizedAt());
         verify(dischargeGate).finalization(admissionId);
         verify(authorizationService).requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
+    }
+
+    @Test
+    void finalizeRejectsWhenTheActiveBedAssignmentWasClosed() {
+        UUID dischargeId = UUID.randomUUID();
+        UUID admissionId = UUID.randomUUID();
+        Admission admission = admission(admissionId, "ADMITTED");
+        Discharge discharge = discharge(admissionId, "DRAFT", Instant.now().minusSeconds(60));
+        discharge.setId(dischargeId);
+        stubAdmissionAccess(admission);
+        when(repository.findById(dischargeId)).thenReturn(Optional.of(discharge));
+        when(repository.findActiveWorkflowForUpdate(admissionId)).thenReturn(Optional.of(discharge));
+        when(bedAssignmentService.requireActiveAssignmentForDischarge(admission))
+                .thenThrow(new ConflictException(
+                        "NO_ACTIVE_BED_ASSIGNMENT", "Discharge requires an active bed assignment"));
+
+        assertThatThrownBy(() -> service.finalize(dischargeId))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
+                        .isEqualTo("NO_ACTIVE_BED_ASSIGNMENT"));
+
+        assertThat(admission.getStatus()).isEqualTo("ADMITTED");
+        assertThat(admission.getDischargeAt()).isNull();
+        assertThat(discharge.getStatus()).isEqualTo("DRAFT");
+        verify(dischargeGate, never()).finalization(admissionId);
+        verify(bedAssignmentService, never()).releaseActiveBedAt(
+                eq(admissionId), eq("DISCHARGE"), any(Instant.class));
     }
 
     @Test
@@ -374,7 +408,8 @@ class DischargeServiceTest {
     }
 
     private static DischargeRequest request(Instant cutoff) {
-        return new DischargeRequest("NORMAL", "Recovered", null, "STABLE", null, null, cutoff);
+        return new DischargeRequest("NORMAL", "Routine discharge", "Asha Verma", "SELF",
+                "+919876543210", "Recovered", null, "STABLE", null, null, cutoff);
     }
 
     private static Discharge discharge(UUID admissionId, String status, Instant cutoff) {

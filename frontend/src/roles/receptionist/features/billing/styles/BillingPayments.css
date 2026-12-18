@@ -256,6 +256,12 @@
   padding-bottom: 12px;
 }
 
+.billing-directory-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .billing-view-all-link {
   color: #267862;
   font-size: 12px;
@@ -272,6 +278,56 @@
 /* Directory Toolbar & Filters */
 .billing-directory-section {
   margin-bottom: 18px;
+}
+
+.billing-groups-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.billing-group-pill {
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  color: #667079;
+  background: #eff1f2;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.billing-group-pill svg {
+  width: 13px;
+  height: 13px;
+}
+
+.billing-export-button {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.billing-export-button svg {
+  width: 13px;
+  height: 13px;
+}
+
+.billing-collect-payment {
+  cursor: pointer;
+}
+
+.billing-collect-payment:hover:not(:disabled) {
+  background: #e4e7e8;
+}
+
+.billing-collect-payment:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 
 .billing-directory-toolbar {
@@ -1132,6 +1188,12 @@
   .billing-directory-controls {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .billing-directory-heading-actions {
+    align-items: flex-end;
+    flex-direction: column-reverse;
+    gap: 6px;
   }
 
   .billing-table-search {

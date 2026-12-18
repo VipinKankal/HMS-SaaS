@@ -4,6 +4,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -118,7 +119,7 @@ public class AuthService {
 
     @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
     public AuthResponse loginHospitalV2(LoginRequest request, UUID trustedOrganizationId, String requestHost,
-                                        String ipAddress, String userAgent) {
+            String ipAddress, String userAgent) {
         if (trustedOrganizationId == null || requestHost == null || requestHost.isBlank()
                 || tenantHostResolver == null) {
             throw new UnauthorizedException("AUTH_TENANT_HOST_INVALID", "This hospital login URL is unavailable");
@@ -131,7 +132,10 @@ public class AuthService {
         return loginInternal(request, trustedOrganizationId, ipAddress, userAgent, false, true);
     }
 
-    /** Authenticates only a platform-scoped Super Admin; never selects a hospital from client input. */
+    /**
+     * Authenticates only a platform-scoped Super Admin; never selects a hospital
+     * from client input.
+     */
     @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
     public AuthResponse loginPlatform(LoginRequest request, String ipAddress, String userAgent) {
         if (request.organizationId() != null) {
@@ -198,23 +202,26 @@ public class AuthService {
         }
         UserCredential credential = userService.credentialForUpdate(user.getId());
         if (credential.getLockedUntil() != null && credential.getLockedUntil().isAfter(Instant.now())) {
+            long retryAfter = retryAfterSeconds(credential.getLockedUntil());
             if (isSuperAdmin) {
-                long retryAfter = Math.max(1,
-                        java.time.Duration.between(Instant.now(), credential.getLockedUntil()).toSeconds());
                 loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false,
                         "SUPER_ADMIN_RESTRICTION_REJECTED");
-                throw new LoginRateLimitedException(retryAfter);
+            } else {
+                loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false,
+                        "ACCOUNT_LOCKED");
             }
-            loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false, "ACCOUNT_LOCKED");
-            throw new UnauthorizedException("AUTH_ACCOUNT_LOCKED", "Account is temporarily locked");
+            throw new LoginRateLimitedException(retryAfter);
         }
         if (!passwordEncoder.matches(request.password(), credential.getPasswordHash())) {
             boolean locked = userService.registerFailedLogin(credential);
             loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false,
                     locked ? "ACCOUNT_LOCKED" : "INVALID_CREDENTIALS");
-            if (isSuperAdmin && locked) {
-                loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false,
-                        "SUPER_ADMIN_RESTRICTION_ACTIVATED");
+            if (locked) {
+                if (isSuperAdmin) {
+                    loginAuditService.record(user.getId(), user.getOrganizationId(), email, "LOGIN", false,
+                            "SUPER_ADMIN_RESTRICTION_ACTIVATED");
+                }
+                throw new LoginRateLimitedException(retryAfterSeconds(credential.getLockedUntil()));
             }
             throw invalidCredentials();
         }
@@ -383,7 +390,7 @@ public class AuthService {
 
     @Transactional
     public void logoutHospitalSession(UUID authenticatedUserId, UUID sessionId, String rawRefreshToken,
-                                      String requestHost) {
+            String requestHost) {
         RefreshToken token = refreshTokenService.requireHospitalLogoutSession(sessionId, rawRefreshToken);
         if (authenticatedUserId != null && !authenticatedUserId.equals(token.getUserId())) {
             throw invalidCredentials();
@@ -396,17 +403,21 @@ public class AuthService {
         requireRefreshHostMatches(user, requestHost);
         if (token.getRevokedAt() == null) {
             refreshTokenService.revokeHospitalSessionCanonical(token.getUserId(), sessionId);
-            loginAuditService.record(token.getUserId(), user.getOrganizationId(), user.getEmail(), "LOGOUT", true, null);
+            loginAuditService.record(token.getUserId(), user.getOrganizationId(), user.getEmail(), "LOGOUT", true,
+                    null);
         }
     }
 
     @Transactional
     public void changePassword(UUID userId, ChangePasswordRequest request) {
         User user = userRepository.findByIdForUpdate(userId)
-                .orElseThrow(() -> new UnauthorizedException("AUTH_INVALID_CREDENTIALS", "Account access is unavailable"));
+                .orElseThrow(
+                        () -> new UnauthorizedException("AUTH_INVALID_CREDENTIALS", "Account access is unavailable"));
         userService.changePassword(user, request.currentPassword(), request.newPassword());
-        if (user.getOrganizationId() == null) refreshTokenService.revokeAll(userId);
-        else refreshTokenService.revokeAllHospitalCanonical(userId);
+        if (user.getOrganizationId() == null)
+            refreshTokenService.revokeAll(userId);
+        else
+            refreshTokenService.revokeAllHospitalCanonical(userId);
         loginAuditService.record(userId, user.getOrganizationId(), user.getEmail(),
                 "CHANGE_PASSWORD", true, null);
     }
@@ -483,7 +494,7 @@ public class AuthService {
     }
 
     private String createAccessToken(User user, AccessContextService.UserAccessContext context,
-                                     UUID sessionId, String refreshGeneration) {
+            UUID sessionId, String refreshGeneration) {
         JwtAccessTokenClaims claims = new JwtAccessTokenClaims(
                 user.getId().toString(),
                 user.getId().toString(),
@@ -527,6 +538,12 @@ public class AuthService {
                 List.copyOf(revokedSessionIds),
                 null,
                 null);
+    }
+
+    private static long retryAfterSeconds(Instant lockedUntil) {
+        if (lockedUntil == null)
+            return 1;
+        return Math.max(1, Duration.between(Instant.now(), lockedUntil).toSeconds());
     }
 
     private static UnauthorizedException invalidCredentials() {

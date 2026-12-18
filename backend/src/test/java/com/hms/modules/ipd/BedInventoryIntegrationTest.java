@@ -276,8 +276,8 @@ class BedInventoryIntegrationTest {
         admission=admissions.saveAndFlush(admission);UUID admissionId=admission.getId();
         identity("DOCTOR",branch,Set.of("IPD_BED_ASSIGN","IPD_DISCHARGE"));
         allocation.assignBed(admissionId,new BedAssignmentRequest(bed.id(),null));
-        var draft=dischargeService.create(admissionId,new DischargeRequest("NORMAL","Stable",null,
-                "STABLE",null,null,java.time.Instant.now()));
+        var draft=dischargeService.create(admissionId,new DischargeRequest("NORMAL","Routine discharge","Patient",
+                "SELF","+919876543210","Stable",null,"STABLE",null,null,java.time.Instant.now()));
 
         assertThat(draft.status()).isEqualTo("DRAFT");
         assertThat(admissions.findById(admissionId).orElseThrow().getStatus()).isEqualTo("ADMITTED");

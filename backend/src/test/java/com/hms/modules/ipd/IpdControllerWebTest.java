@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.mockito.ArgumentCaptor;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -126,6 +127,54 @@ class IpdControllerWebTest {
     }
 
     @Test
+    void createAdmissionReturnsPersistedFinancialOutcomeAndForwardsPayNowFields() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        UUID billId = UUID.randomUUID();
+        UUID receiptId = UUID.randomUUID();
+        UUID methodId = UUID.randomUUID();
+        AdmissionResponse response = new AdmissionResponse(
+                id, UUID.randomUUID(), UUID.randomUUID(), patientId, null, "ADM-000003", null,
+                Instant.now(), null, "ADMITTED", "Observation", Instant.now(), Instant.now(),
+                "EMERGENCY", "Emergency", null, "OPD", "ROUTINE",
+                null, null, null, null, null, "SELF_PAY",
+                null, null, null, null, null,
+                new BigDecimal("500.00"), null,
+                null, null, null, null, null, null, null,
+                "BILLED", billId, "BL-300", new BigDecimal("2500.00"),
+                new BigDecimal("400.00"), new BigDecimal("2100.00"), "SUCCESS",
+                receiptId, "RCP-300", false);
+        when(admissionService.create(any(AdmissionRequest.class))).thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/admissions")
+                        .contentType("application/json")
+                        .content("{\"patientId\":\"" + patientId
+                                + "\",\"admissionTypeCode\":\"EMERGENCY\",\"paymentChoice\":\"PAY_NOW\""
+                                + ",\"paymentMethodId\":\"" + methodId
+                                + "\",\"amountReceived\":400.00,\"estimatedDepositAmount\":500.00}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.billingStatus").value("BILLED"))
+                .andExpect(jsonPath("$.data.billId").value(billId.toString()))
+                .andExpect(jsonPath("$.data.billNumber").value("BL-300"))
+                .andExpect(jsonPath("$.data.totalCharges").value(2500.00))
+                .andExpect(jsonPath("$.data.paidAmount").value(400.00))
+                .andExpect(jsonPath("$.data.outstandingAmount").value(2100.00))
+                .andExpect(jsonPath("$.data.paymentStatus").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.receiptId").value(receiptId.toString()))
+                .andExpect(jsonPath("$.data.receiptNumber").value("RCP-300"))
+                .andExpect(jsonPath("$.data.financialReviewRequired").value(false));
+
+        ArgumentCaptor<AdmissionRequest> request = ArgumentCaptor.forClass(AdmissionRequest.class);
+        verify(admissionService).create(request.capture());
+        org.assertj.core.api.Assertions.assertThat(request.getValue().paymentChoice()).isEqualTo("PAY_NOW");
+        org.assertj.core.api.Assertions.assertThat(request.getValue().paymentMethodId()).isEqualTo(methodId);
+        org.assertj.core.api.Assertions.assertThat(request.getValue().amountReceived())
+                .isEqualByComparingTo("400.00");
+        org.assertj.core.api.Assertions.assertThat(request.getValue().estimatedDepositAmount())
+                .isEqualByComparingTo("500.00");
+    }
+
+    @Test
     void admissionTypeOptionsReturnsEnumCodesAndLabels() throws Exception {
         when(admissionTypeService.options()).thenReturn(List.of(
                 new AdmissionTypeOptionResponse("EMERGENCY", "Emergency"),
@@ -157,7 +206,7 @@ class IpdControllerWebTest {
                 Instant.now(), null, "ADMITTED", "Observation", Instant.now(), Instant.now(),
                 "EMERGENCY", "Emergency", null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null);
         when(admissionService.create(any(AdmissionRequest.class))).thenReturn(response);
 
         mockMvc.perform(post("/api/v1/admissions")
@@ -191,7 +240,7 @@ class IpdControllerWebTest {
     void finalizeDischargeReturnsOk() throws Exception {
         UUID dischargeId = UUID.randomUUID();
         DischargeResponse response = new DischargeResponse(dischargeId, UUID.randomUUID(), "DIS-000001",
-                null, null, null, null, null, null, "FINALIZED", Instant.now(), UUID.randomUUID(), Instant.now(),
+                null, null, null, null, null, null, null, null, null, null, "FINALIZED", Instant.now(), UUID.randomUUID(), Instant.now(),
                 Instant.now(), Instant.now(), null, null);
         when(dischargeService.finalize(dischargeId)).thenReturn(response);
 

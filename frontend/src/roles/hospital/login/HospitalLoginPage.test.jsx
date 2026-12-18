@@ -24,8 +24,12 @@ function LocationProbe() {
   return (
     <>
       <output data-testid="current-path">{pathname}</output>
-      <button type="button" onClick={() => navigate(-1)}>Back</button>
-      <button type="button" onClick={() => navigate(1)}>Forward</button>
+      <button type="button" onClick={() => navigate(-1)}>
+        Back
+      </button>
+      <button type="button" onClick={() => navigate(1)}>
+        Forward
+      </button>
     </>
   );
 }
@@ -40,9 +44,11 @@ function response(data, sessionId = null) {
 
 beforeEach(() => {
   replaceHospitalAuth.mockResolvedValue(undefined);
-  apiFetch.mockImplementation(async (path) => path.endsWith('/tenant-context')
-    ? response({ valid: true, hospitalName: 'CityCare' })
-    : response({ accessToken: 'access-token', roles: ['RECEPTIONIST'] }, SESSION_ID));
+  apiFetch.mockImplementation(async (path) =>
+    path.endsWith('/tenant-context')
+      ? response({ valid: true, hospitalName: 'CityCare' })
+      : response({ accessToken: 'access-token', roles: ['RECEPTIONIST'] }, SESSION_ID)
+  );
 });
 
 afterEach(() => {
@@ -52,11 +58,17 @@ afterEach(() => {
 
 describe('hospital login session protocol', () => {
   it('opts into session-specific cookies and stores the server-issued session ID', async () => {
-    render(<MemoryRouter><HospitalLoginPage /></MemoryRouter>);
+    render(
+      <MemoryRouter>
+        <HospitalLoginPage />
+      </MemoryRouter>
+    );
     fireEvent.change(document.querySelector('input[type="email"]'), {
       target: { value: 'receptionist@hospital.test' },
     });
-    fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'password' } });
+    fireEvent.change(document.querySelector('input[type="password"]'), {
+      target: { value: 'password' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await waitFor(() => expect(setHospitalRoleAuth).toHaveBeenCalled());
@@ -68,22 +80,33 @@ describe('hospital login session protocol', () => {
     expect(options.credentials).toBe('include');
     expect(options.body).not.toContain('recovery');
     expect(options.body).not.toContain('refreshToken');
-    expect(setHospitalRoleAuth).toHaveBeenCalledWith('RECEPTIONIST', expect.objectContaining({
-      accessToken: 'access-token',
-      sessionId: SESSION_ID,
-      sessionProtocol: 'session-v2',
-    }));
+    expect(setHospitalRoleAuth).toHaveBeenCalledWith(
+      'RECEPTIONIST',
+      expect.objectContaining({
+        accessToken: 'access-token',
+        sessionId: SESSION_ID,
+        sessionProtocol: 'session-v2',
+      })
+    );
   });
 
   it('rejects a login response without a session ID instead of falling back to legacy cookies', async () => {
-    apiFetch.mockImplementation(async (path) => path.endsWith('/tenant-context')
-      ? response({ valid: true, hospitalName: 'CityCare' })
-      : response({ accessToken: 'access-token', roles: ['RECEPTIONIST'] }));
-    render(<MemoryRouter><HospitalLoginPage /></MemoryRouter>);
+    apiFetch.mockImplementation(async (path) =>
+      path.endsWith('/tenant-context')
+        ? response({ valid: true, hospitalName: 'CityCare' })
+        : response({ accessToken: 'access-token', roles: ['RECEPTIONIST'] })
+    );
+    render(
+      <MemoryRouter>
+        <HospitalLoginPage />
+      </MemoryRouter>
+    );
     fireEvent.change(document.querySelector('input[type="email"]'), {
       target: { value: 'receptionist@hospital.test' },
     });
-    fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'password' } });
+    fireEvent.change(document.querySelector('input[type="password"]'), {
+      target: { value: 'password' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByText('Invalid sign-in response.')).toBeTruthy();
@@ -96,33 +119,78 @@ describe('hospital login session protocol', () => {
       <MemoryRouter initialEntries={['/before-login', '/login']} initialIndex={1}>
         <HospitalLoginPage />
         <LocationProbe />
-      </MemoryRouter>,
+      </MemoryRouter>
     );
     fireEvent.change(document.querySelector('input[type="email"]'), {
       target: { value: 'receptionist@hospital.test' },
     });
-    fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'password' } });
+    fireEvent.change(document.querySelector('input[type="password"]'), {
+      target: { value: 'password' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    await waitFor(() => expect(screen.getByTestId('current-path').textContent).toBe('/receptionist'));
+    await waitFor(() =>
+      expect(screen.getByTestId('current-path').textContent).toBe('/receptionist')
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await waitFor(() => expect(screen.getByTestId('current-path').textContent).toBe('/before-login'));
+    await waitFor(() =>
+      expect(screen.getByTestId('current-path').textContent).toBe('/before-login')
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
-    await waitFor(() => expect(screen.getByTestId('current-path').textContent).toBe('/receptionist'));
+    await waitFor(() =>
+      expect(screen.getByTestId('current-path').textContent).toBe('/receptionist')
+    );
+  });
+
+  it('shows remaining account lock time instead of an invalid-password error', async () => {
+    apiFetch.mockImplementation(async (path) =>
+      path.endsWith('/tenant-context')
+        ? response({ valid: true, hospitalName: 'CityCare' })
+        : {
+            ok: false,
+            status: 429,
+            headers: new Headers({ 'Retry-After': '660' }),
+            json: async () => ({ success: false, error: { code: 'LOGIN_RATE_LIMITED' } }),
+          }
+    );
+    render(
+      <MemoryRouter>
+        <HospitalLoginPage />
+      </MemoryRouter>
+    );
+    fireEvent.change(document.querySelector('input[type="email"]'), {
+      target: { value: 'receptionist@hospital.test' },
+    });
+    fireEvent.change(document.querySelector('input[type="password"]'), {
+      target: { value: 'wrong-password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(
+      await screen.findByText(/Account temporarily locked\. Try again in about 11 minutes/)
+    ).toBeTruthy();
   });
 
   it('does not activate the new role when session replacement itself fails', async () => {
     replaceHospitalAuth.mockRejectedValue(
-      new Error('Unable to initialize hospital session replacement.'),
+      new Error('Unable to initialize hospital session replacement.')
     );
-    render(<MemoryRouter><HospitalLoginPage /></MemoryRouter>);
+    render(
+      <MemoryRouter>
+        <HospitalLoginPage />
+      </MemoryRouter>
+    );
     fireEvent.change(document.querySelector('input[type="email"]'), {
       target: { value: 'receptionist@hospital.test' },
     });
-    fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'password' } });
+    fireEvent.change(document.querySelector('input[type="password"]'), {
+      target: { value: 'password' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByText('Unable to initialize hospital session replacement.')).toBeTruthy();
+    expect(
+      await screen.findByText('Unable to initialize hospital session replacement.')
+    ).toBeTruthy();
     expect(setHospitalRoleAuth).not.toHaveBeenCalled();
   });
 });

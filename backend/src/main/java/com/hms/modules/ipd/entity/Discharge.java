@@ -25,6 +25,18 @@ public class Discharge {
     @Column(name = "discharge_type", nullable = true, columnDefinition = "VARCHAR(100)")
     private String dischargeType;
 
+    @Column(name = "discharge_reason", nullable = true, columnDefinition = "TEXT")
+    private String dischargeReason;
+
+    @Column(name = "handover_received_by", nullable = true, columnDefinition = "VARCHAR(200)")
+    private String handoverReceivedBy;
+
+    @Column(name = "handover_relationship", nullable = true, columnDefinition = "VARCHAR(30)")
+    private String handoverRelationship;
+
+    @Column(name = "handover_contact_number", nullable = true, columnDefinition = "VARCHAR(30)")
+    private String handoverContactNumber;
+
     @Column(name = "diagnosis_summary", nullable = true, columnDefinition = "TEXT")
     private String diagnosisSummary;
 
@@ -84,6 +96,18 @@ public class Discharge {
 
     public String getDischargeType() { return dischargeType; }
     public void setDischargeType(String dischargeType) { this.dischargeType = dischargeType; }
+
+    public String getDischargeReason() { return dischargeReason; }
+    public void setDischargeReason(String dischargeReason) { this.dischargeReason = dischargeReason; }
+
+    public String getHandoverReceivedBy() { return handoverReceivedBy; }
+    public void setHandoverReceivedBy(String handoverReceivedBy) { this.handoverReceivedBy = handoverReceivedBy; }
+
+    public String getHandoverRelationship() { return handoverRelationship; }
+    public void setHandoverRelationship(String handoverRelationship) { this.handoverRelationship = handoverRelationship; }
+
+    public String getHandoverContactNumber() { return handoverContactNumber; }
+    public void setHandoverContactNumber(String handoverContactNumber) { this.handoverContactNumber = handoverContactNumber; }
 
     public String getDiagnosisSummary() { return diagnosisSummary; }
     public void setDiagnosisSummary(String diagnosisSummary) { this.diagnosisSummary = diagnosisSummary; }

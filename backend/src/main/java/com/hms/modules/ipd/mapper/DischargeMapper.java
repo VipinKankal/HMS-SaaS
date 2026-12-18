@@ -13,6 +13,10 @@ public final class DischargeMapper {
                 entity.getAdmissionId(),
                 entity.getDischargeNumber(),
                 entity.getDischargeType(),
+                entity.getDischargeReason(),
+                entity.getHandoverReceivedBy(),
+                entity.getHandoverRelationship(),
+                entity.getHandoverContactNumber(),
                 entity.getDiagnosisSummary(),
                 entity.getTreatmentSummary(),
                 entity.getDischargeCondition(),
@@ -30,6 +34,10 @@ public final class DischargeMapper {
 
     public static void apply(Discharge entity, DischargeRequest request) {
         entity.setDischargeType(request.dischargeType());
+        entity.setDischargeReason(request.dischargeReason());
+        entity.setHandoverReceivedBy(request.handoverReceivedBy());
+        entity.setHandoverRelationship(request.handoverRelationship());
+        entity.setHandoverContactNumber(request.handoverContactNumber());
         entity.setDiagnosisSummary(request.diagnosisSummary());
         entity.setTreatmentSummary(request.treatmentSummary());
         entity.setDischargeCondition(request.dischargeCondition());

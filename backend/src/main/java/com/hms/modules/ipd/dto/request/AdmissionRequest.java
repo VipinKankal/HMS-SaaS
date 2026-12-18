@@ -37,19 +37,22 @@ public record AdmissionRequest(
         String paymentRemarks,
         String attendantName,
         String attendantRelationship,
-        String attendantMobile
+        String attendantMobile,
+        String paymentChoice,
+        UUID paymentMethodId,
+        BigDecimal amountReceived
 ) {
     public AdmissionRequest(UUID patientId, UUID admissionTypeId, UUID admittingDoctorId,
                             UUID bedId, String reason) {
         this(patientId, admissionTypeId, null, admittingDoctorId, bedId, reason,
                 null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null);
     }
 
     public AdmissionRequest(UUID patientId, UUID admissionTypeId, String admissionTypeCode,
                             UUID admittingDoctorId, UUID bedId, String reason) {
         this(patientId, admissionTypeId, admissionTypeCode, admittingDoctorId, bedId, reason,
                 null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null);
     }
 }

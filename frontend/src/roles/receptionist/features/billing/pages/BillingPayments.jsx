@@ -8,7 +8,10 @@ import {
   Check,
   Search,
   Clock3,
+  LogOut,
   Download,
+  ScanLine,
+  BedDouble,
   RotateCcw,
   ArrowLeft,
   CreditCard,
@@ -16,7 +19,9 @@ import {
   WalletCards,
   ReceiptText,
   ArrowUpRight,
+  FlaskConical,
   ArrowDownLeft,
+  ArrowLeftRight,
   MoreHorizontal,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -45,6 +50,13 @@ const money = (value) =>
   }).format(Number(value) || 0);
 
 const INVOICES_PER_PAGE = 10;
+const BILLING_GROUPS = [
+  { label: 'New admission', icon: BedDouble },
+  { label: 'Discharge', icon: LogOut },
+  { label: 'Transfer', icon: ArrowLeftRight },
+  { label: 'Lab services', icon: FlaskConical },
+  { label: 'Radiology services', icon: ScanLine },
+];
 
 function normalizeRefundExecutionMethod(method) {
   const value = `${method?.code ?? ''} ${method?.name ?? ''}`
@@ -636,12 +648,17 @@ export function BillingPayments({ onToast }) {
           <p>Manage patient invoices, collect payments, and handle refund requests.</p>
         </div>
         <div className="billing-page-actions">
-          <button type="button" className="billing-secondary-button" onClick={exportInvoices}>
-            <Download aria-hidden="true" /> Export
-          </button>
+          <div className="billing-groups-list" role="group" aria-label="Billing service groups">
+            {BILLING_GROUPS.map(({ label, icon: Icon }) => (
+              <span className="billing-group-pill" key={label}>
+                <Icon aria-hidden="true" />
+                {label}
+              </span>
+            ))}
+          </div>
           <button
             type="button"
-            className="billing-add-button"
+            className="billing-group-pill billing-collect-payment"
             disabled={!canCollectPayments || !dueInvoicesCount}
             onClick={() => {
               const firstDue = invoiceRows.find(
@@ -650,7 +667,8 @@ export function BillingPayments({ onToast }) {
               if (firstDue) selectPatient(firstDue, { openPayment: true });
             }}
           >
-            <Plus aria-hidden="true" /> Collect payment
+            <Plus aria-hidden="true" />
+            Collect payment
           </button>
         </div>
       </header>
@@ -1183,7 +1201,16 @@ export function BillingPayments({ onToast }) {
             <h2 id="all-billing-records-title">Patient invoices</h2>
             <p>Review balances and take action on outstanding invoices.</p>
           </div>
-          <span className="billing-view-all-link">View all invoices ↗</span>
+          <div className="billing-directory-heading-actions">
+            <button
+              type="button"
+              className="billing-secondary-button billing-export-button"
+              onClick={exportInvoices}
+            >
+              <Download aria-hidden="true" /> Export
+            </button>
+            <span className="billing-view-all-link">View all invoices ↗</span>
+          </div>
         </header>
 
         <div className="billing-directory-toolbar">

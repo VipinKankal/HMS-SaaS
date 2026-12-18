@@ -6,16 +6,19 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
@@ -104,8 +107,14 @@ public class AdmissionService {
                 organizationId, branchId, patientId, doctorId, statusFilter, pageable);
         Map<UUID, com.hms.modules.ipd.entity.AdmissionType> legacyTypes =
                 legacyTypesFor(results.getContent(), organizationId);
+        Map<UUID, BigDecimal> balances = outstandingBalances(
+                results.getContent().stream()
+                        .filter(Objects::nonNull)
+                        .map(admission -> admission.getId())
+                        .toList());
         return PageResponse.from(results,
-                admission -> AdmissionMapper.toResponse(admission, legacyTypes.get(admission.getAdmissionTypeId())));
+                admission -> AdmissionMapper.toResponse(admission, admission.getAdmissionTypeId() == null
+                        ? null : legacyTypes.get(admission.getAdmissionTypeId()), balances.get(admission.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -133,6 +142,30 @@ public class AdmissionService {
         UUID branchId = authorizationService.requireBranchId();
         authorizationService.requireAnyRole("HOSPITAL_ADMIN", "HOSPITAL_OWNER", "RECEPTIONIST");
         authorizationService.requirePermission("IPD_ADMISSION_CREATE");
+        authorizationService.requirePermission("PATIENT_BILL_CREATE");
+        String requestedPaymentChoice = request.paymentChoice() == null || request.paymentChoice().isBlank()
+                ? "PAY_LATER" : request.paymentChoice().trim().toUpperCase(java.util.Locale.ROOT);
+        if ("PAY_NOW".equals(requestedPaymentChoice)) {
+            authorizationService.requirePermission("PATIENT_PAYMENT_CREATE");
+        } else if (!"PAY_LATER".equals(requestedPaymentChoice)) {
+            throw new BusinessValidationException("INVALID_PAYMENT_CHOICE",
+                    "Choose Pay Now or Pay Later for the admission bill");
+        }
+        if ("PAY_LATER".equals(requestedPaymentChoice)
+                && (request.paymentMethodId() != null || request.amountReceived() != null)) {
+            throw new BusinessValidationException("ADMISSION_PAYMENT_FIELDS_NOT_ALLOWED",
+                    "Payment method and amount are only accepted for Pay Now");
+        }
+        if ("PAY_NOW".equals(requestedPaymentChoice)) {
+            if (request.paymentMethodId() == null) {
+                throw new BusinessValidationException("PAYMENT_METHOD_REQUIRED",
+                        "A payment method is required for Pay Now");
+            }
+            if (request.amountReceived() == null || request.amountReceived().signum() <= 0) {
+                throw new BusinessValidationException("INVALID_PAYMENT_AMOUNT",
+                        "A valid amount received is required for Pay Now");
+            }
+        }
         if (request.patientId() == null) {
             throw new BusinessValidationException("PATIENT_ID_REQUIRED", "The patientId is required");
         }
@@ -178,7 +211,7 @@ public class AdmissionService {
         entity.setUpdatedAt(now);
         Admission saved = repository.save(entity);
         repository.flush();
-        tariffSnapshots.admission(saved);
+        IpdBillingService.AdmissionBillingResult billing = tariffSnapshots.admission(saved, request);
         if (request.bedId() != null) {
             bedAssignmentService.assignBedAt(saved.getId(),
                     new BedAssignmentRequest(request.bedId(), "INITIAL_ADMISSION"), admittedAt);
@@ -186,7 +219,7 @@ public class AdmissionService {
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "ADMISSION_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
-        return toResponse(saved);
+        return toResponse(saved, billing);
     }
 
     @Transactional
@@ -309,11 +342,37 @@ public class AdmissionService {
     }
 
     private AdmissionResponse toResponse(Admission admission) {
+        return toResponse(admission, null);
+    }
+
+    private AdmissionResponse toResponse(Admission admission, IpdBillingService.AdmissionBillingResult billing) {
         com.hms.modules.ipd.entity.AdmissionType legacyType = admission.getAdmissionTypeId() == null
                 ? null
                 : admissionTypeRepository.findByIdAndOrganizationId(
                         admission.getAdmissionTypeId(), admission.getOrganizationId()).orElse(null);
-        return AdmissionMapper.toResponse(admission, legacyType);
+        IpdBillingService.AdmissionBillingResult visibleBilling = billing == null
+                ? null
+                : authorizationService.hasPermission("PATIENT_BILL_VIEW")
+                        ? billing
+                        : new IpdBillingService.AdmissionBillingResult(
+                                billing.billingStatus(), null, null, null, null, null, null, null, null,
+                                billing.financialReviewRequired());
+        return AdmissionMapper.toResponse(
+                admission, legacyType, outstandingBalances(List.of(admission.getId())).get(admission.getId()),
+                visibleBilling);
+    }
+
+    private Map<UUID, BigDecimal> outstandingBalances(Collection<UUID> admissionIds) {
+        if (admissionIds.isEmpty() || !authorizationService.hasPermission("PATIENT_BILL_VIEW")) return Map.of();
+        Map<UUID, BigDecimal> balances = new HashMap<>();
+        for (AdmissionRepository.AdmissionBalanceProjection projection
+                : repository.findOutstandingBalancesByAdmissionIds(admissionIds)) {
+            if (projection == null || projection.getAdmissionId() == null) continue;
+            balances.put(projection.getAdmissionId(),
+                    projection.getBalance() == null ? BigDecimal.ZERO : projection.getBalance());
+        }
+        return admissionIds.stream().distinct().collect(Collectors.toMap(
+                id -> id, id -> balances.getOrDefault(id, BigDecimal.ZERO)));
     }
 
     private Map<UUID, com.hms.modules.ipd.entity.AdmissionType> legacyTypesFor(
@@ -367,8 +426,13 @@ public class AdmissionService {
                 || authorizationService.hasPermission("IPD_ADMISSION_VIEW")) {
             return;
         }
+        String normalizedStatus = status == null ? "" : status.trim();
+        if ("DISCHARGED".equalsIgnoreCase(normalizedStatus)) {
+            authorizationService.requirePermission("IPD_DISCHARGE");
+            return;
+        }
         authorizationService.requirePermission("IPD_BED_TRANSFER");
-        if (!"ADMITTED".equalsIgnoreCase(status == null ? "" : status.trim())) {
+        if (!"ADMITTED".equalsIgnoreCase(normalizedStatus)) {
             throw new AuthorizationException("ACCESS_DENIED",
                     "Bed transfer permission only allows viewing active admissions");
         }

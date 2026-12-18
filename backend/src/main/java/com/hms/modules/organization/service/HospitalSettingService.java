@@ -11,6 +11,7 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.modules.organization.dto.request.HospitalSettingRequest;
 import com.hms.modules.organization.dto.response.HospitalSettingResponse;
 import com.hms.modules.organization.entity.HospitalSetting;
+import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.mapper.HospitalSettingMapper;
 import com.hms.modules.organization.repository.HospitalSettingRepository;
 import com.hms.modules.organization.repository.OrganizationRepository;
@@ -41,10 +42,22 @@ public class HospitalSettingService {
     @Transactional
     public HospitalSettingResponse update(UUID organizationId, HospitalSettingRequest request) {
         access.permission("ORGANIZATION_UPDATE"); access.requireOrganization(organizationId);
-        requireOrganization(organizationId);
+        Organization organization = requireOrganization(organizationId);
         HospitalSetting entity = repository.findByOrganizationId(organizationId).orElseGet(() -> {
             HospitalSetting created = new HospitalSetting();
             created.setOrganizationId(organizationId);
+            created.setHospitalName(organization.getName());
+            created.setLegalName(organization.getLegalName() != null && !organization.getLegalName().isBlank()
+                    ? organization.getLegalName() : organization.getName());
+            created.setDefaultLanguage("en");
+            created.setTimezone(organization.getTimezone() != null && !organization.getTimezone().isBlank()
+                    ? organization.getTimezone() : "Asia/Kolkata");
+            created.setCurrencyCode(organization.getCurrencyCode() != null
+                    && !organization.getCurrencyCode().isBlank()
+                    ? organization.getCurrencyCode().trim() : "INR");
+            created.setDateFormat("dd-MM-yyyy");
+            created.setTimeFormat("HH:mm");
+            created.setIpdPartialGraceMinutes(120);
             created.setCreatedAt(Instant.now());
             return created;
         });
@@ -58,9 +71,11 @@ public class HospitalSettingService {
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Hospital setting not found"));
     }
 
-    private void requireOrganization(UUID organizationId) {
+    private Organization requireOrganization(UUID organizationId) {
         if (organizationId == null || !organizationRepository.existsById(organizationId)) {
             throw new ResourceNotFoundException(ORGANIZATION_NOT_FOUND_CODE, "Organization not found");
         }
+        return organizationRepository.findById(organizationId).orElseThrow(() ->
+                new ResourceNotFoundException(ORGANIZATION_NOT_FOUND_CODE, "Organization not found"));
     }
 }

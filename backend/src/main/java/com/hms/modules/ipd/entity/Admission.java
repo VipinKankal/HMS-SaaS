@@ -119,6 +119,9 @@ public class Admission {
     @Column(name = "updated_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant updatedAt;
 
+    @Column(name = "ipd_partial_grace_minutes", nullable = true)
+    private Integer ipdPartialGraceMinutes;
+
     @PrePersist
     protected void assignId() {
         if (id == null) {
@@ -126,111 +129,295 @@ public class Admission {
         }
     }
 
-    public Admission() { }
+    public Admission() {
+    }
 
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
+    public UUID getId() {
+        return id;
+    }
 
-    public UUID getOrganizationId() { return organizationId; }
-    public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }
+    public void setId(UUID id) {
+        this.id = id;
+    }
 
-    public UUID getBranchId() { return branchId; }
-    public void setBranchId(UUID branchId) { this.branchId = branchId; }
+    public UUID getOrganizationId() {
+        return organizationId;
+    }
 
-    public UUID getPatientId() { return patientId; }
-    public void setPatientId(UUID patientId) { this.patientId = patientId; }
+    public void setOrganizationId(UUID organizationId) {
+        this.organizationId = organizationId;
+    }
 
-    public UUID getAdmissionTypeId() { return admissionTypeId; }
-    public void setAdmissionTypeId(UUID admissionTypeId) { this.admissionTypeId = admissionTypeId; }
+    public UUID getBranchId() {
+        return branchId;
+    }
 
-    public String getAdmissionTypeCode() { return admissionTypeCode; }
-    public void setAdmissionTypeCode(String admissionTypeCode) { this.admissionTypeCode = admissionTypeCode; }
+    public void setBranchId(UUID branchId) {
+        this.branchId = branchId;
+    }
 
-    public String getAdmissionNumber() { return admissionNumber; }
-    public void setAdmissionNumber(String admissionNumber) { this.admissionNumber = admissionNumber; }
+    public UUID getPatientId() {
+        return patientId;
+    }
 
-    public UUID getAdmittingDoctorId() { return admittingDoctorId; }
-    public void setAdmittingDoctorId(UUID admittingDoctorId) { this.admittingDoctorId = admittingDoctorId; }
+    public void setPatientId(UUID patientId) {
+        this.patientId = patientId;
+    }
 
-    public UUID getAttendingDoctorId() { return attendingDoctorId; }
-    public void setAttendingDoctorId(UUID attendingDoctorId) { this.attendingDoctorId = attendingDoctorId; }
+    public UUID getAdmissionTypeId() {
+        return admissionTypeId;
+    }
 
-    public String getReferringDoctorName() { return referringDoctorName; }
-    public void setReferringDoctorName(String referringDoctorName) { this.referringDoctorName = referringDoctorName; }
+    public void setAdmissionTypeId(UUID admissionTypeId) {
+        this.admissionTypeId = admissionTypeId;
+    }
 
-    public String getReferringHospital() { return referringHospital; }
-    public void setReferringHospital(String referringHospital) { this.referringHospital = referringHospital; }
+    public String getAdmissionTypeCode() {
+        return admissionTypeCode;
+    }
 
-    public String getDepartmentSpecialty() { return departmentSpecialty; }
-    public void setDepartmentSpecialty(String departmentSpecialty) { this.departmentSpecialty = departmentSpecialty; }
+    public void setAdmissionTypeCode(String admissionTypeCode) {
+        this.admissionTypeCode = admissionTypeCode;
+    }
 
-    public String getReferralNotes() { return referralNotes; }
-    public void setReferralNotes(String referralNotes) { this.referralNotes = referralNotes; }
+    public String getAdmissionNumber() {
+        return admissionNumber;
+    }
 
-    public String getPaymentCategory() { return paymentCategory; }
-    public void setPaymentCategory(String paymentCategory) { this.paymentCategory = paymentCategory; }
+    public void setAdmissionNumber(String admissionNumber) {
+        this.admissionNumber = admissionNumber;
+    }
 
-    public String getInsuranceCompany() { return insuranceCompany; }
-    public void setInsuranceCompany(String insuranceCompany) { this.insuranceCompany = insuranceCompany; }
+    public UUID getAdmittingDoctorId() {
+        return admittingDoctorId;
+    }
 
-    public String getPolicyNumber() { return policyNumber; }
-    public void setPolicyNumber(String policyNumber) { this.policyNumber = policyNumber; }
+    public void setAdmittingDoctorId(UUID admittingDoctorId) {
+        this.admittingDoctorId = admittingDoctorId;
+    }
 
-    public String getTpaName() { return tpaName; }
-    public void setTpaName(String tpaName) { this.tpaName = tpaName; }
+    public UUID getAttendingDoctorId() {
+        return attendingDoctorId;
+    }
 
-    public String getCorporateCompanyName() { return corporateCompanyName; }
-    public void setCorporateCompanyName(String corporateCompanyName) { this.corporateCompanyName = corporateCompanyName; }
+    public void setAttendingDoctorId(UUID attendingDoctorId) {
+        this.attendingDoctorId = attendingDoctorId;
+    }
 
-    public String getPreAuthorizationNumber() { return preAuthorizationNumber; }
-    public void setPreAuthorizationNumber(String preAuthorizationNumber) { this.preAuthorizationNumber = preAuthorizationNumber; }
+    public String getReferringDoctorName() {
+        return referringDoctorName;
+    }
 
-    public BigDecimal getEstimatedDepositAmount() { return estimatedDepositAmount; }
-    public void setEstimatedDepositAmount(BigDecimal estimatedDepositAmount) { this.estimatedDepositAmount = estimatedDepositAmount; }
+    public void setReferringDoctorName(String referringDoctorName) {
+        this.referringDoctorName = referringDoctorName;
+    }
 
-    public String getPaymentRemarks() { return paymentRemarks; }
-    public void setPaymentRemarks(String paymentRemarks) { this.paymentRemarks = paymentRemarks; }
+    public String getReferringHospital() {
+        return referringHospital;
+    }
 
-    public String getAttendantName() { return attendantName; }
-    public void setAttendantName(String attendantName) { this.attendantName = attendantName; }
+    public void setReferringHospital(String referringHospital) {
+        this.referringHospital = referringHospital;
+    }
 
-    public String getAttendantRelationship() { return attendantRelationship; }
-    public void setAttendantRelationship(String attendantRelationship) { this.attendantRelationship = attendantRelationship; }
+    public String getDepartmentSpecialty() {
+        return departmentSpecialty;
+    }
 
-    public String getAttendantMobile() { return attendantMobile; }
-    public void setAttendantMobile(String attendantMobile) { this.attendantMobile = attendantMobile; }
+    public void setDepartmentSpecialty(String departmentSpecialty) {
+        this.departmentSpecialty = departmentSpecialty;
+    }
 
-    public Instant getAdmittedAt() { return admittedAt; }
-    public void setAdmittedAt(Instant admittedAt) { this.admittedAt = admittedAt; }
+    public String getReferralNotes() {
+        return referralNotes;
+    }
 
-    public String getAdmissionSource() { return admissionSource; }
-    public void setAdmissionSource(String admissionSource) { this.admissionSource = admissionSource; }
+    public void setReferralNotes(String referralNotes) {
+        this.referralNotes = referralNotes;
+    }
 
-    public String getAdmissionPriority() { return admissionPriority; }
-    public void setAdmissionPriority(String admissionPriority) { this.admissionPriority = admissionPriority; }
+    public String getPaymentCategory() {
+        return paymentCategory;
+    }
 
-    public Instant getDischargeAt() { return dischargeAt; }
-    public void setDischargeAt(Instant dischargeAt) { this.dischargeAt = dischargeAt; }
+    public void setPaymentCategory(String paymentCategory) {
+        this.paymentCategory = paymentCategory;
+    }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public String getInsuranceCompany() {
+        return insuranceCompany;
+    }
 
-    public String getReason() { return reason; }
-    public void setReason(String reason) { this.reason = reason; }
+    public void setInsuranceCompany(String insuranceCompany) {
+        this.insuranceCompany = insuranceCompany;
+    }
 
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public String getPolicyNumber() {
+        return policyNumber;
+    }
 
-    public UUID getCreatedBy() { return createdBy; }
-    public void setCreatedBy(UUID createdBy) { this.createdBy = createdBy; }
+    public void setPolicyNumber(String policyNumber) {
+        this.policyNumber = policyNumber;
+    }
 
-    public String getCreatedByName() { return createdByName; }
-    public void setCreatedByName(String createdByName) { this.createdByName = createdByName; }
+    public String getTpaName() {
+        return tpaName;
+    }
 
-    public String getCreatedByRole() { return createdByRole; }
-    public void setCreatedByRole(String createdByRole) { this.createdByRole = createdByRole; }
+    public void setTpaName(String tpaName) {
+        this.tpaName = tpaName;
+    }
 
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public String getCorporateCompanyName() {
+        return corporateCompanyName;
+    }
+
+    public void setCorporateCompanyName(String corporateCompanyName) {
+        this.corporateCompanyName = corporateCompanyName;
+    }
+
+    public String getPreAuthorizationNumber() {
+        return preAuthorizationNumber;
+    }
+
+    public void setPreAuthorizationNumber(String preAuthorizationNumber) {
+        this.preAuthorizationNumber = preAuthorizationNumber;
+    }
+
+    public BigDecimal getEstimatedDepositAmount() {
+        return estimatedDepositAmount;
+    }
+
+    public void setEstimatedDepositAmount(BigDecimal estimatedDepositAmount) {
+        this.estimatedDepositAmount = estimatedDepositAmount;
+    }
+
+    public String getPaymentRemarks() {
+        return paymentRemarks;
+    }
+
+    public void setPaymentRemarks(String paymentRemarks) {
+        this.paymentRemarks = paymentRemarks;
+    }
+
+    public String getAttendantName() {
+        return attendantName;
+    }
+
+    public void setAttendantName(String attendantName) {
+        this.attendantName = attendantName;
+    }
+
+    public String getAttendantRelationship() {
+        return attendantRelationship;
+    }
+
+    public void setAttendantRelationship(String attendantRelationship) {
+        this.attendantRelationship = attendantRelationship;
+    }
+
+    public String getAttendantMobile() {
+        return attendantMobile;
+    }
+
+    public void setAttendantMobile(String attendantMobile) {
+        this.attendantMobile = attendantMobile;
+    }
+
+    public Instant getAdmittedAt() {
+        return admittedAt;
+    }
+
+    public void setAdmittedAt(Instant admittedAt) {
+        this.admittedAt = admittedAt;
+    }
+
+    public String getAdmissionSource() {
+        return admissionSource;
+    }
+
+    public void setAdmissionSource(String admissionSource) {
+        this.admissionSource = admissionSource;
+    }
+
+    public String getAdmissionPriority() {
+        return admissionPriority;
+    }
+
+    public void setAdmissionPriority(String admissionPriority) {
+        this.admissionPriority = admissionPriority;
+    }
+
+    public Instant getDischargeAt() {
+        return dischargeAt;
+    }
+
+    public void setDischargeAt(Instant dischargeAt) {
+        this.dischargeAt = dischargeAt;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public void setReason(String reason) {
+        this.reason = reason;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public UUID getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(UUID createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    public String getCreatedByName() {
+        return createdByName;
+    }
+
+    public void setCreatedByName(String createdByName) {
+        this.createdByName = createdByName;
+    }
+
+    public String getCreatedByRole() {
+        return createdByRole;
+    }
+
+    public void setCreatedByRole(String createdByRole) {
+        this.createdByRole = createdByRole;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    public Integer getIpdPartialGraceMinutes() {
+        return ipdPartialGraceMinutes;
+    }
+
+    public void setIpdPartialGraceMinutes(Integer ipdPartialGraceMinutes) {
+        this.ipdPartialGraceMinutes = ipdPartialGraceMinutes;
+    }
 
 }

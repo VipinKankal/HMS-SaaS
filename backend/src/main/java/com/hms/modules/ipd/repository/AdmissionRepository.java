@@ -20,6 +20,9 @@ public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
     interface AdmissionBalanceProjection {
         UUID getAdmissionId();
         BigDecimal getBalance();
+        BigDecimal getPaidAmount();
+        BigDecimal getTotalCharges();
+        String getBillNumber();
     }
 
     Optional<Admission> findByIdAndOrganizationId(UUID id, UUID organizationId);
@@ -51,9 +54,17 @@ public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
                                     Pageable pageable);
 
     @Query(value = """
-            select linked.admission_id as "admissionId", sum(linked.outstanding_amount) as balance
+            select linked.admission_id as "admissionId",
+                   sum(linked.outstanding_amount) as balance,
+                   sum(linked.paid_amount) as "paidAmount",
+                   sum(linked.total_charges) as "totalCharges",
+                   min(linked.bill_number) as "billNumber"
             from (
-                select distinct c.admission_id, b.id as bill_id, b.outstanding_amount
+                select distinct c.admission_id, b.id as bill_id,
+                       coalesce(b.outstanding_amount,0) as outstanding_amount,
+                       coalesce(b.paid_amount,0) as paid_amount,
+                       coalesce(b.grand_total,0) as total_charges,
+                       b.bill_number
                 from patient_charges c
                 join patient_bill_items i on i.patient_charge_id = c.id
                 join patient_bills b on b.id = i.patient_bill_id

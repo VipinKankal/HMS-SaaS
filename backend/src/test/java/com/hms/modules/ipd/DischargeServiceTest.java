@@ -282,7 +282,7 @@ class DischargeServiceTest {
     }
 
     @Test
-    void finalizeClosesAdmissionAndReleasesBedAtServerTimestamp() {
+    void finalizeClosesAdmissionAndReleasesBedAtEffectiveTimestamp() {
         UUID dischargeId = UUID.randomUUID();
         UUID admissionId = UUID.randomUUID();
         Instant cutoff = Instant.now().minusSeconds(60);
@@ -310,10 +310,10 @@ class DischargeServiceTest {
         assertThat(response.finalizedByRole()).isEqualTo("RECEPTIONIST");
         assertThat(admission.getStatus()).isEqualTo("DISCHARGED");
         assertThat(response.effectiveDischargeAt()).isEqualTo(cutoff);
-        assertThat(admission.getDischargeAt()).isEqualTo(response.finalizedAt());
+        assertThat(admission.getDischargeAt()).isEqualTo(cutoff);
         verify(admissionRepository).save(admission);
         verify(bedAssignmentService).releaseActiveBedAt(
-                admissionId, "DISCHARGE", response.finalizedAt());
+                admissionId, "DISCHARGE", cutoff);
         verify(dischargeGate).finalization(admissionId);
         verify(authorizationService).requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
     }

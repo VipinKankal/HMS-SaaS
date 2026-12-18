@@ -1,5 +1,3 @@
-package com.hms.modules.ipd;
-
 import com.hms.modules.ipd.policy.AdmissionStateTransitionPolicy;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -11,6 +9,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -109,6 +110,37 @@ class AdmissionServiceTest {
                                 new AdmissionStateTransitionPolicy(), authorizationService, auditService,
                                 numberingService,
                                 tariffSnapshots, userRepository);
+        }
+
+        @Test
+        void createStoresAsiaKolkataAdmissionInstantAtMidnight() {
+                UUID organizationId = UUID.randomUUID();
+                UUID branchId = UUID.randomUUID();
+                UUID patientId = UUID.randomUUID();
+                when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+                when(authorizationService.requireBranchId()).thenReturn(branchId);
+                when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(false);
+                when(patientRepository.findForAdmissionByIdAndOrganizationId(patientId, organizationId))
+                                .thenReturn(Optional.of(patient(patientId, organizationId, branchId)));
+                when(numberingService.next("ADMISSION", organizationId, branchId, "ADM-")).thenReturn("ADM-000099");
+                when(repository.save(any(Admission.class))).thenAnswer(invocation -> {
+                        Admission entity = invocation.getArgument(0);
+                        entity.setId(UUID.randomUUID());
+                        return entity;
+                });
+                when(tariffSnapshots.admission(any(Admission.class), any(AdmissionRequest.class)))
+                                .thenReturn(IpdBillingService.AdmissionBillingResult.pendingReview());
+
+                AdmissionResponse response = service.create(new AdmissionRequest(
+                                patientId, null, "EMERGENCY", null, null, "Observation",
+                                LocalDate.of(2026, 12, 18), LocalTime.of(0, 15),
+                                "OPD", "ROUTINE", null, null, null, null, null,
+                                "SELF_PAY", null, null, null, null, null, null,
+                                null, null, null, null, "PAY_LATER", null, null));
+
+                assertThat(response.admittedAt()).isEqualTo(
+                                LocalDate.of(2026, 12, 18).atTime(LocalTime.of(0, 15))
+                                                .atZone(ZoneId.of("Asia/Kolkata")).toInstant());
         }
 
         @Test

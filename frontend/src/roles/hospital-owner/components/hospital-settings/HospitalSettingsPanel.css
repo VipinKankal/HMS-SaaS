@@ -1,0 +1,131 @@
+.hospital-settings-panel {
+    max-width: 1120px;
+    overflow: hidden;
+}
+
+.hospital-settings-panel .panel-header {
+    padding: 18px 20px;
+}
+
+.hospital-settings-panel .panel-header h2 {
+    font-size: 14px;
+}
+
+.hospital-settings-panel .panel-header p {
+    font-size: 11px;
+}
+
+.hospital-settings-form {
+    display: grid;
+    grid-template-columns: 42px minmax(260px, 1fr) auto;
+    gap: 16px;
+    align-items: center;
+    padding: 22px 20px;
+    min-height: 112px;
+}
+
+.hospital-setting-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: #1b2b43;
+    color: #91acf5;
+    border: 1px solid #2b4164;
+    display: grid;
+    place-items: center;
+}
+
+.hospital-setting-main label {
+    display: block;
+    color: #dce4ef;
+    font-size: 12px;
+    font-weight: 650;
+    margin-bottom: 9px;
+}
+
+.hospital-setting-main small {
+    display: block;
+    color: #8795a8;
+    font-size: 10px;
+    line-height: 1.5;
+    margin-top: 8px;
+}
+
+.hospital-settings-input-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.hospital-settings-input-row input {
+    width: 132px;
+    height: 42px;
+    border: 1px solid #334256;
+    border-radius: 7px;
+    background: #0f1723;
+    color: #edf2f8;
+    padding: 0 12px;
+    outline: none;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.hospital-settings-input-row input:focus {
+    border-color: #668fe2;
+    box-shadow: 0 0 0 2px #668fe21f;
+}
+
+.hospital-settings-input-row span {
+    color: #9aa7b8;
+    font-size: 11px;
+}
+
+.hospital-settings-actions {
+    min-width: 210px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 8px;
+}
+
+.hospital-settings-actions .primary-button {
+    min-width: 118px;
+    height: 38px;
+    font-size: 11px;
+}
+
+.hospital-settings-error {
+    max-width: 210px;
+    color: #ef9a9d;
+    font-size: 10px;
+    line-height: 1.4;
+    text-align: right;
+}
+
+.hospital-settings-success {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #83d3ad;
+    font-size: 10px;
+}
+
+@media(max-width:900px) {
+    .hospital-settings-form {
+        grid-template-columns: 42px minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .hospital-settings-actions {
+        grid-column: 2;
+        min-width: 0;
+        width: 100%;
+        align-items: flex-start;
+    }
+
+    .hospital-settings-error {
+        max-width: none;
+        text-align: left;
+    }
+}

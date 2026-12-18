@@ -1,15 +1,17 @@
 package com.hms.modules.organization.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
 public record HospitalSettingRequest(
-        @NotBlank @Size(max = 250) String hospitalName,
-        @NotBlank @Size(max = 300) String legalName,
-        @Size(max = 500) String logoUrl,
-        @NotBlank @Size(max = 20) String defaultLanguage,
-        @NotBlank @Size(max = 100) String timezone,
-        @NotBlank @Size(max = 3) String currencyCode,
-        @NotBlank @Size(max = 30) String dateFormat,
-        @NotBlank @Size(max = 30) String timeFormat
-) { }
+                @Size(max = 250) String hospitalName,
+                @Size(max = 300) String legalName,
+                @Size(max = 500) String logoUrl,
+                @Size(max = 20) String defaultLanguage,
+                @Size(max = 100) String timezone,
+                @Size(max = 3) String currencyCode,
+                @Size(max = 30) String dateFormat,
+                @Size(max = 30) String timeFormat,
+                @Min(0) @Max(1440) Integer ipdPartialGraceMinutes) {
+}

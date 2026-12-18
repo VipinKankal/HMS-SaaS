@@ -1207,6 +1207,20 @@
   align-items: center;
 }
 
+.ipd-discharge-blockers {
+  border: 1px solid #efcaca;
+  border-radius: 10px;
+  background: #fff8f7;
+  color: #8b3a36;
+  padding: 12px 14px;
+  font-size: 11px;
+}
+
+.ipd-discharge-blockers ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
 .ipd-financial-verification-icon {
   display: flex;
   flex: 0 0 36px;

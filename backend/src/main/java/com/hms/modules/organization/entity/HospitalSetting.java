@@ -46,6 +46,9 @@ public class HospitalSetting {
     @Column(name = "time_format", nullable = false, columnDefinition = "VARCHAR(30)")
     private String timeFormat;
 
+    @Column(name = "ipd_partial_grace_minutes", nullable = false)
+    private Integer ipdPartialGraceMinutes;
+
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
 
@@ -59,42 +62,111 @@ public class HospitalSetting {
         }
     }
 
-    public HospitalSetting() { }
+    public HospitalSetting() {
+    }
 
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
+    public UUID getId() {
+        return id;
+    }
 
-    public UUID getOrganizationId() { return organizationId; }
-    public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }
+    public void setId(UUID id) {
+        this.id = id;
+    }
 
-    public String getHospitalName() { return hospitalName; }
-    public void setHospitalName(String hospitalName) { this.hospitalName = hospitalName; }
+    public UUID getOrganizationId() {
+        return organizationId;
+    }
 
-    public String getLegalName() { return legalName; }
-    public void setLegalName(String legalName) { this.legalName = legalName; }
+    public void setOrganizationId(UUID organizationId) {
+        this.organizationId = organizationId;
+    }
 
-    public String getLogoUrl() { return logoUrl; }
-    public void setLogoUrl(String logoUrl) { this.logoUrl = logoUrl; }
+    public String getHospitalName() {
+        return hospitalName;
+    }
 
-    public String getDefaultLanguage() { return defaultLanguage; }
-    public void setDefaultLanguage(String defaultLanguage) { this.defaultLanguage = defaultLanguage; }
+    public void setHospitalName(String hospitalName) {
+        this.hospitalName = hospitalName;
+    }
 
-    public String getTimezone() { return timezone; }
-    public void setTimezone(String timezone) { this.timezone = timezone; }
+    public String getLegalName() {
+        return legalName;
+    }
 
-    public String getCurrencyCode() { return currencyCode; }
-    public void setCurrencyCode(String currencyCode) { this.currencyCode = currencyCode; }
+    public void setLegalName(String legalName) {
+        this.legalName = legalName;
+    }
 
-    public String getDateFormat() { return dateFormat; }
-    public void setDateFormat(String dateFormat) { this.dateFormat = dateFormat; }
+    public String getLogoUrl() {
+        return logoUrl;
+    }
 
-    public String getTimeFormat() { return timeFormat; }
-    public void setTimeFormat(String timeFormat) { this.timeFormat = timeFormat; }
+    public void setLogoUrl(String logoUrl) {
+        this.logoUrl = logoUrl;
+    }
 
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public String getDefaultLanguage() {
+        return defaultLanguage;
+    }
 
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public void setDefaultLanguage(String defaultLanguage) {
+        this.defaultLanguage = defaultLanguage;
+    }
+
+    public String getTimezone() {
+        return timezone;
+    }
+
+    public void setTimezone(String timezone) {
+        this.timezone = timezone;
+    }
+
+    public String getCurrencyCode() {
+        return currencyCode;
+    }
+
+    public void setCurrencyCode(String currencyCode) {
+        this.currencyCode = currencyCode;
+    }
+
+    public String getDateFormat() {
+        return dateFormat;
+    }
+
+    public void setDateFormat(String dateFormat) {
+        this.dateFormat = dateFormat;
+    }
+
+    public String getTimeFormat() {
+        return timeFormat;
+    }
+
+    public void setTimeFormat(String timeFormat) {
+        this.timeFormat = timeFormat;
+    }
+
+    public Integer getIpdPartialGraceMinutes() {
+        return ipdPartialGraceMinutes;
+    }
+
+    public void setIpdPartialGraceMinutes(Integer ipdPartialGraceMinutes) {
+        this.ipdPartialGraceMinutes = ipdPartialGraceMinutes;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
+    }
 
 }

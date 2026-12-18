@@ -233,7 +233,9 @@ public class PatientBillService {
             item.setTaxAmount(tax);
             item.setTotalAmount(taxable.add(tax));
             totalTax = totalTax.add(tax);
-            if (ipd || (Boolean.TRUE.equals(service.getTaxApplicable()) && tax.signum() > 0)) {
+            if (tax.signum() > 0
+                    && (ipdTax != null
+                        || (Boolean.TRUE.equals(service.getTaxApplicable()) && taxRate.signum() > 0))) {
                 PatientTaxRecord taxRecord = new PatientTaxRecord();
                 taxRecord.setTaxName(
                         ipdTax == null ? (service.getTaxCode() == null ? "TAX" : service.getTaxCode()) : ipdTax.code());

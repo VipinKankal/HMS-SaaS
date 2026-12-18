@@ -22,9 +22,11 @@ import com.hms.modules.organization.entity.HospitalSetting;
 import com.hms.modules.organization.repository.HospitalSettingRepository;
 import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.modules.organization.service.HospitalSettingService;
+
 @ExtendWith(MockitoExtension.class)
 class HospitalSettingServiceTest {
-    @Mock private com.hms.security.TenantAdministrationAccessService access;
+    @Mock
+    private com.hms.security.TenantAdministrationAccessService access;
 
     @Mock
     private HospitalSettingRepository repository;
@@ -37,7 +39,7 @@ class HospitalSettingServiceTest {
 
     private static HospitalSettingRequest request() {
         return new HospitalSettingRequest("Acme Hospital", "Acme Hospital Pvt Ltd", "https://logo.test",
-                "en", "Asia/Kolkata", "INR", "dd-MM-yyyy", "HH:mm");
+                "en", "Asia/Kolkata", "INR", "dd-MM-yyyy", "HH:mm", 120);
     }
 
     @Test
@@ -56,6 +58,7 @@ class HospitalSettingServiceTest {
         assertThat(response.id()).isNotNull();
         assertThat(response.organizationId()).isEqualTo(organizationId);
         assertThat(response.hospitalName()).isEqualTo("Acme Hospital");
+        assertThat(response.ipdPartialGraceMinutes()).isEqualTo(120);
         assertThat(response.createdAt()).isNotNull();
         assertThat(response.updatedAt()).isNotNull();
     }

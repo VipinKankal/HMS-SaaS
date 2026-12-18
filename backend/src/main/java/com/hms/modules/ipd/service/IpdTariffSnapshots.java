@@ -31,6 +31,16 @@ public class IpdTariffSnapshots {
 
     @Transactional
     public IpdBillingService.AdmissionBillingResult admission(Admission admission, AdmissionRequest billingRequest) {
+        var settingsRows = jdbc.queryForList(
+                "select ipd_partial_grace_minutes from hospital_settings where organization_id=?",
+                admission.getOrganizationId());
+        Integer graceMinutes = settingsRows.isEmpty()
+                ? null
+                : (Integer) settingsRows.getFirst().get("ipd_partial_grace_minutes");
+        int snapshotGrace = graceMinutes == null ? 120 : graceMinutes;
+        admission.setIpdPartialGraceMinutes(snapshotGrace);
+        jdbc.update("update admissions set ipd_partial_grace_minutes=? where id=?", snapshotGrace, admission.getId());
+
         var deposit = pricing.resolve(admission.getOrganizationId(), "IPD_DEPOSIT", admission.getOrganizationId(),
                 admission.getBranchId(), admission.getAdmittedAt());
         if (deposit != null)
@@ -45,7 +55,10 @@ public class IpdTariffSnapshots {
                     billingRequest.bedId(), admission.getAdmittedAt());
         }
         if (price == null) {
-            return IpdBillingService.AdmissionBillingResult.pendingReview();
+            return billing.postAdmission(admission, java.util.Map.of(
+                    "amount", java.math.BigDecimal.ZERO,
+                    "currency_code", "INR",
+                    "scope_branch_id", admission.getBranchId()), billingRequest);
         }
         jdbc.update(
                 """

@@ -13,11 +13,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class IpdTariffSnapshotsTest {
@@ -27,17 +25,23 @@ class IpdTariffSnapshotsTest {
     private final IpdTariffSnapshots service = new IpdTariffSnapshots(pricing, jdbc, billing);
 
     @Test
-    void missingAllAdmissionPricingReturnsPendingReview() {
+    void missingAllAdmissionPricingUsesZeroPendingBillingFallback() {
         UUID admissionId = UUID.randomUUID();
         when(pricing.resolve(any(), anyString(), any(), any(), any())).thenReturn(null);
+        when(billing.postAdmission(any(Admission.class), any(), any()))
+                .thenReturn(IpdBillingService.AdmissionBillingResult.billed(
+                        UUID.randomUUID(), "BL-TEST", BigDecimal.ZERO, BigDecimal.ZERO,
+                        BigDecimal.ZERO));
 
-        IpdBillingService.AdmissionBillingResult result = service.admission(admission(admissionId));
+        IpdBillingService.AdmissionBillingResult result =
+                service.admission(admission(admissionId));
 
-        assertThat(result.financialReviewRequired()).isTrue();
+        assertThat(result.billingStatus()).isEqualTo("BILLED");
+        org.mockito.Mockito.verify(billing).postAdmission(any(Admission.class), any(), any());
     }
 
     @Test
-    void nonEmergencyAdmissionUsesEffectiveBedPricingWhenSeparateAdmissionPricingIsMissing() {
+    void separateAdmissionPricingMissingDoesNotUseBedRateAsAdmissionCharge() {
         UUID admissionId = UUID.randomUUID();
         UUID bedId = UUID.randomUUID();
         Admission admission = admission(admissionId);
@@ -49,14 +53,21 @@ class IpdTariffSnapshotsTest {
         when(pricing.resolve(any(), anyString(), any(), any(), any())).thenReturn(null);
         when(pricing.accommodation(admission.getOrganizationId(), admission.getBranchId(), bedId,
                 admission.getAdmittedAt())).thenReturn(accommodation);
-        when(jdbc.queryForMap(anyString(), eq(admissionId))).thenReturn(java.util.Map.of());
+        when(jdbc.queryForMap(anyString(), eq(admissionId))).thenReturn(java.util.Map.of(
+                "amount", new BigDecimal("1999.0000"), "currency_code", "INR",
+                "scope_branch_id", admission.getBranchId()));
+        when(billing.postAdmission(any(Admission.class), any(), any()))
+                .thenReturn(IpdBillingService.AdmissionBillingResult.billed(
+                        UUID.randomUUID(), "BL-TEST", new BigDecimal("1999.0000"),
+                        BigDecimal.ZERO, new BigDecimal("1999.0000")));
 
         AdmissionRequest request = new AdmissionRequest(UUID.randomUUID(), null, "ELECTIVE", null,
                 bedId, "Observation");
-        assertThatCode(() -> service.admission(admission, request)).doesNotThrowAnyException();
+        IpdBillingService.AdmissionBillingResult result = service.admission(admission, request);
 
-        verify(pricing).accommodation(admission.getOrganizationId(), admission.getBranchId(), bedId,
-                admission.getAdmittedAt());
+        assertThat(result.totalCharges()).isEqualByComparingTo("1999.0000");
+        org.mockito.Mockito.verify(pricing).accommodation(
+                admission.getOrganizationId(), admission.getBranchId(), bedId, admission.getAdmittedAt());
     }
 
     private static Admission admission(UUID id) {

@@ -1,4 +1,4 @@
-import { Users, Package, ScanLine, BedDouble, UsersRound, Stethoscope, FlaskConical } from 'lucide-react'
+import { Users, Package, ScanLine, BedDouble, UsersRound, Stethoscope, FlaskConical, Settings2 } from 'lucide-react'
 
 const modules = [
   { key: 'Doctor monitoring', icon: Users, group: 'DOCTOR MANAGEMENT' },
@@ -8,6 +8,7 @@ const modules = [
   { key: 'Radiology pricing', icon: ScanLine, group: 'SERVICES & PRICING' },
   { key: 'IPD pricing', icon: Package, group: 'SERVICES & PRICING' },
   { key: 'Ward / room / bed', icon: BedDouble, group: 'SERVICES & PRICING' },
+  { key: 'Hospital settings', icon: Settings2, group: 'ACCOUNT' },
 ]
 
 const recordsByModule = {
@@ -56,6 +57,7 @@ const titles = {
   'Ward / room / bed': 'Ward / Room / Bed Pricing',
   'Radiology pricing': 'Radiology Service Pricing',
   'Laboratory pricing': 'Laboratory Service Pricing',
+  'Hospital settings': 'Hospital Settings',
 }
 const currency = (value) => value == null ? 'Not configured' : `₹${value.toLocaleString('en-IN')}`
 

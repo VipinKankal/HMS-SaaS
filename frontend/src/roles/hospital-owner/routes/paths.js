@@ -9,6 +9,7 @@ export const HOSPITAL_OWNER_ROUTE_PATHS = Object.freeze({
   radiologyPricing: 'services-pricing/radiology-pricing',
   ipdPricing: 'services-pricing/ipd-pricing',
   wardRoomBedPricing: 'services-pricing/ward-room-bed',
+  hospitalSettings: 'hospital-settings',
 });
 
 export const HOSPITAL_OWNER_MODULE_PATHS = Object.freeze({
@@ -19,4 +20,5 @@ export const HOSPITAL_OWNER_MODULE_PATHS = Object.freeze({
   'Radiology pricing': `${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.radiologyPricing}`,
   'IPD pricing': `${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.ipdPricing}`,
   'Ward / room / bed': `${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.wardRoomBedPricing}`,
+  'Hospital settings': `${HOSPITAL_OWNER_BASE_PATH}/${HOSPITAL_OWNER_ROUTE_PATHS.hospitalSettings}`,
 });

@@ -1037,6 +1037,9 @@ class SessionManager {
   async apiFetch(path, options = {}) {
     const auth = this.getAuth();
     const headers = new Headers(options.headers || {});
+    if (typeof options.body === 'string' && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
     csrfHeaders(headers, auth?.sessionId);
     if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(path)) {
       throw new Error('API requests must use the current HMS origin.');

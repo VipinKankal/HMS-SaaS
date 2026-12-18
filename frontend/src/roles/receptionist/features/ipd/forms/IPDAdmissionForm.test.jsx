@@ -483,8 +483,8 @@ describe('IPDAdmissionForm', () => {
         },
       ],
     });
-    fetchEffectiveBedPricing.mockResolvedValue({
-      status: 'PRICE_READY',
+    fetchEffectiveAdmissionPricing.mockResolvedValue({
+      status: 'CONFIGURED',
       price: { amount: 2400, currency: 'INR' },
     });
     render(<IPDAdmissionForm />);

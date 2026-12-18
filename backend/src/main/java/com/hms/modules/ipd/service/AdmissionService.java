@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Collection;
 import java.util.HashMap;
@@ -18,7 +18,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
@@ -107,14 +106,19 @@ public class AdmissionService {
                 organizationId, branchId, patientId, doctorId, statusFilter, pageable);
         Map<UUID, com.hms.modules.ipd.entity.AdmissionType> legacyTypes =
                 legacyTypesFor(results.getContent(), organizationId);
-        Map<UUID, BigDecimal> balances = outstandingBalances(
+        Map<UUID, BillingSummary> billingSummaries = billingSummaries(
                 results.getContent().stream()
                         .filter(Objects::nonNull)
                         .map(admission -> admission.getId())
                         .toList());
-        return PageResponse.from(results,
-                admission -> AdmissionMapper.toResponse(admission, admission.getAdmissionTypeId() == null
-                        ? null : legacyTypes.get(admission.getAdmissionTypeId()), balances.get(admission.getId())));
+        return PageResponse.from(results, admission -> {
+            BillingSummary summary = billingSummaries.get(admission.getId());
+            IpdBillingService.AdmissionBillingResult billing = summary == null
+                    ? null : summary.toBillingResult();
+            return AdmissionMapper.toResponse(admission, admission.getAdmissionTypeId() == null
+                    ? null : legacyTypes.get(admission.getAdmissionTypeId()),
+                    summary == null ? null : summary.outstandingAmount(), billing);
+        });
     }
 
     @Transactional(readOnly = true)
@@ -129,7 +133,8 @@ public class AdmissionService {
         }
         try {
             return LocalDateTime.of(request.admissionDate(), request.admissionTime())
-                    .toInstant(ZoneOffset.UTC);
+                    .atZone(ZoneId.of("Asia/Kolkata"))
+                    .toInstant();
         } catch (DateTimeParseException requestError) {
             throw new BusinessValidationException("INVALID_ADMISSION_DATE_TIME",
                     "The admission date and time are invalid.");
@@ -357,22 +362,42 @@ public class AdmissionService {
                         : new IpdBillingService.AdmissionBillingResult(
                                 billing.billingStatus(), null, null, null, null, null, null, null, null,
                                 billing.financialReviewRequired());
+        BillingSummary summary = authorizationService.hasPermission("PATIENT_BILL_VIEW")
+                ? billingSummaries(List.of(admission.getId())).get(admission.getId())
+                : null;
+        if (visibleBilling == null && summary != null) {
+            visibleBilling = summary.toBillingResult();
+        }
         return AdmissionMapper.toResponse(
-                admission, legacyType, outstandingBalances(List.of(admission.getId())).get(admission.getId()),
+                admission, legacyType,
+                summary == null ? null : summary.outstandingAmount(),
                 visibleBilling);
     }
 
-    private Map<UUID, BigDecimal> outstandingBalances(Collection<UUID> admissionIds) {
+    private Map<UUID, BillingSummary> billingSummaries(Collection<UUID> admissionIds) {
         if (admissionIds.isEmpty() || !authorizationService.hasPermission("PATIENT_BILL_VIEW")) return Map.of();
-        Map<UUID, BigDecimal> balances = new HashMap<>();
+        Map<UUID, BillingSummary> summaries = new HashMap<>();
         for (AdmissionRepository.AdmissionBalanceProjection projection
                 : repository.findOutstandingBalancesByAdmissionIds(admissionIds)) {
             if (projection == null || projection.getAdmissionId() == null) continue;
-            balances.put(projection.getAdmissionId(),
-                    projection.getBalance() == null ? BigDecimal.ZERO : projection.getBalance());
+            BigDecimal total = projection.getTotalCharges() == null ? BigDecimal.ZERO : projection.getTotalCharges();
+            BigDecimal paid = projection.getPaidAmount() == null ? BigDecimal.ZERO : projection.getPaidAmount();
+            BigDecimal outstanding = projection.getBalance() == null ? BigDecimal.ZERO : projection.getBalance();
+            summaries.put(projection.getAdmissionId(),
+                    new BillingSummary(total, paid, outstanding, projection.getBillNumber()));
         }
-        return admissionIds.stream().distinct().collect(Collectors.toMap(
-                id -> id, id -> balances.getOrDefault(id, BigDecimal.ZERO)));
+        return summaries;
+    }
+
+    private record BillingSummary(BigDecimal totalCharges, BigDecimal paidAmount,
+                                  BigDecimal outstandingAmount, String billNumber) {
+        private IpdBillingService.AdmissionBillingResult toBillingResult() {
+            String paymentStatus = outstandingAmount.compareTo(BigDecimal.ZERO) <= 0
+                    ? (paidAmount.compareTo(BigDecimal.ZERO) > 0 ? "PAID" : "UNPAID")
+                    : paidAmount.compareTo(BigDecimal.ZERO) > 0 ? "PARTIALLY_PAID" : "UNPAID";
+            return IpdBillingService.AdmissionBillingResult.paid(
+                    null, billNumber, totalCharges, paidAmount, outstandingAmount, paymentStatus, null, null);
+        }
     }
 
     private Map<UUID, com.hms.modules.ipd.entity.AdmissionType> legacyTypesFor(

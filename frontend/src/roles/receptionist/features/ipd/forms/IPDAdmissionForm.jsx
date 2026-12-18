@@ -257,24 +257,35 @@ export function IPDAdmissionForm({
     let active = true;
     setAdmissionPricing(null);
     setAdmissionPricingError('');
-    setAdmissionPricingLoading(Boolean(bedId));
-    if (!bedId || !isPriceReady(bedPricing, 'PRICE_READY')) {
-      setAdmissionPricingLoading(false);
-      return () => {
-        active = false;
-      };
-    }
-    if (active) {
-      setAdmissionPricing({
-        status: 'CONFIGURED',
-        price: bedPricing.price,
+    setAdmissionPricingLoading(true);
+    fetchEffectiveAdmissionPricing(sessionRole)
+      .then((pricing) => {
+        if (
+          !pricing ||
+          !['CONFIGURED', 'PRICING_REQUIRED'].includes(pricing.status) ||
+          (pricing.status === 'CONFIGURED' &&
+            (pricing.price?.amount === null ||
+              pricing.price?.amount === undefined ||
+              !Number.isFinite(Number(pricing.price.amount))))
+        ) {
+          throw new Error('Admission bill pricing response is invalid.');
+        }
+        if (active) setAdmissionPricing(pricing);
+      })
+      .catch((requestError) => {
+        if (active) {
+          setAdmissionPricingError(
+            requestError.message || 'Admission bill amount could not be loaded.'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setAdmissionPricingLoading(false);
       });
-      setAdmissionPricingLoading(false);
-    }
     return () => {
       active = false;
     };
-  }, [paymentChoice, bedId, bedPricing, sessionRole]);
+  }, [paymentChoice, sessionRole]);
 
   const wardOptions = [
     ...new Map(
@@ -312,10 +323,10 @@ export function IPDAdmissionForm({
   const availableCount = bedsInSelection.filter((bed) => selectableBedIds.has(bed.id)).length;
   const notAvailableCount = bedsInSelection.length - availableCount;
   const admissionBillTotal =
-    isPriceReady(admissionPricing, 'CONFIGURED') &&
-    admissionPricing.price.amount !== null &&
-    admissionPricing.price.amount !== undefined
-      ? Number(admissionPricing.price.amount)
+    isPriceReady(bedPricing, 'PRICE_READY') &&
+    bedPricing.price.amount !== null &&
+    bedPricing.price.amount !== undefined
+      ? Number(bedPricing.price.amount)
       : null;
   const admissionBillTotalAvailable =
     admissionBillTotal !== null && Number.isFinite(admissionBillTotal);
@@ -1283,16 +1294,18 @@ export function IPDAdmissionForm({
                             <span>Estimated admission bill total</span>
                             <strong>
                               {admissionBillTotal}{' '}
-                              {admissionPricing.price.currency ||
-                                admissionPricing.price.currencyCode}
+                              {bedPricing?.price?.currency ||
+                                bedPricing?.price?.currencyCode ||
+                                'INR'}
                             </strong>
                           </div>
                           <div>
                             <span>Estimated remaining after amount received</span>
                             <strong>
                               {remainingAmount}{' '}
-                              {admissionPricing.price.currency ||
-                                admissionPricing.price.currencyCode}
+                              {bedPricing?.price?.currency ||
+                                bedPricing?.price?.currencyCode ||
+                                'INR'}
                             </strong>
                           </div>
                           <div>

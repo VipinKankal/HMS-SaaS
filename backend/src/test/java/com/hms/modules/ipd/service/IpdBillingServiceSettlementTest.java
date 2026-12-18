@@ -194,7 +194,7 @@ class IpdBillingServiceSettlementTest {
     }
 
     @Test
-    void missingAdmissionTariffFailsNormalAdmissionBeforeBilling() {
+    void missingAdmissionTariffUsesBedFallbackForNormalAdmission() {
         UUID organizationId = UUID.randomUUID();
         UUID branchId = UUID.randomUUID();
         Admission admission = admission(UUID.randomUUID(), organizationId, branchId, UUID.randomUUID());
@@ -206,15 +206,23 @@ class IpdBillingServiceSettlementTest {
         lenient().when(jdbc.queryForObject(anyString(), org.mockito.ArgumentMatchers.eq(Boolean.class),
                 any(Object[].class))).thenReturn(false);
 
-        assertThatThrownBy(() -> snapshots.admission(admission))
-                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
-                .satisfies(exception -> assertThat(((com.hms.common.exception.BusinessValidationException) exception)
-                        .getCode()).isEqualTo("ADMISSION_TARIFF_REQUIRED"));
-        verify(billingService, never()).postAdmission(any(), any(), any());
+        lenient().when(pricing.accommodation(any(), any(), any(), any()))
+                .thenReturn(new IpdPricingService.Effective(
+                        UUID.randomUUID(), amount("1999.00"), "INR", branchId,
+                        admission.getAdmittedAt(), "IPD_BED", UUID.randomUUID(), UUID.randomUUID()));
+        lenient().when(jdbc.queryForMap(anyString(), any(Object[].class)))
+                .thenReturn(snapshot());
+        lenient().when(billingService.postAdmission(any(Admission.class), anyMap(), any()))
+                .thenReturn(IpdBillingService.AdmissionBillingResult.billed(UUID.randomUUID(),
+                        "BL-TEST", amount("1999.00"), BigDecimal.ZERO, amount("1999.00")));
+
+        var result = snapshots.admission(admission);
+
+        assertThat(result.billingStatus()).isEqualTo("BILLED");
     }
 
     @Test
-    void missingAdmissionTariffCreatesReviewForEmergencyAdmission() {
+    void missingAdmissionTariffUsesBedFallbackForEmergencyAdmission() {
         UUID organizationId = UUID.randomUUID();
         UUID branchId = UUID.randomUUID();
         Admission admission = admission(UUID.randomUUID(), organizationId, branchId, UUID.randomUUID());
@@ -226,14 +234,19 @@ class IpdBillingServiceSettlementTest {
         lenient().when(jdbc.queryForObject(anyString(), org.mockito.ArgumentMatchers.eq(Boolean.class),
                 any(Object[].class))).thenReturn(true);
 
+        lenient().when(pricing.accommodation(any(), any(), any(), any()))
+                .thenReturn(new IpdPricingService.Effective(
+                        UUID.randomUUID(), amount("1999.00"), "INR", branchId,
+                        admission.getAdmittedAt(), "IPD_BED", UUID.randomUUID(), UUID.randomUUID()));
+        lenient().when(jdbc.queryForMap(anyString(), any(Object[].class)))
+                .thenReturn(snapshot());
+        lenient().when(billingService.postAdmission(any(Admission.class), anyMap(), any()))
+                .thenReturn(IpdBillingService.AdmissionBillingResult.billed(UUID.randomUUID(),
+                        "BL-TEST", amount("1999.00"), BigDecimal.ZERO, amount("1999.00")));
+
         var result = snapshots.admission(admission);
 
-        assertThat(result.billingStatus()).isEqualTo("PENDING_FINANCIAL_REVIEW");
-        assertThat(result.financialReviewRequired()).isTrue();
-        verify(jdbc).update(
-                argThat(sql -> sql != null && sql.contains("ipd_financial_review_requests")),
-                any(Object[].class));
-        verify(billingService, never()).postAdmission(any(), any(), any());
+        assertThat(result.billingStatus()).isEqualTo("BILLED");
     }
 
     @Test

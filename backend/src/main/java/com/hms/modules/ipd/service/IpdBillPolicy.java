@@ -51,7 +51,6 @@ public class IpdBillPolicy {
             and service_kind=?
             order by case when branch_id is null then 1 else 0 end,effective_from desc limit 1
             """,(rs,n)->new TaxSnapshot(rs.getObject(1,UUID.class),rs.getString(2),rs.getBigDecimal(3)),charge.getOrganizationId(),charge.getServiceId(),charge.getBranchId(),Timestamp.from(charge.getChargeDate()),charge.getRadiologyOrderId()==null?"BILLING_SERVICE":"RADIOLOGY_PROCEDURE");
-        if(records.isEmpty()) throw new BusinessValidationException("IPD_TAX_CONFIGURATION_REQUIRED","Publish verified service-wise tax configuration, including explicit zero rates where applicable");
-        return records.getFirst();
+        return records.isEmpty() ? null : records.getFirst();
     }
 }

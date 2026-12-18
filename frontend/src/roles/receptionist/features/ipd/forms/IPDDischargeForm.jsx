@@ -24,16 +24,40 @@ import {
 } from '../services/ipdApi';
 
 function localDischargeTime() {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 16);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const value = (type) => parts.find((part) => part.type === type)?.value || '';
+  return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`;
 }
 
 function localDateTimeFromInstant(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  const offset = date.getTimezoneOffset() * 60000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const result = (type) => parts.find((part) => part.type === type)?.value || '';
+  return `${result('year')}-${result('month')}-${result('day')}T${result('hour')}:${result('minute')}`;
+}
+
+function instantFromKolkataLocal(value) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+    throw new Error('Discharge date and time are invalid.');
+  }
+  return new Date(`${value}:00+05:30`).toISOString();
 }
 
 function formatClearanceTime(value) {
@@ -218,7 +242,7 @@ export function IPDDischargeForm({
         handoverReceivedBy: handoverReceivedBy.trim(),
         handoverRelationship,
         handoverContactNumber: handoverContactNumber.trim(),
-        effectiveDischargeAt: new Date(effectiveDischargeAt).toISOString(),
+        effectiveDischargeAt: instantFromKolkataLocal(effectiveDischargeAt),
       }, ...(sessionRole ? [sessionRole] : []));
       setWorkflow(await fetchDischargeWorkflow(
         admissionId,
@@ -478,6 +502,24 @@ export function IPDDischargeForm({
           </section>
 
           {error && <div role="alert">{error}</div>}
+          {workflow?.blockers?.length > 0 && (
+            <div className="ipd-discharge-blockers" role="alert">
+              <strong>Discharge blocked</strong>
+              <ul>
+                {workflow.blockers.map((blocker) => (
+                  <li key={blocker}>
+                    {blocker === 'IPD_MEDICAL_CLEARANCE_REQUIRED'
+                      ? 'Medical clearance is required.'
+                      : blocker === 'IPD_BILLING_SETTLEMENT_REQUIRED'
+                        ? 'Billing must be reconciled and fully settled.'
+                        : blocker === 'ACTIVE_OCCUPIED_BED_REQUIRED'
+                          ? 'An active occupied bed assignment is required.'
+                          : blocker.replaceAll('_', ' ').toLowerCase()}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="ipd-modal-footer">
             <button type="button" className="ipd-btn-secondary" onClick={onCancel}>Cancel</button>
             <button type="submit" className="ipd-btn-primary" disabled={!admissionId || submitting}>

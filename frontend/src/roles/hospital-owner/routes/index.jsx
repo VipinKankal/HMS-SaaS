@@ -14,5 +14,6 @@ export const hospitalOwnerRoutes = [
   { path: HOSPITAL_OWNER_ROUTE_PATHS.radiologyPricing, element: ownerWorkspaceElement },
   { path: HOSPITAL_OWNER_ROUTE_PATHS.ipdPricing, element: ownerWorkspaceElement },
   { path: HOSPITAL_OWNER_ROUTE_PATHS.wardRoomBedPricing, element: ownerWorkspaceElement },
+  { path: HOSPITAL_OWNER_ROUTE_PATHS.hospitalSettings, element: ownerWorkspaceElement },
   { path: '*', element: null },
 ];

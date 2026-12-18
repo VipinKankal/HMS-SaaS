@@ -26,6 +26,7 @@ import {
   FlaskConical,
   ClipboardList,
   LayoutDashboard,
+  Settings2,
 } from 'lucide-react';
 
 import { useIpdPricing } from '../../hooks/services-pricing/useIpdPricing';
@@ -50,13 +51,18 @@ import DoctorMonitoring from '../../components/doctor-management/doctor-overview
 import CarePointIpdPricing from '../../components/services-pricing/ipd-pricing/CarePointIpdPricing';
 import OwnerPlanRecommendations from '../../components/plan-recommendations/OwnerPlanRecommendations';
 import CarePointWardPricing from '../../components/services-pricing/ward-room-bed/CarePointWardPricing';
+import HospitalSettingsPanel from '../../components/hospital-settings/HospitalSettingsPanel';
 import {
   titles,
   modules,
   currency,
   recordsByModule,
 } from '../../models/services-pricing/pricingData';
-import { HOSPITAL_OWNER_BASE_PATH, HOSPITAL_OWNER_ROUTE_PATHS, HOSPITAL_OWNER_MODULE_PATHS } from '../../routes/paths';
+import {
+  HOSPITAL_OWNER_BASE_PATH,
+  HOSPITAL_OWNER_ROUTE_PATHS,
+  HOSPITAL_OWNER_MODULE_PATHS,
+} from '../../routes/paths';
 
 export default function ServicesPricingLayout() {
   const { pathname } = useLocation();
@@ -83,6 +89,7 @@ export default function ServicesPricingLayout() {
   const [staffRows, setStaffRows] = useState([]);
   const [staffError, setStaffError] = useState('');
   const isIpdPricing = active === 'IPD pricing';
+  const isHospitalSettings = active === 'Hospital settings';
   const isRadiologyPricing = active === 'Radiology pricing';
   const isLaboratoryPricing = active === 'Laboratory pricing';
   const isDoctorFees = active === 'Doctor fees';
@@ -353,18 +360,23 @@ export default function ServicesPricingLayout() {
     setFollowUpEffective(
       isLiveServicePricing
         ? getLocalDateTimeValue(
-            Math.max(nowPlusBuffer, record.followUpEffectiveFrom
-              ? new Date(record.followUpEffectiveFrom).getTime() + 5 * 60 * 1000
-              : nowPlusBuffer)
+            Math.max(
+              nowPlusBuffer,
+              record.followUpEffectiveFrom
+                ? new Date(record.followUpEffectiveFrom).getTime() + 5 * 60 * 1000
+                : nowPlusBuffer
+            )
           )
         : getLocalDateTimeValue(nowPlusBuffer)
     );
-    setEffectiveTo(record.newEffectiveTo
-      ? getLocalDateTimeValue(new Date(record.newEffectiveTo).getTime())
-      : '');
-    setFollowUpEffectiveTo(record.followUpEffectiveTo
-      ? getLocalDateTimeValue(new Date(record.followUpEffectiveTo).getTime())
-      : '');
+    setEffectiveTo(
+      record.newEffectiveTo ? getLocalDateTimeValue(new Date(record.newEffectiveTo).getTime()) : ''
+    );
+    setFollowUpEffectiveTo(
+      record.followUpEffectiveTo
+        ? getLocalDateTimeValue(new Date(record.followUpEffectiveTo).getTime())
+        : ''
+    );
     setReason('');
     setConfirmed(false);
     setRequestError('');
@@ -405,8 +417,8 @@ export default function ServicesPricingLayout() {
         throw new Error('This draft contains multiple doctors and cannot be edited in this form.');
       }
       const row = draft.rows[0];
-      const doctor = doctorFees.data.find((item) =>
-        item.doctorId === row.doctorId && item.branchId === row.branchId
+      const doctor = doctorFees.data.find(
+        (item) => item.doctorId === row.doctorId && item.branchId === row.branchId
       );
       if (!doctor) throw new Error('The draft doctor is not assigned to the selected branch.');
       setSelected({ ...doctor, baseVersionId: row.baseVersionId });
@@ -414,13 +426,15 @@ export default function ServicesPricingLayout() {
       setFollowUpPrice(String(row.followUpFee));
       setFollowUpValidityDays(String(row.followUpValidityDays));
       setEffective(getLocalDateTimeValue(new Date(row.effectiveFrom).getTime()));
-      setEffectiveTo(row.newEffectiveTo
-        ? getLocalDateTimeValue(new Date(row.newEffectiveTo).getTime())
-        : '');
+      setEffectiveTo(
+        row.newEffectiveTo ? getLocalDateTimeValue(new Date(row.newEffectiveTo).getTime()) : ''
+      );
       setFollowUpEffective(getLocalDateTimeValue(new Date(row.followUpEffectiveFrom).getTime()));
-      setFollowUpEffectiveTo(row.followUpEffectiveTo
-        ? getLocalDateTimeValue(new Date(row.followUpEffectiveTo).getTime())
-        : '');
+      setFollowUpEffectiveTo(
+        row.followUpEffectiveTo
+          ? getLocalDateTimeValue(new Date(row.followUpEffectiveTo).getTime())
+          : ''
+      );
       setReason(row.reason || '');
       setPreviewOperationId('');
       setDraftOperationId(draft.operationId);
@@ -624,8 +638,10 @@ export default function ServicesPricingLayout() {
             ? await doctorFees.updateDraft(draftOperationId, batch)
             : await doctorFees.preview(batch);
           if (!preview.valid) {
-            throw new Error(preview.rows?.flatMap((row) => row.errors || []).join(' ')
-              || 'The doctor fee draft was not valid.');
+            throw new Error(
+              preview.rows?.flatMap((row) => row.errors || []).join(' ') ||
+                'The doctor fee draft was not valid.'
+            );
           }
         }
         setPreviewOperationId(preview.operationId);
@@ -948,10 +964,17 @@ export default function ServicesPricingLayout() {
               >
                 <ItemIcon size={17} />
                 <span>{key}</span>
-                {active === key && <span className="nav-dot" />}
               </button>
             ))}
           <div className="nav-label nav-label-spaced">ACCOUNT</div>
+          <button
+            className={`nav-item ${active === 'Hospital settings' ? 'nav-active' : ''}`}
+            onClick={() => selectModule('Hospital settings')}
+            aria-current={active === 'Hospital settings' ? 'page' : undefined}
+          >
+            <Settings2 size={17} />
+            Hospital Settings
+          </button>
         </nav>
         <div className="sidebar-help">
           <div className="help-icon">
@@ -1020,108 +1043,114 @@ export default function ServicesPricingLayout() {
                 <div>
                   <h1>{titles[active]}</h1>
                   <p>
-                    {isDoctor
-                      ? 'Read-only overview of your clinical team and daily operations.'
-                      : isStaff
-                        ? 'Read-only directory of staff profiles and branch assignments.'
-                        : `Manage branch-specific ${titles[active].toLowerCase()} and review price history.`}
+                    {isHospitalSettings
+                      ? 'Configure hospital-wide billing policies and IPD settings.'
+                      : isDoctor
+                        ? 'Read-only overview of your clinical team and daily operations.'
+                        : isStaff
+                          ? 'Read-only directory of staff profiles and branch assignments.'
+                          : `Manage branch-specific ${titles[active].toLowerCase()} and review price history.`}
                   </p>
                 </div>
               </div>
             </div>
-            <div className="heading-actions">
-              <label className="branch-picker">
-                <Building2 size={15} />
-                {isWardRoomBed ? (
-                  <select
-                    value={wardPricing.branchId}
-                    disabled={wardPricing.branchesLoading || !wardPricing.branches.length}
-                    onChange={(event) => {
-                      wardPricing.setBranchId(event.target.value);
-                      setSelected(null);
-                      setModal(null);
-                    }}
-                    aria-label="Select branch"
-                  >
-                    {wardPricing.branches.length ? (
-                      wardPricing.branches.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
+            {!isHospitalSettings && (
+              <div className="heading-actions">
+                <label className="branch-picker">
+                  <Building2 size={15} />
+                  {isWardRoomBed ? (
+                    <select
+                      value={wardPricing.branchId}
+                      disabled={wardPricing.branchesLoading || !wardPricing.branches.length}
+                      onChange={(event) => {
+                        wardPricing.setBranchId(event.target.value);
+                        setSelected(null);
+                        setModal(null);
+                      }}
+                      aria-label="Select branch"
+                    >
+                      {wardPricing.branches.length ? (
+                        wardPricing.branches.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">
+                          {wardPricing.branchesLoading
+                            ? 'Loading branches…'
+                            : 'No branches available'}
                         </option>
-                      ))
-                    ) : (
-                      <option value="">
-                        {wardPricing.branchesLoading
-                          ? 'Loading branches…'
-                          : 'No branches available'}
-                      </option>
-                    )}
-                  </select>
-                ) : isLiveServicePricing ? (
-                  <select
-                    value={pricingBranchId}
-                    disabled={pricingBranchesLoading || !pricingBranches.length}
-                    onChange={(event) => {
-                      setPricingBranchId(event.target.value);
-                      setSelected(null);
-                      setModal(null);
-                    }}
-                    aria-label="Select branch"
-                  >
-                    {pricingBranches.length ? (
-                      pricingBranches.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
+                      )}
+                    </select>
+                  ) : isLiveServicePricing ? (
+                    <select
+                      value={pricingBranchId}
+                      disabled={pricingBranchesLoading || !pricingBranches.length}
+                      onChange={(event) => {
+                        setPricingBranchId(event.target.value);
+                        setSelected(null);
+                        setModal(null);
+                      }}
+                      aria-label="Select branch"
+                    >
+                      {pricingBranches.length ? (
+                        pricingBranches.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">
+                          {pricingBranchesLoading ? 'Loading branches…' : 'No branches available'}
                         </option>
-                      ))
-                    ) : (
-                      <option value="">
-                        {pricingBranchesLoading ? 'Loading branches…' : 'No branches available'}
-                      </option>
-                    )}
-                  </select>
-                ) : isDoctor || isStaff ? (
-                  <select
-                    value={managementBranchId}
-                    disabled={managementLoading || !managementBranches.length}
-                    onChange={(event) => {
-                      const selectedBranch = managementBranches.find(
-                        (item) => item.id === event.target.value
-                      );
-                      setManagementBranchId(event.target.value);
-                      setBranch(selectedBranch?.name || 'Main Branch');
-                    }}
-                    aria-label="Select branch"
-                  >
-                    {managementBranches.length ? (
-                      managementBranches.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
+                      )}
+                    </select>
+                  ) : isDoctor || isStaff ? (
+                    <select
+                      value={managementBranchId}
+                      disabled={managementLoading || !managementBranches.length}
+                      onChange={(event) => {
+                        const selectedBranch = managementBranches.find(
+                          (item) => item.id === event.target.value
+                        );
+                        setManagementBranchId(event.target.value);
+                        setBranch(selectedBranch?.name || 'Main Branch');
+                      }}
+                      aria-label="Select branch"
+                    >
+                      {managementBranches.length ? (
+                        managementBranches.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">
+                          {managementLoading ? 'Loading branches…' : 'No branches available'}
                         </option>
-                      ))
-                    ) : (
-                      <option value="">
-                        {managementLoading ? 'Loading branches…' : 'No branches available'}
-                      </option>
-                    )}
-                  </select>
-                ) : (
-                  <select
-                    value={branch}
-                    onChange={(event) => setBranch(event.target.value)}
-                    aria-label="Select branch"
-                  >
-                    <option>Main Branch</option>
-                    <option>Westside Branch</option>
-                    <option>City Center Branch</option>
-                  </select>
-                )}
-                <ChevronDown size={14} />
-              </label>
-            </div>
+                      )}
+                    </select>
+                  ) : (
+                    <select
+                      value={branch}
+                      onChange={(event) => setBranch(event.target.value)}
+                      aria-label="Select branch"
+                    >
+                      <option>Main Branch</option>
+                      <option>Westside Branch</option>
+                      <option>City Center Branch</option>
+                    </select>
+                  )}
+                  <ChevronDown size={14} />
+                </label>
+              </div>
+            )}
           </div>
 
-          {isDoctor ? (
+          {isHospitalSettings ? (
+            <HospitalSettingsPanel organizationId={ownerOrganizationId} />
+          ) : isDoctor ? (
             <>
               <OwnerPlanRecommendations />
               <OwnerAdminInvitations organizationId={ownerOrganizationId} branch={mainBranch} />
@@ -1539,10 +1568,15 @@ export default function ServicesPricingLayout() {
                           ].some((value) => value && new Date(value).getTime() > Date.now());
                           return (
                             <article className="pricing-history-entry" key={entry.id}>
-                              <span className={entry.current ? 'timeline-dot current' : 'timeline-dot'} />
+                              <span
+                                className={entry.current ? 'timeline-dot current' : 'timeline-dot'}
+                              />
                               <div>
                                 <div className="pricing-history-entry-heading">
-                                  <b>Version {entry.version?.replace(/^V/, '') || index + 1} · {entry.status}</b>
+                                  <b>
+                                    Version {entry.version?.replace(/^V/, '') || index + 1} ·{' '}
+                                    {entry.status}
+                                  </b>
                                   <strong>{entry.price}</strong>
                                 </div>
                                 <span>{entry.effectiveDate}</span>
@@ -1837,22 +1871,28 @@ export default function ServicesPricingLayout() {
                 <X size={18} />
               </button>
             </div>
-            {requestError && <div className="warning-callout" role="alert">{requestError}</div>}
+            {requestError && (
+              <div className="warning-callout" role="alert">
+                {requestError}
+              </div>
+            )}
             {savedDraftsLoading ? (
               <div role="status">Loading saved drafts…</div>
             ) : doctorFees.drafts.length ? (
               <div className="saved-draft-list">
                 {doctorFees.drafts.map((draft) => {
                   const row = draft.rows?.[0];
-                  const doctor = doctorFees.data.find((item) =>
-                    item.doctorId === row?.doctorId && item.branchId === row?.branchId
+                  const doctor = doctorFees.data.find(
+                    (item) => item.doctorId === row?.doctorId && item.branchId === row?.branchId
                   );
                   const draftBranch = pricingBranches.find((item) => item.id === row?.branchId);
                   return (
                     <article className="saved-draft-row" key={draft.operationId}>
                       <div>
                         <b>{doctor?.name || 'Doctor pricing'}</b>
-                        <span>{draftBranch?.name || 'Branch'} · {draft.rows?.length || 0} doctor(s)</span>
+                        <span>
+                          {draftBranch?.name || 'Branch'} · {draft.rows?.length || 0} doctor(s)
+                        </span>
                         <small>Saved {new Date(draft.createdAt).toLocaleString('en-IN')}</small>
                       </div>
                       <button

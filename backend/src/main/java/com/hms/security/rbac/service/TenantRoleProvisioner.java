@@ -24,16 +24,27 @@ import com.hms.modules.user.entity.UserBranch;
 import com.hms.modules.user.repository.UserBranchRepository;
 
 /**
- * Provisions the organization-scoped roles used by hospital staff onboarding (FLOW-02).
+ * Provisions the organization-scoped roles used by hospital staff onboarding
+ * (FLOW-02).
  *
- * <p>When a hospital owner or administrator is invited/accepted, or a staff account is created,
- * the target role may not exist yet for that organization. This component find-or-creates the
- * role (as an {@code ORGANIZATION}-scoped system role) and links a curated permission set so the
- * new account immediately has a usable access context.</p>
+ * <p>
+ * When a hospital owner or administrator is invited/accepted, or a staff
+ * account is created,
+ * the target role may not exist yet for that organization. This component
+ * find-or-creates the
+ * role (as an {@code ORGANIZATION}-scoped system role) and links a curated
+ * permission set so the
+ * new account immediately has a usable access context.
+ * </p>
  *
- * <p>Role provisioning deliberately bypasses {@code RoleService}/{@code UserRoleService} so that
- * hospital owners/admins never need {@code ROLE_CREATE}/{@code ROLE_ASSIGN} themselves. Platform roles
- * ({@code SUPER_ADMIN}, {@code HOSPITAL_OWNER}, {@code HOSPITAL_ADMIN}) are never provisioned here.</p>
+ * <p>
+ * Role provisioning deliberately bypasses
+ * {@code RoleService}/{@code UserRoleService} so that
+ * hospital owners/admins never need {@code ROLE_CREATE}/{@code ROLE_ASSIGN}
+ * themselves. Platform roles
+ * ({@code SUPER_ADMIN}, {@code HOSPITAL_OWNER}, {@code HOSPITAL_ADMIN}) are
+ * never provisioned here.
+ * </p>
  */
 @Service
 public class TenantRoleProvisioner {
@@ -52,12 +63,13 @@ public class TenantRoleProvisioner {
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String SCOPE_ORGANIZATION = "ORGANIZATION";
 
-    public record RoleDefinition(String name, String description, Set<String> permissionCodes) { }
+    public record RoleDefinition(String name, String description, Set<String> permissionCodes) {
+    }
 
     private static final Map<String, RoleDefinition> CATALOG = Map.ofEntries(
             Map.entry(HOSPITAL_OWNER, new RoleDefinition("Hospital Owner",
                     "Owns a hospital organization and manages its administrators and staff",
-                    Set.of("ORGANIZATION_VIEW", "BRANCH_VIEW", "USER_VIEW", "USER_CREATE",
+                    Set.of("ORGANIZATION_VIEW", "ORGANIZATION_UPDATE", "BRANCH_VIEW", "USER_VIEW", "USER_CREATE",
                             "USER_UPDATE", "USER_DISABLE", "REPORT_QUERY", "AUDIT_VIEW",
                             "HOSPITAL_ADMIN_DASHBOARD", "STAFF_AUDIT_VIEW",
                             "DOCUMENT_VIEW", "DOCUMENT_UPLOAD", "DOCUMENT_DOWNLOAD", "DOCUMENT_DELETE",
@@ -80,17 +92,18 @@ public class TenantRoleProvisioner {
                             "CLINICAL_DIAGNOSIS_VIEW", "CLINICAL_PRESCRIPTION_VIEW",
                             "IPD_MEDICAL_CLEARANCE_APPROVE",
                             "CLINICAL_NOTE_VIEW"))),
-            Map.entry("RECEPTIONIST", new RoleDefinition("Receptionist", "Front-desk registration, scheduling, and patient services",
-                    Set.of("PATIENT_VIEW", "PATIENT_CREATE", "PATIENT_UPDATE", "DEPARTMENT_VIEW",
-                            "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE",
-                            "PATIENT_PAYMENT_VIEW", "PATIENT_PAYMENT_CREATE",
-                            "PATIENT_IDENTIFIER_VIEW", "PATIENT_IDENTIFIER_CREATE",
-                            "PATIENT_IDENTIFIER_UPDATE", "APPOINTMENT_VIEW", "APPOINTMENT_CREATE",
-                            "APPOINTMENT_UPDATE", "APPOINTMENT_CANCEL", "APPOINTMENT_CHECK_IN",
-                            "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE",
-                            "DOCTOR_VIEW",
-                            "RECEP_ADMISSION_VIEW", "RECEP_BED_VIEW",
-                            "IPD_ADMISSION_CREATE", "IPD_BED_ASSIGN", "IPD_BED_TRANSFER", "IPD_DISCHARGE"))),
+            Map.entry("RECEPTIONIST",
+                    new RoleDefinition("Receptionist", "Front-desk registration, scheduling, and patient services",
+                            Set.of("PATIENT_VIEW", "PATIENT_CREATE", "PATIENT_UPDATE", "DEPARTMENT_VIEW",
+                                    "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE",
+                                    "PATIENT_PAYMENT_VIEW", "PATIENT_PAYMENT_CREATE",
+                                    "PATIENT_IDENTIFIER_VIEW", "PATIENT_IDENTIFIER_CREATE",
+                                    "PATIENT_IDENTIFIER_UPDATE", "APPOINTMENT_VIEW", "APPOINTMENT_CREATE",
+                                    "APPOINTMENT_UPDATE", "APPOINTMENT_CANCEL", "APPOINTMENT_CHECK_IN",
+                                    "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE",
+                                    "DOCTOR_VIEW",
+                                    "RECEP_ADMISSION_VIEW", "RECEP_BED_VIEW",
+                                    "IPD_ADMISSION_CREATE", "IPD_BED_ASSIGN", "IPD_BED_TRANSFER", "IPD_DISCHARGE"))),
             Map.entry("LABORATORY_STAFF", new RoleDefinition("Laboratory Staff", "Laboratory operations",
                     Set.of("PATIENT_VIEW", "LAB_ORDER_VIEW", "LAB_ORDER_CREATE", "LAB_RESULT_VIEW"))),
             Map.entry("RADIOLOGY_STAFF", new RoleDefinition("Radiology Staff", "Radiology operations",
@@ -103,10 +116,10 @@ public class TenantRoleProvisioner {
     private final UserBranchRepository userBranchRepository;
 
     public TenantRoleProvisioner(RoleRepository roleRepository,
-                                 PermissionRepository permissionRepository,
-                                 RolePermissionRepository rolePermissionRepository,
-                                 UserRoleRepository userRoleRepository,
-                                 UserBranchRepository userBranchRepository) {
+            PermissionRepository permissionRepository,
+            RolePermissionRepository rolePermissionRepository,
+            UserRoleRepository userRoleRepository,
+            UserBranchRepository userBranchRepository) {
         this.roleRepository = roleRepository;
         this.permissionRepository = permissionRepository;
         this.rolePermissionRepository = rolePermissionRepository;
@@ -128,8 +141,10 @@ public class TenantRoleProvisioner {
     }
 
     /**
-     * Returns the organization-scoped role for {@code roleCode}, creating it (with its curated
-     * permission links) on first use. Falls back to a pre-existing global role with the same code.
+     * Returns the organization-scoped role for {@code roleCode}, creating it (with
+     * its curated
+     * permission links) on first use. Falls back to a pre-existing global role with
+     * the same code.
      */
     @Transactional
     public Role ensureRole(UUID organizationId, String roleCode) {
@@ -137,12 +152,14 @@ public class TenantRoleProvisioner {
         if (existing.isPresent()) {
             Role role = existing.get();
             reconcileReceptionistBillingPermissions(role);
+            reconcileOwnerOrganizationPermissions(role);
             return role;
         }
         Optional<Role> global = roleRepository.findFirstByOrganizationIdIsNullAndCode(roleCode);
         if (global.isPresent()) {
             Role role = global.get();
             reconcileReceptionistBillingPermissions(role);
+            reconcileOwnerOrganizationPermissions(role);
             return role;
         }
         RoleDefinition definition = CATALOG.get(roleCode);
@@ -168,6 +185,7 @@ public class TenantRoleProvisioner {
             if (existingRole.isPresent()) {
                 Role role = existingRole.get();
                 reconcileReceptionistBillingPermissions(role);
+                reconcileOwnerOrganizationPermissions(role);
                 return role;
             }
             throw new IllegalStateException("Role creation race condition: " + e.getMessage());
@@ -217,6 +235,33 @@ public class TenantRoleProvisioner {
         }
     }
 
+    private void reconcileOwnerOrganizationPermissions(Role role) {
+        if (!HOSPITAL_OWNER.equals(role.getCode()) || !STATUS_ACTIVE.equals(role.getStatus())) {
+            return;
+        }
+        Set<UUID> existingPermissionIds = new LinkedHashSet<>();
+        for (RolePermission rolePermission : rolePermissionRepository.findByRoleId(role.getId())) {
+            existingPermissionIds.add(rolePermission.getPermissionId());
+        }
+        List<Permission> permissions =
+                permissionRepository.findByCodeIn(Set.of("ORGANIZATION_VIEW", "ORGANIZATION_UPDATE"));
+        Instant now = Instant.now();
+        List<RolePermission> links = new ArrayList<>();
+        for (Permission permission : permissions) {
+            if (!STATUS_ACTIVE.equals(permission.getStatus()) || existingPermissionIds.contains(permission.getId())) {
+                continue;
+            }
+            RolePermission link = new RolePermission();
+            link.setRoleId(role.getId());
+            link.setPermissionId(permission.getId());
+            link.setCreatedAt(now);
+            links.add(link);
+        }
+        if (!links.isEmpty()) {
+            rolePermissionRepository.saveAll(links);
+        }
+    }
+
     /** Ensures an active {@link UserRole} assignment exists for the user, returning it. */
     @Transactional
     public UserRole ensureRoleAssignment(UUID userId, UUID organizationId, UUID roleId,
@@ -239,13 +284,15 @@ public class TenantRoleProvisioner {
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
             Optional<UserRole> existingAssignment =
                     userRoleRepository.findFirstByUserIdAndRoleIdAndStatus(userId, roleId, STATUS_ACTIVE);
-            return existingAssignment.orElseThrow(() -> e);
+            return existingAssignment.orElseThrow(() ->
+                    new IllegalStateException("Failed to create or find active user-role assignment"));
         }
     }
 
     /** Ensures an active {@link UserBranch} assignment exists for the user at the branch. */
     @Transactional
-    public void ensureBranchAssignment(UUID userId, UUID organizationId, UUID branchId, UUID assignedBy) {
+    public void ensureBranchAssignment(UUID userId, UUID organizationId, UUID branchId,
+                                       UUID assignedBy) {
         if (branchId == null) {
             return;
         }

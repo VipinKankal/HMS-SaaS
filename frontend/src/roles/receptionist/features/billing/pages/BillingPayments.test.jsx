@@ -6,14 +6,25 @@ import { render, screen, within, cleanup, waitFor, fireEvent } from '@testing-li
 import { BillingPayments } from './BillingPayments';
 import { fetchPatientDirectory } from '../../patients/services/patientApi';
 import { hasSessionPermission } from '../../../../../services/sessionManager';
-import { fetchRefundMethods, executeDirectPatientRefund } from '../../appointments/services/appointmentApi';
+import {
+  fetchRefundMethods,
+  executeDirectPatientRefund,
+} from '../../appointments/services/appointmentApi';
+import {
+  fetchAllAdmissions,
+  fetchAdmissionBillingLedger,
+  fetchAdmissionBillingPreview,
+} from '../../ipd/services/ipdApi';
 import {
   fetchPatientBills,
+  fetchPatientCharges,
   fetchBillingRecords,
   fetchPatientRefunds,
   fetchPaymentMethods,
   fetchPatientPayments,
   recordPatientPayment,
+  postAdmissionAccruedCharges,
+  fetchPatientReceiptByPayment,
 } from '../services/billingApi';
 
 vi.mock('../../patients/services/patientApi', () => ({
@@ -31,21 +42,100 @@ vi.mock('../../appointments/services/appointmentApi', () => ({
 
 vi.mock('../services/billingApi', () => ({
   fetchBillingRecords: vi.fn(),
+  fetchPatientCharges: vi.fn(),
   fetchPatientBills: vi.fn(),
   fetchPatientPayments: vi.fn(),
+  fetchPatientReceiptByPayment: vi.fn(),
   fetchPatientRefunds: vi.fn(),
   fetchPaymentMethods: vi.fn(),
   recordPatientPayment: vi.fn(),
+  postAdmissionAccruedCharges: vi.fn(),
+}));
+
+vi.mock('../../ipd/services/ipdApi', () => ({
+  fetchAllAdmissions: vi.fn(),
+  fetchAdmissionBillingLedger: vi.fn(),
+  fetchAdmissionBillingPreview: vi.fn(),
 }));
 
 describe('BillingPayments', () => {
+  function configureIpdInvoice({
+    outstandingAmount = 1000,
+    grandTotal = 1000,
+    paidAmount = 0,
+    ledger = {},
+    preview = {},
+  } = {}) {
+    const bill = {
+      id: 'bill-ipd',
+      patientId: 'patient-1',
+      billNumber: 'BILL-IPD',
+      status: 'ISSUED',
+      grandTotal,
+      paidAmount,
+      outstandingAmount,
+      items: [
+        {
+          patientChargeId: 'ipd-charge',
+          serviceNameSnapshot: 'IPD Admission & Bed',
+        },
+      ],
+    };
+    fetchPaymentMethods.mockResolvedValue([{ id: 'method-1', name: 'Cash' }]);
+    fetchPatientDirectory.mockResolvedValue({
+      content: [{ id: 'patient-1', firstName: 'Demo', lastName: 'Patient', uhid: 'UHID000008' }],
+      totalPages: 1,
+    });
+    fetchBillingRecords.mockResolvedValue([bill]);
+    fetchPatientBills.mockResolvedValue([bill]);
+    fetchPatientCharges.mockResolvedValue([{ id: 'ipd-charge', admissionId: 'admission-1' }]);
+    fetchAdmissionBillingLedger.mockResolvedValue({
+      items: [],
+      payments: [],
+      refunds: [],
+      unappliedDeposit: 0,
+      ...ledger,
+    });
+    fetchAdmissionBillingPreview.mockResolvedValue({
+      postedIpdCharges: grandTotal,
+      estimatedUnpostedOccupancyCharges: 0,
+      ...preview,
+    });
+    postAdmissionAccruedCharges.mockResolvedValue({
+      billId: bill.id,
+      bill,
+      currentAccruedOccupancyCharges: preview.postedIpdCharges ?? grandTotal,
+      newlyPostedOccupancyCharges: 0,
+    });
+    return bill;
+  }
+
+  async function openIpdPaymentDialog() {
+    render(<BillingPayments />);
+    const invoiceRow = await screen.findByRole('row', { name: /BILL-IPD.*Demo Patient/ });
+    fireEvent.click(within(invoiceRow).getByRole('button', { name: 'Pay Now for Demo Patient' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Record payment' });
+    await within(dialog).findByText('IPD billing breakdown');
+    return dialog;
+  }
+
   afterEach(cleanup);
 
   beforeEach(() => {
     vi.clearAllMocks();
     hasSessionPermission.mockReturnValue(true);
+    fetchPatientCharges.mockResolvedValue([]);
     fetchPatientPayments.mockResolvedValue([]);
     fetchPatientRefunds.mockResolvedValue([]);
+    fetchAllAdmissions.mockResolvedValue({ content: [] });
+    fetchAdmissionBillingLedger.mockResolvedValue({
+      items: [],
+      payments: [],
+      refunds: [],
+      unappliedDeposit: 0,
+    });
+    fetchAdmissionBillingPreview.mockResolvedValue({});
+    postAdmissionAccruedCharges.mockResolvedValue({});
   });
 
   it('shows built-in billing groups and compact payment controls in the header', async () => {
@@ -129,9 +219,394 @@ describe('BillingPayments', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Record payment' });
     await waitFor(() => expect(fetchPatientBills).toHaveBeenCalledWith('patient-1'));
     expect(within(dialog).getByLabelText('Outstanding bill').value).toBe('bill-1');
+    expect(within(dialog).getByLabelText('Amount to collect').value).toBe('750');
+    expect(within(dialog).queryByText('IPD billing breakdown')).not.toBeInTheDocument();
     expect(screen.queryByText('Add patient charge')).toBeNull();
     expect(screen.queryByText('Recorded charges (0)')).toBeNull();
     expect(screen.queryByText('Unbilled charges')).toBeNull();
+  });
+
+  it('shows the refreshed IPD invoice balance and separates estimated occupancy charges', async () => {
+    const endedAt = new Date();
+    const startedAt = new Date(endedAt.getTime() - 86_400_000);
+    fetchPaymentMethods.mockResolvedValue([]);
+    fetchPatientDirectory.mockResolvedValue({
+      content: [{ id: 'patient-1', firstName: 'Demo', lastName: 'Patient', uhid: 'UHID000008' }],
+      totalPages: 1,
+    });
+    const refreshedBill = {
+      id: 'ipd-bill',
+      patientId: 'patient-1',
+      billNumber: 'BILL-IPD',
+      status: 'ISSUED',
+      issuedAt: endedAt.toISOString(),
+      grandTotal: 2900,
+      paidAmount: 500,
+      outstandingAmount: 2400,
+      items: [{ patientChargeId: 'ipd-charge' }],
+    };
+    fetchBillingRecords.mockResolvedValue([
+      {
+        id: 'old-ipd-bill',
+        patientId: 'patient-1',
+        billNumber: 'BILL-IPD-OLD',
+        status: 'ISSUED',
+        issuedAt: startedAt.toISOString(),
+        grandTotal: 700,
+        paidAmount: 0,
+        outstandingAmount: 700,
+        items: [{ patientChargeId: 'ipd-charge-old' }],
+      },
+      {
+        id: 'ipd-bill',
+        patientId: 'patient-1',
+        billNumber: 'BILL-IPD',
+        status: 'ISSUED',
+        issuedAt: endedAt.toISOString(),
+        grandTotal: 1999,
+        paidAmount: 500,
+        outstandingAmount: 1499,
+        items: [{ patientChargeId: 'ipd-charge' }],
+      },
+      {
+        id: 'opd-bill',
+        patientId: 'patient-1',
+        billNumber: 'BILL-OPD',
+        status: 'ISSUED',
+        grandTotal: 400,
+        paidAmount: 0,
+        outstandingAmount: 400,
+        items: [{ patientChargeId: 'opd-charge' }],
+      },
+    ]);
+    fetchAllAdmissions.mockResolvedValue({
+      content: [{ id: 'admission-1', patientId: 'patient-1', status: 'ADMITTED' }],
+    });
+    fetchPatientCharges.mockResolvedValue([
+      { id: 'ipd-charge-old', admissionId: 'admission-1' },
+      { id: 'ipd-charge', admissionId: 'admission-1' },
+      { id: 'opd-charge', admissionId: null },
+    ]);
+    fetchAdmissionBillingPreview.mockResolvedValue({
+      estimatedIpdTotal: 3500,
+      successfullyAllocatedPayments: 500,
+      estimatedOutstanding: 3000,
+      postedIpdCharges: 2900,
+      postedOccupancyCharges: 2400,
+      estimatedUnpostedOccupancyCharges: 600,
+      finalCalculation: false,
+      accommodation: {
+        cycles: [{ start: startedAt.toISOString(), end: endedAt.toISOString() }],
+      },
+    });
+    postAdmissionAccruedCharges.mockResolvedValue({
+      billId: 'ipd-bill',
+      bill: refreshedBill,
+      currentAccruedOccupancyCharges: 2400,
+      newlyPostedOccupancyCharges: 500,
+    });
+    hasSessionPermission.mockImplementation(
+      (role, permission) => role === 'RECEPTIONIST' && permission !== 'PATIENT_CHARGE_CREATE'
+    );
+
+    render(<BillingPayments />);
+
+    const ipdRow = (await screen.findByText('BILL-IPD')).closest('tr');
+    await waitFor(() => expect(within(ipdRow).getByText(/Running · 1 day/)).toBeInTheDocument());
+    const ipdAmount = within(ipdRow).getAllByRole('cell')[4];
+    expect(ipdAmount).toHaveTextContent('Room charges');
+    expect(ipdAmount).toHaveTextContent('2,900');
+    expect(within(ipdRow).getAllByRole('cell')[5]).toHaveTextContent('2,400');
+    expect(ipdAmount).toHaveTextContent('IPD running bill (posted): ₹2,900');
+    expect(ipdAmount).toHaveTextContent('Current accrued occupancy charges: ₹2,400');
+    expect(ipdAmount).not.toHaveTextContent('Estimated unposted occupancy');
+    expect(
+      screen.queryByText('IPD bill creation permission is required to refresh accrued charges.')
+    ).not.toBeInTheDocument();
+
+    const oldIpdRow = screen.getByText('BILL-IPD-OLD').closest('tr');
+    expect(within(oldIpdRow).getAllByRole('cell')[4]).not.toHaveTextContent('Running');
+
+    const opdRow = screen.getByText('BILL-OPD').closest('tr');
+    const opdAmount = within(opdRow).getAllByRole('cell')[4];
+    expect(opdAmount).toHaveTextContent('400');
+    expect(opdAmount).not.toHaveTextContent('Running');
+    expect(fetchAdmissionBillingPreview).toHaveBeenCalledWith('admission-1', 'RECEPTIONIST');
+    expect(postAdmissionAccruedCharges).toHaveBeenCalledWith('admission-1');
+  });
+
+  it.each([
+    ['no advance', { items: [], payments: [], unappliedDeposit: 0 }, 900, '₹0', '₹0'],
+    [
+      'an allocated advance without counting its payment twice',
+      {
+        items: [
+          {
+            id: 'deposit-entry',
+            entry_type: 'DEPOSIT_APPLIED',
+            patient_bill_id: 'bill-ipd',
+            amount: '250.00',
+            reference: 'deposit-payment',
+          },
+        ],
+        payments: [
+          {
+            id: 'deposit-payment',
+            patient_bill_id: 'bill-ipd',
+            amount: '250.00',
+            status: 'SUCCESS',
+            paid_at: '2025-01-01T10:00:00Z',
+          },
+        ],
+        unappliedDeposit: 0,
+      },
+      750,
+      '₹250',
+      '₹0',
+    ],
+    [
+      'an advance that has not been allocated',
+      { items: [], payments: [], unappliedDeposit: '500.00' },
+      1000,
+      '₹0',
+      '₹0',
+    ],
+    [
+      'a previous partial payment',
+      {
+        items: [],
+        payments: [
+          {
+            id: 'partial-payment',
+            patient_bill_id: 'bill-ipd',
+            amount: '200.00',
+            status: 'SUCCESS',
+            paid_at: '2025-01-01T10:00:00Z',
+          },
+          {
+            id: 'failed-payment',
+            patient_bill_id: 'bill-ipd',
+            amount: '500.00',
+            status: 'FAILED',
+          },
+        ],
+        unappliedDeposit: 0,
+      },
+      800,
+      '₹0',
+      '₹200',
+    ],
+    [
+      'an allocated advance plus a previous payment without double deduction',
+      {
+        items: [
+          {
+            id: 'deposit-entry',
+            entry_type: 'DEPOSIT_APPLIED',
+            patient_bill_id: 'bill-ipd',
+            amount: '250.00',
+            reference: 'deposit-payment',
+          },
+        ],
+        payments: [
+          {
+            id: 'deposit-payment',
+            patient_bill_id: 'bill-ipd',
+            amount: '250.00',
+            status: 'SUCCESS',
+            paid_at: '2025-01-01T10:00:00Z',
+          },
+          {
+            id: 'partial-payment',
+            patient_bill_id: 'bill-ipd',
+            amount: '200.00',
+            status: 'SUCCESS',
+            paid_at: '2025-01-01T10:00:00Z',
+          },
+        ],
+        unappliedDeposit: 0,
+      },
+      550,
+      '₹250',
+      '₹200',
+    ],
+  ])('shows IPD payment details for %s', async (_label, ledger, due, advance, previous) => {
+    configureIpdInvoice({ outstandingAmount: due, paidAmount: 1000 - due, ledger });
+    const dialog = await openIpdPaymentDialog();
+
+    expect(
+      within(dialog).getByText('Advance allocated to this bill').nextElementSibling
+    ).toHaveTextContent(advance);
+    expect(within(dialog).getByText('Previous payments').nextElementSibling).toHaveTextContent(
+      previous
+    );
+    expect(within(dialog).getByText('Current balance due').nextElementSibling).toHaveTextContent(
+      new Intl.NumberFormat('en-IN').format(due)
+    );
+    expect(within(dialog).getByLabelText('Amount to collect').value).toBe(String(due));
+  });
+
+  it('uses the refreshed backend balance as the collection amount', async () => {
+    const bill = configureIpdInvoice({ outstandingAmount: 1000 });
+    const refreshedBill = {
+      ...bill,
+      grandTotal: 1500,
+      paidAmount: 250,
+      outstandingAmount: 1250,
+    };
+    fetchPatientBills.mockResolvedValue([refreshedBill]);
+    postAdmissionAccruedCharges.mockResolvedValue({
+      billId: bill.id,
+      bill: refreshedBill,
+      currentAccruedOccupancyCharges: 1500,
+      newlyPostedOccupancyCharges: 500,
+    });
+
+    const dialog = await openIpdPaymentDialog();
+
+    expect(within(dialog).getByText('Current balance due').nextElementSibling).toHaveTextContent(
+      '1,250'
+    );
+    expect(within(dialog).getByLabelText('Amount to collect').value).toBe('1250');
+  });
+
+  it('blocks IPD collection when accrued balance refresh fails', async () => {
+    configureIpdInvoice();
+    postAdmissionAccruedCharges.mockRejectedValue(new Error('Could not refresh IPD balance.'));
+
+    render(<BillingPayments />);
+    const invoiceRow = await screen.findByRole('row', { name: /BILL-IPD.*Demo Patient/ });
+    fireEvent.click(within(invoiceRow).getByRole('button', { name: 'Pay Now for Demo Patient' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Record payment' });
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Could not refresh IPD balance.'
+    );
+    expect(within(dialog).getByRole('button', { name: /Record/ })).toBeDisabled();
+  });
+
+  it('keeps an unallocated advance informational and separate from the collectable balance', async () => {
+    configureIpdInvoice({
+      outstandingAmount: 1000,
+      ledger: { unappliedDeposit: '500.00' },
+    });
+    const dialog = await openIpdPaymentDialog();
+
+    expect(
+      within(dialog).getByText('Unapplied advance (not deducted)').nextElementSibling
+    ).toHaveTextContent('₹500');
+    expect(within(dialog).getByText('Current balance due').nextElementSibling).toHaveTextContent(
+      '1,000'
+    );
+    expect(within(dialog).getByLabelText('Amount to collect').value).toBe('1000');
+  });
+
+  it('uses the backend balance after refunds or approved adjustments', async () => {
+    configureIpdInvoice({
+      grandTotal: 1000,
+      paidAmount: 350,
+      outstandingAmount: 650,
+      ledger: {
+        items: [
+          {
+            id: 'deposit-entry',
+            entry_type: 'DEPOSIT_APPLIED',
+            patient_bill_id: 'bill-ipd',
+            amount: '250.00',
+            reference: 'deposit-payment',
+          },
+        ],
+        payments: [
+          {
+            id: 'deposit-payment',
+            patient_bill_id: 'bill-ipd',
+            amount: '250.00',
+            status: 'SUCCESS',
+            paid_at: '2025-01-01T10:00:00Z',
+          },
+          {
+            id: 'partial-payment',
+            patient_bill_id: 'bill-ipd',
+            amount: '200.00',
+            status: 'SUCCESS',
+            paid_at: '2025-01-01T10:00:00Z',
+          },
+        ],
+        refunds: [{ id: 'refund-1', amount: '100.00', status: 'PROCESSED' }],
+      },
+    });
+    const dialog = await openIpdPaymentDialog();
+
+    expect(within(dialog).getByText('Current balance due').nextElementSibling).toHaveTextContent(
+      '650'
+    );
+    expect(within(dialog).getByLabelText('Amount to collect').value).toBe('650');
+  });
+
+  it('shows posted running charges and backend balance without displaying unposted estimates', async () => {
+    const bill = configureIpdInvoice({
+      grandTotal: 1200,
+      paidAmount: 300,
+      outstandingAmount: 900,
+      ledger: {
+        items: [],
+        payments: [
+          {
+            id: 'partial-payment',
+            patient_bill_id: 'bill-ipd',
+            amount: '300.00',
+            status: 'SUCCESS',
+            paid_at: '2025-01-01T10:00:00Z',
+          },
+        ],
+      },
+      preview: {
+        postedIpdCharges: 1400,
+        estimatedUnpostedOccupancyCharges: 500,
+      },
+    });
+    const refreshedBill = {
+      ...bill,
+      grandTotal: 1400,
+      outstandingAmount: 1100,
+    };
+    fetchPatientBills.mockResolvedValue([refreshedBill]);
+    postAdmissionAccruedCharges.mockResolvedValue({
+      billId: bill.id,
+      bill: refreshedBill,
+      currentAccruedOccupancyCharges: 900,
+      newlyPostedOccupancyCharges: 600,
+    });
+    const dialog = await openIpdPaymentDialog();
+
+    expect(
+      within(dialog).getByText('IPD running bill (posted)').nextElementSibling
+    ).toHaveTextContent('1,400');
+    expect(within(dialog).queryByText(/Estimated unposted occupancy/i)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/unposted charges are excluded/i)).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Current balance due').nextElementSibling).toHaveTextContent(
+      '1,100'
+    );
+    expect(within(dialog).getByLabelText('Amount to collect').value).toBe('1100');
+  });
+
+  it('does not offer payment collection for a fully paid IPD invoice', async () => {
+    const bill = configureIpdInvoice({
+      grandTotal: 1000,
+      paidAmount: 1000,
+      outstandingAmount: 0,
+    });
+    bill.status = 'PAID';
+    fetchBillingRecords.mockResolvedValue([bill]);
+    fetchPatientBills.mockResolvedValue([bill]);
+
+    render(<BillingPayments />);
+
+    const invoiceRow = await screen.findByRole('row', { name: /BILL-IPD.*Demo Patient/ });
+    expect(within(invoiceRow).getByText('Paid')).toBeInTheDocument();
+    expect(
+      within(invoiceRow).queryByRole('button', { name: 'Pay Now for Demo Patient' })
+    ).not.toBeInTheDocument();
   });
 
   it('shows ten patient invoices per page and navigates to the remaining invoices', async () => {
@@ -200,7 +675,44 @@ describe('BillingPayments', () => {
     fireEvent.submit(screen.getByRole('button', { name: /Record/ }).closest('form'));
 
     expect(recordPatientPayment).not.toHaveBeenCalled();
-    expect(await screen.findByRole('alert')).toHaveTextContent('cannot exceed the outstanding balance');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'cannot exceed the outstanding balance'
+    );
+  });
+
+  it('shows the actual receipt reference after successful payment collection', async () => {
+    const bill = {
+      id: 'bill-1',
+      patientId: 'patient-1',
+      billNumber: 'BILL-001',
+      status: 'ISSUED',
+      grandTotal: 1250,
+      paidAmount: 500,
+      outstandingAmount: 750,
+    };
+    const onToast = vi.fn();
+    fetchPaymentMethods.mockResolvedValue([{ id: 'method-1', name: 'Cash' }]);
+    fetchPatientDirectory.mockResolvedValue({
+      content: [{ id: 'patient-1', firstName: 'Demo', lastName: 'Patient', uhid: 'UHID000008' }],
+      totalPages: 1,
+    });
+    fetchBillingRecords.mockResolvedValue([bill]);
+    fetchPatientBills.mockResolvedValue([bill]);
+    recordPatientPayment.mockResolvedValue({ id: 'payment-1' });
+    fetchPatientReceiptByPayment.mockResolvedValue({ receiptNumber: 'RCP-001' });
+
+    render(<BillingPayments onToast={onToast} />);
+    const invoiceRow = await screen.findByRole('row', { name: /BILL-001.*Demo Patient/ });
+    fireEvent.click(within(invoiceRow).getByRole('button', { name: 'Pay Now for Demo Patient' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Record payment' });
+    fireEvent.change(within(dialog).getByLabelText('Payment method'), {
+      target: { value: 'method-1' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Record/ }));
+
+    await waitFor(() => expect(onToast).toHaveBeenCalledWith('Payment recorded. Receipt: RCP-001'));
+    expect(fetchPatientReceiptByPayment).toHaveBeenCalledWith('payment-1');
+    expect(fetchPatientBills).toHaveBeenCalledTimes(2);
   });
 
   it('lets the receptionist select a completed payment and submit only a refund request', async () => {
@@ -226,7 +738,9 @@ describe('BillingPayments', () => {
     fetchPatientRefunds.mockResolvedValue([
       { id: 'refund-1', patientPaymentId: 'payment-1', amount: '250.00', status: 'PROCESSED' },
     ]);
-    fetchRefundMethods.mockResolvedValue([{ id: 'refund-method-1', name: 'Original method', status: 'ACTIVE' }]);
+    fetchRefundMethods.mockResolvedValue([
+      { id: 'refund-method-1', name: 'Original method', status: 'ACTIVE' },
+    ]);
     executeDirectPatientRefund.mockResolvedValue({
       id: 'refund-request-1',
       status: 'PROCESSED',
@@ -241,8 +755,12 @@ describe('BillingPayments', () => {
 
     expect(executeDirectPatientRefund).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Refund amount').value).toBe('1000');
-    fireEvent.change(screen.getByLabelText('Refund method'), { target: { value: 'refund-method-1' } });
-    fireEvent.change(screen.getByLabelText('Refund reason'), { target: { value: 'Duplicate charge' } });
+    fireEvent.change(screen.getByLabelText('Refund method'), {
+      target: { value: 'refund-method-1' },
+    });
+    fireEvent.change(screen.getByLabelText('Refund reason'), {
+      target: { value: 'Duplicate charge' },
+    });
     const refundForm = screen.getByRole('button', { name: 'Submit refund' }).closest('form');
     fireEvent.change(screen.getByLabelText('Refund amount'), { target: { value: '1000.0001' } });
     fireEvent.submit(refundForm);
@@ -250,15 +768,20 @@ describe('BillingPayments', () => {
     fireEvent.change(screen.getByLabelText('Refund amount'), { target: { value: '1000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit refund' }));
 
-    await waitFor(() => expect(executeDirectPatientRefund).toHaveBeenCalledWith({
-      patientPaymentId: 'payment-1',
-      refundMethodId: 'refund-method-1',
-      amount: '1000',
-      reason: 'Duplicate charge',
-      executionMethod: 'BANK_TRANSFER',
-      executionReference: null,
-      executionNotes: null,
-    }, expect.any(String)));
+    await waitFor(() =>
+      expect(executeDirectPatientRefund).toHaveBeenCalledWith(
+        {
+          patientPaymentId: 'payment-1',
+          refundMethodId: 'refund-method-1',
+          amount: '1000',
+          reason: 'Duplicate charge',
+          executionMethod: 'BANK_TRANSFER',
+          executionReference: null,
+          executionNotes: null,
+        },
+        expect.any(String)
+      )
+    );
   });
 
   it('shows billing metrics and recent payment and refund activity', async () => {
@@ -302,15 +825,21 @@ describe('BillingPayments', () => {
     render(<BillingPayments />);
 
     expect(await screen.findByRole('row', { name: /BILL-001.*Demo Patient/ })).toBeInTheDocument();
-    expect(screen.getByText('Total collected').parentElement.parentElement).toHaveTextContent('500');
+    expect(screen.getByText('Total collected').parentElement.parentElement).toHaveTextContent(
+      '500'
+    );
     expect(screen.getByText('Payments today').parentElement.parentElement).toHaveTextContent('1');
-    expect(screen.getByText('Recent payments').closest('article')).toHaveTextContent('Demo Patient');
-    expect(screen.getAllByText('Refunds completed')[0].closest('.billing-metric-card')).toHaveTextContent('1');
+    expect(screen.getByText('Recent payments').closest('article')).toHaveTextContent(
+      'Demo Patient'
+    );
+    expect(
+      screen.getAllByText('Refunds completed')[0].closest('.billing-metric-card')
+    ).toHaveTextContent('1');
   });
 
   it('keeps Refund visible but disabled without the required permissions', async () => {
-    hasSessionPermission.mockImplementation((role, permission) =>
-      role === 'RECEPTIONIST' && permission !== 'PATIENT_REFUND_EXECUTE'
+    hasSessionPermission.mockImplementation(
+      (role, permission) => role === 'RECEPTIONIST' && permission !== 'PATIENT_REFUND_EXECUTE'
     );
     fetchPaymentMethods.mockResolvedValue([]);
     fetchPatientDirectory.mockResolvedValue({
@@ -318,14 +847,24 @@ describe('BillingPayments', () => {
       totalPages: 1,
     });
     fetchBillingRecords.mockResolvedValue([
-      { id: 'bill-1', patientId: 'patient-1', grandTotal: 100, paidAmount: 0, outstandingAmount: 100 },
+      {
+        id: 'bill-1',
+        patientId: 'patient-1',
+        grandTotal: 100,
+        paidAmount: 0,
+        outstandingAmount: 100,
+      },
     ]);
 
     render(<BillingPayments />);
 
     const patientRow = await screen.findByRole('row', { name: /Demo Patient/ });
-    const refundButton = within(patientRow).getByRole('button', { name: 'Refund for Demo Patient' });
+    const refundButton = within(patientRow).getByRole('button', {
+      name: 'Refund for Demo Patient',
+    });
     expect(refundButton.disabled).toBe(true);
-    expect(refundButton.title).toContain('Refund execution and refund view permissions are required');
+    expect(refundButton.title).toContain(
+      'Refund execution and refund view permissions are required'
+    );
   });
 });

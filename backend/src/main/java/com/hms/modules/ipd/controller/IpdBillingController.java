@@ -14,6 +14,8 @@ public class IpdBillingController {
     public IpdBillingController(IpdBillingService billing,IpdFinancialService finance) {this.billing=billing;this.finance=finance;}
     @GetMapping("/preview")
     public Object preview(@PathVariable UUID admissionId) {return ApiResponse.success(billing.preview(admissionId),"IPD billing preview",null);}
+    @PostMapping("/accrue")
+    public Object accrue(@PathVariable UUID admissionId) {return ApiResponse.success(billing.accrueCharges(admissionId),"Accrued IPD charges posted",null);}
     @PostMapping("/charges")
     public Object charges(@PathVariable UUID admissionId) {return ApiResponse.success(billing.postCharges(admissionId),"IPD charges",null);}
     @GetMapping("/reconciliation")

@@ -164,6 +164,14 @@ export function fetchDischargeWorkflow(admissionId, sessionRole) {
   return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/discharge/workflow`, {}, sessionRole);
 }
 
+export function fetchAdmissionBillingLedger(admissionId, sessionRole) {
+  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/ledger`, {}, sessionRole);
+}
+
+export function fetchAdmissionBillingPreview(admissionId, sessionRole) {
+  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/preview`, {}, sessionRole);
+}
+
 export function finalizeDischarge(dischargeId, sessionRole) {
   return request(`/api/v1/discharges/${encodeURIComponent(dischargeId)}/finalize`, {
     method: 'POST',

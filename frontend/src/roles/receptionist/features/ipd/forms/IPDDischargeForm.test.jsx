@@ -3,6 +3,11 @@ import { render, screen, within, cleanup, waitFor, fireEvent } from '@testing-li
 
 import { IPDDischargeForm } from './IPDDischargeForm';
 import {
+  fetchPatientBills,
+  fetchPatientRefunds,
+  fetchPatientPayments,
+} from '../../billing/services/billingApi';
+import {
   fetchBed,
   fetchPatient,
   searchPatients,
@@ -11,6 +16,7 @@ import {
   finalizeDischarge,
   fetchDischargeWorkflow,
   fetchActiveBedAssignment,
+  fetchAdmissionBillingLedger,
 } from '../services/ipdApi';
 
 vi.mock('../services/ipdApi', () => ({
@@ -18,14 +24,30 @@ vi.mock('../services/ipdApi', () => ({
   fetchPatient: vi.fn(),
   createDischarge: vi.fn(),
   fetchAdmissions: vi.fn(),
+  fetchAdmissionBillingLedger: vi.fn(),
   fetchActiveBedAssignment: vi.fn(),
   fetchBed: vi.fn(),
   finalizeDischarge: vi.fn(),
   fetchDischargeWorkflow: vi.fn(),
 }));
 
+vi.mock('../../billing/services/billingApi', () => ({
+  fetchPatientBills: vi.fn(),
+  fetchPatientPayments: vi.fn(),
+  fetchPatientRefunds: vi.fn(),
+}));
+
 const patient = { id: 'patient-1', firstName: 'Asha', lastName: 'Verma', uhid: 'UH-001' };
-const admission = { id: 'admission-1', patientId: patient.id, admissionNumber: 'ADM-001', admittedAt: '2026-12-01T10:00:00Z', status: 'ADMITTED' };
+const admission = {
+  id: 'admission-1',
+  patientId: patient.id,
+  admissionNumber: 'ADM-001',
+  admittedAt: '2026-12-01T10:00:00Z',
+  status: 'ADMITTED',
+  totalCharges: 1000,
+  paidAmount: 400,
+  outstandingAmount: 600,
+};
 const bed = { id: 'bed-1', wardName: 'North Ward', roomNumber: '101', bedNumber: '101-A' };
 const assignment = { id: 'assignment-1', admissionId: admission.id, bedId: bed.id };
 const draft = {
@@ -89,9 +111,13 @@ async function selectActiveAdmission() {
   await waitFor(() => expect(screen.getByLabelText('Patient Name (Auto-filled)').value).toBe('Asha Verma'));
   expect(screen.getByLabelText('Active admission (Auto-filled)').value).toBe(admission.admissionNumber);
   expect(screen.queryByRole('combobox', { name: 'Active admission' })).toBeNull();
-  expect(await screen.findByText('North Ward')).toBeTruthy();
-  expect(screen.getByText('101')).toBeTruthy();
-  expect(screen.getByText('101-A')).toBeTruthy();
+  const dischargeLocation = screen.getByRole('region', { name: 'Discharge patient from' });
+  const medicalClearance = screen.getByRole('region', { name: /Medical clearance/ });
+  expect(dischargeLocation.parentElement.classList.contains('ipd-discharge-clearance-grid')).toBe(true);
+  expect(medicalClearance.parentElement).toBe(dischargeLocation.parentElement);
+  expect(await screen.findByText('Ward - North Ward')).toBeTruthy();
+  expect(screen.getByText('Room - 101')).toBeTruthy();
+  expect(screen.getByText('Bed - 101-A')).toBeTruthy();
 }
 
 function fillRequiredDischargeAndHandoverDetails({ includeReason = true } = {}) {
@@ -119,6 +145,135 @@ describe('IPDDischargeForm', () => {
     createDischarge.mockResolvedValue(draft);
     finalizeDischarge.mockResolvedValue(finalized);
     fetchDischargeWorkflow.mockRejectedValue(new Error('Discharge not found.'));
+    fetchAdmissionBillingLedger.mockResolvedValue({
+      items: [
+        { entry_type: 'DEPOSIT', amount: 5000 },
+        { entry_type: 'DEPOSIT_APPLIED', amount: 5000 },
+      ],
+      payments: [{ amount: 400, status: 'VERIFIED' }],
+      refunds: [{ amount: 100, status: 'PROCESSED' }],
+    });
+    fetchPatientBills.mockResolvedValue([{
+      id: 'bill-1',
+      grandTotal: 1000,
+      paidAmount: 400,
+      outstandingAmount: 600,
+      items: [
+        { serviceNameSnapshot: 'OPD Consultation', totalAmount: 200 },
+        { serviceNameSnapshot: 'IPD Admission & Bed', totalAmount: 600 },
+        { serviceNameSnapshot: 'Laboratory', totalAmount: 100 },
+        { serviceNameSnapshot: 'Radiology', totalAmount: 100 },
+      ],
+    }]);
+    fetchPatientPayments.mockResolvedValue([{
+      id: 'payment-1',
+      amount: 400,
+      status: 'COMPLETED',
+      paidAt: '2026-12-18T10:00:00Z',
+    }]);
+    fetchPatientRefunds.mockResolvedValue([{
+      id: 'refund-1',
+      amount: 100,
+      status: 'PROCESSED',
+    }]);
+  });
+
+  it('does not show patients without an admitted IPD admission', async () => {
+    fetchAdmissions.mockResolvedValue([]);
+    renderDischarge();
+
+    fireEvent.change(screen.getByLabelText('Search patient'), { target: { value: 'Asha' } });
+
+    expect(await screen.findByText('No admitted matching patient was found.')).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /Asha Verma/ })).toBeNull();
+  });
+
+  it('shows the admission payment summary immediately after patient selection', async () => {
+    renderDischarge();
+    await selectActiveAdmission();
+
+    const financialCard = screen.getByRole('region', { name: 'Patient Financial Verification' });
+    expect(within(financialCard).getByText('Read-only complete financial summary across all hospital services.')).toBeTruthy();
+    expect(within(financialCard).getByText('OUTSTANDING DUE').parentElement.textContent).toContain('₹600');
+    expect(within(financialCard).getByText('Amount you need to settle')).toBeTruthy();
+    expect(within(financialCard).getByText('Total Bill Amount').parentElement.textContent).toContain('₹1,000');
+    expect(within(financialCard).getByText('Total Paid').parentElement.textContent).toContain('₹400');
+    expect(within(financialCard).getByText('Outstanding Due').parentElement.textContent).toContain('₹600');
+    const serviceTable = within(financialCard).getByRole('table', { name: 'Service-wise billing' });
+    expect(within(serviceTable).getByText('OPD Consultation').parentElement.textContent).toContain('₹200');
+    expect(within(serviceTable).getByText('IPD Admission & Bed').parentElement.textContent).toContain('₹600');
+    expect(within(serviceTable).getByText('Laboratory').parentElement.textContent).toContain('₹100');
+    expect(within(serviceTable).getByText('Radiology').parentElement.textContent).toContain('₹100');
+    const serviceTotal = within(financialCard).getByRole('group', { name: 'Service-wise billing total' });
+    expect(within(serviceTotal).getByText('Total').parentElement.textContent).toContain('₹1,000');
+    expect(
+      within(financialCard).queryByRole('region', { name: /IPD running bill/i })
+    ).toBeNull();
+    expect(
+      within(financialCard).queryByText(/Estimated unposted occupancy/i)
+    ).toBeNull();
+  });
+
+  it('shows only services from bills with an outstanding balance', async () => {
+    fetchPatientBills.mockResolvedValue([
+      {
+        id: 'bill-open',
+        grandTotal: 1000,
+        paidAmount: 400,
+        outstandingAmount: 600,
+        items: [{ serviceNameSnapshot: 'Unpaid service', totalAmount: 1000 }],
+      },
+      {
+        id: 'bill-settled',
+        grandTotal: 500,
+        paidAmount: 500,
+        outstandingAmount: 0,
+        items: [{ serviceNameSnapshot: 'Paid service', totalAmount: 500 }],
+      },
+    ]);
+    fetchPatientPayments.mockResolvedValue([
+      { id: 'payment-open', patientBillId: 'bill-open', amount: 400, status: 'SUCCESS' },
+      { id: 'payment-settled', patientBillId: 'bill-settled', amount: 500, status: 'SUCCESS' },
+    ]);
+    renderDischarge();
+    await selectActiveAdmission();
+
+    const financialCard = screen.getByRole('region', { name: 'Patient Financial Verification' });
+    const serviceTable = within(financialCard).getByRole('table', { name: 'Service-wise billing' });
+    expect(within(serviceTable).getByText('Unpaid service')).toBeTruthy();
+    expect(within(serviceTable).queryByText('Paid service')).toBeNull();
+    expect(within(financialCard).getByText('Total Bill Amount').parentElement.textContent).toContain('₹1,500');
+    expect(within(financialCard).getByRole('group', { name: 'Service-wise billing total' }).textContent).toContain('₹1,000');
+  });
+
+  it('shows an empty state when all service bills are settled', async () => {
+    fetchPatientBills.mockResolvedValue([{
+      id: 'bill-settled',
+      grandTotal: 500,
+      paidAmount: 500,
+      outstandingAmount: 0,
+      items: [{ serviceNameSnapshot: 'Paid service', totalAmount: 500 }],
+    }]);
+    renderDischarge();
+    await selectActiveAdmission();
+
+    const serviceTable = within(
+      screen.getByRole('region', { name: 'Patient Financial Verification' }),
+    ).getByRole('table', { name: 'Service-wise billing' });
+    expect(within(serviceTable).queryByText('Paid service')).toBeNull();
+    expect(within(serviceTable).getByText('No services have an outstanding balance.')).toBeTruthy();
+  });
+
+  it('keeps the ward, room, and bed loading message visible while placement is loading', async () => {
+    fetchActiveBedAssignment.mockReturnValue(new Promise(() => {}));
+    renderDischarge();
+
+    fireEvent.change(screen.getByLabelText('Search patient'), { target: { value: 'Asha' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Asha Verma.*UH-001/ }));
+
+    expect((await screen.findByRole('status')).textContent).toContain(
+      'Loading current ward, room and bed…',
+    );
   });
 
   it('creates a draft without finalizing or refreshing the active admission and bed', async () => {
@@ -139,9 +294,11 @@ describe('IPDDischargeForm', () => {
     const handoverCard = screen.getByRole('region', { name: 'Handover information' });
     expect(within(handoverCard).getByText('IDENTITY UNAVAILABLE')).toBeTruthy();
     expect(screen.getByText('Medical clearance not loaded')).toBeTruthy();
-    const financialCard = screen.getByRole('region', { name: 'Financial verification' });
-    expect(within(financialCard).getByText('OUTSTANDING AMOUNT').parentElement.textContent).toContain('—');
-    expect(within(financialCard).getByText('Discount').parentElement.textContent).toContain('—');
+    const financialCard = screen.getByRole('region', { name: 'Patient Financial Verification' });
+    expect(within(financialCard).getByText('OUTSTANDING DUE').parentElement.textContent).toContain('—');
+    expect(within(financialCard).getByText('Financial summary')).toBeTruthy();
+    expect(within(financialCard).queryByText('Discount')).toBeNull();
+    expect(within(financialCard).queryByText('Applicable tax')).toBeNull();
     for (const label of [
       'Diagnosis summary',
       'Treatment summary',
@@ -184,16 +341,22 @@ describe('IPDDischargeForm', () => {
     expect(onRefresh).not.toHaveBeenCalled();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(onToast).toHaveBeenCalledWith(expect.stringContaining('draft'));
-    expect(within(financialCard).getByText('Partially paid')).toBeTruthy();
-    expect(within(financialCard).getByText('Total charges').parentElement.textContent).toContain('₹1,000');
-    expect(within(financialCard).getByText('Payments received').parentElement.textContent).toContain('₹400');
-    expect(within(financialCard).getByText('OUTSTANDING AMOUNT').parentElement.textContent).toContain('₹600');
+    expect(within(financialCard).getAllByText('Partially paid').length).toBeGreaterThan(0);
+    expect(within(financialCard).getByText('Total Bill Amount').parentElement.textContent).toContain('₹1,000');
+    expect(within(financialCard).getByText('Total Paid').parentElement.textContent).toContain('₹400');
+    expect(within(financialCard).queryByText('Advance Received')).toBeNull();
+    expect(within(financialCard).queryByText('Unapplied Advance')).toBeNull();
+    expect(within(financialCard).getByText('Total Refund').parentElement.textContent).toContain('₹100');
+    expect(within(financialCard).getByText('OUTSTANDING DUE').parentElement.textContent).toContain('₹600');
     expect(screen.queryByRole('button', { name: 'Complete Discharge' })).toBeNull();
   });
 
   it('rejects a draft if the admission stopped being active before confirmation', async () => {
     let admittedQueries = 0;
-    fetchAdmissions.mockImplementation(({ status }) => {
+    fetchAdmissions.mockImplementation(({ status, patientId } = {}) => {
+      if (status === 'ADMITTED' && patientId) {
+        return Promise.resolve([admission]);
+      }
       if (status === 'ADMITTED') {
         admittedQueries += 1;
         return Promise.resolve(admittedQueries === 1 ? [admission] : []);
@@ -309,11 +472,24 @@ describe('IPDDischargeForm', () => {
     expect(finalizeDischarge).not.toHaveBeenCalled();
   });
 
-  it('opens the billing workspace from either financial verification link', () => {
+  it('opens the billing workspace from payment and refund history actions', () => {
     const onOpenBilling = vi.fn();
     renderDischarge({ onOpenBilling });
-    fireEvent.click(screen.getByRole('button', { name: 'View full bill' }));
     fireEvent.click(screen.getByRole('button', { name: 'Payment history' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refund history' }));
     expect(onOpenBilling).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows collect and refund actions for a patient with payment activity', async () => {
+    const onCollectPayment = vi.fn();
+    const onRefundPayment = vi.fn();
+    renderDischarge({ onCollectPayment, onRefundPayment });
+    await selectActiveAdmission();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Collect payment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Payment refund' }));
+
+    expect(onCollectPayment).toHaveBeenCalledTimes(1);
+    expect(onRefundPayment).toHaveBeenCalledTimes(1);
   });
 });

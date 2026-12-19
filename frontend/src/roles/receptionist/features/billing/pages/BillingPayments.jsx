@@ -33,12 +33,20 @@ import {
   executeDirectPatientRefund,
 } from '../../appointments/services/appointmentApi';
 import {
+  fetchAllAdmissions,
+  fetchAdmissionBillingLedger,
+  fetchAdmissionBillingPreview,
+} from '../../ipd/services/ipdApi';
+import {
   fetchPatientBills,
+  fetchPatientCharges,
   fetchBillingRecords,
   fetchPatientRefunds,
   fetchPaymentMethods,
   fetchPatientPayments,
   recordPatientPayment,
+  postAdmissionAccruedCharges,
+  fetchPatientReceiptByPayment,
 } from '../services/billingApi';
 
 const money = (value) =>
@@ -59,9 +67,7 @@ const BILLING_GROUPS = [
 ];
 
 function normalizeRefundExecutionMethod(method) {
-  const value = `${method?.code ?? ''} ${method?.name ?? ''}`
-    .trim()
-    .toUpperCase();
+  const value = `${method?.code ?? ''} ${method?.name ?? ''}`.trim().toUpperCase();
   if (value.includes('UPI')) return 'UPI';
   if (value.includes('CARD')) return 'CARD';
   if (value.includes('CASH')) return 'CASH';
@@ -86,6 +92,67 @@ function formatMoneyUnits(units) {
     .padStart(4, '0')
     .replace(/0+$/, '');
   return fraction ? `${whole}.${fraction}` : String(whole);
+}
+
+function sumLedgerAmounts(entries) {
+  return entries.reduce((total, entry) => {
+    const amount = parseMoneyUnits(entry.amount);
+    if (amount === null) throw new Error('The IPD billing ledger contains an invalid amount.');
+    return total + amount;
+  }, 0n);
+}
+
+function moneyFromUnits(units) {
+  return money(Number(units) / 10_000);
+}
+
+function summarizeIpdLedger(ledgers, billId) {
+  const appliedEntries = new Map();
+  const payments = new Map();
+  const unappliedDeposits = [];
+
+  ledgers.forEach((ledger, index) => {
+    if (
+      !Array.isArray(ledger.items) ||
+      !Array.isArray(ledger.payments) ||
+      ledger.unappliedDeposit == null
+    ) {
+      throw new Error('The IPD billing ledger response is incomplete.');
+    }
+    unappliedDeposits.push({ amount: ledger.unappliedDeposit });
+    ledger.items.forEach((entry) => {
+      if (
+        entry.entry_type === 'DEPOSIT_APPLIED' &&
+        String(entry.patient_bill_id) === String(billId)
+      ) {
+        const key = String(entry.id || `${index}:${entry.reference}:${entry.amount}`);
+        appliedEntries.set(key, entry);
+      }
+    });
+    ledger.payments.forEach((payment) => {
+      if (String(payment.patient_bill_id) === String(billId)) {
+        payments.set(String(payment.id), payment);
+      }
+    });
+  });
+
+  const appliedPaymentIds = new Set(
+    [...appliedEntries.values()].map((entry) => String(entry.reference)).filter(Boolean)
+  );
+  const previousPayments = [...payments.values()].filter(
+    (payment) =>
+      ['SUCCESS', 'COMPLETED'].includes(String(payment.status || '').toUpperCase()) &&
+      payment.paid_at &&
+      !appliedPaymentIds.has(String(payment.id))
+  );
+  const unappliedDeposit = sumLedgerAmounts(unappliedDeposits);
+
+  return {
+    advanceAllocated: moneyFromUnits(sumLedgerAmounts([...appliedEntries.values()])),
+    previousPayments: moneyFromUnits(sumLedgerAmounts(previousPayments)),
+    unappliedDeposit: moneyFromUnits(unappliedDeposit),
+    hasUnappliedDeposit: unappliedDeposit > 0n,
+  };
 }
 
 function getPatientName(patient) {
@@ -113,6 +180,25 @@ function formatRelativeDateTime(value) {
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+function formatOccupancyDays(preview) {
+  const cycles = preview?.accommodation?.cycles;
+  if (!Array.isArray(cycles) || cycles.length === 0) return 'duration unavailable';
+
+  const start = Date.parse(cycles[0]?.start);
+  const end = Date.parse(cycles[cycles.length - 1]?.end);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    return 'duration unavailable';
+  }
+
+  const days = Math.round(((end - start) / 86_400_000) * 100) / 100;
+  return `${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+function invoiceTimestamp(bill) {
+  const timestamp = Date.parse(bill.issuedAt || bill.createdAt || '');
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
 function MiniSparkline({ heights = [38, 62, 48, 84, 58, 92, 74, 100] }) {
   return (
     <span className="billing-metric-spark" aria-hidden="true">
@@ -135,6 +221,11 @@ export function BillingPayments({ onToast }) {
   const [refundSubmitting, setRefundSubmitting] = useState(false);
   const [refundDraft, setRefundDraft] = useState(null);
   const [billingRecords, setBillingRecords] = useState([]);
+  const [runningIpdBillsByInvoice, setRunningIpdBillsByInvoice] = useState({});
+  const [runningIpdBillsError, setRunningIpdBillsError] = useState('');
+  const [paymentIpdDetails, setPaymentIpdDetails] = useState(null);
+  const [paymentIpdDetailsLoading, setPaymentIpdDetailsLoading] = useState(false);
+  const [paymentIpdDetailsError, setPaymentIpdDetailsError] = useState('');
   const [dashboardPayments, setDashboardPayments] = useState([]);
   const [dashboardRefunds, setDashboardRefunds] = useState([]);
   const [recordsFilter, setRecordsFilter] = useState('ALL');
@@ -152,6 +243,7 @@ export function BillingPayments({ onToast }) {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
 
   const paymentAttempt = useRef(null);
+  const paymentIpdRefreshRef = useRef(new Set());
   const refundAttempt = useRef(null);
   const autoSelectBillRef = useRef(null);
   const refundAutoPaymentRef = useRef(null);
@@ -159,6 +251,10 @@ export function BillingPayments({ onToast }) {
   const canCollectPayments = hasSessionPermission('RECEPTIONIST', 'PATIENT_PAYMENT_CREATE');
   const canViewPayments = hasSessionPermission('RECEPTIONIST', 'PATIENT_PAYMENT_VIEW');
   const canViewRefunds = hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_VIEW');
+  const canPostIpdCharges = hasSessionPermission('RECEPTIONIST', 'PATIENT_BILL_CREATE');
+  const canViewIpdAdmissions =
+    hasSessionPermission('RECEPTIONIST', 'RECEP_ADMISSION_VIEW') ||
+    hasSessionPermission('RECEPTIONIST', 'IPD_ADMISSION_VIEW');
   const canExecuteRefunds =
     hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_EXECUTE') &&
     hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_VIEW');
@@ -230,6 +326,149 @@ export function BillingPayments({ onToast }) {
       active = false;
     };
   }, [canViewPayments, canViewRefunds]);
+
+  useEffect(() => {
+    let active = true;
+    const invoicePatientIds = new Set(
+      billingRecords
+        .filter(
+          (bill) =>
+            String(bill.status || '').toUpperCase() === 'ISSUED' &&
+            bill.patientId &&
+            bill.items?.some((item) => item.patientChargeId)
+        )
+        .map((bill) => bill.patientId)
+    );
+    if (billingRecordsLoading || !canViewIpdAdmissions || !invoicePatientIds.size) {
+      setRunningIpdBillsByInvoice({});
+      setRunningIpdBillsError('');
+      return () => {
+        active = false;
+      };
+    }
+
+    let refreshing = false;
+    const refreshRunningIpdBills = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const admissionPage = await fetchAllAdmissions('RECEPTIONIST', 'ADMITTED');
+        const admissions = admissionPage.content.filter(
+          (admission) =>
+            String(admission.status || '').toUpperCase() === 'ADMITTED' &&
+            invoicePatientIds.has(admission.patientId)
+        );
+        const activeAdmissionIds = new Set(admissions.map((admission) => admission.id));
+        const patientIds = [...new Set(admissions.map((admission) => admission.patientId))];
+        const chargePages = await Promise.all(
+          patientIds.map((patientId) => fetchPatientCharges(patientId))
+        );
+        const admissionByChargeId = new Map();
+        chargePages.flat().forEach((charge) => {
+          if (activeAdmissionIds.has(charge.admissionId)) {
+            admissionByChargeId.set(charge.id, charge.admissionId);
+          }
+        });
+
+        const latestInvoiceByAdmission = new Map();
+        billingRecords.forEach((bill) => {
+          if (String(bill.status || '').toUpperCase() !== 'ISSUED') return;
+          const billAdmissionIds = new Set(
+            (bill.items || [])
+              .map((item) => admissionByChargeId.get(item.patientChargeId))
+              .filter(Boolean)
+          );
+          billAdmissionIds.forEach((admissionId) => {
+            const existing = latestInvoiceByAdmission.get(admissionId);
+            if (!existing || invoiceTimestamp(bill) >= existing.timestamp) {
+              latestInvoiceByAdmission.set(admissionId, {
+                invoiceId: bill.id,
+                timestamp: invoiceTimestamp(bill),
+              });
+            }
+          });
+        });
+
+        if (!canPostIpdCharges) {
+          throw new Error('IPD bill creation permission is required to refresh accrued charges.');
+        }
+
+        const previews = await Promise.all(
+          [...latestInvoiceByAdmission.keys()].map(async (admissionId) => {
+            const accrual = await postAdmissionAccruedCharges(admissionId);
+            const [preview, ledger] = await Promise.all([
+              fetchAdmissionBillingPreview(admissionId, 'RECEPTIONIST'),
+              fetchAdmissionBillingLedger(admissionId, 'RECEPTIONIST'),
+            ]);
+            if (!accrual?.billId || !accrual.bill) {
+              throw new Error('The IPD accrual response did not include the refreshed invoice.');
+            }
+            return {
+              admissionId,
+              invoiceId: accrual.billId,
+              accrual,
+              preview,
+              ledger,
+            };
+          })
+        );
+        const nextRunningBills = {};
+        const updatedBillsById = new Map();
+        previews.forEach(({ admissionId, invoiceId, accrual, preview, ledger }) => {
+          if (preview.finalCalculation) return;
+          if (!nextRunningBills[invoiceId]) nextRunningBills[invoiceId] = [];
+          nextRunningBills[invoiceId].push({
+            admissionId,
+            preview,
+            accrual,
+            paymentSummary: summarizeIpdLedger([ledger], invoiceId),
+          });
+          updatedBillsById.set(invoiceId, accrual.bill);
+        });
+        if (active) {
+          const mergeRefreshedBills = (current) => {
+            let changed = false;
+            const next = current.map((bill) => {
+              const refreshed = updatedBillsById.get(bill.id);
+              const sameAmount = (field) =>
+                bill[field] === refreshed?.[field] ||
+                (bill[field] != null &&
+                  refreshed?.[field] != null &&
+                  Number(bill[field]) === Number(refreshed[field]));
+              if (
+                !refreshed ||
+                (sameAmount('grandTotal') &&
+                  sameAmount('paidAmount') &&
+                  sameAmount('outstandingAmount'))
+              ) {
+                return bill;
+              }
+              changed = true;
+              return { ...bill, ...refreshed };
+            });
+            return changed ? next : current;
+          };
+          setBills(mergeRefreshedBills);
+          setBillingRecords(mergeRefreshedBills);
+          setRunningIpdBillsByInvoice(nextRunningBills);
+          setRunningIpdBillsError('');
+        }
+      } catch (failure) {
+        if (active) {
+          setRunningIpdBillsError(failure.message || 'IPD running bills could not be refreshed.');
+        }
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    refreshRunningIpdBills();
+    const intervalId = setInterval(refreshRunningIpdBills, 60_000);
+    return () => {
+      active = false;
+      clearInterval(intervalId);
+    };
+  }, [billingRecords, billingRecordsLoading, canPostIpdCharges, canViewIpdAdmissions]);
 
   useEffect(() => {
     if (!patient) {
@@ -375,10 +614,10 @@ export function BillingPayments({ onToast }) {
     () =>
       billingRecords.map((bill) => ({
         ...bill,
+        runningIpdBills: runningIpdBillsByInvoice[bill.id] || [],
         patientDisplayId:
           bill.patientMrn || patientDetails[bill.patientId]?.uhid || bill.patientId || '—',
-        patientName:
-          patientDetails[bill.patientId]?.name || bill.patientName || 'Name unavailable',
+        patientName: patientDetails[bill.patientId]?.name || bill.patientName || 'Name unavailable',
         department: bill.items?.[0]?.serviceNameSnapshot || '—',
         date: bill.issuedAt || bill.createdAt,
         status:
@@ -388,7 +627,7 @@ export function BillingPayments({ onToast }) {
               ? 'PARTIAL'
               : 'DUE',
       })),
-    [billingRecords, patientDetails]
+    [billingRecords, patientDetails, runningIpdBillsByInvoice]
   );
 
   const filteredBillingSummaries = useMemo(() => {
@@ -401,7 +640,9 @@ export function BillingPayments({ onToast }) {
       return (
         invoice.patientName.toLowerCase().includes(query) ||
         invoice.patientDisplayId.toLowerCase().includes(query) ||
-        String(invoice.billNumber || '').toLowerCase().includes(query)
+        String(invoice.billNumber || '')
+          .toLowerCase()
+          .includes(query)
       );
     });
   }, [invoiceRows, recordsFilter, recordsSearch]);
@@ -453,6 +694,7 @@ export function BillingPayments({ onToast }) {
 
   function selectPatient(invoice, { openPayment = false } = {}) {
     if (!invoice.patientId) return;
+    if (openPayment) paymentIpdRefreshRef.current.clear();
     autoSelectBillRef.current = openPayment ? invoice.id : null;
     refundAutoPaymentRef.current = openPayment ? null : invoice.id;
     setPatient({
@@ -568,6 +810,16 @@ export function BillingPayments({ onToast }) {
     event.preventDefault();
     const bill = outstandingBills.find((item) => item.id === paymentBillId);
     const amount = Number(paymentAmount);
+    if (
+      activePaymentIsIpd &&
+      (paymentIpdDetailsLoading || !paymentIpdDetails || paymentIpdDetailsError)
+    ) {
+      setError(
+        paymentIpdDetailsError ||
+          'Wait for the current IPD balance to refresh before collecting payment.'
+      );
+      return;
+    }
     if (!bill || !paymentMethodId || !Number.isFinite(amount) || amount <= 0) {
       setError('Select an outstanding bill, payment method, and valid amount.');
       return;
@@ -591,14 +843,27 @@ export function BillingPayments({ onToast }) {
       if (paymentAttempt.current?.fingerprint !== fingerprint) {
         paymentAttempt.current = { fingerprint, key: createIdempotencyKey() };
       }
-      await recordPatientPayment(bill.id, payload, paymentAttempt.current.key);
+      const payment = await recordPatientPayment(bill.id, payload, paymentAttempt.current.key);
       paymentAttempt.current = null;
+      let successMessage = 'Payment recorded.';
+      if (payment?.id) {
+        try {
+          const receipt = await fetchPatientReceiptByPayment(payment.id);
+          successMessage = receipt?.receiptNumber
+            ? `Payment recorded. Receipt: ${receipt.receiptNumber}`
+            : 'Payment recorded, but the receipt reference is not available yet.';
+        } catch (receiptFailure) {
+          successMessage = `Payment recorded, but the receipt reference could not be loaded: ${receiptFailure.message || 'Please check payment history.'}`;
+        }
+      } else {
+        successMessage = 'Payment recorded, but the receipt reference could not be loaded.';
+      }
       setPaymentAmount('');
       setReferenceNumber('');
       setPaymentBillId('');
       await refreshBilling();
       setPaymentModalOpen(false);
-      onToast?.('Payment recorded.');
+      onToast?.(successMessage);
     } catch (failure) {
       setError(failure.message || 'Could not record payment.');
     } finally {
@@ -608,6 +873,112 @@ export function BillingPayments({ onToast }) {
 
   const selectedPatientName = patient ? getPatientName(patient) : '';
   const activePaymentBill = outstandingBills.find((bill) => bill.id === paymentBillId);
+  const activePaymentIsIpd = Boolean(
+    activePaymentBill?.items?.some((item) => /\bIPD\b/i.test(item.serviceNameSnapshot || ''))
+  );
+  useEffect(() => {
+    if (!paymentModalOpen || !patient || !activePaymentBill || !activePaymentIsIpd) {
+      setPaymentIpdDetails(null);
+      setPaymentIpdDetailsLoading(false);
+      setPaymentIpdDetailsError('');
+      return undefined;
+    }
+
+    let active = true;
+    setPaymentIpdDetails(null);
+    setPaymentIpdDetailsLoading(true);
+    setPaymentIpdDetailsError('');
+
+    const loadIpdPaymentDetails = async () => {
+      try {
+        const chargeIds = new Set(
+          (activePaymentBill.items || [])
+            .map((item) => item.patientChargeId)
+            .filter(Boolean)
+            .map(String)
+        );
+        if (!chargeIds.size) {
+          throw new Error('The IPD invoice has no linked patient charges.');
+        }
+
+        const charges = await fetchPatientCharges(activePaymentBill.patientId || patient.id);
+        const admissionIds = [
+          ...new Set(
+            charges
+              .filter((charge) => chargeIds.has(String(charge.id)) && charge.admissionId)
+              .map((charge) => String(charge.admissionId))
+          ),
+        ];
+        if (!admissionIds.length) {
+          throw new Error('The IPD invoice could not be linked to an admission.');
+        }
+
+        const billId = String(activePaymentBill.id);
+        const refreshKey = billId;
+        if (!paymentIpdRefreshRef.current.has(refreshKey)) {
+          if (!canPostIpdCharges) {
+            throw new Error('IPD bill creation permission is required to refresh accrued charges.');
+          }
+          const accruals = await Promise.all(
+            admissionIds.map((admissionId) => postAdmissionAccruedCharges(admissionId))
+          );
+          if (!accruals.some((accrual) => String(accrual.billId) === billId)) {
+            throw new Error('The refreshed IPD balance belongs to a different invoice.');
+          }
+          const [billRows, invoiceRows] = await Promise.all([
+            fetchPatientBills(activePaymentBill.patientId || patient.id),
+            fetchBillingRecords(),
+          ]);
+          if (active) {
+            paymentIpdRefreshRef.current.add(refreshKey);
+            setBills(billRows);
+            setBillingRecords(invoiceRows);
+            const refreshedBill = billRows.find((bill) => String(bill.id) === billId);
+            if (refreshedBill) setPaymentAmount(String(refreshedBill.outstandingAmount));
+          }
+        }
+
+        const admissionDetails = await Promise.all(
+          admissionIds.map(async (admissionId) => {
+            const [ledger, preview] = await Promise.all([
+              fetchAdmissionBillingLedger(admissionId, 'RECEPTIONIST'),
+              fetchAdmissionBillingPreview(admissionId, 'RECEPTIONIST'),
+            ]);
+            return { ledger, preview };
+          })
+        );
+
+        const paymentSummary = summarizeIpdLedger(
+          admissionDetails.map(({ ledger }) => ledger),
+          billId
+        );
+        const postedAmounts = admissionDetails.map(({ preview }) => preview.postedIpdCharges);
+        const postedIpdCharges = postedAmounts.every(
+          (amount) => amount != null && Number.isFinite(Number(amount))
+        )
+          ? postedAmounts.reduce((total, amount) => total + Number(amount), 0)
+          : null;
+        if (active) {
+          setPaymentIpdDetails({
+            postedIpdCharges,
+            ...paymentSummary,
+          });
+        }
+      } catch (failure) {
+        if (active) {
+          setPaymentIpdDetailsError(failure.message || 'IPD payment details could not be loaded.');
+        }
+      } finally {
+        if (active) setPaymentIpdDetailsLoading(false);
+      }
+    };
+
+    loadIpdPaymentDetails();
+    return () => {
+      active = false;
+    };
+  }, [activePaymentBill, activePaymentIsIpd, canPostIpdCharges, paymentModalOpen, patient]);
+
   const dueInvoicesCount = invoiceRows.filter(
     (invoice) => Number(invoice.outstandingAmount) > 0
   ).length;
@@ -661,9 +1032,7 @@ export function BillingPayments({ onToast }) {
             className="billing-group-pill billing-collect-payment"
             disabled={!canCollectPayments || !dueInvoicesCount}
             onClick={() => {
-              const firstDue = invoiceRows.find(
-                (invoice) => Number(invoice.outstandingAmount) > 0
-              );
+              const firstDue = invoiceRows.find((invoice) => Number(invoice.outstandingAmount) > 0);
               if (firstDue) selectPatient(firstDue, { openPayment: true });
             }}
           >
@@ -1036,10 +1405,51 @@ export function BillingPayments({ onToast }) {
                     </span>
                   </div>
                   <div className="billing-selected-invoice-balance">
-                    <span>Balance due</span>
+                    <span>{activePaymentIsIpd ? 'Current balance due' : 'Balance due'}</span>
                     <strong>{money(activePaymentBill.outstandingAmount)}</strong>
                   </div>
                 </div>
+              )}
+
+              {paymentIpdDetailsLoading && (
+                <p className="billing-state" role="status">
+                  Loading IPD billing details…
+                </p>
+              )}
+              {paymentIpdDetailsError && (
+                <div className="billing-error" role="alert">
+                  <AlertCircle aria-hidden="true" />
+                  <span>{paymentIpdDetailsError}</span>
+                </div>
+              )}
+              {paymentIpdDetails && (
+                <section className="billing-ipd-payment-details" aria-label="IPD payment breakdown">
+                  <h3>IPD billing breakdown</h3>
+                  <dl>
+                    <div>
+                      <dt>IPD running bill (posted)</dt>
+                      <dd>
+                        {paymentIpdDetails.postedIpdCharges == null
+                          ? '—'
+                          : money(paymentIpdDetails.postedIpdCharges)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Advance allocated to this bill</dt>
+                      <dd>{paymentIpdDetails.advanceAllocated}</dd>
+                    </div>
+                    <div>
+                      <dt>Previous payments</dt>
+                      <dd>{paymentIpdDetails.previousPayments}</dd>
+                    </div>
+                    {paymentIpdDetails.hasUnappliedDeposit && (
+                      <div>
+                        <dt>Unapplied advance (not deducted)</dt>
+                        <dd>{paymentIpdDetails.unappliedDeposit}</dd>
+                      </div>
+                    )}
+                  </dl>
+                </section>
               )}
 
               {error && (
@@ -1175,6 +1585,10 @@ export function BillingPayments({ onToast }) {
                         !paymentMethodId ||
                         Number(paymentAmount) <= 0 ||
                         Number(paymentAmount) > Number(activePaymentBill?.outstandingAmount) ||
+                        (activePaymentIsIpd &&
+                          (paymentIpdDetailsLoading ||
+                            !paymentIpdDetails ||
+                            Boolean(paymentIpdDetailsError))) ||
                         submitting
                       }
                     >
@@ -1212,6 +1626,13 @@ export function BillingPayments({ onToast }) {
             <span className="billing-view-all-link">View all invoices ↗</span>
           </div>
         </header>
+
+        {runningIpdBillsError && (
+          <p className="billing-error" role="alert">
+            <AlertCircle aria-hidden="true" />
+            <span>IPD running bills could not be refreshed: {runningIpdBillsError}</span>
+          </p>
+        )}
 
         <div className="billing-directory-toolbar">
           <div className="billing-filter-pills" role="group" aria-label="Filter invoices">
@@ -1305,12 +1726,40 @@ export function BillingPayments({ onToast }) {
                     </td>
                     <td>{invoice.department}</td>
                     <td>{formatRelativeDateTime(invoice.date)}</td>
-                    <td>
-                      <strong className="billing-amount-cell">{money(invoice.grandTotal)}</strong>
+                    <td>   
+                      {invoice.runningIpdBills.map(
+                        ({ admissionId, preview, accrual, paymentSummary }) => (
+                          <div className="billing-ipd-running" key={admissionId}>
+                            <span
+                              className="billing-ipd-running-status"
+                              title="This patient has not been discharged; accrued occupancy refreshes every minute."
+                            >
+                              <Clock3 aria-hidden="true" />
+                              Running · {formatOccupancyDays(preview)}
+                            </span>
+                            <small>
+                              IPD running bill (posted):{' '}
+                              {preview.postedIpdCharges == null
+                                ? '—'
+                                : money(preview.postedIpdCharges)}
+                            </small>
+                            <small>
+                              Current accrued occupancy charges:{' '}
+                              {accrual.currentAccruedOccupancyCharges == null
+                                ? '—'
+                                : money(accrual.currentAccruedOccupancyCharges)}
+                            </small>
+                            <small>Advance allocated: {paymentSummary.advanceAllocated}</small>
+                            <small>Previous payments: {paymentSummary.previousPayments}</small>
+                          </div>
+                        )
+                      )}
                     </td>
                     <td
                       className={
-                        Number(invoice.outstandingAmount) > 0 ? 'billing-row-due' : 'billing-row-zero'
+                        Number(invoice.outstandingAmount) > 0
+                          ? 'billing-row-due'
+                          : 'billing-row-zero'
                       }
                     >
                       {money(invoice.outstandingAmount)}

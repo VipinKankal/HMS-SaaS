@@ -105,15 +105,17 @@ class IpdPricingPostgresTest {
     }
 
     void authenticate(String role, UUID tenant, UUID scope) {
-        var principal = new AuthenticatedUser(user, tenant, scope, Set.of(role),
-                Set.of("PATIENT_BILL_VIEW", "PATIENT_CHARGE_CREATE", "PATIENT_PAYMENT_CREATE",
+        authenticate(role, tenant, scope, Set.of(
+                "PATIENT_BILL_VIEW", "PATIENT_CHARGE_CREATE", "PATIENT_PAYMENT_CREATE",
                 "IPD_BILLING_CLEARANCE_APPROVE", "PATIENT_BILL_CREATE",
-                "PATIENT_REFUND_EXECUTE",
-                "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
-                "PATIENT_REFUND_NON_CONSULTATION_PROCESS",
-                "PATIENT_REFUND_NON_CONSULTATION_REQUEST", "IPD_PACKAGE_ACTIVATE",
-                        "IPD_ADMISSION_CREATE", "IPD_BED_ASSIGN", "IPD_VIEW"),
-                0);
+                "PATIENT_REFUND_EXECUTE", "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
+                "PATIENT_REFUND_NON_CONSULTATION_PROCESS", "PATIENT_REFUND_NON_CONSULTATION_REQUEST",
+                "IPD_PACKAGE_ACTIVATE", "IPD_ADMISSION_CREATE", "IPD_BED_ASSIGN", "IPD_VIEW"));
+    }
+
+    void authenticate(String role, UUID tenant, UUID scope, Set<String> permissions) {
+        var principal = new AuthenticatedUser(user, tenant, scope, Set.of(role),
+                permissions, 0);
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()));
     }
@@ -456,20 +458,130 @@ class IpdPricingPostgresTest {
                 UUID.randomUUID(), admission, bed, Timestamp.from(start), Timestamp.from(now), tariff.versionId());
     }
 
+    void runningAdmission() {
+        Instant now = Instant.now();
+        publish(row("IPD_ADMISSION", org, null, "500", now.minusSeconds(15), null), "INITIAL");
+        publish(row("IPD_BED", bed, branch, "2400", now.minusSeconds(15), null), "INITIAL");
+        var fee = pricing.resolve(org, "IPD_ADMISSION", org, branch, now);
+        var tariff = pricing.resolve(org, "IPD_BED", bed, branch, now);
+        Instant assignmentStart = now.minusSeconds(50 * 3600);
+        jdbc.update(
+                "insert into admissions(id,organization_id,branch_id,patient_id,admission_number,admitted_at,discharge_at,status) values(?,?,?,?,?,?,null,'ADMITTED')",
+                admission, org, branch, patient, admission.toString(),
+                Timestamp.from(assignmentStart.minusSeconds(3600)));
+        jdbc.update(
+                "insert into ipd_admission_pricing(admission_id,organization_id,branch_id,tariff_version_id,amount,currency_code,locked_at) values(?,?,?,?,500,'INR',?)",
+                admission, org, branch, fee.versionId(), Timestamp.from(assignmentStart.minusSeconds(3600)));
+        jdbc.update(
+                "insert into bed_assignments(id,admission_id,bed_id,assigned_at,released_at,status,ipd_tariff_version_id,ipd_daily_tariff,ipd_currency_code) values(?,?,?,?,null,'ACTIVE',?,2400,'INR')",
+                UUID.randomUUID(), admission, bed, Timestamp.from(assignmentStart), tariff.versionId());
+    }
+
     @Test
-    void postsAdmissionOnceAndFiftyHourGraceWithImmutableAmounts() {
+    void postsAdmissionOnceAndHourlyOccupancyWithImmutableAmounts() {
         closedAdmission();
         var posted = billing.postCharges(admission);
         assertThat(posted).hasSize(4);
         billing.postCharges(admission);
         assertThat(jdbc.queryForObject("select sum(gross_amount) from patient_charges where admission_id=?",
-                BigDecimal.class, admission)).isEqualByComparingTo("5300");
+                BigDecimal.class, admission)).isEqualByComparingTo("5500");
         var first = posted.getFirst();
         assertThatThrownBy(() -> jdbc.update("update patient_charges set gross_amount=1 where id=?",
                 first.get("patient_charge_id"))).isInstanceOf(org.springframework.dao.DataAccessException.class);
         assertThat(billing.preview(admission).get("ready")).isEqualTo(true);
         assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(false);
         assertThatThrownBy(() -> billing.requireSettlement(admission)).isInstanceOf(BusinessValidationException.class);
+    }
+
+    @Test
+    void runningPreviewUsesInitialBedAssignmentAndSeparatesEstimatedCharges() {
+        runningAdmission();
+
+        var preview = billing.preview(admission);
+
+        assertThat(preview.get("ready")).isEqualTo(true);
+        assertThat(preview.get("finalCalculation")).isEqualTo(false);
+        assertThat((BigDecimal) preview.get("postedIpdCharges")).isZero();
+        assertThat((BigDecimal) preview.get("estimatedUnpostedOccupancyCharges"))
+                .isGreaterThan(new BigDecimal("5000"))
+                .isLessThan(new BigDecimal("5010"));
+        assertThat((BigDecimal) preview.get("estimatedIpdTotal"))
+                .isEqualByComparingTo((BigDecimal) preview.get("estimatedUnpostedOccupancyCharges"));
+        assertThat((BigDecimal) preview.get("successfullyAllocatedPayments")).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat((BigDecimal) preview.get("estimatedOutstanding"))
+                .isEqualByComparingTo((BigDecimal) preview.get("estimatedIpdTotal"));
+    }
+
+    @Test
+    void accruedOccupancyPostsOnceAndKeepsInvoiceBalanceAuthoritativeAfterPaymentsAndAdvance() {
+        runningAdmission();
+        var admissionEntity = new com.hms.modules.ipd.entity.Admission();
+        admissionEntity.setId(admission);
+        admissionEntity.setPatientId(patient);
+        billing.postAdmission(admissionEntity, Map.of("amount", new BigDecimal("500")));
+
+        authenticate("RECEPTIONIST", org, branch, Set.of("PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE"));
+        var first = billing.accrueCharges(admission);
+        UUID billId = (UUID) first.get("billId");
+        BigDecimal firstDue = (BigDecimal) first.get("balanceDue");
+        assertThat((BigDecimal) first.get("newlyPostedOccupancyCharges"))
+                .isEqualByComparingTo("4800");
+        assertThat(firstDue).isEqualByComparingTo("5300");
+        var issuedBill = (com.hms.modules.patientbilling.dto.response.PatientBillResponse) first.get("bill");
+        assertThat(firstDue).isEqualByComparingTo(issuedBill.outstandingAmount());
+        assertThat((BigDecimal) billing.preview(admission).get("estimatedUnpostedOccupancyCharges"))
+                .isGreaterThan(BigDecimal.ZERO);
+
+        UUID method = UUID.randomUUID();
+        jdbc.update(
+                "insert into payment_methods(id,organization_id,name,code,status) values(?,?,'Cash','CASH','ACTIVE')",
+                method, org);
+        authenticate("RECEPTIONIST", org, branch);
+        finance.entry(admission, new IpdFinancialService.Entry(
+                "DEPOSIT", new BigDecimal("500"), null, "Advance collected", "advance-receipt",
+                UUID.randomUUID(), null));
+        assertThat(bills.get(billId).outstandingAmount()).isEqualTo(firstDue);
+        finance.entry(admission, new IpdFinancialService.Entry(
+                "DEPOSIT_APPLIED", new BigDecimal("250"), billId, "Advance allocated", null,
+                UUID.randomUUID(), method));
+        payments.create(billId, new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
+                method, new BigDecimal("1000"), "INR", "partial payment"));
+
+        var repeated = billing.accrueCharges(admission);
+        assertThat((BigDecimal) repeated.get("newlyPostedOccupancyCharges")).isZero();
+        assertThat((BigDecimal) repeated.get("balanceDue"))
+                .isEqualByComparingTo("4050");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from ipd_charge_sources where admission_id=? and source_key like 'ACCOMMODATION_CYCLE:%:ACCRUAL:%'",
+                Integer.class, admission)).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from patient_bills where patient_id=? and status='ISSUED'",
+                Integer.class, patient)).isEqualTo(1);
+    }
+
+    @Test
+    void runningPreviewCountsSuccessfulPaymentsAllocatedToIpdBills() {
+        closedAdmission();
+        billing.postCharges(admission);
+        var chargeIds = jdbc.query("select id from patient_charges where admission_id=? order by id",
+                (rs, n) -> rs.getObject(1, UUID.class), admission);
+        var draft = bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient,
+                chargeIds, null, admission, null, null, null, null, null));
+        var issued = bills.issue(draft.id());
+        UUID method = UUID.randomUUID();
+        jdbc.update(
+                "insert into payment_methods(id,organization_id,name,code,status) values(?,?,'Cash','CASH','ACTIVE')",
+                method, org);
+        authenticate("RECEPTIONIST", org, branch);
+        payments.create(issued.id(), new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(method,
+                new BigDecimal("1000"), "INR", "partial payment"));
+
+        var preview = billing.preview(admission);
+
+        assertThat(preview.get("postedIpdCharges")).isEqualTo(new BigDecimal("5500.0000"));
+        assertThat(preview.get("estimatedUnpostedOccupancyCharges")).isEqualTo(BigDecimal.ZERO.setScale(4));
+        assertThat(preview.get("successfullyAllocatedPayments")).isEqualTo(new BigDecimal("1000.0000"));
+        assertThat(preview.get("estimatedOutstanding")).isEqualTo(new BigDecimal("4500.0000"));
     }
 
     @Test
@@ -530,7 +642,7 @@ class IpdPricingPostgresTest {
         var draft = bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient,
                 chargeIds, null, admission, null, null, null, null, null));
         var issued = bills.issue(draft.id());
-        assertThat(issued.grandTotal()).isEqualByComparingTo("5300");
+        assertThat(issued.grandTotal()).isEqualByComparingTo("5500");
         assertThat(jdbc.queryForObject(
                 "select count(*) from patient_tax_records where patient_bill_id=? and ipd_tax_version_id is not null",
                 Integer.class, issued.id())).isEqualTo(chargeIds.size());
@@ -553,20 +665,20 @@ class IpdPricingPostgresTest {
                 "Apply advance", null, applyKey, method);
         finance.entry(admission, apply);
         finance.entry(admission, apply);
-        assertThat(bills.get(issued.id()).outstandingAmount()).isEqualByComparingTo("4300");
+        assertThat(bills.get(issued.id()).outstandingAmount()).isEqualByComparingTo("4500");
         assertThatThrownBy(
                 () -> payments.create(issued.id(),
                         new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(method,
-                                new BigDecimal("4300"), "USD", "wrong currency")))
+                                new BigDecimal("4500"), "USD", "wrong currency")))
                 .isInstanceOf(BusinessValidationException.class);
         authenticate("RECEPTIONIST", org, branch);
         var payment = payments.create(issued.id(), new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(
-                method, new BigDecimal("4300"), "INR", "balance"));
+                method, new BigDecimal("4500"), "INR", "balance"));
         assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);
         authenticate("HOSPITAL_OWNER", org, branch);
         finance.entry(admission, new IpdFinancialService.Entry("CREDIT_NOTE", new BigDecimal("100"), issued.id(),
                 "Owner correction", null, UUID.randomUUID(), null));
-        assertThat(bills.get(issued.id()).grandTotal()).isEqualByComparingTo("5300");
+        assertThat(bills.get(issued.id()).grandTotal()).isEqualByComparingTo("5500");
         assertThat(bills.get(issued.id()).outstandingAmount()).isEqualByComparingTo("-100");
         UUID refundMethod = UUID.randomUUID();
         jdbc.update(
@@ -584,7 +696,7 @@ class IpdPricingPostgresTest {
         payments.create(issued.id(), new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(method,
                 new BigDecimal("200"), "INR", "debit settlement"));
         assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(true);
-        assertThat(bills.get(issued.id()).grandTotal()).isEqualByComparingTo("5300");
+        assertThat(bills.get(issued.id()).grandTotal()).isEqualByComparingTo("5500");
     }
 
     @Test

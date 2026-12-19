@@ -8,7 +8,14 @@ vi.mock('../../../../../services/sessionManager', () => ({
   getSessionManager: () => ({ apiFetch: mocks.apiFetch }),
 }));
 
-import { fetchBillingRecords, fetchPatientRefunds, fetchPatientPayments } from './billingApi';
+import {
+  fetchBillingRecords,
+  fetchPatientCharges,
+  fetchPatientRefunds,
+  fetchPatientPayments,
+  postAdmissionAccruedCharges,
+  fetchPatientReceiptByPayment,
+} from './billingApi';
 
 describe('fetchBillingRecords', () => {
   beforeEach(() => {
@@ -34,6 +41,39 @@ describe('fetchBillingRecords', () => {
   });
 });
 
+describe('patient charge lookup', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('loads all charge pages for the selected patient', async () => {
+    mocks.apiFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: { content: [{ id: 'charge-1' }], totalPages: 2 },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: { content: [{ id: 'charge-2' }], totalPages: 2 },
+        }),
+      });
+
+    await expect(fetchPatientCharges('patient-1')).resolves.toEqual([
+      { id: 'charge-1' },
+      { id: 'charge-2' },
+    ]);
+    expect(mocks.apiFetch.mock.calls.map(([path]) => path)).toEqual([
+      '/api/v1/patient-charges?patientId=patient-1&page=0&size=100',
+      '/api/v1/patient-charges?patientId=patient-1&page=1&size=100',
+    ]);
+  });
+});
+
 describe('patient payment and refund lookup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -43,11 +83,17 @@ describe('patient payment and refund lookup', () => {
     mocks.apiFetch
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ success: true, data: { content: [{ id: 'payment-1' }], totalPages: 1 } }),
+        json: async () => ({
+          success: true,
+          data: { content: [{ id: 'payment-1' }], totalPages: 1 },
+        }),
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ success: true, data: { content: [{ id: 'refund-1' }], totalPages: 1 } }),
+        json: async () => ({
+          success: true,
+          data: { content: [{ id: 'refund-1' }], totalPages: 1 },
+        }),
       });
 
     await expect(fetchPatientPayments('patient-1')).resolves.toEqual([{ id: 'payment-1' }]);
@@ -62,11 +108,17 @@ describe('patient payment and refund lookup', () => {
     mocks.apiFetch
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ success: true, data: { content: [{ id: 'payment-1' }], totalPages: 1 } }),
+        json: async () => ({
+          success: true,
+          data: { content: [{ id: 'payment-1' }], totalPages: 1 },
+        }),
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ success: true, data: { content: [{ id: 'refund-1' }], totalPages: 1 } }),
+        json: async () => ({
+          success: true,
+          data: { content: [{ id: 'refund-1' }], totalPages: 1 },
+        }),
       });
 
     await expect(fetchPatientPayments()).resolves.toEqual([{ id: 'payment-1' }]);
@@ -75,5 +127,46 @@ describe('patient payment and refund lookup', () => {
       '/api/v1/patient-payments?page=0&size=100',
       '/api/v1/patient-refunds?page=0&size=100',
     ]);
+  });
+});
+
+describe('payment receipt lookup', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('loads the actual receipt for a recorded payment', async () => {
+    mocks.apiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: { receiptNumber: 'RCP-001' } }),
+    });
+
+    await expect(fetchPatientReceiptByPayment('payment-1')).resolves.toEqual({
+      receiptNumber: 'RCP-001',
+    });
+    expect(mocks.apiFetch).toHaveBeenCalledWith(
+      '/api/v1/patient-receipts/payment/payment-1',
+      expect.any(Object)
+    );
+  });
+});
+
+describe('IPD accrued charge posting', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('posts accrued charges for an admission and returns the refreshed bill', async () => {
+    const result = { billId: 'bill-1', balanceDue: 1200 };
+    mocks.apiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: result }),
+    });
+
+    await expect(postAdmissionAccruedCharges('admission-1')).resolves.toEqual(result);
+    expect(mocks.apiFetch).toHaveBeenCalledWith(
+      '/api/v1/admissions/admission-1/billing/accrue',
+      expect.objectContaining({ method: 'POST' })
+    );
   });
 });

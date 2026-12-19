@@ -1,19 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import {
   X,
-  Info,
   LogOut,
+  MapPin,
   History,
   BedDouble,
-  ArrowRight,
+  RotateCcw,
   HeartPulse,
-  CircleCheck,
-  ShieldCheck,
+  CreditCard,
+  BadgeCheck,
   WalletCards,
+  ReceiptText,
+  IndianRupee,
 } from 'lucide-react';
 
 import IPDPatientAdmissionFields from './IPDPatientAdmissionFields';
 import { getSessionManager } from '../../../../../services/sessionManager';
+import {
+  fetchPatientBills,
+  fetchPatientRefunds,
+  fetchPatientPayments,
+} from '../../billing/services/billingApi';
 import {
   fetchBed,
   createDischarge,
@@ -21,6 +28,7 @@ import {
   finalizeDischarge,
   fetchDischargeWorkflow,
   fetchActiveBedAssignment,
+  fetchAdmissionBillingLedger,
 } from '../services/ipdApi';
 
 function localDischargeTime() {
@@ -77,11 +85,11 @@ function formatClearanceTime(value) {
   return `${dateLabel} · ${timeLabel}`;
 }
 
-function formatCurrency(value) {
+function formatCurrency(value, currency = 'INR') {
   if (value == null || !Number.isFinite(Number(value))) return '—';
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'INR',
+    currency,
     maximumFractionDigits: 2,
   }).format(Number(value));
 }
@@ -99,6 +107,14 @@ function getPaymentStatus(billing) {
   return billing?.status?.replaceAll('_', ' ') || 'Not available';
 }
 
+function sumLedgerAmount(entries, predicate = () => true) {
+  return (entries || []).reduce((total, entry) => {
+    if (!predicate(entry)) return total;
+    const amount = Number(entry?.amount);
+    return Number.isFinite(amount) ? total + amount : total;
+  }, 0);
+}
+
 export function IPDDischargeForm({
   sessionRole,
   initialAdmission = null,
@@ -108,6 +124,8 @@ export function IPDDischargeForm({
   onRefresh = () => {},
   onToast = () => {},
   onOpenBilling,
+  onCollectPayment,
+  onRefundPayment,
 }) {
   const [admissionId, setAdmissionId] = useState(() => initialAdmission?.id ?? '');
   const [activeAdmission, setActiveAdmission] = useState(initialAdmission);
@@ -120,11 +138,39 @@ export function IPDDischargeForm({
   const [handoverRelationship, setHandoverRelationship] = useState('');
   const [handoverContactNumber, setHandoverContactNumber] = useState('');
   const [workflow, setWorkflow] = useState(null);
+  const [billingLedger, setBillingLedger] = useState(null);
+  const [patientFinancials, setPatientFinancials] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const medicalClearance = workflow?.medicalClearance;
   const billingClearance = workflow?.billingClearance;
-  const paymentStatusLabel = getPaymentStatus(billingClearance);
+  const refundsAmount = sumLedgerAmount(
+    billingLedger?.refunds,
+    (refund) => !['FAILED', 'REJECTED', 'REVERSED'].includes(String(refund?.status || '').toUpperCase()),
+  );
+  const ledgerPaymentsAmount = sumLedgerAmount(
+    billingLedger?.payments,
+    (payment) => {
+      const status = String(payment?.status || 'VERIFIED').toUpperCase();
+      return ['VERIFIED', 'SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'PAID'].includes(status);
+    },
+  );
+  const totalChargesAmount = billingClearance?.totalIpdBill
+    ?? activeAdmission?.totalCharges
+    ?? null;
+  const paymentsReceivedAmount = billingClearance?.totalPaid
+    ?? activeAdmission?.paidAmount
+    ?? (billingLedger?.payments ? ledgerPaymentsAmount : null);
+  const outstandingAmount = billingClearance?.outstandingAmount
+    ?? activeAdmission?.outstandingAmount
+    ?? null;
+  const serviceWiseBillingTotal = patientFinancials?.serviceWiseBilling
+    ? patientFinancials.serviceWiseBilling.reduce((total, service) => total + service.amount, 0)
+    : totalChargesAmount;
+  const paymentStatusLabel = getPaymentStatus({
+    outstandingAmount,
+    totalPaid: paymentsReceivedAmount,
+  });
   const medicalStatus = medicalClearance?.status;
   const auth = sessionRole ? getSessionManager(sessionRole).getAuth() : null;
   const currentStaff = auth?.user;
@@ -163,6 +209,8 @@ export function IPDDischargeForm({
     setAssignment(null);
     setBed(null);
     setWorkflow(null);
+    setBillingLedger(null);
+    setPatientFinancials(null);
     setEffectiveDischargeAt(localDischargeTime());
     setDischargeType('');
     setDischargeReason('');
@@ -171,6 +219,111 @@ export function IPDDischargeForm({
     setHandoverContactNumber('');
     setError('');
   }
+
+  useEffect(() => {
+    let active = true;
+    const patientId = activeAdmission?.patientId;
+    if (!patientId) {
+      setPatientFinancials(null);
+      return () => { active = false; };
+    }
+
+    Promise.all([
+      fetchPatientBills(patientId),
+      fetchPatientPayments(patientId),
+      fetchPatientRefunds(patientId),
+    ]).then(([bills, payments, refunds]) => {
+      if (!active) return;
+      const totalBillAmount = bills.reduce((total, bill) => {
+        const amount = Number(bill?.grandTotal ?? bill?.grossAmount);
+        return Number.isFinite(amount) ? total + amount : total;
+      }, 0);
+      const serviceAmounts = new Map();
+      bills.forEach((bill) => {
+        const outstandingAmount = Number(bill?.outstandingAmount);
+        if (!Number.isFinite(outstandingAmount) || outstandingAmount <= 0) return;
+        (bill?.items || []).forEach((item) => {
+          const serviceName = item?.serviceNameSnapshot || 'Uncategorized service';
+          const amount = Number(item?.totalAmount ?? item?.grossAmount);
+          if (!Number.isFinite(amount)) return;
+          serviceAmounts.set(serviceName, (serviceAmounts.get(serviceName) || 0) + amount);
+        });
+      });
+      const successfulPayments = payments.filter((payment) =>
+        ['SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'VERIFIED', 'PAID'].includes(
+          String(payment?.status || '').toUpperCase(),
+        ),
+      );
+      const totalPaid = successfulPayments.reduce((total, payment) => {
+        const amount = Number(payment?.amount);
+        return Number.isFinite(amount) ? total + amount : total;
+      }, 0);
+      const totalRefund = refunds
+        .filter((refund) => ['APPROVED', 'PROCESSED', 'COMPLETED'].includes(
+          String(refund?.status || '').toUpperCase(),
+        ))
+        .reduce((total, refund) => {
+          const amount = Number(refund?.amount);
+          return Number.isFinite(amount) ? total + amount : total;
+        }, 0);
+      const outstandingDue = bills.reduce((total, bill) => {
+        const amount = Number(bill?.outstandingAmount);
+        return Number.isFinite(amount) ? total + amount : total;
+      }, 0);
+      const pendingPayments = payments.filter((payment) =>
+        ['PENDING', 'INITIATED', 'UNVERIFIED'].includes(
+          String(payment?.status || '').toUpperCase(),
+        ),
+      );
+      const pendingPayment = payments.some((payment) =>
+        pendingPayments.includes(payment),
+      );
+      const pendingVerification = pendingPayments.reduce((total, payment) => {
+        const amount = Number(payment?.amount);
+        return Number.isFinite(amount) ? total + amount : total;
+      }, 0);
+      const latestPayment = successfulPayments
+        .slice()
+        .sort((left, right) => new Date(right.paidAt || right.createdAt || 0)
+          - new Date(left.paidAt || left.createdAt || 0))[0] || null;
+      const latestBill = bills
+        .slice()
+        .sort((left, right) => new Date(right.createdAt || right.issuedAt || 0)
+          - new Date(left.createdAt || left.issuedAt || 0))[0] || null;
+      const methodNames = [...new Set(
+        (billingLedger?.payments || [])
+          .map((payment) => payment?.payment_method)
+          .filter((method) => typeof method === 'string' && method.trim()),
+      )];
+      const status = pendingPayment
+        ? 'Pending'
+        : outstandingDue > 0
+          ? totalPaid > 0 ? 'Partially paid' : 'Due'
+          : totalBillAmount > 0 ? 'Paid' : 'Not available';
+
+      setPatientFinancials({
+        totalBillAmount,
+        serviceWiseBilling: [...serviceAmounts]
+          .map(([serviceName, amount]) => ({ serviceName, amount }))
+          .sort((left, right) => left.serviceName.localeCompare(right.serviceName)),
+        totalPaid,
+        outstandingDue,
+        totalRefund,
+        paymentMethod: methodNames.join(', ') || 'Not available',
+        status,
+        netPayable: outstandingDue,
+        billCount: bills.length,
+        latestPaymentAmount: latestPayment ? Number(latestPayment.amount) : null,
+        latestPaymentDate: latestPayment?.paidAt || latestPayment?.createdAt || null,
+        pendingVerification,
+        latestBillNumber: latestBill?.billNumber || latestBill?.id || null,
+      });
+    }).catch(() => {
+      if (active) setPatientFinancials(null);
+    });
+
+    return () => { active = false; };
+  }, [activeAdmission?.patientId, billingLedger]);
 
   useEffect(() => {
     let active = true;
@@ -213,6 +366,12 @@ export function IPDDischargeForm({
         }
         if (active) setWorkflow(null);
       }
+      try {
+        const ledger = await fetchAdmissionBillingLedger(admissionId, sessionRole);
+        if (active) setBillingLedger(ledger);
+      } catch (requestError) {
+        if (active) setBillingLedger(null);
+      }
     }
 
     loadWorkflow();
@@ -244,10 +403,12 @@ export function IPDDischargeForm({
         handoverContactNumber: handoverContactNumber.trim(),
         effectiveDischargeAt: instantFromKolkataLocal(effectiveDischargeAt),
       }, ...(sessionRole ? [sessionRole] : []));
-      setWorkflow(await fetchDischargeWorkflow(
-        admissionId,
-        ...(sessionRole ? [sessionRole] : []),
-      ));
+      const [nextWorkflow, ledger] = await Promise.all([
+        fetchDischargeWorkflow(admissionId, ...(sessionRole ? [sessionRole] : [])),
+        fetchAdmissionBillingLedger(admissionId, sessionRole),
+      ]);
+      setWorkflow(nextWorkflow);
+      setBillingLedger(ledger);
       onToast('Discharge draft created.');
     } catch (requestError) {
       setError(requestError.message || 'Discharge draft could not be created.');
@@ -300,15 +461,169 @@ export function IPDDischargeForm({
             initialPatient={initialPatient}
             onSelectionChange={handleAdmissionSelection}
           />
-          {activeAdmission && bed && (
-            <dl className="ipd-discharge-location-grid">
-              <div><dt>Ward</dt><dd>{bed.wardName || bed.wardId}</dd></div>
-              <div><dt>Room</dt><dd>{bed.roomNumber || bed.roomId}</dd></div>
-              <div><dt>Bed</dt><dd>{bed.bedNumber || bed.id}</dd></div>
-            </dl>
-          )}
+          <div className="ipd-discharge-clearance-grid">
+            <section className="ipd-discharge-location" aria-labelledby="ipd-discharge-location-title">
+              <h4 id="ipd-discharge-location-title"><MapPin size={15} /> Discharge patient from</h4>
+                <dl className="ipd-discharge-location-grid">
+                  <div><span>Ward - {bed?.wardName || bed?.wardId}</span></div>
+                  <div><span>Room - {bed?.roomNumber || bed?.roomId}</span></div>
+                  <div><span>Bed - {bed?.bedNumber || bed?.id} </span></div>
+                </dl>
+            </section>
 
-          <section className="ipd-discharge-form" role="region" aria-labelledby="ipd-discharge-details-title">
+            <section className="ipd-medical-clearance" aria-labelledby="ipd-medical-clearance-title">
+            <div className="ipd-medical-clearance-header">
+              <div className="ipd-medical-clearance-heading">
+                <span className="ipd-medical-clearance-icon"><HeartPulse size={18} /></span>
+                <div>
+                  <div className="ipd-medical-clearance-title-row">
+                      <h4 id="ipd-medical-clearance-title">
+                      <span>
+                  {medicalStatus === 'APPROVED'
+                    ? 'Medical clearance recorded'
+                    : medicalStatus === 'REJECTED'
+                      ? 'Medical clearance requires review'
+                      : medicalStatus === 'PENDING'
+                        ? 'Medical clearance pending'
+                        : 'Medical clearance not loaded'}
+                        </span>
+                      </h4>
+                  </div>
+                 </div>
+              </div>
+              <span className={`ipd-medical-clearance-status ${medicalStatus === 'APPROVED' ? 'is-cleared' : medicalStatus === 'REJECTED' ? 'is-rejected' : 'is-pending'}`}>
+                <span />
+                {medicalStatusLabel}
+              </span>
+            </div>
+            <div className={`ipd-medical-clearance-record ${medicalStatus === 'APPROVED' ? 'is-cleared' : ''}`}>
+               <div className="ipd-medical-clearance-content">
+                <p>{clearanceDescription}</p>
+                <div className="ipd-medical-clearance-meta">
+                  <span><strong>ATTENDING DOCTOR</strong><strong>{attendingDoctorName || '—'}</strong></span>
+                  <span><strong>CLEARANCE BY</strong><strong>{medicalClearance?.doctorName || '—'}</strong></span>
+                  <span><strong>RECORDED</strong><strong>{clearanceRecordedAt || '—'}</strong></span>
+                </div>
+              </div>
+             
+            </div>
+            </section>
+          </div>
+
+          <section className="ipd-financial-verification" aria-labelledby="ipd-financial-verification-title">
+            <header className="ipd-financial-verification-header">
+              <div className="ipd-medical-clearance-heading">
+                <span className="ipd-financial-verification-icon"><WalletCards size={18} /></span>
+                <div>
+                  <div className="ipd-medical-clearance-title-row">
+                    <h4 id="ipd-financial-verification-title">Patient Financial Verification</h4>
+                  </div>
+                  <p>Read-only complete financial summary across all hospital services.</p>
+                </div>
+              </div>
+              <span className={`ipd-financial-status ${paymentStatusLabel === 'Paid' ? 'is-paid' : paymentStatusLabel === 'Partially paid' ? 'is-partial' : ''}`}>
+                <span />
+                {paymentStatusLabel}
+              </span>
+            </header>
+            <div className="ipd-financial-verification-body">
+              <div className="ipd-financial-summary">
+                <div className="ipd-financial-outstanding">
+                  <span><IndianRupee size={12} /> OUTSTANDING DUE</span>
+                  <small>Amount you need to settle</small>
+                  <strong>{formatCurrency(patientFinancials?.outstandingDue ?? outstandingAmount)}</strong>
+                </div>
+               
+                <h5 className="ipd-payment-summary-title">Service-wise Billing</h5>
+               <table className="ipd-service-billing-table" aria-label="Service-wise billing">
+  <thead>
+    <tr>
+      <th>Service</th>
+      <th>Bill Amount</th>
+    </tr>
+  </thead>
+
+  <tbody>
+    {patientFinancials?.serviceWiseBilling?.length ? (
+      patientFinancials.serviceWiseBilling.map((service, index) => (
+        <tr
+          key={service.id ?? `${service.serviceName}-${index}`}
+          style={{ borderBottom: '1px solid #f1f5f9' }}
+        >
+          <td
+            style={{
+              padding: '6px 10px',
+              fontSize: '12px',
+              color: '#1e293b',
+              textAlign: 'left',
+              lineHeight: 1.3,
+            }}
+          >
+            {service.serviceName}
+          </td>
+
+          <td
+            style={{
+              padding: '6px 0',
+              fontSize: '12px',
+              fontWeight: 500,
+              color: '#0f172a',
+              textAlign: 'right',
+              lineHeight: 1.3,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {formatCurrency(service.amount)}
+          </td>
+        </tr>
+      ))
+    ) : (
+      <tr>
+        <td
+          className="ipd-service-billing-empty"
+          colSpan={2}
+          style={{
+            padding: '10px',
+            fontSize: '12px',
+            color: '#64748b',
+            textAlign: 'center',
+          }}
+        >
+          {patientFinancials
+            ? 'No services have an outstanding balance.'
+            : 'Service details are not available.'}
+        </td>
+      </tr>
+    )}
+  </tbody>
+</table>
+                <div className="ipd-service-billing-total" role="group" aria-label="Service-wise billing total">
+                  <span>Total</span>
+                  <strong>{formatCurrency(serviceWiseBillingTotal)}</strong>
+                </div>
+              </div>
+              <aside className="ipd-financial-actions-card" aria-label="Patient payment actions">
+                 <h5 className="ipd-payment-summary-title">Financial summary</h5>
+                <dl className="ipd-financial-breakdown">
+                  <div className="is-important"><dt><ReceiptText size={12} /> Total Bill Amount</dt><dd>{formatCurrency(patientFinancials?.totalBillAmount ?? totalChargesAmount)}</dd></div>
+                  <div className="is-important"><dt><BadgeCheck size={12} /> Total Paid</dt><dd>{formatCurrency(patientFinancials?.totalPaid ?? paymentsReceivedAmount)}</dd></div>
+                  <div className="is-important"><dt><IndianRupee size={12} /> Outstanding Due</dt><dd>{formatCurrency(patientFinancials?.outstandingDue ?? outstandingAmount)}</dd></div>
+                  <div><dt><RotateCcw size={12} /> Total Refund</dt><dd>{formatCurrency(patientFinancials?.totalRefund ?? refundsAmount)}</dd></div>
+                </dl>
+                <h5>Payment actions</h5>
+                {onOpenBilling && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px' }}>
+                    <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><History size={12} strokeWidth={2.2} /> Payment history</button>
+                    <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><History size={12} strokeWidth={2.2} /> Refund history</button>
+                    <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><CreditCard size={12} strokeWidth={2.2} /> Collect payment  </button>
+                    <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><RotateCcw size={12} strokeWidth={2.2} /> Payment refund  </button>
+                  </div>
+                )}
+              </aside>
+            </div>
+          </section>
+
+           <section className="ipd-discharge-form" role="region" aria-labelledby="ipd-discharge-details-title">
             <h4 id="ipd-discharge-details-title">Discharge details</h4>
             <div className="ipd-discharge-field">
               <label htmlFor="discharge-date">Discharge date <span aria-hidden="true">*</span></label>
@@ -358,94 +673,7 @@ export function IPDDischargeForm({
               />
             </div>
           </section>
-
-          <section className="ipd-medical-clearance" aria-labelledby="ipd-medical-clearance-title">
-            <div className="ipd-medical-clearance-header">
-              <div className="ipd-medical-clearance-heading">
-                <span className="ipd-medical-clearance-icon"><HeartPulse size={18} /></span>
-                <div>
-                  <div className="ipd-medical-clearance-title-row">
-                    <span>04</span>
-                    <h4 id="ipd-medical-clearance-title">Medical clearance</h4>
-                  </div>
-                  <p>Clinical authorization is recorded by the treating or authorized covering doctor.</p>
-                </div>
-              </div>
-              <span className={`ipd-medical-clearance-status ${medicalStatus === 'APPROVED' ? 'is-cleared' : medicalStatus === 'REJECTED' ? 'is-rejected' : 'is-pending'}`}>
-                <span />
-                {medicalStatusLabel}
-              </span>
-            </div>
-            <div className={`ipd-medical-clearance-record ${medicalStatus === 'APPROVED' ? 'is-cleared' : ''}`}>
-              <span className="ipd-medical-clearance-check"><CircleCheck size={20} /></span>
-              <div className="ipd-medical-clearance-content">
-                <strong>
-                  {medicalStatus === 'APPROVED'
-                    ? 'Medical clearance recorded'
-                    : medicalStatus === 'REJECTED'
-                      ? 'Medical clearance requires review'
-                      : medicalStatus === 'PENDING'
-                        ? 'Medical clearance pending'
-                        : 'Medical clearance not loaded'}
-                </strong>
-                <p>{clearanceDescription}</p>
-                <div className="ipd-medical-clearance-meta">
-                  <span><small>ATTENDING DOCTOR</small><strong>{attendingDoctorName || '—'}</strong></span>
-                  <span><small>CLEARANCE BY</small><strong>{medicalClearance?.doctorName || '—'}</strong></span>
-                  <span><small>RECORDED</small><strong>{clearanceRecordedAt || '—'}</strong></span>
-                </div>
-              </div>
-              <span className="ipd-medical-clearance-shield" aria-label="Clinical authorization">
-                <ShieldCheck size={18} />
-              </span>
-            </div>
-          </section>
-
-          <section className="ipd-financial-verification" aria-labelledby="ipd-financial-verification-title">
-            <header className="ipd-financial-verification-header">
-              <div className="ipd-medical-clearance-heading">
-                <span className="ipd-financial-verification-icon"><WalletCards size={18} /></span>
-                <div>
-                  <div className="ipd-medical-clearance-title-row">
-                    <span>05</span>
-                    <h4 id="ipd-financial-verification-title">Financial verification</h4>
-                  </div>
-                  <p>Read-only admission summary from the IPD billing ledger.</p>
-                </div>
-              </div>
-              <span className={`ipd-financial-status ${paymentStatusLabel === 'Paid' ? 'is-paid' : paymentStatusLabel === 'Partially paid' ? 'is-partial' : ''}`}>
-                <span />
-                {paymentStatusLabel}
-              </span>
-            </header>
-            <div className="ipd-financial-verification-body">
-              <div className="ipd-financial-summary">
-                <div className="ipd-financial-outstanding">
-                  <span>OUTSTANDING AMOUNT</span>
-                  <strong>{formatCurrency(billingClearance?.outstandingAmount)}</strong>
-                </div>
-                <dl className="ipd-financial-breakdown">
-                  <div><dt>Total charges</dt><dd>{formatCurrency(billingClearance?.totalIpdBill)}</dd></div>
-                  <div><dt>Discount</dt><dd>{formatCurrency(null)}</dd></div>
-                  <div><dt>Applicable tax</dt><dd>{formatCurrency(null)}</dd></div>
-                  <div><dt>Payments received</dt><dd>{formatCurrency(billingClearance?.totalPaid)}</dd></div>
-                  <div><dt>Advance <small>Included in payments</small></dt><dd>{formatCurrency(null)}</dd></div>
-                  <div><dt>Refunds</dt><dd>{formatCurrency(null)}</dd></div>
-                </dl>
-                {onOpenBilling && (
-                  <div className="ipd-financial-actions">
-                    <button type="button" onClick={onOpenBilling}>View full bill <ArrowRight size={14} /></button>
-                    <button type="button" onClick={onOpenBilling}><History size={14} /> Payment history <ArrowRight size={14} /></button>
-                  </div>
-                )}
-              </div>
-              <aside className="ipd-financial-notice">
-                <Info size={15} />
-                <p>Outstanding balance does not automatically block clinical discharge. Follow the hospital’s authorized financial exception policy.</p>
-              </aside>
-            </div>
-          </section>
-
+          
           <section className="ipd-handover-information" aria-labelledby="ipd-handover-title">
             <header className="ipd-handover-header">
               <h4 id="ipd-handover-title">Handover information</h4>

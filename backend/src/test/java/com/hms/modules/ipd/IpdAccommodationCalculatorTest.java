@@ -36,19 +36,50 @@ class IpdAccommodationCalculatorTest {
     }
 
     @Test
-    void oneNanosecondBeyondGraceChargesWeightedFullDay() {
-        var end = start.plusSeconds(7200).plusNanos(1);
+    void runningEstimateDoesNotApplyDischargeGrace() {
+        var end = start.plusSeconds(3600);
         var bill = IpdAccommodationCalculator.calculate(start, end,
-                List.of(new Segment(UUID.randomUUID(), UUID.randomUUID(), start, end, new BigDecimal("2400"), "INR")));
-        assertThat(bill.total()).isEqualByComparingTo("2400");
+                List.of(new Segment(UUID.randomUUID(), UUID.randomUUID(), start, end,
+                        new BigDecimal("2400"), "INR")),
+                java.time.Duration.ZERO);
+        assertThat(bill.total()).isEqualByComparingTo("100");
+        assertThat(bill.cycles().getFirst().graceWaived()).isFalse();
     }
 
     @Test
-    void fiftyHoursWithSeveralFinalTransfersWaivesAllFinalSegments() {
+    void oneNanosecondBeyondGraceChargesActualElapsedTime() {
+        var end = start.plusSeconds(7200).plusNanos(1);
+        var bill = IpdAccommodationCalculator.calculate(start, end,
+                List.of(new Segment(UUID.randomUUID(), UUID.randomUUID(), start, end, new BigDecimal("2400"), "INR")));
+        assertThat(bill.total()).isEqualByComparingTo("200");
+    }
+
+    @Test
+    void legacyCalculationRemainsAvailableForImmutableHistoricalCharges() {
+        var end = start.plusSeconds(7200).plusNanos(1);
+        var bill = IpdAccommodationCalculator.calculateLegacy(start, end,
+                List.of(new Segment(UUID.randomUUID(), UUID.randomUUID(), start, end, new BigDecimal("2400"), "INR")),
+                java.time.Duration.ofHours(2));
+        assertThat(bill.total()).isEqualByComparingTo("2400");
+        assertThat(bill.policy()).isEqualTo("ADMISSION_ROLLING_24H_CONFIGURABLE_GRACE_V1");
+    }
+
+    @Test
+    void finalGraceWaivesOnlyTheLastBedIntervalNotIntermediateTransfers() {
         var bill = calculate(180000, segment(0, 86400, "2400"), segment(86400, 172800, "4800"),
                 segment(172800, 174600, "9600"), segment(174600, 178200, "12000"), segment(178200, 180000, "14400"));
-        assertThat(bill.total()).isEqualByComparingTo("7200");
-        assertThat(bill.cycles().getLast().allocations()).hasSize(3).allSatisfy(a -> assertThat(a.amount()).isZero());
+        assertThat(bill.total()).isEqualByComparingTo("7900");
+        assertThat(bill.cycles().getLast().allocations()).hasSize(3);
+        assertThat(bill.cycles().getLast().allocations().get(0).amount()).isEqualByComparingTo("200");
+        assertThat(bill.cycles().getLast().allocations().get(1).amount()).isEqualByComparingTo("500");
+        assertThat(bill.cycles().getLast().allocations().get(2).amount()).isZero();
+    }
+
+    @Test
+    void transferUsesEachBedRateWithoutResettingTheAdmissionClock() {
+        var bill = calculate(180000, segment(0, 108000, "2400"), segment(108000, 180000, "3600"));
+        assertThat(bill.total()).isEqualByComparingTo("6000");
+        assertThat(bill.cycles()).hasSize(3);
     }
 
     @Test
@@ -60,11 +91,11 @@ class IpdAccommodationCalculatorTest {
     }
 
     @Test
-    void finalCycleAboveGraceUsesItsActualDurationAsWeightDenominator() {
+    void finalCycleAboveGraceUsesActualHourlyProration() {
         var bill = calculate(183600, segment(0, 172800, "2400"), segment(172800, 176400, "2400"),
                 segment(176400, 183600, "4800"));
-        assertThat(bill.total()).isEqualByComparingTo("8800");
-        assertThat(bill.cycles().getLast().amount()).isEqualByComparingTo("4000");
+        assertThat(bill.total()).isEqualByComparingTo("4900");
+        assertThat(bill.cycles().getLast().amount()).isEqualByComparingTo("100");
     }
 
     @Test

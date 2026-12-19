@@ -27,6 +27,10 @@ import java.util.*;
  */
 @Service
 public class IpdBillingService {
+    private static final String HOURLY_OCCUPANCY_POLICY =
+            "ADMISSION_ROLLING_24H_HOURLY_PRORATA_ASIA_KOLKATA_FINAL_ASSIGNMENT_GRACE_V2";
+    private static final String LEGACY_OCCUPANCY_POLICY = "ADMISSION_ROLLING_24H_CONFIGURABLE_GRACE_V1";
+
     public record DischargeSettlement(
             BigDecimal totalIpdBill,
             BigDecimal totalPaid,
@@ -84,25 +88,66 @@ public class IpdBillingService {
     public Map<String, Object> preview(UUID id) {
         if (!auth.hasRole("HOSPITAL_OWNER"))
             auth.requireAnyPermission("PATIENT_BILL_VIEW", "RECEP_ADMISSION_VIEW", "IPD_ADMISSION_VIEW");
-        var a = withDischargeCutoff(id, admission(id, false));
+        var a = admission(id, false);
+        boolean finalized = a.get("discharge_at") != null;
+        Instant asOf = finalized ? ((Timestamp) a.get("discharge_at")).toInstant() : Instant.now();
         var result = new LinkedHashMap<String, Object>();
         result.put("admissionId", id);
+        result.put("asOf", asOf);
+        result.put("finalCalculation", finalized);
         var prices = jdbc.queryForList("select * from ipd_admission_pricing where admission_id=?", id);
         result.put("admissionPrice", prices.isEmpty() ? null : prices.getFirst());
         List<String> discrepancies = new ArrayList<>();
         if (prices.isEmpty())
             discrepancies.add("ADMISSION_TARIFF_SNAPSHOT_MISSING");
         Calculation calculation = null;
-        if (a.get("discharge_at") == null)
-            discrepancies.add("FINAL_DISCHARGE_TIMESTAMP_PENDING");
-        else {
-            try {
-                calculation = calculate(id, a);
-            } catch (BusinessValidationException ex) {
-                discrepancies.add(ex.getMessage());
-            }
+        try {
+            calculation = finalized
+                    ? calculate(id, a)
+                    : calculateAt(id, a, asOf, true, gracePeriod(a));
+        } catch (BusinessValidationException ex) {
+            discrepancies.add(ex.getMessage());
         }
         result.put("accommodation", calculation);
+
+        BigDecimal postedIpdCharges = jdbc.queryForObject("""
+                select coalesce(sum(gross_amount),0) from patient_charges
+                where admission_id=? and status in ('ACTIVE','BILLED')
+                """, BigDecimal.class, id);
+        BigDecimal postedOccupancyCharges = jdbc.queryForObject("""
+                select coalesce(sum(c.gross_amount),0)
+                from ipd_charge_sources s join patient_charges c on c.id=s.patient_charge_id
+                where s.admission_id=? and s.source_key like 'ACCOMMODATION_CYCLE:%'
+                  and c.status in ('ACTIVE','BILLED')
+                """, BigDecimal.class, id);
+        result.put("postedIpdCharges", postedIpdCharges);
+        result.put("postedOccupancyCharges", postedOccupancyCharges);
+
+        String currency = calculation == null
+                ? (prices.isEmpty() ? null : String.valueOf(prices.getFirst().get("currency_code")).trim())
+                : calculation.currency();
+        BigDecimal successfulPayments = currency == null ? null : successfulAllocatedPayments(id, currency);
+        BigDecimal processedRefunds = currency == null ? null : processedAllocatedRefunds(id, currency);
+        result.put("currency", currency);
+        result.put("successfullyAllocatedPayments", successfulPayments);
+        result.put("processedRefunds", processedRefunds);
+
+        BigDecimal estimatedUnpostedOccupancy = null;
+        BigDecimal estimatedIpdTotal = null;
+        BigDecimal estimatedOutstanding = null;
+        if (calculation != null && successfulPayments != null && processedRefunds != null) {
+            estimatedUnpostedOccupancy = calculation.total().subtract(postedOccupancyCharges);
+            if (estimatedUnpostedOccupancy.signum() < 0) {
+                discrepancies.add("POSTED_OCCUPANCY_EXCEEDS_CALCULATED_OCCUPANCY");
+                estimatedUnpostedOccupancy = null;
+            } else {
+                estimatedIpdTotal = postedIpdCharges.add(estimatedUnpostedOccupancy);
+                estimatedOutstanding = estimatedIpdTotal.subtract(successfulPayments).add(processedRefunds);
+            }
+        }
+        result.put("estimatedUnpostedOccupancyCharges", estimatedUnpostedOccupancy);
+        result.put("estimatedIpdTotal", estimatedIpdTotal);
+        result.put("estimatedOutstanding", estimatedOutstanding);
         result.put("discrepancies", discrepancies);
         result.put("ready", discrepancies.isEmpty());
         return result;
@@ -114,19 +159,99 @@ public class IpdBillingService {
 
     private Calculation calculate(UUID id, Map<String, Object> a, boolean applyPackages) {
         Instant dischargeAt = ((Timestamp) a.get("discharge_at")).toInstant();
-        var segments = jdbc.query("""
+        Object graceValue = a.get("ipd_partial_grace_minutes");
+        int graceMinutes = graceValue instanceof Number number ? number.intValue() : 120;
+        Duration gracePeriod = Duration.ofMinutes(graceMinutes);
+        var segments = occupancySegments(id, dischargeAt);
+        String storedPolicy = occupancySourcePolicy(id);
+        if (LEGACY_OCCUPANCY_POLICY.equals(storedPolicy)) {
+            return IpdAccommodationCalculator.calculateLegacy(
+                    ((Timestamp) a.get("admitted_at")).toInstant(), dischargeAt,
+                    applyPackages ? packageAccommodation.apply(id, segments) : segments, gracePeriod);
+        }
+        if (storedPolicy != null && !HOURLY_OCCUPANCY_POLICY.equals(storedPolicy))
+            throw invalid("Occupancy charges use an unsupported calculation policy; financial review is required");
+        return calculateSegments(segments, dischargeAt, applyPackages, gracePeriod, id);
+    }
+
+    private Duration gracePeriod(Map<String, Object> admission) {
+        Object graceValue = admission.get("ipd_partial_grace_minutes");
+        int graceMinutes = graceValue instanceof Number number ? number.intValue() : 120;
+        return Duration.ofMinutes(Math.max(0, graceMinutes));
+    }
+
+    private Calculation calculateAt(UUID id, Map<String, Object> admission, Instant occupancyEnd,
+            boolean applyPackages, Duration gracePeriod) {
+        List<Segment> segments = occupancySegments(id, occupancyEnd);
+        String storedPolicy = occupancySourcePolicy(id);
+        if (LEGACY_OCCUPANCY_POLICY.equals(storedPolicy)) {
+            return IpdAccommodationCalculator.calculateLegacy(
+                    ((Timestamp) admission.get("admitted_at")).toInstant(), occupancyEnd,
+                    applyPackages ? packageAccommodation.apply(id, segments) : segments, gracePeriod);
+        }
+        if (storedPolicy != null && !HOURLY_OCCUPANCY_POLICY.equals(storedPolicy)) {
+            throw invalid("Occupancy charges use an unsupported calculation policy; financial review is required");
+        }
+        return calculateSegments(segments, occupancyEnd, applyPackages, gracePeriod, id);
+    }
+
+    private List<Segment> occupancySegments(UUID id, Instant occupancyEnd) {
+        return jdbc.query("""
                 select id,ipd_tariff_version_id,assigned_at,released_at,ipd_daily_tariff,ipd_currency_code
                 from bed_assignments where admission_id=? order by assigned_at,id
                 """, (rs, n) -> new Segment(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                 rs.getTimestamp(3) == null ? null : rs.getTimestamp(3).toInstant(),
-                rs.getTimestamp(4) == null ? dischargeAt : rs.getTimestamp(4).toInstant(),
+                rs.getTimestamp(4) == null ? occupancyEnd : rs.getTimestamp(4).toInstant(),
                 rs.getBigDecimal(5), rs.getString(6) == null ? null : rs.getString(6).trim()), id);
-        Object graceValue = a.get("ipd_partial_grace_minutes");
-        int graceMinutes = graceValue instanceof Number number ? number.intValue() : 120;
-        return IpdAccommodationCalculator.calculate(((Timestamp) a.get("admitted_at")).toInstant(),
-                ((Timestamp) a.get("discharge_at")).toInstant(),
+    }
+
+    private Calculation calculateSegments(List<Segment> segments, Instant occupancyEnd,
+            boolean applyPackages, Duration gracePeriod, UUID id) {
+        Instant occupancyStart = segments.isEmpty() ? null : segments.getFirst().start();
+        return IpdAccommodationCalculator.calculate(occupancyStart, occupancyEnd,
                 applyPackages ? packageAccommodation.apply(id, segments) : segments,
-                Duration.ofMinutes(graceMinutes));
+                gracePeriod);
+    }
+
+    private String occupancySourcePolicy(UUID admission) {
+        List<String> policies = jdbc.query("""
+                select calculation->>'policy' from ipd_charge_sources
+                where admission_id=? and source_key like 'ACCOMMODATION_CYCLE:%'
+                """, (rs, row) -> rs.getString(1), admission);
+        if (policies.isEmpty())
+            return null;
+        Set<String> unique = new HashSet<>(policies);
+        if (unique.size() != 1)
+            throw invalid("Occupancy charges contain mixed calculation policies; financial review is required");
+        String policy = unique.iterator().next();
+        return policy == null ? LEGACY_OCCUPANCY_POLICY : policy;
+    }
+
+    private BigDecimal successfulAllocatedPayments(UUID admission, String currency) {
+        return jdbc.queryForObject("""
+                select coalesce(sum(p.amount),0)
+                from patient_payments p
+                where upper(coalesce(p.status,'')) in ('SUCCESS','COMPLETED') and p.paid_at is not null
+                  and trim(p.currency_code)=?
+                  and exists(
+                    select 1 from patient_bill_items i join patient_charges c on c.id=i.patient_charge_id
+                    where i.patient_bill_id=p.patient_bill_id and c.admission_id=?
+                  )
+                """, BigDecimal.class, currency, admission);
+    }
+
+    private BigDecimal processedAllocatedRefunds(UUID admission, String currency) {
+        return jdbc.queryForObject("""
+                select coalesce(sum(r.amount),0)
+                from patient_refunds r join patient_payments p on p.id=r.patient_payment_id
+                where upper(coalesce(r.status,''))='PROCESSED'
+                  and upper(coalesce(p.status,'')) in ('SUCCESS','COMPLETED') and p.paid_at is not null
+                  and trim(p.currency_code)=?
+                  and exists(
+                    select 1 from patient_bill_items i join patient_charges c on c.id=i.patient_charge_id
+                    where i.patient_bill_id=p.patient_bill_id and c.admission_id=?
+                  )
+                """, BigDecimal.class, currency, admission);
     }
 
     @Transactional
@@ -144,16 +269,132 @@ public class IpdBillingService {
             throw invalid("Admission and occupancy currencies differ");
         charge(a, id, "ADMISSION", (BigDecimal) locked.get("amount"), Map.of("tariff", locked));
         for (var cycle : calculation.cycles()) {
-            // Waived cycles are recorded too, providing a complete idempotent calculation
-            // trail.
-            charge(a, id, "ACCOMMODATION_CYCLE:" + cycle.number(), cycle.amount(), Map.of("cycle", cycle, "packages",
-                    jdbc.queryForList("select * from ipd_package_activations where admission_id=?", id)));
+            String sourceKey = "ACCOMMODATION_CYCLE:" + cycle.number();
+            BigDecimal alreadyPosted = postedOccupancyForCycle(id, cycle.number());
+            if (alreadyPosted.compareTo(cycle.amount()) > 0) {
+                throw invalid("Posted occupancy exceeds the final calculation; financial review is required");
+            }
+            BigDecimal remainder = cycle.amount().subtract(alreadyPosted);
+            if (alreadyPosted.signum() == 0) {
+                charge(a, id, sourceKey, cycle.amount(),
+                        Map.of("policy", calculation.policy(), "cycle", cycle,
+                                "packages", jdbc.queryForList(
+                                        "select * from ipd_package_activations where admission_id=?", id)));
+            } else if (remainder.signum() > 0) {
+                charge(a, id, sourceKey + ":SETTLEMENT", remainder,
+                        Map.of("policy", calculation.policy(), "cycle", cycle,
+                                "packages", jdbc.queryForList(
+                                        "select * from ipd_package_activations where admission_id=?", id)));
+            }
         }
         audit.record(AuditService.AuditEntry.of("IPD", "POST_LOCKED_CHARGES", "Admission", id)
                 .withOrganization((UUID) a.get("organization_id")));
         return jdbc.queryForList(
                 "select s.*,c.gross_amount,c.status from ipd_charge_sources s join patient_charges c on c.id=s.patient_charge_id where s.admission_id=? order by s.source_key",
                 id);
+    }
+
+    @Transactional
+    public Map<String, Object> accrueCharges(UUID id) {
+        auth.requirePermission("PATIENT_BILL_CREATE");
+        var a = admission(id, true);
+        if (a.get("discharge_at") != null || !"ADMITTED".equals(String.valueOf(a.get("status"))) ) {
+            throw invalid("Only an active admission can post accrued occupancy charges");
+        }
+        var prices = jdbc.queryForList("select * from ipd_admission_pricing where admission_id=?", id);
+        if (prices.isEmpty()) {
+            throw invalid("Admission tariff snapshot is missing; do not infer historical prices");
+        }
+        var locked = prices.getFirst();
+        Instant asOf = Instant.now();
+        Calculation calculation = calculateAt(id, a, asOf, true, gracePeriod(a));
+        if (!calculation.currency().equals(String.valueOf(locked.get("currency_code")).trim())) {
+            throw invalid("Admission and occupancy currencies differ");
+        }
+
+        UUID billId = admissionBillId(id);
+        List<UUID> accruedChargeIds = new ArrayList<>();
+        BigDecimal newlyPostedOccupancy = BigDecimal.ZERO;
+        for (Cycle cycle : calculation.cycles()) {
+            if (!cycle.end().equals(cycle.start().plusSeconds(86_400))) {
+                continue;
+            }
+            BigDecimal alreadyPosted = postedOccupancyForCycle(id, cycle.number());
+            if (alreadyPosted.compareTo(cycle.amount()) > 0) {
+                throw invalid("Posted occupancy exceeds the current calculation; financial review is required");
+            }
+            BigDecimal delta = cycle.amount().subtract(alreadyPosted);
+            if (delta.signum() <= 0) {
+                continue;
+            }
+
+            String sourcePrefix = "ACCOMMODATION_CYCLE:" + cycle.number() + ":ACCRUAL:";
+            Integer sequence = jdbc.queryForObject(
+                    "select count(*) from ipd_charge_sources where admission_id=? and source_key like ?",
+                    Integer.class, id, sourcePrefix + "%");
+            String sourceKey = sourcePrefix + (sequence + 1);
+            Map<String, Object> snapshot = Map.of(
+                    "policy", calculation.policy(),
+                    "cycle", cycle,
+                    "asOf", asOf,
+                    "cumulativeAmount", cycle.amount(),
+                    "previouslyPostedAmount", alreadyPosted,
+                    "accruedAmount", delta);
+            accruedChargeIds.add(charge(a, id, sourceKey, delta, snapshot));
+            newlyPostedOccupancy = newlyPostedOccupancy.add(delta);
+        }
+
+        PatientBillResponse bill = accruedChargeIds.isEmpty()
+                ? patientBills.get(billId)
+                : patientBills.appendIpdCharges(billId, id, accruedChargeIds);
+        if (!accruedChargeIds.isEmpty()) {
+            audit.record(AuditService.AuditEntry.of("IPD", "POST_ACCRUED_OCCUPANCY",
+                    "Admission", id).withOrganization((UUID) a.get("organization_id")));
+        }
+
+        BigDecimal postedOccupancy = jdbc.queryForObject("""
+                select coalesce(sum(c.gross_amount),0)
+                from ipd_charge_sources s join patient_charges c on c.id=s.patient_charge_id
+                where s.admission_id=? and s.source_key like 'ACCOMMODATION_CYCLE:%'
+                  and c.status in ('ACTIVE','BILLED')
+                """, BigDecimal.class, id);
+        BigDecimal postedIpd = jdbc.queryForObject("""
+                select coalesce(sum(gross_amount),0) from patient_charges
+                where admission_id=? and status in ('ACTIVE','BILLED')
+                """, BigDecimal.class, id);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("admissionId", id);
+        result.put("asOf", asOf);
+        result.put("bill", bill);
+        result.put("billId", bill.id());
+        result.put("newlyPostedOccupancyCharges", newlyPostedOccupancy);
+        result.put("currentAccruedOccupancyCharges", postedOccupancy);
+        result.put("postedIpdCharges", postedIpd);
+        result.put("balanceDue", bill.outstandingAmount());
+        return result;
+    }
+
+    private UUID admissionBillId(UUID admission) {
+        List<UUID> billIds = jdbc.query("""
+                select distinct b.id
+                from ipd_charge_sources s
+                join patient_bill_items i on i.patient_charge_id=s.patient_charge_id
+                join patient_bills b on b.id=i.patient_bill_id
+                where s.admission_id=? and s.source_key='ADMISSION' and b.status='ISSUED'
+                """, (rs, row) -> rs.getObject(1, UUID.class), admission);
+        if (billIds.size() != 1) {
+            throw invalid("An issued admission invoice is required before occupancy can be posted");
+        }
+        return billIds.getFirst();
+    }
+
+    private BigDecimal postedOccupancyForCycle(UUID admission, int cycleNumber) {
+        String sourceKey = "ACCOMMODATION_CYCLE:" + cycleNumber;
+        return jdbc.queryForObject("""
+                select coalesce(sum(c.gross_amount),0)
+                from ipd_charge_sources s join patient_charges c on c.id=s.patient_charge_id
+                where s.admission_id=? and (s.source_key=? or s.source_key like ?)
+                """, BigDecimal.class, admission, sourceKey, sourceKey + ":%");
     }
 
     private UUID charge(Map<String, Object> a, UUID admission, String key, BigDecimal amount, Object calculation) {
@@ -414,7 +655,7 @@ public class IpdBillingService {
                             "select coalesce(sum(c.gross_amount),0) from ipd_charge_sources s join patient_charges c on c.id=s.patient_charge_id where s.admission_id=? and s.source_key like 'ACCOMMODATION_CYCLE:%'",
                             BigDecimal.class, id);
                     Integer count = jdbc.queryForObject(
-                            "select count(*) from ipd_charge_sources where admission_id=? and source_key like 'ACCOMMODATION_CYCLE:%'",
+                            "select count(distinct split_part(source_key,':',2)) from ipd_charge_sources where admission_id=? and source_key like 'ACCOMMODATION_CYCLE:%'",
                             Integer.class, id);
                     if (expected.total().compareTo(posted) != 0 || expected.cycles().size() != count)
                         discrepancies.add("OCCUPANCY_CALCULATION_MISMATCH");

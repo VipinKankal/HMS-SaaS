@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, CheckCircle2 } from 'lucide-react';
 
-import { fetchPatient, searchPatients, fetchAdmissions } from '../services/ipdApi';
+import { fetchPatient, fetchAdmissions } from '../services/ipdApi';
 
 function patientName(patient) {
   return [patient?.firstName, patient?.middleName, patient?.lastName]
@@ -39,10 +39,36 @@ export default function IPDPatientAdmissionFields({
     setError('');
     const timer = window.setTimeout(async () => {
       try {
-        const results = await searchPatients(query, sessionRole);
+        const activeAdmissions = await fetchAdmissions(
+          { status: 'ADMITTED', size: 100 },
+          sessionRole,
+        );
+        const patientIds = [...new Set(
+          activeAdmissions
+            .map((admission) => admission.patientId)
+            .filter((patientId) => typeof patientId === 'string'),
+        )];
+        const patients = await Promise.all(
+          patientIds.map((patientId) => fetchPatient(patientId, sessionRole)),
+        );
+        const normalizedQuery = query.toLowerCase();
+        const results = patients.filter((patient) => {
+          const name = patientName(patient).toLowerCase();
+          const uhid = String(patient?.uhid || '').toLowerCase();
+          const mobile = String(
+            patient?.mobile
+            || patient?.phone
+            || patient?.contactNumber
+            || patient?.emergencyContactNumber
+            || '',
+          ).toLowerCase();
+          return name.includes(normalizedQuery)
+            || uhid.includes(normalizedQuery)
+            || mobile.includes(normalizedQuery);
+        });
         if (!active) return;
         setPatientResults(results);
-        if (results.length === 0) setError('No matching patients were found.');
+        if (results.length === 0) setError('No admitted matching patient was found.');
       } catch (requestError) {
         if (active) {
           setPatientResults([]);
@@ -139,25 +165,32 @@ export default function IPDPatientAdmissionFields({
         </div>
       </div>
       <div className="ipd-form-grid-2">
-        <div className="ipd-form-group ipd-patient-verified">
-          <label htmlFor="ipd-active-admission-patient-name">Patient Name (Auto-filled)</label>
-          <div className="ipd-patient-name">
+        <div className="ipd-discharge-field">
+          <label className="ipd-auto-filled-label" htmlFor="ipd-active-admission-patient-name">
+            Patient Name <small aria-hidden="true">Auto-filled</small>
+          </label>
+          <div className="ipd-discharge-field">
             <input
               id="ipd-active-admission-patient-name"
+              aria-label="Patient Name (Auto-filled)"
               value={selectedPatient ? patientName(selectedPatient) || selectedPatient.uhid : ''}
-              placeholder="Select a patient above"
-              readOnly
+               readOnly
             />
             {selectedPatient && <CheckCircle2 size={18} aria-label="Verified patient" />}
           </div>
         </div>
         <div className="ipd-discharge-field">
-          <label htmlFor="ipd-active-admission">
-            Active admission{admissions.length === 1 ? ' (Auto-filled)' : ''}
+          <label
+            className={admissions.length === 1 ? 'ipd-auto-filled-label' : undefined}
+            htmlFor="ipd-active-admission"
+          >
+            Active admission
+            {admissions.length === 1 && <small aria-hidden="true">Auto-filled</small>}
           </label>
           {admissions.length === 1 ? (
             <input
               id="ipd-active-admission"
+              aria-label="Active admission (Auto-filled)"
               value={admissions[0].admissionNumber || admissions[0].id}
               readOnly
             />

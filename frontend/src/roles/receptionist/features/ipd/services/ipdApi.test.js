@@ -8,6 +8,8 @@ import {
   fetchAvailableBeds,
   fetchAdmissionsPage,
   fetchEligibleDoctors,
+  fetchAdmissionBillingLedger,
+  fetchAdmissionBillingPreview,
 } from './ipdApi';
 
 const { sessionApiFetch } = vi.hoisted(() => ({
@@ -32,6 +34,40 @@ function response(data) {
 describe('IPD census API pagination', () => {
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('loads the admission billing ledger for financial verification', async () => {
+    apiFetch.mockResolvedValue(response({
+      items: [],
+      unappliedDeposit: 500,
+      payments: [{ amount: 400, status: 'VERIFIED' }],
+      refunds: [],
+    }));
+
+    const ledger = await fetchAdmissionBillingLedger('admission-1');
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/admissions/admission-1/billing/ledger',
+      expect.any(Object),
+    );
+    expect(ledger.payments).toEqual([{ amount: 400, status: 'VERIFIED' }]);
+  });
+
+  it('loads the running IPD billing preview', async () => {
+    apiFetch.mockResolvedValue(response({
+      finalCalculation: false,
+      postedIpdCharges: 500,
+      estimatedUnpostedOccupancyCharges: 250,
+      successfullyAllocatedPayments: 100,
+    }));
+
+    const preview = await fetchAdmissionBillingPreview('admission-1');
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/admissions/admission-1/billing/preview',
+      expect.any(Object),
+    );
+    expect(preview.estimatedUnpostedOccupancyCharges).toBe(250);
   });
 
   it('loads every admission page and retains the backend total', async () => {

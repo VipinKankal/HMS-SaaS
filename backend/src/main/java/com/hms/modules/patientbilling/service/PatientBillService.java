@@ -335,6 +335,139 @@ public class PatientBillService {
         return buildResponse(saved);
     }
 
+    @Transactional
+    public PatientBillResponse appendIpdCharges(UUID billId, UUID admissionId, List<UUID> chargeIds) {
+        authorizationService.requirePermission(PERMISSION_CREATE);
+        if (chargeIds == null || chargeIds.isEmpty()) {
+            throw new BusinessValidationException("IPD_CHARGES_REQUIRED", "At least one accrued IPD charge is required");
+        }
+
+        requireScoped(billId);
+        PatientBill bill = repository.findForUpdate(billId)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Patient bill not found"));
+        if (!STATUS_ISSUED.equals(bill.getStatus())) {
+            throw new ConflictException("IPD_BILL_NOT_ISSUED", "Accrued charges require the issued admission invoice");
+        }
+        if (!ipdPolicy.isIpdBill(billId)
+                || !Boolean.TRUE.equals(radiologyJdbc.queryForObject("""
+                        select exists(
+                            select 1 from patient_bill_items i
+                            join patient_charges c on c.id=i.patient_charge_id
+                            where i.patient_bill_id=? and c.admission_id=?
+                        )
+                        """, Boolean.class, billId, admissionId))) {
+            throw new ConflictException("IPD_BILL_ADMISSION_MISMATCH",
+                    "Accrued charges must be appended to an invoice for the same admission");
+        }
+
+        List<UUID> distinctChargeIds = List.copyOf(new java.util.LinkedHashSet<>(chargeIds));
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
+        List<PatientCharge> charges = chargeRepository.findByIdInAndOrganizationIdAndBranchId(
+                distinctChargeIds, organizationId, branchId);
+        if (charges.size() != distinctChargeIds.size()) {
+            throw new ResourceNotFoundException(CHARGE_NOT_FOUND_CODE, "One or more IPD charges were not found");
+        }
+        var request = new PatientBillCreateRequest(
+                bill.getPatientId(), distinctChargeIds, null, admissionId, null, null, null, null, null);
+        ipdPolicy.validate(charges, request, BigDecimal.ZERO);
+
+        Instant now = Instant.now();
+        BigDecimal addedGross = BigDecimal.ZERO;
+        BigDecimal addedTax = BigDecimal.ZERO;
+        List<PatientBillItem> items = new ArrayList<>();
+        List<PatientTaxRecord> taxRecords = new ArrayList<>();
+        for (PatientCharge charge : charges) {
+            validateChargeForBill(charge, request);
+            if (Boolean.TRUE.equals(radiologyJdbc.queryForObject(
+                    "select exists(select 1 from patient_bill_items where patient_charge_id=?)",
+                    Boolean.class, charge.getId()))) {
+                throw new ConflictException(CHARGE_INVALID_CODE, "An IPD charge is already attached to an invoice");
+            }
+
+            ServiceMaster service = serviceMasterRepository.findById(charge.getServiceId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            SERVICE_NOT_FOUND_CODE, "Service master not found"));
+            authorizationService.requireOrganizationMatch(service.getOrganizationId());
+
+            PatientBillItem item = new PatientBillItem();
+            UUID itemId = UUID.randomUUID();
+            item.setId(itemId);
+            item.setPatientBillId(billId);
+            item.setPatientChargeId(charge.getId());
+            item.setServiceNameSnapshot(service.getName());
+            item.setQuantity(charge.getQuantity());
+            item.setUnitPrice(charge.getUnitPrice());
+            item.setGrossAmount(charge.getGrossAmount());
+            item.setDiscountAmount(BigDecimal.ZERO);
+            item.setTaxableAmount(charge.getGrossAmount());
+            item.setCreatedAt(now);
+            item.setUpdatedAt(now);
+
+            BigDecimal tax = BigDecimal.ZERO;
+            IpdBillPolicy.TaxSnapshot ipdTax = ipdPolicy.tax(charge);
+            if (ipdTax != null && ipdTax.rate().signum() > 0) {
+                tax = item.getTaxableAmount().multiply(ipdTax.rate())
+                        .divide(BigDecimal.valueOf(100), MONEY_SCALE, RoundingMode.HALF_UP);
+                PatientTaxRecord taxRecord = new PatientTaxRecord();
+                taxRecord.setPatientBillItemId(itemId);
+                taxRecord.setIpdTaxVersionId(ipdTax.id());
+                taxRecord.setTaxName(ipdTax.code());
+                taxRecord.setTaxCode(ipdTax.code());
+                taxRecord.setRate(ipdTax.rate());
+                taxRecord.setTaxableAmount(item.getTaxableAmount());
+                taxRecord.setTaxAmount(tax);
+                taxRecord.setCreatedAt(now);
+                taxRecords.add(taxRecord);
+            }
+            item.setTaxAmount(tax);
+            item.setTotalAmount(item.getTaxableAmount().add(tax));
+            items.add(item);
+            addedGross = addedGross.add(charge.getGrossAmount());
+            addedTax = addedTax.add(tax);
+        }
+
+        BigDecimal gross = zeroIfNull(bill.getGrossAmount()).add(addedGross);
+        BigDecimal discount = zeroIfNull(bill.getDiscountAmount());
+        BigDecimal taxable = gross.subtract(discount);
+        BigDecimal tax = zeroIfNull(bill.getTaxAmount()).add(addedTax);
+        BigDecimal rawTotal = taxable.add(tax);
+        BigDecimal grandTotal = rawTotal.setScale(0, RoundingMode.HALF_UP);
+        BigDecimal totalDelta = grandTotal.subtract(zeroIfNull(bill.getGrandTotal()));
+
+        bill.setGrossAmount(gross);
+        bill.setDiscountAmount(discount);
+        bill.setTaxableAmount(taxable);
+        bill.setTaxAmount(tax);
+        bill.setRoundOff(grandTotal.subtract(rawTotal));
+        bill.setGrandTotal(grandTotal);
+        bill.setOutstandingAmount(zeroIfNull(bill.getOutstandingAmount()).add(totalDelta));
+        bill.setUpdatedAt(now);
+        PatientBill savedBill = repository.save(bill);
+
+        for (PatientTaxRecord taxRecord : taxRecords) {
+            taxRecord.setPatientBillId(billId);
+        }
+        itemRepository.saveAll(items);
+        if (!taxRecords.isEmpty()) {
+            taxRecordRepository.saveAll(taxRecords);
+        }
+
+        for (PatientCharge charge : charges) {
+            charge.setStatus(CHARGE_STATUS_BILLED);
+            charge.setUpdatedAt(now);
+        }
+        chargeRepository.saveAll(charges);
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "PATIENT_BILL_APPEND_IPD_CHARGES", AUDIT_ENTITY_TYPE, savedBill.getId())
+                .withPatient(savedBill.getPatientId()));
+        return buildResponse(savedBill);
+    }
+
+    private static BigDecimal zeroIfNull(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
     private PatientBillResponse buildResponse(PatientBill bill) {
         return PatientBillMapper.toResponse(
                 bill,

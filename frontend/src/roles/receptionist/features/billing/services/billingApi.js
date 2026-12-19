@@ -11,7 +11,9 @@ async function request(path, options = {}) {
   });
   const body = await response.json().catch(() => null);
   if (!response.ok || body?.success === false) {
-    throw new Error(body?.message || body?.error?.message || `Request failed (${response.status}).`);
+    throw new Error(
+      body?.message || body?.error?.message || `Request failed (${response.status}).`
+    );
   }
   return body?.data ?? body;
 }
@@ -35,8 +37,10 @@ async function fetchAllPages(pathForPage) {
 }
 
 export function fetchPatientCharges(patientId) {
-  const params = new URLSearchParams({ patientId, page: '0', size: '100' });
-  return fetchPage(`/api/v1/patient-charges?${params}`);
+  return fetchAllPages((page) => {
+    const params = new URLSearchParams({ patientId, page: String(page), size: '100' });
+    return `/api/v1/patient-charges?${params}`;
+  });
 }
 
 export function fetchPatientBills(patientId) {
@@ -105,5 +109,15 @@ export function recordPatientPayment(billId, payload, idempotencyKey) {
     method: 'POST',
     body: payload,
     headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+  });
+}
+
+export function fetchPatientReceiptByPayment(paymentId) {
+  return request(`/api/v1/patient-receipts/payment/${encodeURIComponent(paymentId)}`);
+}
+
+export function postAdmissionAccruedCharges(admissionId) {
+  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/accrue`, {
+    method: 'POST',
   });
 }

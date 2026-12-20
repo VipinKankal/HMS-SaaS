@@ -14,6 +14,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.security.AuthorizationService;
@@ -23,8 +25,10 @@ import com.hms.modules.laboratory.entity.LabOrderItem;
 import com.hms.modules.laboratory.repository.LabOrderItemRepository;
 import com.hms.modules.laboratory.repository.LabOrderRepository;
 import com.hms.modules.laboratory.service.LabOrderBillingService;
+import com.hms.modules.patientbilling.service.PatientBillService;
 import com.hms.modules.patientbilling.entity.PatientCharge;
 import com.hms.modules.patientbilling.repository.PatientChargeRepository;
+import com.hms.modules.pricing.service.LaboratoryPricing;
 
 @ExtendWith(MockitoExtension.class)
 class LabOrderBillingServiceTest {
@@ -35,6 +39,8 @@ class LabOrderBillingServiceTest {
     @Mock private AuthorizationService authorizationService;
     @Mock private AuditService auditService;
     @Mock private JdbcTemplate jdbc;
+    @Mock private LaboratoryPricing pricing;
+    @Mock private PatientBillService patientBills;
 
     @InjectMocks private LabOrderBillingService service;
 
@@ -84,5 +90,26 @@ class LabOrderBillingServiceTest {
         assertThatThrownBy(() -> service.createCharge(orderItemId))
                 .isInstanceOf(BusinessValidationException.class)
                 .satisfies(ex -> assertThat(((BusinessValidationException) ex).getCode()).isEqualTo("LAB_PRICING_PENDING"));
+    }
+
+    @Test void orderCreationLeavesUnpricedItemClinicalWithoutCreatingACharge() {
+        UUID orderItemId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        LabOrderItem noPrice = item(orderItemId, orderId);
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order(orderId, organizationId)));
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        when(orderItemRepository.findByLabOrderId(orderId)).thenReturn(java.util.List.of(noPrice));
+
+        assertThat(service.billOrderAfterCreation(orderId)).isNull();
+
+        verify(chargeRepository, never()).save(org.mockito.ArgumentMatchers.any());
+        verify(patientBills, never()).createIssuedForLaboratoryOrder(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test void missingPriceIsExposedAsPendingPricing() {
+        LabOrderItem noPrice = item(UUID.randomUUID(), UUID.randomUUID());
+
+        assertThat(service.billingStatus(noPrice)).isEqualTo("PENDING_PRICING");
     }
 }

@@ -11,6 +11,10 @@ public final class LabOrderMapper {
     private LabOrderMapper() { }
 
     public static LabOrderResponse toResponse(LabOrder entity, List<LabOrderItem> items) {
+        return toResponse(entity, items, null);
+    }
+
+    public static LabOrderResponse toResponse(LabOrder entity, List<LabOrderItem> items, String billingStatus) {
         List<LabOrderItemResponse> itemResponses = items.stream()
                 .map(LabOrderItemMapper::toResponse)
                 .toList();
@@ -29,6 +33,7 @@ public final class LabOrderMapper {
                 entity.getOrderedAt(),
                 itemResponses,
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                billingStatus);
     }
 }

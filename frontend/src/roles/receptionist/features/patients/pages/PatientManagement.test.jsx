@@ -1,5 +1,5 @@
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import { PatientManagement } from './PatientManagement';
 import { fetchPatientProfile, fetchPatientDirectory } from '../services/patientApi';

@@ -131,6 +131,7 @@ export function IPDDischargeForm({
   const [activeAdmission, setActiveAdmission] = useState(initialAdmission);
   const [assignment, setAssignment] = useState(null);
   const [bed, setBed] = useState(null);
+  const [placementLoading, setPlacementLoading] = useState(false);
   const [effectiveDischargeAt, setEffectiveDischargeAt] = useState(localDischargeTime);
   const [dischargeType, setDischargeType] = useState('');
   const [dischargeReason, setDischargeReason] = useState('');
@@ -327,14 +328,32 @@ export function IPDDischargeForm({
 
   useEffect(() => {
     let active = true;
-    if (!admissionId) return () => { active = false; };
-    fetchActiveBedAssignment(admissionId, sessionRole).then(async (activeAssignment) => {
-      if (!active) return;
-      setAssignment(activeAssignment);
-      if (activeAssignment?.bedId) setBed(await fetchBed(activeAssignment.bedId, sessionRole));
-    }).catch((requestError) => {
-      if (active) setError(requestError.message || 'Admission placement could not be loaded.');
-    });
+    if (!admissionId) {
+      setAssignment(null);
+      setBed(null);
+      setPlacementLoading(false);
+      return () => { active = false; };
+    }
+
+    setAssignment(null);
+    setBed(null);
+    setPlacementLoading(true);
+    const loadPlacement = async () => {
+      try {
+        const activeAssignment = await fetchActiveBedAssignment(admissionId, sessionRole);
+        if (!active) return;
+        setAssignment(activeAssignment);
+        if (activeAssignment?.bedId) {
+          const currentBed = await fetchBed(activeAssignment.bedId, sessionRole);
+          if (active) setBed(currentBed);
+        }
+      } catch (requestError) {
+        if (active) setError(requestError.message || 'Admission placement could not be loaded.');
+      } finally {
+        if (active) setPlacementLoading(false);
+      }
+    };
+    void loadPlacement();
     return () => { active = false; };
   }, [admissionId, sessionRole]);
 
@@ -464,11 +483,15 @@ export function IPDDischargeForm({
           <div className="ipd-discharge-clearance-grid">
             <section className="ipd-discharge-location" aria-labelledby="ipd-discharge-location-title">
               <h4 id="ipd-discharge-location-title"><MapPin size={15} /> Discharge patient from</h4>
-                <dl className="ipd-discharge-location-grid">
-                  <div><span>Ward - {bed?.wardName || bed?.wardId}</span></div>
-                  <div><span>Room - {bed?.roomNumber || bed?.roomId}</span></div>
-                  <div><span>Bed - {bed?.bedNumber || bed?.id} </span></div>
-                </dl>
+                {placementLoading ? (
+                  <p role="status">Loading current ward, room and bed…</p>
+                ) : (
+                  <dl className="ipd-discharge-location-grid">
+                    <div><span>Ward - {bed?.wardName || bed?.wardId}</span></div>
+                    <div><span>Room - {bed?.roomNumber || bed?.roomId}</span></div>
+                    <div><span>Bed - {bed?.bedNumber || bed?.id} </span></div>
+                  </dl>
+                )}
             </section>
 
             <section className="ipd-medical-clearance" aria-labelledby="ipd-medical-clearance-title">
@@ -611,12 +634,20 @@ export function IPDDischargeForm({
                   <div><dt><RotateCcw size={12} /> Total Refund</dt><dd>{formatCurrency(patientFinancials?.totalRefund ?? refundsAmount)}</dd></div>
                 </dl>
                 <h5>Payment actions</h5>
-                {onOpenBilling && (
+                {(onOpenBilling || onCollectPayment || onRefundPayment) && (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px' }}>
-                    <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><History size={12} strokeWidth={2.2} /> Payment history</button>
-                    <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><History size={12} strokeWidth={2.2} /> Refund history</button>
-                    <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><CreditCard size={12} strokeWidth={2.2} /> Collect payment  </button>
-                    <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><RotateCcw size={12} strokeWidth={2.2} /> Payment refund  </button>
+                    {onOpenBilling && (
+                      <>
+                        <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><History size={12} strokeWidth={2.2} /> Payment history</button>
+                        <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><History size={12} strokeWidth={2.2} /> Refund history</button>
+                      </>
+                    )}
+                    {(onCollectPayment || onOpenBilling) && (
+                      <button type="button" onClick={onCollectPayment || onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><CreditCard size={12} strokeWidth={2.2} /> Collect payment</button>
+                    )}
+                    {(onRefundPayment || onOpenBilling) && (
+                      <button type="button" onClick={onRefundPayment || onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><RotateCcw size={12} strokeWidth={2.2} /> Payment refund</button>
+                    )}
                   </div>
                 )}
               </aside>

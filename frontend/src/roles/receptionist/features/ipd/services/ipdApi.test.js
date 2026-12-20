@@ -4,12 +4,15 @@ import { apiFetch } from '../../../../../services/apiClient';
 import { getSessionManager } from '../../../../../services/sessionManager';
 import {
   fetchRoom,
+  transferBed,
   fetchAllAdmissions,
   fetchAvailableBeds,
   fetchAdmissionsPage,
   fetchEligibleDoctors,
+  fetchBedTransferHistory,
   fetchAdmissionBillingLedger,
   fetchAdmissionBillingPreview,
+  fetchAdmissionBillingReconciliation,
 } from './ipdApi';
 
 const { sessionApiFetch } = vi.hoisted(() => ({
@@ -51,6 +54,45 @@ describe('IPD census API pagination', () => {
       expect.any(Object),
     );
     expect(ledger.payments).toEqual([{ amount: 400, status: 'VERIFIED' }]);
+  });
+
+  it('loads IPD bill reconciliation for transfer payment', async () => {
+    apiFetch.mockResolvedValue(response({
+      bills: [{ id: 'bill-1', status: 'ISSUED', outstanding_amount: 750 }],
+      outstanding: 750,
+      currencyCode: 'INR',
+    }));
+
+    const reconciliation = await fetchAdmissionBillingReconciliation('admission-1');
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/admissions/admission-1/billing/reconciliation',
+      expect.any(Object),
+    );
+    expect(reconciliation.bills[0].outstanding_amount).toBe(750);
+    expect(reconciliation.currencyCode).toBe('INR');
+  });
+
+  it('sends the mandatory payment choice with the transfer request', async () => {
+    sessionApiFetch.mockResolvedValue(response({ id: 'assignment-next' }));
+
+    await transferBed('admission-1', {
+      bedId: 'bed-next',
+      reason: 'Clinical requirement',
+      paymentChoice: 'PAY_NOW',
+    }, 'RECEPTIONIST');
+
+    expect(sessionApiFetch).toHaveBeenCalledWith(
+      '/api/v1/admissions/admission-1/bed-transfer',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          bedId: 'bed-next',
+          reason: 'Clinical requirement',
+          paymentChoice: 'PAY_NOW',
+        }),
+      }),
+    );
   });
 
   it('loads the running IPD billing preview', async () => {
@@ -201,6 +243,26 @@ describe('IPD census API pagination', () => {
     expect(sessionApiFetch).toHaveBeenCalledWith(
       '/api/v1/rooms/room-1',
       expect.any(Object),
+    );
+  });
+
+  it('loads transfer history for an admission', async () => {
+    const history = [{ transferredAt: '2026-12-20T08:00:00Z' }];
+    apiFetch.mockResolvedValue(response(history));
+
+    await expect(fetchBedTransferHistory('admission-1')).resolves.toEqual(history);
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/admissions/admission-1/bed-transfer-history',
+      expect.any(Object),
+    );
+  });
+
+  it('rejects malformed transfer-history responses', async () => {
+    apiFetch.mockResolvedValue(response({ content: [] }));
+
+    await expect(fetchBedTransferHistory('admission-1')).rejects.toThrow(
+      'The bed transfer history response is invalid.',
     );
   });
 });

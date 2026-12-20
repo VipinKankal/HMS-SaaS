@@ -171,6 +171,11 @@ public class AuditService {
                     organizationId, branchId, userId, oldValues, newValues);
         }
 
+        public AuditEntry withBranch(UUID branchId) {
+            return new AuditEntry(module, action, entityType, entityId, patientId,
+                    organizationId, branchId, userId, oldValues, newValues);
+        }
+
         public AuditEntry withSnapshot(Object oldValues, Object newValues) {
             return new AuditEntry(module, action, entityType, entityId, patientId,
                     organizationId, branchId, userId, oldValues, newValues);

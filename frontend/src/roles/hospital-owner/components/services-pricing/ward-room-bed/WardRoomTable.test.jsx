@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { it, expect, describe } from 'vitest';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 
 import WardRoomTable from './WardRoomTable';
 

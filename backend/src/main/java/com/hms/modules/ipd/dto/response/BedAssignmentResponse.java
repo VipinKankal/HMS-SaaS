@@ -1,5 +1,6 @@
 package com.hms.modules.ipd.dto.response;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -13,5 +14,7 @@ public record BedAssignmentResponse(
         UUID assignedBy,
         String releaseReason,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        BigDecimal ipdDailyTariff,
+        String ipdCurrencyCode
 ) { }

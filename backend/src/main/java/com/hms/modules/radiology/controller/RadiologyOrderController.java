@@ -18,6 +18,7 @@ import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.radiology.dto.request.RadiologyOrderRequest;
+import com.hms.modules.radiology.dto.request.RadiologyOrderCancellationRequest;
 import com.hms.modules.radiology.dto.response.RadiologyOrderResponse;
 import com.hms.modules.radiology.dto.response.RadiologyStudyResponse;
 import com.hms.modules.radiology.dto.request.RadiologyScheduleRequest;
@@ -59,6 +60,14 @@ public class RadiologyOrderController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 service.create(request), "Radiology order created", requestId));
+    }
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<ApiResponse<RadiologyOrderResponse>> cancel(
+            @PathVariable UUID id,
+            @Valid @RequestBody RadiologyOrderCancellationRequest request,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.cancel(id, request.reason()), "Radiology order cancelled", requestId));
     }
     @PostMapping("/{orderId}/schedule")
     public ResponseEntity<ApiResponse<RadiologyStudyResponse>> schedule(

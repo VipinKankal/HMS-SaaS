@@ -4,15 +4,15 @@ import {
   X,
   Edit3,
   Trash2,
+  Wrench,
   FileText,
+  Sparkles,
   BedDouble,
   Building2,
   ShieldCheck,
   ChevronRight,
   ClipboardList,
   CalendarCheck,
-  Wrench,
-  Sparkles,
 } from 'lucide-react';
 
 export function RecordDetailsPanel({

@@ -21,7 +21,7 @@ public class RadiologyBillingController {
         return ApiResponse.success(billing.preview(id),"Imaging charge preview",null);
     }
     @PostMapping("/orders/{id}/charge") public Object charge(@PathVariable UUID id) {
-        return ApiResponse.success(billing.charge(id),"Imaging charge snapshot",null);
+        return ApiResponse.success(billing.chargeAndBill(id),"Imaging charge snapshot",null);
     }
     @GetMapping("/effective/{id}") public Object effective(@PathVariable UUID id) {
         auth.requireAnyRole("RECEPTIONIST","HOSPITAL_ADMIN","HOSPITAL_OWNER","DOCTOR","RADIOLOGY_STAFF");

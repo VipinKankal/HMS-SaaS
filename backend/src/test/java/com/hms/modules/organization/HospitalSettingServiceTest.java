@@ -19,6 +19,7 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.modules.organization.dto.request.HospitalSettingRequest;
 import com.hms.modules.organization.dto.response.HospitalSettingResponse;
 import com.hms.modules.organization.entity.HospitalSetting;
+import com.hms.modules.organization.entity.Organization;
 import com.hms.modules.organization.repository.HospitalSettingRepository;
 import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.modules.organization.service.HospitalSettingService;
@@ -46,6 +47,7 @@ class HospitalSettingServiceTest {
     void updateCreatesSingletonWhenAbsent() throws Exception {
         UUID organizationId = UUID.randomUUID();
         when(organizationRepository.existsById(organizationId)).thenReturn(true);
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization()));
         when(repository.findByOrganizationId(organizationId)).thenReturn(Optional.empty());
         when(repository.save(any(HospitalSetting.class))).thenAnswer(invocation -> {
             HospitalSetting entity = invocation.getArgument(0);
@@ -69,6 +71,7 @@ class HospitalSettingServiceTest {
         HospitalSetting existing = new HospitalSetting();
         existing.setOrganizationId(organizationId);
         when(organizationRepository.existsById(organizationId)).thenReturn(true);
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization()));
         when(repository.findByOrganizationId(organizationId)).thenReturn(Optional.of(existing));
         when(repository.save(any(HospitalSetting.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -82,6 +85,7 @@ class HospitalSettingServiceTest {
     void getThrowsNotFoundWhenSettingMissing() {
         UUID organizationId = UUID.randomUUID();
         when(organizationRepository.existsById(organizationId)).thenReturn(true);
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization()));
         when(repository.findByOrganizationId(organizationId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.get(organizationId))
@@ -105,5 +109,13 @@ class HospitalSettingServiceTest {
         Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
         field.set(target, value);
+    }
+
+    private static Organization organization() {
+        Organization organization = new Organization();
+        organization.setName("Acme Hospital");
+        organization.setTimezone("Asia/Kolkata");
+        organization.setCurrencyCode("INR");
+        return organization;
     }
 }

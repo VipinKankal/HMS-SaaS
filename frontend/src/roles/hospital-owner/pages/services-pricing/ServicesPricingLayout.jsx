@@ -16,6 +16,7 @@ import {
   FileClock,
   UserRound,
   Building2,
+  Settings2,
   HeartPulse,
   CircleHelp,
   UsersRound,
@@ -26,7 +27,6 @@ import {
   FlaskConical,
   ClipboardList,
   LayoutDashboard,
-  Settings2,
 } from 'lucide-react';
 
 import { useIpdPricing } from '../../hooks/services-pricing/useIpdPricing';
@@ -44,6 +44,7 @@ import { useLaboratoryPricing } from '../../hooks/services-pricing/useLaboratory
 import OwnerStaffManagement from '../../components/staff-management/OwnerStaffManagement';
 import { useWardRoomBedPricing } from '../../hooks/services-pricing/useWardRoomBedPricing';
 import OwnerAdminInvitations from '../../components/admin-invitations/OwnerAdminInvitations';
+import HospitalSettingsPanel from '../../components/hospital-settings/HospitalSettingsPanel';
 import { pricingComponentsByModule } from '../../components/services-pricing/moduleComponents';
 import PricingConfirmDialog from '../../components/services-pricing/common/PricingConfirmDialog';
 import { getAuth, SESSION_KEYS, hasSessionPermission } from '../../../../services/sessionManager';
@@ -51,7 +52,6 @@ import DoctorMonitoring from '../../components/doctor-management/doctor-overview
 import CarePointIpdPricing from '../../components/services-pricing/ipd-pricing/CarePointIpdPricing';
 import OwnerPlanRecommendations from '../../components/plan-recommendations/OwnerPlanRecommendations';
 import CarePointWardPricing from '../../components/services-pricing/ward-room-bed/CarePointWardPricing';
-import HospitalSettingsPanel from '../../components/hospital-settings/HospitalSettingsPanel';
 import {
   titles,
   modules,

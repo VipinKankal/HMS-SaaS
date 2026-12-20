@@ -46,17 +46,34 @@ class RadiologyBillingIntegrationTest {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of()));
     }
     void publish(String mode,String price,Instant at,UUID base) {
-        var preview=pricing.preview(new RadiologyPricing.Batch(mode,"EXACT",List.of(new RadiologyPricing.Row(procedure,null,new BigDecimal(price),at,"Approved invoice test",base))));
+        publish(procedure,mode,price,at,base);
+    }
+    void publish(UUID procedureId,String mode,String price,Instant at,UUID base) {
+        var preview=pricing.preview(new RadiologyPricing.Batch(mode,"EXACT",List.of(new RadiologyPricing.Row(procedureId,null,new BigDecimal(price),at,"Approved invoice test",base))));
         assertThat(preview.valid()).as(preview.rows().toString()).isTrue();pricing.publish(preview.operationId());
     }
     @Test void issuedInvoicePreservesItsSnapshotAfterRevision() {
         var base=pricing.resolve(org,procedure,branch,Instant.now());login("RECEPTIONIST");
-        var charge=billing.charge(order);assertThat(billing.charge(order).get("id")).isEqualTo(charge.get("id"));
-        var invoice=bills.create(new PatientBillCreateRequest(patient,List.of((UUID)charge.get("id")),null,null,null,null,null,null,null));
-        bills.issue(invoice.id());login("HOSPITAL_OWNER");publish("REVISION","1500",Instant.now(),base.versionId());
-        var historical=bills.get(invoice.id());assertThat(historical.grandTotal()).isEqualByComparingTo("1000");
+        var charge=billing.chargeAndBill(order);assertThat(billing.chargeAndBill(order).get("id")).isEqualTo(charge.get("id"));
+        UUID invoiceId=jdbc.queryForObject("select patient_bill_id from patient_bill_items where patient_charge_id=?",UUID.class,charge.get("id"));
+        var historical=bills.get(invoiceId);assertThat(historical.status()).isEqualTo("ISSUED");
+        login("HOSPITAL_OWNER");publish("REVISION","1500",Instant.now(),base.versionId());
+        historical=bills.get(invoiceId);assertThat(historical.grandTotal()).isEqualByComparingTo("1000");
         assertThat(historical.items()).singleElement().satisfies(item->{assertThat(item.unitPrice()).isEqualByComparingTo("1000");assertThat(item.serviceNameSnapshot()).isEqualTo("Chest X-Ray");});
         assertThat(pricing.resolve(org,procedure,branch,Instant.now()).price()).isEqualByComparingTo("1500");
+    }
+    @Test void missingPriceRemainsClinicalAndResolutionDoesNotCollect(){
+        UUID unpricedProcedure=UUID.randomUUID(),unpricedOrder=UUID.randomUUID();
+        jdbc.update("insert into radiology_procedures(id,organization_id,name,code,status) values(?,?,'Unpriced Imaging',?,'ACTIVE')",unpricedProcedure,org,unpricedProcedure.toString());
+        jdbc.update("insert into radiology_orders(id,organization_id,branch_id,patient_id,procedure_id,status,ordered_at) values(?,?,?,?,?,'ORDERED',now())",unpricedOrder,org,branch,patient,unpricedProcedure);
+        login("HOSPITAL_OWNER");
+        assertThat(billing.billOrderAfterCreation(unpricedOrder)).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from patient_charges where radiology_order_id=?",Integer.class,unpricedOrder)).isZero();
+        publish(unpricedProcedure,"INITIAL","1000",Instant.now().minusSeconds(1),null);
+        var bill=billing.billOrderAfterCreation(unpricedOrder);
+        assertThat(bill).isNotNull();
+        assertThat(bill.status()).isEqualTo("ISSUED");
+        assertThat(jdbc.queryForObject("select count(*) from patient_payments where patient_bill_id=?",Integer.class,bill.id())).isZero();
     }
     @Test void receptionistCannotApplyUnapprovedImagingDiscount() {
         login("RECEPTIONIST");var charge=billing.charge(order);

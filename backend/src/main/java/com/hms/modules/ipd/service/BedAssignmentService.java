@@ -5,6 +5,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -19,6 +21,7 @@ import com.hms.security.AuthorizationService;
 import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
 import com.hms.modules.ipd.dto.request.BedReleaseRequest;
 import com.hms.modules.ipd.dto.response.BedAssignmentResponse;
+import com.hms.modules.ipd.dto.response.BedTransferHistoryResponse;
 import com.hms.modules.ipd.entity.Admission;
 import com.hms.modules.ipd.entity.Bed;
 import com.hms.modules.ipd.entity.BedAssignment;
@@ -27,6 +30,11 @@ import com.hms.modules.ipd.repository.AdmissionRepository;
 import com.hms.modules.ipd.repository.BedAssignmentRepository;
 import com.hms.modules.ipd.repository.BedRepository;
 import com.hms.modules.ipd.repository.DischargeRepository;
+import com.hms.modules.ipd.repository.RoomRepository;
+import com.hms.modules.ipd.repository.WardRepository;
+import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserRepository;
+
 @Service
 public class BedAssignmentService {
 
@@ -53,14 +61,19 @@ public class BedAssignmentService {
     private final BedAllocationPolicy allocationPolicy;
     private final IpdTariffSnapshots tariffSnapshots;
     private final FacilitySetupService facilitySetup;
+    private final RoomRepository roomRepository;
+    private final WardRepository wardRepository;
+    private final UserRepository userRepository;
 
     public BedAssignmentService(BedAssignmentRepository repository,
-                                BedRepository bedRepository,
-                                AdmissionRepository admissionRepository,
-                                DischargeRepository dischargeRepository,
-                                AuthorizationService authorizationService,
-                                AuditService auditService, BedAllocationPolicy allocationPolicy,
-                                IpdTariffSnapshots tariffSnapshots, FacilitySetupService facilitySetup) {
+            BedRepository bedRepository,
+            AdmissionRepository admissionRepository,
+            DischargeRepository dischargeRepository,
+            AuthorizationService authorizationService,
+            AuditService auditService, BedAllocationPolicy allocationPolicy,
+            IpdTariffSnapshots tariffSnapshots, FacilitySetupService facilitySetup,
+            RoomRepository roomRepository, WardRepository wardRepository,
+            UserRepository userRepository) {
         this.repository = repository;
         this.bedRepository = bedRepository;
         this.admissionRepository = admissionRepository;
@@ -70,6 +83,9 @@ public class BedAssignmentService {
         this.allocationPolicy = allocationPolicy;
         this.tariffSnapshots = tariffSnapshots;
         this.facilitySetup = facilitySetup;
+        this.roomRepository = roomRepository;
+        this.wardRepository = wardRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional
@@ -103,7 +119,7 @@ public class BedAssignmentService {
     public BedAssignmentResponse transferBed(UUID admissionId, BedAssignmentRequest request) {
         Admission admission = requireAdmission(admissionId);
         requireTenantScope(admission);
-        requireAssignable(admission);
+        requireAdmittedForTransfer(admission);
         boolean excludedRole = authorizationService.hasRole("HOSPITAL_OWNER")
                 || authorizationService.hasRole("DOCTOR")
                 || authorizationService.hasRole("SUPER_ADMIN");
@@ -116,6 +132,13 @@ public class BedAssignmentService {
         if (request.reason() == null || request.reason().isBlank()) {
             throw new BusinessValidationException("TRANSFER_REASON_REQUIRED",
                     "A transfer reason is required.");
+        }
+        String paymentChoice = request.paymentChoice() == null
+                ? ""
+                : request.paymentChoice().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!Set.of("PAY_NOW", "PAY_LATER").contains(paymentChoice)) {
+            throw new BusinessValidationException("INVALID_PAYMENT_CHOICE",
+                    "Choose Pay Now or Pay Later for the bed transfer.");
         }
         requireNoDischargeDraft(admissionId);
         BedAssignment current = repository
@@ -139,7 +162,8 @@ public class BedAssignmentService {
         markOccupied(newBed);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "BED_TRANSFER", AUDIT_ENTITY_TYPE, saved.getId())
-                .withPatient(admission.getPatientId()));
+                .withPatient(admission.getPatientId())
+                .withSnapshot(null, Map.of("paymentChoice", paymentChoice)));
         auditTariffMatch(saved, admission);
         return BedAssignmentMapper.toResponse(saved);
     }
@@ -169,7 +193,8 @@ public class BedAssignmentService {
         authorizationService.requirePermission("IPD_BED_RELEASE");
         requireNoDischargeDraft(admissionId);
         String reason = (request == null || request.reason() == null || request.reason().isBlank())
-                ? "BED_RELEASE" : request.reason();
+                ? "BED_RELEASE"
+                : request.reason();
         if (isDischargeReason(reason)) {
             throw new BusinessValidationException("DISCHARGE_FINALIZATION_REQUIRED",
                     "Discharge bed release is permitted only during finalized discharge");
@@ -184,21 +209,44 @@ public class BedAssignmentService {
 
     @Transactional(readOnly = true)
     public BedAssignmentResponse activeAssignment(UUID admissionId) {
-        Admission admission = admissionRepository.findByIdAndOrganizationId(
-                        admissionId, authorizationService.requireOrganizationId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        ADMISSION_NOT_FOUND_CODE, "Admission not found"));
-        if (!authorizationService.hasRole("HOSPITAL_OWNER")
-                && !authorizationService.requireBranchId().equals(admission.getBranchId())) {
-            throw new ResourceNotFoundException(ADMISSION_NOT_FOUND_CODE, "Admission not found");
-        }
-        if (!authorizationService.hasRole("HOSPITAL_OWNER")) {
-            authorizationService.requireAnyPermission(
-                    "RECEP_ADMISSION_VIEW", "IPD_ADMISSION_VIEW", "IPD_BED_ASSIGN", "IPD_BED_TRANSFER");
-        }
+        requireAdmissionViewAccess(admissionId);
         return repository.findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(admissionId, ACTIVE)
                 .map(BedAssignmentMapper::toResponse)
                 .orElse(null);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<BedTransferHistoryResponse> transferHistory(UUID admissionId) {
+        Admission admission = requireAdmissionViewAccess(admissionId);
+        List<BedAssignment> assignments = repository.findByAdmissionIdOrderByAssignedAtAscIdAsc(admissionId);
+        List<BedTransferHistoryResponse> history = new ArrayList<>();
+        for (int i = 0; i + 1 < assignments.size(); i++) {
+            BedAssignment oldAssignment = assignments.get(i);
+            BedAssignment newAssignment = assignments.get(i + 1);
+            if (!RELEASED.equals(oldAssignment.getStatus())
+                    || oldAssignment.getReleasedAt() == null
+                    || !oldAssignment.getReleasedAt().equals(newAssignment.getAssignedAt())
+                    || oldAssignment.getBedId() == null
+                    || newAssignment.getBedId() == null
+                    || oldAssignment.getBedId().equals(newAssignment.getBedId())) {
+                continue;
+            }
+            BedTransferHistoryResponse.BedPlacement oldBed = placement(oldAssignment, admission);
+            BedTransferHistoryResponse.BedPlacement newBed = placement(newAssignment, admission);
+            UUID performedByUserId = newAssignment.getAssignedBy();
+            String performedByName = performedByUserId == null ? null
+                    : userRepository.findByIdAndOrganizationId(performedByUserId, admission.getOrganizationId())
+                            .map(BedAssignmentService::displayName)
+                            .orElse(null);
+            history.add(new BedTransferHistoryResponse(
+                    oldBed,
+                    newBed,
+                    oldAssignment.getReleasedAt(),
+                    oldAssignment.getReleaseReason(),
+                    performedByUserId,
+                    performedByName));
+        }
+        return history;
     }
 
     @Transactional
@@ -211,8 +259,8 @@ public class BedAssignmentService {
             throw new ConflictException(NO_ACTIVE_ASSIGNMENT_CODE,
                     "Discharge requires an active bed assignment");
         }
-        Bed bed = bedRepository.findForUpdate(assignment.getBedId()).orElseThrow(() ->
-                new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Bed not found"));
+        Bed bed = bedRepository.findForUpdate(assignment.getBedId())
+                .orElseThrow(() -> new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Bed not found"));
         authorizationService.requireOrganizationMatch(bed.getOrganizationId());
         if (!admission.getBranchId().equals(bed.getBranchId())) {
             throw new com.hms.common.exception.AuthorizationException(
@@ -286,7 +334,9 @@ public class BedAssignmentService {
         }
     }
 
-    private void releaseBedResource(UUID bedId) { releaseBedResource(bedId, false); }
+    private void releaseBedResource(UUID bedId) {
+        releaseBedResource(bedId, false);
+    }
 
     private void releaseBedResource(UUID bedId, boolean discharged) {
         if (bedId == null) {
@@ -311,8 +361,8 @@ public class BedAssignmentService {
         if (bedId == null) {
             throw new BusinessValidationException("BED_ID_REQUIRED", "A bedId is required");
         }
-        Bed bed = bedRepository.findForUpdate(bedId).orElseThrow(() ->
-                new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Bed not found"));
+        Bed bed = bedRepository.findForUpdate(bedId)
+                .orElseThrow(() -> new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Bed not found"));
         authorizationService.requireOrganizationMatch(bed.getOrganizationId());
         if (!authorizationService.requireBranchId().equals(bed.getBranchId())) {
             throw new com.hms.common.exception.AuthorizationException("BRANCH_ACCESS_DENIED",
@@ -331,8 +381,8 @@ public class BedAssignmentService {
             throw new ConflictException(NO_ACTIVE_ASSIGNMENT_CODE,
                     "Admission has no active bed assignment to transfer");
         }
-        Bed bed = bedRepository.findForUpdate(assignment.getBedId()).orElseThrow(() ->
-                new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Assigned bed not found"));
+        Bed bed = bedRepository.findForUpdate(assignment.getBedId())
+                .orElseThrow(() -> new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Assigned bed not found"));
         authorizationService.requireOrganizationMatch(bed.getOrganizationId());
         if (!Objects.equals(admission.getOrganizationId(), bed.getOrganizationId())) {
             throw new com.hms.common.exception.AuthorizationException(
@@ -356,10 +406,64 @@ public class BedAssignmentService {
         }
     }
 
+    private void requireAdmittedForTransfer(Admission admission) {
+        if (!"ADMITTED".equals(admission.getStatus())) {
+            throw new ConflictException(INVALID_ADMISSION_STATE_CODE,
+                    "Only admitted admissions may transfer beds");
+        }
+    }
+
+    private Admission requireAdmissionViewAccess(UUID admissionId) {
+        Admission admission = admissionRepository.findByIdAndOrganizationId(
+                admissionId, authorizationService.requireOrganizationId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ADMISSION_NOT_FOUND_CODE, "Admission not found"));
+        if (!authorizationService.hasRole("HOSPITAL_OWNER")
+                && !authorizationService.requireBranchId().equals(admission.getBranchId())) {
+            throw new ResourceNotFoundException(ADMISSION_NOT_FOUND_CODE, "Admission not found");
+        }
+        if (!authorizationService.hasRole("HOSPITAL_OWNER")) {
+            authorizationService.requireAnyPermission(
+                    "RECEP_ADMISSION_VIEW", "IPD_ADMISSION_VIEW", "IPD_BED_ASSIGN", "IPD_BED_TRANSFER");
+        }
+        return admission;
+    }
+
+    private BedTransferHistoryResponse.BedPlacement placement(BedAssignment assignment, Admission admission) {
+        UUID bedId = assignment.getBedId();
+        Bed bed = bedRepository.findById(bedId)
+                .orElseThrow(() -> new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Bed not found"));
+        if (!Objects.equals(bed.getOrganizationId(), admission.getOrganizationId())
+                || !Objects.equals(bed.getBranchId(), admission.getBranchId())) {
+            throw new ResourceNotFoundException(BED_NOT_FOUND_CODE, "Bed not found");
+        }
+        String wardName = bed.getWardId() == null ? null
+                : wardRepository.findById(bed.getWardId())
+                        .filter(ward -> Objects.equals(ward.getOrganizationId(), admission.getOrganizationId())
+                                && Objects.equals(ward.getBranchId(), admission.getBranchId()))
+                        .map(ward -> ward == null ? null : ward.getName())
+                        .orElse(null);
+        String roomNumber = bed.getRoomId() == null ? null
+                : roomRepository.findById(bed.getRoomId())
+                        .filter(room -> Objects.equals(room.getOrganizationId(), admission.getOrganizationId())
+                                && Objects.equals(room.getBranchId(), admission.getBranchId()))
+                        .map(room -> room.getRoomNumber())
+                        .orElse(null);
+        return new BedTransferHistoryResponse.BedPlacement(
+                bed.getId(), assignment.getId(), wardName, roomNumber, bed.getBedNumber());
+    }
+
+    private static String displayName(User user) {
+        return java.util.stream.Stream.of(user.getFirstName(), user.getMiddleName(), user.getLastName())
+                .filter(name -> name != null && !name.isBlank())
+                .map(name -> name.trim())
+                .collect(java.util.stream.Collectors.joining(" "));
+    }
+
     private Admission requireAdmission(UUID admissionId) {
         tariffSnapshots.lockAdmission(admissionId);
-        return admissionRepository.findById(admissionId).orElseThrow(() ->
-                new ResourceNotFoundException(ADMISSION_NOT_FOUND_CODE, "Admission not found"));
+        return admissionRepository.findById(admissionId)
+                .orElseThrow(() -> new ResourceNotFoundException(ADMISSION_NOT_FOUND_CODE, "Admission not found"));
     }
 
     private void requireTenantScope(Admission admission) {

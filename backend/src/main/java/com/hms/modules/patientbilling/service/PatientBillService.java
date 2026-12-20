@@ -111,6 +111,89 @@ public class PatientBillService {
     @Transactional
     public PatientBillResponse create(PatientBillCreateRequest request) {
         authorizationService.requirePermission(PERMISSION_CREATE);
+        return createValidated(request);
+    }
+
+    @Transactional
+    public PatientBillResponse createIssuedForLaboratoryOrder(PatientBillCreateRequest request) {
+        authorizationService.requireAnyPermission("LAB_ORDER_CREATE", PERMISSION_CREATE);
+        return createIssuedForClinicalOrder(request, true);
+    }
+
+    @Transactional
+    public PatientBillResponse createIssuedForRadiologyOrder(PatientBillCreateRequest request) {
+        authorizationService.requireAnyPermission("RADIOLOGY_ORDER_CREATE", PERMISSION_CREATE);
+        return createIssuedForClinicalOrder(request, false);
+    }
+
+    private PatientBillResponse createIssuedForClinicalOrder(
+            PatientBillCreateRequest request, boolean laboratory) {
+        List<PatientCharge> charges = authorizationService.hasRole("SUPER_ADMIN")
+                ? chargeRepository.findByIdIn(request.chargeIds())
+                : chargeRepository.findByIdInAndOrganizationIdAndBranchId(
+                        request.chargeIds(), authorizationService.requireOrganizationId(),
+                        authorizationService.requireBranchId());
+        if (charges.size() != request.chargeIds().size()
+                || charges.stream().anyMatch(charge -> laboratory
+                        ? charge.getLaboratoryOrderItemId() == null || charge.getRadiologyOrderId() != null
+                        : charge.getRadiologyOrderId() == null || charge.getLaboratoryOrderItemId() != null)) {
+            throw new ConflictException(CHARGE_INVALID_CODE,
+                    "Clinical order invoices can contain only charges from their own service");
+        }
+
+        java.util.Set<UUID> linkedBillIds = new java.util.LinkedHashSet<>();
+        int linkedChargeCount = 0;
+        for (UUID chargeId : request.chargeIds()) {
+            List<UUID> billIds = radiologyJdbc.queryForList(
+                    "select patient_bill_id from patient_bill_items where patient_charge_id=?",
+                    UUID.class, chargeId);
+            if (!billIds.isEmpty()) {
+                linkedChargeCount++;
+                linkedBillIds.addAll(billIds);
+            }
+        }
+        if (linkedChargeCount > 0) {
+            if (linkedChargeCount != request.chargeIds().size() || linkedBillIds.size() != 1) {
+                throw new ConflictException(CHARGE_INVALID_CODE,
+                        "Clinical order charges are linked to different invoices");
+            }
+            PatientBill bill = repository.findForUpdate(linkedBillIds.iterator().next())
+                    .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Patient bill not found"));
+            if (!request.patientId().equals(bill.getPatientId())
+                    || !authorizationService.requireOrganizationId().equals(bill.getOrganizationId())
+                    || !authorizationService.requireBranchId().equals(bill.getBranchId())) {
+                throw new ConflictException(CHARGE_INVALID_CODE,
+                        "Clinical order invoice does not match the current patient and branch");
+            }
+            if (STATUS_ISSUED.equals(bill.getStatus())) {
+                return buildResponse(bill);
+            }
+            return issueValidated(bill.getId());
+        }
+
+        if (request.admissionId() != null) {
+            List<UUID> admissionBillIds = radiologyJdbc.queryForList("""
+                    select b.id from patient_bills b
+                    where b.organization_id=? and b.branch_id=? and b.patient_id=? and b.status='ISSUED'
+                      and exists (
+                        select 1 from patient_bill_items i
+                        join patient_charges c on c.id=i.patient_charge_id
+                        where i.patient_bill_id=b.id and c.admission_id=?
+                      )
+                    order by b.created_at,b.id limit 1
+                    """, UUID.class, authorizationService.requireOrganizationId(),
+                    authorizationService.requireBranchId(), request.patientId(), request.admissionId());
+            if (!admissionBillIds.isEmpty()) {
+                return appendIpdChargesValidated(
+                        admissionBillIds.getFirst(), request.admissionId(), request.chargeIds());
+            }
+        }
+
+        PatientBillResponse bill = createValidated(request);
+        return issueValidated(bill.id());
+    }
+
+    private PatientBillResponse createValidated(PatientBillCreateRequest request) {
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
         boolean superAdmin = authorizationService.hasRole("SUPER_ADMIN");
@@ -233,9 +316,8 @@ public class PatientBillService {
             item.setTaxAmount(tax);
             item.setTotalAmount(taxable.add(tax));
             totalTax = totalTax.add(tax);
-            if (tax.signum() > 0
-                    && (ipdTax != null
-                        || (Boolean.TRUE.equals(service.getTaxApplicable()) && taxRate.signum() > 0))) {
+            if (ipdTax != null
+                    || (tax.signum() > 0 && Boolean.TRUE.equals(service.getTaxApplicable()) && taxRate.signum() > 0)) {
                 PatientTaxRecord taxRecord = new PatientTaxRecord();
                 taxRecord.setTaxName(
                         ipdTax == null ? (service.getTaxCode() == null ? "TAX" : service.getTaxCode()) : ipdTax.code());
@@ -323,6 +405,10 @@ public class PatientBillService {
     @Transactional
     public PatientBillResponse issue(UUID id) {
         authorizationService.requirePermission(PERMISSION_CREATE);
+        return issueValidated(id);
+    }
+
+    private PatientBillResponse issueValidated(UUID id) {
         PatientBill bill = requireScoped(id);
         transitionPolicy.validate(bill.getStatus(), STATUS_ISSUED);
         bill.setStatus(STATUS_ISSUED);
@@ -338,6 +424,10 @@ public class PatientBillService {
     @Transactional
     public PatientBillResponse appendIpdCharges(UUID billId, UUID admissionId, List<UUID> chargeIds) {
         authorizationService.requirePermission(PERMISSION_CREATE);
+        return appendIpdChargesValidated(billId, admissionId, chargeIds);
+    }
+
+    private PatientBillResponse appendIpdChargesValidated(UUID billId, UUID admissionId, List<UUID> chargeIds) {
         if (chargeIds == null || chargeIds.isEmpty()) {
             throw new BusinessValidationException("IPD_CHARGES_REQUIRED", "At least one accrued IPD charge is required");
         }
@@ -385,10 +475,26 @@ public class PatientBillService {
                 throw new ConflictException(CHARGE_INVALID_CODE, "An IPD charge is already attached to an invoice");
             }
 
-            ServiceMaster service = serviceMasterRepository.findById(charge.getServiceId())
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            SERVICE_NOT_FOUND_CODE, "Service master not found"));
-            authorizationService.requireOrganizationMatch(service.getOrganizationId());
+            ServiceMaster service;
+            if (charge.getRadiologyOrderId() != null) {
+                if (!branchId.equals(charge.getBranchId()))
+                    throw new BusinessValidationException("RADIOLOGY_BRANCH_DENIED",
+                            "Imaging charges must belong to the billing branch");
+                if (radiologyJdbc != null && !java.util.Objects.equals(charge.getRadiologyCurrencyCode(),
+                        radiologyJdbc.queryForObject("select currency_code from organizations where id=?",
+                                String.class, organizationId))) {
+                    throw new BusinessValidationException("RADIOLOGY_CURRENCY_CHANGED",
+                            "Imaging snapshot currency differs from the current hospital currency; an approved conversion is required");
+                }
+                service = new ServiceMaster();
+                service.setId(charge.getServiceId());
+                service.setName(charge.getRadiologyProcedureName());
+            } else {
+                service = serviceMasterRepository.findById(charge.getServiceId())
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                SERVICE_NOT_FOUND_CODE, "Service master not found"));
+                authorizationService.requireOrganizationMatch(service.getOrganizationId());
+            }
 
             PatientBillItem item = new PatientBillItem();
             UUID itemId = UUID.randomUUID();
@@ -406,7 +512,7 @@ public class PatientBillService {
 
             BigDecimal tax = BigDecimal.ZERO;
             IpdBillPolicy.TaxSnapshot ipdTax = ipdPolicy.tax(charge);
-            if (ipdTax != null && ipdTax.rate().signum() > 0) {
+            if (ipdTax != null) {
                 tax = item.getTaxableAmount().multiply(ipdTax.rate())
                         .divide(BigDecimal.valueOf(100), MONEY_SCALE, RoundingMode.HALF_UP);
                 PatientTaxRecord taxRecord = new PatientTaxRecord();
@@ -483,7 +589,24 @@ public class PatientBillService {
                                 t.getPatientBillItemId(),
                                 t.getTaxName(), t.getTaxCode(), t.getRate(), t.getTaxableAmount(), t.getTaxAmount(),
                                 t.getCreatedAt()))
-                        .toList());
+                        .toList(),
+                creditBalance(bill.getId()));
+    }
+
+    private BigDecimal creditBalance(UUID billId) {
+        return radiologyJdbc.queryForObject("""
+                select greatest(
+                    coalesce((select sum(p.amount) from patient_payments p
+                              where p.patient_bill_id=b.id and p.status in ('SUCCESS','COMPLETED')),0)
+                    - coalesce((select sum(r.amount) from patient_refunds r
+                                where r.patient_bill_id=b.id and r.status='PROCESSED'),0)
+                    - (coalesce(b.grand_total,0) - coalesce((
+                        select sum(case when a.adjustment_type='CREDIT_NOTE' then a.amount
+                                        when a.adjustment_type='DEBIT_NOTE' then -a.amount else 0 end)
+                        from patient_adjustments a where a.patient_bill_id=b.id
+                    ),0)), 0)
+                from patient_bills b where b.id=?
+                """, BigDecimal.class, billId);
     }
 
     private void validateChargeForBill(PatientCharge charge, PatientBillCreateRequest request) {

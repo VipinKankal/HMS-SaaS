@@ -10,7 +10,11 @@ import com.hms.modules.laboratory.entity.LabOrder;
 import com.hms.modules.laboratory.repository.LabOrderItemRepository;
 import com.hms.modules.laboratory.repository.LabOrderRepository;
 import com.hms.modules.patientbilling.entity.PatientCharge;
+import com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest;
+import com.hms.modules.patientbilling.dto.response.PatientBillResponse;
 import com.hms.modules.patientbilling.repository.PatientChargeRepository;
+import com.hms.modules.patientbilling.service.PatientBillService;
+import com.hms.modules.pricing.service.LaboratoryPricing;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,12 +31,16 @@ public class LabOrderBillingService {
     private final AuditService audit;
     private final JdbcTemplate jdbc;
     private final com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages;
+    private final LaboratoryPricing pricing;
+    private final PatientBillService patientBills;
 
     public LabOrderBillingService(LabOrderItemRepository items, LabOrderRepository orders,
             PatientChargeRepository charges, AuthorizationService auth, AuditService audit, JdbcTemplate jdbc,
-            com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages) {
+            com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages,
+            LaboratoryPricing pricing, PatientBillService patientBills) {
         this.items=items; this.orders=orders; this.charges=charges;
         this.auth=auth; this.audit=audit; this.jdbc=jdbc; this.ipdPackages=ipdPackages;
+        this.pricing=pricing; this.patientBills=patientBills;
     }
 
     public record ChargePreview(UUID orderItemId, UUID testId, String testName, BigDecimal basePrice,
@@ -58,21 +66,103 @@ public class LabOrderBillingService {
         auth.requireAnyRole("HOSPITAL_OWNER", "HOSPITAL_ADMIN", "RECEPTIONIST");
         Source source=source(id);
         PatientCharge existing=charges.findByLaboratoryOrderItemId(id);
-        BigDecimal rate=existing==null ? snapshot(source) : existing.getUnitPrice();
+        BigDecimal rate;
+        UUID versionId;
+        if (existing != null) {
+            rate = existing.getUnitPrice();
+            versionId = existing.getLaboratoryPricingVersionId();
+        } else if (source.item().getPriceSnapshot() != null
+                && source.item().getPricingVersionId() != null) {
+            rate = snapshot(source);
+            versionId = source.item().getPricingVersionId();
+        } else {
+            var effective = pricing.resolve(source.order().getOrganizationId(),
+                    source.item().getLabTestMasterId(), source.order().getBranchId(), Instant.now());
+            if (effective == null) {
+                throw new BusinessValidationException(
+                        "LAB_PRICING_PENDING", "No effective laboratory price is available for this order item");
+            }
+            rate = effective.rate();
+            versionId = effective.versionId();
+        }
         return new ChargePreview(id,source.item().getLabTestMasterId(),source.item().getTestNameSnapshot(),
                 rate,rate,BigDecimal.ZERO,BigDecimal.ZERO,existing==null ? rate : existing.getGrossAmount(),
-                existing==null ? source.item().getPricingVersionId() : existing.getLaboratoryPricingVersionId(),
+                versionId,
                 "INR",source.order().getBranchId()==null ? null : source.order().getBranchId().toString());
     }
 
     @Transactional
     public PatientCharge createCharge(UUID id) {
         auth.requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
-        Source source=source(id);
-        // Serialize before reading existing rows. The V75 unique index is a second guard.
+        Source source = source(id);
+        PatientCharge charge = createCharge(source, true);
+        billOrder(source.order().getId(), false);
+        return charge;
+    }
+
+    @Transactional
+    public PatientBillResponse billOrderAfterCreation(UUID orderId) {
+        auth.requireAnyPermission("LAB_ORDER_CREATE", "PATIENT_BILL_CREATE");
+        return billOrder(orderId, false);
+    }
+
+    private PatientBillResponse billOrder(UUID orderId, boolean resolveMissingPricing) {
+        LabOrder order = orders.findById(orderId).orElseThrow(() ->
+                new ResourceNotFoundException("LAB_ORDER_NOT_FOUND", "Laboratory order not found"));
+        auth.requireOrganizationMatch(order.getOrganizationId());
+        if (!auth.hasRole("HOSPITAL_OWNER") && !auth.requireBranchId().equals(order.getBranchId())) {
+            throw new AuthorizationException("LAB_BRANCH_ACCESS_DENIED", "Order belongs to another branch");
+        }
+        var orderItems = items.findByLabOrderId(orderId);
+        java.util.List<UUID> chargeIds = new java.util.ArrayList<>();
+        for (LabOrderItem item : orderItems) {
+            if (item.getPriceSnapshot() == null || item.getPricingVersionId() == null) {
+                if (!resolveMissingPricing) continue;
+                var effective = pricing.resolve(
+                        order.getOrganizationId(), item.getLabTestMasterId(), order.getBranchId(), Instant.now());
+                if (effective == null) {
+                    throw new BusinessValidationException(
+                            "LAB_PRICING_PENDING", "No effective laboratory price is available for this order item");
+                }
+                item.setPriceSnapshot(effective.rate());
+                item.setPricingVersionId(effective.versionId());
+                item.setUpdatedAt(Instant.now());
+                items.save(item);
+            }
+            chargeIds.add(createCharge(new Source(item, order), resolveMissingPricing).getId());
+        }
+        if (chargeIds.isEmpty()) return null;
+        return patientBills.createIssuedForLaboratoryOrder(new PatientBillCreateRequest(
+                order.getPatientId(), chargeIds, order.getOpdVisitId(), order.getAdmissionId(),
+                null, null, null, null, null));
+    }
+
+    private PatientCharge createCharge(Source source, boolean resolveMissingPricing) {
+        UUID id = source.item().getId();
         lock("lab-charge:" + source.order().getOrganizationId() + ":" + id);
-        PatientCharge existing=charges.findByLaboratoryOrderItemId(id);
-        if (existing!=null) return existing;
+        PatientCharge existing = charges.findByLaboratoryOrderItemId(id);
+        if (existing != null) return existing;
+        if (source.item().getPriceSnapshot() == null || source.item().getPricingVersionId() == null) {
+            if (!resolveMissingPricing) {
+                throw new BusinessValidationException(
+                        "LAB_PRICING_PENDING", "Order has no authorized price snapshot; billing requires pricing review");
+            }
+            var effective = pricing.resolve(source.order().getOrganizationId(),
+                    source.item().getLabTestMasterId(), source.order().getBranchId(), Instant.now());
+            if (effective == null) {
+                throw new BusinessValidationException(
+                        "LAB_PRICING_PENDING", "No effective laboratory price is available for this order item");
+            }
+            source.item().setPriceSnapshot(effective.rate());
+            source.item().setPricingVersionId(effective.versionId());
+            source.item().setUpdatedAt(Instant.now());
+            items.save(source.item());
+        }
+        return createChargeWithSnapshot(source);
+    }
+
+    private PatientCharge createChargeWithSnapshot(Source source) {
+        UUID id = source.item().getId();
         BigDecimal rate=snapshot(source);
         LabOrder order=source.order();
         if(order.getAdmissionId()!=null && ipdPackages.consume(order.getAdmissionId(),"LAB",id,source.item().getLabTestMasterId(),rate,source.item().getPricingVersionId())) rate=BigDecimal.ZERO;
@@ -100,12 +190,31 @@ public class LabOrderBillingService {
         return saved;
     }
 
+    public String billingStatus(LabOrderItem item) {
+        PatientCharge charge = charges.findByLaboratoryOrderItemId(item.getId());
+        if (charge != null) return "BILLED".equals(charge.getStatus()) ? "BILLED" : "PENDING_BILLING";
+        return item.getPriceSnapshot() == null || item.getPricingVersionId() == null
+                ? "PENDING_PRICING" : "PENDING_BILLING";
+    }
+
     @Transactional(readOnly=true)
     public boolean isBillable(UUID id) {
         auth.requireAnyRole("HOSPITAL_OWNER", "HOSPITAL_ADMIN", "RECEPTIONIST");
         source(id);
         // Preserve the established endpoint meaning: true means a charge already exists.
         return charges.existsByLaboratoryOrderItemId(id);
+    }
+
+    public UUID chargeIdForItem(UUID itemId) {
+        PatientCharge charge = charges.findByLaboratoryOrderItemId(itemId);
+        return charge == null ? null : charge.getId();
+    }
+
+    public boolean hasCollectedSample(UUID orderId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists(select 1 from lab_samples
+                              where lab_order_id=? and status in ('COLLECTED','RECEIVED'))
+                """, Boolean.class, orderId));
     }
 
     private BigDecimal snapshot(Source source) {

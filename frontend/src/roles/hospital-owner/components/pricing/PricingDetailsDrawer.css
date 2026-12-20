@@ -1,0 +1,9 @@
+.pricing-details-drawer .MuiPaper-root {
+  overflow: hidden;
+}
+
+.pricing-details-drawer .MuiDrawer-paper {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}

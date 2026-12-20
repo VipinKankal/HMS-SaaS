@@ -612,6 +612,12 @@
   margin-top: 2px;
 }
 
+.ipd-admission-number {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* Status Pills */
 .ipd-status-pill {
   display: inline-flex;
@@ -796,6 +802,30 @@
 
 .ipd-cell-muted {
   color: var(--ipd-text-secondary);
+}
+
+.ipd-bed-placement-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ipd-bed-placement-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ipd-transfer-indicator {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ipd-primary-soft);
+  color: var(--ipd-primary);
 }
 
 .ipd-cell-strong {
@@ -1824,23 +1854,130 @@
   background: var(--ipd-surface);
 }
 
-.ipd-placement-box {
+.ipd-transfer-payment {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
   border: 1px solid var(--ipd-border);
-  border-radius: 10px;
-  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ipd-surface);
+}
+
+.ipd-transfer-payment h4,
+.ipd-transfer-payment p {
+  margin: 0;
+}
+
+.ipd-transfer-payment-outcome {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ipd-surface);
+}
+
+.ipd-transfer-placement-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+}
+
+.ipd-transfer-placement-arrow {
+  display: grid;
+  place-items: center;
+  color: var(--ipd-text-muted);
+}
+
+.ipd-transfer-placement-arrow svg {
+  box-sizing: content-box;
+  padding: 8px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 50%;
+  background: var(--ipd-surface);
+}
+
+.ipd-placement-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  border: 1px solid var(--ipd-border);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--ipd-surface);
 }
 
 .ipd-placement-label {
   display: block;
   font-size: 11.5px;
   color: var(--ipd-text-muted);
-  margin-bottom: 3px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .ipd-placement-value {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--ipd-text-main);
+  overflow-wrap: anywhere;
+}
+
+.ipd-current-placement {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ipd-current-placement span {
+  flex: 1;
+}
+
+.ipd-current-placement svg {
+  flex: 0 0 auto;
+  color: var(--ipd-primary);
+}
+
+.ipd-placement-value.is-placeholder {
+  color: var(--ipd-text-muted);
+  font-weight: 400;
+}
+
+.ipd-placement-price {
+  color: var(--ipd-text-muted);
+  font-size: 12px;
+}
+
+.ipd-transfer-history {
+  border-top: 1px solid var(--ipd-border);
+  padding-top: 12px;
+}
+
+.ipd-transfer-history h4 {
+  margin: 0 0 8px;
+  color: var(--ipd-text-main);
+  font-size: 13px;
+}
+
+.ipd-transfer-history-empty,
+.ipd-transfer-history-list p,
+.ipd-transfer-history-list time {
+  margin: 4px 0;
+  color: var(--ipd-text-muted);
+  font-size: 11px;
+}
+
+.ipd-transfer-history-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ipd-transfer-history-list li {
+  padding: 9px 10px;
+  border: 1px solid var(--ipd-border);
+  border-radius: 8px;
 }
 
 .ipd-form-grid-2 {
@@ -2240,10 +2377,14 @@
   }
   .ipd-kpi-grid,
   .ipd-grid-3,
+  .ipd-transfer-placement-grid,
   .ipd-form-grid-2,
   .ipd-admission-meta-grid,
   .ipd-bed-allocation-grid {
     grid-template-columns: 1fr;
+  }
+  .ipd-transfer-placement-arrow {
+    transform: rotate(90deg);
   }
   .ipd-admission-balance-summary {
     grid-template-columns: 1fr;

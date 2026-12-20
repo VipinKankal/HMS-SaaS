@@ -20,6 +20,8 @@ public class IpdBillingController {
     public Object charges(@PathVariable UUID admissionId) {return ApiResponse.success(billing.postCharges(admissionId),"IPD charges",null);}
     @GetMapping("/reconciliation")
     public Object reconciliation(@PathVariable UUID admissionId) {return ApiResponse.success(billing.reconciliation(admissionId),"Reconciliation",null);}
+    @GetMapping("/bed-stay-rates")
+    public Object bedStayRates(@PathVariable UUID admissionId) {return ApiResponse.success(billing.bedStayRates(admissionId),"Bed stay rates",null);}
     @GetMapping("/ledger")
     public Object ledger(@PathVariable UUID admissionId) {return ApiResponse.success(finance.ledger(admissionId),"Financial ledger",null);}
     @PostMapping("/ledger")

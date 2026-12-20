@@ -20,6 +20,7 @@ public record PatientBillResponse(
         BigDecimal grandTotal,
         BigDecimal paidAmount,
         BigDecimal outstandingAmount,
+        BigDecimal creditBalance,
         Instant issuedAt,
         List<PatientBillItemResponse> items,
         List<PatientDiscountResponse> discounts,

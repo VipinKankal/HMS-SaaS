@@ -3,13 +3,20 @@ package com.hms.modules.radiology.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.hms.modules.radiology.entity.RadiologyOrder;
 public interface RadiologyOrderRepository extends JpaRepository<RadiologyOrder, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from RadiologyOrder o where o.id = :id")
+    Optional<RadiologyOrder> findForUpdate(@Param("id") UUID id);
 
     @Query("""
             select o from RadiologyOrder o

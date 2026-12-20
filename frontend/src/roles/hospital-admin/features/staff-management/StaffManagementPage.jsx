@@ -24,8 +24,8 @@ import {
   updateStaff,
   getStaffProfile,
   getStaffDirectory,
-  changeStaffEmploymentStatus,
   resendStaffInvitation,
+  changeStaffEmploymentStatus,
 } from './services/staffApi';
 
 export function StaffManagement() {

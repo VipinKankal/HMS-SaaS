@@ -5,6 +5,7 @@ import com.hms.modules.ipd.entity.Bed;
 import com.hms.modules.ipd.entity.BedAssignment;
 import com.hms.modules.ipd.dto.request.AdmissionRequest;
 import com.hms.modules.pricing.service.IpdPricingService;
+import com.hms.common.exception.BusinessValidationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,10 +56,9 @@ public class IpdTariffSnapshots {
                     billingRequest.bedId(), admission.getAdmittedAt());
         }
         if (price == null) {
-            return billing.postAdmission(admission, java.util.Map.of(
-                    "amount", java.math.BigDecimal.ZERO,
-                    "currency_code", "INR",
-                    "scope_branch_id", admission.getBranchId()), billingRequest);
+            requestFinancialReview(admission.getId(), "IPD_ADMISSION_TARIFF", admission.getOrganizationId(),
+                    "No effective published admission tariff existed when emergency care began");
+            return IpdBillingService.AdmissionBillingResult.pendingReview();
         }
         jdbc.update(
                 """
@@ -76,6 +76,12 @@ public class IpdTariffSnapshots {
     public void occupancy(BedAssignment assignment, Bed bed, Instant at, boolean requirePrice) {
         var price = pricing.accommodation(bed.getOrganizationId(), bed.getBranchId(), bed.getId(), at);
         if (price == null) {
+            if (requirePrice) {
+                throw new BusinessValidationException(
+                        "IPD_BED_TARIFF_REQUIRED", "No effective published tariff exists for the assigned bed");
+            }
+            requestFinancialReview(assignment.getAdmissionId(), "IPD_BED_TARIFF", bed.getId(),
+                    "No effective published bed tariff existed when emergency occupancy began");
             return;
         }
         assignment.setIpdTariffVersionId(price.versionId());
@@ -87,5 +93,13 @@ public class IpdTariffSnapshots {
     public void lockAdmission(UUID admission) {
         jdbc.queryForObject("select pg_advisory_xact_lock(hashtextextended(?,0))", Object.class,
                 "ipd-occupancy:" + admission);
+    }
+
+    private void requestFinancialReview(UUID admissionId, String reviewType, UUID sourceId, String reason) {
+        jdbc.update("""
+                insert into ipd_financial_review_requests(id, admission_id, review_type, source_id, reason)
+                values(?, ?, ?, ?, ?)
+                on conflict(admission_id, review_type, source_id) do nothing
+                """, UUID.randomUUID(), admissionId, reviewType, sourceId, reason);
     }
 }

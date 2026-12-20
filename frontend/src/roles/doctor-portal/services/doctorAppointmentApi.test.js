@@ -6,11 +6,11 @@ vi.mock('../../../services/roleApiClient.js', () => ({
 
 import { roleApiFetch } from '../../../services/roleApiClient.js';
 import {
-  completeDoctorConsultation,
   fetchDoctorAppointments,
   fetchDoctorConsultation,
-  saveDoctorConsultationDraft,
   startDoctorConsultation,
+  completeDoctorConsultation,
+  saveDoctorConsultationDraft,
 } from './doctorAppointmentApi.js';
 
 describe('fetchDoctorAppointments', () => {

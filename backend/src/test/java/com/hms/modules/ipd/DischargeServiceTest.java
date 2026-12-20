@@ -100,6 +100,7 @@ class DischargeServiceTest {
         assertThat(admission.getStatus()).isEqualTo("ADMITTED");
         assertThat(admission.getDischargeAt()).isNull();
         verify(bedAssignmentService).requireActiveAssignmentForDischarge(admission);
+        verify(billingService).postFinalChargesForDischarge(admissionId);
         verify(bedAssignmentService, never()).releaseActiveBedAt(
                 eq(admissionId), eq("DISCHARGE"), any(Instant.class));
         verify(dischargeGate, never()).finalization(admissionId);
@@ -120,6 +121,7 @@ class DischargeServiceTest {
         DischargeResponse response = service.create(admissionId, request(cutoff));
 
         assertThat(response.id()).isEqualTo(existing.getId());
+        verify(billingService).postFinalChargesForDischarge(admissionId);
         verify(repository, never()).save(any(Discharge.class));
         verify(bedAssignmentService, never()).releaseActiveBedAt(
                 eq(admissionId), eq("DISCHARGE"), any(Instant.class));
@@ -423,7 +425,7 @@ class DischargeServiceTest {
 
     private static BedAssignmentResponse assignment(UUID admissionId, Instant assignedAt) {
         return new BedAssignmentResponse(UUID.randomUUID(), admissionId, UUID.randomUUID(),
-                assignedAt, null, "ACTIVE", null, null, assignedAt, assignedAt);
+                assignedAt, null, "ACTIVE", null, null, assignedAt, assignedAt, null, null);
     }
 
     private void stubAdmissionAccess(Admission admission) {

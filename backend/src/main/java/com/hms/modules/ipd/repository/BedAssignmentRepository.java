@@ -17,6 +17,8 @@ public interface BedAssignmentRepository extends JpaRepository<BedAssignment, UU
 
     Optional<BedAssignment> findFirstByAdmissionIdAndStatusOrderByAssignedAtDesc(UUID admissionId, String status);
 
+    List<BedAssignment> findByAdmissionIdOrderByAssignedAtAscIdAsc(UUID admissionId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select a from BedAssignment a

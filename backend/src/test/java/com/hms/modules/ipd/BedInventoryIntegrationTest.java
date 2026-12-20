@@ -35,6 +35,7 @@ class BedInventoryIntegrationTest {
     @Autowired BedAssignmentRepository assignments;
     @Autowired JdbcTemplate jdbc;
     @Autowired com.hms.modules.pricing.service.IpdPricingService pricing;
+    @Autowired IpdTariffSnapshots tariffSnapshots;
     @Autowired FacilitySetupService facilitySetup;
     UUID org=UUID.randomUUID(),branch=UUID.randomUUID(),user=UUID.randomUUID();
     @BeforeEach void admin(){persistBranch(branch);identity("HOSPITAL_ADMIN",branch,Set.of());}
@@ -263,18 +264,30 @@ class BedInventoryIntegrationTest {
     }
     @Test void creatingDischargeDraftKeepsAdmissionAndBedOccupied(){
         jdbc.update("insert into users(id,organization_id,first_name,last_name,email,account_status,status,created_at,updated_at) values(?,?,'Inventory','Owner',?,'ACTIVE','ACTIVE',now(),now()) on conflict (id) do nothing",user,org,user+"@inventory.invalid");
+        UUID patientId=UUID.randomUUID();
+        jdbc.update("insert into patients(id,organization_id,branch_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,?,'Inventory','Patient','ACTIVE',now(),now())",patientId,org,branch,patientId.toString());
         UUID ward=ward(branch,"ACTIVE"),room=room(ward,1);var bed=service.create(request(ward,room,"DRAFT-B1"));
+        java.time.Instant admittedAt=java.time.Instant.now().minusSeconds(120);
         identity("HOSPITAL_OWNER",branch,Set.of());
         var preview=pricing.preview(new com.hms.modules.pricing.service.IpdPricingService.Batch("INITIAL",
                 List.of(new com.hms.modules.pricing.service.IpdPricingService.Row("IPD_BED",bed.id(),branch,
                         new java.math.BigDecimal("2400"),java.time.Instant.now().minusSeconds(1),
                         "Discharge lifecycle integration tariff",null,null))));
         assertThat(preview.valid()).isTrue();pricing.publish(preview.operationId());
+        var admissionPricing=pricing.preview(new com.hms.modules.pricing.service.IpdPricingService.Batch("INITIAL",
+                List.of(new com.hms.modules.pricing.service.IpdPricingService.Row("IPD_ADMISSION",org,null,
+                        new java.math.BigDecimal("500"),admittedAt.minusSeconds(60),
+                        "Discharge lifecycle admission tariff",null,null))));
+        assertThat(admissionPricing.valid()).isTrue();pricing.publish(admissionPricing.operationId());
 
         Admission admission=new Admission();admission.setOrganizationId(org);admission.setBranchId(branch);
-        admission.setAdmittedAt(java.time.Instant.now().minusSeconds(3600));admission.setStatus("ADMITTED");
+        admission.setPatientId(patientId);admission.setAdmittedAt(admittedAt);admission.setStatus("ADMITTED");
         admission=admissions.saveAndFlush(admission);UUID admissionId=admission.getId();
-        identity("DOCTOR",branch,Set.of("IPD_BED_ASSIGN","IPD_DISCHARGE"));
+        identity("HOSPITAL_ADMIN", branch, Set.of(
+                "PATIENT_BILL_CREATE", "PATIENT_BILL_VIEW", "PATIENT_CHARGE_CREATE"));
+        assertThat(tariffSnapshots.admission(admission).billId()).isNotNull();
+        identity("DOCTOR",branch,Set.of(
+                "IPD_BED_ASSIGN", "IPD_DISCHARGE", "PATIENT_BILL_CREATE", "PATIENT_BILL_VIEW"));
         allocation.assignBed(admissionId,new BedAssignmentRequest(bed.id(),null));
         var draft=dischargeService.create(admissionId,new DischargeRequest("NORMAL","Routine discharge","Patient",
                 "SELF","+919876543210","Stable",null,"STABLE",null,null,java.time.Instant.now()));

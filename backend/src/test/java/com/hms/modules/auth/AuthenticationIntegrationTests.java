@@ -40,6 +40,7 @@ import com.hms.modules.auth.dto.request.RefreshRequest;
 import com.hms.modules.auth.dto.response.AuthResponse;
 import com.hms.modules.auth.service.AuthService;
 import com.hms.modules.auth.service.TenantHostResolver;
+import com.hms.common.exception.LoginRateLimitedException;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.security.JwtAccessTokenClaims;
 import com.hms.security.JwtAccessTokenService;
@@ -249,14 +250,16 @@ class AuthenticationIntegrationTests {
         @Test
         void failedLoginCountersPersistAndLockoutApplies() {
                 Fixture f = fixture();
-                for (int attempt = 0; attempt < 5; attempt++) {
+                for (int attempt = 0; attempt < 4; attempt++) {
                         assertThatThrownBy(() -> auth.login(new LoginRequest(f.email(), "incorrect")))
                                         .isInstanceOf(UnauthorizedException.class);
                 }
+                assertThatThrownBy(() -> auth.login(new LoginRequest(f.email(), "incorrect")))
+                                .isInstanceOf(LoginRateLimitedException.class);
                 assertThat(jdbc.queryForObject("SELECT locked_until > now() FROM user_credentials WHERE user_id = ?",
                                 Boolean.class, f.user())).isTrue();
                 assertThatThrownBy(() -> auth.login(new LoginRequest(f.email(), PASSWORD)))
-                                .isInstanceOf(UnauthorizedException.class);
+                                .isInstanceOf(LoginRateLimitedException.class);
                 assertThat(jdbc.queryForObject(
                                 "SELECT count(*) FROM login_audit_logs WHERE user_id = ? AND success = false",
                                 Integer.class, f.user())).isEqualTo(6);

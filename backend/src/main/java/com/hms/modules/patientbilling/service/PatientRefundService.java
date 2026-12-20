@@ -137,6 +137,7 @@ public class PatientRefundService {
             throw new com.hms.common.exception.AuthorizationException(
                     "BRANCH_ACCESS_DENIED", "Payment belongs to a different branch");
         }
+        validateCancellationCreditLimit(bill.getId(), request.amount());
         validateRefundable(payment, request.amount(), null);
 
         RefundMethod method = refundMethodRepository.findById(request.refundMethodId())
@@ -500,6 +501,34 @@ public class PatientRefundService {
                 || amount.add(committed).compareTo(payment.getAmount()) > 0) {
             throw new ConflictException("PATIENT_REFUND_EXCEEDS_LIMIT",
                     "Refund amount exceeds the refundable amount for this payment");
+        }
+    }
+
+    private void validateCancellationCreditLimit(UUID billId, BigDecimal amount) {
+        Boolean hasCreditNotes = jdbc.queryForObject("""
+                select exists(select 1 from patient_adjustments
+                              where patient_bill_id=? and adjustment_type='CREDIT_NOTE')
+                """, Boolean.class, billId);
+        if (!Boolean.TRUE.equals(hasCreditNotes)) {
+            return;
+        }
+        BigDecimal creditBalance = jdbc.queryForObject("""
+                select greatest(
+                    coalesce((select sum(p.amount) from patient_payments p
+                              where p.patient_bill_id=b.id and p.status in ('SUCCESS','COMPLETED')),0)
+                    - coalesce((select sum(r.amount) from patient_refunds r
+                                where r.patient_bill_id=b.id and r.status in ('APPROVED','PROCESSED')),0)
+                    - (coalesce(b.grand_total,0) - coalesce((
+                        select sum(case when a.adjustment_type='CREDIT_NOTE' then a.amount
+                                        when a.adjustment_type='DEBIT_NOTE' then -a.amount else 0 end)
+                        from patient_adjustments a where a.patient_bill_id=b.id
+                    ),0)), 0)
+                from patient_bills b where b.id=?
+                """, BigDecimal.class, billId);
+        if (amount == null || creditBalance == null || amount.compareTo(creditBalance) > 0) {
+            throw new ConflictException(
+                    "PATIENT_REFUND_EXCEEDS_CREDIT_BALANCE",
+                    "Refund amount exceeds the remaining cancellation credit balance");
         }
     }
 

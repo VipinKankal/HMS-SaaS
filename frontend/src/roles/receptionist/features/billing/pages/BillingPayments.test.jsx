@@ -8,10 +8,14 @@ import { fetchPatientDirectory } from '../../patients/services/patientApi';
 import { hasSessionPermission } from '../../../../../services/sessionManager';
 import {
   fetchRefundMethods,
+  fetchPatientReceiptPdf,
   executeDirectPatientRefund,
+  fetchPatientReceiptForPayment,
 } from '../../appointments/services/appointmentApi';
 import {
   fetchAllAdmissions,
+  fetchBedTransferHistory,
+  fetchAdmissionBedStayRates,
   fetchAdmissionBillingLedger,
   fetchAdmissionBillingPreview,
 } from '../../ipd/services/ipdApi';
@@ -38,6 +42,8 @@ vi.mock('../../../../../services/sessionManager', () => ({
 vi.mock('../../appointments/services/appointmentApi', () => ({
   fetchRefundMethods: vi.fn(),
   executeDirectPatientRefund: vi.fn(),
+  fetchPatientReceiptForPayment: vi.fn(),
+  fetchPatientReceiptPdf: vi.fn(),
 }));
 
 vi.mock('../services/billingApi', () => ({
@@ -56,6 +62,8 @@ vi.mock('../../ipd/services/ipdApi', () => ({
   fetchAllAdmissions: vi.fn(),
   fetchAdmissionBillingLedger: vi.fn(),
   fetchAdmissionBillingPreview: vi.fn(),
+  fetchBedTransferHistory: vi.fn(),
+  fetchAdmissionBedStayRates: vi.fn(),
 }));
 
 describe('BillingPayments', () => {
@@ -119,7 +127,11 @@ describe('BillingPayments', () => {
     return dialog;
   }
 
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -128,6 +140,8 @@ describe('BillingPayments', () => {
     fetchPatientPayments.mockResolvedValue([]);
     fetchPatientRefunds.mockResolvedValue([]);
     fetchAllAdmissions.mockResolvedValue({ content: [] });
+    fetchBedTransferHistory.mockResolvedValue([]);
+    fetchAdmissionBedStayRates.mockResolvedValue({});
     fetchAdmissionBillingLedger.mockResolvedValue({
       items: [],
       payments: [],
@@ -214,6 +228,7 @@ describe('BillingPayments', () => {
     expect(cells[4].textContent).toContain('1,250');
     expect(cells[5].textContent).toContain('750');
     expect(cells[6].textContent).toContain('Partial');
+    expect(cells[6].textContent).toContain('ISSUED');
 
     fireEvent.click(within(patientRow).getByRole('button', { name: 'Pay Now for Demo Patient' }));
     const dialog = await screen.findByRole('dialog', { name: 'Record payment' });
@@ -223,6 +238,239 @@ describe('BillingPayments', () => {
     expect(within(dialog).queryByText('IPD billing breakdown')).not.toBeInTheDocument();
     expect(screen.queryByText('Add patient charge')).toBeNull();
     expect(screen.queryByText('Recorded charges (0)')).toBeNull();
+  });
+
+  it('opens transfer rate details from the Amount icon only for linked invoices', async () => {
+    const ipdBill = configureIpdInvoice();
+    const dischargedIpdBill = {
+      ...ipdBill,
+      id: 'bill-ipd-discharged',
+      billNumber: 'BILL-IPD-DISCHARGED',
+      items: [{ patientChargeId: 'ipd-charge-discharged' }],
+    };
+    fetchBillingRecords.mockResolvedValue([
+      ipdBill,
+      dischargedIpdBill,
+      {
+        id: 'bill-opd',
+        patientId: 'patient-1',
+        billNumber: 'BILL-OPD',
+        status: 'ISSUED',
+        grandTotal: 400,
+        paidAmount: 0,
+        outstandingAmount: 400,
+        items: [{ patientChargeId: 'opd-charge', serviceNameSnapshot: 'Consultation' }],
+      },
+    ]);
+    fetchAllAdmissions.mockImplementation((sessionRole, status = 'ADMITTED') =>
+      Promise.resolve({
+        content:
+          status === 'DISCHARGED'
+            ? [{ id: 'admission-discharged', patientId: 'patient-1', status: 'DISCHARGED' }]
+            : [{ id: 'admission-1', patientId: 'patient-1', status: 'ADMITTED' }],
+      })
+    );
+    fetchPatientCharges.mockResolvedValue([
+      { id: 'ipd-charge', admissionId: 'admission-1' },
+      { id: 'ipd-charge-discharged', admissionId: 'admission-discharged' },
+      { id: 'opd-charge', admissionId: null },
+    ]);
+    fetchBedTransferHistory.mockResolvedValue([
+      {
+        oldBed: {
+          bedNumber: 'Bed-6',
+          assignmentId: 'assignment-6',
+        },
+        newBed: {
+          bedNumber: 'Bed-9',
+          assignmentId: 'assignment-9',
+        },
+        transferredAt: '2026-04-16T10:00:00Z',
+      },
+      {
+        oldBed: { bedNumber: 'Bed-9', assignmentId: 'assignment-9' },
+        newBed: {
+          bedNumber: 'Bed-10',
+          assignmentId: 'assignment-10',
+        },
+        transferredAt: '2026-04-17T10:00:00Z',
+      },
+    ]);
+    fetchAdmissionBedStayRates.mockResolvedValue({
+      'assignment-6': 1000,
+      'assignment-9': 2000,
+    });
+
+    render(<BillingPayments />);
+
+    const ipdRow = (await screen.findByText('BILL-IPD')).closest('tr');
+    const amountCell = ipdRow.querySelector('td:nth-child(5)');
+    const transferIcon = await within(amountCell).findByRole('button', {
+      name: 'Show old and new room rates',
+    });
+    const dischargedIpdRow = (await screen.findByText('BILL-IPD-DISCHARGED')).closest('tr');
+    expect(
+      await within(dischargedIpdRow).findByRole('button', {
+        name: 'Show old and new room rates',
+      })
+    ).toBeInTheDocument();
+    const opdRow = await screen.findByRole('row', { name: /BILL-OPD.*Demo Patient/ });
+    expect(
+      within(opdRow).queryByRole('button', { name: 'Show old and new room rates' })
+    ).not.toBeInTheDocument();
+
+    expect(screen.queryByRole('dialog', { name: 'Old and new room rates' })).not.toBeInTheDocument();
+    const currentTransferIcon = within(screen.getByText('BILL-IPD').closest('tr')).getByRole('button', {
+      name: 'Show old and new room rates',
+    });
+    fireEvent.click(currentTransferIcon);
+    const popup = await screen.findByRole('dialog', { name: 'Old and new room rates' });
+    expect(
+      within(popup).getByText('Old room rate: ₹1,000/day')
+    ).toBeInTheDocument();
+    expect(within(popup).getByText('New room rate: ₹2,000/day')).toBeInTheDocument();
+    expect(within(popup).getByText('Old room rate: ₹2,000/day')).toBeInTheDocument();
+    expect(within(popup).getByText('New room rate: Not billed yet')).toBeInTheDocument();
+    expect(currentTransferIcon).toHaveAttribute('aria-expanded', 'true');
+
+    expect(fetchBedTransferHistory).toHaveBeenCalledWith('admission-1', 'RECEPTIONIST');
+    expect(fetchBedTransferHistory).toHaveBeenCalledWith(
+      'admission-discharged',
+      'RECEPTIONIST'
+    );
+    expect(fetchAdmissionBedStayRates).toHaveBeenCalledWith('admission-1', 'RECEPTIONIST');
+    expect(fetchAdmissionBedStayRates).toHaveBeenCalledWith(
+      'admission-discharged',
+      'RECEPTIONIST'
+    );
+  });
+
+  it('hides draft invoices, shows IPD service items and filters only issued balances', async () => {
+    fetchPaymentMethods.mockResolvedValue([]);
+    fetchPatientDirectory.mockResolvedValue({
+      content: [{ id: 'patient-1', firstName: 'Demo', lastName: 'Patient', uhid: 'UHID000008' }],
+      totalPages: 1,
+    });
+    fetchBillingRecords.mockResolvedValue([
+      {
+        id: 'ipd-issued',
+        patientId: 'patient-1',
+        billNumber: 'IPD-ISSUED',
+        status: 'ISSUED',
+        grandTotal: 1500,
+        paidAmount: 500,
+        outstandingAmount: 1000,
+        items: [
+          { serviceNameSnapshot: 'IPD Admission' },
+          { serviceNameSnapshot: 'IPD Accommodation / Room & Bed Charges' },
+        ],
+      },
+      {
+        id: 'draft',
+        patientId: 'patient-1',
+        billNumber: 'DRAFT-001',
+        status: 'DRAFT',
+        grandTotal: 900,
+        paidAmount: 0,
+        outstandingAmount: 900,
+      },
+      {
+        id: 'due-issued',
+        patientId: 'patient-1',
+        billNumber: 'IPD-DUE',
+        status: 'ISSUED',
+        grandTotal: 800,
+        paidAmount: 0,
+        outstandingAmount: 800,
+      },
+    ]);
+
+    render(<BillingPayments />);
+
+    const issuedRow = await screen.findByRole('row', { name: /IPD-ISSUED.*Demo Patient/ });
+    expect(
+      within(issuedRow).getByRole('cell', { name: /IPD Admission.*IPD Accommodation/ })
+    ).toBeInTheDocument();
+    expect(within(issuedRow).getByRole('cell', { name: /Partial.*ISSUED/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /DRAFT-001/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Total collected').parentElement.parentElement).toHaveTextContent(
+      '500'
+    );
+    expect(screen.getByText('Outstanding balance').parentElement.parentElement).toHaveTextContent(
+      '1,800'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^Due/ }));
+    expect(screen.getByRole('row', { name: /IPD-DUE.*Demo Patient/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /IPD-ISSUED.*Demo Patient/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /DRAFT-001/ })).not.toBeInTheDocument();
+  });
+
+  it('provides receipt download access for successful payments only', async () => {
+    fetchPaymentMethods.mockResolvedValue([]);
+    fetchPatientDirectory.mockResolvedValue({
+      content: [{ id: 'patient-1', firstName: 'Demo', lastName: 'Patient', uhid: 'UHID000008' }],
+      totalPages: 1,
+    });
+    fetchBillingRecords.mockResolvedValue([
+      {
+        id: 'bill-1',
+        patientId: 'patient-1',
+        billNumber: 'BILL-001',
+        status: 'ISSUED',
+        grandTotal: 400,
+        paidAmount: 400,
+        outstandingAmount: 0,
+      },
+    ]);
+    fetchPatientPayments.mockResolvedValue([
+      {
+        id: 'payment-1',
+        patientId: 'patient-1',
+        patientBillId: 'bill-1',
+        amount: 400,
+        status: 'SUCCESS',
+        paidAt: '2026-12-20T08:00:00Z',
+      },
+      {
+        id: 'payment-pending',
+        patientId: 'patient-1',
+        patientBillId: 'bill-2',
+        amount: 100,
+        status: 'PENDING',
+      },
+    ]);
+    fetchPatientReceiptForPayment.mockResolvedValue({ id: 'receipt-1' });
+    fetchPatientReceiptPdf.mockResolvedValue({
+      blob: new Blob(['receipt']),
+      fileName: 'RCP-001.pdf',
+    });
+    const createObjectURL = vi.fn(() => 'blob:receipt');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    render(<BillingPayments />);
+
+    const downloadButton = await screen.findByRole('button', {
+      name: 'Download receipt for Demo Patient',
+    });
+    expect(
+      screen.getAllByRole('button', { name: 'Download receipt for Demo Patient' })
+    ).toHaveLength(1);
+    fireEvent.click(downloadButton);
+
+    await waitFor(() => {
+      expect(fetchPatientReceiptForPayment).toHaveBeenCalledWith('payment-1');
+      expect(fetchPatientReceiptPdf).toHaveBeenCalledWith('receipt-1', { download: true });
+      expect(anchorClick).toHaveBeenCalled();
+    });
+    await waitFor(
+      () => {
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:receipt');
+      },
+      { timeout: 3000 }
+    );
     expect(screen.queryByText('Unbilled charges')).toBeNull();
   });
 
@@ -312,13 +560,31 @@ describe('BillingPayments', () => {
     render(<BillingPayments />);
 
     const ipdRow = (await screen.findByText('BILL-IPD')).closest('tr');
-    await waitFor(() => expect(within(ipdRow).getByText(/Running · 1 day/)).toBeInTheDocument());
     const ipdAmount = within(ipdRow).getAllByRole('cell')[4];
-    expect(ipdAmount).toHaveTextContent('Room charges');
-    expect(ipdAmount).toHaveTextContent('2,900');
+    const runningBillIcon = await within(ipdAmount).findByRole('button', {
+      name: 'Show running IPD billing details',
+    });
+    expect(ipdAmount).toHaveTextContent('₹2,900');
     expect(within(ipdRow).getAllByRole('cell')[5]).toHaveTextContent('2,400');
-    expect(ipdAmount).toHaveTextContent('IPD running bill (posted): ₹2,900');
-    expect(ipdAmount).toHaveTextContent('Current accrued occupancy charges: ₹2,400');
+    expect(ipdAmount).not.toHaveTextContent('IPD running bill (posted)');
+    fireEvent.click(runningBillIcon);
+    const runningBillPopup = await screen.findByRole('dialog', {
+      name: 'Running IPD billing details',
+    });
+    expect(within(runningBillPopup).getByText('Running · 1 day')).toBeInTheDocument();
+    expect(
+      within(runningBillPopup).getByText('IPD running bill (posted)').nextElementSibling
+    ).toHaveTextContent('₹2,900');
+    expect(
+      within(runningBillPopup).getByText('Current accrued occupancy charges').nextElementSibling
+    ).toHaveTextContent('₹2,400');
+    expect(within(runningBillPopup).getByText('Advance allocated').nextElementSibling).toHaveTextContent(
+      '₹0'
+    );
+    fireEvent.click(runningBillIcon);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Running IPD billing details' })).not.toBeInTheDocument()
+    );
     expect(ipdAmount).not.toHaveTextContent('Estimated unposted occupancy');
     expect(
       screen.queryByText('IPD bill creation permission is required to refresh accrued charges.')
@@ -660,6 +926,7 @@ describe('BillingPayments', () => {
         id: 'bill-1',
         patientId: 'patient-1',
         billNumber: 'BILL-001',
+        status: 'ISSUED',
         grandTotal: 1250,
         paidAmount: 500,
         outstandingAmount: 750,
@@ -795,6 +1062,7 @@ describe('BillingPayments', () => {
         id: 'bill-1',
         patientId: 'patient-1',
         billNumber: 'BILL-001',
+        status: 'ISSUED',
         grandTotal: 1250,
         paidAmount: 500,
         outstandingAmount: 750,

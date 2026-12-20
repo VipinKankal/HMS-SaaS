@@ -34,8 +34,10 @@ import com.hms.modules.ipd.controller.BedController;
 import com.hms.modules.ipd.controller.DischargeController;
 import com.hms.modules.ipd.controller.WardController;
 import com.hms.modules.ipd.dto.request.AdmissionRequest;
+import com.hms.modules.ipd.dto.request.BedAssignmentRequest;
 import com.hms.modules.ipd.dto.response.AdmissionResponse;
 import com.hms.modules.ipd.dto.response.AdmissionTypeOptionResponse;
+import com.hms.modules.ipd.dto.response.BedTransferHistoryResponse;
 import com.hms.modules.ipd.dto.response.DischargeResponse;
 import com.hms.modules.ipd.service.AdmissionDoctorService;
 import com.hms.modules.ipd.service.AdmissionService;
@@ -259,5 +261,49 @@ class IpdControllerWebTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    void bedTransferHistoryReturnsStandardEnvelope() throws Exception {
+        UUID admissionId = UUID.randomUUID();
+        UUID oldBedId = UUID.randomUUID();
+        UUID newBedId = UUID.randomUUID();
+        UUID oldAssignmentId = UUID.randomUUID();
+        UUID newAssignmentId = UUID.randomUUID();
+        Instant transferredAt = Instant.parse("2026-12-20T08:00:00Z");
+        when(bedAssignmentService.transferHistory(admissionId)).thenReturn(List.of(
+                new BedTransferHistoryResponse(
+                        new BedTransferHistoryResponse.BedPlacement(
+                                oldBedId, oldAssignmentId, "North", "101", "A"),
+                        new BedTransferHistoryResponse.BedPlacement(
+                                newBedId, newAssignmentId, "South", "202", "B"),
+                        transferredAt, "Clinical requirement", UUID.randomUUID(), "Asha Verma")));
+
+        mockMvc.perform(get("/api/v1/admissions/{id}/bed-transfer-history", admissionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].oldBed.id").value(oldBedId.toString()))
+                .andExpect(jsonPath("$.data[0].oldBed.assignmentId").value(oldAssignmentId.toString()))
+                .andExpect(jsonPath("$.data[0].newBed.wardName").value("South"))
+                .andExpect(jsonPath("$.data[0].transferredAt").value("2026-12-20T08:00:00Z"))
+                .andExpect(jsonPath("$.data[0].performedByName").value("Asha Verma"));
+        verify(bedAssignmentService).transferHistory(admissionId);
+    }
+
+    @Test
+    void bedTransferAcceptsTheRequiredPaymentChoice() throws Exception {
+        UUID admissionId = UUID.randomUUID();
+        UUID bedId = UUID.randomUUID();
+
+        mockMvc.perform(post("/api/v1/admissions/{id}/bed-transfer", admissionId)
+                        .contentType("application/json")
+                        .content("{\"bedId\":\"" + bedId
+                                + "\",\"reason\":\"Clinical requirement\",\"paymentChoice\":\"PAY_NOW\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        ArgumentCaptor<BedAssignmentRequest> request = ArgumentCaptor.forClass(BedAssignmentRequest.class);
+        verify(bedAssignmentService).transferBed(org.mockito.ArgumentMatchers.eq(admissionId), request.capture());
+        org.assertj.core.api.Assertions.assertThat(request.getValue().paymentChoice()).isEqualTo("PAY_NOW");
     }
 }

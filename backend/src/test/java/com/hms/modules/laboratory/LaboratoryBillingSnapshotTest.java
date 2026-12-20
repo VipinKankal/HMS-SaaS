@@ -4,10 +4,12 @@ import com.hms.modules.audit.service.AuditService;
 import com.hms.modules.laboratory.entity.*;
 import com.hms.modules.laboratory.repository.*;
 import com.hms.modules.laboratory.service.LabOrderBillingService;
+import com.hms.modules.patientbilling.service.PatientBillService;
 import com.hms.modules.patientbilling.entity.PatientCharge;
 import com.hms.modules.patientbilling.repository.PatientChargeRepository;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage;
+import com.hms.modules.pricing.service.LaboratoryPricing;
 import org.junit.jupiter.api.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import java.math.BigDecimal;
@@ -23,14 +25,16 @@ class LaboratoryBillingSnapshotTest {
     AuditService audit = mock(AuditService.class);
     JdbcTemplate jdbc = mock(JdbcTemplate.class);
     IpdPackageServiceCoverage ipdPackages = mock(IpdPackageServiceCoverage.class);
-    @org.mockito.InjectMocks
+    LaboratoryPricing pricing = mock(LaboratoryPricing.class);
+    PatientBillService patientBills = mock(PatientBillService.class);
     LabOrderBillingService service;
     LabOrder order = new LabOrder();
     LabOrderItem item = new LabOrderItem();
 
     @BeforeEach
     void fixture() {
-        org.mockito.MockitoAnnotations.openMocks(this);
+        service = new LabOrderBillingService(
+                items, orders, charges, auth, audit, jdbc, ipdPackages, pricing, patientBills);
         order.setId(UUID.randomUUID());
         order.setOrganizationId(UUID.randomUUID());
         order.setBranchId(UUID.randomUUID());
@@ -61,7 +65,7 @@ class LaboratoryBillingSnapshotTest {
     @Test
     void rejectsUnpricedOrders() {
         item.setPricingVersionId(null);
-        assertThatThrownBy(() -> service.createCharge(item.getId())).hasMessageContaining("snapshot");
+        assertThatThrownBy(() -> service.createCharge(item.getId())).hasMessageContaining("price");
         verify(charges, never()).save(any());
     }
 

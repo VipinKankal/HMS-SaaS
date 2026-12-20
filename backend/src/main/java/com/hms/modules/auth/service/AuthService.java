@@ -102,22 +102,26 @@ public class AuthService {
         this.tenantHostResolver = tenantHostResolver;
     }
 
-    @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
+    @Transactional(noRollbackFor = { InvalidCredentialsException.class, LoginRateLimitedException.class,
+            UnauthorizedException.class })
     public AuthResponse login(LoginRequest request) {
         return login(request, null, null, null);
     }
 
-    @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
+    @Transactional(noRollbackFor = { InvalidCredentialsException.class, LoginRateLimitedException.class,
+            UnauthorizedException.class })
     public AuthResponse login(LoginRequest request, UUID trustedOrganizationId) {
         return login(request, trustedOrganizationId, null, null);
     }
 
-    @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
+    @Transactional(noRollbackFor = { InvalidCredentialsException.class, LoginRateLimitedException.class,
+            UnauthorizedException.class })
     public AuthResponse login(LoginRequest request, UUID trustedOrganizationId, String ipAddress, String userAgent) {
         return loginInternal(request, trustedOrganizationId, ipAddress, userAgent, false, false);
     }
 
-    @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
+    @Transactional(noRollbackFor = { InvalidCredentialsException.class, LoginRateLimitedException.class,
+            UnauthorizedException.class })
     public AuthResponse loginHospitalV2(LoginRequest request, UUID trustedOrganizationId, String requestHost,
             String ipAddress, String userAgent) {
         if (trustedOrganizationId == null || requestHost == null || requestHost.isBlank()
@@ -136,7 +140,8 @@ public class AuthService {
      * Authenticates only a platform-scoped Super Admin; never selects a hospital
      * from client input.
      */
-    @Transactional(noRollbackFor = { InvalidCredentialsException.class, UnauthorizedException.class })
+    @Transactional(noRollbackFor = { InvalidCredentialsException.class, LoginRateLimitedException.class,
+            UnauthorizedException.class })
     public AuthResponse loginPlatform(LoginRequest request, String ipAddress, String userAgent) {
         if (request.organizationId() != null) {
             throw new UnauthorizedException("AUTH_PLATFORM_LOGIN_SCOPE_INVALID",

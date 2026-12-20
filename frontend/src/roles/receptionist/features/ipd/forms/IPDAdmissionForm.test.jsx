@@ -8,10 +8,10 @@ import { IPDAdmissionForm } from './IPDAdmissionForm';
 import { fetchPaymentMethods } from '../../billing/services/billingApi';
 import {
   fetchPatient,
+  fetchAllBeds,
   searchPatients,
   createAdmission,
   fetchAvailableBeds,
-  fetchAllBeds,
   fetchEligibleDoctors,
   fetchEffectiveBedPricing,
   fetchAdmissionTypeOptions,

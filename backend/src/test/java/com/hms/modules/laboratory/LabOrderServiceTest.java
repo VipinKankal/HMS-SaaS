@@ -35,11 +35,14 @@ import com.hms.modules.laboratory.dto.request.LabOrderItemRequest;
 import com.hms.modules.laboratory.dto.request.LabOrderRequest;
 import com.hms.modules.laboratory.dto.response.LabOrderResponse;
 import com.hms.modules.laboratory.entity.LabOrder;
+import com.hms.modules.laboratory.entity.LabOrderItem;
 import com.hms.modules.laboratory.entity.LabTestMaster;
 import com.hms.modules.laboratory.repository.LabOrderItemRepository;
 import com.hms.modules.laboratory.repository.LabOrderRepository;
 import com.hms.modules.laboratory.repository.LabTestMasterRepository;
 import com.hms.modules.laboratory.service.LabOrderService;
+import com.hms.modules.laboratory.service.LabOrderBillingService;
+import com.hms.modules.patientbilling.service.PatientCancellationAdjustmentService;
 import com.hms.modules.pricing.service.LaboratoryPricing;
 import com.hms.modules.opd.service.NumberingService;
 @ExtendWith(MockitoExtension.class)
@@ -69,6 +72,12 @@ class LabOrderServiceTest {
     @Mock
     private LaboratoryPricing laboratoryPricing;
 
+    @Mock
+    private LabOrderBillingService billingService;
+
+    @Mock
+    private PatientCancellationAdjustmentService cancellationAdjustments;
+
     @InjectMocks
     private LabOrderService service;
 
@@ -96,7 +105,11 @@ class LabOrderServiceTest {
         when(authorizationService.requireBranchId()).thenReturn(branchId);
         when(numberingService.next("LAB_ORDER", organizationId, branchId, "LAB-"))
                 .thenReturn("LAB-000001");
-        when(repository.save(any(LabOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.save(any(LabOrder.class))).thenAnswer(invocation -> {
+            LabOrder saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
         when(testMasterRepository.findForUpdate(testMasterId)).thenReturn(Optional.of(test));
         when(itemRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
         when(itemRepository.findByLabOrderId(any())).thenReturn(List.of());
@@ -108,7 +121,9 @@ class LabOrderServiceTest {
         assertThat(response.orderNumber()).isEqualTo("LAB-000001");
         assertThat(response.status()).isEqualTo("ORDERED");
         assertThat(response.patientId()).isEqualTo(patientId);
+        assertThat(response.billingStatus()).isEqualTo("PENDING_BILLING");
         verify(itemRepository).saveAll(anyList());
+        verify(billingService).billOrderAfterCreation(any());
     }
 
     @Test
@@ -185,6 +200,78 @@ class LabOrderServiceTest {
         assertThatThrownBy(() -> service.updateStatus(order.getId(), "IN_PROGRESS"))
                 .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
         verify(repository, org.mockito.Mockito.never()).save(any(LabOrder.class));
+    }
+
+    @Test
+    void cancelRequiresReasonAndCreatesCreditBeforeChangingOrderStatus() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+        UUID chargeId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        LabOrder order = new LabOrder();
+        order.setId(orderId);
+        order.setOrganizationId(organizationId);
+        order.setBranchId(branchId);
+        order.setPatientId(patientId);
+        order.setStatus("IN_PROGRESS");
+        LabOrderItem item = new LabOrderItem();
+        item.setId(itemId);
+        item.setLabOrderId(orderId);
+        item.setStatus("PENDING");
+        when(repository.findForUpdate(orderId)).thenReturn(Optional.of(order));
+        when(repository.save(any(LabOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(itemRepository.findByLabOrderId(orderId)).thenReturn(List.of(item));
+        when(billingService.chargeIdForItem(itemId)).thenReturn(chargeId);
+        authenticateBranch(organizationId, branchId);
+        when(authorizationService.currentUserId()).thenReturn(UUID.randomUUID());
+
+        LabOrderResponse response = service.cancel(orderId, "Ordered in error");
+
+        assertThat(response.status()).isEqualTo("CANCELLED");
+        assertThat(item.getStatus()).isEqualTo("CANCELLED");
+        verify(cancellationAdjustments).creditCancelledClinicalCharges(
+                "LAB", orderId, organizationId, branchId, patientId, List.of(chargeId), "Ordered in error");
+        verify(transitionPolicy).validate("IN_PROGRESS", "CANCELLED");
+    }
+
+    @Test
+    void cancelIsIdempotentForAlreadyCancelledOrder() {
+        UUID organizationId = UUID.randomUUID();
+        LabOrder order = new LabOrder();
+        order.setId(UUID.randomUUID());
+        order.setOrganizationId(organizationId);
+        order.setStatus("CANCELLED");
+        when(repository.findForUpdate(order.getId())).thenReturn(Optional.of(order));
+        when(itemRepository.findByLabOrderId(order.getId())).thenReturn(List.of());
+        authenticateBranch(organizationId, null);
+
+        service.cancel(order.getId(), "Retry");
+
+        verify(cancellationAdjustments, org.mockito.Mockito.never())
+                .creditCancelledClinicalCharges(any(), any(), any(), any(), any(), any(), any());
+        verify(repository, org.mockito.Mockito.never()).save(any(LabOrder.class));
+    }
+
+    @Test
+    void cancelRejectsAnOrderAfterSampleCollection() {
+        UUID organizationId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        LabOrder order = new LabOrder();
+        order.setId(orderId);
+        order.setOrganizationId(organizationId);
+        order.setStatus("ORDERED");
+        when(repository.findForUpdate(orderId)).thenReturn(Optional.of(order));
+        when(itemRepository.findByLabOrderId(orderId)).thenReturn(List.of());
+        when(billingService.hasCollectedSample(orderId)).thenReturn(true);
+        authenticateBranch(organizationId, null);
+
+        assertThatThrownBy(() -> service.cancel(orderId, "No longer needed"))
+                .isInstanceOf(com.hms.common.exception.ConflictException.class)
+                .hasMessageContaining("sample");
+        verify(cancellationAdjustments, org.mockito.Mockito.never())
+                .creditCancelledClinicalCharges(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test

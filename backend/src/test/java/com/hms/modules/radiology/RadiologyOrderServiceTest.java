@@ -35,6 +35,8 @@ import com.hms.modules.radiology.entity.RadiologyProcedure;
 import com.hms.modules.radiology.repository.RadiologyOrderRepository;
 import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
 import com.hms.modules.radiology.service.RadiologyOrderService;
+import com.hms.modules.radiology.service.RadiologyBillingService;
+import com.hms.modules.patientbilling.service.PatientCancellationAdjustmentService;
 @ExtendWith(MockitoExtension.class)
 class RadiologyOrderServiceTest {
 
@@ -55,6 +57,12 @@ class RadiologyOrderServiceTest {
 
     @Mock
     private AuditService auditService;
+
+    @Mock
+    private RadiologyBillingService billingService;
+
+    @Mock
+    private PatientCancellationAdjustmentService cancellationAdjustments;
 
     @InjectMocks
     private RadiologyOrderService service;
@@ -77,7 +85,12 @@ class RadiologyOrderServiceTest {
         when(procedureRepository.findForUpdate(procedureId)).thenReturn(Optional.of(procedure));
         when(numberingService.next("RADIOLOGY_ORDER", organizationId, branchId, "RAD-"))
                 .thenReturn("RAD-000001");
-        when(repository.save(any(RadiologyOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.save(any(RadiologyOrder.class))).thenAnswer(invocation -> {
+            RadiologyOrder saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+        when(billingService.billingStatus(any())).thenReturn("PENDING_PRICING");
 
         RadiologyOrderRequest request = new RadiologyOrderRequest(
                 patientId, null, null, procedureId, orderedBy, "ROUTINE", "chest pain");
@@ -87,6 +100,8 @@ class RadiologyOrderServiceTest {
         assertThat(response.status()).isEqualTo("ORDERED");
         assertThat(response.patientId()).isEqualTo(patientId);
         assertThat(response.orderedBy()).isEqualTo(orderedBy);
+        assertThat(response.billingStatus()).isEqualTo("PENDING_PRICING");
+        verify(billingService).billOrderAfterCreation(any());
         verify(authorizationService).requirePermission("RADIOLOGY_ORDER_CREATE");
         verify(auditService).record(any(AuditService.AuditEntry.class));
     }
@@ -212,6 +227,34 @@ class RadiologyOrderServiceTest {
         assertThatThrownBy(() -> service.advanceStatus(order.getId(), "IN_PROGRESS"))
                 .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
         verify(repository, org.mockito.Mockito.never()).save(any(RadiologyOrder.class));
+    }
+
+    @Test
+    void cancelCreatesCreditAndPreservesCancellationReason() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        RadiologyOrder order = new RadiologyOrder();
+        order.setId(orderId);
+        order.setOrganizationId(organizationId);
+        order.setBranchId(branchId);
+        order.setPatientId(patientId);
+        order.setStatus("SCHEDULED");
+        when(repository.findForUpdate(orderId)).thenReturn(Optional.of(order));
+        when(repository.save(any(RadiologyOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(billingService.chargeIdForOrder(orderId)).thenReturn(List.of(UUID.randomUUID()));
+        when(billingService.billingStatus(orderId)).thenReturn("CANCELLED");
+        authenticateBranch(organizationId, branchId);
+        when(authorizationService.currentUserId()).thenReturn(UUID.randomUUID());
+
+        RadiologyOrderResponse response = service.cancel(orderId, "Patient declined");
+
+        assertThat(response.status()).isEqualTo("CANCELLED");
+        verify(cancellationAdjustments).creditCancelledClinicalCharges(
+                eq("RADIOLOGY"), eq(orderId), eq(organizationId), eq(branchId), eq(patientId),
+                any(), eq("Patient declined"));
+        verify(transitionPolicy).validate("SCHEDULED", "CANCELLED");
     }
 
     @Test

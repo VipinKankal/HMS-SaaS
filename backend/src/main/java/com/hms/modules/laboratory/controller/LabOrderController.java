@@ -19,6 +19,7 @@ import com.hms.common.response.ApiResponse;
 import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.laboratory.dto.request.LabOrderRequest;
+import com.hms.modules.laboratory.dto.request.LabOrderCancellationRequest;
 import com.hms.modules.laboratory.dto.request.LabOrderStatusUpdateRequest;
 import com.hms.modules.laboratory.dto.response.LabOrderResponse;
 import com.hms.modules.laboratory.service.LabOrderService;
@@ -66,8 +67,9 @@ public class LabOrderController {
     @PostMapping("/{id}/cancel")
     public ResponseEntity<ApiResponse<LabOrderResponse>> cancel(
             @PathVariable UUID id,
+            @Valid @RequestBody LabOrderCancellationRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.updateStatus(id, "CANCELLED"), "Lab order cancelled", requestId));
+                service.cancel(id, request.reason()), "Lab order cancelled", requestId));
     }
 }

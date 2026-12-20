@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
@@ -29,6 +30,7 @@ import com.hms.modules.laboratory.mapper.LabOrderMapper;
 import com.hms.modules.laboratory.repository.LabOrderItemRepository;
 import com.hms.modules.laboratory.repository.LabOrderRepository;
 import com.hms.modules.laboratory.repository.LabTestMasterRepository;
+import com.hms.modules.patientbilling.service.PatientCancellationAdjustmentService;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.pricing.service.LaboratoryPricing;
 
@@ -55,6 +57,8 @@ public class LabOrderService {
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final LaboratoryPricing laboratoryPricing;
+    private final LabOrderBillingService billingService;
+    private final PatientCancellationAdjustmentService cancellationAdjustments;
 
     public LabOrderService(LabOrderRepository repository,
             LabOrderItemRepository itemRepository,
@@ -63,7 +67,9 @@ public class LabOrderService {
             LabOrderStatusTransitionPolicy transitionPolicy,
             AuthorizationService authorizationService,
             AuditService auditService,
-            LaboratoryPricing laboratoryPricing) {
+            LaboratoryPricing laboratoryPricing,
+            LabOrderBillingService billingService,
+            PatientCancellationAdjustmentService cancellationAdjustments) {
         this.repository = repository;
         this.itemRepository = itemRepository;
         this.testMasterRepository = testMasterRepository;
@@ -72,6 +78,8 @@ public class LabOrderService {
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.laboratoryPricing = laboratoryPricing;
+        this.billingService = billingService;
+        this.cancellationAdjustments = cancellationAdjustments;
     }
 
     @Transactional(readOnly = true)
@@ -117,6 +125,9 @@ public class LabOrderService {
             items.add(buildItem(saved, itemRequest, request.priority(), now));
         }
         itemRepository.saveAll(items);
+        repository.flush();
+        itemRepository.flush();
+        billingService.billOrderAfterCreation(saved.getId());
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_ORDER_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(request.patientId()));
@@ -125,6 +136,10 @@ public class LabOrderService {
 
     @Transactional
     public LabOrderResponse updateStatus(UUID id, String requestedStatus) {
+        if ("CANCELLED".equals(requestedStatus)) {
+            throw new BusinessValidationException(
+                    "LAB_CANCELLATION_REASON_REQUIRED", "Use the cancellation endpoint and provide a reason");
+        }
         LabOrder entity = requireOrder(id);
         if ("REPORTED".equals(entity.getStatus())) {
             throw new ConflictException(FINALIZED_ORDER_CODE, "A reported lab order cannot be changed");
@@ -137,6 +152,60 @@ public class LabOrderService {
                 AUDIT_MODULE, "LAB_ORDER_STATUS_CHANGE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
         return toResponse(saved);
+    }
+
+    @Transactional
+    public LabOrderResponse cancel(UUID id, String reason) {
+        authorizationService.requirePermission("LAB_ORDER_CREATE");
+        if (reason == null || reason.isBlank() || reason.length() > 500) {
+            throw new BusinessValidationException(
+                    "LAB_CANCELLATION_REASON_REQUIRED", "Cancellation reason is required (maximum 500 characters)");
+        }
+        LabOrder order = repository.findForUpdate(id).orElseThrow(() ->
+                new ResourceNotFoundException(NOT_FOUND_CODE, "Lab order not found"));
+        requireScope(order);
+        if ("CANCELLED".equals(order.getStatus())) {
+            return toResponse(order);
+        }
+        List<LabOrderItem> items = itemRepository.findByLabOrderId(id);
+        if (items.stream()
+                .anyMatch(item -> "COMPLETED".equals(item.getStatus()) || "REPORTED".equals(item.getStatus()))) {
+            throw new ConflictException(
+                    "LAB_ORDER_PERFORMED", "Reported or completed laboratory work cannot be cancelled");
+        }
+        if (billingService.hasCollectedSample(id)) {
+            throw new ConflictException(
+                    "LAB_ORDER_SAMPLE_COLLECTED", "An order with a collected or received sample cannot be cancelled");
+        }
+        String oldStatus = order.getStatus();
+        transitionPolicy.validate(order.getStatus(), "CANCELLED");
+        cancellationAdjustments.creditCancelledClinicalCharges(
+                "LAB", order.getId(), order.getOrganizationId(), order.getBranchId(), order.getPatientId(),
+                chargesFor(items), reason);
+        items.forEach(item -> {
+            item.setStatus("CANCELLED");
+            item.setUpdatedAt(Instant.now());
+        });
+        itemRepository.saveAll(items);
+        order.setStatus("CANCELLED");
+        order.setUpdatedAt(Instant.now());
+        LabOrder saved = repository.save(order);
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "LAB_ORDER_CANCEL", AUDIT_ENTITY_TYPE, saved.getId())
+                .withPatient(saved.getPatientId())
+                .withOrganization(saved.getOrganizationId())
+                .withBranch(saved.getBranchId())
+                .withSnapshot(Map.of("status", oldStatus), Map.of(
+                        "status", "CANCELLED", "reason", reason,
+                        "performedBy", authorizationService.currentUserId())));
+        return toResponse(saved);
+    }
+
+    private List<UUID> chargesFor(List<LabOrderItem> items) {
+        return items.stream()
+                .map(item -> billingService.chargeIdForItem(item.getId()))
+                .filter(java.util.Objects::nonNull)
+                .toList();
     }
 
     private LabOrderItem buildItem(LabOrder order, LabOrderItemRequest itemRequest,
@@ -170,7 +239,18 @@ public class LabOrderService {
 
     private LabOrderResponse toResponse(LabOrder entity) {
         List<LabOrderItem> items = itemRepository.findByLabOrderId(entity.getId());
-        return LabOrderMapper.toResponse(entity, items);
+        String billingStatus;
+        if ("CANCELLED".equals(entity.getStatus())) {
+            billingStatus = "CANCELLED";
+        } else {
+            List<String> billingStatuses = items.stream().map(billingService::billingStatus).toList();
+            billingStatus = billingStatuses.isEmpty() ? "PENDING_BILLING"
+                    : billingStatuses.contains("PENDING_PRICING") ? "PENDING_PRICING"
+                    : billingStatuses.stream().allMatch("BILLED"::equals) ? "BILLED"
+                    : billingStatuses.stream().anyMatch("BILLED"::equals) ? "PARTIALLY_BILLED"
+                    : "PENDING_BILLING";
+        }
+        return LabOrderMapper.toResponse(entity, items, billingStatus);
     }
 
     public LabOrder requireOrder(UUID id) {

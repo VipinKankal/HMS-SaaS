@@ -120,6 +120,55 @@ class IpdBillingServiceSettlementTest {
     }
 
     @Test
+    void bedStayRatesUseDeltasFromCumulativeAmountAndDurationSnapshots() {
+        UUID oldAssignmentId = UUID.randomUUID();
+        UUID newAssignmentId = UUID.randomUUID();
+        List<Map<String, Object>> rows = List.of(
+                Map.of(
+                        "calculation",
+                        "{\"cycle\":{\"number\":1,\"allocations\":["
+                                + "{\"assignmentId\":\"" + oldAssignmentId + "\",\"amount\":60.00,\"seconds\":43200},"
+                                + "{\"assignmentId\":\"" + newAssignmentId + "\",\"amount\":40.00,\"seconds\":43200}]}}",
+                        "gross_amount", amount("100.00")),
+                Map.of(
+                        "calculation",
+                        "{\"cycle\":{\"number\":1,\"allocations\":["
+                                + "{\"assignmentId\":\"" + oldAssignmentId + "\",\"amount\":80.00,\"seconds\":57600},"
+                                + "{\"assignmentId\":\"" + newAssignmentId + "\",\"amount\":40.00,\"seconds\":43200}]}}",
+                        "gross_amount", amount("20.00")));
+
+        Map<UUID, BigDecimal> rates = IpdBillingService.calculatePostedBedStayRates(
+                rows, new tools.jackson.databind.ObjectMapper());
+
+        assertThat(rates.get(oldAssignmentId)).isEqualByComparingTo("120.0000");
+        assertThat(rates.get(newAssignmentId)).isEqualByComparingTo("80.0000");
+    }
+
+    @Test
+    void bedStayRatesUseSavedAssignmentRateUntilPostTransferChargesExist() {
+        UUID admissionId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID assignmentId = UUID.randomUUID();
+        org.mockito.Mockito.when(auth.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        org.mockito.Mockito.when(auth.requireOrganizationId()).thenReturn(organizationId);
+        org.mockito.Mockito.when(jdbc.queryForList(
+                argThat(sql -> sql != null && sql.contains("from admissions where id=?")),
+                any(Object[].class))).thenReturn(List.of(Map.of("branch_id", UUID.randomUUID())));
+        org.mockito.Mockito.when(jdbc.queryForList(
+                argThat(sql -> sql != null && sql.contains("from ipd_charge_sources")),
+                any(Object[].class))).thenReturn(List.of());
+        org.mockito.Mockito.when(jdbc.queryForList(
+                argThat(sql -> sql != null && sql.contains("from bed_assignments")),
+                any(Object[].class))).thenReturn(List.of(Map.of(
+                        "id", assignmentId,
+                        "ipd_daily_tariff", amount("2400.00"))));
+
+        Map<UUID, BigDecimal> rates = service.bedStayRates(admissionId);
+
+        assertThat(rates).containsEntry(assignmentId, amount("2400.00"));
+    }
+
+    @Test
     void paymentStatusRequiresVerifiedPaymentAndRecognizesGatewayFailuresAndRefunds() {
         assertThat(IpdBillingService.paymentStatus(List.of(payment("SUCCESS", false, false, false)), "INR"))
                 .isEqualTo("VERIFIED");
@@ -346,7 +395,8 @@ class IpdBillingServiceSettlementTest {
     private static PatientBillResponse bill(UUID billId, BigDecimal grandTotal, BigDecimal paidAmount) {
         return new PatientBillResponse(billId, null, null, null, "BL-000001", "ISSUED",
                 null, null, null, null, null, grandTotal, paidAmount,
-                grandTotal.subtract(paidAmount), null, List.of(), List.of(), List.of(), null, null);
+                grandTotal.subtract(paidAmount), BigDecimal.ZERO, null,
+                List.of(), List.of(), List.of(), null, null);
     }
 
     private static AdmissionRequest paymentRequest(String choice, UUID methodId,

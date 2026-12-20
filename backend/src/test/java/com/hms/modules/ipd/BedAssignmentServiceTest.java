@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,6 +21,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.argThat;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.AuthorizationException;
@@ -38,6 +42,9 @@ import com.hms.modules.ipd.repository.DischargeRepository;
 import com.hms.modules.ipd.service.BedAssignmentService;
 import com.hms.modules.ipd.service.FacilitySetupService;
 import com.hms.modules.ipd.service.IpdTariffSnapshots;
+import com.hms.modules.ipd.repository.RoomRepository;
+import com.hms.modules.ipd.repository.WardRepository;
+import com.hms.modules.user.repository.UserRepository;
 @ExtendWith(MockitoExtension.class)
 class BedAssignmentServiceTest {
 
@@ -62,6 +69,15 @@ class BedAssignmentServiceTest {
     @Mock
     private IpdTariffSnapshots tariffSnapshots;
 
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private RoomRepository roomRepository;
+
+    @Mock
+    private WardRepository wardRepository;
+
     private BedAssignmentService service;
 
     private final UUID branchId = UUID.randomUUID();
@@ -70,8 +86,8 @@ class BedAssignmentServiceTest {
     void setUp() {
         service = new BedAssignmentService(repository, bedRepository, admissionRepository, dischargeRepository,
                 authorizationService, auditService, org.mockito.Mockito.mock(com.hms.modules.ipd.service.BedAllocationPolicy.class),
-                tariffSnapshots,
-                org.mockito.Mockito.mock(FacilitySetupService.class));
+                tariffSnapshots, org.mockito.Mockito.mock(FacilitySetupService.class),
+                roomRepository, wardRepository, userRepository);
         lenient().when(authorizationService.requireBranchId()).thenReturn(branchId);
         lenient().when(authorizationService.hasRole("HOSPITAL_ADMIN")).thenReturn(true);
     }
@@ -129,8 +145,9 @@ class BedAssignmentServiceTest {
                         .isEqualTo("INVALID_ADMISSION_STATE"));
     }
 
-    @Test
-    void transferReleasesOldBedAndOccupiesNew() {
+    @ParameterizedTest
+    @ValueSource(strings = {"PAY_NOW", "PAY_LATER"})
+    void transferReleasesOldBedAndOccupiesNewAndAuditsPaymentChoice(String paymentChoice) {
         UUID admissionId = UUID.randomUUID();
         UUID oldBedId = UUID.randomUUID();
         UUID newBedId = UUID.randomUUID();
@@ -158,18 +175,57 @@ class BedAssignmentServiceTest {
         when(bedRepository.save(any(Bed.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         BedAssignmentResponse response = service.transferBed(
-                admissionId, new BedAssignmentRequest(newBedId, "Room change"));
+                admissionId, new BedAssignmentRequest(newBedId, "Room change", paymentChoice));
 
         assertThat(response.bedId()).isEqualTo(newBedId);
         assertThat(response.admissionId()).isEqualTo(admissionId);
         assertThat(response.status()).isEqualTo("ACTIVE");
         assertThat(current.getStatus()).isEqualTo("RELEASED");
+        assertThat(admission.getStatus()).isEqualTo("ADMITTED");
         assertThat(oldBed.getStatus()).isEqualTo("CLEANING");
         assertThat(newBed.getStatus()).isEqualTo("OCCUPIED");
         verify(tariffSnapshots).lockAdmission(admissionId);
         verify(tariffSnapshots).occupancy(any(BedAssignment.class), eq(newBed), any(java.time.Instant.class), eq(true));
         verify(authorizationService).requirePermission("IPD_BED_TRANSFER");
         verify(repository).flush();
+        verify(auditService).record(argThat(entry ->
+                "BED_TRANSFER".equals(entry.action())
+                        && entry.newValues() instanceof java.util.Map<?, ?> values
+                        && paymentChoice.equals(values.get("paymentChoice"))));
+    }
+
+    @Test
+    void transferRequiresAndAuditsPaymentChoice() {
+        UUID admissionId = UUID.randomUUID();
+        when(admissionRepository.findById(admissionId))
+                .thenReturn(Optional.of(admission(admissionId, "ADMITTED")));
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(UUID.randomUUID(), "Room change", null)))
+                .isInstanceOf(BusinessValidationException.class)
+                .satisfies(exception -> assertThat(((BusinessValidationException) exception).getCode())
+                        .isEqualTo("INVALID_PAYMENT_CHOICE"));
+
+        verify(repository, never()).findActiveForUpdate(admissionId, "ACTIVE");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ON_HOLD", "DISCHARGED", "CANCELLED"})
+    void transferRejectsAdmissionsThatAreNotAdmittedWithoutChangingBedsOrAssignments(String status) {
+        UUID admissionId = UUID.randomUUID();
+        when(admissionRepository.findById(admissionId))
+                .thenReturn(Optional.of(admission(admissionId, status)));
+
+        assertThatThrownBy(() -> service.transferBed(
+                admissionId, new BedAssignmentRequest(UUID.randomUUID(), "Room change")))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
+                        .isEqualTo("INVALID_ADMISSION_STATE"));
+
+        verify(repository, never()).save(any(BedAssignment.class));
+        verify(repository, never()).flush();
+        verify(bedRepository, never()).save(any(Bed.class));
+        verify(repository, never()).findActiveForUpdate(admissionId, "ACTIVE");
     }
 
     @Test
@@ -344,6 +400,8 @@ class BedAssignmentServiceTest {
         assignment.setAdmissionId(admissionId);
         assignment.setBedId(UUID.randomUUID());
         assignment.setStatus("ACTIVE");
+        assignment.setIpdDailyTariff(new BigDecimal("1800.00"));
+        assignment.setIpdCurrencyCode("INR");
         when(authorizationService.requireOrganizationId()).thenReturn(admission.getOrganizationId());
         when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(false);
         when(admissionRepository.findByIdAndOrganizationId(admissionId, admission.getOrganizationId()))
@@ -355,6 +413,8 @@ class BedAssignmentServiceTest {
 
         assertThat(response.id()).isEqualTo(assignment.getId());
         assertThat(response.bedId()).isEqualTo(assignment.getBedId());
+        assertThat(response.ipdDailyTariff()).isEqualByComparingTo("1800.00");
+        assertThat(response.ipdCurrencyCode()).isEqualTo("INR");
         verify(authorizationService).requireAnyPermission(
                 "RECEP_ADMISSION_VIEW", "IPD_ADMISSION_VIEW", "IPD_BED_ASSIGN", "IPD_BED_TRANSFER");
     }

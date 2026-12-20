@@ -19,5 +19,14 @@ public record LabOrderResponse(
         Instant orderedAt,
         List<LabOrderItemResponse> items,
         Instant createdAt,
-        Instant updatedAt
-) { }
+        Instant updatedAt,
+        String billingStatus
+) {
+    public LabOrderResponse(
+            UUID id, UUID organizationId, UUID branchId, UUID patientId, UUID opdVisitId, UUID admissionId,
+            String orderNumber, UUID orderedBy, String priority, String clinicalNotes, String status,
+            Instant orderedAt, List<LabOrderItemResponse> items, Instant createdAt, Instant updatedAt) {
+        this(id, organizationId, branchId, patientId, opdVisitId, admissionId, orderNumber, orderedBy, priority,
+                clinicalNotes, status, orderedAt, items, createdAt, updatedAt, null);
+    }
+}

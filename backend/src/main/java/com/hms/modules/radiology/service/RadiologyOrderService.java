@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
@@ -24,6 +25,7 @@ import com.hms.modules.radiology.mapper.RadiologyOrderMapper;
 import com.hms.modules.radiology.policy.RadiologyOrderStatusTransitionPolicy;
 import com.hms.modules.radiology.repository.RadiologyOrderRepository;
 import com.hms.modules.radiology.repository.RadiologyProcedureRepository;
+import com.hms.modules.patientbilling.service.PatientCancellationAdjustmentService;
 @Service
 public class RadiologyOrderService {
 
@@ -41,19 +43,25 @@ public class RadiologyOrderService {
     private final NumberingService numberingService;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final RadiologyBillingService billingService;
+    private final PatientCancellationAdjustmentService cancellationAdjustments;
 
     public RadiologyOrderService(RadiologyOrderRepository repository,
                                  RadiologyProcedureRepository procedureRepository,
                                  RadiologyOrderStatusTransitionPolicy transitionPolicy,
                                  NumberingService numberingService,
                                  AuthorizationService authorizationService,
-                                 AuditService auditService) {
+                                 AuditService auditService,
+                                 RadiologyBillingService billingService,
+                                 PatientCancellationAdjustmentService cancellationAdjustments) {
         this.repository = repository;
         this.procedureRepository = procedureRepository;
         this.transitionPolicy = transitionPolicy;
         this.numberingService = numberingService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.billingService = billingService;
+        this.cancellationAdjustments = cancellationAdjustments;
     }
 
     @Transactional(readOnly = true)
@@ -62,12 +70,12 @@ public class RadiologyOrderService {
         UUID branchId = authorizationService.requireBranchId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<RadiologyOrder> results = repository.search(patientId, procedureId, status, branchId, pageRequest);
-        return PageResponse.from(results, RadiologyOrderMapper::toResponse);
+        return PageResponse.from(results, this::toResponse);
     }
 
     @Transactional(readOnly = true)
     public RadiologyOrderResponse get(UUID id) {
-        return RadiologyOrderMapper.toResponse(requireOrder(id));
+        return toResponse(requireOrder(id));
     }
 
     @Transactional
@@ -96,14 +104,20 @@ public class RadiologyOrderService {
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         RadiologyOrder saved = repository.save(entity);
+        repository.flush();
+        billingService.billOrderAfterCreation(saved.getId());
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "RADIOLOGY_ORDER_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
-        return RadiologyOrderMapper.toResponse(saved);
+        return toResponse(saved);
     }
 
     @Transactional
     public RadiologyOrderResponse advanceStatus(UUID id, String requestedStatus) {
+        if ("CANCELLED".equals(requestedStatus)) {
+            throw new BusinessValidationException(
+                    "RADIOLOGY_CANCELLATION_REASON_REQUIRED", "Use the cancellation endpoint and provide a reason");
+        }
         RadiologyOrder entity = requireOrder(id);
         transitionPolicy.validate(entity.getStatus(), requestedStatus);
         entity.setStatus(requestedStatus);
@@ -112,22 +126,67 @@ public class RadiologyOrderService {
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "RADIOLOGY_ORDER_STATUS_CHANGE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
-        return RadiologyOrderMapper.toResponse(saved);
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public RadiologyOrderResponse cancel(UUID id, String reason) {
+        authorizationService.requirePermission(PERMISSION_ORDER_CREATE);
+        if (reason == null || reason.isBlank() || reason.length() > 500) {
+            throw new BusinessValidationException(
+                    "RADIOLOGY_CANCELLATION_REASON_REQUIRED",
+                    "Cancellation reason is required (maximum 500 characters)");
+        }
+        RadiologyOrder order = repository.findForUpdate(id).orElseThrow(() ->
+                new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology order not found"));
+        requireScope(order);
+        if ("CANCELLED".equals(order.getStatus())) {
+            return toResponse(order);
+        }
+        if (billingService.hasCompletedStudy(id)) {
+            throw new com.hms.common.exception.ConflictException(
+                    "RADIOLOGY_ORDER_PERFORMED", "Completed radiology studies cannot be cancelled");
+        }
+        transitionPolicy.validate(order.getStatus(), "CANCELLED");
+        String oldStatus = order.getStatus();
+        cancellationAdjustments.creditCancelledClinicalCharges(
+                "RADIOLOGY", order.getId(), order.getOrganizationId(), order.getBranchId(), order.getPatientId(),
+                billingService.chargeIdForOrder(id), reason);
+        order.setStatus("CANCELLED");
+        order.setUpdatedAt(Instant.now());
+        RadiologyOrder saved = repository.save(order);
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "RADIOLOGY_ORDER_CANCEL", AUDIT_ENTITY_TYPE, saved.getId())
+                .withPatient(saved.getPatientId())
+                .withOrganization(saved.getOrganizationId())
+                .withBranch(saved.getBranchId())
+                .withSnapshot(Map.of("status", oldStatus), Map.of(
+                        "status", "CANCELLED", "reason", reason,
+                        "performedBy", authorizationService.currentUserId())));
+        return toResponse(saved);
     }
 
     @Transactional
     public RadiologyOrder requireOrder(UUID id) {
         RadiologyOrder order = require(id);
+        requireScope(order);
+        return order;
+    }
+
+    private void requireScope(RadiologyOrder order) {
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
         UUID branchId = authorizationService.currentUser().branch().orElse(null);
         if (branchId != null && !branchId.equals(order.getBranchId())) {
             throw new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology order not found");
         }
-        return order;
     }
 
     private RadiologyOrder require(UUID id) {
         return repository.findById(id).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology order not found"));
+    }
+
+    private RadiologyOrderResponse toResponse(RadiologyOrder order) {
+        return RadiologyOrderMapper.toResponse(order, billingService.billingStatus(order.getId()));
     }
 }

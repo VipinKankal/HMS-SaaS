@@ -118,7 +118,7 @@ class PatientBillingControllerWebTest {
         return new PatientBillResponse(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), "BL-000001", status, grandTotal, BigDecimal.ZERO,
                 grandTotal, BigDecimal.ZERO, BigDecimal.ZERO, grandTotal,
-                BigDecimal.ZERO, grandTotal, null, List.of(), List.of(), List.of(),
+                BigDecimal.ZERO, grandTotal, BigDecimal.ZERO, null, List.of(), List.of(), List.of(),
                 Instant.now(), Instant.now());
     }
 

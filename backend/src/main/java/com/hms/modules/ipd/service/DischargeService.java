@@ -97,6 +97,7 @@ public class DischargeService {
         if (existing != null) {
             if (DRAFT_STATUS.equals(existing.getStatus())
                     && Objects.equals(existing.getEffectiveDischargeAt(), request.effectiveDischargeAt())) {
+                billingService.postFinalChargesForDischarge(admissionId);
                 return DischargeMapper.toResponse(existing);
             }
             throw new ConflictException(ALREADY_EXISTS_CODE,
@@ -126,6 +127,8 @@ public class DischargeService {
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         Discharge saved = repository.save(entity);
+        repository.flush();
+        billingService.postFinalChargesForDischarge(admissionId);
         ensurePendingClearances(admission, now);
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "DISCHARGE_DRAFT_CREATE", AUDIT_ENTITY_TYPE, saved.getId())

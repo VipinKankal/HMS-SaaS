@@ -666,7 +666,8 @@ class DatabaseFoundationIntegrationTests {
                        'ck_patient_payments_successful_amount',
                        'chk_refresh_tokens_recovery_metadata',
                        'chk_refresh_tokens_session_protocol',
-                       'chk_refresh_tokens_recovery_protocol')
+                       'chk_refresh_tokens_recovery_protocol',
+                       'ck_hospital_settings_ipd_partial_grace_minutes')
                 """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);
         assertThat(unexpectedChecks).as("unexpected check constraints").isEmpty();
     }

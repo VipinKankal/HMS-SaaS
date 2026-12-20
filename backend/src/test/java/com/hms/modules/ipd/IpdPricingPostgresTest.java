@@ -37,6 +37,12 @@ class IpdPricingPostgresTest {
     @Autowired
     IpdBillingService billing;
     @Autowired
+    IpdBillingIdentities billingIdentities;
+    @Autowired
+    IpdBillPolicy billPolicy;
+    @Autowired
+    com.hms.modules.patientbilling.repository.PatientChargeRepository patientCharges;
+    @Autowired
     IpdFinancialService finance;
     @Autowired
     IpdPricingAnalytics analytics;
@@ -427,7 +433,7 @@ class IpdPricingPostgresTest {
         assertThatThrownBy(() -> admissions.create(
                 new com.hms.modules.ipd.dto.request.AdmissionRequest(patient, null, "EMERGENCY", null, bed, "Emergency care")))
                 .isInstanceOf(BusinessValidationException.class)
-                .hasMessageContaining("require an effective published");
+                .hasMessageContaining("No effective published tariff exists");
         assertThat(jdbc.queryForObject("select count(*) from admissions where organization_id=?",
                 Integer.class, org)).isZero();
 
@@ -458,6 +464,14 @@ class IpdPricingPostgresTest {
                 UUID.randomUUID(), admission, bed, Timestamp.from(start), Timestamp.from(now), tariff.versionId());
     }
 
+    UUID issueAdmissionBill() {
+        var admissionEntity = new com.hms.modules.ipd.entity.Admission();
+        admissionEntity.setId(admission);
+        admissionEntity.setPatientId(patient);
+        return billing.postAdmission(admissionEntity,
+                jdbc.queryForMap("select * from ipd_admission_pricing where admission_id=?", admission)).billId();
+    }
+
     void runningAdmission() {
         Instant now = Instant.now();
         publish(row("IPD_ADMISSION", org, null, "500", now.minusSeconds(15), null), "INITIAL");
@@ -480,17 +494,58 @@ class IpdPricingPostgresTest {
     @Test
     void postsAdmissionOnceAndHourlyOccupancyWithImmutableAmounts() {
         closedAdmission();
+        var admissionEntity = new com.hms.modules.ipd.entity.Admission();
+        admissionEntity.setId(admission);
+        admissionEntity.setPatientId(patient);
+        var admissionBilling = billing.postAdmission(admissionEntity,
+                jdbc.queryForMap("select * from ipd_admission_pricing where admission_id=?", admission),
+                new com.hms.modules.ipd.dto.request.AdmissionRequest(
+                        patient, null, "ELECTIVE", null, null, "Observation"));
+        assertThat(admissionBilling.billId()).isNotNull();
+
         var posted = billing.postCharges(admission);
         assertThat(posted).hasSize(4);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from patient_bills where id=? and status='ISSUED'",
+                Integer.class, admissionBilling.billId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from patient_bill_items where patient_bill_id=?",
+                Integer.class, admissionBilling.billId())).isEqualTo(4);
+        assertThat(jdbc.queryForObject(
+                "select grand_total from patient_bills where id=?",
+                BigDecimal.class, admissionBilling.billId())).isEqualByComparingTo("5500");
+        assertThat(jdbc.queryForObject(
+                "select outstanding_amount from patient_bills where id=?",
+                BigDecimal.class, admissionBilling.billId())).isEqualByComparingTo("5500");
+
         billing.postCharges(admission);
         assertThat(jdbc.queryForObject("select sum(gross_amount) from patient_charges where admission_id=?",
                 BigDecimal.class, admission)).isEqualByComparingTo("5500");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from patient_bill_items where patient_bill_id=?",
+                Integer.class, admissionBilling.billId())).isEqualTo(4);
+        assertThat(billing.reconciliation(admission).get("discrepancies")).isEqualTo(List.of());
         var first = posted.getFirst();
         assertThatThrownBy(() -> jdbc.update("update patient_charges set gross_amount=1 where id=?",
                 first.get("patient_charge_id"))).isInstanceOf(org.springframework.dao.DataAccessException.class);
         assertThat(billing.preview(admission).get("ready")).isEqualTo(true);
         assertThat(billing.reconciliation(admission).get("settled")).isEqualTo(false);
         assertThatThrownBy(() -> billing.requireSettlement(admission)).isInstanceOf(BusinessValidationException.class);
+    }
+
+    @Test
+    void finalPostingWithoutIssuedAdmissionBillRollsBackCharges() {
+        closedAdmission();
+
+        assertThatThrownBy(() -> billing.postCharges(admission))
+                .isInstanceOf(BusinessValidationException.class)
+                .hasMessageContaining("issued admission invoice");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from patient_charges where admission_id=?",
+                Integer.class, admission)).isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from ipd_charge_sources where admission_id=?",
+                Integer.class, admission)).isZero();
     }
 
     @Test
@@ -562,18 +617,14 @@ class IpdPricingPostgresTest {
     @Test
     void runningPreviewCountsSuccessfulPaymentsAllocatedToIpdBills() {
         closedAdmission();
+        UUID issuedBillId = issueAdmissionBill();
         billing.postCharges(admission);
-        var chargeIds = jdbc.query("select id from patient_charges where admission_id=? order by id",
-                (rs, n) -> rs.getObject(1, UUID.class), admission);
-        var draft = bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient,
-                chargeIds, null, admission, null, null, null, null, null));
-        var issued = bills.issue(draft.id());
         UUID method = UUID.randomUUID();
         jdbc.update(
                 "insert into payment_methods(id,organization_id,name,code,status) values(?,?,'Cash','CASH','ACTIVE')",
                 method, org);
         authenticate("RECEPTIONIST", org, branch);
-        payments.create(issued.id(), new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(method,
+        payments.create(issuedBillId, new com.hms.modules.patientbilling.dto.request.PatientPaymentRequest(method,
                 new BigDecimal("1000"), "INR", "partial payment"));
 
         var preview = billing.preview(admission);
@@ -620,6 +671,7 @@ class IpdPricingPostgresTest {
     @Test
     void actualAnalyticsAndHistoryExecuteWithBranchScope() {
         closedAdmission();
+        issueAdmissionBill();
         billing.postCharges(admission);
         assertThat(analytics.overview(branch, null, null)).containsKeys("admissions", "occupancy", "charges",
                 "versions");
@@ -630,18 +682,22 @@ class IpdPricingPostgresTest {
     @Test
     void depositsPartialPaymentsNotesAndRefundsReconcileWithoutChangingIssuedTotals() {
         closedAdmission();
-        billing.postCharges(admission);
-        var serviceIds = jdbc.query("select distinct service_id from patient_charges where admission_id=?",
-                (rs, n) -> rs.getObject(1, UUID.class), admission);
-        for (UUID service : serviceIds)
+        billingIdentities.prepare(org, branch);
+        var serviceIds = jdbc.queryForList("""
+                select id from service_masters
+                where organization_id=? and branch_id=? and code in ('IPD_ADMISSION','IPD_ACCOMMODATION')
+                """, UUID.class, org, branch);
+        assertThat(serviceIds).hasSize(2);
+        for (UUID service : serviceIds) {
             jdbc.update(
                     "insert into ipd_tax_versions(id,organization_id,branch_id,service_id,rate,tax_code,verified_reference,effective_from,actor_id) values(?,?,?,?,0,'EXPLICIT_TEST_ZERO','Verified test-only historical rule',now()-interval '10 days',?)",
                     UUID.randomUUID(), org, branch, service, user);
+        }
+        UUID issuedBillId = issueAdmissionBill();
+        billing.postCharges(admission);
         var chargeIds = jdbc.query("select id from patient_charges where admission_id=? order by id",
                 (rs, n) -> rs.getObject(1, UUID.class), admission);
-        var draft = bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient,
-                chargeIds, null, admission, null, null, null, null, null));
-        var issued = bills.issue(draft.id());
+        var issued = bills.get(issuedBillId);
         assertThat(issued.grandTotal()).isEqualByComparingTo("5500");
         assertThat(jdbc.queryForObject(
                 "select count(*) from patient_tax_records where patient_bill_id=? and ipd_tax_version_id is not null",
@@ -679,7 +735,9 @@ class IpdPricingPostgresTest {
         finance.entry(admission, new IpdFinancialService.Entry("CREDIT_NOTE", new BigDecimal("100"), issued.id(),
                 "Owner correction", null, UUID.randomUUID(), null));
         assertThat(bills.get(issued.id()).grandTotal()).isEqualByComparingTo("5500");
-        assertThat(bills.get(issued.id()).outstandingAmount()).isEqualByComparingTo("-100");
+        var afterCreditNote = bills.get(issued.id());
+        assertThat(afterCreditNote.outstandingAmount()).isEqualByComparingTo("0");
+        assertThat(afterCreditNote.creditBalance()).isEqualByComparingTo("100");
         UUID refundMethod = UUID.randomUUID();
         jdbc.update(
                 "insert into refund_methods(id,organization_id,name,code,status) values(?,?,'Cash','CASH','ACTIVE')",
@@ -702,18 +760,20 @@ class IpdPricingPostgresTest {
     @Test
     void receptionistCannotAuthorizeAnIpdDiscountAndNoClientTaxOverridesAreAccepted() {
         closedAdmission();
+        issueAdmissionBill();
         billing.postCharges(admission);
         var ids = jdbc.query("select id from patient_charges where admission_id=?",
                 (rs, n) -> rs.getObject(1, UUID.class), admission);
+        var chargeEntities = patientCharges.findByIdIn(ids);
         authenticate("RECEPTIONIST", org, branch);
-        assertThatThrownBy(
-                () -> bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient, ids,
-                        null, admission, "FIXED", "Unapproved discount", null, BigDecimal.TEN, null)))
+        var discountRequest = new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(
+                patient, ids, null, admission, "FIXED", "Unapproved discount", null, BigDecimal.TEN, null);
+        assertThatThrownBy(() -> billPolicy.validate(chargeEntities, discountRequest, BigDecimal.TEN))
                 .isInstanceOf(AuthorizationException.class);
         authenticate("HOSPITAL_OWNER", org, branch);
-        assertThatThrownBy(
-                () -> bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient, ids,
-                        null, admission, null, null, null, null, BigDecimal.TEN)))
+        var taxOverrideRequest = new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(
+                patient, ids, null, admission, null, null, null, null, BigDecimal.TEN);
+        assertThatThrownBy(() -> billPolicy.validate(chargeEntities, taxOverrideRequest, BigDecimal.ZERO))
                 .isInstanceOf(BusinessValidationException.class);
     }
 

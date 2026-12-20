@@ -1,5 +1,6 @@
 package com.hms.modules.patientbilling.mapper;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import com.hms.modules.patientbilling.dto.response.PatientBillResponse;
@@ -14,7 +15,8 @@ public final class PatientBillMapper {
     public static PatientBillResponse toResponse(PatientBill entity,
                                           List<PatientBillItemResponse> items,
                                           List<PatientDiscountResponse> discounts,
-                                          List<PatientTaxRecordResponse> taxes) {
+                                          List<PatientTaxRecordResponse> taxes,
+                                          BigDecimal creditBalance) {
         return new PatientBillResponse(
                 entity.getId(),
                 entity.getOrganizationId(),
@@ -29,7 +31,9 @@ public final class PatientBillMapper {
                 entity.getRoundOff(),
                 entity.getGrandTotal(),
                 entity.getPaidAmount(),
-                entity.getOutstandingAmount(),
+                entity.getOutstandingAmount() == null
+                        ? null : entity.getOutstandingAmount().max(BigDecimal.ZERO),
+                creditBalance,
                 entity.getIssuedAt(),
                 items,
                 discounts,

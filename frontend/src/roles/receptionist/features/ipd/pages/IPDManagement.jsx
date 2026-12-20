@@ -24,6 +24,7 @@ import {
   fetchAllBeds,
   fetchPatient,
   fetchAllAdmissions,
+  fetchBedTransferHistory,
   fetchActiveBedAssignment,
 } from '../services/ipdApi';
 
@@ -141,6 +142,20 @@ const EMPTY_DEMO_STATE = {
   admissions: INITIAL_ADMISSIONS,
   discharges: [],
 };
+
+function BedTransferIndicator({ hasTransfers }) {
+  if (!hasTransfers) return null;
+  return (
+    <span
+      className="ipd-transfer-indicator"
+      role="img"
+      aria-label="Bed transfer recorded"
+      title="Bed transfer recorded"
+    >
+      <ArrowLeftRight size={13} aria-hidden="true" />
+    </span>
+  );
+}
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.length > 0;
@@ -359,7 +374,7 @@ export function IPDManagement({
             })
           ),
         ];
-        const [patientEntries, assignmentEntries] = await Promise.all([
+        const [patientEntries, assignmentEntries, transferHistoryEntries] = await Promise.all([
           canViewPatientIdentifiers
             ? Promise.all(
                 patientIds.map(async (patientId) => [
@@ -374,9 +389,16 @@ export function IPDManagement({
               await fetchActiveBedAssignment(admission.id, sessionRole),
             ])
           ),
+          Promise.all(
+            admissionPage.content.map(async (admission) => [
+              admission.id,
+              await fetchBedTransferHistory(admission.id, sessionRole),
+            ])
+          ),
         ]);
         const patientsById = new Map(patientEntries);
         const assignmentsByAdmissionId = new Map(assignmentEntries);
+        const transferHistoryByAdmissionId = new Map(transferHistoryEntries);
         const enrichedAdmissions = admissionPage.content.map((admission) => {
           const patient = patientsById.get(admission.patientId);
           return {
@@ -386,6 +408,7 @@ export function IPDManagement({
               : 'Restricted',
             uhid: canViewPatientIdentifiers ? patient?.uhid : null,
             assignment: assignmentsByAdmissionId.get(admission.id) || null,
+            hasBedTransfers: transferHistoryByAdmissionId.get(admission.id).length > 0,
           };
         });
 
@@ -432,15 +455,24 @@ export function IPDManagement({
             })
           ),
         ];
-        const patientEntries = canViewPatientIdentifiers
-          ? await Promise.all(
-              patientIds.map(async (patientId) => [
-                patientId,
-                await fetchPatient(patientId, sessionRole),
-              ])
-            )
-          : [];
+        const [patientEntries, transferHistoryEntries] = await Promise.all([
+          canViewPatientIdentifiers
+            ? Promise.all(
+                patientIds.map(async (patientId) => [
+                  patientId,
+                  await fetchPatient(patientId, sessionRole),
+                ])
+              )
+            : Promise.resolve([]),
+          Promise.all(
+            page.content.map(async (admission) => [
+              admission.id,
+              await fetchBedTransferHistory(admission.id, sessionRole),
+            ])
+          ),
+        ]);
         const patientsById = new Map(patientEntries);
+        const transferHistoryByAdmissionId = new Map(transferHistoryEntries);
         const rows = page.content.map((admission) => {
           const patient = patientsById.get(admission.patientId);
           const name = canViewPatientIdentifiers
@@ -450,6 +482,7 @@ export function IPDManagement({
             ...admission,
             patientName: name,
             uhid: canViewPatientIdentifiers ? patient?.uhid : null,
+            hasBedTransfers: transferHistoryByAdmissionId.get(admission.id).length > 0,
             initials:
               name === 'Restricted'
                 ? '—'
@@ -502,7 +535,6 @@ export function IPDManagement({
   };
 
   const handleTransferCompleted = () => {
-    setTransferTarget(null);
     setCensusReloadKey((key) => key + 1);
   };
 
@@ -1198,8 +1230,11 @@ export function IPDManagement({
                                 </div>
                                 <div>
                                   <span className="ipd-meta-muted">Admission number</span>
-                                  <span className="ipd-meta-strong">
+                                  <span className="ipd-meta-strong ipd-admission-number">
                                     {admission?.admissionNumber || '—'}
+                                    <BedTransferIndicator
+                                      hasTransfers={admission?.hasBedTransfers}
+                                    />
                                   </span>
                                 </div>
                                 <div>
@@ -1230,6 +1265,9 @@ export function IPDManagement({
                                   <p className="ipd-entity-sub">
                                     {admission.admissionNumber || admission.id}
                                   </p>
+                                  <BedTransferIndicator
+                                    hasTransfers={admission.hasBedTransfers}
+                                  />
                                 </div>
                                 <span className="ipd-status-pill neutral">No bed assignment</span>
                               </div>
@@ -1325,10 +1363,13 @@ export function IPDManagement({
                           </div>
                         </div>
                       </td>
-                      <td className="ipd-cell-muted">
-                        {adm.assignment?.bedId
-                          ? `${adm.wardName} · ${adm.roomNumber} · ${adm.bedNumber}`
-                          : 'No active bed assignment'}
+                      <td className="ipd-cell-muted ipd-bed-placement-cell">
+                        <span className="ipd-bed-placement-text">
+                          {adm.assignment?.bedId
+                            ? `${adm.wardName} · ${adm.roomNumber} · ${adm.bedNumber}`
+                            : 'No active bed assignment'}
+                        </span>
+                        <BedTransferIndicator hasTransfers={adm.hasBedTransfers} />
                       </td>
                       <td className="ipd-cell-muted">{formatCensusDateTime(adm.admittedAt)}</td>
                       <td>
@@ -1438,6 +1479,7 @@ export function IPDManagement({
                                 ? ` · ${admission.uhid}`
                                 : ''}
                             </div>
+                            <BedTransferIndicator hasTransfers={admission.hasBedTransfers} />
                           </div>
                         </div>
                       </td>

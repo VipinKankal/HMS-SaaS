@@ -129,6 +129,18 @@ export function fetchActiveBedAssignment(admissionId, sessionRole) {
   return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/bed-assignment`, {}, sessionRole);
 }
 
+export async function fetchBedTransferHistory(admissionId, sessionRole) {
+  const result = await request(
+    `/api/v1/admissions/${encodeURIComponent(admissionId)}/bed-transfer-history`,
+    {},
+    sessionRole,
+  );
+  if (!Array.isArray(result)) {
+    throw new Error('The bed transfer history response is invalid.');
+  }
+  return result;
+}
+
 export function transferBed(admissionId, payload, sessionRole) {
   return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/bed-transfer`, {
     method: 'POST',
@@ -166,6 +178,27 @@ export function fetchDischargeWorkflow(admissionId, sessionRole) {
 
 export function fetchAdmissionBillingLedger(admissionId, sessionRole) {
   return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/ledger`, {}, sessionRole);
+}
+
+export function fetchAdmissionBillingReconciliation(admissionId, sessionRole) {
+  return request(
+    `/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/reconciliation`,
+    {},
+    sessionRole,
+  );
+}
+
+export async function fetchAdmissionBedStayRates(admissionId, sessionRole) {
+  const result = await request(
+    `/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/bed-stay-rates`,
+    {},
+    sessionRole,
+  );
+  if (!result || typeof result !== 'object' || Array.isArray(result)
+    || Object.values(result).some((amount) => !Number.isFinite(Number(amount)) || Number(amount) < 0)) {
+    throw new Error('The bed stay charges response is invalid.');
+  }
+  return result;
 }
 
 export function fetchAdmissionBillingPreview(admissionId, sessionRole) {

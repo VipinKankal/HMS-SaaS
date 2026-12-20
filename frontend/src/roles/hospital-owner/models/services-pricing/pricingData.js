@@ -1,4 +1,4 @@
-import { Users, Package, ScanLine, BedDouble, UsersRound, Stethoscope, FlaskConical, Settings2 } from 'lucide-react'
+import { Users, Package, ScanLine, BedDouble, Settings2, UsersRound, Stethoscope, FlaskConical } from 'lucide-react'
 
 const modules = [
   { key: 'Doctor monitoring', icon: Users, group: 'DOCTOR MANAGEMENT' },

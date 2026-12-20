@@ -7,5 +7,10 @@ import java.util.UUID;
 
 public record BedAssignmentRequest(
         @NotNull UUID bedId,
-        @Size(max = 500) String reason
-) { }
+        @Size(max = 500) String reason,
+        String paymentChoice
+) {
+    public BedAssignmentRequest(UUID bedId, String reason) {
+        this(bedId, reason, "PAY_LATER");
+    }
+}

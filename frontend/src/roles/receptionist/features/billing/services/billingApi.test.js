@@ -13,6 +13,7 @@ import {
   fetchPatientCharges,
   fetchPatientRefunds,
   fetchPatientPayments,
+  recordPatientPayment,
   postAdmissionAccruedCharges,
   fetchPatientReceiptByPayment,
 } from './billingApi';
@@ -133,6 +134,46 @@ describe('patient payment and refund lookup', () => {
 describe('payment receipt lookup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('record patient payment', () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+    });
+
+    it('uses the existing bill payment endpoint and idempotency key', async () => {
+      mocks.apiFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, data: { id: 'payment-1', status: 'SUCCESS' } }),
+      });
+
+      await expect(recordPatientPayment('bill-1', {
+        paymentMethodId: 'method-1',
+        amount: 250,
+        currencyCode: 'INR',
+        referenceNumber: null,
+      }, 'transfer-payment-attempt-1')).resolves.toEqual({
+        id: 'payment-1',
+        status: 'SUCCESS',
+      });
+
+      expect(mocks.apiFetch).toHaveBeenCalledWith(
+        '/api/v1/patient-bills/bill-1/payments',
+        expect.objectContaining({
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': 'transfer-payment-attempt-1',
+          },
+          body: JSON.stringify({
+            paymentMethodId: 'method-1',
+            amount: 250,
+            currencyCode: 'INR',
+            referenceNumber: null,
+          }),
+        }),
+      );
+    });
   });
 
   it('loads the actual receipt for a recorded payment', async () => {

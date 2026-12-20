@@ -115,6 +115,31 @@
   box-shadow: 0 1px 3px #182b2408;
 }
 
+.billing-metric-card,
+.billing-records-card {
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .billing-metric-card:hover,
+  .billing-records-card:hover {
+    transform: translateY(-2px);
+    border-color: #cfe0d8;
+    box-shadow: 0 8px 20px #182b2414;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .billing-metric-card,
+  .billing-records-card,
+  .billing-transfer-amount-icon {
+    transition: none;
+  }
+}
+
 .billing-metric-label {
   display: flex;
   align-items: center;
@@ -552,6 +577,126 @@
   font-weight: 600;
 }
 
+.billing-transfer-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.billing-running-ipd-action {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.billing-transfer-amount-icon {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  color: #24735d;
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .billing-transfer-amount-icon {
+    opacity: 0;
+    transition: opacity 140ms ease;
+  }
+
+  .billing-records-table tbody tr:hover .billing-transfer-amount-icon,
+  .billing-records-table tbody tr:focus-within .billing-transfer-amount-icon {
+    opacity: 1;
+  }
+}
+
+.billing-transfer-amount-icon:hover {
+  background: #e9f5ee;
+}
+
+.billing-transfer-amount-icon:focus-visible {
+  outline: 2px solid #24735d;
+  outline-offset: 1px;
+}
+
+.billing-transfer-amount-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.billing-transfer-rate-popup {
+  display: grid;
+  min-width: 230px;
+  gap: 8px;
+  padding: 12px;
+  color: #42584d;
+  font-size: 12px;
+}
+
+.billing-transfer-rate-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e6eee9;
+  border-radius: 8px;
+  background: #f7faf8;
+  line-height: 1.4;
+}
+
+.billing-transfer-rate-item svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: #24735d;
+}
+
+.billing-running-ipd-popup {
+  display: grid;
+  min-width: 260px;
+  gap: 9px;
+  padding: 14px;
+  color: #42584d;
+  font-size: 12px;
+}
+
+.billing-running-ipd-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e6eee9;
+  color: #16877d;
+  font-weight: 650;
+}
+
+.billing-running-ipd-heading svg {
+  width: 14px;
+  height: 14px;
+}
+
+.billing-running-ipd-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.billing-running-ipd-row span {
+  color: #63766d;
+}
+
+.billing-running-ipd-row strong {
+  color: #1f332c;
+  font-weight: 650;
+  text-align: right;
+  white-space: nowrap;
+}
+
 .billing-patient-cell {
   display: inline-flex;
   align-items: center;
@@ -587,33 +732,6 @@
   margin-bottom: 2px;
   color: #728078;
   font-size: 9px;
-}
-
-.billing-ipd-running {
-  display: grid;
-  gap: 2px;
-  margin-top: 5px;
-}
-
-.billing-ipd-running-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #16877d;
-  font-size: 9px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.billing-ipd-running-status svg {
-  width: 12px;
-  height: 12px;
-}
-
-.billing-ipd-running > small {
-  color: #5b7066;
-  font-size: 9px;
-  white-space: nowrap;
 }
 
 .billing-row-due {
@@ -656,6 +774,14 @@
 .billing-status.unpaid {
   color: #a64b42;
   background: #f9eceb;
+}
+
+.billing-actual-status {
+  display: block;
+  margin-top: 3px;
+  color: #77877f;
+  font-size: 10px;
+  text-transform: uppercase;
 }
 
 .billing-bill-actions {
@@ -807,6 +933,10 @@
   gap: 2px;
   text-align: right;
   flex: none;
+}
+
+.billing-activity-right .billing-icon-action {
+  justify-self: end;
 }
 
 .billing-activity-right span {

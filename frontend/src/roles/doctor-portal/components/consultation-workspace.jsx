@@ -2,7 +2,7 @@
 
 import '../app/globals.css'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import {
   X,
   Bell,
@@ -32,8 +32,8 @@ import MedicineForm from './medicine-form'
 import SearchSuggestions from './search-suggestions'
 import FollowUpScheduler from './follow-up-scheduler'
 import {
-  completeDoctorConsultation,
   fetchDoctorConsultation,
+  completeDoctorConsultation,
   saveDoctorConsultationDraft,
 } from '../services/doctorAppointmentApi'
 

@@ -17,6 +17,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -152,6 +154,45 @@ class PatientRefundServiceTest {
 
         assertThatThrownBy(() -> service.executeDirect(request))
                 .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        verify(repository, never()).saveAndFlush(any(PatientRefund.class));
+    }
+
+    @Test
+    void directRefundCannotExceedCancellationCreditBalance() {
+        UUID paymentId = UUID.randomUUID();
+        UUID billId = UUID.randomUUID();
+        UUID receptionistId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID methodId = UUID.randomUUID();
+        PatientPayment payment = paidPayment(paymentId, billId, new BigDecimal("1000.0000"));
+        PatientBill bill = new PatientBill();
+        bill.setId(billId);
+        bill.setOrganizationId(organizationId);
+        bill.setBranchId(branchId);
+        User receptionist = new User();
+        receptionist.setId(receptionistId);
+        receptionist.setOrganizationId(organizationId);
+        receptionist.setFirstName("Demo");
+        receptionist.setLastName("Receptionist");
+        receptionist.setEmail("receptionist@example.com");
+
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
+        when(authorizationService.currentUserId()).thenReturn(receptionistId);
+        when(userRepository.findById(receptionistId)).thenReturn(Optional.of(receptionist));
+        when(paymentRepository.findForUpdate(paymentId)).thenReturn(Optional.of(payment));
+        when(billRepository.findById(billId)).thenReturn(Optional.of(bill));
+        when(jdbc.queryForObject(contains("select exists"), eq(Boolean.class), eq(billId))).thenReturn(true);
+        when(jdbc.queryForObject(contains("select greatest"), eq(BigDecimal.class), eq(billId)))
+                .thenReturn(new BigDecimal("100.0000"));
+
+        DirectPatientRefundRequest request = new DirectPatientRefundRequest(
+                paymentId, methodId, new BigDecimal("150.0000"),
+                "Cancelled service", "UPI", "UPI-123", "Confirmed offline");
+
+        assertThatThrownBy(() -> service.executeDirect(request))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("credit balance");
         verify(repository, never()).saveAndFlush(any(PatientRefund.class));
     }
 

@@ -36,6 +36,7 @@ import com.hms.modules.ipd.dto.request.MedicalClearanceReviewRequest;
 import com.hms.modules.ipd.dto.response.AdmissionDoctorResponse;
 import com.hms.modules.ipd.dto.response.AdmissionResponse;
 import com.hms.modules.ipd.dto.response.BedAssignmentResponse;
+import com.hms.modules.ipd.dto.response.BedTransferHistoryResponse;
 import com.hms.modules.ipd.dto.response.CoveringDoctorAuthorizationResponse;
 import com.hms.modules.ipd.dto.response.DischargeResponse;
 import com.hms.modules.ipd.dto.response.DischargeWorkflowResponse;
@@ -118,6 +119,13 @@ public class AdmissionController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 bedAssignmentService.activeAssignment(id), "Active bed assignment retrieved", requestId));
+    }
+    @GetMapping("/{id}/bed-transfer-history")
+    public ResponseEntity<ApiResponse<List<BedTransferHistoryResponse>>> bedTransferHistory(
+            @PathVariable UUID id,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                bedAssignmentService.transferHistory(id), "Bed transfer history retrieved", requestId));
     }
     @PostMapping("/{id}/bed-transfer")
     public ResponseEntity<ApiResponse<BedAssignmentResponse>> transferBed(

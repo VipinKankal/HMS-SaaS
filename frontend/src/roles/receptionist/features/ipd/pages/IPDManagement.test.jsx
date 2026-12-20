@@ -23,6 +23,7 @@ import {
   fetchAllAdmissions,
   fetchEligibleDoctors,
   fetchDischargeWorkflow,
+  fetchBedTransferHistory,
   fetchActiveBedAssignment,
   fetchEffectiveBedPricing,
   fetchAdmissionTypeOptions,
@@ -45,6 +46,7 @@ vi.mock('../services/ipdApi', () => ({
   finalizeDischarge: vi.fn(),
   searchPatients: vi.fn(),
   transferBed: vi.fn(),
+  fetchBedTransferHistory: vi.fn(),
 }));
 vi.mock('../../../../hospital-admin/features/ward-room-bed/services/wardRoomBedApi', () => ({
   listRooms: vi.fn(),
@@ -179,6 +181,13 @@ describe('IPDManagement URL and demo persistence', () => {
   beforeEach(() => {
     sessionStorage.clear();
     vi.clearAllMocks();
+    fetchBedTransferHistory.mockReset();
+    fetchEffectiveBedPricing.mockReset();
+    fetchActiveBedAssignment.mockReset();
+    fetchAvailableBeds.mockReset();
+    fetchBed.mockReset();
+    fetchAllAdmissions.mockReset();
+    fetchAdmissions.mockReset();
     fetchAllBeds.mockResolvedValue({ content: [], totalElements: 0, totalPages: 0 });
     fetchAllAdmissions.mockResolvedValue({ content: [], totalElements: 0, totalPages: 0 });
     fetchPatient.mockResolvedValue({});
@@ -207,6 +216,7 @@ describe('IPDManagement URL and demo persistence', () => {
     createDischarge.mockResolvedValue({ id: 'discharge-created' });
     finalizeDischarge.mockResolvedValue({ id: 'discharge-finalized' });
     transferBed.mockResolvedValue({ id: 'assignment-next' });
+    fetchBedTransferHistory.mockResolvedValue([]);
     listWards.mockResolvedValue([]);
     listRooms.mockResolvedValue([]);
   });
@@ -266,12 +276,82 @@ describe('IPDManagement URL and demo persistence', () => {
     expect(screen.getByText(/Paid ₹1,250.5/)).toHaveTextContent('PARTIALLY PAID');
   });
 
+  it('shows a transfer icon only for admissions with transfer history', async () => {
+    const { admission } = loadAdmissionFixture();
+    const admissionWithoutTransfers = {
+      ...admission,
+      id: 'admission-b',
+      admissionNumber: 'IPD-1002',
+      patientId: 'patient-b',
+    };
+    fetchAllAdmissions.mockResolvedValue({
+      content: [admission, admissionWithoutTransfers],
+      totalElements: 2,
+      totalPages: 1,
+    });
+    fetchBedTransferHistory.mockImplementation(async (admissionId) =>
+      admissionId === admission.id ? [{ transferredAt: '2026-04-16T10:00:00Z' }] : []
+    );
+
+    renderIPDManagement('/ipd-management?ipdSection=admissions');
+
+    const transferredRow = await screen.findByRole('row', { name: /IPD-1001/ });
+    const unchangedRow = await screen.findByRole('row', { name: /IPD-1002/ });
+    expect(
+      within(transferredRow).getByRole('img', { name: 'Bed transfer recorded' })
+    ).toBeInTheDocument();
+    expect(
+      within(unchangedRow).queryByRole('img', { name: 'Bed transfer recorded' })
+    ).not.toBeInTheDocument();
+    expect(fetchBedTransferHistory).toHaveBeenCalledWith(admission.id, 'RECEPTIONIST');
+    expect(fetchBedTransferHistory).toHaveBeenCalledWith(
+      admissionWithoutTransfers.id,
+      'RECEPTIONIST'
+    );
+  });
+
+  it('shows transfer icons on census bed and unassigned-admission cards', async () => {
+    const { admission, assignment } = loadAdmissionFixture();
+    const admissionWithoutTransfers = {
+      ...admission,
+      id: 'admission-b',
+      admissionNumber: 'IPD-1002',
+      patientId: 'patient-b',
+    };
+    fetchAllAdmissions.mockResolvedValue({
+      content: [admission, admissionWithoutTransfers],
+      totalElements: 2,
+      totalPages: 1,
+    });
+    fetchActiveBedAssignment.mockImplementation(async (admissionId) =>
+      admissionId === admission.id ? assignment : null
+    );
+    fetchBedTransferHistory.mockImplementation(async (admissionId) =>
+      admissionId === admission.id ? [{ transferredAt: '2026-04-16T10:00:00Z' }] : []
+    );
+
+    renderIPDManagement('/ipd-management?ipdSection=census');
+
+    const admissionNumberValue = (await screen.findByText('IPD-1001')).closest(
+      '.ipd-admission-number'
+    );
+    const unassignedCard = (await screen.findByText('IPD-1002')).closest('.ipd-entity-card');
+    expect(
+      within(admissionNumberValue).getByRole('img', { name: 'Bed transfer recorded' })
+    ).toBeInTheDocument();
+    expect(
+      within(unassignedCard).queryByRole('img', { name: 'Bed transfer recorded' })
+    ).not.toBeInTheDocument();
+  });
+
   it('opens the backend-connected transfer form for an admission', async () => {
     loadAdmissionFixture();
     fetchAvailableBeds.mockResolvedValue([
       {
         id: 'bed-b',
+        wardId: 'ward-b',
         wardName: 'South Ward',
+        roomId: 'room-b',
         roomNumber: '202',
         bedNumber: 'B-01',
         status: 'AVAILABLE',
@@ -324,15 +404,23 @@ describe('IPDManagement URL and demo persistence', () => {
       lastName: 'Patel',
       uhid: 'UHID-2001',
     });
+    fetchBedTransferHistory.mockResolvedValue([
+      { transferredAt: '2026-04-16T09:00:00Z' },
+    ]);
 
     renderIPDManagement('/ipd-management?ipdSection=discharges');
 
     expect(await screen.findByText('Mina Patel')).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: /IPD-2001 · UHID-2001/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Bed transfer recorded' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Treatment complete' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '₹0' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Discharge 1/ })).toHaveClass('active');
     expect(fetchAllAdmissions).toHaveBeenCalledWith('RECEPTIONIST', 'DISCHARGED');
+    expect(fetchBedTransferHistory).toHaveBeenCalledWith(
+      'admission-discharged',
+      'RECEPTIONIST'
+    );
   });
 
   it.each(['', '?ipdSection=unknown'])(
@@ -393,6 +481,8 @@ describe('IPDManagement URL and demo persistence', () => {
           id: 'bed-new',
           wardId: 'ward-new',
           roomId: 'room-new',
+          wardName: 'North Ward',
+          roomNumber: '101',
           bedNumber: 'N-01',
           status: 'AVAILABLE',
         },
@@ -406,6 +496,8 @@ describe('IPDManagement URL and demo persistence', () => {
     fetchAvailableBeds.mockResolvedValue([
       {
         id: 'bed-new',
+        wardId: 'ward-new',
+        roomId: 'room-new',
         wardName: 'North Ward',
         roomNumber: '101',
         bedNumber: 'N-01',
@@ -439,7 +531,9 @@ describe('IPDManagement URL and demo persistence', () => {
     fireEvent.change(screen.getByLabelText('Admission reason'), {
       target: { value: 'Observation' },
     });
-    await selectIPDOption('Available bed', /North Ward.*101.*N-01/);
+    await selectIPDOption('Ward', 'North Ward');
+    await selectIPDOption('Room', 'Room 101');
+    await selectIPDOption('Available bed', 'Bed N-01');
     await screen.findByText(/2400 INR \/ day/);
     fireEvent.click(screen.getByRole('button', { name: 'Review admission' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm admission' }));
@@ -467,16 +561,24 @@ describe('IPDManagement URL and demo persistence', () => {
   });
 
   it('submits a real transfer and reloads the current assignment', async () => {
-    const { assignment } = loadAdmissionFixture();
+    const { admission, assignment } = loadAdmissionFixture();
     fetchAvailableBeds.mockResolvedValue([
       {
         id: 'bed-b',
+        wardId: 'ward-b',
         wardName: 'South Ward',
+        roomId: 'room-b',
         roomNumber: '202',
         bedNumber: 'B-01',
         status: 'AVAILABLE',
       },
     ]);
+    fetchAdmissions.mockResolvedValue([admission]);
+    fetchAllAdmissions.mockResolvedValue({
+      content: [{ ...admission, balance: 2400 }],
+      totalElements: 1,
+      totalPages: 1,
+    });
     let assignmentCalls = 0;
     fetchActiveBedAssignment.mockImplementation(async () => {
       assignmentCalls += 1;
@@ -486,20 +588,34 @@ describe('IPDManagement URL and demo persistence', () => {
     });
     transferBed.mockResolvedValue({ id: 'assignment-next', bedId: 'bed-b', status: 'ACTIVE' });
 
-    const { admission } = loadAdmissionFixture();
     renderIPDManagement('/ipd-management?ipdSection=admissions');
-    fetchAllAdmissions.mockResolvedValue({
-      content: [{ ...admission, balance: 2400 }],
-      totalElements: 1,
-      totalPages: 1,
-    });
     fireEvent.click(await screen.getByRole('button', { name: 'Transfer' }));
-    fireEvent.change(await screen.findByLabelText('Available destination bed'), {
+    fireEvent.change(screen.getByLabelText('Search patient'), {
+      target: { value: 'Nila' },
+    });
+    fireEvent.click(await screen.findByRole('option', { name: /Nila Shah.*UHID-1001/ }));
+    await screen.findByLabelText('Active admission (Auto-filled)');
+    fireEvent.change(await screen.findByLabelText('Ward'), {
+      target: { value: 'ward-b' },
+    });
+    await screen.findByRole('option', { name: 'Room 202' });
+    fireEvent.change(screen.getByLabelText('Room'), {
+      target: { value: 'room-b' },
+    });
+    await screen.findByRole('option', { name: 'Bed B-01' });
+    fireEvent.change(screen.getByLabelText('Bed'), {
       target: { value: 'bed-b' },
     });
+    await waitFor(() =>
+      expect(fetchEffectiveBedPricing).toHaveBeenCalledWith('bed-b', 'RECEPTIONIST')
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Pay Later' }));
     fireEvent.change(screen.getByLabelText('Transfer reason'), {
       target: { value: 'Clinical requirement' },
     });
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Transfer bed' })).toHaveTextContent('2400')
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm transfer' }));
 
@@ -509,6 +625,7 @@ describe('IPDManagement URL and demo persistence', () => {
         {
           bedId: 'bed-b',
           reason: 'Clinical requirement',
+          paymentChoice: 'PAY_LATER',
         },
         'RECEPTIONIST'
       )

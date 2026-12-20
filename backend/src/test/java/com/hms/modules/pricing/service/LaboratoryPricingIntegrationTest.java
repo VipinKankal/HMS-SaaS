@@ -148,10 +148,28 @@ class LaboratoryPricingIntegrationTest {
         publish(row(null,"200",now.minusSeconds(1),base.versionId()));
         authenticate("RECEPTIONIST",org,branch);var charge=billing.createCharge(item);
         assertThat(billing.createCharge(item).getId()).isEqualTo(charge.getId());assertThat(charge.getUnitPrice()).isEqualByComparingTo("100");
-        var bill=bills.create(new com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest(patient,List.of(charge.getId()),null,null,null,null,null,null,null));
-        bills.issue(bill.id());
+        UUID billId=jdbc.queryForObject(
+                "select patient_bill_id from patient_bill_items where patient_charge_id=?",UUID.class,charge.getId());
+        var bill=bills.get(billId);
+        assertThat(bill.status()).isEqualTo("ISSUED");
         assertThat(jdbc.queryForObject("select laboratory_order_item_id from patient_bill_items where patient_bill_id=?",UUID.class,bill.id())).isEqualTo(item);
         authenticate("HOSPITAL_OWNER",org,branch);var report=analytics.read(branch,now.minusSeconds(60),Instant.now().plusSeconds(1));
         @SuppressWarnings("unchecked") var summary=(Map<String,Object>)report.get("summary");assertThat((BigDecimal)summary.get("billed")).isEqualByComparingTo("100");
+    }
+    @Test void missingPriceDoesNotCreateChargeAndResolutionIssuesInvoiceWithoutCollecting(){
+        UUID order=UUID.randomUUID(),item=UUID.randomUUID();
+        jdbc.update("insert into lab_orders(id,organization_id,branch_id,patient_id,ordered_by,order_number,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,?,'ORDERED',now(),now(),now())",order,org,branch,patient,user,order.toString());
+        jdbc.update("insert into lab_order_items(id,lab_order_id,lab_test_master_id,test_name_snapshot,test_code_snapshot,status,created_at,updated_at) values(?,?,?,'CBC','CBC','PENDING',now(),now())",item,order,test);
+        authenticate("LABORATORY_STAFF",org,branch);
+        assertThat(billing.billOrderAfterCreation(order)).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from patient_charges where laboratory_order_item_id=?",Integer.class,item)).isZero();
+
+        authenticate("HOSPITAL_OWNER",org,branch);
+        publish(row(null,"100",Instant.now().minusSeconds(1),null));
+        authenticate("RECEPTIONIST",org,branch);
+        var charge=billing.createCharge(item);
+        assertThat(charge.getUnitPrice()).isEqualByComparingTo("100");
+        assertThat(jdbc.queryForObject("select count(*) from patient_bills b join patient_bill_items i on i.patient_bill_id=b.id where i.patient_charge_id=? and b.status='ISSUED'",Integer.class,charge.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from patient_payments p join patient_bill_items i on i.patient_bill_id=p.patient_bill_id where i.patient_charge_id=?",Integer.class,charge.getId())).isZero();
     }
 }

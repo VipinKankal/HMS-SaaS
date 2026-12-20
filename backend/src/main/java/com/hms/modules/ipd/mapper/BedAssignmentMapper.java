@@ -17,6 +17,8 @@ public final class BedAssignmentMapper {
                 entity.getAssignedBy(),
                 entity.getReleaseReason(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getIpdDailyTariff(),
+                entity.getIpdCurrencyCode());
     }
 }

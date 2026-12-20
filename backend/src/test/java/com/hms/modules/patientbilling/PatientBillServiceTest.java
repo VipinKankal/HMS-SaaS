@@ -48,6 +48,7 @@ import com.hms.modules.patientbilling.repository.PatientBillRepository;
 import com.hms.modules.patientbilling.repository.PatientDiscountRepository;
 import com.hms.modules.patientbilling.repository.PatientTaxRecordRepository;
 import com.hms.modules.patientbilling.service.PatientBillService;
+import org.springframework.jdbc.core.JdbcTemplate;
 @ExtendWith(MockitoExtension.class)
 class PatientBillServiceTest {
 
@@ -73,6 +74,8 @@ class PatientBillServiceTest {
     private AuthorizationService authorizationService;
     @Mock
     private AuditService auditService;
+    @Mock
+    private JdbcTemplate radiologyJdbc;
 
     @InjectMocks
     private PatientBillService service;

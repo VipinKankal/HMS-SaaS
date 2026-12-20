@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -80,8 +81,132 @@ public class IpdBillingService {
         return a;
     }
 
-    private BusinessValidationException invalid(String message) {
+    private static BusinessValidationException invalid(String message) {
         return new BusinessValidationException("IPD_BILLING_REVIEW_REQUIRED", message);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, BigDecimal> bedStayRates(UUID id) {
+        if (!auth.hasRole("HOSPITAL_OWNER"))
+            auth.requireAnyPermission("PATIENT_BILL_VIEW", "PATIENT_PAYMENT_VIEW");
+        admission(id, false);
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                select s.calculation,c.gross_amount
+                from ipd_charge_sources s
+                join patient_charges c on c.id=s.patient_charge_id
+                where s.admission_id=? and s.source_key like 'ACCOMMODATION_CYCLE:%'
+                  and c.status in ('ACTIVE','BILLED')
+                order by split_part(s.source_key,':',2)::integer,
+                         case when s.source_key like '%:ACCRUAL:%'
+                              then split_part(s.source_key,':',4)::integer else 2147483647 end,
+                         case when s.source_key like '%:SETTLEMENT' then 1 else 0 end,
+                         s.id
+                """, id);
+        Map<UUID, BigDecimal> ratesByAssignment = new HashMap<>();
+        jdbc.queryForList("""
+                select id, ipd_daily_tariff
+                from bed_assignments
+                where admission_id=? and ipd_daily_tariff is not null
+                """, id).forEach(assignment -> ratesByAssignment.put(
+                        (UUID) assignment.get("id"),
+                        new BigDecimal(String.valueOf(assignment.get("ipd_daily_tariff")))));
+        ratesByAssignment.putAll(calculatePostedBedStayRates(rows, json));
+        return Map.copyOf(ratesByAssignment);
+    }
+
+    static Map<UUID, BigDecimal> calculatePostedBedStayRates(
+            List<Map<String, Object>> rows, ObjectMapper json) {
+        Map<Integer, Map<UUID, BigDecimal>> previousAmountsByCycle = new HashMap<>();
+        Map<Integer, Map<UUID, BigDecimal>> previousSecondsByCycle = new HashMap<>();
+        Map<UUID, BigDecimal> billedAmountsByAssignment = new HashMap<>();
+        Map<UUID, BigDecimal> occupiedSecondsByAssignment = new HashMap<>();
+        for (Map<String, Object> row : rows) {
+            tools.jackson.databind.JsonNode calculation = json.readTree(String.valueOf(row.get("calculation")));
+            tools.jackson.databind.JsonNode cycle = calculation == null
+                    ? null
+                    : calculation.path("cycle");
+            if (cycle == null || !cycle.isObject()
+                    || !cycle.path("number").isIntegralNumber()
+                    || !cycle.path("number").canConvertToInt()
+                    || !cycle.path("allocations").isArray()) {
+                throw invalid("Posted accommodation charge has invalid bed allocation details; financial review is required");
+            }
+
+            Map<UUID, BigDecimal> currentAmounts = new HashMap<>();
+            Map<UUID, BigDecimal> currentSeconds = new HashMap<>();
+            for (tools.jackson.databind.JsonNode allocation : cycle.path("allocations")) {
+                if (!allocation.isObject()
+                        || !allocation.path("assignmentId").isString()
+                        || !allocation.path("amount").isNumber()
+                        || !allocation.path("seconds").isNumber()) {
+                    throw invalid("Posted accommodation charge has invalid bed allocation details; financial review is required");
+                }
+                UUID assignmentId;
+                try {
+                    assignmentId = UUID.fromString(allocation.path("assignmentId").asString());
+                } catch (IllegalArgumentException exception) {
+                    throw invalid("Posted accommodation charge has an invalid bed assignment; financial review is required");
+                }
+                BigDecimal amount = allocation.path("amount").decimalValue();
+                if (amount.signum() < 0) {
+                    throw invalid("Posted accommodation charge has a negative bed allocation; financial review is required");
+                }
+                BigDecimal seconds = allocation.path("seconds").decimalValue();
+                if (seconds.signum() < 0) {
+                    throw invalid("Posted accommodation charge has a negative bed duration; financial review is required");
+                }
+                currentAmounts.put(assignmentId,
+                    currentAmounts.getOrDefault(assignmentId, BigDecimal.ZERO).add(amount));
+                currentSeconds.put(assignmentId,
+                    currentSeconds.getOrDefault(assignmentId, BigDecimal.ZERO).add(seconds));
+            }
+
+            int cycleId = cycle.path("number").intValue();
+            if (cycleId < 1) {
+                throw invalid("Posted accommodation charge has an invalid cycle; financial review is required");
+            }
+            Map<UUID, BigDecimal> previousAmounts = previousAmountsByCycle.getOrDefault(cycleId, Map.of());
+            Map<UUID, BigDecimal> previousSeconds = previousSecondsByCycle.getOrDefault(cycleId, Map.of());
+            Set<UUID> assignmentIds = new HashSet<>(previousAmounts.keySet());
+            assignmentIds.addAll(previousSeconds.keySet());
+            assignmentIds.addAll(currentAmounts.keySet());
+            assignmentIds.addAll(currentSeconds.keySet());
+            BigDecimal allocationDeltaTotal = BigDecimal.ZERO;
+            for (UUID assignmentId : assignmentIds) {
+                BigDecimal amountDelta = currentAmounts.getOrDefault(assignmentId, BigDecimal.ZERO)
+                        .subtract(previousAmounts.getOrDefault(assignmentId, BigDecimal.ZERO));
+                BigDecimal secondsDelta = currentSeconds.getOrDefault(assignmentId, BigDecimal.ZERO)
+                        .subtract(previousSeconds.getOrDefault(assignmentId, BigDecimal.ZERO));
+                if (amountDelta.signum() < 0 || secondsDelta.signum() < 0) {
+                    throw invalid("Posted bed allocation decreased between snapshots; financial review is required");
+                }
+                allocationDeltaTotal = allocationDeltaTotal.add(amountDelta);
+                billedAmountsByAssignment.put(assignmentId,
+                    billedAmountsByAssignment.getOrDefault(assignmentId, BigDecimal.ZERO).add(amountDelta));
+                occupiedSecondsByAssignment.put(assignmentId,
+                    occupiedSecondsByAssignment.getOrDefault(assignmentId, BigDecimal.ZERO).add(secondsDelta));
+            }
+            Object grossAmountValue = row.get("gross_amount");
+            if (grossAmountValue == null
+                    || allocationDeltaTotal.compareTo(new BigDecimal(String.valueOf(grossAmountValue))) != 0) {
+                throw invalid("Posted charge does not match its bed allocation; financial review is required");
+            }
+            previousAmountsByCycle.put(cycleId, currentAmounts);
+            previousSecondsByCycle.put(cycleId, currentSeconds);
+        }
+        Map<UUID, BigDecimal> ratesByAssignment = new HashMap<>();
+        billedAmountsByAssignment.forEach((assignmentId, billedAmount) -> {
+            BigDecimal occupiedSeconds = occupiedSecondsByAssignment.getOrDefault(assignmentId, BigDecimal.ZERO);
+            if (occupiedSeconds.signum() == 0) {
+                if (billedAmount.signum() > 0) {
+                    throw invalid("Posted accommodation charge has no bed duration; financial review is required");
+                }
+                return;
+            }
+            ratesByAssignment.put(assignmentId, billedAmount.multiply(BigDecimal.valueOf(86_400))
+                    .divide(occupiedSeconds, 4, RoundingMode.HALF_UP));
+        });
+        return Map.copyOf(ratesByAssignment);
     }
 
     @Transactional(readOnly = true)
@@ -257,6 +382,16 @@ public class IpdBillingService {
     @Transactional
     public List<Map<String, Object>> postCharges(UUID id) {
         auth.requirePermission("PATIENT_CHARGE_CREATE");
+        return postFinalCharges(id);
+    }
+
+    @Transactional
+    public void postFinalChargesForDischarge(UUID id) {
+        auth.requirePermission("PATIENT_BILL_CREATE");
+        postFinalCharges(id);
+    }
+
+    private List<Map<String, Object>> postFinalCharges(UUID id) {
         var a = withDischargeCutoff(id, admission(id, true));
         if (a.get("discharge_at") == null)
             throw invalid("Final occupancy charges require the authoritative discharge timestamp");
@@ -286,6 +421,20 @@ public class IpdBillingService {
                                 "packages", jdbc.queryForList(
                                         "select * from ipd_package_activations where admission_id=?", id)));
             }
+        }
+        UUID billId = admissionBillId(id);
+        List<UUID> unbilledChargeIds = jdbc.query("""
+                select c.id
+                from ipd_charge_sources s
+                join patient_charges c on c.id=s.patient_charge_id
+                where s.admission_id=? and c.status='ACTIVE'
+                  and not exists(
+                    select 1 from patient_bill_items i where i.patient_charge_id=c.id
+                  )
+                order by s.source_key
+                """, (rs, row) -> rs.getObject(1, UUID.class), id);
+        if (!unbilledChargeIds.isEmpty()) {
+            patientBills.appendIpdCharges(billId, id, unbilledChargeIds);
         }
         audit.record(AuditService.AuditEntry.of("IPD", "POST_LOCKED_CHARGES", "Admission", id)
                 .withOrganization((UUID) a.get("organization_id")));
@@ -702,6 +851,7 @@ public class IpdBillingService {
         boolean ledgerSettled = !bills.isEmpty() && outstanding.signum() == 0 && discrepancies.isEmpty();
         var result = new LinkedHashMap<String, Object>();
         result.put("admissionId", id);
+        result.put("currencyCode", expectedCurrency);
         result.put("charges", charges);
         result.put("bills", bills);
         result.put("outstanding", outstanding);

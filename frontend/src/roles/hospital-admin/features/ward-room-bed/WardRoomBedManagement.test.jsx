@@ -1,7 +1,7 @@
-import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
-import { apiFetch } from '../../../../services/apiClient';
+import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
+import { apiFetch } from '../../../../services/apiClient';
 import WardRoomBedManagement from './WardRoomBedManagement';
 
 vi.mock('../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));

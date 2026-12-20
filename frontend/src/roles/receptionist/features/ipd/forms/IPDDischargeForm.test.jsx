@@ -310,7 +310,7 @@ describe('IPDDischargeForm', () => {
     }
     await selectActiveAdmission();
     fillRequiredDischargeAndHandoverDetails();
-    const effectiveAt = new Date('2026-12-16T10:24').toISOString();
+    const effectiveAt = new Date('2026-12-16T10:24:00+05:30').toISOString();
     fireEvent.click(screen.getByRole('button', { name: 'Create discharge draft' }));
 
     await waitFor(() => expect(createDischarge).toHaveBeenCalledWith(admission.id, expect.objectContaining({

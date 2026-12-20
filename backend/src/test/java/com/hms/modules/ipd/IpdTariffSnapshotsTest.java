@@ -25,23 +25,19 @@ class IpdTariffSnapshotsTest {
     private final IpdTariffSnapshots service = new IpdTariffSnapshots(pricing, jdbc, billing);
 
     @Test
-    void missingAllAdmissionPricingUsesZeroPendingBillingFallback() {
+    void missingAllAdmissionPricingRequiresFinancialReview() {
         UUID admissionId = UUID.randomUUID();
         when(pricing.resolve(any(), anyString(), any(), any(), any())).thenReturn(null);
-        when(billing.postAdmission(any(Admission.class), any(), any()))
-                .thenReturn(IpdBillingService.AdmissionBillingResult.billed(
-                        UUID.randomUUID(), "BL-TEST", BigDecimal.ZERO, BigDecimal.ZERO,
-                        BigDecimal.ZERO));
 
         IpdBillingService.AdmissionBillingResult result =
                 service.admission(admission(admissionId));
 
-        assertThat(result.billingStatus()).isEqualTo("BILLED");
-        org.mockito.Mockito.verify(billing).postAdmission(any(Admission.class), any(), any());
+        assertThat(result).isEqualTo(IpdBillingService.AdmissionBillingResult.pendingReview());
+        org.mockito.Mockito.verifyNoInteractions(billing);
     }
 
     @Test
-    void separateAdmissionPricingMissingDoesNotUseBedRateAsAdmissionCharge() {
+    void missingAdmissionPricingUsesBedRateWhenRequestIncludesBed() {
         UUID admissionId = UUID.randomUUID();
         UUID bedId = UUID.randomUUID();
         Admission admission = admission(admissionId);

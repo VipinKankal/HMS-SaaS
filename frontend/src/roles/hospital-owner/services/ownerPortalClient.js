@@ -1,6 +1,4 @@
-﻿import { apiFetch } from '../../../services/apiClient.js';
-
-export const ownerDemoContext = Object.freeze({
+﻿export const ownerDemoContext = Object.freeze({
   role: 'HOSPITAL_OWNER',
   organizationId: 'demo-aarogya-001',
 });
@@ -24,6 +22,7 @@ export function requireOwned(records, context) {
 export function createOwnerApiClient({ accessToken }) {
   if (!accessToken) throw new Error('An authenticated access token is required for API mode.');
   const request = async (path, options = {}) => {
+    const { apiFetch } = await import('../../../services/apiClient.js');
     const response = await apiFetch(path, options);
     const data = await response.json().catch(() => ({}));
     const result = { data, status: response.status, ok: response.ok };

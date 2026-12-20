@@ -19,7 +19,10 @@ export default defineConfig({
           ) {
             return 'react-vendor';
           }
-          if (id.includes('/node_modules/@mui/') || id.includes('/node_modules/@emotion/')) {
+          if (id.includes('/node_modules/@emotion/')) {
+            return 'emotion-vendor';
+          }
+          if (id.includes('/node_modules/@mui/')) {
             return 'mui-vendor';
           }
         },

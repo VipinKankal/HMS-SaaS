@@ -32,6 +32,7 @@ class TenantRoleProvisionerPolicyTest {
                         "PATIENT_BILL_CREATE",
                         "PATIENT_PAYMENT_VIEW",
                         "PATIENT_PAYMENT_CREATE",
+                        "OPD_VIEW",
                         "PATIENT_REFUND_VIEW",
                         "PATIENT_REFUND_EXECUTE")
                 .doesNotContain(
@@ -42,6 +43,8 @@ class TenantRoleProvisionerPolicyTest {
                         "PATIENT_REFUND_NON_CONSULTATION_REQUEST",
                         "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
                         "PATIENT_REFUND_NON_CONSULTATION_PROCESS");
+        assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
+                .doesNotContain("RADIOLOGY_ORDER_CREATE");
         assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_OWNER"))
                 .contains("PATIENT_REFUND_VIEW")
                 .doesNotContain(
@@ -99,13 +102,18 @@ class TenantRoleProvisionerPolicyTest {
         refundExecute.setCode("PATIENT_REFUND_EXECUTE");
         refundExecute.setStatus("ACTIVE");
 
+        Permission opdView = new Permission();
+        opdView.setId(UUID.randomUUID());
+        opdView.setCode("OPD_VIEW");
+        opdView.setStatus("ACTIVE");
+
         RoleRepository roles = mock(RoleRepository.class);
         PermissionRepository permissions = mock(PermissionRepository.class);
         RolePermissionRepository rolePermissions = mock(RolePermissionRepository.class);
         when(roles.findFirstByOrganizationIdAndCode(organizationId, "RECEPTIONIST"))
                 .thenReturn(Optional.of(receptionist));
         when(permissions.findByCodeIn(any()))
-                .thenReturn(List.of(billView, billCreate, paymentCreate, refundView, refundExecute));
+                .thenReturn(List.of(billView, billCreate, paymentCreate, refundView, refundExecute, opdView));
 
         TenantRoleProvisioner provisioner = new TenantRoleProvisioner(
                 roles, permissions, rolePermissions, mock(UserRoleRepository.class),
@@ -114,7 +122,7 @@ class TenantRoleProvisionerPolicyTest {
         assertThat(provisioner.ensureRole(organizationId, "RECEPTIONIST")).isSameAs(receptionist);
         verify(permissions).findByCodeIn(Set.of(
                 "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
-                "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE"));
+                "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE", "OPD_VIEW"));
         verify(rolePermissions).saveAll(any());
     }
 }

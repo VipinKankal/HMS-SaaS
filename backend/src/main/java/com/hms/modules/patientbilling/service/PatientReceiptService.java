@@ -182,9 +182,12 @@ public class PatientReceiptService {
                        pay.amount amount_received, coalesce(pm.name, pm.code, 'Unknown') payment_method,
                        case when pay.reference_number like 'PAY-%' then null
                             else pay.reference_number end transaction_reference,
-                       coalesce(nullif(concat_ws(' ', nullif(trim(collector.first_name), ''),
+                       coalesce(nullif(trim(collection.collected_by_name), ''),
+                           nullif(concat_ws(' ', nullif(trim(collector.first_name), ''),
                            nullif(trim(collector.last_name), '')), ''), collector.email,
                            audit_actor.user_id::text, 'Unknown') collected_by,
+                       coalesce(collection.collected_by, audit_actor.user_id) collected_by_employee_id,
+                       collection.collected_by_role,
                        r.remaining_balance_snapshot remaining_balance,
                        pay.patient_payment_collection_id collection_id, b.id bill_id
                 from patient_receipts r
@@ -207,6 +210,8 @@ public class PatientReceiptService {
                       and al.action = 'PATIENT_PAYMENT_CREATE'
                     order by al.created_at desc, al.id desc limit 1
                 ) audit_actor on true
+                left join patient_payment_collections collection
+                    on collection.id = pay.patient_payment_collection_id
                 left join users collector on collector.id = audit_actor.user_id
                 where r.id = ? and b.organization_id = ? and b.branch_id = ?
                 """, (resultSet, rowNumber) -> new ReceiptDetailsRow(
@@ -245,7 +250,9 @@ public class PatientReceiptService {
                         resultSet.getObject("collection_id", UUID.class),
                         null,
                         List.of(),
-                        resultSet.getString("branch_timezone")),
+                        resultSet.getString("branch_timezone"),
+                        resultSet.getObject("collected_by_employee_id", UUID.class),
+                        resultSet.getString("collected_by_role")),
                 resultSet.getObject("bill_id", UUID.class)), receipt.getId(),
                 authorizationService.requireOrganizationId(), authorizationService.requireBranchId());
 
@@ -275,7 +282,8 @@ public class PatientReceiptService {
                 response.departmentName(), response.doctorName(), response.consultationFee(),
                 response.currencyCode(), response.amountReceived(), response.paymentMethod(),
                 response.transactionReference(), response.collectedBy(), remainingBalance,
-                response.collectionId(), collectionTotal, tenders, response.timeZone());
+                response.collectionId(), collectionTotal, tenders, response.timeZone(),
+                response.collectedByEmployeeId(), response.collectedByRole());
     }
 
     private List<PatientReceiptTenderResponse> loadTenders(

@@ -70,7 +70,8 @@ public class IpdFinancialService {
         if(!old.isEmpty()) {
             var stored=old.getFirst();
             if(!entry.type().equals(stored.get("entry_type")) || entry.amount().compareTo((BigDecimal)stored.get("amount"))!=0
-                || !Objects.equals(entry.billId(),stored.get("patient_bill_id")) || !entry.reason().equals(stored.get("reason"))) throw invalid("Idempotency key was used for a different entry");
+                || !Objects.equals(entry.billId(),stored.get("patient_bill_id")) || !entry.reason().equals(stored.get("reason")))
+                throw invalid("Idempotency key was used for a different entry");
             return stored;
         }
         if(!"FINANCIAL_EXCEPTION".equals(entry.type()) && entry.amount().signum()==0) throw invalid("Positive amount is required");
@@ -109,10 +110,19 @@ public class IpdFinancialService {
                 """,UUID.randomUUID(),entry.billId(),entry.type(),entry.amount(),entry.reason(),auth.currentUserId(),auth.currentUserId());
         }
         UUID id=UUID.randomUUID();
+        UUID actorId=auth.currentUserId();
+        String actorName=jdbc.queryForObject("""
+            select coalesce(nullif(trim(concat_ws(' ',first_name,middle_name,last_name)),''),email)
+            from users where id=?
+            """,String.class,actorId);
+        String actorRole=String.join(", ",auth.currentUser().roles().stream().sorted().toList());
+        if(actorName==null || actorName.isBlank() || actorName.length()>200
+                || actorRole.isBlank() || actorRole.length()>500)
+            throw invalid("Authenticated employee identity could not be resolved");
         jdbc.update("""
-            insert into ipd_financial_entries(id,admission_id,patient_bill_id,entry_type,amount,currency_code,reason,reference,idempotency_key,actor_id)
-            values(?,?,?,?,?,?,?,?,?,?)
-            """,id,admission,entry.billId(),entry.type(),entry.amount(),currency,entry.reason(),reference,entry.idempotencyKey(),auth.currentUserId());
+            insert into ipd_financial_entries(id,admission_id,patient_bill_id,entry_type,amount,currency_code,reason,reference,idempotency_key,actor_id,actor_name,actor_role)
+            values(?,?,?,?,?,?,?,?,?,?,?,?)
+            """,id,admission,entry.billId(),entry.type(),entry.amount(),currency,entry.reason(),reference,entry.idempotencyKey(),actorId,actorName,actorRole);
         audit.record(AuditService.AuditEntry.of("IPD",entry.type(),"IpdFinancialEntry",id).withOrganization((UUID)a.get("organization_id")));
         return jdbc.queryForMap("select * from ipd_financial_entries where id=?",id);
     }

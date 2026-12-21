@@ -97,13 +97,16 @@ public class LabOrderService {
 
     @Transactional
     public LabOrderResponse create(LabOrderRequest request) {
+        authorizationService.requireAnyPermission("LAB_ORDER_CREATE", "PATIENT_BILL_CREATE");
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
         if (request.items() == null || request.items().isEmpty()) {
             throw new BusinessValidationException(ITEMS_REQUIRED_CODE,
                     "At least one lab order item is required");
         }
+        billingService.validateOrderAssociation(request.patientId(), request.opdVisitId(), request.admissionId());
         LabOrder entity = new LabOrder();
+        entity.setId(UUID.randomUUID());
         entity.setOrganizationId(organizationId);
         entity.setBranchId(branchId);
         entity.setPatientId(request.patientId());
@@ -112,26 +115,27 @@ public class LabOrderService {
         entity.setOrderedBy(request.orderedBy() != null ? request.orderedBy() : authorizationService.currentUserId());
         entity.setPriority(request.priority());
         entity.setClinicalNotes(request.clinicalNotes());
-        entity.setOrderNumber(numberingService.next(SEQUENCE_TYPE, organizationId, branchId, NUMBER_PREFIX));
+        entity.setDisplayedBookingAt(request.displayedBookingAt());
         Instant now = Instant.now();
         entity.setStatus(DEFAULT_STATUS);
         entity.setOrderedAt(now);
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
-        LabOrder saved = repository.save(entity);
 
         List<LabOrderItem> items = new ArrayList<>();
         for (LabOrderItemRequest itemRequest : request.items()) {
-            items.add(buildItem(saved, itemRequest, request.priority(), now));
+            items.add(buildItem(entity, itemRequest, request.priority(), now));
         }
+        entity.setOrderNumber(numberingService.next(SEQUENCE_TYPE, organizationId, branchId, NUMBER_PREFIX));
+        LabOrder saved = repository.save(entity);
         itemRepository.saveAll(items);
         repository.flush();
         itemRepository.flush();
-        billingService.billOrderAfterCreation(saved.getId());
+        var bill = billingService.billOrderAfterCreation(saved.getId());
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_ORDER_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(request.patientId()));
-        return toResponse(saved);
+        return toResponse(saved, bill == null ? null : bill.id());
     }
 
     @Transactional
@@ -226,10 +230,12 @@ public class LabOrderService {
             throw new BusinessValidationException(
                     "LAB_TEST_INACTIVE", "Inactive laboratory tests cannot be ordered");
         var effective = laboratoryPricing.resolve(order.getOrganizationId(), test.getId(), order.getBranchId(), now);
-        // Ordering remains a clinical action. Missing pricing is explicit and billing
-        // must reject it.
-        item.setPriceSnapshot(effective == null ? null : effective.rate());
-        item.setPricingVersionId(effective == null ? null : effective.versionId());
+        if (effective == null) {
+            throw new BusinessValidationException(
+                    "LAB_PRICING_PENDING", "No effective laboratory price is available for this test");
+        }
+        item.setPriceSnapshot(effective.rate());
+        item.setPricingVersionId(effective.versionId());
         item.setPriority(itemRequest.priority() != null ? itemRequest.priority() : orderPriority);
         item.setStatus(DEFAULT_ITEM_STATUS);
         item.setCreatedAt(now);
@@ -238,6 +244,10 @@ public class LabOrderService {
     }
 
     private LabOrderResponse toResponse(LabOrder entity) {
+        return toResponse(entity, billingService.billIdForOrder(entity.getId()));
+    }
+
+    private LabOrderResponse toResponse(LabOrder entity, UUID patientBillId) {
         List<LabOrderItem> items = itemRepository.findByLabOrderId(entity.getId());
         String billingStatus;
         if ("CANCELLED".equals(entity.getStatus())) {
@@ -250,7 +260,7 @@ public class LabOrderService {
                     : billingStatuses.stream().anyMatch("BILLED"::equals) ? "PARTIALLY_BILLED"
                     : "PENDING_BILLING";
         }
-        return LabOrderMapper.toResponse(entity, items, billingStatus);
+        return LabOrderMapper.toResponse(entity, items, billingStatus, patientBillId);
     }
 
     public LabOrder requireOrder(UUID id) {

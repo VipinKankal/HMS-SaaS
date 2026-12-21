@@ -18,6 +18,7 @@ public record PatientPaymentResponse(
         Instant updatedAt,
         UUID collectedBy,
         String collectedByName,
+        String collectedByRole,
         Instant collectedAt,
         UUID organizationId,
         UUID branchId
@@ -35,6 +36,6 @@ public record PatientPaymentResponse(
             Instant createdAt,
             Instant updatedAt) {
         this(id, patientBillId, patientId, paymentMethodId, amount, currencyCode, status, paidAt,
-                referenceNumber, createdAt, updatedAt, null, null, null, null, null);
+                referenceNumber, createdAt, updatedAt, null, null, null, null, null, null);
     }
 }

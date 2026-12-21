@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,5 +26,8 @@ public record LabOrderRequest(
         String clinicalNotes,
 
         @NotEmpty(message = "must not be empty")
-        List<@Valid LabOrderItemRequest> items
+        List<@Valid LabOrderItemRequest> items,
+
+        @NotNull(message = "must not be null")
+        LocalDateTime displayedBookingAt
 ) { }

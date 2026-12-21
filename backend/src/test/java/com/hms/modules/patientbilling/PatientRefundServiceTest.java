@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,7 @@ import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
+import com.hms.security.AuthenticatedUser;
 import com.hms.modules.patientbilling.dto.request.PatientRefundRequest;
 import com.hms.modules.patientbilling.dto.response.PatientRefundResponse;
 import com.hms.modules.patientbilling.entity.PatientBill;
@@ -107,6 +109,9 @@ class PatientRefundServiceTest {
         bill.setOrganizationId(organizationId);
         bill.setBranchId(branchId);
         bill.setAppointmentId(UUID.randomUUID());
+        bill.setGrandTotal(new BigDecimal("1000.0000"));
+        bill.setPaidAmount(new BigDecimal("1000.0000"));
+        bill.setOutstandingAmount(BigDecimal.ZERO);
         RefundMethod method = new RefundMethod();
         method.setId(methodId);
         method.setOrganizationId(organizationId);
@@ -122,14 +127,16 @@ class PatientRefundServiceTest {
         when(authorizationService.requireBranchId()).thenReturn(branchId);
         when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
         when(authorizationService.currentUserId()).thenReturn(receptionistId);
+        when(authorizationService.currentUser()).thenReturn(new AuthenticatedUser(
+                receptionistId, organizationId, branchId, Set.of("RECEPTIONIST"), Set.of(), 1));
         when(userRepository.findById(receptionistId)).thenReturn(Optional.of(receptionist));
         when(paymentRepository.findForUpdate(paymentId)).thenReturn(Optional.of(payment));
         when(billRepository.findById(billId)).thenReturn(Optional.of(bill));
+        when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
         when(refundMethodRepository.findById(methodId)).thenReturn(Optional.of(method));
         when(repository.findByPatientPaymentId(paymentId)).thenReturn(List.of());
         when(repository.saveAndFlush(any(PatientRefund.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        when(ipdPolicy.isIpdBill(billId)).thenReturn(false);
         when(numberingService.next(any(), any(), any(), any())).thenReturn("RFR-000001");
 
         DirectPatientRefundRequest request = new DirectPatientRefundRequest(
@@ -141,8 +148,56 @@ class PatientRefundServiceTest {
         assertThat(response.status()).isEqualTo("PROCESSED");
         assertThat(response.processedBy()).isEqualTo(receptionistId);
         assertThat(response.processedByName()).isEqualTo("Demo Receptionist");
+        assertThat(response.processedByRole()).isEqualTo("RECEPTIONIST");
         verify(authorizationService).requirePermission("PATIENT_REFUND_EXECUTE");
         verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void directDepartmentRefundUpdatesInvoiceBalanceAndCreatesRefundReceipt() {
+        UUID paymentId = UUID.randomUUID();
+        UUID billId = UUID.randomUUID();
+        UUID receptionistId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID methodId = UUID.randomUUID();
+        PatientPayment payment = paidPayment(paymentId, billId, new BigDecimal("1000.0000"));
+        PatientBill bill = new PatientBill();
+        bill.setId(billId);
+        bill.setOrganizationId(organizationId);
+        bill.setBranchId(branchId);
+        bill.setGrandTotal(new BigDecimal("1000.0000"));
+        bill.setPaidAmount(new BigDecimal("1000.0000"));
+        bill.setOutstandingAmount(BigDecimal.ZERO);
+        RefundMethod method = new RefundMethod();
+        method.setId(methodId);
+        method.setOrganizationId(organizationId);
+        method.setStatus("ACTIVE");
+        User receptionist = new User();
+        receptionist.setId(receptionistId);
+        receptionist.setOrganizationId(organizationId);
+        receptionist.setFirstName("Demo");
+        receptionist.setLastName("Receptionist");
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("RECEPTIONIST")).thenReturn(true);
+        when(authorizationService.currentUserId()).thenReturn(receptionistId);
+        when(authorizationService.currentUser()).thenReturn(new AuthenticatedUser(
+                receptionistId, organizationId, branchId, Set.of("RECEPTIONIST"), Set.of(), 1));
+        when(userRepository.findById(receptionistId)).thenReturn(Optional.of(receptionist));
+        when(paymentRepository.findForUpdate(paymentId)).thenReturn(Optional.of(payment));
+        when(billRepository.findById(billId)).thenReturn(Optional.of(bill));
+        when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
+        when(refundMethodRepository.findById(methodId)).thenReturn(Optional.of(method));
+        when(repository.findByPatientPaymentId(paymentId)).thenReturn(List.of());
+        when(repository.saveAndFlush(any(PatientRefund.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(numberingService.next(any(), any(), any(), any())).thenReturn("RFR-000002");
+
+        service.executeDirect(new DirectPatientRefundRequest(
+                paymentId, methodId, new BigDecimal("400.0000"), "Lab refund", "UPI", "REF-1", null));
+
+        assertThat(bill.getOutstandingAmount()).isEqualByComparingTo("400.0000");
+        verify(receiptRepository).save(any(com.hms.modules.patientbilling.entity.PatientRefundReceipt.class));
+        verify(billRepository).save(bill);
     }
 
     @Test

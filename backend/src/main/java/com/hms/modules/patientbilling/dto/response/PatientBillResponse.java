@@ -26,5 +26,18 @@ public record PatientBillResponse(
         List<PatientDiscountResponse> discounts,
         List<PatientTaxRecordResponse> taxes,
         Instant createdAt,
-        Instant updatedAt
-) { }
+        Instant updatedAt,
+        String department
+) {
+    public PatientBillResponse(
+            UUID id, UUID organizationId, UUID branchId, UUID patientId, String billNumber, String status,
+            BigDecimal grossAmount, BigDecimal discountAmount, BigDecimal taxableAmount, BigDecimal taxAmount,
+            BigDecimal roundOff, BigDecimal grandTotal, BigDecimal paidAmount, BigDecimal outstandingAmount,
+            BigDecimal creditBalance, Instant issuedAt, List<PatientBillItemResponse> items,
+            List<PatientDiscountResponse> discounts, List<PatientTaxRecordResponse> taxes,
+            Instant createdAt, Instant updatedAt) {
+        this(id, organizationId, branchId, patientId, billNumber, status, grossAmount, discountAmount,
+                taxableAmount, taxAmount, roundOff, grandTotal, paidAmount, outstandingAmount,
+                creditBalance, issuedAt, items, discounts, taxes, createdAt, updatedAt, null);
+    }
+}

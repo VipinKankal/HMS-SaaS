@@ -4,6 +4,9 @@ import com.hms.common.exception.*;
 import com.hms.modules.audit.service.AuditService;
 import com.hms.modules.ipd.service.IpdAccommodationCalculator.*;
 import com.hms.modules.ipd.dto.request.AdmissionRequest;
+import com.hms.modules.ipd.dto.response.DischargeDepartmentBalance;
+import com.hms.modules.ipd.dto.response.DischargeInvoiceBalance;
+import com.hms.modules.patientbilling.dto.response.PatientFinancialSummaryResponse;
 import com.hms.modules.patientbilling.dto.request.PatientBillCreateRequest;
 import com.hms.modules.patientbilling.dto.request.PatientPaymentRequest;
 import com.hms.modules.patientbilling.dto.response.PatientBillResponse;
@@ -40,8 +43,25 @@ public class IpdBillingService {
             String billingClearanceStatus,
             String settlementStatus,
             boolean settled,
-            String reason) {
+            String reason,
+            BigDecimal totalPatientBill,
+            BigDecimal totalRefund,
+            BigDecimal advanceReceived,
+            BigDecimal unappliedAdvance,
+            List<DischargeDepartmentBalance> departmentBalances,
+            List<DischargeInvoiceBalance> outstandingInvoices) {
     }
+
+    record PatientWideSettlement(
+            BigDecimal billed,
+            BigDecimal paid,
+            BigDecimal outstanding,
+            BigDecimal refunds,
+            BigDecimal advanceReceived,
+            BigDecimal unappliedAdvance,
+            List<DischargeDepartmentBalance> departments,
+            List<DischargeInvoiceBalance> dueInvoices,
+            List<PatientFinancialSummaryResponse.Invoice> invoices) { }
 
     private final JdbcTemplate jdbc;
     private final AuthorizationService auth;
@@ -734,6 +754,37 @@ public class IpdBillingService {
     }
 
     @Transactional(readOnly = true)
+    public PatientFinancialSummaryResponse patientFinancialSummary(UUID patientId) {
+        if (!auth.hasRole("HOSPITAL_OWNER"))
+            auth.requireAnyPermission("PATIENT_BILL_VIEW", "PATIENT_PAYMENT_VIEW");
+        UUID organizationId = auth.requireOrganizationId();
+        UUID branchId = auth.requireBranchId();
+        List<Map<String, Object>> patients = jdbc.queryForList("""
+                select id as patient_id, organization_id, branch_id
+                from patients
+                where id=? and organization_id=? and branch_id=?
+                """, patientId, organizationId, branchId);
+        if (patients.isEmpty()) {
+            throw new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found");
+        }
+        List<String> discrepancies = new ArrayList<>();
+        Map<String, Object> patientScope = Map.of(
+                "patient_id", patientId,
+                "organization_id", organizationId,
+                "branch_id", branchId);
+        PatientWideSettlement summary = patientWideSettlement(patientScope, discrepancies);
+        return new PatientFinancialSummaryResponse(
+                patientId, summary.billed(), summary.paid(), summary.outstanding(), summary.refunds(),
+                summary.advanceReceived(), summary.unappliedAdvance(),
+                summary.departments().stream()
+                        .map(department -> new PatientFinancialSummaryResponse.DepartmentTotal(
+                                department.department(), department.billedAmount(), department.paidAmount(),
+                                department.outstandingAmount(), department.refundAmount()))
+                        .toList(),
+                summary.invoices(), List.copyOf(discrepancies));
+    }
+
+    @Transactional(readOnly = true)
     public DischargeSettlement dischargeSettlement(UUID id) {
         Map<String, Object> result = reconciliationData(id);
         return new DischargeSettlement(
@@ -744,7 +795,66 @@ public class IpdBillingService {
                 (String) result.get("billingClearanceStatus"),
                 (String) result.get("settlementStatus"),
                 Boolean.TRUE.equals(result.get("dischargeSettled")),
-                (String) result.get("billingReason"));
+                (String) result.get("billingReason"),
+                (BigDecimal) result.get("totalPatientBill"),
+                (BigDecimal) result.get("totalRefund"),
+                (BigDecimal) result.get("advanceReceived"),
+                (BigDecimal) result.get("unappliedAdvance"),
+                ((List<?>) result.get("departmentBalances")).stream()
+                        .map(DischargeDepartmentBalance.class::cast).toList(),
+                ((List<?>) result.get("outstandingInvoices")).stream()
+                        .map(DischargeInvoiceBalance.class::cast).toList());
+    }
+
+    private BigDecimal departmentPaid(UUID admissionId, String department) {
+        boolean laboratory = "LABORATORY".equals(department);
+        return jdbc.queryForObject(laboratory ? """
+                select coalesce((
+                    select sum(p.amount)
+                    from patient_payments p
+                    join patient_bills b on b.id=p.patient_bill_id
+                    where upper(coalesce(p.status,'')) in ('SUCCESS','COMPLETED') and p.paid_at is not null
+                      and exists (
+                        select 1 from patient_bill_items i
+                        join patient_charges c on c.id=i.patient_charge_id
+                        where i.patient_bill_id=b.id and c.admission_id=? and c.laboratory_order_item_id is not null
+                      )
+                ),0) - coalesce((
+                    select sum(r.amount)
+                    from patient_refunds r
+                    join patient_payments p on p.id=r.patient_payment_id
+                    join patient_bills b on b.id=p.patient_bill_id
+                    where upper(coalesce(r.status,''))='PROCESSED'
+                      and exists (
+                        select 1 from patient_bill_items i
+                        join patient_charges c on c.id=i.patient_charge_id
+                        where i.patient_bill_id=b.id and c.admission_id=? and c.laboratory_order_item_id is not null
+                      )
+                ),0)
+                """ : """
+                select coalesce((
+                    select sum(p.amount)
+                    from patient_payments p
+                    join patient_bills b on b.id=p.patient_bill_id
+                    where upper(coalesce(p.status,'')) in ('SUCCESS','COMPLETED') and p.paid_at is not null
+                      and exists (
+                        select 1 from patient_bill_items i
+                        join patient_charges c on c.id=i.patient_charge_id
+                        where i.patient_bill_id=b.id and c.admission_id=? and c.radiology_order_id is not null
+                      )
+                ),0) - coalesce((
+                    select sum(r.amount)
+                    from patient_refunds r
+                    join patient_payments p on p.id=r.patient_payment_id
+                    join patient_bills b on b.id=p.patient_bill_id
+                    where upper(coalesce(r.status,''))='PROCESSED'
+                      and exists (
+                        select 1 from patient_bill_items i
+                        join patient_charges c on c.id=i.patient_charge_id
+                        where i.patient_bill_id=b.id and c.admission_id=? and c.radiology_order_id is not null
+                      )
+                ),0)
+                """, BigDecimal.class, admissionId, admissionId);
     }
 
     private Map<String, Object> reconciliationData(UUID id) {
@@ -757,8 +867,12 @@ public class IpdBillingService {
         String expectedCurrency = currencies.size() == 1 && currencies.getFirst() != null
                 ? currencies.getFirst().trim()
                 : null;
-        var charges = jdbc.queryForList(
-                "select id,status,gross_amount from patient_charges where admission_id=? order by charge_date", id);
+        var charges = jdbc.queryForList("""
+                select id,status,gross_amount
+                from patient_charges
+                where admission_id=? and laboratory_order_item_id is null and radiology_order_id is null
+                order by charge_date
+                """, id);
         var bills = jdbc.queryForList(
                 """
                         select distinct b.id,b.bill_number,b.status,b.grand_total,b.paid_amount,b.outstanding_amount,
@@ -768,7 +882,8 @@ public class IpdBillingService {
                           (select coalesce(sum(r.amount),0) from patient_refunds r join patient_payments p on p.id=r.patient_payment_id
                             where p.patient_bill_id=b.id and upper(coalesce(r.status,''))='PROCESSED') as ledger_refunded
                         from patient_bills b join patient_bill_items i on i.patient_bill_id=b.id join patient_charges c on c.id=i.patient_charge_id
-                        where c.admission_id=? order by b.bill_number
+                        where c.admission_id=? and c.laboratory_order_item_id is null and c.radiology_order_id is null
+                        order by b.bill_number
                         """,
                 expectedCurrency, expectedCurrency, id);
         var paymentRecords = jdbc.queryForList(
@@ -788,7 +903,9 @@ public class IpdBillingService {
                             and upper(coalesce(r.status,'')) not in ('REQUESTED','APPROVED','PROCESSED','REJECTED')) as has_unknown_refund
                         from patient_payments p
                         where exists(select 1 from patient_bill_items i join patient_charges c on c.id=i.patient_charge_id
-                            where i.patient_bill_id=p.patient_bill_id and c.admission_id=?)
+                            where i.patient_bill_id=p.patient_bill_id
+                              and c.admission_id=?
+                              and c.laboratory_order_item_id is null and c.radiology_order_id is null)
                         """,
                 id);
         List<String> discrepancies = new ArrayList<>();
@@ -843,12 +960,57 @@ public class IpdBillingService {
         String paymentStatus = paymentStatus(paymentRecords, expectedCurrency);
         BigDecimal totalIpdBill = bills.stream().map(bill -> (BigDecimal) bill.get("grand_total"))
                 .filter(Objects::nonNull).reduce(BigDecimal.ZERO, (left, right) -> left.add(right));
-        BigDecimal totalPaid = bills.stream()
-                .map(bill -> ((BigDecimal) bill.get("ledger_paid")).subtract((BigDecimal) bill.get("ledger_refunded")))
-                .reduce(BigDecimal.ZERO, (left, right) -> left.add(right)).max(BigDecimal.ZERO);
-        DischargeSettlement summary = summarizeSettlement(totalIpdBill, totalPaid, outstanding,
-                paymentStatus, !bills.isEmpty(), discrepancies.isEmpty(), discrepancies);
-        boolean ledgerSettled = !bills.isEmpty() && outstanding.signum() == 0 && discrepancies.isEmpty();
+        BigDecimal laboratoryBilled = jdbc.queryForObject("""
+                select coalesce(sum(grand_total),0)
+                from (
+                    select distinct b.id,b.grand_total
+                    from patient_bills b join patient_bill_items i on i.patient_bill_id=b.id
+                    join patient_charges c on c.id=i.patient_charge_id
+                    where c.admission_id=? and c.laboratory_order_item_id is not null
+                ) department_bills
+                """, BigDecimal.class, id);
+        BigDecimal laboratoryPaid = departmentPaid(id, "LABORATORY");
+        BigDecimal laboratoryOutstanding = jdbc.queryForObject("""
+                select coalesce(sum(outstanding_amount),0)
+                from (
+                    select distinct b.id,b.outstanding_amount
+                    from patient_bills b join patient_bill_items i on i.patient_bill_id=b.id
+                    join patient_charges c on c.id=i.patient_charge_id
+                    where c.admission_id=? and c.laboratory_order_item_id is not null
+                      and b.status='ISSUED'
+                ) department_bills
+                """, BigDecimal.class, id);
+        BigDecimal radiologyBilled = jdbc.queryForObject("""
+                select coalesce(sum(grand_total),0)
+                from (
+                    select distinct b.id,b.grand_total
+                    from patient_bills b join patient_bill_items i on i.patient_bill_id=b.id
+                    join patient_charges c on c.id=i.patient_charge_id
+                    where c.admission_id=? and c.radiology_order_id is not null
+                ) department_bills
+                """, BigDecimal.class, id);
+        BigDecimal radiologyPaid = departmentPaid(id, "RADIOLOGY");
+        BigDecimal radiologyOutstanding = jdbc.queryForObject("""
+                select coalesce(sum(outstanding_amount),0)
+                from (
+                    select distinct b.id,b.outstanding_amount
+                    from patient_bills b join patient_bill_items i on i.patient_bill_id=b.id
+                    join patient_charges c on c.id=i.patient_charge_id
+                    where c.admission_id=? and c.radiology_order_id is not null
+                      and b.status='ISSUED'
+                ) department_bills
+                """, BigDecimal.class, id);
+        PatientWideSettlement patientWide = patientWideSettlement(billingAdmission, discrepancies);
+        DischargeSettlement baseSummary = summarizeSettlement(totalIpdBill, patientWide.paid(),
+                patientWide.outstanding(), paymentStatus, !bills.isEmpty(), discrepancies.isEmpty(), discrepancies);
+        DischargeSettlement summary = new DischargeSettlement(
+                baseSummary.totalIpdBill(), baseSummary.totalPaid(), baseSummary.outstandingAmount(),
+                baseSummary.paymentStatus(), baseSummary.billingClearanceStatus(),
+                baseSummary.settlementStatus(), baseSummary.settled(), baseSummary.reason(),
+                patientWide.billed(), patientWide.refunds(), patientWide.advanceReceived(),
+                patientWide.unappliedAdvance(), patientWide.departments(), patientWide.dueInvoices());
+        boolean ledgerSettled = !bills.isEmpty()
+                && patientWide.outstanding().signum() == 0 && discrepancies.isEmpty();
         var result = new LinkedHashMap<String, Object>();
         result.put("admissionId", id);
         result.put("currencyCode", expectedCurrency);
@@ -856,7 +1018,19 @@ public class IpdBillingService {
         result.put("bills", bills);
         result.put("outstanding", outstanding);
         result.put("totalIpdBill", totalIpdBill);
-        result.put("totalPaid", totalPaid);
+        result.put("totalPaid", patientWide.paid());
+        result.put("totalPatientBill", patientWide.billed());
+        result.put("totalRefund", patientWide.refunds());
+        result.put("advanceReceived", patientWide.advanceReceived());
+        result.put("unappliedAdvance", patientWide.unappliedAdvance());
+        result.put("departmentBalances", patientWide.departments());
+        result.put("outstandingInvoices", patientWide.dueInvoices());
+        result.put("laboratoryBilled", laboratoryBilled);
+        result.put("laboratoryPaid", laboratoryPaid);
+        result.put("laboratoryOutstanding", laboratoryOutstanding);
+        result.put("radiologyBilled", radiologyBilled);
+        result.put("radiologyPaid", radiologyPaid);
+        result.put("radiologyOutstanding", radiologyOutstanding);
         result.put("paymentStatus", paymentStatus);
         result.put("billingClearanceStatus", summary.billingClearanceStatus());
         result.put("settlementStatus", summary.settlementStatus());
@@ -865,6 +1039,138 @@ public class IpdBillingService {
         result.put("settled", ledgerSettled);
         result.put("dischargeSettled", summary.settled());
         return result;
+    }
+
+    private PatientWideSettlement patientWideSettlement(
+            Map<String, Object> admission, List<String> discrepancies) {
+        UUID patientId = (UUID) admission.get("patient_id");
+        UUID organizationId = (UUID) admission.get("organization_id");
+        UUID branchId = (UUID) admission.get("branch_id");
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                select b.id,b.bill_number,b.grand_total,b.outstanding_amount,
+                    b.status,
+                    case
+                        when exists(select 1 from patient_bill_items i join patient_charges c
+                            on c.id=i.patient_charge_id where i.patient_bill_id=b.id
+                            and c.laboratory_order_item_id is not null)
+                         and (exists(select 1 from patient_bill_items i join patient_charges c
+                            on c.id=i.patient_charge_id where i.patient_bill_id=b.id
+                            and c.radiology_order_id is not null)
+                           or exists(select 1 from patient_bill_items i join patient_charges c
+                            on c.id=i.patient_charge_id where i.patient_bill_id=b.id
+                            and c.admission_id is not null and c.laboratory_order_item_id is null
+                            and c.radiology_order_id is null)) then 'MIXED'
+                        when exists(select 1 from patient_bill_items i join patient_charges c
+                            on c.id=i.patient_charge_id where i.patient_bill_id=b.id
+                            and c.radiology_order_id is not null)
+                         and exists(select 1 from patient_bill_items i join patient_charges c
+                            on c.id=i.patient_charge_id where i.patient_bill_id=b.id
+                            and c.admission_id is not null and c.laboratory_order_item_id is null
+                            and c.radiology_order_id is null) then 'MIXED'
+                        when exists(select 1 from patient_bill_items i join patient_charges c
+                            on c.id=i.patient_charge_id where i.patient_bill_id=b.id
+                            and c.laboratory_order_item_id is not null) then 'LABORATORY'
+                        when exists(select 1 from patient_bill_items i join patient_charges c
+                            on c.id=i.patient_charge_id where i.patient_bill_id=b.id
+                            and c.radiology_order_id is not null) then 'RADIOLOGY'
+                        when exists(select 1 from patient_bill_items i join patient_charges c
+                            on c.id=i.patient_charge_id where i.patient_bill_id=b.id
+                            and c.admission_id is not null and c.laboratory_order_item_id is null
+                            and c.radiology_order_id is null) then 'IPD'
+                        when b.appointment_id is not null or exists(select 1 from patient_bill_items i
+                            join patient_charges c on c.id=i.patient_charge_id
+                            where i.patient_bill_id=b.id and c.opd_visit_id is not null)
+                            then 'OPD_CONSULTATION'
+                        else 'OPD_CONSULTATION'
+                    end department,
+                    (select coalesce(sum(p.amount),0) from patient_payments p
+                        where p.patient_bill_id=b.id
+                          and upper(coalesce(p.status,'')) in ('SUCCESS','COMPLETED')
+                          and p.paid_at is not null) ledger_paid,
+                    (select coalesce(sum(r.amount),0) from patient_refunds r
+                        where r.patient_bill_id=b.id and upper(coalesce(r.status,''))='PROCESSED')
+                        ledger_refunded,
+                    (select coalesce(sum(case when a.adjustment_type='DEBIT_NOTE' then a.amount
+                                              when a.adjustment_type='CREDIT_NOTE' then -a.amount else 0 end),0)
+                        from patient_adjustments a where a.patient_bill_id=b.id) adjustments
+                from patient_bills b
+                where b.patient_id=? and b.organization_id=? and b.branch_id=? and b.status='ISSUED'
+                order by b.bill_number,b.id
+                """, patientId, organizationId, branchId);
+        PatientWideSettlement summary = summarizePatientWideSettlement(rows, discrepancies);
+        BigDecimal totalRefund = jdbc.queryForObject("""
+                select coalesce(sum(r.amount),0)
+                from patient_refunds r
+                join patient_bills b on b.id=r.patient_bill_id
+                where b.patient_id=? and b.organization_id=? and b.branch_id=?
+                  and upper(coalesce(r.status,''))='PROCESSED'
+                """, BigDecimal.class, patientId, organizationId, branchId);
+        Map<String, Object> advances = jdbc.queryForMap("""
+                select coalesce(sum(case when e.entry_type='DEPOSIT' then e.amount else 0 end),0)
+                           advance_received,
+                       greatest(coalesce(sum(case when e.entry_type='DEPOSIT' then e.amount
+                                                  when e.entry_type in ('DEPOSIT_APPLIED','DEPOSIT_REFUND')
+                                                  then -e.amount else 0 end),0),0) unapplied_advance
+                from ipd_financial_entries e
+                join admissions a on a.id=e.admission_id
+                where a.patient_id=? and a.organization_id=? and a.branch_id=?
+                """, patientId, organizationId, branchId);
+        return new PatientWideSettlement(
+                summary.billed(), summary.paid(), summary.outstanding(), totalRefund,
+                (BigDecimal) advances.get("advance_received"),
+                (BigDecimal) advances.get("unapplied_advance"),
+                summary.departments(), summary.dueInvoices(), summary.invoices());
+    }
+
+    static PatientWideSettlement summarizePatientWideSettlement(
+            List<Map<String, Object>> rows, List<String> discrepancies) {
+        Map<String, BigDecimal[]> totals = new LinkedHashMap<>();
+        List<DischargeInvoiceBalance> dueInvoices = new ArrayList<>();
+        List<PatientFinancialSummaryResponse.Invoice> invoices = new ArrayList<>();
+        BigDecimal billed = BigDecimal.ZERO;
+        BigDecimal paid = BigDecimal.ZERO;
+        BigDecimal outstanding = BigDecimal.ZERO;
+        BigDecimal refunds = BigDecimal.ZERO;
+        for (Map<String, Object> row : rows) {
+            BigDecimal invoiceTotal = (BigDecimal) row.get("grand_total");
+            BigDecimal invoicePaid = (BigDecimal) row.get("ledger_paid");
+            BigDecimal refund = (BigDecimal) row.get("ledger_refunded");
+            BigDecimal adjusted = (BigDecimal) row.get("adjustments");
+            BigDecimal calculatedDue = invoiceTotal.subtract(invoicePaid).add(refund).add(adjusted).max(BigDecimal.ZERO);
+            BigDecimal persistedDue = (BigDecimal) row.get("outstanding_amount");
+            UUID billId = (UUID) row.get("id");
+            if (persistedDue == null || calculatedDue.compareTo(persistedDue) != 0) {
+                discrepancies.add("PATIENT_BILL_LEDGER_BALANCE_MISMATCH:" + billId);
+            }
+            String department = String.valueOf(row.get("department"));
+            BigDecimal netPaid = invoicePaid.subtract(refund).max(BigDecimal.ZERO);
+            invoices.add(new PatientFinancialSummaryResponse.Invoice(
+                    billId, String.valueOf(row.get("bill_number")), department,
+                    String.valueOf(row.get("status")), invoiceTotal, netPaid, calculatedDue, refund));
+            billed = billed.add(invoiceTotal);
+            paid = paid.add(netPaid);
+            outstanding = outstanding.add(calculatedDue);
+            refunds = refunds.add(refund);
+            BigDecimal[] departmentTotal = totals.computeIfAbsent(
+                    department, key -> new BigDecimal[] {
+                            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO });
+            departmentTotal[0] = departmentTotal[0].add(invoiceTotal);
+            departmentTotal[1] = departmentTotal[1].add(netPaid);
+            departmentTotal[2] = departmentTotal[2].add(calculatedDue);
+            departmentTotal[3] = departmentTotal[3].add(refund);
+            if (calculatedDue.signum() > 0) {
+                dueInvoices.add(new DischargeInvoiceBalance(
+                        billId, String.valueOf(row.get("bill_number")), department, calculatedDue));
+            }
+        }
+        List<DischargeDepartmentBalance> departmentBalances = totals.entrySet().stream()
+                .map(entry -> new DischargeDepartmentBalance(
+                        entry.getKey(), entry.getValue()[0], entry.getValue()[1],
+                        entry.getValue()[2], entry.getValue()[3]))
+                .toList();
+        return new PatientWideSettlement(
+                billed, paid, outstanding, refunds, BigDecimal.ZERO, BigDecimal.ZERO,
+                departmentBalances, dueInvoices, invoices);
     }
 
     static String paymentStatus(List<Map<String, Object>> records, String expectedCurrency) {
@@ -935,7 +1241,8 @@ public class IpdBillingService {
             };
         }
         return new DischargeSettlement(totalIpdBill, totalPaid, outstanding, paymentStatus,
-                clearanceStatus, settlementStatus, settled, reason);
+                clearanceStatus, settlementStatus, settled, reason, totalIpdBill,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of());
     }
 
     @Transactional

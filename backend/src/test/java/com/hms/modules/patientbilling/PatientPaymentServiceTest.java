@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +26,7 @@ import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
+import com.hms.security.AuthenticatedUser;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.patientbilling.dto.request.PatientPaymentRequest;
 import com.hms.modules.patientbilling.dto.request.PatientPaymentWebhookRequest;
@@ -43,6 +45,7 @@ import com.hms.modules.patientbilling.repository.PatientReceiptRepository;
 import com.hms.modules.patientbilling.repository.PaymentMethodRepository;
 import com.hms.modules.patientbilling.service.PatientPaymentService;
 import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.user.entity.User;
 @ExtendWith(MockitoExtension.class)
 class PatientPaymentServiceTest {
     @Mock private com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
@@ -91,6 +94,19 @@ class PatientPaymentServiceTest {
         return bill;
     }
 
+    private void authenticateCollector(UUID collectorId, UUID organizationId) {
+        User collector = new User();
+        collector.setId(collectorId);
+        collector.setOrganizationId(organizationId);
+        collector.setFirstName("Demo");
+        collector.setLastName("Receptionist");
+        collector.setEmail("receptionist@example.com");
+        when(authorizationService.currentUserId()).thenReturn(collectorId);
+        when(authorizationService.currentUser()).thenReturn(new AuthenticatedUser(
+                collectorId, organizationId, null, Set.of("RECEPTIONIST"), Set.of(), 1));
+        when(userRepository.findById(collectorId)).thenReturn(Optional.of(collector));
+    }
+
     @Test
     void createRecordsSuccessfulPaymentAndUpdatesBillAndReceipt() {
         UUID billId = UUID.randomUUID();
@@ -105,6 +121,8 @@ class PatientPaymentServiceTest {
 
         when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
         when(authorizationService.requireBranchId()).thenReturn(bill.getBranchId());
+        UUID collectorId = UUID.randomUUID();
+        authenticateCollector(collectorId, organizationId);
         when(paymentMethodRepository.findById(methodId)).thenReturn(Optional.of(method));
         when(numberingService.next("PATIENT_PAYMENT", organizationId, bill.getBranchId(), "PAY-"))
                 .thenReturn("PAY-000001");
@@ -117,7 +135,8 @@ class PatientPaymentServiceTest {
         });
         when(billRepository.save(any(PatientBill.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        PatientPaymentRequest request = new PatientPaymentRequest(methodId, new BigDecimal("500.0000"), "INR", null);
+        PatientPaymentRequest request = new PatientPaymentRequest(
+                methodId, new BigDecimal("500.0000"), "INR", null);
         PatientPaymentResponse response = service.create(billId, request);
 
         assertThat(response.status()).isEqualTo("SUCCESS");
@@ -132,6 +151,9 @@ class PatientPaymentServiceTest {
         assertThat(savedCollection.getId()).isNotNull();
         assertThat(savedCollection.getCollectionType()).isEqualTo("SINGLE");
         assertThat(savedCollection.getTotalAmount()).isEqualTo(new BigDecimal("500.0000"));
+        assertThat(savedCollection.getCollectedBy()).isEqualTo(collectorId);
+        assertThat(savedCollection.getCollectedByName()).isEqualTo("Demo Receptionist");
+        assertThat(savedCollection.getCollectedByRole()).isEqualTo("RECEPTIONIST");
         verify(authorizationService).requirePermission("PATIENT_PAYMENT_CREATE");
         verify(receiptRepository).save(any(PatientReceipt.class));
         verify(auditService).record(any(AuditService.AuditEntry.class));
@@ -263,6 +285,7 @@ class PatientPaymentServiceTest {
         method.setOrganizationId(organizationId);
         java.util.concurrent.atomic.AtomicReference<PatientPaymentCollection> storedCollection =
                 new java.util.concurrent.atomic.AtomicReference<>();
+        authenticateCollector(UUID.randomUUID(), organizationId);
 
         when(billRepository.findForUpdate(billId)).thenReturn(Optional.of(bill));
         when(authorizationService.requireBranchId()).thenReturn(bill.getBranchId());
@@ -292,6 +315,7 @@ class PatientPaymentServiceTest {
 
         assertThat(storedCollection.get().getCollectionType()).isEqualTo("MIXED");
         assertThat(storedCollection.get().getTotalAmount()).isEqualTo(new BigDecimal("300.0000"));
+        assertThat(storedCollection.get().getCollectedByRole()).isEqualTo("RECEPTIONIST");
         org.mockito.ArgumentCaptor<PatientPayment> payments =
                 org.mockito.ArgumentCaptor.forClass(PatientPayment.class);
         verify(repository, times(2)).save(payments.capture());

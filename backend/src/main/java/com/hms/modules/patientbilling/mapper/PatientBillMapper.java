@@ -16,7 +16,8 @@ public final class PatientBillMapper {
                                           List<PatientBillItemResponse> items,
                                           List<PatientDiscountResponse> discounts,
                                           List<PatientTaxRecordResponse> taxes,
-                                          BigDecimal creditBalance) {
+                                          BigDecimal creditBalance,
+                                          String department) {
         return new PatientBillResponse(
                 entity.getId(),
                 entity.getOrganizationId(),
@@ -39,6 +40,7 @@ public final class PatientBillMapper {
                 discounts,
                 taxes,
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                department);
     }
 }

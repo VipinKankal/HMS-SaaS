@@ -1,6 +1,7 @@
 package com.hms.common.idempotency;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
@@ -68,7 +69,7 @@ class IdempotencyServiceTest {
     }
 
     @Test
-    void authorizationCheckRunsBeforeReturningAnIdempotentReplay() throws Exception {
+    void directRefundReplayRunsAuthorizationAndSkipsExecution() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         ObjectMapper mapper = new ObjectMapper();
         AuthorizationService authorization = mock(AuthorizationService.class);
@@ -91,7 +92,7 @@ class IdempotencyServiceTest {
         AtomicInteger actions = new AtomicInteger();
 
         String response = service.executeWithAuthorization(
-                "replay-key", "REFUND", request, String.class, authorizationChecks::incrementAndGet,
+                "replay-key", "DIRECT_REFUND", request, String.class, authorizationChecks::incrementAndGet,
                 () -> {
                     actions.incrementAndGet();
                     return "new-result";
@@ -100,6 +101,35 @@ class IdempotencyServiceTest {
         assertThat(response).isEqualTo("stored-result");
         assertThat(authorizationChecks).hasValue(1);
         assertThat(actions).hasValue(0);
+    }
+
+    @Test
+    void reusedDirectRefundKeyRejectsDifferentRefundDetails() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        ObjectMapper mapper = new ObjectMapper();
+        AuthorizationService authorization = mock(AuthorizationService.class);
+        when(authorization.requireOrganizationId()).thenReturn(UUID.randomUUID());
+        when(authorization.requireBranchId()).thenReturn(UUID.randomUUID());
+        when(authorization.currentUserId()).thenReturn(UUID.randomUUID());
+        IdempotencyService service = new IdempotencyService(jdbc, mapper, authorization);
+        Map<String, Object> originalRequest = Map.of("paymentId", "payment-1", "amount", 10);
+        String originalHash = invokeHash(service, mapper.writeValueAsString(originalRequest));
+        when(jdbc.queryForObject(
+                eq("SELECT count(*) FROM pg_advisory_xact_lock(hashtextextended(?, 0))"),
+                eq(Long.class),
+                any(Object[].class)))
+                .thenReturn(0L);
+        when(jdbc.queryForList(
+                eq("SELECT request_hash, response_body FROM idempotency_records WHERE scope=? AND request_key=?"),
+                any(Object[].class)))
+                .thenReturn(List.of(Map.of("request_hash", originalHash, "response_body", "\"stored-result\"")));
+
+        assertThatThrownBy(() -> service.executeWithAuthorization(
+                "same-refund-key", "DIRECT_REFUND",
+                Map.of("paymentId", "payment-1", "amount", 20),
+                String.class, () -> { }, () -> "must-not-run"))
+                .isInstanceOf(com.hms.common.exception.ConflictException.class)
+                .hasMessageContaining("different request");
     }
 
     private String invokeHash(IdempotencyService service, String json) throws Exception {

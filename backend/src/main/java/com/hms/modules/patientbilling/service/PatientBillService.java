@@ -126,6 +126,31 @@ public class PatientBillService {
         return createIssuedForClinicalOrder(request, false);
     }
 
+    @Transactional(readOnly = true)
+    public void validateClinicalOrderAssociation(UUID patientId, UUID opdVisitId, UUID admissionId) {
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
+        var patient = patientRepository.findByIdAndOrganizationIdAndBranchId(
+                patientId, organizationId, branchId)
+                .filter(row -> "ACTIVE".equals(row.getStatus()) && row.getDeceasedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found"));
+
+        if (opdVisitId != null && !Boolean.TRUE.equals(radiologyJdbc.queryForObject("""
+                select exists(select 1 from opd_visits
+                              where id=? and organization_id=? and branch_id=? and patient_id=?
+                                and status in ('REGISTERED','WAITING','IN_CONSULTATION'))
+                """, Boolean.class, opdVisitId, organizationId, branchId, patient.getId()))) {
+            throw new ResourceNotFoundException("OPD_VISIT_NOT_FOUND", "Eligible OPD visit not found");
+        }
+        if (admissionId != null && !Boolean.TRUE.equals(radiologyJdbc.queryForObject("""
+                select exists(select 1 from admissions
+                              where id=? and organization_id=? and branch_id=? and patient_id=?
+                                and status='ADMITTED')
+                """, Boolean.class, admissionId, organizationId, branchId, patient.getId()))) {
+            throw new ResourceNotFoundException("ADMISSION_NOT_FOUND", "Active IPD admission not found");
+        }
+    }
+
     private PatientBillResponse createIssuedForClinicalOrder(
             PatientBillCreateRequest request, boolean laboratory) {
         List<PatientCharge> charges = authorizationService.hasRole("SUPER_ADMIN")
@@ -171,24 +196,6 @@ public class PatientBillService {
             return issueValidated(bill.getId());
         }
 
-        if (request.admissionId() != null) {
-            List<UUID> admissionBillIds = radiologyJdbc.queryForList("""
-                    select b.id from patient_bills b
-                    where b.organization_id=? and b.branch_id=? and b.patient_id=? and b.status='ISSUED'
-                      and exists (
-                        select 1 from patient_bill_items i
-                        join patient_charges c on c.id=i.patient_charge_id
-                        where i.patient_bill_id=b.id and c.admission_id=?
-                      )
-                    order by b.created_at,b.id limit 1
-                    """, UUID.class, authorizationService.requireOrganizationId(),
-                    authorizationService.requireBranchId(), request.patientId(), request.admissionId());
-            if (!admissionBillIds.isEmpty()) {
-                return appendIpdChargesValidated(
-                        admissionBillIds.getFirst(), request.admissionId(), request.chargeIds());
-            }
-        }
-
         PatientBillResponse bill = createValidated(request);
         return issueValidated(bill.id());
     }
@@ -220,6 +227,7 @@ public class PatientBillService {
         if (charges.size() != request.chargeIds().size()) {
             throw new ResourceNotFoundException(CHARGE_NOT_FOUND_CODE, "One or more patient charges were not found");
         }
+        validateInvoiceSeparation(charges, request, organizationId, branchId);
         PatientBill bill = new PatientBill();
         bill.setOrganizationId(organizationId);
         bill.setBranchId(branchId);
@@ -458,6 +466,11 @@ public class PatientBillService {
         if (charges.size() != distinctChargeIds.size()) {
             throw new ResourceNotFoundException(CHARGE_NOT_FOUND_CODE, "One or more IPD charges were not found");
         }
+        if (charges.stream().anyMatch(charge -> charge.getLaboratoryOrderItemId() != null
+                || charge.getRadiologyOrderId() != null)) {
+            throw new ConflictException(CHARGE_INVALID_CODE,
+                    "Laboratory and Radiology charges must use their own invoices");
+        }
         var request = new PatientBillCreateRequest(
                 bill.getPatientId(), distinctChargeIds, null, admissionId, null, null, null, null, null);
         ipdPolicy.validate(charges, request, BigDecimal.ZERO);
@@ -590,7 +603,28 @@ public class PatientBillService {
                                 t.getTaxName(), t.getTaxCode(), t.getRate(), t.getTaxableAmount(), t.getTaxAmount(),
                                 t.getCreatedAt()))
                         .toList(),
-                creditBalance(bill.getId()));
+                creditBalance(bill.getId()),
+                departmentForBill(bill.getId()));
+    }
+
+    private String departmentForBill(UUID billId) {
+        return radiologyJdbc.queryForObject("""
+                select case when count(distinct department) > 1 then 'MIXED'
+                           else coalesce(max(department), 'UNCLASSIFIED') end
+                from (
+                   select case
+                       when c.laboratory_order_item_id is not null then 'LABORATORY'
+                       when c.radiology_order_id is not null then 'RADIOLOGY'
+                       when c.admission_id is not null then 'IPD'
+                       when b.appointment_id is not null or c.opd_visit_id is not null then 'OPD'
+                       else 'OPD'
+                   end as department
+                   from patient_bills b
+                   left join patient_bill_items i on i.patient_bill_id=b.id
+                   left join patient_charges c on c.id=i.patient_charge_id
+                   where b.id=?
+                ) classified
+                """, String.class, billId);
     }
 
     private BigDecimal creditBalance(UUID billId) {
@@ -615,9 +649,53 @@ public class PatientBillService {
             throw new ConflictException(CHARGE_INVALID_CODE,
                     "All charges must belong to the bill's patient");
         }
+        if (!authorizationService.requireBranchId().equals(charge.getBranchId())) {
+            throw new ConflictException(CHARGE_INVALID_CODE,
+                    "All charges must belong to the billing branch");
+        }
         if (!CHARGE_STATUS_ACTIVE.equals(charge.getStatus())) {
             throw new ConflictException(CHARGE_INVALID_CODE,
                     "Only active (unbilled) charges can be added to a bill");
+        }
+    }
+
+    private void validateInvoiceSeparation(
+            List<PatientCharge> charges,
+            PatientBillCreateRequest request,
+            UUID organizationId,
+            UUID branchId) {
+        java.util.Set<String> departments = new java.util.HashSet<>();
+        for (PatientCharge charge : charges) {
+            if (charge.getLaboratoryOrderItemId() != null && charge.getRadiologyOrderId() != null) {
+                throw new ConflictException(CHARGE_INVALID_CODE,
+                        "A charge cannot belong to both Laboratory and Radiology");
+            }
+            if (!java.util.Objects.equals(request.admissionId(), charge.getAdmissionId())
+                    || !java.util.Objects.equals(request.opdVisitId(), charge.getOpdVisitId())) {
+                throw new ConflictException(CHARGE_INVALID_CODE,
+                        "Charge visit and admission must match the invoice relationship");
+            }
+            departments.add(charge.getLaboratoryOrderItemId() != null ? "LABORATORY"
+                    : charge.getRadiologyOrderId() != null ? "RADIOLOGY"
+                    : charge.getAdmissionId() != null ? "IPD" : "OPD");
+        }
+        if (departments.size() > 1) {
+            throw new ConflictException(CHARGE_INVALID_CODE,
+                    "IPD, Laboratory, Radiology and OPD charges must be billed separately");
+        }
+        if (request.opdVisitId() != null && !Boolean.TRUE.equals(radiologyJdbc.queryForObject("""
+                select exists(select 1 from opd_visits
+                              where id=? and organization_id=? and branch_id=? and patient_id=?)
+                """, Boolean.class, request.opdVisitId(), organizationId, branchId, request.patientId()))) {
+            throw new ResourceNotFoundException("OPD_VISIT_NOT_FOUND",
+                    "OPD visit does not belong to this patient and billing branch");
+        }
+        if (request.admissionId() != null && !Boolean.TRUE.equals(radiologyJdbc.queryForObject("""
+                select exists(select 1 from admissions
+                              where id=? and organization_id=? and branch_id=? and patient_id=?)
+                """, Boolean.class, request.admissionId(), organizationId, branchId, request.patientId()))) {
+            throw new ResourceNotFoundException("ADMISSION_NOT_FOUND",
+                    "IPD admission does not belong to this patient and billing branch");
         }
     }
 

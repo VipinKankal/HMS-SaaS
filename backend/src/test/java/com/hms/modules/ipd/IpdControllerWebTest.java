@@ -68,6 +68,9 @@ class IpdControllerWebTest {
     private DischargeService dischargeService;
 
     @Mock
+    private com.hms.common.idempotency.IdempotencyService idempotencyService;
+
+    @Mock
     private AdmissionDoctorService admissionDoctorService;
 
     private MockMvc mockMvc;
@@ -80,7 +83,7 @@ class IpdControllerWebTest {
                         new AdmissionTypeController(admissionTypeService),
                         new AdmissionController(admissionService, bedAssignmentService,
                                 dischargeService, admissionDoctorService),
-                        new DischargeController(dischargeService))
+                        new DischargeController(dischargeService, idempotencyService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -244,7 +247,13 @@ class IpdControllerWebTest {
         DischargeResponse response = new DischargeResponse(dischargeId, UUID.randomUUID(), "DIS-000001",
                 null, null, null, null, null, null, null, null, null, null, "FINALIZED", Instant.now(), UUID.randomUUID(), Instant.now(),
                 Instant.now(), Instant.now(), null, null);
-        when(dischargeService.finalize(dischargeId)).thenReturn(response);
+        when(idempotencyService.execute(
+                org.mockito.ArgumentMatchers.eq("discharge-finalize:" + dischargeId),
+                org.mockito.ArgumentMatchers.eq("DISCHARGE_FINALIZE:" + dischargeId),
+                org.mockito.ArgumentMatchers.eq("IPD_DISCHARGE"),
+                org.mockito.ArgumentMatchers.eq(dischargeId),
+                org.mockito.ArgumentMatchers.eq(DischargeResponse.class),
+                any())).thenReturn(response);
 
         mockMvc.perform(post("/api/v1/discharges/{id}/finalize", dischargeId))
                 .andExpect(status().isOk())

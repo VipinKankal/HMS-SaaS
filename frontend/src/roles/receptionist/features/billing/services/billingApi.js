@@ -44,8 +44,19 @@ export function fetchPatientCharges(patientId) {
 }
 
 export function fetchPatientBills(patientId) {
-  const params = new URLSearchParams({ patientId, page: '0', size: '100' });
-  return fetchPage(`/api/v1/patient-bills?${params}`);
+  return fetchAllPages((page) => {
+    const params = new URLSearchParams({ patientId, page: String(page), size: '100' });
+    return `/api/v1/patient-bills?${params}`;
+  });
+}
+
+export function fetchPatientFinancialSummary(patientId) {
+  if (!patientId) throw new Error('A patient is required to load the financial summary.');
+  return request(`/api/v1/patients/${encodeURIComponent(patientId)}/financial-summary`);
+}
+
+export function fetchPatientBill(billId) {
+  return request(`/api/v1/patient-bills/${encodeURIComponent(billId)}`);
 }
 
 export function fetchAllPatientBills() {

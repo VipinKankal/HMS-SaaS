@@ -9,18 +9,80 @@ vi.mock('../../../../../services/sessionManager', () => ({
 }));
 
 import {
-  fetchBillingRecords,
+  fetchPatientBill,
+  fetchPatientBills,
   fetchPatientCharges,
+  fetchBillingRecords,
   fetchPatientRefunds,
   fetchPatientPayments,
   recordPatientPayment,
   postAdmissionAccruedCharges,
+  fetchPatientFinancialSummary,
   fetchPatientReceiptByPayment,
 } from './billingApi';
 
 describe('fetchBillingRecords', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('fetchPatientBill', () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+    });
+
+    it('fetches the backend patient-wide financial summary', async () => {
+      const summary = { patientId: 'patient 1', totalBill: 100 };
+      mocks.apiFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, data: summary }),
+      });
+
+      await expect(fetchPatientFinancialSummary('patient 1')).resolves.toEqual(summary);
+      expect(mocks.apiFetch.mock.calls[0][0])
+        .toBe('/api/v1/patients/patient%201/financial-summary');
+      expect(() => fetchPatientFinancialSummary('')).toThrow('A patient is required');
+    });
+
+    it('fetches every patient invoice page for a booking baseline', async () => {
+      mocks.apiFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { content: [{ id: 'bill-1' }], totalPages: 2 },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { content: [{ id: 'bill-2' }], totalPages: 2 },
+          }),
+        });
+
+      await expect(fetchPatientBills('patient-1')).resolves.toEqual([
+        { id: 'bill-1' },
+        { id: 'bill-2' },
+      ]);
+      expect(mocks.apiFetch.mock.calls.map(([path]) => path)).toEqual([
+        '/api/v1/patient-bills?patientId=patient-1&page=0&size=100',
+        '/api/v1/patient-bills?patientId=patient-1&page=1&size=100',
+      ]);
+    });
+
+    it('loads the exact invoice linked to a clinical order', async () => {
+      mocks.apiFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, data: { id: 'bill-1', patientId: 'patient-1' } }),
+      });
+
+      await expect(fetchPatientBill('bill-1')).resolves.toEqual({
+        id: 'bill-1',
+        patientId: 'patient-1',
+      });
+      expect(mocks.apiFetch.mock.calls[0][0]).toBe('/api/v1/patient-bills/bill-1');
+    });
   });
 
   it('fetches all bill pages before returning records for patient summaries', async () => {
@@ -147,12 +209,18 @@ describe('payment receipt lookup', () => {
         json: async () => ({ success: true, data: { id: 'payment-1', status: 'SUCCESS' } }),
       });
 
-      await expect(recordPatientPayment('bill-1', {
-        paymentMethodId: 'method-1',
-        amount: 250,
-        currencyCode: 'INR',
-        referenceNumber: null,
-      }, 'transfer-payment-attempt-1')).resolves.toEqual({
+      await expect(
+        recordPatientPayment(
+          'bill-1',
+          {
+            paymentMethodId: 'method-1',
+            amount: 250,
+            currencyCode: 'INR',
+            referenceNumber: null,
+          },
+          'transfer-payment-attempt-1'
+        )
+      ).resolves.toEqual({
         id: 'payment-1',
         status: 'SUCCESS',
       });
@@ -171,7 +239,7 @@ describe('payment receipt lookup', () => {
             currencyCode: 'INR',
             referenceNumber: null,
           }),
-        }),
+        })
       );
     });
   });

@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -74,6 +75,7 @@ class RadiologyOrderServiceTest {
         UUID patientId = UUID.randomUUID();
         UUID procedureId = UUID.randomUUID();
         UUID orderedBy = UUID.randomUUID();
+        LocalDateTime displayedBookingAt = LocalDateTime.of(2026, 12, 21, 21, 16);
 
         RadiologyProcedure procedure = new RadiologyProcedure();
         procedure.setId(procedureId);
@@ -90,19 +92,22 @@ class RadiologyOrderServiceTest {
             saved.setId(UUID.randomUUID());
             return saved;
         });
-        when(billingService.billingStatus(any())).thenReturn("PENDING_PRICING");
+        when(billingService.billingStatus(any())).thenReturn("ISSUED");
 
         RadiologyOrderRequest request = new RadiologyOrderRequest(
-                patientId, null, null, procedureId, orderedBy, "ROUTINE", "chest pain");
+                patientId, null, null, procedureId, orderedBy, "ROUTINE", "chest pain",
+                displayedBookingAt);
         RadiologyOrderResponse response = service.create(request);
 
         assertThat(response.accessionNumber()).isEqualTo("RAD-000001");
         assertThat(response.status()).isEqualTo("ORDERED");
         assertThat(response.patientId()).isEqualTo(patientId);
         assertThat(response.orderedBy()).isEqualTo(orderedBy);
-        assertThat(response.billingStatus()).isEqualTo("PENDING_PRICING");
+        assertThat(response.billingStatus()).isEqualTo("ISSUED");
+        assertThat(response.displayedBookingAt()).isEqualTo(displayedBookingAt);
+        verify(authorizationService).requireAnyPermission("RADIOLOGY_ORDER_CREATE", "PATIENT_BILL_CREATE");
+        verify(billingService).validateOrderRequest(patientId, null, null, procedureId);
         verify(billingService).billOrderAfterCreation(any());
-        verify(authorizationService).requirePermission("RADIOLOGY_ORDER_CREATE");
         verify(auditService).record(any(AuditService.AuditEntry.class));
     }
 
@@ -113,14 +118,43 @@ class RadiologyOrderServiceTest {
         procedure.setId(procedureId);
         procedure.setOrganizationId(UUID.randomUUID());
         doThrow(new com.hms.common.exception.AuthorizationException(
-                "ACCESS_DENIED", "Missing required permission: RADIOLOGY_ORDER_CREATE"))
-                .when(authorizationService).requirePermission("RADIOLOGY_ORDER_CREATE");
+                "ACCESS_DENIED", "Missing required permission: PATIENT_BILL_CREATE"))
+                .when(authorizationService)
+                .requireAnyPermission("RADIOLOGY_ORDER_CREATE", "PATIENT_BILL_CREATE");
 
         RadiologyOrderRequest request = new RadiologyOrderRequest(
-                UUID.randomUUID(), null, null, procedureId, null, null, null);
+                UUID.randomUUID(), null, null, procedureId, null, null, null,
+                LocalDateTime.of(2026, 12, 21, 21, 16));
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+    }
+
+    @Test
+    void createRejectsUnpricedProcedureBeforeSavingOrder() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID procedureId = UUID.randomUUID();
+        RadiologyProcedure procedure = new RadiologyProcedure();
+        procedure.setId(procedureId);
+        procedure.setOrganizationId(organizationId);
+        procedure.setStatus("ACTIVE");
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(procedureRepository.findForUpdate(procedureId)).thenReturn(Optional.of(procedure));
+        doThrow(new com.hms.common.exception.BusinessValidationException(
+                "RADIOLOGY_PRICING_PENDING", "No effective radiology price is available"))
+                .when(billingService)
+                .validateOrderRequest(any(), any(), any(), eq(procedureId));
+
+        RadiologyOrderRequest request = new RadiologyOrderRequest(
+                UUID.randomUUID(), null, null, procedureId, null, null, null,
+                LocalDateTime.of(2026, 12, 21, 21, 16));
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .hasMessageContaining("price");
+        verify(repository, org.mockito.Mockito.never()).save(any(RadiologyOrder.class));
     }
 
     @Test

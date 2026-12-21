@@ -84,6 +84,9 @@ export async function requestPatientRefund(payload, idempotencyKey) {
 }
 
 export async function executeDirectPatientRefund(payload, idempotencyKey) {
+  if (!idempotencyKey?.trim()) {
+    throw new Error('An idempotency key is required to execute a refund.');
+  }
   const response = await receptionistFetch('/api/v1/patient-refunds/direct', {
     method: 'POST',
     headers: {

@@ -38,7 +38,9 @@ public record PatientRefundReceiptResponse(
         String executionMethod,
         BigDecimal executedAmount,
         String executionReference,
-        String executionNotes) {
+        String executionNotes,
+        UUID processedByEmployeeId,
+        String processedByRole) {
     public PatientRefundReceiptResponse(
             UUID refundId,
             String hospitalName,
@@ -70,7 +72,7 @@ public record PatientRefundReceiptResponse(
                 originalReceiptNumber, patientName, patientUhid, appointmentNumber, appointmentDateTime,
                 refundDateTime, originalPaymentMethod, originalTransactionReference, refundAmount, currencyCode,
                 refundReason, refundStatus, approvedBy, processedBy, null, null, null, null, null,
-                null, null, null, null);
+                null, null, null, null, null, null);
     }
 
     public PatientRefundReceiptResponse(
@@ -109,6 +111,6 @@ public record PatientRefundReceiptResponse(
                 originalReceiptNumber, patientName, patientUhid, appointmentNumber, appointmentDateTime,
                 refundDateTime, originalPaymentMethod, originalTransactionReference, refundAmount, currencyCode,
                 refundReason, refundStatus, approvedBy, processedBy, hospitalLogoUrl, consultationFee,
-                departmentName, doctorName, timeZone, null, null, null, null);
+                departmentName, doctorName, timeZone, null, null, null, null, null, null);
     }
 }

@@ -33,6 +33,8 @@ public record ConsultationRefundReportResponse(
         BigDecimal executedAmount,
         String executionReference,
         String executionNotes,
-        String refundReceiptNumber
+        String refundReceiptNumber,
+        UUID processedByEmployeeId,
+        String processedByRole
 ) {
 }

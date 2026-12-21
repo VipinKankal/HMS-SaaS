@@ -9,6 +9,8 @@ import {
   listRooms,
   listWards,
 } from '../../../../hospital-admin/features/ward-room-bed/services/wardRoomBedApi';
+import { listIpdPackages } from '../../../../hospital-admin/features/clinical-config/services/ipdPackageApi';
+import { ipdPricingApi } from '../../../hospital-owner/services/api/services-pricing/ipdPricingApi';
 import {
   fetchBed,
   transferBed,
@@ -47,6 +49,17 @@ vi.mock('../services/ipdApi', () => ({
   searchPatients: vi.fn(),
   transferBed: vi.fn(),
   fetchBedTransferHistory: vi.fn(),
+}));
+vi.mock('../../../../hospital-admin/features/clinical-config/services/ipdPackageApi', () => ({
+  listIpdPackages: vi.fn(),
+}));
+vi.mock('../../../hospital-owner/services/api/services-pricing/ipdPricingApi', () => ({
+  ipdPricingApi: { list: vi.fn(), branches: vi.fn() },
+}));
+vi.mock('../../../../../services/sessionManager', () => ({
+  getSessionManager: vi.fn(() => ({
+    getAuth: vi.fn(() => ({ branches: [{ id: 'branch-1' }], user: { branchId: 'branch-1' } })),
+  })),
 }));
 vi.mock('../../../../hospital-admin/features/ward-room-bed/services/wardRoomBedApi', () => ({
   listRooms: vi.fn(),
@@ -219,10 +232,46 @@ describe('IPDManagement URL and demo persistence', () => {
     fetchBedTransferHistory.mockResolvedValue([]);
     listWards.mockResolvedValue([]);
     listRooms.mockResolvedValue([]);
+    listIpdPackages.mockResolvedValue([]);
+    ipdPricingApi.list.mockResolvedValue([]);
   });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('shows only priced IPD packages in the Receptionist census sub-tab', async () => {
+    listIpdPackages.mockResolvedValue([
+      {
+        id: 'package-priced',
+        code: 'IPD-001',
+        name: 'Priced Package',
+        category: 'Surgery',
+        duration: 3,
+        inclusions: ['Bed'],
+        status: 'Active',
+      },
+      {
+        id: 'package-unpriced',
+        code: 'IPD-002',
+        name: 'Unpriced Package',
+        category: 'Medical',
+        duration: 2,
+        inclusions: ['Lab'],
+        status: 'Active',
+      },
+    ]);
+    ipdPricingApi.list.mockResolvedValue([
+      { id: 'package-priced', price: 25000 },
+      { id: 'package-unpriced', price: null },
+    ]);
+
+    renderIPDManagement('/ipd-management?ipdSection=census&censusSubTab=packages');
+
+    expect(await screen.findByText('Priced Package')).toBeInTheDocument();
+    expect(screen.getByText('₹25,000')).toBeInTheDocument();
+    expect(screen.queryByText('Unpriced Package')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unpriced')).not.toBeInTheDocument();
   });
 
   it('shows backend admissions instead of fictional sample rows', async () => {
@@ -404,9 +453,7 @@ describe('IPDManagement URL and demo persistence', () => {
       lastName: 'Patel',
       uhid: 'UHID-2001',
     });
-    fetchBedTransferHistory.mockResolvedValue([
-      { transferredAt: '2026-04-16T09:00:00Z' },
-    ]);
+    fetchBedTransferHistory.mockResolvedValue([{ transferredAt: '2026-04-16T09:00:00Z' }]);
 
     renderIPDManagement('/ipd-management?ipdSection=discharges');
 
@@ -417,10 +464,7 @@ describe('IPDManagement URL and demo persistence', () => {
     expect(screen.getByRole('cell', { name: '₹0' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Discharge 1/ })).toHaveClass('active');
     expect(fetchAllAdmissions).toHaveBeenCalledWith('RECEPTIONIST', 'DISCHARGED');
-    expect(fetchBedTransferHistory).toHaveBeenCalledWith(
-      'admission-discharged',
-      'RECEPTIONIST'
-    );
+    expect(fetchBedTransferHistory).toHaveBeenCalledWith('admission-discharged', 'RECEPTIONIST');
   });
 
   it.each(['', '?ipdSection=unknown'])(

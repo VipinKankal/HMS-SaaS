@@ -130,6 +130,11 @@ public class PatientRefundService {
                 .collect(java.util.stream.Collectors.joining(" "));
         if (receptionistName.isBlank())
             receptionistName = receptionist.getEmail();
+        if (receptionistName == null || receptionistName.isBlank() || receptionistName.length() > 200) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "REFUND_PROCESSOR_AUDIT_INCOMPLETE",
+                    "Authenticated refund processor name is required");
+        }
 
         PatientPayment payment = requirePaymentForUpdate(request.patientPaymentId());
         PatientBill bill = requireOrgMatch(payment);
@@ -139,6 +144,8 @@ public class PatientRefundService {
         }
         validateCancellationCreditLimit(bill.getId(), request.amount());
         validateRefundable(payment, request.amount(), null);
+        PatientBill billForUpdate = billRepository.findForUpdate(bill.getId())
+                .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
 
         RefundMethod method = refundMethodRepository.findById(request.refundMethodId())
                 .orElseThrow(() -> new ResourceNotFoundException(METHOD_NOT_FOUND_CODE, "Refund method not found"));
@@ -172,33 +179,42 @@ public class PatientRefundService {
         refund.setExecutionNotes(blankToNull(request.executionNotes()));
         refund.setProcessedBy(receptionistId);
         refund.setProcessedByName(receptionistName);
+        String receptionistRole = String.join(", ",
+                authorizationService.currentUser().roles().stream().sorted().toList());
+        if (receptionistRole.isBlank() || receptionistRole.length() > 500) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "REFUND_PROCESSOR_AUDIT_INCOMPLETE",
+                    "Authenticated refund processor role is required");
+        }
+        refund.setProcessedByRole(receptionistRole);
         refund.setCreatedAt(now);
         refund.setUpdatedAt(now);
 
         PatientRefund saved = repository.saveAndFlush(refund);
-        if (ipdPolicy.isIpdBill(payment.getPatientBillId())) {
-            PatientBill ipdBill = billRepository.findForUpdate(payment.getPatientBillId())
-                    .orElseThrow(() -> new ResourceNotFoundException(BILL_NOT_FOUND_CODE, "Patient bill not found"));
-            ipdBill.setOutstandingAmount(ipdBill.getOutstandingAmount().add(saved.getAmount()));
-            ipdBill.setUpdatedAt(now);
-            billRepository.save(ipdBill);
-        } else if (bill.getAppointmentId() != null) {
-            PatientRefundReceipt receipt = new PatientRefundReceipt();
-            receipt.setPatientRefundId(saved.getId());
-            receipt.setPatientBillId(bill.getId());
-            receipt.setOrganizationId(bill.getOrganizationId());
-            receipt.setBranchId(bill.getBranchId());
-            receipt.setReceiptNumber(numberingService.next(
-                    "PATIENT_REFUND_RECEIPT", bill.getOrganizationId(), bill.getBranchId(), "RFR-"));
-            receipt.setProcessedBy(receptionistId);
-            receipt.setIssuedAt(saved.getProcessedAt());
-            receipt.setCreatedAt(now);
-            receiptRepository.save(receipt);
-        }
+        BigDecimal outstanding = billForUpdate.getOutstandingAmount() == null
+                ? billForUpdate.getGrandTotal().subtract(
+                        billForUpdate.getPaidAmount() == null ? BigDecimal.ZERO : billForUpdate.getPaidAmount())
+                : billForUpdate.getOutstandingAmount();
+        billForUpdate.setOutstandingAmount(outstanding.add(saved.getAmount()));
+        billForUpdate.setUpdatedAt(now);
+        billRepository.save(billForUpdate);
+
+        PatientRefundReceipt receipt = new PatientRefundReceipt();
+        receipt.setPatientRefundId(saved.getId());
+        receipt.setPatientBillId(bill.getId());
+        receipt.setOrganizationId(bill.getOrganizationId());
+        receipt.setBranchId(bill.getBranchId());
+        receipt.setReceiptNumber(numberingService.next(
+                "PATIENT_REFUND_RECEIPT", bill.getOrganizationId(), bill.getBranchId(), "RFR-"));
+        receipt.setProcessedBy(receptionistId);
+        receipt.setIssuedAt(saved.getProcessedAt());
+        receipt.setCreatedAt(now);
+        receiptRepository.save(receipt);
         java.util.Map<String, Object> auditSnapshot = refundExecutionAuditSnapshot(
                 executionMethod, request.amount(), now, receptionistId);
         auditSnapshot.put("performedBy", receptionistId.toString());
         auditSnapshot.put("performedByName", receptionistName);
+        auditSnapshot.put("performedByRole", receptionistRole);
         auditSnapshot.put("executionReference", blankToNull(request.executionReference()));
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "PATIENT_REFUND_DIRECT_EXECUTE", AUDIT_ENTITY_TYPE, saved.getId())
@@ -271,9 +287,11 @@ public class PatientRefundService {
                            nullif(trim(approver.last_name), '')), ''), approver.email, r.approved_by::text)
                            approved_by,
                        r.processed_at,
-                       coalesce(nullif(concat_ws(' ', nullif(trim(processor.first_name), ''),
+                       coalesce(nullif(trim(r.processed_by_name), ''),
+                           nullif(concat_ws(' ', nullif(trim(processor.first_name), ''),
                            nullif(trim(processor.last_name), '')), ''), processor.email, r.processed_by::text)
                            processed_by,
+                       r.processed_by processed_by_employee_id, r.processed_by_role,
                        r.execution_method, r.executed_amount, r.execution_reference, r.execution_notes,
                        refund_receipt.receipt_number refund_receipt_number
                 from patient_refunds r
@@ -333,7 +351,9 @@ public class PatientRefundService {
                 resultSet.getBigDecimal("executed_amount"),
                 resultSet.getString("execution_reference"),
                 resultSet.getString("execution_notes"),
-                resultSet.getString("refund_receipt_number")),
+                resultSet.getString("refund_receipt_number"),
+                resultSet.getObject("processed_by_employee_id", UUID.class),
+                resultSet.getString("processed_by_role")),
                 organizationId, branchId, pageRequest.getPageSize(), pageRequest.getOffset());
         int totalPages = (int) Math.ceil((double) total / pageRequest.getPageSize());
         return PageResponse.of(rows, pageRequest.getPageNumber(), pageRequest.getPageSize(), total, totalPages);
@@ -418,9 +438,11 @@ public class PatientRefundService {
                        coalesce(nullif(concat_ws(' ', nullif(trim(approver.first_name), ''),
                            nullif(trim(approver.last_name), '')), ''),
                            approver.email, r.approved_by::text) approved_by,
-                       coalesce(nullif(concat_ws(' ', nullif(trim(processor.first_name), ''),
+                       coalesce(nullif(trim(r.processed_by_name), ''),
+                           nullif(concat_ws(' ', nullif(trim(processor.first_name), ''),
                            nullif(trim(processor.last_name), '')), ''),
-                           processor.email, rr.processed_by::text) processed_by
+                           processor.email, rr.processed_by::text) processed_by,
+                       r.processed_by processed_by_employee_id, r.processed_by_role
                 from patient_refund_receipts rr
                 join patient_refunds r on r.id = rr.patient_refund_id
                 join patient_payments pay on pay.id = r.patient_payment_id
@@ -482,7 +504,9 @@ public class PatientRefundService {
                 resultSet.getString("execution_method"),
                 resultSet.getBigDecimal("executed_amount"),
                 resultSet.getString("execution_reference"),
-                resultSet.getString("execution_notes")),
+                resultSet.getString("execution_notes"),
+                resultSet.getObject("processed_by_employee_id", UUID.class),
+                resultSet.getString("processed_by_role")),
                 receipt.getId(), bill.getOrganizationId(), bill.getBranchId(), bill.getId(), bill.getAppointmentId())
                 .stream()
                 .findFirst()

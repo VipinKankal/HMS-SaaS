@@ -242,7 +242,6 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     else if (!paymentMethods.length)
       errors.paymentMethod = paymentMethodsError || 'No active payment methods are configured.';
     else if (!paymentMethodId) errors.paymentMethod = 'Select a payment method.';
-
     const received = Number(amountReceived);
     if (!amountReceived || !Number.isFinite(received) || received <= 0) {
       errors.amountReceived = 'Enter an amount greater than zero.';

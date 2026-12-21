@@ -48,6 +48,7 @@ import com.hms.modules.patientbilling.repository.PatientBillRepository;
 import com.hms.modules.patientbilling.repository.PatientDiscountRepository;
 import com.hms.modules.patientbilling.repository.PatientTaxRecordRepository;
 import com.hms.modules.patientbilling.service.PatientBillService;
+import com.hms.modules.patient.entity.Patient;
 import org.springframework.jdbc.core.JdbcTemplate;
 @ExtendWith(MockitoExtension.class)
 class PatientBillServiceTest {
@@ -76,6 +77,8 @@ class PatientBillServiceTest {
     private AuditService auditService;
     @Mock
     private JdbcTemplate radiologyJdbc;
+    @Mock
+    private com.hms.modules.ipd.service.IpdBillPolicy ipdPolicy;
 
     @InjectMocks
     private PatientBillService service;
@@ -100,11 +103,69 @@ class PatientBillServiceTest {
                 .thenReturn(billNumber);
     }
 
-    private PatientCharge charge(UUID id, ServiceMaster master, UUID patientId, BigDecimal quantity) {
+    @Test
+    void clinicalOrderAssociationRequiresActivePatientInCurrentOrganizationAndBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        Patient patient = new Patient();
+        patient.setId(patientId);
+        patient.setStatus("ACTIVE");
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(patientRepository.findByIdAndOrganizationIdAndBranchId(patientId, organizationId, branchId))
+                .thenReturn(Optional.of(patient));
+
+        service.validateClinicalOrderAssociation(patientId, null, null);
+
+        verify(patientRepository).findByIdAndOrganizationIdAndBranchId(patientId, organizationId, branchId);
+    }
+
+    @Test
+    void clinicalOrderAssociationRejectsInactiveAndCrossBranchPatients() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(patientRepository.findByIdAndOrganizationIdAndBranchId(patientId, organizationId, branchId))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.validateClinicalOrderAssociation(patientId, null, null))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Patient");
+    }
+
+    @Test
+    void clinicalOrderAssociationRejectsOpdVisitsFromAnotherPatientOrBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        UUID visitId = UUID.randomUUID();
+        Patient patient = new Patient();
+        patient.setId(patientId);
+        patient.setStatus("ACTIVE");
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(patientRepository.findByIdAndOrganizationIdAndBranchId(patientId, organizationId, branchId))
+                .thenReturn(Optional.of(patient));
+        when(radiologyJdbc.queryForObject(
+                org.mockito.ArgumentMatchers.contains("from opd_visits"),
+                eq(Boolean.class),
+                any(Object[].class)))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> service.validateClinicalOrderAssociation(patientId, visitId, null))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("OPD visit");
+    }
+
+    private PatientCharge charge(
+            UUID id, ServiceMaster master, UUID patientId, UUID branchId, BigDecimal quantity) {
         PatientCharge charge = new PatientCharge();
         charge.setId(id);
         charge.setOrganizationId(master.getOrganizationId());
-        charge.setBranchId(UUID.randomUUID());
+        charge.setBranchId(branchId);
         charge.setPatientId(patientId);
         charge.setServiceId(master.getId());
         charge.setQuantity(quantity);
@@ -138,7 +199,7 @@ class PatientBillServiceTest {
         ServiceMaster master = serviceMaster(serviceId, organizationId, "Consultation",
                 new BigDecimal("1000.0000"), "GST");
 
-        PatientCharge charge = charge(chargeId, master, patientId, new BigDecimal("1"));
+        PatientCharge charge = charge(chargeId, master, patientId, branchId, new BigDecimal("1"));
         PatientBillCreateRequest request = new PatientBillCreateRequest(
                 patientId, List.of(chargeId), null, null, null, null, null, null, null);
 
@@ -185,7 +246,7 @@ class PatientBillServiceTest {
         ServiceMaster master = serviceMaster(serviceId, organizationId, "Lab Panel",
                 new BigDecimal("2000.0000"), "GST");
 
-        PatientCharge charge = charge(chargeId, master, patientId, new BigDecimal("1"));
+        PatientCharge charge = charge(chargeId, master, patientId, branchId, new BigDecimal("1"));
         PatientBillCreateRequest request = new PatientBillCreateRequest(
                 patientId, List.of(chargeId), null, null, "PERCENTAGE", "Insurance", new BigDecimal("10"), null,
                 new BigDecimal("5"));
@@ -233,15 +294,66 @@ class PatientBillServiceTest {
         ServiceMaster master = serviceMaster(serviceId, organizationId, "Service",
                 new BigDecimal("100.0000"), null);
 
-        PatientCharge charge = charge(chargeId, master, patientId, new BigDecimal("1"));
+        UUID branchId = UUID.randomUUID();
+        PatientCharge charge = charge(chargeId, master, patientId, branchId, new BigDecimal("1"));
         PatientBillCreateRequest request = new PatientBillCreateRequest(
                 patientId, List.of(chargeId), null, null, "FIXED", null, null, new BigDecimal("500"), null);
 
-        stubContext(organizationId, UUID.randomUUID(), "BL-000003");
+        stubContext(organizationId, branchId, "BL-000003");
         when(chargeRepository.findByIdIn(List.of(chargeId))).thenReturn(List.of(charge));
         when(serviceMasterRepository.findById(serviceId)).thenReturn(Optional.of(master));
 
         assertThatThrownBy(() -> service.create(request)).isInstanceOf(ConflictException.class);
+        verify(repository, never()).save(any(PatientBill.class));
+    }
+
+    @Test
+    void genericBillRejectsLaboratoryAndIpdChargesInTheSameInvoice() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        UUID admissionId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+        ServiceMaster master = serviceMaster(serviceId, organizationId, "Service",
+                new BigDecimal("100.0000"), null);
+        PatientCharge ipdCharge = charge(UUID.randomUUID(), master, patientId, branchId, BigDecimal.ONE);
+        ipdCharge.setAdmissionId(admissionId);
+        PatientCharge labCharge = charge(UUID.randomUUID(), master, patientId, branchId, BigDecimal.ONE);
+        labCharge.setAdmissionId(admissionId);
+        labCharge.setLaboratoryOrderItemId(UUID.randomUUID());
+        List<UUID> chargeIds = List.of(ipdCharge.getId(), labCharge.getId());
+        stubContext(organizationId, branchId, "BL-000006");
+        when(chargeRepository.findByIdIn(chargeIds)).thenReturn(List.of(ipdCharge, labCharge));
+        PatientBillCreateRequest request = new PatientBillCreateRequest(
+                patientId, chargeIds, null, admissionId, null, null, null, null, null);
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("must be billed separately");
+        verify(repository, never()).save(any(PatientBill.class));
+    }
+
+    @Test
+    void genericBillRejectsLaboratoryAndRadiologyChargesInTheSameInvoice() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+        ServiceMaster master = serviceMaster(serviceId, organizationId, "Service",
+                new BigDecimal("100.0000"), null);
+        PatientCharge labCharge = charge(UUID.randomUUID(), master, patientId, branchId, BigDecimal.ONE);
+        labCharge.setLaboratoryOrderItemId(UUID.randomUUID());
+        PatientCharge radiologyCharge = charge(UUID.randomUUID(), master, patientId, branchId, BigDecimal.ONE);
+        radiologyCharge.setRadiologyOrderId(UUID.randomUUID());
+        List<UUID> chargeIds = List.of(labCharge.getId(), radiologyCharge.getId());
+        stubContext(organizationId, branchId, "BL-000007");
+        when(chargeRepository.findByIdIn(chargeIds)).thenReturn(List.of(labCharge, radiologyCharge));
+        PatientBillCreateRequest request = new PatientBillCreateRequest(
+                patientId, chargeIds, null, null, null, null, null, null, null);
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("must be billed separately");
         verify(repository, never()).save(any(PatientBill.class));
     }
 

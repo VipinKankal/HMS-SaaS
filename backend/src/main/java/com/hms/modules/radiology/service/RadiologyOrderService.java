@@ -80,7 +80,7 @@ public class RadiologyOrderService {
 
     @Transactional
     public RadiologyOrderResponse create(RadiologyOrderRequest request) {
-        authorizationService.requirePermission(PERMISSION_ORDER_CREATE);
+        authorizationService.requireAnyPermission(PERMISSION_ORDER_CREATE, "PATIENT_BILL_CREATE");
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.requireBranchId();
         RadiologyProcedure procedure = procedureRepository.findForUpdate(request.procedureId()).orElseThrow(() ->
@@ -91,6 +91,8 @@ public class RadiologyOrderService {
                     "Inactive or archived radiology services cannot be ordered");
         if (procedure.getBranchId() != null && !branchId.equals(procedure.getBranchId()))
             throw new ResourceNotFoundException("RADIOLOGY_PROCEDURE_NOT_FOUND", "Radiology procedure not found");
+        billingService.validateOrderRequest(
+                request.patientId(), request.opdVisitId(), request.admissionId(), procedure.getId());
 
         RadiologyOrder entity = new RadiologyOrder();
         RadiologyOrderMapper.apply(entity, request);
@@ -105,11 +107,12 @@ public class RadiologyOrderService {
         entity.setUpdatedAt(now);
         RadiologyOrder saved = repository.save(entity);
         repository.flush();
-        billingService.billOrderAfterCreation(saved.getId());
+        var bill = billingService.billOrderAfterCreation(saved.getId());
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "RADIOLOGY_ORDER_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId()));
-        return toResponse(saved);
+        return RadiologyOrderMapper.toResponse(
+                saved, billingService.billingStatus(saved.getId()), bill == null ? null : bill.id());
     }
 
     @Transactional
@@ -187,6 +190,7 @@ public class RadiologyOrderService {
     }
 
     private RadiologyOrderResponse toResponse(RadiologyOrder order) {
-        return RadiologyOrderMapper.toResponse(order, billingService.billingStatus(order.getId()));
+        return RadiologyOrderMapper.toResponse(
+                order, billingService.billingStatus(order.getId()), billingService.billIdForOrder(order.getId()));
     }
 }

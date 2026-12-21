@@ -30,16 +30,14 @@ public class LabOrderBillingService {
     private final AuthorizationService auth;
     private final AuditService audit;
     private final JdbcTemplate jdbc;
-    private final com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages;
     private final LaboratoryPricing pricing;
     private final PatientBillService patientBills;
 
     public LabOrderBillingService(LabOrderItemRepository items, LabOrderRepository orders,
             PatientChargeRepository charges, AuthorizationService auth, AuditService audit, JdbcTemplate jdbc,
-            com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages,
             LaboratoryPricing pricing, PatientBillService patientBills) {
         this.items=items; this.orders=orders; this.charges=charges;
-        this.auth=auth; this.audit=audit; this.jdbc=jdbc; this.ipdPackages=ipdPackages;
+        this.auth=auth; this.audit=audit; this.jdbc=jdbc;
         this.pricing=pricing; this.patientBills=patientBills;
     }
 
@@ -106,6 +104,10 @@ public class LabOrderBillingService {
         return billOrder(orderId, false);
     }
 
+    public void validateOrderAssociation(UUID patientId, UUID opdVisitId, UUID admissionId) {
+        patientBills.validateClinicalOrderAssociation(patientId, opdVisitId, admissionId);
+    }
+
     private PatientBillResponse billOrder(UUID orderId, boolean resolveMissingPricing) {
         LabOrder order = orders.findById(orderId).orElseThrow(() ->
                 new ResourceNotFoundException("LAB_ORDER_NOT_FOUND", "Laboratory order not found"));
@@ -113,6 +115,7 @@ public class LabOrderBillingService {
         if (!auth.hasRole("HOSPITAL_OWNER") && !auth.requireBranchId().equals(order.getBranchId())) {
             throw new AuthorizationException("LAB_BRANCH_ACCESS_DENIED", "Order belongs to another branch");
         }
+        validateOrderAssociation(order.getPatientId(), order.getOpdVisitId(), order.getAdmissionId());
         var orderItems = items.findByLabOrderId(orderId);
         java.util.List<UUID> chargeIds = new java.util.ArrayList<>();
         for (LabOrderItem item : orderItems) {
@@ -165,7 +168,6 @@ public class LabOrderBillingService {
         UUID id = source.item().getId();
         BigDecimal rate=snapshot(source);
         LabOrder order=source.order();
-        if(order.getAdmissionId()!=null && ipdPackages.consume(order.getAdmissionId(),"LAB",id,source.item().getLabTestMasterId(),rate,source.item().getPricingVersionId())) rate=BigDecimal.ZERO;
         PatientCharge charge=new PatientCharge();
         charge.setId(UUID.randomUUID());
         charge.setOrganizationId(order.getOrganizationId());
@@ -208,6 +210,19 @@ public class LabOrderBillingService {
     public UUID chargeIdForItem(UUID itemId) {
         PatientCharge charge = charges.findByLaboratoryOrderItemId(itemId);
         return charge == null ? null : charge.getId();
+    }
+
+    public UUID billIdForOrder(UUID orderId) {
+        return jdbc.query("""
+                select distinct i.patient_bill_id
+                from patient_bill_items i
+                join patient_charges c on c.id=i.patient_charge_id
+                join lab_order_items oi on oi.id=c.laboratory_order_item_id
+                where oi.lab_order_id=?
+                order by i.patient_bill_id
+                limit 1
+                """, (rs, row) -> rs.getObject(1, UUID.class), orderId)
+                .stream().findFirst().orElse(null);
     }
 
     public boolean hasCollectedSample(UUID orderId) {

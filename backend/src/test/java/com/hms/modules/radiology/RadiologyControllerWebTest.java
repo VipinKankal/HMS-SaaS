@@ -150,13 +150,23 @@ class RadiologyControllerWebTest {
         mockMvc.perform(post("/api/v1/radiology/orders")
                         .contentType("application/json")
                         .content("""
-                                {"patientId":"%s","procedureId":"%s"}
+                                {"patientId":"%s","procedureId":"%s","displayedBookingAt":"2026-12-21T21:16:00"}
                                 """.formatted(UUID.randomUUID(), UUID.randomUUID())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(id.toString()))
                 .andExpect(jsonPath("$.data.accessionNumber").value("RAD-000001"))
                 .andExpect(jsonPath("$.data.status").value("ORDERED"));
+    }
+
+    @Test
+    void createRadiologyOrderRequiresDisplayedBookingAt() throws Exception {
+        mockMvc.perform(post("/api/v1/radiology/orders")
+                        .contentType("application/json")
+                        .content("""
+                                {"patientId":"%s","procedureId":"%s"}
+                                """.formatted(UUID.randomUUID(), UUID.randomUUID())))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

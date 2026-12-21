@@ -22,6 +22,7 @@ public class PatientCharge {
     @Column(name = "radiology_procedure_name")
     private String radiologyProcedureName;
     public UUID getRadiologyOrderId() { return radiologyOrderId; }
+    public void setRadiologyOrderId(UUID radiologyOrderId) { this.radiologyOrderId = radiologyOrderId; }
     public UUID getRadiologyPricingVersionId() { return radiologyPricingVersionId; }
     public String getRadiologyCurrencyCode() { return radiologyCurrencyCode; }
     public String getRadiologyProcedureName() { return radiologyProcedureName; }

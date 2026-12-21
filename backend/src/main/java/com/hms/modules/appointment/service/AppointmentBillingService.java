@@ -282,7 +282,6 @@ public class AppointmentBillingService {
             throw new BusinessValidationException("APPOINTMENT_MIXED_PAYMENT_ENTRIES_REQUIRED",
                     "At least one payment entry is required");
         }
-
         String currency = appointment.getConsultationCurrency();
         if (currency == null || currency.isBlank()
                 || (request.currencyCode() != null && !currency.equalsIgnoreCase(request.currencyCode()))) {

@@ -40,7 +40,9 @@ public record PatientReceiptResponse(
         UUID collectionId,
         BigDecimal collectionTotal,
         List<PatientReceiptTenderResponse> tenders,
-        String timeZone
+        String timeZone,
+        UUID collectedByEmployeeId,
+        String collectedByRole
 ) {
     public PatientReceiptResponse(
             UUID id,
@@ -52,6 +54,6 @@ public record PatientReceiptResponse(
         this(id, patientPaymentId, receiptNumber, documentId, issuedAt, createdAt,
                 null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null,                 null, null, null, List.of(), null);
+                null, null, null, null, null, null, null, List.of(), null, null, null);
     }
 }

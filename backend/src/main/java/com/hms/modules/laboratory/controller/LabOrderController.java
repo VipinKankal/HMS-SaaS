@@ -28,9 +28,21 @@ import com.hms.modules.laboratory.service.LabOrderService;
 public class LabOrderController {
 
     private final LabOrderService service;
+    private final com.hms.common.idempotency.IdempotencyService idempotency;
+    private final com.hms.security.AuthorizationService authorization;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public LabOrderController(
+            LabOrderService service,
+            com.hms.common.idempotency.IdempotencyService idempotency,
+            com.hms.security.AuthorizationService authorization) {
+        this.service = service;
+        this.idempotency = idempotency;
+        this.authorization = authorization;
+    }
 
     public LabOrderController(LabOrderService service) {
-        this.service = service;
+        this(service, null, null);
     }
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<LabOrderResponse>>> list(
@@ -52,9 +64,16 @@ public class LabOrderController {
     @PostMapping
     public ResponseEntity<ApiResponse<LabOrderResponse>> create(
             @Valid @RequestBody LabOrderRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(name = "Idempotency-Key", required = false) String key,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        LabOrderResponse order = key == null || idempotency == null || authorization == null
+                ? service.create(request)
+                : idempotency.executeWithAuthorization(
+                        key, "LAB_ORDER_CREATE", request, LabOrderResponse.class,
+                        () -> authorization.requireAnyPermission("LAB_ORDER_CREATE", "PATIENT_BILL_CREATE"),
+                        () -> service.create(request));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
-                service.create(request), "Lab order created", requestId));
+                order, "Lab order created", requestId));
     }
     @PutMapping("/{id}/status")
     public ResponseEntity<ApiResponse<LabOrderResponse>> updateStatus(

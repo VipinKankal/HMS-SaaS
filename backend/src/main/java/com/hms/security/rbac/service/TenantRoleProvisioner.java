@@ -97,6 +97,7 @@ public class TenantRoleProvisioner {
                             Set.of("PATIENT_VIEW", "PATIENT_CREATE", "PATIENT_UPDATE", "DEPARTMENT_VIEW",
                                     "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE",
                                     "PATIENT_PAYMENT_VIEW", "PATIENT_PAYMENT_CREATE",
+                                    "OPD_VIEW",
                                     "PATIENT_IDENTIFIER_VIEW", "PATIENT_IDENTIFIER_CREATE",
                                     "PATIENT_IDENTIFIER_UPDATE", "APPOINTMENT_VIEW", "APPOINTMENT_CREATE",
                                     "APPOINTMENT_UPDATE", "APPOINTMENT_CANCEL", "APPOINTMENT_CHECK_IN",
@@ -217,7 +218,7 @@ public class TenantRoleProvisioner {
                 .forEach(rolePermissionRepository::delete);
         List<Permission> permissions = permissionRepository.findByCodeIn(Set.of(
                 "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
-                "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE"));
+                "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE", "OPD_VIEW"));
         Instant now = Instant.now();
         List<RolePermission> links = new ArrayList<>();
         for (Permission permission : permissions) {

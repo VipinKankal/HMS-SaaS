@@ -1,25 +1,27 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   LogOut,
   MapPin,
   History,
   BedDouble,
-  RotateCcw,
   HeartPulse,
   CreditCard,
   BadgeCheck,
   WalletCards,
   ReceiptText,
   IndianRupee,
+  AlertCircle,
 } from 'lucide-react';
 
 import IPDPatientAdmissionFields from './IPDPatientAdmissionFields';
+import '../../billing/styles/BillingPayments.css';
 import { getSessionManager } from '../../../../../services/sessionManager';
 import {
   fetchPatientBills,
-  fetchPatientRefunds,
   fetchPatientPayments,
+  fetchPaymentMethods,
+  recordPatientPayment,
 } from '../../billing/services/billingApi';
 import {
   fetchBed,
@@ -125,7 +127,6 @@ export function IPDDischargeForm({
   onToast = () => {},
   onOpenBilling,
   onCollectPayment,
-  onRefundPayment,
 }) {
   const [admissionId, setAdmissionId] = useState(() => initialAdmission?.id ?? '');
   const [activeAdmission, setActiveAdmission] = useState(initialAdmission);
@@ -141,14 +142,22 @@ export function IPDDischargeForm({
   const [workflow, setWorkflow] = useState(null);
   const [billingLedger, setBillingLedger] = useState(null);
   const [patientFinancials, setPatientFinancials] = useState(null);
+  const [paymentActionModal, setPaymentActionModal] = useState('');
+  const [actionBills, setActionBills] = useState([]);
+  const [actionPayments, setActionPayments] = useState([]);
+  const [actionPaymentMethods, setActionPaymentMethods] = useState([]);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [actionSubmitting, setActionSubmitting] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [selectedActionBillId, setSelectedActionBillId] = useState('');
+  const [actionPaymentAmount, setActionPaymentAmount] = useState('');
+  const [actionPaymentMethodId, setActionPaymentMethodId] = useState('');
+  const [actionPaymentReference, setActionPaymentReference] = useState('');
+  const paymentAttempt = useRef(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const medicalClearance = workflow?.medicalClearance;
   const billingClearance = workflow?.billingClearance;
-  const refundsAmount = sumLedgerAmount(
-    billingLedger?.refunds,
-    (refund) => !['FAILED', 'REJECTED', 'REVERSED'].includes(String(refund?.status || '').toUpperCase()),
-  );
   const ledgerPaymentsAmount = sumLedgerAmount(
     billingLedger?.payments,
     (payment) => {
@@ -156,7 +165,8 @@ export function IPDDischargeForm({
       return ['VERIFIED', 'SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'PAID'].includes(status);
     },
   );
-  const totalChargesAmount = billingClearance?.totalIpdBill
+  const totalChargesAmount = billingClearance?.totalPatientBill
+    ?? billingClearance?.totalIpdBill
     ?? activeAdmission?.totalCharges
     ?? null;
   const paymentsReceivedAmount = billingClearance?.totalPaid
@@ -165,9 +175,19 @@ export function IPDDischargeForm({
   const outstandingAmount = billingClearance?.outstandingAmount
     ?? activeAdmission?.outstandingAmount
     ?? null;
-  const serviceWiseBillingTotal = patientFinancials?.serviceWiseBilling
-    ? patientFinancials.serviceWiseBilling.reduce((total, service) => total + service.amount, 0)
-    : totalChargesAmount;
+  const departmentBalances = billingClearance?.departmentBalances?.length
+    ? billingClearance.departmentBalances
+    : (patientFinancials?.serviceWiseBilling || []).map((service) => ({
+        department: service.serviceName || 'Uncategorized',
+        billedAmount: service.amount,
+        paidAmount: 0,
+        outstandingAmount: service.amount,
+        refundAmount: 0,
+      }));
+  const serviceWiseBillingTotal = departmentBalances.reduce(
+    (total, department) => total + Number(department.billedAmount || 0),
+    0,
+  );
   const paymentStatusLabel = getPaymentStatus({
     outstandingAmount,
     totalPaid: paymentsReceivedAmount,
@@ -204,6 +224,102 @@ export function IPDDischargeForm({
         ? medicalClearance?.reason || 'A treating or authorized covering doctor must record clearance.'
         : 'Clearance details will appear after the discharge draft is created.';
 
+  function createIdempotencyKey() {
+    return globalThis.crypto?.randomUUID?.()
+      ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  async function openPaymentAction(action) {
+    if (action === 'collect' && onCollectPayment) {
+      onCollectPayment();
+      return;
+    }
+    if (!activeAdmission?.patientId) {
+      setActionError('Select an active admission before using payment actions.');
+      setPaymentActionModal(action);
+      return;
+    }
+
+    setPaymentActionModal(action);
+    setActionError('');
+    setActionLoading(true);
+    try {
+      const patientId = activeAdmission.patientId;
+      const [bills, payments, paymentMethods] = await Promise.all([
+        fetchPatientBills(patientId),
+        fetchPatientPayments(patientId),
+        action === 'collect' ? fetchPaymentMethods() : Promise.resolve([]),
+      ]);
+      setActionBills(bills);
+      setActionPayments(payments);
+      setActionPaymentMethods(paymentMethods);
+      const outstandingBill = bills.find((bill) => Number(bill.outstandingAmount) > 0);
+      if (outstandingBill) {
+        setSelectedActionBillId(outstandingBill.id);
+        setActionPaymentAmount(String(outstandingBill.outstandingAmount));
+      }
+    } catch (requestError) {
+      setActionError(requestError.message || 'Payment details could not be loaded.');
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  function closePaymentAction() {
+    setPaymentActionModal('');
+    setActionError('');
+  }
+
+  async function refreshActionData() {
+    if (!activeAdmission?.patientId) return;
+    const [bills, payments] = await Promise.all([
+      fetchPatientBills(activeAdmission.patientId),
+      fetchPatientPayments(activeAdmission.patientId),
+    ]);
+    setActionBills(bills);
+    setActionPayments(payments);
+  }
+
+  async function handleCollectPayment(event) {
+    event.preventDefault();
+    const bill = actionBills.find((item) => item.id === selectedActionBillId);
+    const amount = Number(actionPaymentAmount);
+    if (!bill || !actionPaymentMethodId ||
+        !Number.isFinite(amount) || amount <= 0) {
+      setActionError('Select an outstanding bill, payment method, and valid amount.');
+      return;
+    }
+    if (amount > Number(bill.outstandingAmount)) {
+      setActionError(`Payment amount cannot exceed ${formatCurrency(bill.outstandingAmount)}.`);
+      return;
+    }
+    setActionSubmitting(true);
+    setActionError('');
+    try {
+      const payload = {
+        paymentMethodId: actionPaymentMethodId,
+        amount,
+        currencyCode: 'INR',
+        referenceNumber: actionPaymentReference.trim() || null,
+      };
+      const fingerprint = JSON.stringify([bill.id, payload]);
+      if (paymentAttempt.current?.fingerprint !== fingerprint) {
+        paymentAttempt.current = { fingerprint, key: createIdempotencyKey() };
+      }
+      await recordPatientPayment(bill.id, payload, paymentAttempt.current.key);
+      paymentAttempt.current = null;
+      await refreshActionData();
+      setActionPaymentAmount('');
+      setActionPaymentReference('');
+      setPaymentActionModal('');
+      onToast('Payment recorded successfully.');
+    } catch (requestError) {
+      setActionError(requestError.message || 'Payment could not be recorded.');
+    } finally {
+      setActionSubmitting(false);
+    }
+  }
+
   function handleAdmissionSelection({ admission }) {
     setActiveAdmission(admission);
     setAdmissionId(admission?.id ?? '');
@@ -211,7 +327,6 @@ export function IPDDischargeForm({
     setBed(null);
     setWorkflow(null);
     setBillingLedger(null);
-    setPatientFinancials(null);
     setEffectiveDischargeAt(localDischargeTime());
     setDischargeType('');
     setDischargeReason('');
@@ -220,111 +335,6 @@ export function IPDDischargeForm({
     setHandoverContactNumber('');
     setError('');
   }
-
-  useEffect(() => {
-    let active = true;
-    const patientId = activeAdmission?.patientId;
-    if (!patientId) {
-      setPatientFinancials(null);
-      return () => { active = false; };
-    }
-
-    Promise.all([
-      fetchPatientBills(patientId),
-      fetchPatientPayments(patientId),
-      fetchPatientRefunds(patientId),
-    ]).then(([bills, payments, refunds]) => {
-      if (!active) return;
-      const totalBillAmount = bills.reduce((total, bill) => {
-        const amount = Number(bill?.grandTotal ?? bill?.grossAmount);
-        return Number.isFinite(amount) ? total + amount : total;
-      }, 0);
-      const serviceAmounts = new Map();
-      bills.forEach((bill) => {
-        const outstandingAmount = Number(bill?.outstandingAmount);
-        if (!Number.isFinite(outstandingAmount) || outstandingAmount <= 0) return;
-        (bill?.items || []).forEach((item) => {
-          const serviceName = item?.serviceNameSnapshot || 'Uncategorized service';
-          const amount = Number(item?.totalAmount ?? item?.grossAmount);
-          if (!Number.isFinite(amount)) return;
-          serviceAmounts.set(serviceName, (serviceAmounts.get(serviceName) || 0) + amount);
-        });
-      });
-      const successfulPayments = payments.filter((payment) =>
-        ['SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'VERIFIED', 'PAID'].includes(
-          String(payment?.status || '').toUpperCase(),
-        ),
-      );
-      const totalPaid = successfulPayments.reduce((total, payment) => {
-        const amount = Number(payment?.amount);
-        return Number.isFinite(amount) ? total + amount : total;
-      }, 0);
-      const totalRefund = refunds
-        .filter((refund) => ['APPROVED', 'PROCESSED', 'COMPLETED'].includes(
-          String(refund?.status || '').toUpperCase(),
-        ))
-        .reduce((total, refund) => {
-          const amount = Number(refund?.amount);
-          return Number.isFinite(amount) ? total + amount : total;
-        }, 0);
-      const outstandingDue = bills.reduce((total, bill) => {
-        const amount = Number(bill?.outstandingAmount);
-        return Number.isFinite(amount) ? total + amount : total;
-      }, 0);
-      const pendingPayments = payments.filter((payment) =>
-        ['PENDING', 'INITIATED', 'UNVERIFIED'].includes(
-          String(payment?.status || '').toUpperCase(),
-        ),
-      );
-      const pendingPayment = payments.some((payment) =>
-        pendingPayments.includes(payment),
-      );
-      const pendingVerification = pendingPayments.reduce((total, payment) => {
-        const amount = Number(payment?.amount);
-        return Number.isFinite(amount) ? total + amount : total;
-      }, 0);
-      const latestPayment = successfulPayments
-        .slice()
-        .sort((left, right) => new Date(right.paidAt || right.createdAt || 0)
-          - new Date(left.paidAt || left.createdAt || 0))[0] || null;
-      const latestBill = bills
-        .slice()
-        .sort((left, right) => new Date(right.createdAt || right.issuedAt || 0)
-          - new Date(left.createdAt || left.issuedAt || 0))[0] || null;
-      const methodNames = [...new Set(
-        (billingLedger?.payments || [])
-          .map((payment) => payment?.payment_method)
-          .filter((method) => typeof method === 'string' && method.trim()),
-      )];
-      const status = pendingPayment
-        ? 'Pending'
-        : outstandingDue > 0
-          ? totalPaid > 0 ? 'Partially paid' : 'Due'
-          : totalBillAmount > 0 ? 'Paid' : 'Not available';
-
-      setPatientFinancials({
-        totalBillAmount,
-        serviceWiseBilling: [...serviceAmounts]
-          .map(([serviceName, amount]) => ({ serviceName, amount }))
-          .sort((left, right) => left.serviceName.localeCompare(right.serviceName)),
-        totalPaid,
-        outstandingDue,
-        totalRefund,
-        paymentMethod: methodNames.join(', ') || 'Not available',
-        status,
-        netPayable: outstandingDue,
-        billCount: bills.length,
-        latestPaymentAmount: latestPayment ? Number(latestPayment.amount) : null,
-        latestPaymentDate: latestPayment?.paidAt || latestPayment?.createdAt || null,
-        pendingVerification,
-        latestBillNumber: latestBill?.billNumber || latestBill?.id || null,
-      });
-    }).catch(() => {
-      if (active) setPatientFinancials(null);
-    });
-
-    return () => { active = false; };
-  }, [activeAdmission?.patientId, billingLedger]);
 
   useEffect(() => {
     let active = true;
@@ -554,23 +564,26 @@ export function IPDDischargeForm({
                 <div className="ipd-financial-outstanding">
                   <span><IndianRupee size={12} /> OUTSTANDING DUE</span>
                   <small>Amount you need to settle</small>
-                  <strong>{formatCurrency(patientFinancials?.outstandingDue ?? outstandingAmount)}</strong>
+                  <strong>{formatCurrency(outstandingAmount)}</strong>
                 </div>
                
-                <h5 className="ipd-payment-summary-title">Service-wise Billing</h5>
-               <table className="ipd-service-billing-table" aria-label="Service-wise billing">
+                <h5 className="ipd-payment-summary-title">Department-wise Billing</h5>
+               <table className="ipd-service-billing-table" aria-label="Department-wise billing">
   <thead>
     <tr>
-      <th>Service</th>
-      <th>Bill Amount</th>
+      <th>Department</th>
+      <th>Billed</th>
+      <th>Paid</th>
+      <th>Due</th>
+      <th>Refund</th>
     </tr>
   </thead>
 
   <tbody>
-    {patientFinancials?.serviceWiseBilling?.length ? (
-      patientFinancials.serviceWiseBilling.map((service, index) => (
+    {departmentBalances.length ? (
+      departmentBalances.map((department, index) => (
         <tr
-          key={service.id ?? `${service.serviceName}-${index}`}
+          key={`${department.department}-${index}`}
           style={{ borderBottom: '1px solid #f1f5f9' }}
         >
           <td
@@ -582,29 +595,19 @@ export function IPDDischargeForm({
               lineHeight: 1.3,
             }}
           >
-            {service.serviceName}
+            {department.department.replaceAll('_', ' ')}
           </td>
-
-          <td
-            style={{
-              padding: '6px 0',
-              fontSize: '12px',
-              fontWeight: 500,
-              color: '#0f172a',
-              textAlign: 'right',
-              lineHeight: 1.3,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {formatCurrency(service.amount)}
-          </td>
+          <td>{formatCurrency(department.billedAmount)}</td>
+          <td>{formatCurrency(department.paidAmount)}</td>
+          <td>{formatCurrency(department.outstandingAmount)}</td>
+          <td>{formatCurrency(department.refundAmount)}</td>
         </tr>
       ))
     ) : (
       <tr>
         <td
           className="ipd-service-billing-empty"
-          colSpan={2}
+          colSpan={5}
           style={{
             padding: '10px',
             fontSize: '12px',
@@ -612,9 +615,9 @@ export function IPDDischargeForm({
             textAlign: 'center',
           }}
         >
-          {patientFinancials
-            ? 'No services have an outstanding balance.'
-            : 'Service details are not available.'}
+          {billingClearance
+            ? 'No department invoice balances are available.'
+            : 'Authoritative department totals are not available.'}
         </td>
       </tr>
     )}
@@ -628,28 +631,26 @@ export function IPDDischargeForm({
               <aside className="ipd-financial-actions-card" aria-label="Patient payment actions">
                  <h5 className="ipd-payment-summary-title">Financial summary</h5>
                 <dl className="ipd-financial-breakdown">
-                  <div className="is-important"><dt><ReceiptText size={12} /> Total Bill Amount</dt><dd>{formatCurrency(patientFinancials?.totalBillAmount ?? totalChargesAmount)}</dd></div>
-                  <div className="is-important"><dt><BadgeCheck size={12} /> Total Paid</dt><dd>{formatCurrency(patientFinancials?.totalPaid ?? paymentsReceivedAmount)}</dd></div>
-                  <div className="is-important"><dt><IndianRupee size={12} /> Outstanding Due</dt><dd>{formatCurrency(patientFinancials?.outstandingDue ?? outstandingAmount)}</dd></div>
-                  <div><dt><RotateCcw size={12} /> Total Refund</dt><dd>{formatCurrency(patientFinancials?.totalRefund ?? refundsAmount)}</dd></div>
+                  <div className="is-important"><dt><ReceiptText size={12} /> Total Bill Amount</dt><dd>{formatCurrency(billingClearance?.totalPatientBill ?? totalChargesAmount)}</dd></div>
+                  <div className="is-important"><dt><BadgeCheck size={12} /> Total Paid</dt><dd>{formatCurrency(paymentsReceivedAmount)}</dd></div>
+                  <div className="is-important"><dt><IndianRupee size={12} /> Outstanding Due</dt><dd>{formatCurrency(outstandingAmount)}</dd></div>
+                  <div><dt>Refunds</dt><dd>{formatCurrency(billingClearance?.totalRefund)}</dd></div>
+                  <div><dt>Advance received</dt><dd>{formatCurrency(billingClearance?.advanceReceived)}</dd></div>
+                  <div><dt>Unapplied advance</dt><dd>{formatCurrency(billingClearance?.unappliedAdvance)}</dd></div>
+                  {billingClearance?.outstandingInvoices?.length > 0 && (
+                   <div className="is-important">
+                     <dt>Invoices blocking discharge</dt>
+                     <dd>{billingClearance.outstandingInvoices.map((invoice) =>
+                       `${invoice.billNumber} (${invoice.department}): ${formatCurrency(invoice.outstandingAmount)}`
+                     ).join('; ')}</dd>
+                   </div>
+                  )}
                 </dl>
                 <h5>Payment actions</h5>
-                {(onOpenBilling || onCollectPayment || onRefundPayment) && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px' }}>
-                    {onOpenBilling && (
-                      <>
-                        <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><History size={12} strokeWidth={2.2} /> Payment history</button>
-                        <button type="button" onClick={onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><History size={12} strokeWidth={2.2} /> Refund history</button>
-                      </>
-                    )}
-                    {(onCollectPayment || onOpenBilling) && (
-                      <button type="button" onClick={onCollectPayment || onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><CreditCard size={12} strokeWidth={2.2} /> Collect payment</button>
-                    )}
-                    {(onRefundPayment || onOpenBilling) && (
-                      <button type="button" onClick={onRefundPayment || onOpenBilling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><RotateCcw size={12} strokeWidth={2.2} /> Payment refund</button>
-                    )}
-                  </div>
-                )}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px' }}>
+                  <button type="button" onClick={() => openPaymentAction('payment-history')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><History size={12} strokeWidth={2.2} /> Payment history</button>
+                  <button type="button" onClick={() => openPaymentAction('collect')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><CreditCard size={12} strokeWidth={2.2} /> Collect payment</button>
+                </div>
               </aside>
             </div>
           </section>
@@ -791,6 +792,137 @@ export function IPDDischargeForm({
             )}
           </div>
         </form>
+        {paymentActionModal && (
+          <div
+            className="billing-payment-dialog-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closePaymentAction();
+            }}
+          >
+            <section
+              className="billing-payment-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ipd-payment-action-title"
+            >
+              <header className="billing-modal-header">
+                <div className="billing-modal-title-group">
+                  <span className="billing-card-kicker">PATIENT PAYMENT ACTION</span>
+                  <h2 id="ipd-payment-action-title">
+                    {paymentActionModal === 'payment-history'
+                      ? 'Payment history'
+                      : 'Collect payment'}
+                  </h2>
+                  <p>{initialPatient?.firstName ? `${initialPatient.firstName} · ${initialPatient.uhid || ''}` : 'Patient payment records'}</p>
+                </div>
+                <button type="button" className="billing-modal-icon-btn" aria-label="Close payment action" onClick={closePaymentAction}>
+                  <X aria-hidden="true" />
+                </button>
+              </header>
+
+              <div className="billing-modal-body">
+                {actionLoading && <p className="billing-state" role="status">Loading patient payment details…</p>}
+                {actionError && <div className="billing-error" role="alert"><AlertCircle aria-hidden="true" /><span>{actionError}</span></div>}
+
+                {(paymentActionModal === 'payment-history' || paymentActionModal === 'collect') && (
+                  <section className="billing-ipd-payment-details" aria-label="Outstanding bills">
+                    <h3>Outstanding bills</h3>
+                    {actionBills.filter((bill) => Number(bill.outstandingAmount) > 0).map((bill) => (
+                      <dl key={bill.id}>
+                        <div><dt>{bill.billNumber || bill.id}</dt><dd>{formatCurrency(bill.outstandingAmount)}</dd></div>
+                      </dl>
+                    ))}
+                    {!actionLoading && actionBills.filter((bill) => Number(bill.outstandingAmount) > 0).length === 0 && (
+                      <p>No outstanding bill amount.</p>
+                    )}
+                    {actionBills.some((bill) => Number(bill.outstandingAmount) > 0) && (
+                      <dl>
+                        <div><dt><strong>Final amount due</strong></dt><dd><strong>{formatCurrency(actionBills.reduce((total, bill) => total + (Number(bill.outstandingAmount) > 0 ? Number(bill.outstandingAmount) : 0), 0))}</strong></dd></div>
+                      </dl>
+                    )}
+                  </section>
+                )}
+
+                {paymentActionModal === 'payment-history' && (
+                  <section aria-label="Patient payment history">
+                    {departmentBalances.length ? (
+                      <table style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Department payment history">
+                        <thead>
+                          <tr>
+                            <th style={{ textAlign: 'left', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Department</th>
+                            <th style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Billed</th>
+                            <th style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Paid</th>
+                            <th style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Due</th>
+                            <th style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Refund</th>
+                            <th style={{ textAlign: 'left', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Payment method</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {departmentBalances.map((department, index) => {
+                            const paymentMethod = department.paymentMethod
+                              || department.paymentMethodName
+                              || [...new Set(actionPayments
+                                .map((payment) => payment.paymentMethodName || payment.paymentMethod?.name)
+                                .filter(Boolean))].join(', ')
+                              || 'Not available';
+                            return (
+                              <tr key={`${department.department}-${index}`}>
+                                <td style={{ padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{String(department.department || 'Uncategorized').replaceAll('_', ' ')}</td>
+                                <td style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{formatCurrency(department.billedAmount)}</td>
+                                <td style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{formatCurrency(department.paidAmount)}</td>
+                                <td style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{formatCurrency(department.outstandingAmount)}</td>
+                                <td style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{formatCurrency(department.refundAmount)}</td>
+                                <td style={{ padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{paymentMethod}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    ) : <p>No department payment history.</p>}
+                  </section>
+                )}
+
+                {paymentActionModal === 'collect' && (
+                  <form className="billing-charge-form" onSubmit={handleCollectPayment}>
+                    <label className="billing-field billing-field-full">
+                      <span>Outstanding bill</span>
+                      <select required value={selectedActionBillId} onChange={(event) => {
+                        const bill = actionBills.find((item) => item.id === event.target.value);
+                        setSelectedActionBillId(event.target.value);
+                        setActionPaymentAmount(bill ? String(bill.outstandingAmount) : '');
+                      }}>
+                        <option value="">Select a bill</option>
+                        {actionBills.filter((bill) => Number(bill.outstandingAmount) > 0).map((bill) => (
+                          <option key={bill.id} value={bill.id}>{bill.billNumber || bill.id} · due {formatCurrency(bill.outstandingAmount)}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="billing-field billing-field-full">
+                      <span>Amount to collect</span>
+                      <input required type="number" min="0.01" step="0.01" value={actionPaymentAmount} onChange={(event) => setActionPaymentAmount(event.target.value)} />
+                    </label>
+                    <label className="billing-field billing-field-full">
+                      <span>Payment method</span>
+                      <select required value={actionPaymentMethodId} onChange={(event) => setActionPaymentMethodId(event.target.value)}>
+                        <option value="">Select payment method</option>
+                        {actionPaymentMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}
+                      </select>
+                    </label>
+                    <label className="billing-field billing-field-full">
+                      <span>Transaction reference (optional)</span>
+                      <input value={actionPaymentReference} onChange={(event) => setActionPaymentReference(event.target.value)} />
+                    </label>
+                    <div className="billing-modal-footer billing-field-full">
+                      <button type="button" className="billing-secondary-button" onClick={closePaymentAction}>Cancel</button>
+                      <button type="submit" className="billing-add-button" disabled={actionLoading || actionSubmitting || !selectedActionBillId || !actionPaymentMethodId}>Collect payment</button>
+                    </div>
+                  </form>
+                )}
+
+              </div>
+            </section>
+          </div>
+        )}
       </div>
     </div>
   );

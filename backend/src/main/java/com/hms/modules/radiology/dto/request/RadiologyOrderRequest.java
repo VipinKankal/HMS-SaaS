@@ -3,6 +3,7 @@ package com.hms.modules.radiology.dto.request;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 public record RadiologyOrderRequest(
@@ -22,5 +23,8 @@ public record RadiologyOrderRequest(
         String priority,
 
         @Size(max = 2000, message = "must be at most 2000 characters")
-        String clinicalIndication
+        String clinicalIndication,
+
+        @NotNull(message = "must not be null")
+        LocalDateTime displayedBookingAt
 ) { }

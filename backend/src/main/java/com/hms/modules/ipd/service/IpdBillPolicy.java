@@ -16,7 +16,17 @@ public class IpdBillPolicy {
     private final JdbcTemplate jdbc; private final AuthorizationService auth;
     public IpdBillPolicy(JdbcTemplate jdbc,AuthorizationService auth) {this.jdbc=jdbc;this.auth=auth;}
     public boolean isIpdBill(UUID bill) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from patient_bill_items i join patient_charges c on c.id=i.patient_charge_id where i.patient_bill_id=? and c.admission_id is not null)",Boolean.class,bill));
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists(
+                    select 1
+                    from patient_bill_items i
+                    join patient_charges c on c.id=i.patient_charge_id
+                    where i.patient_bill_id=?
+                      and c.admission_id is not null
+                      and c.laboratory_order_item_id is null
+                      and c.radiology_order_id is null
+                )
+                """, Boolean.class, bill));
     }
     public void requirePaymentCurrency(UUID bill,String currency) {
         if(!isIpdBill(bill)) return;

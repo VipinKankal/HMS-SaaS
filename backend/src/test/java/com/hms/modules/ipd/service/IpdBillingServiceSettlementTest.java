@@ -21,6 +21,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -117,6 +118,97 @@ class IpdBillingServiceSettlementTest {
         assertThat(result.billingClearanceStatus()).isEqualTo("BILLING_NOT_CLEARED");
         assertThat(result.settlementStatus()).isEqualTo("NOT_CLEARED");
         assertThat(result.settled()).isFalse();
+    }
+
+    @Test
+    void unpaidLaboratoryInvoiceBlocksPatientWideDischargeSettlement() {
+        var due = IpdBillingService.summarizePatientWideSettlement(
+                List.of(patientInvoice("LAB-0001", "LABORATORY", "100", "0", "0", "0", "100")),
+                new java.util.ArrayList<>());
+        var settlement = IpdBillingService.summarizeSettlement(
+                amount("100"), due.paid(), due.outstanding(), "VERIFIED", true, true, List.of());
+
+        assertThat(settlement.settled()).isFalse();
+        assertThat(due.dueInvoices()).containsExactly(
+                new com.hms.modules.ipd.dto.response.DischargeInvoiceBalance(
+                        UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                        "LAB-0001", "LABORATORY", amount("100")));
+        assertThat(due.departments().getFirst().department()).isEqualTo("LABORATORY");
+    }
+
+    @Test
+    void paidRadiologyInvoiceDoesNotBlockPatientWideDischargeSettlement() {
+        var due = IpdBillingService.summarizePatientWideSettlement(
+                List.of(patientInvoice("RAD-0001", "RADIOLOGY", "250", "250", "0", "0", "0")),
+                new java.util.ArrayList<>());
+        var settlement = IpdBillingService.summarizeSettlement(
+                amount("100"), due.paid(), due.outstanding(), "VERIFIED", true, true, List.of());
+
+        assertThat(settlement.settled()).isTrue();
+        assertThat(due.dueInvoices()).isEmpty();
+        assertThat(due.departments().getFirst().paidAmount()).isEqualByComparingTo("250");
+    }
+
+    @Test
+    void patientFinancialSummarySupportsOutpatientWithoutAdmissionAndSeparatesTotals() {
+        UUID patientId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID invoiceId = UUID.randomUUID();
+        org.mockito.Mockito.when(auth.requireOrganizationId()).thenReturn(organizationId);
+        org.mockito.Mockito.when(auth.requireBranchId()).thenReturn(branchId);
+        org.mockito.Mockito.when(jdbc.queryForList(anyString(), any(Object[].class)))
+                .thenReturn(List.of(Map.of("id", patientId)))
+                .thenReturn(List.of(patientInvoice(
+                        invoiceId, "LAB-0002", "LABORATORY", "100", "50", "10", "5", "65")));
+        org.mockito.Mockito.when(jdbc.queryForObject(anyString(), eq(BigDecimal.class), any(Object[].class)))
+                .thenReturn(amount("10"));
+        org.mockito.Mockito.when(jdbc.queryForMap(anyString(), any(Object[].class)))
+                .thenReturn(Map.of("advance_received", amount("40"), "unapplied_advance", amount("15")));
+
+        var summary = service.patientFinancialSummary(patientId);
+
+        assertThat(summary.patientId()).isEqualTo(patientId);
+        assertThat(summary.totalBill()).isEqualByComparingTo("100");
+        assertThat(summary.totalPaid()).isEqualByComparingTo("40");
+        assertThat(summary.outstandingDue()).isEqualByComparingTo("65");
+        assertThat(summary.refund()).isEqualByComparingTo("10");
+        assertThat(summary.advanceReceived()).isEqualByComparingTo("40");
+        assertThat(summary.unappliedAdvance()).isEqualByComparingTo("15");
+        assertThat(summary.departments()).singleElement().satisfies(department -> {
+            assertThat(department.department()).isEqualTo("LABORATORY");
+            assertThat(department.billedAmount()).isEqualByComparingTo("100");
+            assertThat(department.paidAmount()).isEqualByComparingTo("40");
+            assertThat(department.outstandingAmount()).isEqualByComparingTo("65");
+            assertThat(department.refundAmount()).isEqualByComparingTo("10");
+        });
+        assertThat(summary.invoices()).singleElement().satisfies(invoice -> {
+            assertThat(invoice.invoiceId()).isEqualTo(invoiceId);
+            assertThat(invoice.billNumber()).isEqualTo("LAB-0002");
+            assertThat(invoice.department()).isEqualTo("LABORATORY");
+        });
+        assertThat(summary.reconciliationDiscrepancies()).isEmpty();
+    }
+
+    private static Map<String, Object> patientInvoice(
+            String billNumber, String department, String total, String paid,
+            String refunded, String adjustment, String outstanding) {
+        return patientInvoice(UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                billNumber, department, total, paid, refunded, adjustment, outstanding);
+    }
+
+    private static Map<String, Object> patientInvoice(
+            UUID invoiceId, String billNumber, String department, String total, String paid,
+            String refunded, String adjustment, String outstanding) {
+        return Map.of(
+                "id", invoiceId,
+                "bill_number", billNumber,
+                "department", department,
+                "grand_total", amount(total),
+                "ledger_paid", amount(paid),
+                "ledger_refunded", amount(refunded),
+                "adjustments", amount(adjustment),
+                "outstanding_amount", amount(outstanding));
     }
 
     @Test

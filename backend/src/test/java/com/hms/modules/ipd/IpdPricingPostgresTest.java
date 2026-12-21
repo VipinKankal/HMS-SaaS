@@ -592,9 +592,16 @@ class IpdPricingPostgresTest {
                 "insert into payment_methods(id,organization_id,name,code,status) values(?,?,'Cash','CASH','ACTIVE')",
                 method, org);
         authenticate("RECEPTIONIST", org, branch);
+        UUID depositKey = UUID.randomUUID();
         finance.entry(admission, new IpdFinancialService.Entry(
                 "DEPOSIT", new BigDecimal("500"), null, "Advance collected", "advance-receipt",
-                UUID.randomUUID(), null));
+                depositKey, null));
+        Map<String, Object> depositAudit = jdbc.queryForMap(
+                "select actor_id,actor_name,actor_role from ipd_financial_entries where admission_id=? and idempotency_key=?",
+                admission, depositKey);
+        assertThat(depositAudit.get("actor_id")).isEqualTo(user);
+        assertThat(depositAudit.get("actor_name")).isEqualTo("IPD Owner");
+        assertThat(depositAudit.get("actor_role")).isEqualTo("RECEPTIONIST");
         assertThat(bills.get(billId).outstandingAmount()).isEqualTo(firstDue);
         finance.entry(admission, new IpdFinancialService.Entry(
                 "DEPOSIT_APPLIED", new BigDecimal("250"), billId, "Advance allocated", null,

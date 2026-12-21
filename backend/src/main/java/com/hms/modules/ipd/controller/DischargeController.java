@@ -22,16 +22,27 @@ import com.hms.modules.ipd.service.DischargeService;
 public class DischargeController {
 
     private final DischargeService service;
+    private final com.hms.common.idempotency.IdempotencyService idempotency;
 
-    public DischargeController(DischargeService service) {
+    public DischargeController(
+            DischargeService service,
+            com.hms.common.idempotency.IdempotencyService idempotency) {
         this.service = service;
+        this.idempotency = idempotency;
     }
     @PostMapping("/{dischargeId}/finalize")
     public ResponseEntity<ApiResponse<DischargeResponse>> finalize(
             @PathVariable UUID dischargeId,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.finalize(dischargeId), "Discharge finalized", requestId));
+                idempotency.execute(
+                        "discharge-finalize:" + dischargeId,
+                        "DISCHARGE_FINALIZE:" + dischargeId,
+                        "IPD_DISCHARGE",
+                        dischargeId,
+                        DischargeResponse.class,
+                        () -> service.finalize(dischargeId)),
+                "Discharge finalized", requestId));
     }
 
     @GetMapping("/clearances/{clearanceType}/pending")

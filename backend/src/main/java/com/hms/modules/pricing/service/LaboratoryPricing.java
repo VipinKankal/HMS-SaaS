@@ -212,11 +212,19 @@ public class LaboratoryPricing {
     }
     @Transactional(readOnly=true)
     public List<Map<String,Object>> catalog(UUID branch, String search) {
-        UUID org=owner();
+        UUID org=auth.requireOrganizationId();
+        if (!auth.hasRole("HOSPITAL_OWNER")) {
+            auth.requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
+            UUID sessionBranch = auth.requireBranchId();
+            if (branch != null && !branch.equals(sessionBranch))
+                throw new AuthorizationException("LAB_BRANCH_ACCESS_DENIED", "Branch unavailable");
+            branch = sessionBranch;
+        }
         if(branch!=null && !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from branches where id=? and organization_id=?",Integer.class,branch,org)))
             throw new AuthorizationException("LAB_BRANCH_ACCESS_DENIED","Branch unavailable");
         return jdbc.queryForList("""
-            select t.*,category.name as category_name,v.id as latest_version_id,v.price as latest_price,v.selling_price,v.mrp,v.effective_from,
+            select t.*,category.name as category_name,sample.name as sample_type_name,
+            v.id as latest_version_id,v.price as latest_price,v.selling_price,v.mrp,v.effective_from,
             current_price.id as current_version_id,coalesce(current_price.selling_price,current_price.price) as current_price,
             current_price.branch_id as effective_branch_id,current_price.effective_from as current_effective_from,
             coalesce(v.created_by,current_price.created_by) as last_published_by,
@@ -224,6 +232,8 @@ public class LaboratoryPricing {
             case when v.id is null and current_price.id is null then 'PRICING_PENDING'
               when v.effective_from>now() then 'SCHEDULED' when v.id is null then 'INHERITED' else 'CONFIGURED' end as pricing_status
             from lab_test_masters t left join lab_test_categories category on category.id=t.category_id and category.organization_id=t.organization_id
+            left join sample_types sample on sample.id=t.sample_type_id
+              and (sample.organization_id=t.organization_id or sample.organization_id is null)
             left join lateral
             (select * from service_price_versions p where p.organization_id=t.organization_id and p.service_id=t.id
              and p.service_kind='LAB_TEST' and p.branch_id is not distinct from ?::uuid and p.lab_pricing

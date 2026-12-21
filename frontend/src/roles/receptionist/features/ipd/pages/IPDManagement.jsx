@@ -20,6 +20,9 @@ import {
   listRooms,
   listWards,
 } from '../../../../hospital-admin/features/ward-room-bed/services/wardRoomBedApi';
+import { listIpdPackages } from '../../../../hospital-admin/features/clinical-config/services/ipdPackageApi';
+import { ipdPricingApi } from '../../../../hospital-owner/services/api/services-pricing/ipdPricingApi';
+import { getSessionManager } from '../../../../../services/sessionManager';
 import {
   fetchAllBeds,
   fetchPatient,
@@ -319,6 +322,10 @@ export function IPDManagement({
   const [dischargedTotalElements, setDischargedTotalElements] = useState(0);
   const [dischargesLoading, setDischargesLoading] = useState(false);
   const [dischargesError, setDischargesError] = useState('');
+  const [packages, setPackages] = useState([]);
+  const [packagesLoading, setPackagesLoading] = useState(false);
+  const [packagesError, setPackagesError] = useState('');
+  const [packagePrices, setPackagePrices] = useState(new Map());
 
   // Tabs & Filters
   const requestedTab = new URLSearchParams(location.search).get('ipdSection');
@@ -336,7 +343,13 @@ export function IPDManagement({
       : requestedTab === 'discharges' && mayViewDischarges
         ? 'discharges'
         : 'census';
-  const [censusSubTab, setCensusSubTab] = useState('beds'); // 'wards' | 'rooms' | 'beds'
+  const [censusSubTab, setCensusSubTab] = useState(
+    ['wards', 'rooms', 'beds', 'packages'].includes(
+      new URLSearchParams(location.search).get('censusSubTab')
+    )
+      ? new URLSearchParams(location.search).get('censusSubTab')
+      : 'beds'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [wardFilter, setWardFilter] = useState('all');
   const [roomCategoryFilter, setRoomCategoryFilter] = useState('all');
@@ -433,6 +446,51 @@ export function IPDManagement({
       active = false;
     };
   }, [sessionRole, canViewPatientIdentifiers, censusReloadKey]);
+
+  useEffect(() => {
+    if (mainTab !== 'census' || censusSubTab !== 'packages') return undefined;
+    let active = true;
+    setPackagesLoading(true);
+    setPackagesError('');
+    listIpdPackages({ status: 'ALL' })
+      .then(async (rows) => {
+        if (!active) return;
+        const sessionAuth = getSessionManager('RECEPTIONIST').getAuth();
+        const branchId = sessionAuth?.branches?.[0]?.id || sessionAuth?.user?.branchId;
+        if (!branchId) {
+          setPackages([]);
+          setPackagePrices(new Map());
+          return;
+        }
+        try {
+          const pricedRows = await ipdPricingApi.list(branchId);
+          const prices = new Map(
+            pricedRows
+              .filter((item) => item.price != null && Number.isFinite(Number(item.price)))
+              .map((item) => [item.id, Number(item.price)])
+          );
+          setPackagePrices(prices);
+          setPackages(rows.filter((item) => prices.has(item.id)));
+        } catch {
+          setPackages([]);
+          setPackagePrices(new Map());
+        }
+      })
+      .catch((failure) => {
+        if (active) {
+          setPackages([]);
+          setPackagesError(
+            failure instanceof Error ? failure.message : 'IPD packages could not be loaded.'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setPackagesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mainTab, censusSubTab]);
 
   useEffect(() => {
     if (mainTab !== 'discharges') return undefined;
@@ -971,73 +1029,98 @@ export function IPDManagement({
         {mainTab === 'census' ? (
           <div className="ipd-toolbar">
             <div className="ipd-subtabs">
-              {['wards', 'rooms', 'beds'].map((tab) => (
+              {['wards', 'rooms', 'beds', 'packages'].map((tab) => (
                 <button
                   key={tab}
                   type="button"
                   className={`ipd-subtab-btn ${censusSubTab === tab ? 'active' : ''}`}
-                  onClick={() => setCensusSubTab(tab)}
+                  onClick={() => {
+                    setCensusSubTab(tab);
+                    const params = new URLSearchParams(location.search);
+                    params.set('censusSubTab', tab);
+                    navigate({ pathname: location.pathname, search: `?${params.toString()}` });
+                  }}
                 >
                   {tab.charAt(0).toUpperCase() + tab.slice(1)}
                 </button>
               ))}
             </div>
 
-            <div className="ipd-toolbar-filters">
-              <div className="ipd-search-box">
-                <Search size={14} className="ipd-search-icon" />
-                <input
-                  type="text"
-                  placeholder="Search ward, category, room, bed, patient, or admission"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
+            {censusSubTab === 'packages' && (
+              <div className="ipd-toolbar-filters">
+                <div className="ipd-search-box">
+                  <Search size={14} className="ipd-search-icon" />
+                  <input
+                    type="text"
+                    placeholder="Search IPD package, code, or category"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
               </div>
+            )}
 
-              <div className="ipd-select-wrap">
-                <select value={wardFilter} onChange={(e) => setWardFilter(e.target.value)}>
-                  <option value="all">All wards</option>
-                  {(censusData?.wards ?? []).map((ward) => (
-                    <option key={ward.id} value={ward.id}>
-                      {ward.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={14} className="ipd-select-chevron" />
-              </div>
+            {censusSubTab !== 'packages' && (
+              <div className="ipd-toolbar-filters">
+                <div className="ipd-search-box">
+                  <Search size={14} className="ipd-search-icon" />
+                  <input
+                    type="text"
+                    placeholder={
+                      censusSubTab === 'packages'
+                        ? 'Search IPD package, code, or category'
+                        : 'Search ward, category, room, bed, patient, or admission'
+                    }
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
 
-              <div className="ipd-select-wrap">
-                <select
-                  aria-label="Filter by room category"
-                  value={roomCategoryFilter}
-                  onChange={(e) => setRoomCategoryFilter(e.target.value)}
-                >
-                  <option value="all">All categories</option>
-                  {censusCategories.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={14} className="ipd-select-chevron" />
-              </div>
+                <div className="ipd-select-wrap">
+                  <select value={wardFilter} onChange={(e) => setWardFilter(e.target.value)}>
+                    <option value="all">All wards</option>
+                    {(censusData?.wards ?? []).map((ward) => (
+                      <option key={ward.id} value={ward.id}>
+                        {ward.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={14} className="ipd-select-chevron" />
+                </div>
 
-              <div className="ipd-select-wrap">
-                <select
-                  aria-label="Filter by bed status"
-                  value={bedStatusFilter}
-                  onChange={(e) => setBedStatusFilter(e.target.value)}
-                >
-                  <option value="ALL">All bed statuses</option>
-                  {censusStatuses.map((status) => (
-                    <option key={status} value={status}>
-                      {status}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={14} className="ipd-select-chevron" />
+                <div className="ipd-select-wrap">
+                  <select
+                    aria-label="Filter by room category"
+                    value={roomCategoryFilter}
+                    onChange={(e) => setRoomCategoryFilter(e.target.value)}
+                  >
+                    <option value="all">All categories</option>
+                    {censusCategories.map((category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={14} className="ipd-select-chevron" />
+                </div>
+
+                <div className="ipd-select-wrap">
+                  <select
+                    aria-label="Filter by bed status"
+                    value={bedStatusFilter}
+                    onChange={(e) => setBedStatusFilter(e.target.value)}
+                  >
+                    <option value="ALL">All bed statuses</option>
+                    {censusStatuses.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={14} className="ipd-select-chevron" />
+                </div>
               </div>
-            </div>
+            )}
           </div>
         ) : (
           <div className="ipd-toolbar ipd-toolbar-right-only">
@@ -1071,6 +1154,94 @@ export function IPDManagement({
         {/* TAB 1: CENSUS VIEW */}
         {mainTab === 'census' && (
           <div className="ipd-census-content">
+            {censusSubTab === 'packages' &&
+              (() => {
+                const term = searchQuery.trim().toLowerCase();
+                const filteredPackages = packages
+                  .filter((item) => packagePrices.get(item.id) != null)
+                  .filter((item) =>
+                    [item.code, item.name, item.category].some((value) =>
+                      String(value || '')
+                        .toLowerCase()
+                        .includes(term)
+                    )
+                  );
+                return (
+                  <>
+                    {packagesLoading && (
+                      <div className="ipd-census-state" role="status">
+                        Loading IPD packages…
+                      </div>
+                    )}
+                    {!packagesLoading && packagesError && (
+                      <div className="ipd-empty-state" role="alert">
+                        {packagesError}
+                      </div>
+                    )}
+                    {!packagesLoading && !packagesError && filteredPackages.length === 0 && (
+                      <div className="ipd-empty-state" role="status">
+                        {packages.length === 0
+                          ? 'No priced IPD packages are available.'
+                          : 'No IPD packages match the current search.'}
+                      </div>
+                    )}
+                    {!packagesLoading && !packagesError && filteredPackages.length > 0 && (
+                      <div className="ipd-grid-3">
+                        {filteredPackages.map((item) => (
+                          <div key={item.id} className="ipd-entity-card">
+                            <div className="ipd-entity-card-top">
+                              <div>
+                                <span className="ipd-micro-label">IPD PACKAGE</span>
+                                <h3 className="ipd-entity-title">{item.name}</h3>
+                                <p className="ipd-entity-sub">{item.code}</p>
+                              </div>
+                              <span
+                                className={`ipd-status-pill ${String(item.status).toLowerCase()}`}
+                              >
+                                <span className="ipd-status-dot" />
+                                {item.status}
+                              </span>
+                            </div>
+                            <div className="ipd-entity-divider" />
+                            <div className="ipd-bed-meta-2">
+                              <div>
+                                <span className="ipd-meta-muted">Category</span>
+                                <span className="ipd-meta-strong">{item.category || '—'}</span>
+                              </div>
+                              <div>
+                                <span className="ipd-meta-muted">Duration</span>
+                                <span className="ipd-meta-strong">
+                                  {item.duration
+                                    ? `${item.duration} day${Number(item.duration) === 1 ? '' : 's'}`
+                                    : '—'}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="ipd-meta-muted">Price</span>
+                                <span className="ipd-meta-strong">
+                                  {new Intl.NumberFormat('en-IN', {
+                                    style: 'currency',
+                                    currency: 'INR',
+                                    maximumFractionDigits: 2,
+                                  }).format(Number(packagePrices.get(item.id)))}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="ipd-meta-muted">Inclusions</span>
+                                <span className="ipd-meta-strong">
+                                  {item.inclusions?.length
+                                    ? item.inclusions.join(', ')
+                                    : 'No inclusions listed'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             {censusLoading && (
               <div className="ipd-census-state" role="status">
                 Loading IPD census…
@@ -1265,9 +1436,7 @@ export function IPDManagement({
                                   <p className="ipd-entity-sub">
                                     {admission.admissionNumber || admission.id}
                                   </p>
-                                  <BedTransferIndicator
-                                    hasTransfers={admission.hasBedTransfers}
-                                  />
+                                  <BedTransferIndicator hasTransfers={admission.hasBedTransfers} />
                                 </div>
                                 <span className="ipd-status-pill neutral">No bed assignment</span>
                               </div>
@@ -1425,7 +1594,7 @@ export function IPDManagement({
           </div>
         )}
 
-        {/* TAB 3: DISCHARGES TABLE */}
+        {/* TAB 4: DISCHARGES TABLE */}
         {mainTab === 'discharges' && (
           <div className="ipd-table-wrap">
             {dischargesLoading && (

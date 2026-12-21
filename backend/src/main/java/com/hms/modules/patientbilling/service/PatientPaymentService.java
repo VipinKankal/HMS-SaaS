@@ -105,6 +105,10 @@ public class PatientPaymentService {
 
     private PatientPaymentResponse createInternal(
             UUID billId, PatientPaymentRequest request, UUID mixedCollectionId) {
+        if (request == null) {
+            throw new ResourceNotFoundException("PATIENT_PAYMENT_REQUEST_NOT_FOUND",
+                    "Patient payment request not found");
+        }
         authorizationService.requireHmsProduct();
         if (!authorizationService.hasRole("RECEPTIONIST")) {
             throw new com.hms.common.exception.AuthorizationException(
@@ -161,17 +165,8 @@ public class PatientPaymentService {
     private PatientPaymentResponse toAttributedResponse(PatientPayment payment) {
         PatientPaymentCollection collection = collectionRepository.findById(payment.getPatientPaymentCollectionId())
                 .orElse(null);
-        String collectedByName = null;
-        if (collection != null && collection.getCollectedBy() != null) {
-            collectedByName = userRepository.findById(collection.getCollectedBy())
-                    .map(user -> java.util.stream.Stream.of(
-                            user.getFirstName(), user.getMiddleName(), user.getLastName())
-                            .filter(name -> name != null && !name.isBlank())
-                            .collect(java.util.stream.Collectors.joining(" ")))
-                    .filter(name -> !name.isBlank())
-                    .orElse(null);
-        }
-        return PatientPaymentMapper.toResponse(payment, collection, collectedByName);
+        return PatientPaymentMapper.toResponse(
+                payment, collection, collection == null ? null : collection.getCollectedByName());
     }
 
     private String requireCurrencyCode(String currencyCode) {
@@ -179,6 +174,7 @@ public class PatientPaymentService {
             throw new BusinessValidationException("INVALID_PAYMENT_CURRENCY",
                     "Payment currency must be a valid three-letter currency code");
         }
+
         return currencyCode.trim().toUpperCase(Locale.ROOT);
     }
 
@@ -329,9 +325,10 @@ public class PatientPaymentService {
     private void applyPaymentToBill(PatientBill bill, BigDecimal amount) {
         BigDecimal paid = (bill.getPaidAmount() == null ? BigDecimal.ZERO : bill.getPaidAmount()).add(amount);
         BigDecimal grandTotal = bill.getGrandTotal() == null ? BigDecimal.ZERO : bill.getGrandTotal();
-        BigDecimal outstanding = grandTotal.subtract(paid);
-        if (ipdPolicy.isIpdBill(bill.getId()))
-            outstanding = bill.getOutstandingAmount().subtract(amount);
+        BigDecimal outstanding = bill.getOutstandingAmount() == null
+                ? grandTotal.subtract(bill.getPaidAmount() == null ? BigDecimal.ZERO : bill.getPaidAmount())
+                : bill.getOutstandingAmount();
+        outstanding = outstanding.subtract(amount);
         if (outstanding.signum() < 0) {
             outstanding = BigDecimal.ZERO;
         }
@@ -344,13 +341,28 @@ public class PatientPaymentService {
     private PatientPaymentCollection prepareCollection(
             PatientBill bill, String currencyCode, UUID mixedCollectionId) {
         Instant now = Instant.now();
-        String collectedByName = userRepository.findById(authorizationService.currentUserId())
-                .map(user -> java.util.stream.Stream.of(
-                        user.getFirstName(), user.getMiddleName(), user.getLastName())
-                        .filter(name -> name != null && !name.isBlank())
-                        .collect(java.util.stream.Collectors.joining(" ")))
-                .filter(name -> !name.isBlank())
-                .orElse(null);
+        UUID collectedBy = authorizationService.currentUserId();
+        com.hms.modules.user.entity.User collector = userRepository.findById(collectedBy)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "PAYMENT_COLLECTOR_NOT_FOUND", "Authenticated payment collector was not found"));
+        if (!bill.getOrganizationId().equals(collector.getOrganizationId())) {
+            throw new com.hms.common.exception.AuthorizationException(
+                    "PAYMENT_COLLECTOR_ORGANIZATION_MISMATCH",
+                    "Authenticated payment collector belongs to a different organization");
+        }
+        String collectedByName = java.util.stream.Stream.of(
+                collector.getFirstName(), collector.getMiddleName(), collector.getLastName())
+                .filter(name -> name != null && !name.isBlank())
+                .collect(java.util.stream.Collectors.joining(" "));
+        if (collectedByName.isBlank()) collectedByName = collector.getEmail();
+        String collectedByRole = String.join(", ",
+                authorizationService.currentUser().roles().stream().sorted().toList());
+        if (collectedByName == null || collectedByName.isBlank() || collectedByName.length() > 200
+                || collectedByRole.isBlank() || collectedByRole.length() > 500) {
+            throw new com.hms.common.exception.BusinessValidationException(
+                    "PAYMENT_COLLECTOR_AUDIT_INCOMPLETE",
+                    "Authenticated payment collector name and role are required");
+        }
         PatientPaymentCollection collection;
         if (mixedCollectionId == null) {
             collection = new PatientPaymentCollection();
@@ -363,8 +375,9 @@ public class PatientPaymentService {
             collection.setPatientId(bill.getPatientId());
             collection.setCurrencyCode(currencyCode);
             collection.setCollectedAt(now);
-            collection.setCollectedBy(authorizationService.currentUserId());
+            collection.setCollectedBy(collectedBy);
             collection.setCollectedByName(collectedByName);
+            collection.setCollectedByRole(collectedByRole);
             collection.setCreatedAt(now);
             return collectionRepository.save(collection);
         }
@@ -393,8 +406,9 @@ public class PatientPaymentService {
         collection.setPatientId(bill.getPatientId());
         collection.setCurrencyCode(currencyCode);
         collection.setCollectedAt(now);
-        collection.setCollectedBy(authorizationService.currentUserId());
+        collection.setCollectedBy(collectedBy);
         collection.setCollectedByName(collectedByName);
+        collection.setCollectedByRole(collectedByRole);
         collection.setCreatedAt(now);
         return collectionRepository.save(collection);
     }

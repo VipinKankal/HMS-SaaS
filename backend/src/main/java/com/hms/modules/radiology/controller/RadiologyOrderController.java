@@ -30,10 +30,23 @@ public class RadiologyOrderController {
 
     private final RadiologyOrderService service;
     private final RadiologyStudyService studyService;
+    private final com.hms.common.idempotency.IdempotencyService idempotency;
+    private final com.hms.security.AuthorizationService authorization;
 
-    public RadiologyOrderController(RadiologyOrderService service, RadiologyStudyService studyService) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public RadiologyOrderController(
+            RadiologyOrderService service,
+            RadiologyStudyService studyService,
+            com.hms.common.idempotency.IdempotencyService idempotency,
+            com.hms.security.AuthorizationService authorization) {
         this.service = service;
         this.studyService = studyService;
+        this.idempotency = idempotency;
+        this.authorization = authorization;
+    }
+
+    public RadiologyOrderController(RadiologyOrderService service, RadiologyStudyService studyService) {
+        this(service, studyService, null, null);
     }
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<RadiologyOrderResponse>>> list(
@@ -57,9 +70,16 @@ public class RadiologyOrderController {
     @PostMapping
     public ResponseEntity<ApiResponse<RadiologyOrderResponse>> create(
             @Valid @RequestBody RadiologyOrderRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(name = "Idempotency-Key", required = false) String key,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        RadiologyOrderResponse order = key == null || idempotency == null || authorization == null
+                ? service.create(request)
+                : idempotency.executeWithAuthorization(
+                        key, "RADIOLOGY_ORDER_CREATE", request, RadiologyOrderResponse.class,
+                        () -> authorization.requireAnyPermission("RADIOLOGY_ORDER_CREATE", "PATIENT_BILL_CREATE"),
+                        () -> service.create(request));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
-                service.create(request), "Radiology order created", requestId));
+                order, "Radiology order created", requestId));
     }
     @PostMapping("/{id}/cancel")
     public ResponseEntity<ApiResponse<RadiologyOrderResponse>> cancel(

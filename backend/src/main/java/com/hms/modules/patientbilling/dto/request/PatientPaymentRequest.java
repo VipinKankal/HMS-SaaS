@@ -22,4 +22,5 @@ public record PatientPaymentRequest(
 
         @Size(max = 255, message = "must be at most 255 characters")
         String referenceNumber
-) { }
+) {
+}

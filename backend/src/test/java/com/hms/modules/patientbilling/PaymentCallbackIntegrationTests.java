@@ -462,7 +462,8 @@ class PaymentCallbackIntegrationTests {
     @Test void manualPaymentsCannotOverpayUnderConcurrency() throws Exception {
         Fixture f = fixture(new BigDecimal("100"));
         UUID organization = f.organization(), branch = f.branch();
-        PatientPaymentRequest request = new PatientPaymentRequest(paymentMethod(organization), new BigDecimal("80"), "INR", null);
+        PatientPaymentRequest request = new PatientPaymentRequest(
+                paymentMethod(organization), new BigDecimal("80"), "INR", null);
         assertThat(race(organization, branch, () -> payments.create(f.bill(), request))).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT paid_amount FROM patient_bills WHERE id=?", BigDecimal.class, f.bill())).isEqualByComparingTo("80");
     }
@@ -531,7 +532,8 @@ class PaymentCallbackIntegrationTests {
     @Test void idempotentPaymentRetriesPersistOnePaymentAndRejectChangedPayload() throws Exception {
         Fixture f = fixture(new BigDecimal("100"));
         UUID organization = f.organization(), branch = f.branch();
-        PatientPaymentRequest request = new PatientPaymentRequest(paymentMethod(organization), new BigDecimal("20"), "INR", null);
+        PatientPaymentRequest request = new PatientPaymentRequest(
+                paymentMethod(organization), new BigDecimal("20"), "INR", null);
         String key = UUID.randomUUID().toString(), operation = "PAYMENT:" + f.bill();
         assertThat(race(organization, branch, () -> idempotency.execute(key, operation, "PATIENT_PAYMENT_CREATE", request,
                 PatientPaymentResponse.class, () -> payments.create(f.bill(), request)))).isEqualTo(2);
@@ -543,7 +545,8 @@ class PaymentCallbackIntegrationTests {
         PatientPaymentResponse replay = idempotency.execute(key, operation, "PATIENT_PAYMENT_CREATE", request,
                 PatientPaymentResponse.class, () -> { throw new AssertionError("Replay executed action"); });
         assertThat(replay.amount()).isEqualByComparingTo("20");
-        PatientPaymentRequest changed = new PatientPaymentRequest(request.paymentMethodId(), BigDecimal.TEN, "INR", null);
+        PatientPaymentRequest changed = new PatientPaymentRequest(
+                request.paymentMethodId(), BigDecimal.TEN, "INR", null);
         assertThatThrownBy(() -> idempotency.execute(key, operation, "PATIENT_PAYMENT_CREATE", changed,
                 PatientPaymentResponse.class, () -> payments.create(f.bill(), changed))).isInstanceOf(ConflictException.class);
     }
@@ -552,7 +555,8 @@ class PaymentCallbackIntegrationTests {
         Fixture f = fixture(new BigDecimal("100"));
         UUID organization = f.organization(), branch = f.branch();
         authenticate(organization, branch);
-        PatientPaymentRequest request = new PatientPaymentRequest(paymentMethod(organization), BigDecimal.TEN, "INR", null);
+        PatientPaymentRequest request = new PatientPaymentRequest(
+                paymentMethod(organization), BigDecimal.TEN, "INR", null);
         String key = UUID.randomUUID().toString(), operation = "PAYMENT:" + f.bill();
         assertThatThrownBy(() -> idempotency.execute(key, operation, "PATIENT_PAYMENT_CREATE", request, PatientPaymentResponse.class, () -> {
             payments.create(f.bill(), request);

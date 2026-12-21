@@ -7,6 +7,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.util.UUID;
 import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "lab_orders")
@@ -42,6 +43,9 @@ public class LabOrder {
 
     @Column(name = "ordered_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant orderedAt;
+
+    @Column(name = "displayed_booking_at", nullable = true, columnDefinition = "TIMESTAMP WITHOUT TIME ZONE")
+    private LocalDateTime displayedBookingAt;
 
     @Column(name = "priority", nullable = true, columnDefinition = "VARCHAR(50)")
     private String priority;
@@ -93,6 +97,11 @@ public class LabOrder {
 
     public Instant getOrderedAt() { return orderedAt; }
     public void setOrderedAt(Instant orderedAt) { this.orderedAt = orderedAt; }
+
+    public LocalDateTime getDisplayedBookingAt() { return displayedBookingAt; }
+    public void setDisplayedBookingAt(LocalDateTime displayedBookingAt) {
+        this.displayedBookingAt = displayedBookingAt;
+    }
 
     public String getPriority() { return priority; }
     public void setPriority(String priority) { this.priority = priority; }

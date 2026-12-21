@@ -40,6 +40,7 @@ public final class PatientPaymentMapper {
                 entity.getUpdatedAt(),
                 collection == null ? null : collection.getCollectedBy(),
                 collectedByName == null && collection != null ? collection.getCollectedByName() : collectedByName,
+                collection == null ? null : collection.getCollectedByRole(),
                 collection == null ? null : collection.getCollectedAt(),
                 collection == null ? null : collection.getOrganizationId(),
                 collection == null ? null : collection.getBranchId());

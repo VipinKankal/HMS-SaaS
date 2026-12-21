@@ -585,7 +585,13 @@ public class DischargeService {
                 settlement.outstandingAmount(),
                 settlement.paymentStatus(),
                 settlement.settlementStatus(),
-                settlement.reason());
+                settlement.reason(),
+                settlement.totalPatientBill(),
+                settlement.totalRefund(),
+                settlement.advanceReceived(),
+                settlement.unappliedAdvance(),
+                settlement.departmentBalances(),
+                settlement.outstandingInvoices());
         boolean settlementComplete = settlement.settled();
         boolean occupiedAssignment = Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists(

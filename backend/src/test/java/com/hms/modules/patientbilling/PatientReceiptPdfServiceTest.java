@@ -156,7 +156,8 @@ class PatientReceiptPdfServiceTest {
                                 Instant.now(), "Cardiology", "Doctor One", new BigDecimal("500.0000"), "INR",
                                 tenders.isEmpty() ? BigDecimal.ZERO : tenders.getFirst().amount(),
                                 "Cash", null, "Cashier", remainingBalance,
-                                UUID.randomUUID(), collectionTotal, tenders, "Asia/Kolkata");
+                                UUID.randomUUID(), collectionTotal, tenders, "Asia/Kolkata",
+                                null, null);
         }
 
         private static PatientPaymentCollectionReceiptResponse collectionReceipt(

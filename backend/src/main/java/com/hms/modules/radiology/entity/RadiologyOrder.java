@@ -7,6 +7,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.util.UUID;
 import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "radiology_orders")
@@ -51,6 +52,9 @@ public class RadiologyOrder {
 
     @Column(name = "ordered_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant orderedAt;
+
+    @Column(name = "displayed_booking_at", nullable = true, columnDefinition = "TIMESTAMP WITHOUT TIME ZONE")
+    private LocalDateTime displayedBookingAt;
 
     @Column(name = "created_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
@@ -105,6 +109,11 @@ public class RadiologyOrder {
 
     public Instant getOrderedAt() { return orderedAt; }
     public void setOrderedAt(Instant orderedAt) { this.orderedAt = orderedAt; }
+
+    public LocalDateTime getDisplayedBookingAt() { return displayedBookingAt; }
+    public void setDisplayedBookingAt(LocalDateTime displayedBookingAt) {
+        this.displayedBookingAt = displayedBookingAt;
+    }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

@@ -15,28 +15,33 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.*;
 
-/** A clinical order can exist unpriced. Charging requires an effective server-resolved version. */
+/** A bookable clinical order requires an effective server-resolved price. */
 @Service
 public class RadiologyBillingService {
     private final JdbcTemplate jdbc;
     private final AuthorizationService auth;
     private final RadiologyPricing prices;
     private final AuditService audit;
-    private final com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages;
     private final PatientBillService patientBills;
 
     @Autowired
     public RadiologyBillingService(JdbcTemplate jdbc, AuthorizationService auth, RadiologyPricing prices, AuditService audit,
-                                   com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages,
                                    PatientBillService patientBills) {
-        this.jdbc=jdbc;this.auth=auth;this.prices=prices;this.audit=audit;this.ipdPackages=ipdPackages;
+        this.jdbc=jdbc;this.auth=auth;this.prices=prices;this.audit=audit;
         this.patientBills=patientBills;
     }
 
     public RadiologyBillingService(JdbcTemplate jdbc, AuthorizationService auth, RadiologyPricing prices,
                                    AuditService audit,
+                                   com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages,
+                                   PatientBillService patientBills) {
+        this(jdbc, auth, prices, audit, patientBills);
+    }
+
+    public RadiologyBillingService(JdbcTemplate jdbc, AuthorizationService auth, RadiologyPricing prices,
+                                   AuditService audit,
                                    com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages) {
-        this(jdbc, auth, prices, audit, ipdPackages, null);
+        this(jdbc, auth, prices, audit, (PatientBillService) null);
     }
 
     private Map<String,Object> order(UUID id, boolean orderTrigger) {
@@ -46,7 +51,9 @@ public class RadiologyBillingService {
         var rows=jdbc.queryForList("select o.*,p.name as procedure_name from radiology_orders o join radiology_procedures p on p.id=o.procedure_id and p.organization_id=o.organization_id where o.id=? and o.organization_id=? and o.branch_id=?",id,org,branch);
         if(rows.isEmpty()) throw new AuthorizationException("RADIOLOGY_ORDER_DENIED","Order unavailable in this branch");
         var row=rows.getFirst();
-        if(!Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from patients where id=? and organization_id=?",Integer.class,row.get("patient_id"),org)))
+        if(!Integer.valueOf(1).equals(jdbc.queryForObject(
+                "select count(*) from patients where id=? and organization_id=? and branch_id=? and status='ACTIVE' and deceased_at is null",
+                Integer.class,row.get("patient_id"),org,branch)))
             throw new AuthorizationException("RADIOLOGY_PATIENT_DENIED","Patient unavailable in this hospital");
         if(row.get("opd_visit_id")!=null && !Integer.valueOf(1).equals(jdbc.queryForObject("select count(*) from opd_visits where id=? and organization_id=? and branch_id=? and patient_id=?",Integer.class,row.get("opd_visit_id"),org,branch,row.get("patient_id"))))
             throw new AuthorizationException("RADIOLOGY_VISIT_DENIED","Order visit does not match this branch and patient");
@@ -76,6 +83,18 @@ public class RadiologyBillingService {
                 UUID.class, id);
     }
 
+    public UUID billIdForOrder(UUID id) {
+        return jdbc.query("""
+                select distinct i.patient_bill_id
+                from patient_bill_items i
+                join patient_charges c on c.id=i.patient_charge_id
+                where c.radiology_order_id=?
+                order by i.patient_bill_id
+                limit 1
+                """, (rs, row) -> rs.getObject(1, UUID.class), id)
+                .stream().findFirst().orElse(null);
+    }
+
     public boolean hasCompletedStudy(UUID id) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists(select 1 from radiology_studies
@@ -86,7 +105,7 @@ public class RadiologyBillingService {
     @Transactional
     public PatientBillResponse billOrderAfterCreation(UUID id) {
         auth.requireAnyPermission("RADIOLOGY_ORDER_CREATE", "PATIENT_BILL_CREATE");
-        Map<String,Object> charge = createCharge(id, true, true);
+        Map<String,Object> charge = createCharge(id, true, false);
         if (charge == null) return null;
         Map<String,Object> order = order(id, true);
         return patientBills.createIssuedForRadiologyOrder(new PatientBillCreateRequest(
@@ -95,6 +114,14 @@ public class RadiologyBillingService {
                 (UUID) order.get("opd_visit_id"),
                 (UUID) order.get("admission_id"),
                 null, null, null, null, null));
+    }
+
+    public void validateOrderRequest(UUID patientId, UUID opdVisitId, UUID admissionId, UUID procedureId) {
+        patientBills.validateClinicalOrderAssociation(patientId, opdVisitId, admissionId);
+        if (prices.resolve(auth.requireOrganizationId(), procedureId, auth.requireBranchId(), Instant.now()) == null) {
+            throw new BusinessValidationException(
+                    "RADIOLOGY_PRICING_PENDING", "No effective radiology price is available for this procedure");
+        }
     }
 
     @Transactional
@@ -124,7 +151,6 @@ public class RadiologyBillingService {
             throw new BusinessValidationException("RADIOLOGY_PRICING_PENDING","Publish an applicable imaging price before billing");
         }
         var amount=price.price();
-        if(order.get("admission_id")!=null && ipdPackages.consume((UUID)order.get("admission_id"),"RADIOLOGY",id,(UUID)order.get("procedure_id"),amount,price.versionId())) amount=java.math.BigDecimal.ZERO;
         UUID charge=UUID.randomUUID();
         jdbc.update("""
             insert into patient_charges(id,organization_id,branch_id,patient_id,service_id,opd_visit_id,admission_id,

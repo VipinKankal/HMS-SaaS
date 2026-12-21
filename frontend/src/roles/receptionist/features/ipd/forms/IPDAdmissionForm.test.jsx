@@ -809,7 +809,6 @@ describe('IPDAdmissionForm', () => {
     fireEvent.change(screen.getByLabelText('Amount received now'), {
       target: { value: '400' },
     });
-
     fireEvent.click(screen.getByRole('button', { name: 'Review admission' }));
     expect(screen.getByText('Estimated deposit')).toBeInTheDocument();
     expect(screen.getByText('Amount received now')).toBeInTheDocument();

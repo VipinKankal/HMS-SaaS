@@ -15,6 +15,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -93,6 +96,7 @@ class LabOrderServiceTest {
         UUID patientId = UUID.randomUUID();
         UUID testMasterId = UUID.randomUUID();
         UUID orderedBy = UUID.randomUUID();
+        LocalDateTime displayedBookingAt = LocalDateTime.of(2026, 12, 21, 21, 7);
 
         LabTestMaster test = new LabTestMaster();
         test.setId(testMasterId);
@@ -107,23 +111,79 @@ class LabOrderServiceTest {
                 .thenReturn("LAB-000001");
         when(repository.save(any(LabOrder.class))).thenAnswer(invocation -> {
             LabOrder saved = invocation.getArgument(0);
-            saved.setId(UUID.randomUUID());
+            if (saved.getId() == null) saved.setId(UUID.randomUUID());
             return saved;
         });
         when(testMasterRepository.findForUpdate(testMasterId)).thenReturn(Optional.of(test));
+        when(laboratoryPricing.resolve(eq(organizationId), eq(testMasterId), eq(branchId), any(Instant.class)))
+                .thenReturn(new LaboratoryPricing.Effective(
+                        UUID.randomUUID(), new BigDecimal("125.5000"), branchId, Instant.now()));
         when(itemRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
         when(itemRepository.findByLabOrderId(any())).thenReturn(List.of());
 
         LabOrderRequest request = new LabOrderRequest(patientId, null, null, orderedBy,
-                "ROUTINE", "clinical notes", List.of(new LabOrderItemRequest(testMasterId, "STAT")));
+                "ROUTINE", "clinical notes", List.of(new LabOrderItemRequest(testMasterId, "STAT")),
+                displayedBookingAt);
         LabOrderResponse response = service.create(request);
 
         assertThat(response.orderNumber()).isEqualTo("LAB-000001");
         assertThat(response.status()).isEqualTo("ORDERED");
         assertThat(response.patientId()).isEqualTo(patientId);
         assertThat(response.billingStatus()).isEqualTo("PENDING_BILLING");
+        assertThat(response.displayedBookingAt()).isEqualTo(displayedBookingAt);
         verify(itemRepository).saveAll(anyList());
+        verify(billingService).validateOrderAssociation(patientId, null, null);
         verify(billingService).billOrderAfterCreation(any());
+    }
+
+    @Test
+    void createRejectsMissingPriceBeforeSavingOrder() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        UUID testMasterId = UUID.randomUUID();
+        LabTestMaster test = new LabTestMaster();
+        test.setId(testMasterId);
+        test.setOrganizationId(organizationId);
+        test.setCode("CBC");
+        test.setName("Complete Blood Count");
+        test.setStatus("ACTIVE");
+
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(testMasterRepository.findForUpdate(testMasterId)).thenReturn(Optional.of(test));
+        when(laboratoryPricing.resolve(eq(organizationId), eq(testMasterId), eq(branchId), any(Instant.class)))
+                .thenReturn(null);
+
+        LabOrderRequest request = new LabOrderRequest(
+                patientId, null, null, null, null, null, List.of(new LabOrderItemRequest(testMasterId, null)),
+                LocalDateTime.of(2026, 12, 21, 21, 7));
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .hasMessageContaining("price");
+        verify(repository, org.mockito.Mockito.never()).save(any(LabOrder.class));
+    }
+
+    @Test
+    void createRejectsPatientOutsideAuthorizedBranchBeforeSavingOrder() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        doThrow(new com.hms.common.exception.ResourceNotFoundException(
+                "PATIENT_NOT_FOUND", "Patient not found"))
+                .when(billingService).validateOrderAssociation(patientId, null, null);
+
+        LabOrderRequest request = new LabOrderRequest(
+                patientId, null, null, null, null, null,
+                List.of(new LabOrderItemRequest(UUID.randomUUID(), null)),
+                LocalDateTime.of(2026, 12, 21, 21, 7));
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+        verify(repository, org.mockito.Mockito.never()).save(any(LabOrder.class));
     }
 
     @Test

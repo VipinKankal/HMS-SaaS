@@ -21,7 +21,8 @@ public record PatientRefundResponse(
         String executionReference,
         String executionNotes,
         UUID processedBy,
-        String processedByName
+        String processedByName,
+        String processedByRole
 ) {
     public PatientRefundResponse(
             UUID id,
@@ -36,7 +37,30 @@ public record PatientRefundResponse(
             Instant createdAt,
             Instant updatedAt) {
         this(id, patientPaymentId, refundMethodId, amount, reason, status, requestedBy, approvedBy,
-                processedAt, createdAt, updatedAt, null, null, null, null, null, null);
+                processedAt, createdAt, updatedAt, null, null, null, null, null, null, null);
+    }
+
+    public PatientRefundResponse(
+            UUID id,
+            UUID patientPaymentId,
+            UUID refundMethodId,
+            BigDecimal amount,
+            String reason,
+            String status,
+            UUID requestedBy,
+            UUID approvedBy,
+            Instant processedAt,
+            Instant createdAt,
+            Instant updatedAt,
+            String executionMethod,
+            BigDecimal executedAmount,
+            String executionReference,
+            String executionNotes,
+            UUID processedBy,
+            String processedByName) {
+        this(id, patientPaymentId, refundMethodId, amount, reason, status, requestedBy, approvedBy,
+                processedAt, createdAt, updatedAt, executionMethod, executedAmount,
+                executionReference, executionNotes, processedBy, processedByName, null);
     }
 
     public PatientRefundResponse(
@@ -58,6 +82,6 @@ public record PatientRefundResponse(
             UUID processedBy) {
         this(id, patientPaymentId, refundMethodId, amount, reason, status, requestedBy, approvedBy,
                 processedAt, createdAt, updatedAt, executionMethod, executedAmount,
-                executionReference, executionNotes, processedBy, null);
+                executionReference, executionNotes, processedBy, null, null);
     }
 }

@@ -163,10 +163,18 @@ public class RadiologyPricing {
     }
     @Transactional(readOnly=true)
     public List<Map<String,Object>> catalog(UUID branch, String search) {
-        UUID org=owner(); branch(org,branch);
+        UUID org=auth.requireOrganizationId();
+        if (!auth.hasRole("HOSPITAL_OWNER")) {
+            auth.requireAnyRole("HOSPITAL_ADMIN", "RECEPTIONIST");
+            UUID sessionBranch = auth.requireBranchId();
+            if (branch != null && !branch.equals(sessionBranch))
+                throw new AuthorizationException("RADIOLOGY_BRANCH_DENIED", "Branch unavailable");
+            branch = sessionBranch;
+        }
+        branch(org,branch);
         String term="%"+(search==null?"":search.trim().toLowerCase(Locale.ROOT))+"%";
         return jdbc.queryForList("""
-            select t.id,t.code,t.name,t.status,t.category_id,c.name as category,t.modality_id,m.name as modality,
+            select t.id,t.code,t.name,t.status,t.body_part,t.category_id,c.name as category,t.modality_id,m.name as modality,
             v.id as latest_version_id,v.price as latest_price,v.effective_from as latest_effective_from,
             a.id as current_version_id,a.price as current_price,a.currency_code,a.branch_id as applied_branch_id,
             a.effective_from,a.created_by,a.created_at,

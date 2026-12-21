@@ -29,6 +29,8 @@ import {
 
 import { fetchPatientDirectory } from '../../patients/services/patientApi';
 import { hasSessionPermission } from '../../../../../services/sessionManager';
+import BookRadiologyServiceModal from '../components/BookRadiologyServiceModal';
+import BookLaboratoryServiceModal from '../components/BookLaboratoryServiceModal';
 import {
   fetchRefundMethods,
   fetchPatientReceiptPdf,
@@ -44,8 +46,8 @@ import {
 } from '../../ipd/services/ipdApi';
 import {
   fetchPatientBills,
-  fetchPatientCharges,
   fetchBillingRecords,
+  fetchPatientCharges,
   fetchPatientRefunds,
   fetchPaymentMethods,
   fetchPatientPayments,
@@ -89,6 +91,25 @@ function createIdempotencyKey() {
   return (
     globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
   );
+}
+
+function refundIdempotencyKey(paymentId, payload) {
+  const serialized = JSON.stringify(payload);
+  // shortcut: the local fingerprint can collide; the server rejects mismatched payloads for a reused key.
+  let first = 0;
+  let second = 0;
+  for (let index = 0; index < serialized.length; index += 1) {
+    const character = serialized.charCodeAt(index);
+    first = (first * 31 + character) % 2147483647;
+    second = (second * 37 + character) % 2147483629;
+  }
+  const fingerprint = `${first.toString(36)}-${second.toString(36)}`;
+  const keyName = `hms.billing.refund-attempt.v1:${paymentId}:${fingerprint}`;
+  const existing = window.sessionStorage.getItem(keyName);
+  if (existing) return { key: existing, keyName };
+  const key = createIdempotencyKey();
+  window.sessionStorage.setItem(keyName, key);
+  return { key, keyName };
 }
 
 function parseMoneyUnits(value) {
@@ -219,6 +240,29 @@ function invoiceTimestamp(bill) {
   return Number.isFinite(timestamp) ? timestamp : 0;
 }
 
+function isIpdRelatedInvoice(invoice) {
+  const department = String(invoice?.department || '').toUpperCase();
+  return department === 'IPD' || department === 'IPD_ADMISSION' || department === 'MIXED';
+}
+
+function invoiceDepartmentLabel(department) {
+  switch (String(department || '').toUpperCase()) {
+    case 'IPD':
+      return 'IPD · Admission + Accommodation';
+    case 'LABORATORY':
+      return 'Laboratory';
+    case 'RADIOLOGY':
+      return 'Radiology';
+    case 'OPD':
+    case 'OPD_CONSULTATION':
+      return 'OPD Consultation';
+    case 'MIXED':
+      return 'Mixed · review required';
+    default:
+      return 'Unclassified · review required';
+  }
+}
+
 function MiniSparkline({ heights = [38, 62, 48, 84, 58, 92, 74, 100] }) {
   return (
     <span className="billing-metric-spark" aria-hidden="true">
@@ -230,6 +274,7 @@ function MiniSparkline({ heights = [38, 62, 48, 84, 58, 92, 74, 100] }) {
 }
 
 export function BillingPayments({ onToast }) {
+  const [serviceBookingType, setServiceBookingType] = useState('');
   const [patient, setPatient] = useState(null);
   const [patientDetails, setPatientDetails] = useState({});
   const [bills, setBills] = useState([]);
@@ -268,7 +313,6 @@ export function BillingPayments({ onToast }) {
 
   const paymentAttempt = useRef(null);
   const paymentIpdRefreshRef = useRef(new Set());
-  const refundAttempt = useRef(null);
   const autoSelectBillRef = useRef(null);
   const refundAutoPaymentRef = useRef(null);
 
@@ -359,6 +403,7 @@ export function BillingPayments({ onToast }) {
           (bill) =>
             String(bill.status || '').toUpperCase() === 'ISSUED' &&
             bill.patientId &&
+            isIpdRelatedInvoice(bill) &&
             bill.items?.some((item) => item.patientChargeId)
         )
         .map((bill) => bill.patientId)
@@ -443,6 +488,7 @@ export function BillingPayments({ onToast }) {
         );
         const nextTransferHistoryByInvoiceId = {};
         billingRecords.forEach((bill) => {
+          if (!isIpdRelatedInvoice(bill)) return;
           const billAdmissionIds = new Set(
             (bill.items || [])
               .map((item) => admissionByChargeId.get(item.patientChargeId))
@@ -457,7 +503,8 @@ export function BillingPayments({ onToast }) {
 
         const latestInvoiceByAdmission = new Map();
         billingRecords.forEach((bill) => {
-          if (String(bill.status || '').toUpperCase() !== 'ISSUED') return;
+          if (String(bill.status || '').toUpperCase() !== 'ISSUED' || !isIpdRelatedInvoice(bill))
+            return;
           const billAdmissionIds = new Set(
             (bill.items || [])
               .map((item) => admissionByChargeId.get(item.patientChargeId))
@@ -710,12 +757,7 @@ export function BillingPayments({ onToast }) {
             bill.patientMrn || patientDetails[bill.patientId]?.uhid || bill.patientId || '—',
           patientName:
             patientDetails[bill.patientId]?.name || bill.patientName || 'Name unavailable',
-          department:
-            [
-              ...new Set(
-                (bill.items || []).map((item) => item.serviceNameSnapshot?.trim()).filter(Boolean)
-              ),
-            ].join(' · ') || '—',
+          department: invoiceDepartmentLabel(bill.department),
           date: bill.issuedAt || bill.createdAt,
           paymentStatus:
             Number(bill.outstandingAmount) <= 0
@@ -853,17 +895,14 @@ export function BillingPayments({ onToast }) {
       executionReference: refundDraft.executionReference.trim() || null,
       executionNotes: refundDraft.executionNotes.trim() || null,
     };
-    const fingerprint = JSON.stringify(payload);
-    if (refundAttempt.current?.fingerprint !== fingerprint) {
-      refundAttempt.current = { fingerprint, key: createIdempotencyKey() };
-    }
+    const refundAttempt = refundIdempotencyKey(payment.id, payload);
     setRefundSubmitting(true);
     setError('');
     let refundRequested = false;
     try {
-      const executedRefund = await executeDirectPatientRefund(payload, refundAttempt.current.key);
+      const executedRefund = await executeDirectPatientRefund(payload, refundAttempt.key);
       refundRequested = true;
-      refundAttempt.current = null;
+      window.sessionStorage.removeItem(refundAttempt.keyName);
       setRefundDraft(null);
       setRefundOpen(false);
       const [patientRefundRows, allRefundRows] = await Promise.all([
@@ -905,6 +944,30 @@ export function BillingPayments({ onToast }) {
       setError(failure.message || 'Patient billing records could not be loaded.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function refreshAfterServiceBooking({ patient: bookedPatient } = {}) {
+    const refreshSelectedPatient = Boolean(patient?.id && patient.id === bookedPatient?.id);
+    try {
+      const [rows, paymentRows, patientBillRows] = await Promise.all([
+        fetchBillingRecords(),
+        canViewPayments ? fetchPatientPayments() : Promise.resolve(dashboardPayments),
+        refreshSelectedPatient ? fetchPatientBills(bookedPatient.id) : Promise.resolve(null),
+      ]);
+      setBillingRecords(rows);
+      setDashboardPayments(paymentRows);
+      if (refreshSelectedPatient) {
+        setBills(patientBillRows);
+        setPatientPayments(paymentRows.filter((payment) => payment.patientId === bookedPatient.id));
+      }
+      setBillingRecordsLoading(false);
+    } catch (failure) {
+      setError(
+        failure.message || 'Service orders were created, but invoices could not be refreshed.'
+      );
+    } finally {
+      setBillingRecordsLoading(false);
     }
   }
 
@@ -989,9 +1052,7 @@ export function BillingPayments({ onToast }) {
 
   const selectedPatientName = patient ? getPatientName(patient) : '';
   const activePaymentBill = outstandingBills.find((bill) => bill.id === paymentBillId);
-  const activePaymentIsIpd = Boolean(
-    activePaymentBill?.items?.some((item) => /\bIPD\b/i.test(item.serviceNameSnapshot || ''))
-  );
+  const activePaymentIsIpd = activePaymentBill?.department === 'IPD';
   useEffect(() => {
     if (!paymentModalOpen || !patient || !activePaymentBill || !activePaymentIsIpd) {
       setPaymentIpdDetails(null);
@@ -1139,10 +1200,18 @@ export function BillingPayments({ onToast }) {
         <div className="billing-page-actions">
           <div className="billing-groups-list" role="group" aria-label="Billing service groups">
             {BILLING_GROUPS.map(({ label, icon: Icon }) => (
-              <span className="billing-group-pill" key={label}>
+              <button
+                type="button"
+                className="billing-group-pill"
+                key={label}
+                disabled={!['Lab services', 'Radiology services'].includes(label)}
+                onClick={() =>
+                  setServiceBookingType(label === 'Lab services' ? 'LAB' : 'RADIOLOGY')
+                }
+              >
                 <Icon aria-hidden="true" />
                 {label}
-              </span>
+              </button>
             ))}
           </div>
           <button
@@ -1878,125 +1947,125 @@ export function BillingPayments({ onToast }) {
                             <ArrowLeftRight />
                           </button>
                         )}
-                      {transferRatePopup?.invoiceId === invoice.id && (
-                        <Popover
-                          open
-                          anchorEl={transferRatePopup.anchorEl}
-                          onClose={() => setTransferRatePopup(null)}
-                          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-                          transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-                        >
-                          <div
-                            className="billing-transfer-rate-popup"
-                            role="dialog"
-                            aria-label="Old and new room rates"
+                        {transferRatePopup?.invoiceId === invoice.id && (
+                          <Popover
+                            open
+                            anchorEl={transferRatePopup.anchorEl}
+                            onClose={() => setTransferRatePopup(null)}
+                            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                            transformOrigin={{ vertical: 'top', horizontal: 'left' }}
                           >
-                            {transferRatePopup.transfers.map((transfer, index) => (
-                              <div
-                                className="billing-transfer-rate-item"
-                                key={`${transfer.transferredAt}-${index}`}
-                              >
-                                <span>
-                                  Old room rate: {formatTransferRoomRate(transfer.oldBed)}
-                                </span>
-                                <ArrowLeftRight aria-hidden="true" />
-                                <span>
-                                  New room rate: {formatTransferRoomRate(transfer.newBed)}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </Popover>
-                      )}
-                      {invoice.runningIpdBills.map(
-                        ({ admissionId, preview, accrual, paymentSummary }) => (
-                          <span className="billing-running-ipd-action" key={admissionId}>
-                            <button
-                              type="button"
-                              className="billing-transfer-amount-icon"
-                              aria-label="Show running IPD billing details"
-                              aria-haspopup="dialog"
-                              aria-expanded={
-                                runningBillPopup?.invoiceId === invoice.id &&
-                                runningBillPopup?.admissionId === admissionId
-                              }
-                              onClick={(event) => {
-                                if (
+                            <div
+                              className="billing-transfer-rate-popup"
+                              role="dialog"
+                              aria-label="Old and new room rates"
+                            >
+                              {transferRatePopup.transfers.map((transfer, index) => (
+                                <div
+                                  className="billing-transfer-rate-item"
+                                  key={`${transfer.transferredAt}-${index}`}
+                                >
+                                  <span>
+                                    Old room rate: {formatTransferRoomRate(transfer.oldBed)}
+                                  </span>
+                                  <ArrowLeftRight aria-hidden="true" />
+                                  <span>
+                                    New room rate: {formatTransferRoomRate(transfer.newBed)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </Popover>
+                        )}
+                        {invoice.runningIpdBills.map(
+                          ({ admissionId, preview, accrual, paymentSummary }) => (
+                            <span className="billing-running-ipd-action" key={admissionId}>
+                              <button
+                                type="button"
+                                className="billing-transfer-amount-icon"
+                                aria-label="Show running IPD billing details"
+                                aria-haspopup="dialog"
+                                aria-expanded={
                                   runningBillPopup?.invoiceId === invoice.id &&
                                   runningBillPopup?.admissionId === admissionId
-                                ) {
-                                  setRunningBillPopup(null);
-                                } else {
-                                  setTransferRatePopup(null);
-                                  setRunningBillPopup({
-                                    invoiceId: invoice.id,
-                                    admissionId,
-                                    anchorEl: event.currentTarget,
-                                    preview,
-                                    accrual,
-                                    paymentSummary,
-                                  });
                                 }
-                              }}
-                            >
-                              <ReceiptText aria-hidden="true" />
-                            </button>
-                            {runningBillPopup?.invoiceId === invoice.id &&
-                              runningBillPopup?.admissionId === admissionId && (
-                                <Popover
-                                  open
-                                  anchorEl={runningBillPopup.anchorEl}
-                                  onClose={() => setRunningBillPopup(null)}
-                                  anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-                                  transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-                                >
-                                  <div
-                                    className="billing-running-ipd-popup"
-                                    role="dialog"
-                                    aria-label="Running IPD billing details"
+                                onClick={(event) => {
+                                  if (
+                                    runningBillPopup?.invoiceId === invoice.id &&
+                                    runningBillPopup?.admissionId === admissionId
+                                  ) {
+                                    setRunningBillPopup(null);
+                                  } else {
+                                    setTransferRatePopup(null);
+                                    setRunningBillPopup({
+                                      invoiceId: invoice.id,
+                                      admissionId,
+                                      anchorEl: event.currentTarget,
+                                      preview,
+                                      accrual,
+                                      paymentSummary,
+                                    });
+                                  }
+                                }}
+                              >
+                                <ReceiptText aria-hidden="true" />
+                              </button>
+                              {runningBillPopup?.invoiceId === invoice.id &&
+                                runningBillPopup?.admissionId === admissionId && (
+                                  <Popover
+                                    open
+                                    anchorEl={runningBillPopup.anchorEl}
+                                    onClose={() => setRunningBillPopup(null)}
+                                    anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                                    transformOrigin={{ vertical: 'top', horizontal: 'left' }}
                                   >
-                                    <div className="billing-running-ipd-heading">
-                                      <Clock3 aria-hidden="true" />
-                                      Running · {formatOccupancyDays(runningBillPopup.preview)}
+                                    <div
+                                      className="billing-running-ipd-popup"
+                                      role="dialog"
+                                      aria-label="Running IPD billing details"
+                                    >
+                                      <div className="billing-running-ipd-heading">
+                                        <Clock3 aria-hidden="true" />
+                                        Running · {formatOccupancyDays(runningBillPopup.preview)}
+                                      </div>
+                                      <div className="billing-running-ipd-row">
+                                        <span>IPD running bill (posted)</span>
+                                        <strong>
+                                          {runningBillPopup.preview.postedIpdCharges == null
+                                            ? '—'
+                                            : money(runningBillPopup.preview.postedIpdCharges)}
+                                        </strong>
+                                      </div>
+                                      <div className="billing-running-ipd-row">
+                                        <span>Current accrued occupancy charges</span>
+                                        <strong>
+                                          {runningBillPopup.accrual
+                                            .currentAccruedOccupancyCharges == null
+                                            ? '—'
+                                            : money(
+                                                runningBillPopup.accrual
+                                                  .currentAccruedOccupancyCharges
+                                              )}
+                                        </strong>
+                                      </div>
+                                      <div className="billing-running-ipd-row">
+                                        <span>Advance allocated</span>
+                                        <strong>
+                                          {runningBillPopup.paymentSummary.advanceAllocated}
+                                        </strong>
+                                      </div>
+                                      <div className="billing-running-ipd-row">
+                                        <span>Previous payments</span>
+                                        <strong>
+                                          {runningBillPopup.paymentSummary.previousPayments}
+                                        </strong>
+                                      </div>
                                     </div>
-                                    <div className="billing-running-ipd-row">
-                                      <span>IPD running bill (posted)</span>
-                                      <strong>
-                                        {runningBillPopup.preview.postedIpdCharges == null
-                                          ? '—'
-                                          : money(runningBillPopup.preview.postedIpdCharges)}
-                                      </strong>
-                                    </div>
-                                    <div className="billing-running-ipd-row">
-                                      <span>Current accrued occupancy charges</span>
-                                      <strong>
-                                        {runningBillPopup.accrual.currentAccruedOccupancyCharges ==
-                                        null
-                                          ? '—'
-                                          : money(
-                                              runningBillPopup.accrual
-                                                .currentAccruedOccupancyCharges
-                                            )}
-                                      </strong>
-                                    </div>
-                                    <div className="billing-running-ipd-row">
-                                      <span>Advance allocated</span>
-                                      <strong>
-                                        {runningBillPopup.paymentSummary.advanceAllocated}
-                                      </strong>
-                                    </div>
-                                    <div className="billing-running-ipd-row">
-                                      <span>Previous payments</span>
-                                      <strong>
-                                        {runningBillPopup.paymentSummary.previousPayments}
-                                      </strong>
-                                    </div>
-                                  </div>
-                                </Popover>
-                              )}
-                          </span>
-                        )
-                      )}
+                                  </Popover>
+                                )}
+                            </span>
+                          )
+                        )}
                       </span>
                     </td>
                     <td
@@ -2226,6 +2295,18 @@ export function BillingPayments({ onToast }) {
           )}
         </article>
       </section>
+      <BookLaboratoryServiceModal
+        open={serviceBookingType === 'LAB'}
+        onClose={() => setServiceBookingType('')}
+        onBooked={refreshAfterServiceBooking}
+        onToast={onToast}
+      />
+      <BookRadiologyServiceModal
+        open={serviceBookingType === 'RADIOLOGY'}
+        onClose={() => setServiceBookingType('')}
+        onBooked={refreshAfterServiceBooking}
+        onToast={onToast}
+      />
     </section>
   );
 }

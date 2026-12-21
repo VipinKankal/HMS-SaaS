@@ -86,13 +86,11 @@ public class PatientRefundController {
     @PostMapping("/direct")
     public ResponseEntity<ApiResponse<PatientRefundResponse>> executeDirect(
             @Valid @RequestBody DirectPatientRefundRequest request,
-            @org.springframework.web.bind.annotation.RequestHeader(name = "Idempotency-Key", required = false) String key,
+            @org.springframework.web.bind.annotation.RequestHeader(name = "Idempotency-Key") String key,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        PatientRefundResponse response = key == null
-                ? service.executeDirect(request)
-                : idempotency.executeWithAuthorization(
-                        key, "DIRECT_REFUND", request, PatientRefundResponse.class,
-                        () -> { }, () -> service.executeDirect(request));
+        PatientRefundResponse response = idempotency.executeWithAuthorization(
+                key, "DIRECT_REFUND", request, PatientRefundResponse.class,
+                () -> { }, () -> service.executeDirect(request));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 response, "Patient refund executed", requestId));
     }

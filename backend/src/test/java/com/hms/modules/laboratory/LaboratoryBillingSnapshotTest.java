@@ -8,7 +8,6 @@ import com.hms.modules.patientbilling.service.PatientBillService;
 import com.hms.modules.patientbilling.entity.PatientCharge;
 import com.hms.modules.patientbilling.repository.PatientChargeRepository;
 import com.hms.security.AuthorizationService;
-import com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage;
 import com.hms.modules.pricing.service.LaboratoryPricing;
 import org.junit.jupiter.api.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,7 +23,6 @@ class LaboratoryBillingSnapshotTest {
     AuthorizationService auth = mock(AuthorizationService.class);
     AuditService audit = mock(AuditService.class);
     JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    IpdPackageServiceCoverage ipdPackages = mock(IpdPackageServiceCoverage.class);
     LaboratoryPricing pricing = mock(LaboratoryPricing.class);
     PatientBillService patientBills = mock(PatientBillService.class);
     LabOrderBillingService service;
@@ -34,7 +32,7 @@ class LaboratoryBillingSnapshotTest {
     @BeforeEach
     void fixture() {
         service = new LabOrderBillingService(
-                items, orders, charges, auth, audit, jdbc, ipdPackages, pricing, patientBills);
+                items, orders, charges, auth, audit, jdbc, pricing, patientBills);
         order.setId(UUID.randomUUID());
         order.setOrganizationId(UUID.randomUUID());
         order.setBranchId(UUID.randomUUID());

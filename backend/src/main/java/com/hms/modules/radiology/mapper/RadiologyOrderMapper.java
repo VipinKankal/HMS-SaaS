@@ -12,6 +12,11 @@ public final class RadiologyOrderMapper {
     }
 
     public static RadiologyOrderResponse toResponse(RadiologyOrder entity, String billingStatus) {
+        return toResponse(entity, billingStatus, null);
+    }
+
+    public static RadiologyOrderResponse toResponse(
+            RadiologyOrder entity, String billingStatus, java.util.UUID patientBillId) {
         return new RadiologyOrderResponse(
                 entity.getId(),
                 entity.getOrganizationId(),
@@ -28,7 +33,9 @@ public final class RadiologyOrderMapper {
                 entity.getOrderedAt(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
-                billingStatus);
+                billingStatus,
+                patientBillId,
+                entity.getDisplayedBookingAt());
     }
 
     public static void apply(RadiologyOrder entity, RadiologyOrderRequest request) {
@@ -39,5 +46,6 @@ public final class RadiologyOrderMapper {
         entity.setOrderedBy(request.orderedBy());
         entity.setPriority(request.priority());
         entity.setClinicalIndication(request.clinicalIndication());
+        entity.setDisplayedBookingAt(request.displayedBookingAt());
     }
 }

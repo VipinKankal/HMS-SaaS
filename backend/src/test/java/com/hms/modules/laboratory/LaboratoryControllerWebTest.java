@@ -141,12 +141,22 @@ class LaboratoryControllerWebTest {
         mockMvc.perform(post("/api/v1/lab-orders")
                         .contentType("application/json")
                         .content("""
-                                {"patientId":"%s","items":[{"labTestMasterId":"%s"}]}
+                                {"patientId":"%s","displayedBookingAt":"2026-12-21T21:07:00","items":[{"labTestMasterId":"%s"}]}
                                 """.formatted(UUID.randomUUID(), UUID.randomUUID())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(id.toString()))
                 .andExpect(jsonPath("$.data.orderNumber").value("LAB-000001"));
+    }
+
+    @Test
+    void createLabOrderRequiresDisplayedBookingAt() throws Exception {
+        mockMvc.perform(post("/api/v1/lab-orders")
+                        .contentType("application/json")
+                        .content("""
+                                {"patientId":"%s","items":[{"labTestMasterId":"%s"}]}
+                                """.formatted(UUID.randomUUID(), UUID.randomUUID())))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

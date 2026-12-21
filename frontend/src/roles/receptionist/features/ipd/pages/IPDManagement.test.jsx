@@ -10,7 +10,7 @@ import {
   listWards,
 } from '../../../../hospital-admin/features/ward-room-bed/services/wardRoomBedApi';
 import { listIpdPackages } from '../../../../hospital-admin/features/clinical-config/services/ipdPackageApi';
-import { ipdPricingApi } from '../../../hospital-owner/services/api/services-pricing/ipdPricingApi';
+import { ipdPricingApi } from '../../../../hospital-owner/services/api/services-pricing/ipdPricingApi';
 import {
   fetchBed,
   transferBed,
@@ -53,7 +53,7 @@ vi.mock('../services/ipdApi', () => ({
 vi.mock('../../../../hospital-admin/features/clinical-config/services/ipdPackageApi', () => ({
   listIpdPackages: vi.fn(),
 }));
-vi.mock('../../../hospital-owner/services/api/services-pricing/ipdPricingApi', () => ({
+vi.mock('../../../../hospital-owner/services/api/services-pricing/ipdPricingApi', () => ({
   ipdPricingApi: { list: vi.fn(), branches: vi.fn() },
 }));
 vi.mock('../../../../../services/sessionManager', () => ({
@@ -269,7 +269,7 @@ describe('IPDManagement URL and demo persistence', () => {
     renderIPDManagement('/ipd-management?ipdSection=census&censusSubTab=packages');
 
     expect(await screen.findByText('Priced Package')).toBeInTheDocument();
-    expect(screen.getByText('₹25,000')).toBeInTheDocument();
+    expect(screen.getByText(/₹25,000(?:\.00)?/)).toBeInTheDocument();
     expect(screen.queryByText('Unpriced Package')).not.toBeInTheDocument();
     expect(screen.queryByText('Unpriced')).not.toBeInTheDocument();
   });

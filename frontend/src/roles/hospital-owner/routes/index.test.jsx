@@ -347,6 +347,10 @@ describe('hospital owner routes', () => {
     expect(
       await screen.findByRole('heading', { name: 'Doctor Management' }, { timeout: 5000 })
     ).toBeTruthy();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Logout' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(screen.getByText('Confirm to end your hospital session.')).toBeTruthy();
   }, 10000);
 
   it('does not show Browser Recovery in owner navigation', async () => {

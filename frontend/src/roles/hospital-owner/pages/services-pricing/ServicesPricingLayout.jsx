@@ -36,6 +36,7 @@ import { doctorFeeApi } from '../../services/api/services-pricing/doctorFeeApi';
 import PricingStats from '../../components/services-pricing/common/PricingStats';
 import PricingSearch from '../../components/services-pricing/common/PricingSearch';
 import PricingStatus from '../../components/services-pricing/common/PricingStatus';
+import { HospitalLogoutControl } from '../../../../components/HospitalLogoutDialog';
 import PricingFilters from '../../components/services-pricing/common/PricingFilters';
 import PricingHistory from '../../components/services-pricing/common/PricingHistory';
 import { useRadiologyPricing } from '../../hooks/services-pricing/useRadiologyPricing';
@@ -1017,6 +1018,7 @@ export default function ServicesPricingLayout() {
               <Bell size={18} />
               <i />
             </button>
+            <HospitalLogoutControl role="HOSPITAL_OWNER" />
             <div className="avatar avatar-owner top-avatar">AK</div>
           </div>
         </header>

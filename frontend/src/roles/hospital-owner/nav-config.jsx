@@ -15,7 +15,6 @@ const hospitalOwnerNavData = [
   { title: 'Doctor Monitoring', path: '/hospital-owner/doctor-monitoring', icon: icon('ic-analytics') },
   { title: 'Staff Overview', path: '/hospital-owner/staff-overview', icon: icon('ic-user') },
   { title: 'Profile & Security', path: '/hospital-owner/profile-security', icon: icon('ic-user') },
-  { title: 'Logout', path: '/hospital-owner/logout', icon: icon('ic-lock') },
   {
     title: 'Pricing Management',
     icon: icon('ic-analytics'),

@@ -13,11 +13,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.*;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=none", "logging.level.root=WARN",
         "hms.pricing.notification-initial-delay-ms=3600000" })
@@ -184,6 +189,38 @@ class IpdPricingPostgresTest {
                 .isEqualTo(1L);
         assertThat(jdbc.queryForObject("select catalog_status from ipd_packages where id=?", String.class, id))
                 .isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void packagesEndpointReadsTheCurrentDefinitionFromThePostgresSchema() throws Exception {
+        UUID department = UUID.randomUUID();
+        UUID packageId = UUID.randomUUID();
+        UUID categoryId = UUID.randomUUID();
+        jdbc.update(
+                "insert into departments(id,organization_id,branch_id,name,code,status,created_at,updated_at) values(?,?,?,'General','GEN','ACTIVE',now(),now())",
+                department, org, branch);
+        jdbc.update(
+                "insert into ipd_package_categories(id,organization_id,branch_id,code,name,status,created_by,created_at,updated_at) values(?,?,?,'IPC-READ','GENERAL_IPD','ACTIVE',?,now(),now())",
+                categoryId, org, branch, user);
+        jdbc.update(
+                "insert into ipd_packages(id,organization_id,branch_id,code,catalog_status,created_by) values(?,?,?,'READ_TEST','ACTIVE',?)",
+                packageId, org, branch, user);
+        jdbc.update(
+                "insert into ipd_package_versions(id,package_id,version_number,name,category,package_category_id,department_id,description,room_category,included_days,coverage_start_rule,created_by) values(?,?,1,'Standard Room Package','GENERAL_IPD',?,?,'Definition','GENERAL',1,'Legacy free text',?)",
+                UUID.randomUUID(), packageId, categoryId, department, user);
+
+        MockMvc api = MockMvcBuilders.standaloneSetup(
+                new com.hms.modules.pricing.controller.IpdPricingController(pricing, analytics,
+                        finance))
+                .build();
+        api.perform(get("/api/v1/owner/ipd-pricing/packages")
+                .param("branchId", branch.toString())
+                .param("search", "standard room"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].name").value("Standard Room Package"))
+                .andExpect(jsonPath("$.data.items[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.items[0].pricing_status").value("PRICING_REQUIRED"));
     }
 
     @Test

@@ -45,6 +45,18 @@ describe('patientApi', () => {
     );
   });
 
+  it('forwards an abort signal to patient directory requests', async () => {
+    const controller = new AbortController();
+    apiFetchMock.mockResolvedValueOnce(response({ content: [], totalElements: 0 }));
+
+    await fetchPatientDirectory({ signal: controller.signal });
+
+    expect(apiFetchMock).toHaveBeenCalledWith(
+      '/api/v1/patients?page=0&size=100',
+      { method: 'GET', signal: controller.signal }
+    );
+  });
+
   it('returns gender master content', async () => {
     apiFetchMock.mockResolvedValueOnce(response({ content: [{ id: 'g1', code: 'MALE' }] }));
     await expect(fetchGenderMasters()).resolves.toEqual([{ id: 'g1', code: 'MALE' }]);

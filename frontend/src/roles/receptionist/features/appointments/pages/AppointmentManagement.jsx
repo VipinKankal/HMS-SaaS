@@ -152,9 +152,13 @@ export function AppointmentManagement({ onBook, onToast }) {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setError('');
-    Promise.allSettled([fetchAppointmentList({ size: 100 }), fetchAppointmentBookingContext()])
+    Promise.allSettled([
+      fetchAppointmentList({ size: 100, signal: controller.signal }),
+      fetchAppointmentBookingContext({ signal: controller.signal }),
+    ])
       .then(([appointmentsResult, contextResult]) => {
         if (!active) return;
         const failures = [];
@@ -176,6 +180,7 @@ export function AppointmentManagement({ onBook, onToast }) {
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [reloadKey]);
 

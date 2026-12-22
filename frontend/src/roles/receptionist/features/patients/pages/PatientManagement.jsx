@@ -117,10 +117,11 @@ export function PatientManagement({
   useEffect(() => {
     if (!selectedPatientId) return undefined;
     let active = true;
+    const controller = new AbortController();
     setProfile(null);
     setProfileError('');
     setProfileLoading(true);
-    fetchPatientProfile(selectedPatientId)
+    fetchPatientProfile(selectedPatientId, { signal: controller.signal })
       .then((result) => {
         if (active) setProfile(result);
       })
@@ -132,6 +133,7 @@ export function PatientManagement({
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [selectedPatientId]);
 
@@ -144,10 +146,16 @@ export function PatientManagement({
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setError('');
     const timer = setTimeout(() => {
-      fetchPatientDirectory({ query: query.trim(), page, size: PAGE_SIZE })
+      fetchPatientDirectory({
+        query: query.trim(),
+        page,
+        size: PAGE_SIZE,
+        signal: controller.signal,
+      })
         .then((page) => {
           if (active) {
             setRecords((page?.content ?? []).map(toUiPatient));
@@ -170,6 +178,7 @@ export function PatientManagement({
     return () => {
       active = false;
       clearTimeout(timer);
+      controller.abort();
     };
   }, [query, reloadKey, page]);
 

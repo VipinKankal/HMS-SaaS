@@ -6,18 +6,18 @@ export const servicePricingApi = {
 
   getBranches: () => apiRequest('/api/v1/me/branches'),
 
-  getLaboratoryPricing: (branchId, search = '') => {
+  getLaboratoryPricing: (branchId, search = '', options = {}) => {
     const query = new URLSearchParams();
     if (branchId) query.set('branchId', branchId);
     if (search) query.set('search', search);
-    return apiRequest(`/api/v1/laboratory/pricing${query.size ? `?${query}` : ''}`);
+    return apiRequest(`/api/v1/laboratory/pricing${query.size ? `?${query}` : ''}`, options);
   },
 
-  getRadiologyPricing: (branchId, search = '') => {
+  getRadiologyPricing: (branchId, search = '', options = {}) => {
     const query = new URLSearchParams();
     if (branchId) query.set('branchId', branchId);
     if (search) query.set('search', search);
-    return apiRequest(`/api/v1/owner/radiology-pricing/services${query.size ? `?${query}` : ''}`);
+    return apiRequest(`/api/v1/owner/radiology-pricing/services${query.size ? `?${query}` : ''}`, options);
   },
 
   getIpdPricing: (branchId, search = '', page = 0, size = 100) => {

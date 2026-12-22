@@ -115,6 +115,18 @@ describe('PatientServiceBookingModal', () => {
     });
   });
 
+  it('aborts the active-admission request when the booking modal closes', async () => {
+    const { unmount } = render(
+      <PatientServiceBookingModal open type="LAB" onClose={vi.fn()} />
+    );
+    await waitFor(() => expect(fetchAllAdmissions).toHaveBeenCalledOnce());
+
+    const { signal } = fetchAllAdmissions.mock.calls[0][2];
+    expect(signal).toBeInstanceOf(AbortSignal);
+    unmount();
+    expect(signal.aborted).toBe(true);
+  });
+
   afterEach(() => {
     cleanup();
   });
@@ -130,7 +142,12 @@ describe('PatientServiceBookingModal', () => {
     expect(screen.getByLabelText('Current time')).toHaveAttribute('readonly');
     expect(screen.getByText(/These fields do not schedule a service/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Selected patient details' })).not.toBeInTheDocument();
-    await waitFor(() => expect(fetchPatientOpdVisits).toHaveBeenCalledWith('patient-1'));
+    await waitFor(() =>
+      expect(fetchPatientOpdVisits).toHaveBeenCalledWith(
+        'patient-1',
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      )
+    );
     fireEvent.click(screen.getByRole('checkbox', { name: `Select ${serviceLabel}` }));
   }
 

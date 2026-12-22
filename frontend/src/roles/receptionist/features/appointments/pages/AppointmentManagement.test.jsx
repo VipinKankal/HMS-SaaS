@@ -150,7 +150,10 @@ describe('AppointmentManagement', () => {
     expect(await screen.findByText(/Booked/)).toBeTruthy();
     expect(screen.getByText('APT-001')).toBeTruthy();
     expect(screen.getByText('Payment · PARTIALLY PAID')).toBeTruthy();
-    expect(mocks.fetchAppointmentList).toHaveBeenCalledWith({ size: 100 });
+    expect(mocks.fetchAppointmentList).toHaveBeenCalledWith({
+      size: 100,
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it('keeps appointments visible when branch timezone lookup fails', async () => {

@@ -120,7 +120,12 @@ async function chooseDoctor(department = CARDIOLOGY_ID) {
   fireEvent.change(screen.getByLabelText('Department *'), {
     target: { value: department },
   });
-  await waitFor(() => expect(mocks.fetchBookingDoctors).toHaveBeenCalledWith(department));
+  await waitFor(() =>
+    expect(mocks.fetchBookingDoctors).toHaveBeenCalledWith(
+      department,
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+  );
   const doctorSelect = screen.getByLabelText('Doctor *');
   await waitFor(() => expect(doctorSelect.disabled).toBe(false));
   fireEvent.change(doctorSelect, { target: { value: department === CARDIOLOGY_ID ? 'doctor-cardio' : 'doctor-ortho' } });
@@ -197,6 +202,16 @@ describe('AppointmentBookingPage', () => {
   });
 
   afterEach(cleanup);
+
+  it('aborts mount-time requests when the booking page unmounts', async () => {
+    const { unmount } = render(<AppointmentBookingPage />);
+    await waitFor(() => expect(mocks.fetchAppointmentList).toHaveBeenCalledOnce());
+
+    const { signal } = mocks.fetchAppointmentList.mock.calls[0][0];
+    expect(signal).toBeInstanceOf(AbortSignal);
+    unmount();
+    expect(signal.aborted).toBe(true);
+  });
 
   it('shows the current branch consultation types and hides the default branch field', async () => {
     mocks.fetchAppointmentTypes.mockResolvedValueOnce({
@@ -314,7 +329,12 @@ describe('AppointmentBookingPage', () => {
       .not.toContain('Internal Medicine');
 
     fireEvent.change(screen.getByLabelText('Department *'), { target: { value: ORTHOPEDICS_ID } });
-    await waitFor(() => expect(mocks.fetchBookingDoctors).toHaveBeenCalledWith(ORTHOPEDICS_ID));
+    await waitFor(() =>
+      expect(mocks.fetchBookingDoctors).toHaveBeenCalledWith(
+        ORTHOPEDICS_ID,
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      )
+    );
     await waitFor(() => expect(doctorSelect.value).toBe(''));
     expect([...doctorSelect.options].map((option) => option.value)).toContain('doctor-ortho');
     expect([...doctorSelect.options].map((option) => option.value)).not.toContain('doctor-cardio');

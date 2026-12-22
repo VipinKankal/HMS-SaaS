@@ -103,6 +103,16 @@ describe('IPDAdmissionForm', () => {
     });
   });
 
+  it('aborts initial bed and doctor list requests on unmount', async () => {
+    const { unmount } = render(<IPDAdmissionForm sessionRole="RECEPTIONIST" />);
+    await waitFor(() => expect(fetchAllBeds).toHaveBeenCalledOnce());
+
+    const { signal } = fetchAllBeds.mock.calls[0][1];
+    expect(signal).toBeInstanceOf(AbortSignal);
+    unmount();
+    expect(signal.aborted).toBe(true);
+  });
+
   it('closes through both Close and Cancel callbacks', async () => {
     const onCancel = vi.fn();
     render(<IPDAdmissionForm onCancel={onCancel} />);

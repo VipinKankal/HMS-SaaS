@@ -440,10 +440,26 @@ describe('BillingPayments', () => {
     expect(within(popup).getByText('New room rate: Not billed yet')).toBeInTheDocument();
     expect(currentTransferIcon).toHaveAttribute('aria-expanded', 'true');
 
-    expect(fetchBedTransferHistory).toHaveBeenCalledWith('admission-1', 'RECEPTIONIST');
-    expect(fetchBedTransferHistory).toHaveBeenCalledWith('admission-discharged', 'RECEPTIONIST');
-    expect(fetchAdmissionBedStayRates).toHaveBeenCalledWith('admission-1', 'RECEPTIONIST');
-    expect(fetchAdmissionBedStayRates).toHaveBeenCalledWith('admission-discharged', 'RECEPTIONIST');
+    expect(fetchBedTransferHistory).toHaveBeenCalledWith(
+      'admission-1',
+      'RECEPTIONIST',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(fetchBedTransferHistory).toHaveBeenCalledWith(
+      'admission-discharged',
+      'RECEPTIONIST',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(fetchAdmissionBedStayRates).toHaveBeenCalledWith(
+      'admission-1',
+      'RECEPTIONIST',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(fetchAdmissionBedStayRates).toHaveBeenCalledWith(
+      'admission-discharged',
+      'RECEPTIONIST',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
   it('hides draft invoices, shows IPD service items and filters only issued balances', async () => {
@@ -703,7 +719,11 @@ describe('BillingPayments', () => {
     const opdAmount = within(opdRow).getAllByRole('cell')[4];
     expect(opdAmount).toHaveTextContent('400');
     expect(opdAmount).not.toHaveTextContent('Running');
-    expect(fetchAdmissionBillingPreview).toHaveBeenCalledWith('admission-1', 'RECEPTIONIST');
+    expect(fetchAdmissionBillingPreview).toHaveBeenCalledWith(
+      'admission-1',
+      'RECEPTIONIST',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(postAdmissionAccruedCharges).toHaveBeenCalledWith('admission-1');
   });
 

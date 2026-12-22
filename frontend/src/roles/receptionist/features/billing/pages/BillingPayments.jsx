@@ -329,7 +329,9 @@ export function BillingPayments({ onToast }) {
 
   useEffect(() => {
     let active = true;
-    fetchPaymentMethods()
+    const controller = new AbortController();
+    const requestOptions = { signal: controller.signal };
+    fetchPaymentMethods(requestOptions)
       .then((methodRows) => {
         if (!active) return;
         setPaymentMethods(methodRows);
@@ -339,7 +341,7 @@ export function BillingPayments({ onToast }) {
       });
 
     if (canViewPayments) {
-      fetchPatientPayments()
+      fetchPatientPayments(undefined, requestOptions)
         .then((rows) => {
           if (active) setDashboardPayments(rows);
         })
@@ -349,7 +351,7 @@ export function BillingPayments({ onToast }) {
     }
 
     if (canViewRefunds) {
-      fetchPatientRefunds()
+      fetchPatientRefunds(undefined, requestOptions)
         .then((rows) => {
           if (active) setDashboardRefunds(rows);
         })
@@ -358,7 +360,7 @@ export function BillingPayments({ onToast }) {
         });
     }
 
-    fetchBillingRecords()
+    fetchBillingRecords(requestOptions)
       .then(async (billRows) => {
         if (!active) return;
         setBillingRecords(billRows);
@@ -369,7 +371,11 @@ export function BillingPayments({ onToast }) {
           let totalPages = 1;
           const details = {};
           while (page < totalPages && Object.keys(details).length < patientIds.size) {
-            const result = await fetchPatientDirectory({ page, size: 100 });
+            const result = await fetchPatientDirectory({
+              page,
+              size: 100,
+              signal: controller.signal,
+            });
             (result?.content ?? []).forEach((row) => {
               if (patientIds.has(row.id)) {
                 details[row.id] = { name: getPatientName(row), uhid: row.uhid || '' };
@@ -392,6 +398,7 @@ export function BillingPayments({ onToast }) {
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [canViewPayments, canViewRefunds]);
 
@@ -417,14 +424,15 @@ export function BillingPayments({ onToast }) {
       };
     }
 
+    const controller = new AbortController();
     let refreshing = false;
     const refreshRunningIpdBills = async () => {
-      if (refreshing) return;
+      if (refreshing || controller.signal.aborted) return;
       refreshing = true;
       try {
         const [admissionPage, dischargedAdmissionPage] = await Promise.all([
-          fetchAllAdmissions('RECEPTIONIST', 'ADMITTED'),
-          fetchAllAdmissions('RECEPTIONIST', 'DISCHARGED'),
+          fetchAllAdmissions('RECEPTIONIST', 'ADMITTED', { signal: controller.signal }),
+          fetchAllAdmissions('RECEPTIONIST', 'DISCHARGED', { signal: controller.signal }),
         ]);
         const admissions = admissionPage.content.filter(
           (admission) =>
@@ -441,11 +449,15 @@ export function BillingPayments({ onToast }) {
         const invoiceAdmissionIds = new Set(invoiceAdmissions.map((admission) => admission.id));
         const patientIds = [...new Set(invoiceAdmissions.map((admission) => admission.patientId))];
         const [chargePages, transferHistoryEntries] = await Promise.all([
-          Promise.all(patientIds.map((patientId) => fetchPatientCharges(patientId))),
+          Promise.all(patientIds.map((patientId) =>
+            fetchPatientCharges(patientId, { signal: controller.signal })
+          )),
           Promise.all(
             invoiceAdmissions.map(async (admission) => [
               admission.id,
-              await fetchBedTransferHistory(admission.id, 'RECEPTIONIST'),
+              await fetchBedTransferHistory(admission.id, 'RECEPTIONIST', {
+                signal: controller.signal,
+              }),
             ])
           ),
         ]);
@@ -463,7 +475,9 @@ export function BillingPayments({ onToast }) {
         const bedStayRateEntries = await Promise.all(
           [...transferredAdmissionIds].map(async (admissionId) => [
             admissionId,
-            await fetchAdmissionBedStayRates(admissionId, 'RECEPTIONIST'),
+            await fetchAdmissionBedStayRates(admissionId, 'RECEPTIONIST', {
+              signal: controller.signal,
+            }),
           ])
         );
         const bedStayRatesByAdmissionId = new Map(bedStayRateEntries);
@@ -527,11 +541,17 @@ export function BillingPayments({ onToast }) {
 
         const previews = await Promise.all(
           [...latestInvoiceByAdmission.keys()].map(async (admissionId) => {
+            if (controller.signal.aborted) return null;
             const accrual = await postAdmissionAccruedCharges(admissionId);
             const [preview, ledger] = await Promise.all([
-              fetchAdmissionBillingPreview(admissionId, 'RECEPTIONIST'),
-              fetchAdmissionBillingLedger(admissionId, 'RECEPTIONIST'),
+              fetchAdmissionBillingPreview(admissionId, 'RECEPTIONIST', {
+                signal: controller.signal,
+              }),
+              fetchAdmissionBillingLedger(admissionId, 'RECEPTIONIST', {
+                signal: controller.signal,
+              }),
             ]);
+            if (controller.signal.aborted) return null;
             if (!accrual?.billId || !accrual.bill) {
               throw new Error('The IPD accrual response did not include the refreshed invoice.');
             }
@@ -546,7 +566,7 @@ export function BillingPayments({ onToast }) {
         );
         const nextRunningBills = {};
         const updatedBillsById = new Map();
-        previews.forEach(({ admissionId, invoiceId, accrual, preview, ledger }) => {
+        previews.filter(Boolean).forEach(({ admissionId, invoiceId, accrual, preview, ledger }) => {
           if (preview.finalCalculation) return;
           if (!nextRunningBills[invoiceId]) nextRunningBills[invoiceId] = [];
           nextRunningBills[invoiceId].push({
@@ -599,6 +619,7 @@ export function BillingPayments({ onToast }) {
     return () => {
       active = false;
       clearInterval(intervalId);
+      controller.abort();
     };
   }, [billingRecords, billingRecordsLoading, canPostIpdCharges, canViewIpdAdmissions]);
 

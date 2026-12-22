@@ -25,6 +25,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -133,7 +135,8 @@ class AuthControllerHostLoginTest {
                                 .contains("HttpOnly")
                                 .contains("Secure")
                                 .contains("SameSite=Strict")
-                                .contains("Path=/api/v1/auth/hospital/session-recovery/logout");
+                                .contains("Path=/api/v1/auth/hospital/session-recovery-v2/"
+                                                + sessionId + "/logout");
                 assertThat(response.getBody().data().toString())
                                 .contains("recoveryEnabled=true")
                                 .doesNotContain("resetToken")
@@ -223,11 +226,113 @@ class AuthControllerHostLoginTest {
                 assertThat(response.getHeaders().get("Set-Cookie"))
                                 .anySatisfy(cookie -> assertThat(cookie).contains("hms-hospital-refresh-" + sessionId))
                                 .anySatisfy(cookie -> assertThat(cookie).contains("hms-hospital-csrf-" + sessionId))
-                                .noneSatisfy(cookie -> assertThat(cookie).contains("hms-refresh-token"))
-                                .noneSatisfy(cookie -> assertThat(cookie).contains("; Secure"));
+                                .noneSatisfy(cookie -> assertThat(cookie).startsWith("hms-refresh-token="))
+                                .noneSatisfy(cookie -> assertThat(cookie)
+                                                .startsWith("hms-hospital-refresh-").contains("; Secure"))
+                                .noneSatisfy(cookie -> assertThat(cookie)
+                                                .startsWith("hms-hospital-csrf-").contains("; Secure"));
                 verify(authService).loginHospitalV2(eq(request), eq(organizationId), eq(host), any(), any());
                 verify(authService, never()).login(eq(request), any(), any(), any());
                 verify(authService, never()).loginPlatform(any(), any(), any());
+        }
+
+        @Test
+        void tenantV2LoginExpiresAllCookiesForRetiredSessionsAndHistoricalRecoveryPaths() {
+                UUID organizationId = UUID.randomUUID();
+                UUID sessionId = UUID.randomUUID();
+                UUID retiredSessionId = UUID.randomUUID();
+                String host = "gajanan-hospital.localhost";
+                LoginRequest request = new LoginRequest("owner@example.test", "pw");
+                MockHttpServletRequest servletRequest = request(host);
+                servletRequest.addHeader("X-HMS-Refresh-Protocol", "session-v2");
+                when(resolver.classify(host))
+                                .thenReturn(new HostResolution(HostType.TENANT, host, organizationId));
+                when(resolver.requireKnownOrganizationForLogin(host)).thenReturn(organizationId);
+                when(authService.loginHospitalV2(eq(request), eq(organizationId), eq(host), any(), any()))
+                                .thenReturn(authResponse(sessionId, "opaque-session-refresh-token",
+                                                List.of(retiredSessionId)));
+
+                var response = controller.login(request, servletRequest, null);
+                var cookies = response.getHeaders().get("Set-Cookie");
+
+                assertThat(cookies)
+                                .anySatisfy(cookie -> assertThat(cookie)
+                                                .contains("hms-hospital-refresh-" + retiredSessionId)
+                                                .contains("Max-Age=0"))
+                                .anySatisfy(cookie -> assertThat(cookie)
+                                                .contains("hms-hospital-csrf-" + retiredSessionId)
+                                                .contains("Max-Age=0"))
+                                .anySatisfy(cookie -> assertThat(cookie)
+                                                .contains("__Secure-hms-hospital-recovery-" + retiredSessionId)
+                                                .contains("Max-Age=0")
+                                                .contains("Path=/api/v1/auth/hospital/session-recovery-v2/"
+                                                                + retiredSessionId + "/logout"))
+                                .anySatisfy(cookie -> assertThat(cookie)
+                                                .contains("__Secure-hms-hospital-recovery-" + retiredSessionId)
+                                                .contains("Max-Age=0")
+                                                .contains("Path=/api/v1/auth/hospital/session-recovery/;"))
+                                .anySatisfy(cookie -> assertThat(cookie)
+                                                .contains("__Secure-hms-hospital-recovery-" + retiredSessionId)
+                                                .contains("Max-Age=0")
+                                                .contains("Path=/api/v1/auth/hospital/session-recovery/logout"));
+        }
+
+        @Test
+        void repeatedV2LoginReplacementDoesNotAccumulateSessionCookies() {
+                UUID organizationId = UUID.randomUUID();
+                String host = "gajanan-hospital.localhost";
+                Map<String, String> cookieJar = new HashMap<>();
+                UUID retiredSessionId = null;
+                when(resolver.classify(host))
+                                .thenReturn(new HostResolution(HostType.TENANT, host, organizationId));
+                when(resolver.requireKnownOrganizationForLogin(host)).thenReturn(organizationId);
+
+                for (int cycle = 0; cycle < 4; cycle++) {
+                        UUID sessionId = UUID.randomUUID();
+                        UUID previousSessionId = retiredSessionId;
+                        LoginRequest request = new LoginRequest("owner" + cycle + "@example.test", "pw");
+                        MockHttpServletRequest servletRequest = request(host);
+                        servletRequest.addHeader("X-HMS-Refresh-Protocol", "session-v2");
+                        List<UUID> retired = retiredSessionId == null ? List.of() : List.of(retiredSessionId);
+                        when(authService.loginHospitalV2(
+                                        eq(request), eq(organizationId), eq(host), any(), any()))
+                                        .thenReturn(authResponse(sessionId, "refresh-" + cycle, retired));
+
+                        var response = controller.login(request, servletRequest, null);
+                        applyCookieHeaders(cookieJar, response.getHeaders().get("Set-Cookie"));
+                        if (previousSessionId != null) {
+                                assertThat(cookieJar.keySet())
+                                                .noneMatch(key -> key.startsWith(
+                                                                "__Secure-hms-hospital-recovery-"
+                                                                                + previousSessionId + "|"));
+                        }
+
+                        String recoveryName = "__Secure-hms-hospital-recovery-" + sessionId;
+                        cookieJar.put(recoveryName + "|/api/v1/auth/hospital/session-recovery-v2/"
+                                        + sessionId + "/logout", recoveryName + "=proof");
+                        cookieJar.put(recoveryName + "|/api/v1/auth/hospital/session-recovery/",
+                                        recoveryName + "=legacy-proof");
+                        cookieJar.put(recoveryName + "|/api/v1/auth/hospital/session-recovery/logout",
+                                        recoveryName + "=older-proof");
+                        assertThat(cookieJar).hasSize(5);
+                        retiredSessionId = sessionId;
+                }
+        }
+
+        private static void applyCookieHeaders(Map<String, String> jar, List<String> cookies) {
+                for (String cookie : cookies) {
+                        int valueEnd = cookie.indexOf(';');
+                        String nameValue = valueEnd < 0 ? cookie : cookie.substring(0, valueEnd);
+                        String name = nameValue.substring(0, nameValue.indexOf('='));
+                        String path = java.util.Arrays.stream(cookie.split(";"))
+                                        .map(attribute -> attribute.trim())
+                                        .filter(attribute -> attribute.startsWith("Path="))
+                                        .map(attribute -> attribute.substring("Path=".length()))
+                                        .findFirst().orElse("/");
+                        String key = name + "|" + path;
+                        if (cookie.contains("Max-Age=0")) jar.remove(key);
+                        else jar.put(key, nameValue);
+                }
         }
 
         @Test
@@ -414,9 +519,53 @@ class AuthControllerHostLoginTest {
                 assertCookie(cookies, "hms-hospital-csrf-" + sessionId, true, false, "2592000");
                 assertCookie(cookies, "hms-hospital-refresh-" + revokedSessionId, true, true, "0");
                 assertCookie(cookies, "hms-hospital-csrf-" + revokedSessionId, true, false, "0");
+                assertThat(cookies)
+                                .anySatisfy(cookie -> assertThat(cookie)
+                                                .contains("__Secure-hms-hospital-recovery-" + revokedSessionId)
+                                                .contains("Max-Age=0")
+                                                .contains("Path=/api/v1/auth/hospital/session-recovery/;"))
+                                .anySatisfy(cookie -> assertThat(cookie)
+                                                .contains("__Secure-hms-hospital-recovery-" + revokedSessionId)
+                                                .contains("Max-Age=0")
+                                                .contains("Path=/api/v1/auth/hospital/session-recovery/logout"));
                 assertThat(response.getBody().data().refreshToken()).isNull();
                 verify(authService).refreshHospital(
                                 new com.hms.modules.auth.dto.request.RefreshRequest(refreshToken), host, sessionId);
+        }
+
+        @Test
+        void hospitalV2RefreshSweepsHistoricalRecoveryPathsForActiveSession() {
+                UUID sessionId = UUID.randomUUID();
+                String host = "citycare.hms.com";
+                String csrfToken = "session-csrf-token";
+                when(resolver.classify(host)).thenReturn(new HostResolution(HostType.TENANT, host, UUID.randomUUID()));
+                MockHttpServletRequest request = request(host);
+                request.addHeader("X-HMS-Refresh-Protocol", "session-v2");
+                request.addHeader("X-HMS-Refresh-Session-Id", sessionId.toString());
+                request.addHeader("X-CSRF-Token", csrfToken);
+                request.setCookies(
+                                new Cookie("hms-hospital-refresh-" + sessionId, "opaque-refresh-token"),
+                                new Cookie("hms-hospital-csrf-" + sessionId, csrfToken));
+                when(authService.refreshHospital(any(), eq(host), eq(sessionId)))
+                                .thenReturn(authResponse(sessionId, "rotated-refresh-token"));
+
+                var response = controllerWithCookieSecure(true).refresh(null, request, null);
+                var cookies = response.getHeaders().get("Set-Cookie");
+
+                assertThat(cookies)
+                                .anySatisfy(cookie -> assertThat(cookie)
+                                                .contains("__Secure-hms-hospital-recovery-" + sessionId)
+                                                .contains("Max-Age=0")
+                                                .contains("Path=/api/v1/auth/hospital/session-recovery/;"))
+                                .anySatisfy(cookie -> assertThat(cookie)
+                                                .contains("__Secure-hms-hospital-recovery-" + sessionId)
+                                                .contains("Max-Age=0")
+                                                .contains("Path=/api/v1/auth/hospital/session-recovery/logout"))
+                                .noneSatisfy(cookie -> assertThat(cookie)
+                                                .contains("__Secure-hms-hospital-recovery-" + sessionId)
+                                                .contains("Path=/api/v1/auth/hospital/session-recovery-v2/"
+                                                                + sessionId + "/logout")
+                                                .contains("Max-Age=0"));
         }
 
         @Test

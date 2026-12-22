@@ -25,6 +25,12 @@ function createStorage() {
   };
 }
 
+function pendingLogoutCount(targetStorage) {
+  return [...Array(targetStorage.length).keys()]
+    .map((index) => targetStorage.key(index))
+    .filter((key) => key?.startsWith('hms-hospital-pending-logout:')).length;
+}
+
 describe('tenant-origin session transport', () => {
   let storage;
   let tabStorage;
@@ -222,7 +228,7 @@ describe('tenant-origin session transport', () => {
 
     expect(manager.getAuth()).toBeNull();
     expect(fetchMock).toHaveBeenCalledWith(
-      new URL('/api/v1/auth/hospital/session-recovery/logout', location.origin),
+      new URL(`/api/v1/auth/hospital/session-recovery-v2/${SESSION_ID}/logout`, location.origin),
       expect.objectContaining({
         credentials: 'include',
         headers: expect.objectContaining({ get: expect.any(Function) }),
@@ -250,7 +256,7 @@ describe('tenant-origin session transport', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url.pathname).toBe('/api/v1/auth/hospital/session-recovery/logout');
+    expect(url.pathname).toBe(`/api/v1/auth/hospital/session-recovery-v2/${SESSION_ID}/logout`);
     expect(options.headers.get('X-HMS-Refresh-Session-Id')).toBe(SESSION_ID);
     expect(options.headers.has('X-CSRF-Token')).toBe(false);
     expect(options.headers.has('Authorization')).toBe(false);
@@ -291,6 +297,106 @@ describe('tenant-origin session transport', () => {
     setHospitalRoleAuth('RECEPTIONIST', { accessToken: 'new-hospital-session' });
     expect(getSessionManager('RECEPTIONIST').getAuth().accessToken).toBe('new-hospital-session');
     expect(platform.getAuth().accessToken).toBe('platform-session');
+  });
+
+  it('serializes session replacement logout requests', async () => {
+    const secondSessionId = 'e40d38cb-4bdb-40d1-89b9-7ea0b32e4022';
+    const newSessionId = '95e91a4e-1b9a-4a80-8b6a-4db425e63eea';
+    clearHospitalAuth();
+    document.cookie = [
+      `hms-hospital-csrf-${SESSION_ID}=old-csrf`,
+      `hms-hospital-csrf-${secondSessionId}=other-csrf`,
+    ].join('; ');
+    let finishFirstRequest;
+    let finishSecondRequest;
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => new Promise((resolve) => { finishFirstRequest = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishSecondRequest = resolve; }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const replacement = replaceHospitalAuth(newSessionId);
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    finishFirstRequest(new Response('{}', { status: 401 }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    finishSecondRequest(new Response('{}', { status: 200 }));
+    await replacement;
+  });
+
+  it('limits old-session cleanup to ten sessions per batch', async () => {
+    clearHospitalAuth();
+    vi.useFakeTimers();
+    const oldSessionIds = Array.from({ length: 12 }, (_, index) =>
+      `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`);
+    document.cookie = oldSessionIds
+      .map((sessionId) => `hms-hospital-csrf-${sessionId}=csrf`)
+      .join('; ');
+    const newSessionId = '95e91a4e-1b9a-4a80-8b6a-4db425e63eea';
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await replaceHospitalAuth(newSessionId);
+    expect(fetchMock).toHaveBeenCalledTimes(10);
+    expect(pendingLogoutCount(storage)).toBe(2);
+
+    await vi.runOnlyPendingTimersAsync();
+    expect(fetchMock).toHaveBeenCalledTimes(12);
+    expect(pendingLogoutCount(storage)).toBe(0);
+  });
+
+  it('deduplicates the same recovery logout across independent tab managers', async () => {
+    const firstTab = await import('./sessionManager.js?tab=first');
+    const secondTab = await import('./sessionManager.js?tab=second');
+    const newSessionId = '95e91a4e-1b9a-4a80-8b6a-4db425e63eea';
+    const lockQueues = new Map();
+    const requestLock = vi.fn((name, _options, action) => {
+      const previous = lockQueues.get(name) || Promise.resolve();
+      const current = previous.then(action);
+      lockQueues.set(name, current.catch(() => undefined));
+      return current;
+    });
+    vi.stubGlobal('navigator', { locks: { request: requestLock } });
+    clearHospitalAuth();
+    firstTab.clearHospitalAuth();
+    secondTab.clearHospitalAuth();
+    document.cookie = `hms-hospital-csrf-${SESSION_ID}=csrf`;
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await Promise.all([
+      firstTab.replaceHospitalAuth(newSessionId),
+      secondTab.replaceHospitalAuth(newSessionId),
+    ]);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(requestLock).toHaveBeenCalledWith(
+      `hms-hospital-session-logout:${SESSION_ID}`,
+      expect.objectContaining({ mode: 'exclusive' }),
+      expect.any(Function),
+    );
+  });
+
+  it('cancels a stale cleanup job when a later successful login replaces it', async () => {
+    clearHospitalAuth();
+    document.cookie = `hms-hospital-csrf-${SESSION_ID}=csrf`;
+    let firstSignal;
+    const fetchMock = vi.fn()
+      .mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
+        firstSignal = options.signal;
+        options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+      }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const firstLogin = replaceHospitalAuth('95e91a4e-1b9a-4a80-8b6a-4db425e63eea');
+    await vi.waitFor(() => expect(firstSignal).toBeTruthy());
+    const secondLogin = replaceHospitalAuth('e40d38cb-4bdb-40d1-89b9-7ea0b32e4022');
+    await Promise.all([firstLogin, secondLogin]);
+
+    expect(firstSignal.aborted).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('clears an old tab when the storage fallback reports hospital login replacement', () => {
@@ -385,6 +491,34 @@ describe('tenant-origin session transport', () => {
       roles: ['RECEPTIONIST'],
       permissions: ['RECEPTION_VIEW'],
     });
+  });
+
+  it('shares the current-user request between session verification and profile consumers', async () => {
+    const manager = new SessionManager('shared-profile-session', 'RECEPTIONIST');
+    manager.setAuth({ accessToken: 'verified-access', sessionId: SESSION_ID });
+    let resolveFetch;
+    const fetchMock = vi.fn(() => new Promise((resolve) => { resolveFetch = resolve; }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const profileRequest = manager.getCurrentUser();
+    const verificationRequest = manager.verifySession();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    resolveFetch(new Response(JSON.stringify({
+      success: true,
+      data: {
+        id: 'backend-user',
+        roles: ['RECEPTIONIST'],
+        permissions: ['RECEPTION_VIEW'],
+        features: [],
+      },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+    const [profile, verified] = await Promise.all([profileRequest, verificationRequest]);
+    expect(profile.body.data.id).toBe('backend-user');
+    expect(verified.user.id).toBe('backend-user');
+    await manager.getCurrentUser();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a locally cached role that the backend does not grant', async () => {
@@ -942,7 +1076,8 @@ describe('tenant-origin session transport', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const [, options] = fetchMock.mock.calls[1];
-    expect(fetchMock.mock.calls[1][0].pathname).toBe('/api/v1/auth/hospital/session-recovery/logout');
+    expect(fetchMock.mock.calls[1][0].pathname)
+      .toBe(`/api/v1/auth/hospital/session-recovery-v2/${SESSION_ID}/logout`);
     expect(options.headers.get('X-HMS-Refresh-Session-Id')).toBe(SESSION_ID);
     expect(options.headers.has('X-CSRF-Token')).toBe(false);
     expect(options.headers.has('Authorization')).toBe(false);
@@ -965,7 +1100,8 @@ describe('tenant-origin session transport', () => {
 
     await Promise.resolve();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0].pathname).toBe('/api/v1/auth/hospital/session-recovery/logout');
+    expect(fetchMock.mock.calls[0][0].pathname)
+      .toBe(`/api/v1/auth/hospital/session-recovery-v2/${SESSION_ID}/logout`);
     resolveRequest(new Response(null, { status: 200 }));
     await expect(first).resolves.toBeUndefined();
     await expect(second).resolves.toBeUndefined();

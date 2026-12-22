@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ClipboardList, Clock3, Eye, FlaskConical, ScanLine, X } from 'lucide-react';
+import '../styles/BillingPayments.css';
 
-import PatientServiceBookingModal from '../components/PatientServiceBookingModal';
+import { useMemo, useState, useEffect, useCallback } from 'react';
+import { X, Eye, Clock3, ScanLine, CheckCircle2, FlaskConical, ClipboardList } from 'lucide-react';
+
 import { fetchBillingRecords } from '../services/billingApi';
 import { fetchPatientDirectory } from '../../patients/services/patientApi';
 import { getSessionManager } from '../../../../../services/sessionManager';
-import '../styles/BillingPayments.css';
+import PatientServiceBookingModal from '../components/PatientServiceBookingModal';
 
 const money = (value) =>
   new Intl.NumberFormat('en-IN', {
@@ -34,11 +35,12 @@ export default function DepartmentBillingPage({ type, onToast }) {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [viewError, setViewError] = useState('');
 
-  const loadRecords = async () => {
+  const loadRecords = useCallback(async (signal) => {
     setLoading(true);
     setError('');
     try {
-      const billingRecords = await fetchBillingRecords();
+      const billingRecords = await fetchBillingRecords({ signal });
+      if (signal?.aborted) return;
       setRecords(billingRecords);
 
       const patientIds = [
@@ -52,19 +54,23 @@ export default function DepartmentBillingPage({ type, onToast }) {
 
       const names = new Map();
       try {
-        const result = await fetchPatientDirectory({ page: 0, size: 100 });
+        const result = await fetchPatientDirectory({ page: 0, size: 100, signal });
         (result?.content ?? []).forEach((patient) => {
           if (patientIds.includes(patient.id)) names.set(patient.id, patientName(patient));
         });
       } catch {
+        if (signal?.aborted) return;
         patientIds.forEach((patientId) => names.set(patientId, 'Name unavailable'));
       }
+      if (signal?.aborted) return;
       const bookingMap = new Map();
       const bookingRecordMap = new Map();
       const endpoint = isLab ? '/api/v1/lab-orders' : '/api/v1/radiology/orders';
       const orderResponse = await getSessionManager('RECEPTIONIST').apiFetch(
-        endpoint + '?page=0&size=100'
+        endpoint + '?page=0&size=100',
+        { signal }
       );
+      if (signal?.aborted) return;
       const orderBody = await orderResponse.json().catch(() => null);
       if (orderResponse.ok && orderBody?.success !== false) {
         const orderData = orderBody?.data ?? orderBody;
@@ -88,7 +94,8 @@ export default function DepartmentBillingPage({ type, onToast }) {
             const sessionManager = getSessionManager('RECEPTIONIST');
             if (isLab) {
               const response = await sessionManager.apiFetch(
-                `/api/v1/lab-reports/order/${encodeURIComponent(booking.id)}`
+                `/api/v1/lab-reports/order/${encodeURIComponent(booking.id)}`,
+                { signal }
               );
               const body = await response.json().catch(() => null);
               const report = body?.data ?? body;
@@ -97,7 +104,8 @@ export default function DepartmentBillingPage({ type, onToast }) {
             }
 
             const studiesResponse = await sessionManager.apiFetch(
-              `/api/v1/radiology/studies?orderId=${encodeURIComponent(booking.id)}&page=0&size=100`
+              `/api/v1/radiology/studies?orderId=${encodeURIComponent(booking.id)}&page=0&size=100`,
+              { signal }
             );
             const studiesBody = await studiesResponse.json().catch(() => null);
             const studyData = studiesBody?.data ?? studiesBody;
@@ -108,31 +116,37 @@ export default function DepartmentBillingPage({ type, onToast }) {
             }
 
             const reportResponse = await sessionManager.apiFetch(
-              `/api/v1/radiology/studies/${encodeURIComponent(study.id)}/report`
+              `/api/v1/radiology/studies/${encodeURIComponent(study.id)}/report`,
+              { signal }
             );
             const reportBody = await reportResponse.json().catch(() => null);
             const report = reportBody?.data ?? reportBody;
             statuses.set(billId, reportResponse.ok && report?.status ? report.status : 'Pending');
-          } catch {
+          } catch (failure) {
+            if (signal?.aborted) throw failure;
             statuses.set(billId, 'Pending');
           }
         })
       );
 
+      if (signal?.aborted) return;
       setBookingIds(bookingMap);
       setBookingRecords(bookingRecordMap);
       setReportStatuses(statuses);
       setPatientNames(names);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Billing records could not be loaded.');
+      if (!signal?.aborted)
+        setError(failure instanceof Error ? failure.message : 'Billing records could not be loaded.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  };
+  }, [isLab, type]);
 
   useEffect(() => {
-    loadRecords();
-  }, [type]);
+    const controller = new AbortController();
+    loadRecords(controller.signal);
+    return () => controller.abort();
+  }, [loadRecords]);
 
   const filteredRecords = useMemo(() => {
     const term = search.trim().toLowerCase();

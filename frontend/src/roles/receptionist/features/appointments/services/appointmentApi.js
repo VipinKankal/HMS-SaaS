@@ -31,6 +31,7 @@ export async function fetchAppointmentList({
   to,
   page = 0,
   size = 20,
+  signal,
 } = {}) {
   const params = new URLSearchParams({ page: String(page), size: String(size) });
   if (date) params.set('date', date);
@@ -41,7 +42,7 @@ export async function fetchAppointmentList({
   if (to) params.set('to', to);
   const response = await receptionistFetch(
     `/api/v1/appointments?${params.toString()}`,
-    { method: 'GET' }
+    { method: 'GET', ...(signal ? { signal } : {}) }
   );
   return readApiResponse(response, 'Appointment list');
 }
@@ -227,9 +228,10 @@ export async function collectMixedAppointmentPayment(appointmentId, payload, ide
   return readApiResponse(response, 'Appointment mixed payment');
 }
 
-export async function fetchAppointmentBookingContext() {
+export async function fetchAppointmentBookingContext({ signal } = {}) {
   const response = await receptionistFetch('/api/v1/appointments/context/booking', {
     method: 'GET',
+    ...(signal ? { signal } : {}),
   });
   return readApiResponse(response, 'Appointment booking context');
 }
@@ -240,6 +242,7 @@ export async function fetchConsultationFee({
   patientId,
   appointmentDate,
   appointmentTime,
+  signal,
 } = {}) {
   const params = new URLSearchParams({
     doctorId,
@@ -254,7 +257,7 @@ export async function fetchConsultationFee({
   const query = new URLSearchParams(cleaned).toString();
   const response = await receptionistFetch(
     `/api/v1/appointments/consultation-fee?${query}`,
-    { method: 'GET' }
+    { method: 'GET', ...(signal ? { signal } : {}) }
   );
   return readApiResponse(response, 'Consultation fee');
 }
@@ -302,9 +305,10 @@ export async function checkInAppointment(id) {
   return readApiResponse(response, 'Appointment check-in');
 }
 
-export async function fetchDepartments() {
+export async function fetchDepartments({ signal } = {}) {
   const response = await receptionistFetch('/api/v1/departments/booking-options', {
     method: 'GET',
+    ...(signal ? { signal } : {}),
   });
   const payload = await readApiResponse(response, 'Departments');
   const rows = Array.isArray(payload) ? payload : payload?.content;
@@ -321,10 +325,10 @@ export async function fetchDepartments() {
   });
 }
 
-export async function fetchAppointmentTypes() {
+export async function fetchAppointmentTypes({ signal } = {}) {
   const response = await receptionistFetch(
     `/api/v1/appointment-types?status=ACTIVE&page=0&size=100`,
-    { method: 'GET' }
+    { method: 'GET', ...(signal ? { signal } : {}) }
   );
   return readApiResponse(response, 'Appointment types');
 }
@@ -348,13 +352,13 @@ export async function fetchPatientDirectory({ query = '', status = '', page = 0,
   return readApiResponse(response, 'Patient directory');
 }
 
-export async function fetchBookingDoctors(departmentId) {
+export async function fetchBookingDoctors(departmentId, { signal } = {}) {
   if (!isUuid(departmentId)) {
     throw new Error('Select a valid department before loading doctors.');
   }
   const response = await receptionistFetch(
     `/api/v1/doctors/booking-options?departmentId=${encodeURIComponent(departmentId)}`,
-    { method: 'GET' }
+    { method: 'GET', ...(signal ? { signal } : {}) }
   );
   const payload = await readApiResponse(response, 'Doctors');
   if (!Array.isArray(payload)) {

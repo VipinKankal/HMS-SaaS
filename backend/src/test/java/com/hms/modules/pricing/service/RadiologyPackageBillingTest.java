@@ -29,7 +29,8 @@ class RadiologyPackageBillingTest {
         Map<String, Object> row = new HashMap<>(Map.of("organization_id", org, "branch_id", branch, "procedure_id",
                 procedure, "patient_id", patient, "admission_id", admission, "status", "ORDERED"));
         when(jdbc.queryForList(startsWith("select o.*"), eq(order), eq(org), eq(branch))).thenReturn(List.of(row));
-        when(jdbc.queryForObject(startsWith("select count(*) from patients"), eq(Integer.class), eq(patient), eq(org)))
+        when(jdbc.queryForObject(startsWith("select count(*) from patients"), eq(Integer.class), eq(patient), eq(org),
+                eq(branch)))
                 .thenReturn(1);
         when(jdbc.queryForObject(startsWith("select count(*) from admissions"), eq(Integer.class), eq(admission),
                 eq(org), eq(branch), eq(patient))).thenReturn(1);

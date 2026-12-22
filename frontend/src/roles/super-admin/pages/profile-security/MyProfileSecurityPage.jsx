@@ -24,6 +24,7 @@ import InputAdornment from '@mui/material/InputAdornment';
 import { Iconify } from '../../../../components/iconify';
 import { apiFetch } from '../../../../services/apiClient';
 import { DashboardContent } from '../../../../layouts/dashboard';
+import { getSessionManager } from '../../../../services/sessionManager';
 import PopupFilterMenu from '../../../../components/common/PopupFilterMenu';
 import { toIndianPhoneDigits } from '../../../../components/IndianPhoneInput';
 
@@ -43,10 +44,9 @@ function MyProfileSecurityPage() {
   const name = `${profile?.firstName || ''} ${profile?.lastName || ''}`.trim() || profile?.email || 'Super Admin';
   useEffect(() => {
     let active = true;
-    apiFetch('/api/v1/me')
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok || !body.success) throw new Error(body.message || 'Unable to load profile');
+    getSessionManager('SUPER_ADMIN').getCurrentUser()
+      .then(({ ok, body }) => {
+        if (!ok || !body.success) throw new Error(body.message || 'Unable to load profile');
         if (active) setProfile(body.data);
       })
       .catch((error) => { if (active) setProfileError(error.message || 'Unable to load profile'); });

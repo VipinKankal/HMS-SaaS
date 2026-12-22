@@ -5,12 +5,12 @@ import { useLocation, useNavigate, MemoryRouter } from 'react-router-dom';
 import { render, screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import { IPDManagement } from './IPDManagement';
+import { ipdPricingApi } from '../../../../hospital-owner/services/api/services-pricing/ipdPricingApi';
+import { listIpdPackages } from '../../../../hospital-admin/features/clinical-config/services/ipdPackageApi';
 import {
   listRooms,
   listWards,
 } from '../../../../hospital-admin/features/ward-room-bed/services/wardRoomBedApi';
-import { listIpdPackages } from '../../../../hospital-admin/features/clinical-config/services/ipdPackageApi';
-import { ipdPricingApi } from '../../../../hospital-owner/services/api/services-pricing/ipdPricingApi';
 import {
   fetchBed,
   transferBed,
@@ -352,10 +352,15 @@ describe('IPDManagement URL and demo persistence', () => {
     expect(
       within(unchangedRow).queryByRole('img', { name: 'Bed transfer recorded' })
     ).not.toBeInTheDocument();
-    expect(fetchBedTransferHistory).toHaveBeenCalledWith(admission.id, 'RECEPTIONIST');
+    expect(fetchBedTransferHistory).toHaveBeenCalledWith(
+      admission.id,
+      'RECEPTIONIST',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(fetchBedTransferHistory).toHaveBeenCalledWith(
       admissionWithoutTransfers.id,
-      'RECEPTIONIST'
+      'RECEPTIONIST',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
 
@@ -463,8 +468,16 @@ describe('IPDManagement URL and demo persistence', () => {
     expect(screen.getByRole('cell', { name: 'Treatment complete' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '₹0' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Discharge 1/ })).toHaveClass('active');
-    expect(fetchAllAdmissions).toHaveBeenCalledWith('RECEPTIONIST', 'DISCHARGED');
-    expect(fetchBedTransferHistory).toHaveBeenCalledWith('admission-discharged', 'RECEPTIONIST');
+    expect(fetchAllAdmissions).toHaveBeenCalledWith(
+      'RECEPTIONIST',
+      'DISCHARGED',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(fetchBedTransferHistory).toHaveBeenCalledWith(
+      'admission-discharged',
+      'RECEPTIONIST',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
   it.each(['', '?ipdSection=unknown'])(
@@ -794,7 +807,11 @@ describe('IPDManagement URL and demo persistence', () => {
     expect(screen.getAllByText('CLEANING').length).toBeGreaterThan(0);
     expect(getKpiValues(view.container)).toEqual(['1', '0', '37', '2']);
     expect(fetchAllBeds).toHaveBeenCalledTimes(1);
-    expect(fetchAllAdmissions).toHaveBeenCalledWith('RECEPTIONIST');
+    expect(fetchAllAdmissions).toHaveBeenCalledWith(
+      'RECEPTIONIST',
+      'ADMITTED',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Rooms' }));
     await waitFor(() => {

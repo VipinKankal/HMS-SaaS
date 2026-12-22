@@ -180,6 +180,57 @@ describe('IPD census API pagination', () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
+  it('forwards an abort signal to paginated admissions requests', async () => {
+    const controller = new AbortController();
+    apiFetch.mockResolvedValue(response({
+      content: [],
+      totalElements: 0,
+      totalPages: 0,
+    }));
+
+    await fetchAdmissionsPage(
+      { status: 'ADMITTED', page: 0, size: 1 },
+      undefined,
+      { signal: controller.signal },
+    );
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/admissions?page=0&size=1&status=ADMITTED',
+      expect.objectContaining({ signal: controller.signal }),
+    );
+  });
+
+  it('shares in-flight admission lists without letting one caller cancel another', async () => {
+    const firstController = new AbortController();
+    const secondController = new AbortController();
+    let resolveRequest;
+    sessionApiFetch.mockImplementationOnce(
+      () => new Promise((resolve) => {
+        resolveRequest = resolve;
+      })
+    );
+
+    const firstRequest = fetchAllAdmissions('RECEPTIONIST', 'ADMITTED', {
+      signal: firstController.signal,
+    });
+    const secondRequest = fetchAllAdmissions('RECEPTIONIST', 'ADMITTED', {
+      signal: secondController.signal,
+    });
+    const requestSignal = sessionApiFetch.mock.calls[0][1].signal;
+
+    expect(sessionApiFetch).toHaveBeenCalledOnce();
+    firstController.abort();
+    await expect(firstRequest).rejects.toMatchObject({ name: 'AbortError' });
+    expect(requestSignal.aborted).toBe(false);
+
+    resolveRequest(response({ content: [], totalElements: 0, totalPages: 1 }));
+    await expect(secondRequest).resolves.toEqual({
+      content: [],
+      totalElements: 0,
+      totalPages: 1,
+    });
+  });
+
   it('rejects a response without pagination metadata', async () => {
     apiFetch.mockResolvedValue(response({ content: [] }));
 
@@ -189,6 +240,7 @@ describe('IPD census API pagination', () => {
   });
 
   it('loads all available-bed pages through the explicitly selected session', async () => {
+    const controller = new AbortController();
     sessionApiFetch
       .mockResolvedValueOnce(response({
         content: [{ id: 'bed-1', status: 'AVAILABLE' }],
@@ -201,7 +253,7 @@ describe('IPD census API pagination', () => {
         totalPages: 2,
       }));
 
-    await expect(fetchAvailableBeds('RECEPTIONIST')).resolves.toEqual([
+    await expect(fetchAvailableBeds('RECEPTIONIST', { signal: controller.signal })).resolves.toEqual([
       { id: 'bed-1', status: 'AVAILABLE' },
       { id: 'bed-2', status: 'AVAILABLE' },
     ]);
@@ -209,25 +261,26 @@ describe('IPD census API pagination', () => {
     expect(sessionApiFetch).toHaveBeenNthCalledWith(
       1,
       '/api/v1/beds/available?page=0&size=100',
-      expect.any(Object),
+      expect.objectContaining({ signal: controller.signal }),
     );
     expect(sessionApiFetch).toHaveBeenNthCalledWith(
       2,
       '/api/v1/beds/available?page=1&size=100',
-      expect.any(Object),
+      expect.objectContaining({ signal: controller.signal }),
     );
   });
 
   it('loads eligible doctors using the current role session', async () => {
+    const controller = new AbortController();
     const doctors = [{ doctorId: 'doctor-1', firstName: 'Asha' }];
     sessionApiFetch.mockResolvedValue(response(doctors));
 
-    await expect(fetchEligibleDoctors('HOSPITAL_ADMIN')).resolves.toEqual(doctors);
+    await expect(fetchEligibleDoctors('HOSPITAL_ADMIN', { signal: controller.signal })).resolves.toEqual(doctors);
 
     expect(getSessionManager).toHaveBeenCalledWith('HOSPITAL_ADMIN');
     expect(sessionApiFetch).toHaveBeenCalledWith(
       '/api/v1/doctors/booking-options',
-      expect.any(Object),
+      expect.objectContaining({ signal: controller.signal }),
     );
   });
 

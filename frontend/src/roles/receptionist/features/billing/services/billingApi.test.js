@@ -102,6 +102,21 @@ describe('fetchBillingRecords', () => {
       '/api/v1/patient-bills?page=1&size=100',
     ]);
   });
+
+  it('forwards an abort signal to paginated bill requests', async () => {
+    const controller = new AbortController();
+    mocks.apiFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, data: { content: [], totalPages: 1 } }),
+    });
+
+    await fetchBillingRecords({ signal: controller.signal });
+
+    expect(mocks.apiFetch).toHaveBeenCalledWith(
+      '/api/v1/patient-bills?page=0&size=100',
+      expect.objectContaining({ signal: controller.signal })
+    );
+  });
 });
 
 describe('patient charge lookup', () => {

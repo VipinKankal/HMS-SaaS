@@ -50,15 +50,16 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         if (route == null) {
             return true;
         }
+        int windowSeconds = Math.max(1, route.windowSecondsOr(properties.getDefaultWindowSeconds()));
         RateLimitResult result = rateLimiter.tryAcquire(clientIp(request) + "|" + route.getPattern(),
-                route.limitOr(properties.getDefaultLimit()),
-                route.windowSecondsOr(properties.getDefaultWindowSeconds()));
+                route.limitOr(properties.getDefaultLimit()), windowSeconds);
         if (result.allowed()) {
             return true;
         }
-        response.setHeader(RETRY_AFTER_HEADER, String.valueOf(result.retryAfterSeconds()));
+        int retryAfterSeconds = Math.max(1, Math.min(windowSeconds, result.retryAfterSeconds()));
+        response.setHeader(RETRY_AFTER_HEADER, String.valueOf(retryAfterSeconds));
         errorWriter.write(request, response, HttpStatus.TOO_MANY_REQUESTS, ERROR_CODE,
-                "Too many requests from this client; retry after " + result.retryAfterSeconds() + " seconds.");
+                "Too many requests from this client; retry after " + retryAfterSeconds + " seconds.");
         return false;
     }
 

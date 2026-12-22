@@ -23,25 +23,21 @@ public class RadiologyBillingService {
     private final RadiologyPricing prices;
     private final AuditService audit;
     private final PatientBillService patientBills;
+    private final com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages;
 
     @Autowired
-    public RadiologyBillingService(JdbcTemplate jdbc, AuthorizationService auth, RadiologyPricing prices, AuditService audit,
-                                   PatientBillService patientBills) {
-        this.jdbc=jdbc;this.auth=auth;this.prices=prices;this.audit=audit;
-        this.patientBills=patientBills;
-    }
-
     public RadiologyBillingService(JdbcTemplate jdbc, AuthorizationService auth, RadiologyPricing prices,
                                    AuditService audit,
                                    com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages,
                                    PatientBillService patientBills) {
-        this(jdbc, auth, prices, audit, patientBills);
+        this.jdbc=jdbc;this.auth=auth;this.prices=prices;this.audit=audit;
+        this.ipdPackages=ipdPackages;this.patientBills=patientBills;
     }
 
     public RadiologyBillingService(JdbcTemplate jdbc, AuthorizationService auth, RadiologyPricing prices,
                                    AuditService audit,
                                    com.hms.modules.ipdpackage.service.IpdPackageServiceCoverage ipdPackages) {
-        this(jdbc, auth, prices, audit, (PatientBillService) null);
+        this(jdbc, auth, prices, audit, ipdPackages, null);
     }
 
     private Map<String,Object> order(UUID id, boolean orderTrigger) {
@@ -105,7 +101,7 @@ public class RadiologyBillingService {
     @Transactional
     public PatientBillResponse billOrderAfterCreation(UUID id) {
         auth.requireAnyPermission("RADIOLOGY_ORDER_CREATE", "PATIENT_BILL_CREATE");
-        Map<String,Object> charge = createCharge(id, true, false);
+        Map<String,Object> charge = createCharge(id, true, true);
         if (charge == null) return null;
         Map<String,Object> order = order(id, true);
         return patientBills.createIssuedForRadiologyOrder(new PatientBillCreateRequest(
@@ -150,7 +146,9 @@ public class RadiologyBillingService {
             if(allowMissingPrice) return null;
             throw new BusinessValidationException("RADIOLOGY_PRICING_PENDING","Publish an applicable imaging price before billing");
         }
-        var amount=price.price();
+        var amount=ipdPackages.consume((UUID)order.get("admission_id"),"RADIOLOGY",id,
+                (UUID)order.get("procedure_id"),price.price(),price.versionId())
+                ? java.math.BigDecimal.ZERO : price.price();
         UUID charge=UUID.randomUUID();
         jdbc.update("""
             insert into patient_charges(id,organization_id,branch_id,patient_id,service_id,opd_visit_id,admission_id,

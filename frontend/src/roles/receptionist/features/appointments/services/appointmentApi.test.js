@@ -6,7 +6,9 @@ import {
   createAppointment,
   fetchRefundMethods,
   fetchBookingDoctors,
+  fetchAppointmentList,
   requestPatientRefund,
+  fetchAppointmentTypes,
   fetchPatientReceiptPdf,
   fetchAppointmentDetails,
   fetchPatientRefundReceipt,
@@ -27,6 +29,55 @@ vi.mock('../../../../../services/roleApiClient', () => ({
 describe('appointment API', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('forwards an abort signal to the appointment list request', async () => {
+    const controller = new AbortController();
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: { content: [] } }),
+    });
+    await fetchAppointmentList({ size: 10, signal: controller.signal });
+
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'RECEPTIONIST',
+      '/api/v1/appointments?page=0&size=10',
+      { method: 'GET', signal: controller.signal }
+    );
+  });
+
+  it('forwards abort signals to the booking form catalogs', async () => {
+    const controller = new AbortController();
+    roleApiFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [{ id: '4c4a0000-0000-4000-8000-000000000001', name: 'Cardiology' }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { content: [] } }),
+      });
+
+    await fetchDepartments({ signal: controller.signal });
+    await fetchAppointmentTypes({ signal: controller.signal });
+
+    expect(roleApiFetch).toHaveBeenNthCalledWith(
+      1,
+      'RECEPTIONIST',
+      '/api/v1/departments/booking-options',
+      expect.objectContaining({ signal: controller.signal })
+    );
+    expect(roleApiFetch).toHaveBeenNthCalledWith(
+      2,
+      'RECEPTIONIST',
+      '/api/v1/appointment-types?status=ACTIVE&page=0&size=100',
+      expect.objectContaining({ signal: controller.signal })
+    );
   });
 
   it('submits appointment data through the receptionist role API without a client booking timestamp', async () => {

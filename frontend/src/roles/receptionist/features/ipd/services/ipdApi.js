@@ -1,6 +1,8 @@
 import { apiFetch } from '../../../../../services/apiClient';
 import { getSessionManager } from '../../../../../services/sessionManager';
 
+const admissionRequests = new Map();
+
 async function request(path, options = {}, sessionRole) {
   const sessionManager = sessionRole ? getSessionManager(sessionRole) : null;
   const fetch = sessionManager ? sessionManager.apiFetch.bind(sessionManager) : apiFetch;
@@ -26,8 +28,8 @@ function pagePath(path, { page = 0, size = 100, patientId, status } = {}) {
   return `${path}?${params}`;
 }
 
-async function fetchPage(path, query, sessionRole) {
-  const result = await request(pagePath(path, query), {}, sessionRole);
+async function fetchPage(path, query, sessionRole, options = {}) {
+  const result = await request(pagePath(path, query), options, sessionRole);
   if (!Array.isArray(result?.content)
     || !Number.isInteger(result.totalPages)
     || !Number.isInteger(result.totalElements)) {
@@ -36,11 +38,11 @@ async function fetchPage(path, query, sessionRole) {
   return result;
 }
 
-async function fetchAllPages(fetchPageForResource, filters, sessionRole) {
-  const firstPage = await fetchPageForResource({ ...filters, page: 0 }, sessionRole);
+async function fetchAllPages(fetchPageForResource, filters, sessionRole, options = {}) {
+  const firstPage = await fetchPageForResource({ ...filters, page: 0 }, sessionRole, options);
   const content = [...firstPage.content];
   for (let page = 1; page < firstPage.totalPages; page += 1) {
-    const result = await fetchPageForResource({ ...filters, page }, sessionRole);
+    const result = await fetchPageForResource({ ...filters, page }, sessionRole, options);
     content.push(...result.content);
   }
   return {
@@ -50,20 +52,79 @@ async function fetchAllPages(fetchPageForResource, filters, sessionRole) {
   };
 }
 
-export function fetchBedsPage(query = {}, sessionRole) {
-  return fetchPage('/api/v1/beds', query, sessionRole);
+export function fetchBedsPage(query = {}, sessionRole, options = {}) {
+  return fetchPage('/api/v1/beds', query, sessionRole, options);
 }
 
-export function fetchAdmissionsPage(query = {}, sessionRole) {
-  return fetchPage('/api/v1/admissions', query, sessionRole);
+export function fetchAdmissionsPage(query = {}, sessionRole, options = {}) {
+  return fetchPage('/api/v1/admissions', query, sessionRole, options);
 }
 
-export function fetchAllBeds(sessionRole) {
-  return fetchAllPages(fetchBedsPage, { size: 100 }, sessionRole);
+export function fetchAllBeds(sessionRole, options = {}) {
+  return fetchAllPages(fetchBedsPage, { size: 100 }, sessionRole, options);
 }
 
-export function fetchAllAdmissions(sessionRole, status = 'ADMITTED') {
-  return fetchAllPages(fetchAdmissionsPage, { status, size: 100 }, sessionRole);
+export function fetchAllAdmissions(sessionRole, status = 'ADMITTED', options = {}) {
+  const key = `${sessionRole || ''}:${status}`;
+  const { signal } = options;
+  if (signal?.aborted) return Promise.reject(signal.reason || new DOMException('Aborted', 'AbortError'));
+
+  let entry = admissionRequests.get(key);
+  if (!entry) {
+    const controller = new AbortController();
+    entry = {
+      controller,
+      subscribers: 0,
+      promise: fetchAllPages(
+        fetchAdmissionsPage,
+        { status, size: 100 },
+        sessionRole,
+        { ...options, signal: controller.signal },
+      ),
+    };
+    admissionRequests.set(key, entry);
+    entry.promise.then(
+      () => {
+        if (admissionRequests.get(key) === entry) admissionRequests.delete(key);
+      },
+      () => {
+        if (admissionRequests.get(key) === entry) admissionRequests.delete(key);
+      },
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+    entry.subscribers += 1;
+    let settled = false;
+    const release = () => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      entry.subscribers -= 1;
+    };
+    const onAbort = () => {
+      release();
+      reject(signal.reason || new DOMException('Aborted', 'AbortError'));
+      if (entry.subscribers === 0 && admissionRequests.get(key) === entry) {
+        admissionRequests.delete(key);
+        entry.controller.abort();
+      }
+    };
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+    entry.promise.then(
+      (result) => {
+        if (settled) return;
+        release();
+        resolve(result);
+      },
+      (failure) => {
+        if (settled) return;
+        release();
+        reject(failure);
+      },
+    );
+  });
 }
 
 export async function fetchBeds(sessionRole) {
@@ -72,11 +133,12 @@ export async function fetchBeds(sessionRole) {
   return result?.content ?? [];
 }
 
-export async function fetchAvailableBeds(sessionRole) {
+export async function fetchAvailableBeds(sessionRole, options = {}) {
   const result = await fetchAllPages(
-    (query, role) => fetchPage('/api/v1/beds/available', query, role),
+    (query, role, requestOptions) => fetchPage('/api/v1/beds/available', query, role, requestOptions),
     { size: 100 },
     sessionRole,
+    options,
   );
   return result.content;
 }
@@ -90,8 +152,8 @@ export async function fetchAdmissionTypes(sessionRole) {
   return result.content;
 }
 
-export async function fetchAdmissionTypeOptions(sessionRole) {
-  const result = await request('/api/v1/admission-types/options', {}, sessionRole);
+export async function fetchAdmissionTypeOptions(sessionRole, options = {}) {
+  const result = await request('/api/v1/admission-types/options', options, sessionRole);
   if (!Array.isArray(result)
     || result.some((option) => typeof option?.code !== 'string' || typeof option?.label !== 'string')) {
     throw new Error('The admission type options response is invalid.');
@@ -105,12 +167,12 @@ export async function searchPatients(query, sessionRole) {
   return result?.content ?? [];
 }
 
-export function fetchPatient(patientId, sessionRole) {
-  return request(`/api/v1/patients/${encodeURIComponent(patientId)}`, {}, sessionRole);
+export function fetchPatient(patientId, sessionRole, options = {}) {
+  return request(`/api/v1/patients/${encodeURIComponent(patientId)}`, options, sessionRole);
 }
 
-export async function fetchEligibleDoctors(sessionRole) {
-  const result = await request('/api/v1/doctors/booking-options', {}, sessionRole);
+export async function fetchEligibleDoctors(sessionRole, options = {}) {
+  const result = await request('/api/v1/doctors/booking-options', options, sessionRole);
   if (!Array.isArray(result)) {
     throw new Error('The eligible doctor response is invalid.');
   }
@@ -125,14 +187,14 @@ export function fetchRoom(roomId, sessionRole) {
   return request(`/api/v1/rooms/${encodeURIComponent(roomId)}`, {}, sessionRole);
 }
 
-export function fetchActiveBedAssignment(admissionId, sessionRole) {
-  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/bed-assignment`, {}, sessionRole);
+export function fetchActiveBedAssignment(admissionId, sessionRole, options = {}) {
+  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/bed-assignment`, options, sessionRole);
 }
 
-export async function fetchBedTransferHistory(admissionId, sessionRole) {
+export async function fetchBedTransferHistory(admissionId, sessionRole, options = {}) {
   const result = await request(
     `/api/v1/admissions/${encodeURIComponent(admissionId)}/bed-transfer-history`,
-    {},
+    options,
     sessionRole,
   );
   if (!Array.isArray(result)) {
@@ -176,8 +238,8 @@ export function fetchDischargeWorkflow(admissionId, sessionRole) {
   return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/discharge/workflow`, {}, sessionRole);
 }
 
-export function fetchAdmissionBillingLedger(admissionId, sessionRole) {
-  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/ledger`, {}, sessionRole);
+export function fetchAdmissionBillingLedger(admissionId, sessionRole, options = {}) {
+  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/ledger`, options, sessionRole);
 }
 
 export function fetchAdmissionBillingReconciliation(admissionId, sessionRole) {
@@ -188,10 +250,10 @@ export function fetchAdmissionBillingReconciliation(admissionId, sessionRole) {
   );
 }
 
-export async function fetchAdmissionBedStayRates(admissionId, sessionRole) {
+export async function fetchAdmissionBedStayRates(admissionId, sessionRole, options = {}) {
   const result = await request(
     `/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/bed-stay-rates`,
-    {},
+    options,
     sessionRole,
   );
   if (!result || typeof result !== 'object' || Array.isArray(result)
@@ -201,8 +263,8 @@ export async function fetchAdmissionBedStayRates(admissionId, sessionRole) {
   return result;
 }
 
-export function fetchAdmissionBillingPreview(admissionId, sessionRole) {
-  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/preview`, {}, sessionRole);
+export function fetchAdmissionBillingPreview(admissionId, sessionRole, options = {}) {
+  return request(`/api/v1/admissions/${encodeURIComponent(admissionId)}/billing/preview`, options, sessionRole);
 }
 
 export function finalizeDischarge(dischargeId, sessionRole) {

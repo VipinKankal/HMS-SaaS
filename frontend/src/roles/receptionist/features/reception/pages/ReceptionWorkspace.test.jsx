@@ -148,11 +148,11 @@ describe('ReceptionWorkspace route state', () => {
       const card = screen.getByText('Inpatient services').closest('.stat-card');
       expect(within(card).getByText('143')).toBeInTheDocument();
     });
-    expect(fetchAdmissionsPage).toHaveBeenCalledWith({
-      status: 'ADMITTED',
-      page: 0,
-      size: 1,
-    });
+    expect(fetchAdmissionsPage).toHaveBeenCalledWith(
+      { status: 'ADMITTED', page: 0, size: 1 },
+      undefined,
+      { signal: expect.any(AbortSignal) },
+    );
   });
 
   it('shows an unavailable IPD total when the census request fails', async () => {
@@ -163,5 +163,15 @@ describe('ReceptionWorkspace route state', () => {
       const card = screen.getByText('Inpatient services').closest('.stat-card');
       expect(within(card).getByText('—')).toBeInTheDocument();
     });
+  });
+
+  it('aborts dashboard list requests when navigating away from the overview', async () => {
+    renderWorkspace('/receptionist/dashboard');
+    await waitFor(() => expect(fetchAppointmentList).toHaveBeenCalled());
+    const signal = fetchAppointmentList.mock.calls[0][0].signal;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Appointments' }));
+
+    await waitFor(() => expect(signal.aborted).toBe(true));
   });
 });

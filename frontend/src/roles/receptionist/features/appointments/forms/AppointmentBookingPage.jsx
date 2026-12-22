@@ -389,11 +389,12 @@ export function AppointmentBookingPage({ onBack, onToast }) {
       return () => {};
     }
 
+    const controller = new AbortController();
     let cancelled = false;
     setDoctors([]);
     setDoctorLoadError(null);
     setDoctorsLoading(true);
-    fetchBookingDoctors(selectedDeptId)
+    fetchBookingDoctors(selectedDeptId, { signal: controller.signal })
       .then((rows) => {
         if (!cancelled) setDoctors(rows);
       })
@@ -409,6 +410,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [selectedDeptId]);
 
@@ -425,6 +427,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
       setFeeLoading(false);
       return () => {};
     }
+    const controller = new AbortController();
     let cancelled = false;
     setFee(null);
     setFeeLoading(true);
@@ -435,6 +438,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
       patientId: selectedPatient.backendId,
       appointmentDate: date,
       appointmentTime: time,
+      signal: controller.signal,
     })
       .then((res) => {
         if (cancelled) return;
@@ -465,6 +469,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     doctorId,
@@ -477,22 +482,29 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   ]);
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
     async function load() {
       try {
         const { branchId: contextBranchId } = await getReceptionistContext();
+        if (cancelled) return;
         if (!contextBranchId) throw new Error('Branch session missing.');
         setBranchId(contextBranchId);
-        const bookingDefaults = await fetchAppointmentBookingContext();
+        const bookingDefaults = await fetchAppointmentBookingContext({
+          signal: controller.signal,
+        });
+        if (cancelled) return;
         setBookingContext(bookingDefaults);
         setDate(bookingDefaults.currentDate);
         setTime(bookingDefaults.currentTime?.slice(0, 5) || '');
-        const deptsRes = await fetchDepartments();
+        const deptsRes = await fetchDepartments({ signal: controller.signal });
+        if (cancelled) return;
         setDepartments(deptsRes);
         const [typesRes, genderRes] = await Promise.all([
-          fetchAppointmentTypes(),
-          fetchGenderMasters(),
+          fetchAppointmentTypes({ signal: controller.signal }),
+          fetchGenderMasters({ signal: controller.signal }),
         ]);
+        if (cancelled) return;
         const availableAppointmentTypes = uniqueAppointmentTypes(typesRes?.content ?? []);
         setAppointmentTypes(availableAppointmentTypes);
         setConsultationType(
@@ -502,13 +514,20 @@ export function AppointmentBookingPage({ onBack, onToast }) {
         );
         const gm = new Map(genderRes.map((g) => [g.id, text(g.name) || g.code]));
         setGenderMap(gm);
-        const list = await fetchAppointmentList({ date: bookingDefaults.currentDate, size: 100 });
+        const list = await fetchAppointmentList({
+          date: bookingDefaults.currentDate,
+          size: 100,
+          signal: controller.signal,
+        });
+        if (cancelled) return;
         const mapped = (list?.content ?? list).map((row) => toUiAppointment(row, gm));
         setAppointments(mapped);
         setLoading(false);
       } catch (err) {
-        setError(err.message);
-        setLoading(false);
+        if (!cancelled) {
+          setError(err.message);
+          setLoading(false);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -516,12 +535,14 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     load();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
-    fetchPaymentMethods()
+    fetchPaymentMethods({ signal: controller.signal })
       .then((rows) => {
         if (cancelled) return;
         setPaymentMethods(rows);
@@ -538,6 +559,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, []);
 

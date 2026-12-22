@@ -29,15 +29,18 @@ describe('admission type enum API', () => {
   });
 
   it('loads enum options through the selected hospital session', async () => {
+    const controller = new AbortController();
     const options = [{ code: 'EMERGENCY', label: 'Emergency' }];
     sessionApiFetch.mockResolvedValue(response(options));
 
-    await expect(fetchAdmissionTypeOptions('RECEPTIONIST')).resolves.toEqual(options);
+    await expect(
+      fetchAdmissionTypeOptions('RECEPTIONIST', { signal: controller.signal })
+    ).resolves.toEqual(options);
 
     expect(getSessionManager).toHaveBeenCalledWith('RECEPTIONIST');
     expect(sessionApiFetch).toHaveBeenCalledWith(
       '/api/v1/admission-types/options',
-      expect.any(Object),
+      expect.objectContaining({ signal: controller.signal }),
     );
     expect(apiFetch).not.toHaveBeenCalled();
   });

@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.GetMapping;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -23,6 +24,7 @@ import java.util.concurrent.Future;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,6 +33,8 @@ import com.hms.common.response.ApiErrorResponseWriter;
 class RateLimitInterceptorTest {
 
     private static final int AUTH_LIMIT = 20;
+    private static final int TENANT_CONTEXT_LIMIT = 30;
+    private static final int RECOVERY_LOGOUT_LIMIT = 30;
 
     private final MutableClock clock = new MutableClock(1_700_000_000_000L);
 
@@ -43,6 +47,21 @@ class RateLimitInterceptorTest {
         @PostMapping("/api/v1/auth/login")
         public String login() {
             return "ok";
+        }
+
+        @GetMapping("/api/v1/auth/tenant-context")
+        public String tenantContext() {
+            return "tenant";
+        }
+
+        @PostMapping("/api/v1/auth/hospital/session-recovery-v2/{sessionId}/logout")
+        public String recoveryLogout(@PathVariable String sessionId) {
+            return "logout:" + sessionId;
+        }
+
+        @PostMapping("/api/v1/auth/hospital/session-recovery/logout")
+        public String legacyRecoveryLogout() {
+            return "legacy-logout";
         }
 
         @PostMapping("/api/v1/users/{userId}/reset-password")
@@ -94,6 +113,35 @@ class RateLimitInterceptorTest {
         }
         mockMvc.perform(post("/api/v1/users/u1/reset-password"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void tenantContextAndRecoveryLogoutHaveIndependentBoundedLimits() throws Exception {
+        for (int i = 0; i < TENANT_CONTEXT_LIMIT; i++) {
+            mockMvc.perform(get("/api/v1/auth/tenant-context")).andExpect(status().isOk());
+        }
+        for (int i = 0; i < RECOVERY_LOGOUT_LIMIT; i++) {
+            mockMvc.perform(post("/api/v1/auth/hospital/session-recovery-v2/session-" + i + "/logout"))
+                    .andExpect(status().isOk());
+        }
+        for (int i = 0; i < AUTH_LIMIT; i++) {
+            mockMvc.perform(post("/api/v1/auth/login")).andExpect(status().isOk());
+        }
+
+        mockMvc.perform(get("/api/v1/auth/tenant-context"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "40"));
+        mockMvc.perform(post("/api/v1/auth/hospital/session-recovery-v2/session-over-limit/logout"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "40"));
+        for (int i = 0; i < RECOVERY_LOGOUT_LIMIT; i++) {
+            mockMvc.perform(post("/api/v1/auth/hospital/session-recovery/logout"))
+                    .andExpect(status().isOk());
+        }
+        mockMvc.perform(post("/api/v1/auth/hospital/session-recovery/logout"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "40"));
+        mockMvc.perform(post("/api/v1/auth/login")).andExpect(status().isTooManyRequests());
     }
 
     @Test

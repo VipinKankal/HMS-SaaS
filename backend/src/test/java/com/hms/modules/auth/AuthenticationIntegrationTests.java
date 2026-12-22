@@ -830,7 +830,8 @@ class AuthenticationIntegrationTests {
                                                                         + authenticatedSession.sessionId() + "="))
                                         .findFirst().orElseThrow();
                         assertThat(proofCookie).contains("HttpOnly", "Secure", "SameSite=Strict")
-                                        .contains("Path=/api/v1/auth/hospital/session-recovery/logout");
+                                        .contains("Path=/api/v1/auth/hospital/session-recovery-v2/"
+                                                        + authenticatedSession.sessionId() + "/logout");
                         String proof = proofCookie.substring(proofCookie.indexOf('=') + 1)
                                         .split(";", 2)[0];
                         assertThat(success.getResponse().getContentAsString()).doesNotContain(proof);
@@ -855,6 +856,16 @@ class AuthenticationIntegrationTests {
                                 "UPDATE refresh_tokens SET recovery_secret_hash = ?, recovery_issued_at = now(), recovery_expires_at = now() + interval '30 days' WHERE id = ?",
                                 sha256Hex(proof), target.sessionId());
 
+                MvcResult missingProof = recoveryLogout(hospital, target.sessionId(), null);
+                assertThat(missingProof.getResponse().getStatus()).isEqualTo(401);
+                assertThat(missingProof.getResponse().getHeaders("Set-Cookie"))
+                                        .anyMatch(cookie -> cookie.startsWith(
+                                                        "hms-hospital-refresh-" + target.sessionId() + "=")
+                                                        && cookie.contains("Max-Age=0"));
+                assertThat(jdbc.queryForObject(
+                                        "SELECT revoked_at FROM refresh_tokens WHERE id = ?", Instant.class,
+                                        target.sessionId())).isNull();
+
                 MvcResult crossOrigin = recoveryLogout(
                                 hospital, target.sessionId(), proof, "http://attacker.invalid", "cross-site");
                 assertThat(crossOrigin.getResponse().getStatus()).isIn(401, 403);
@@ -864,12 +875,39 @@ class AuthenticationIntegrationTests {
 
                 MvcResult invalid = recoveryLogout(hospital, target.sessionId(), "invalid-proof");
                 assertThat(invalid.getResponse().getStatus()).isEqualTo(401);
+                assertThat(invalid.getResponse().getHeaders("Set-Cookie"))
+                                .anyMatch(cookie -> cookie.startsWith(
+                                                "hms-hospital-refresh-" + target.sessionId() + "=")
+                                                && cookie.contains("Max-Age=0"))
+                                .anyMatch(cookie -> cookie.startsWith(
+                                                "__Secure-hms-hospital-recovery-" + target.sessionId() + "=")
+                                                && cookie.contains("Max-Age=0")
+                                                && cookie.contains("Path=/api/v1/auth/hospital/session-recovery-v2/"
+                                                                + target.sessionId() + "/logout"))
+                                .anyMatch(cookie -> cookie.startsWith(
+                                                "__Secure-hms-hospital-recovery-" + target.sessionId() + "=")
+                                                && cookie.contains("Max-Age=0")
+                                                && cookie.contains("Path=/api/v1/auth/hospital/session-recovery/"))
+                                .anyMatch(cookie -> cookie.startsWith(
+                                                "__Secure-hms-hospital-recovery-" + target.sessionId() + "=")
+                                                && cookie.contains("Max-Age=0")
+                                                && cookie.contains("Path=/api/v1/auth/hospital/session-recovery/logout"));
                 assertThat(jdbc.queryForObject(
                                 "SELECT revoked_at FROM refresh_tokens WHERE id = ?", Instant.class,
                                 target.sessionId())).isNull();
                 assertThat(jdbc.queryForObject(
                                 "SELECT count(*) FROM audit_logs WHERE entity_id = ? AND module = 'AUTH_SESSION' AND action = 'SESSION_REVOKED'",
                                 Integer.class, target.sessionId())).isZero();
+
+                jdbc.update("UPDATE refresh_tokens SET recovery_issued_at = now() - interval '30 days', recovery_expires_at = now() - interval '1 second' WHERE id = ?",
+                                target.sessionId());
+                MvcResult expiredProof = recoveryLogout(hospital, target.sessionId(), proof);
+                assertThat(expiredProof.getResponse().getStatus()).isEqualTo(401);
+                assertThat(jdbc.queryForObject(
+                                "SELECT revoked_at FROM refresh_tokens WHERE id = ?", Instant.class,
+                                target.sessionId())).isNull();
+                jdbc.update("UPDATE refresh_tokens SET recovery_issued_at = now(), recovery_expires_at = now() + interval '30 days' WHERE id = ?",
+                                target.sessionId());
 
                 MvcResult success = recoveryLogout(hospital, target.sessionId(), proof);
                 assertThat(success.getResponse().getStatus()).isEqualTo(200);
@@ -880,7 +918,8 @@ class AuthenticationIntegrationTests {
                                                 "__Secure-hms-hospital-recovery-" + target.sessionId() + "="))
                                 .findFirst().orElseThrow();
                 assertThat(expiredCookie).contains("HttpOnly", "Secure", "SameSite=Strict", "Max-Age=0")
-                                .contains("Path=/api/v1/auth/hospital/session-recovery/logout");
+                                .contains("Path=/api/v1/auth/hospital/session-recovery-v2/"
+                                                + target.sessionId() + "/logout");
 
                 assertThat(jdbc.queryForObject(
                                 "SELECT revoked_at FROM refresh_tokens WHERE id = ?", Instant.class,
@@ -914,14 +953,16 @@ class AuthenticationIntegrationTests {
         private MvcResult recoveryLogout(
                         Fixture hospital, UUID sessionId, String proof, String origin, String fetchSite)
                         throws Exception {
-                return mvc.perform(post("/api/v1/auth/hospital/session-recovery/logout")
+                var request = post("/api/v1/auth/hospital/session-recovery-v2/" + sessionId + "/logout")
                                 .header("Host", host(hospital))
                                 .header("Origin", origin)
                                 .header("Sec-Fetch-Site", fetchSite)
                                 .header("Sec-Fetch-Mode", "same-origin")
-                                .header("X-HMS-Refresh-Session-Id", sessionId.toString())
-                                .cookie(new Cookie("__Secure-hms-hospital-recovery-" + sessionId, proof)))
-                                .andReturn();
+                                .header("X-HMS-Refresh-Session-Id", sessionId.toString());
+                if (proof != null) {
+                        request.cookie(new Cookie("__Secure-hms-hospital-recovery-" + sessionId, proof));
+                }
+                return mvc.perform(request).andReturn();
         }
 
         @Test

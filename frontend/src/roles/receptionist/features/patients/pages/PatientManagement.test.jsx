@@ -68,6 +68,7 @@ describe('PatientManagement', () => {
       query: 'uhid000013',
       page: 0,
       size: 10,
+      signal: expect.any(AbortSignal),
     });
     expect(screen.queryByText('Aniket Kankal')).toBeNull();
 
@@ -78,6 +79,7 @@ describe('PatientManagement', () => {
       query: '',
       page: 0,
       size: 10,
+      signal: expect.any(AbortSignal),
     });
     expect(fetchPatientDirectory).toHaveBeenCalledTimes(3);
   });
@@ -154,6 +156,7 @@ describe('PatientManagement', () => {
       query: '',
       page: 1,
       size: 10,
+      signal: expect.any(AbortSignal),
     });
     expect(screen.getByRole('button', { name: 'Page 2' }).getAttribute('aria-current')).toBe('page');
 
@@ -166,6 +169,7 @@ describe('PatientManagement', () => {
       query: 'UHID000014',
       page: 0,
       size: 10,
+      signal: expect.any(AbortSignal),
     });
     expect(screen.queryByRole('navigation', { name: 'Patient records pagination' })).toBeNull();
   });

@@ -14,16 +14,27 @@ const HOSPITAL_SESSION_ROLES = Object.keys(SESSION_KEYS).filter((role) => role !
 const TAB_ID = `${Date.now()}-${Math.random()}`;
 let hospitalReplacementChannel = null;
 const hospitalLogoutRequests = new Map();
+let hospitalLogoutRecoveryPromise = null;
+let hospitalLogoutRetryTimer = null;
 const hospitalLogoutRecoveryWindows = new WeakSet();
 const HOSPITAL_REPLACEMENT_STORAGE_KEY = 'hms-hospital-session-replacement';
 const HOSPITAL_PENDING_LOGOUT_PREFIX = 'hms-hospital-pending-logout:';
+const HOSPITAL_LOGOUT_LOCK_PREFIX = 'hms-hospital-logout-lock:';
+const HOSPITAL_COMPLETED_LOGOUTS_KEY = 'hms-hospital-completed-logouts';
+const COMPLETED_LOGOUT_TTL_MS = 2 * 60 * 1000;
+const MAX_OLD_SESSIONS_PER_REPLACEMENT = 10;
+const CURRENT_USER_CACHE_TTL_MS = 1000;
 const REFRESH_PROTOCOL_HEADER = 'X-HMS-Refresh-Protocol';
 const REFRESH_SESSION_HEADER = 'X-HMS-Refresh-Session-Id';
 const REFRESH_MIGRATION_HEADER = 'X-HMS-Refresh-Migration';
 const REFRESH_PROTOCOL = 'session-v2';
-const RECOVERY_LOGOUT_PATH = '/api/v1/auth/hospital/session-recovery/logout';
+const RECOVERY_LOGOUT_PATH = '/api/v1/auth/hospital/session-recovery-v2';
 const CSRF_COOKIE_PREFIX = 'hms-hospital-csrf-';
 const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let hospitalReplacementGeneration = 0;
+let hospitalReplacementController = null;
+let hospitalReplacementPromise = null;
+let hospitalLogoutRecoveryController = null;
 
 const IDLE_WARNING_MINUTES = 2;
 const SILENT_REFRESH_MINUTES = 2;
@@ -99,6 +110,78 @@ function operationId() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 }
 
+function recentlyCompletedHospitalLogout(sessionId) {
+  const now = Date.now();
+  const entries = JSON.parse(globalThis.localStorage.getItem(HOSPITAL_COMPLETED_LOGOUTS_KEY) || '{}');
+  let changed = false;
+  Object.entries(entries).forEach(([id, expiresAt]) => {
+    if (!Number.isFinite(expiresAt) || expiresAt <= now) {
+      delete entries[id];
+      changed = true;
+    }
+  });
+  if (changed) {
+    globalThis.localStorage.setItem(HOSPITAL_COMPLETED_LOGOUTS_KEY, JSON.stringify(entries));
+  }
+  return entries[sessionId] > now;
+}
+
+function markHospitalLogoutCompleted(sessionId) {
+  const now = Date.now();
+  const entries = JSON.parse(globalThis.localStorage.getItem(HOSPITAL_COMPLETED_LOGOUTS_KEY) || '{}');
+  Object.entries(entries).forEach(([id, expiresAt]) => {
+    if (!Number.isFinite(expiresAt) || expiresAt <= now) delete entries[id];
+  });
+  entries[sessionId] = now + COMPLETED_LOGOUT_TTL_MS;
+  globalThis.localStorage.setItem(HOSPITAL_COMPLETED_LOGOUTS_KEY, JSON.stringify(entries));
+}
+
+function abortError(signal) {
+  return signal?.reason || new DOMException('Session cleanup was superseded.', 'AbortError');
+}
+
+function waitForLogoutLock(delayMs, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError(signal));
+      return;
+    }
+    const timer = setTimeout(resolve, delayMs);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(abortError(signal));
+    }, { once: true });
+  });
+}
+
+async function withHospitalLogoutLock(sessionId, signal, action) {
+  const lockName = `hms-hospital-session-logout:${sessionId}`;
+  const locks = globalThis.navigator?.locks;
+  if (locks?.request) {
+    return locks.request(lockName, { mode: 'exclusive', ...(signal ? { signal } : {}) }, action);
+  }
+
+  const key = `${HOSPITAL_LOGOUT_LOCK_PREFIX}${sessionId}`;
+  const owner = operationId();
+  let claim;
+  while (true) {
+    if (signal?.aborted) throw abortError(signal);
+    const existingRaw = globalThis.localStorage.getItem(key);
+    const existing = existingRaw ? JSON.parse(existingRaw) : null;
+    if (!existing || existing.expiresAt <= Date.now()) {
+      claim = JSON.stringify({ owner, expiresAt: Date.now() + 120_000 });
+      globalThis.localStorage.setItem(key, claim);
+      if (globalThis.localStorage.getItem(key) === claim) break;
+    }
+    await waitForLogoutLock(50 + Math.floor(Math.random() * 50), signal);
+  }
+  try {
+    return await action();
+  } finally {
+    if (globalThis.localStorage.getItem(key) === claim) globalThis.localStorage.removeItem(key);
+  }
+}
+
 function under(pathname, prefix) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
@@ -156,18 +239,20 @@ function hospitalCookieSessionIds() {
     .filter(isValidSessionId))];
 }
 
-async function logoutHospitalSession(sessionId) {
+async function logoutHospitalSession(sessionId, signal) {
   const headers = new Headers();
   headers.set(REFRESH_PROTOCOL_HEADER, REFRESH_PROTOCOL);
   headers.set(REFRESH_SESSION_HEADER, sessionId);
   let response;
   try {
-    response = await fetch(new URL(RECOVERY_LOGOUT_PATH, window.location.origin), {
+    response = await fetch(new URL(`${RECOVERY_LOGOUT_PATH}/${sessionId}/logout`, window.location.origin), {
       method: 'POST',
       headers,
       credentials: 'include',
+      ...(signal ? { signal } : {}),
     });
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw abortError(signal);
     throw new Error('Unable to contact the server. Hospital logout remains pending; retry when online.');
   }
   if ([400, 401, 403, 404, 410].includes(response.status)) {
@@ -176,9 +261,28 @@ async function logoutHospitalSession(sessionId) {
       { invalidRecoveryProof: true },
     );
   }
+  if (response.status === 429) {
+    const retryAfterSeconds = Number(response.headers.get('Retry-After'));
+    throw Object.assign(
+      new Error('Logout is rate limited; retrying after the server cooldown.'),
+      { retryAfterMs: Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+        ? retryAfterSeconds * 1000
+        : 5000 },
+    );
+  }
   if (!response.ok) {
     throw new Error('Logout failed. Please retry.');
   }
+}
+
+function scheduleHospitalLogoutRetry(delayMs) {
+  if (hospitalLogoutRetryTimer) return;
+  hospitalLogoutRetryTimer = setTimeout(() => {
+    hospitalLogoutRetryTimer = null;
+    retryPendingHospitalLogouts().catch((error) => {
+      console.error('Unable to confirm pending hospital session logout.', error);
+    });
+  }, delayMs);
 }
 
 function pendingHospitalLogoutIds() {
@@ -209,7 +313,7 @@ function confirmHospitalSessionRevoked(sessionId, notifyTabs) {
   notifier?.broadcastLogout(sessionId, REFRESH_PROTOCOL);
 }
 
-function revokeHospitalSession(sessionId, notifyTabs = true) {
+function revokeHospitalSession(sessionId, notifyTabs = true, signal = null) {
   if (!isValidSessionId(sessionId)) {
     return Promise.reject(new Error('Unable to confirm logout for an invalid hospital session.'));
   }
@@ -219,25 +323,52 @@ function revokeHospitalSession(sessionId, notifyTabs = true) {
   const request = (async () => {
     const key = `${HOSPITAL_PENDING_LOGOUT_PREFIX}${sessionId}`;
     globalThis.localStorage.setItem(key, 'pending');
-    try {
-      await logoutHospitalSession(sessionId);
-      confirmHospitalSessionRevoked(sessionId, notifyTabs);
-      globalThis.localStorage.removeItem(key);
-    } catch (error) {
-      if (error?.invalidRecoveryProof) globalThis.localStorage.removeItem(key);
-      throw error;
-    }
+    await withHospitalLogoutLock(sessionId, signal, async () => {
+      if (recentlyCompletedHospitalLogout(sessionId)) {
+        globalThis.localStorage.removeItem(key);
+        return;
+      }
+      try {
+        await logoutHospitalSession(sessionId, signal);
+        markHospitalLogoutCompleted(sessionId);
+        confirmHospitalSessionRevoked(sessionId, notifyTabs);
+        globalThis.localStorage.removeItem(key);
+      } catch (error) {
+        if (error?.invalidRecoveryProof) {
+          markHospitalLogoutCompleted(sessionId);
+          globalThis.localStorage.removeItem(key);
+        }
+        if (error?.retryAfterMs) scheduleHospitalLogoutRetry(error.retryAfterMs);
+        throw error;
+      }
+    });
   })();
   hospitalLogoutRequests.set(sessionId, request);
   return request.finally(() => hospitalLogoutRequests.delete(sessionId));
 }
 
-async function retryPendingHospitalLogouts() {
-  const results = await Promise.all(pendingHospitalLogoutIds().map((sessionId) => (
-    revokeHospitalSession(sessionId).then(() => null, (error) => error)
-  )));
-  const failure = results.find(Boolean);
-  if (failure) throw failure;
+function retryPendingHospitalLogouts() {
+  if (hospitalLogoutRecoveryPromise) return hospitalLogoutRecoveryPromise;
+  const controller = new AbortController();
+  hospitalLogoutRecoveryController = controller;
+  const recovery = (async () => {
+    const pendingSessionIds = pendingHospitalLogoutIds();
+    for (const sessionId of pendingSessionIds.slice(0, MAX_OLD_SESSIONS_PER_REPLACEMENT)) {
+      try {
+        await revokeHospitalSession(sessionId, true, controller.signal);
+      } catch (error) {
+        if (!error?.invalidRecoveryProof) throw error;
+      }
+    }
+    if (pendingHospitalLogoutIds().length > 0 && !hospitalLogoutRetryTimer) {
+      scheduleHospitalLogoutRetry(60_000);
+    }
+  })();
+  hospitalLogoutRecoveryPromise = recovery.finally(() => {
+    hospitalLogoutRecoveryPromise = null;
+    if (hospitalLogoutRecoveryController === controller) hospitalLogoutRecoveryController = null;
+  });
+  return hospitalLogoutRecoveryPromise;
 }
 
 function installHospitalLogoutRecovery() {
@@ -245,7 +376,11 @@ function installHospitalLogoutRecovery() {
   hospitalLogoutRecoveryWindows.add(window);
   const retry = () => retryPendingHospitalLogouts().then(
     () => undefined,
-    (error) => console.error('Unable to confirm pending hospital session logout.', error),
+    (error) => {
+      if (error?.name !== 'AbortError') {
+        console.error('Unable to confirm pending hospital session logout.', error);
+      }
+    },
   );
   window.addEventListener('online', retry);
   window.addEventListener('focus', retry);
@@ -254,13 +389,12 @@ function installHospitalLogoutRecovery() {
     if (!event.key?.startsWith(HOSPITAL_PENDING_LOGOUT_PREFIX)) return;
     const sessionId = event.key.slice(HOSPITAL_PENDING_LOGOUT_PREFIX.length);
     if (!isValidSessionId(sessionId)) return;
-    if (event.newValue) retry();
-    else clearHospitalSessionLocally(sessionId);
+    if (!event.newValue) clearHospitalSessionLocally(sessionId);
   });
   retry();
 }
 
-async function replaceHospitalAuth(replacementSessionId = null) {
+async function performHospitalAuthReplacement(replacementSessionId, signal) {
   const managers = HOSPITAL_SESSION_ROLES.map((role) => {
     const storageKey = SESSION_KEYS[role];
     const manager = sessionManagers[role];
@@ -302,17 +436,68 @@ async function replaceHospitalAuth(replacementSessionId = null) {
   channel?.postMessage(replacementMessage);
   clearHospitalAuth();
 
-  pendingLogouts.push(...[...sessionIds].map((sessionId) => revokeHospitalSession(sessionId)));
+  const sessionIdsToRevoke = [...sessionIds];
+  sessionIdsToRevoke.forEach((sessionId) => {
+    globalThis.localStorage.setItem(`${HOSPITAL_PENDING_LOGOUT_PREFIX}${sessionId}`, 'pending');
+  });
+  const failures = [];
+  for (const sessionId of sessionIdsToRevoke.slice(0, MAX_OLD_SESSIONS_PER_REPLACEMENT)) {
+    try {
+      await revokeHospitalSession(sessionId, true, signal);
+    } catch (error) {
+      if (error?.name === 'AbortError') break;
+      failures.push(error);
+      if (!error?.invalidRecoveryProof) break;
+    }
+  }
+  if (pendingHospitalLogoutIds().length > 0 && !hospitalLogoutRetryTimer) {
+    scheduleHospitalLogoutRetry(60_000);
+  }
   const results = await Promise.all(pendingLogouts.map((logout) => logout.then(
     () => null,
     (error) => error,
   )));
-  results.filter(Boolean).forEach((failure) => {
+  failures.push(...results.filter(Boolean));
+  failures.forEach((failure) => {
     console.error(
       'Unable to confirm logout for a previous hospital session.',
       failure instanceof Error ? failure.message : 'Unknown cleanup error',
     );
   });
+}
+
+async function replaceHospitalAuth(replacementSessionId = null) {
+  const generation = ++hospitalReplacementGeneration;
+  hospitalReplacementController?.abort();
+  hospitalLogoutRecoveryController?.abort();
+  if (hospitalLogoutRetryTimer) {
+    clearTimeout(hospitalLogoutRetryTimer);
+    hospitalLogoutRetryTimer = null;
+  }
+  const previousJobs = [hospitalReplacementPromise, hospitalLogoutRecoveryPromise]
+    .filter(Boolean)
+    .map((job) => job.catch(() => undefined));
+  await Promise.all(previousJobs);
+  if (generation !== hospitalReplacementGeneration) return;
+  if (hospitalLogoutRetryTimer) {
+    clearTimeout(hospitalLogoutRetryTimer);
+    hospitalLogoutRetryTimer = null;
+  }
+
+  const controller = new AbortController();
+  hospitalReplacementController = controller;
+  const replacement = performHospitalAuthReplacement(replacementSessionId, controller.signal);
+  hospitalReplacementPromise = replacement;
+  try {
+    await replacement;
+  } finally {
+    if (hospitalReplacementPromise === replacement) hospitalReplacementPromise = null;
+    if (hospitalReplacementController === controller) hospitalReplacementController = null;
+    if (pendingHospitalLogoutIds().length === 0 && hospitalLogoutRetryTimer) {
+      clearTimeout(hospitalLogoutRetryTimer);
+      hospitalLogoutRetryTimer = null;
+    }
+  }
 }
 
 function getStoredAuth(storageKey) {
@@ -431,6 +616,10 @@ function backendRoleForSession(role) {
   }[role] || role;
 }
 
+function currentUserSessionKey(auth) {
+  return isValidSessionId(auth?.sessionId) ? auth.sessionId : auth?.accessToken;
+}
+
 class SessionManager {
   constructor(storageKey, role) {
     this.storageKey = storageKey;
@@ -439,6 +628,7 @@ class SessionManager {
     this.bootstrapPromise = null;
     this.auth = null;
     this.sessionGeneration = 0;
+    this.currentUserRequest = null;
     this.inFlightRequests = new Set();
     this.listeners = [];
     this.refreshWaiters = [];
@@ -556,7 +746,11 @@ class SessionManager {
   }
 
   setAuth(auth) {
+    const previousSessionKey = currentUserSessionKey(this.auth);
     this.auth = setAuth(this.storageKey, auth);
+    if (currentUserSessionKey(this.auth) !== previousSessionKey) {
+      this.currentUserRequest = null;
+    }
     this.notifyListeners(this.auth);
   }
 
@@ -566,6 +760,7 @@ class SessionManager {
     this.sessionGeneration += 1;
     this.inFlightRequests.forEach((controller) => controller.abort());
     this.inFlightRequests.clear();
+    this.currentUserRequest = null;
     const clearedSessionId = expectedSessionId || activeSessionId;
     if (clearedSessionId) this.peerRefreshSuccesses.delete(clearedSessionId);
     else this.peerRefreshSuccesses.clear();
@@ -813,15 +1008,14 @@ class SessionManager {
     const auth = await this.bootstrap();
     if (!auth?.accessToken) return null;
     const generation = this.sessionGeneration;
-    const response = await this.apiFetch('/api/v1/me');
+    const { ok, body } = await this.getCurrentUser();
     if (generation !== this.sessionGeneration) return null;
-    if (!response.ok) {
+    if (!ok) {
       const sessionId = this.role === 'SUPER_ADMIN' ? null : this.getOwnedSessionId();
       if (sessionId && this.peerRefreshSuccesses.has(sessionId)) return null;
       this.clearLocalSession();
       return null;
     }
-    const body = await response.json();
     if (generation !== this.sessionGeneration) return null;
     const user = body?.success === true ? body.data : null;
     if (!user?.id || !Array.isArray(user.roles) || !Array.isArray(user.permissions)
@@ -839,6 +1033,34 @@ class SessionManager {
     this.setAuth(verifiedAuth);
     if (this.role !== 'SUPER_ADMIN') this.peerRefreshSuccesses.delete(this.getOwnedSessionId());
     return this.auth;
+  }
+
+  getCurrentUser() {
+    const key = `${this.sessionGeneration}:${currentUserSessionKey(this.getAuth()) || ''}`;
+    const cached = this.currentUserRequest;
+    if (cached?.key === key && cached.expiresAt > Date.now()) return cached.promise;
+
+    const entry = { key, expiresAt: Infinity, promise: null };
+    entry.promise = this.apiFetch('/api/v1/me')
+      .then(async (response) => ({
+        ok: response.ok,
+        status: response.status,
+        body: await response.json(),
+      }))
+      .then((result) => {
+        if (result.ok && result.body?.success === true) {
+          entry.expiresAt = Date.now() + CURRENT_USER_CACHE_TTL_MS;
+        } else if (this.currentUserRequest === entry) {
+          this.currentUserRequest = null;
+        }
+        return result;
+      })
+      .catch((error) => {
+        if (this.currentUserRequest === entry) this.currentUserRequest = null;
+        throw error;
+      });
+    this.currentUserRequest = entry;
+    return entry.promise;
   }
 
   async logout() {

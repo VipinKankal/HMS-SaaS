@@ -34,11 +34,11 @@ function priceOf(row) {
   return Number.isFinite(price) && price >= 0 ? price : null;
 }
 
-export async function fetchBookableServices(type, branchId) {
+export async function fetchBookableServices(type, branchId, options = {}) {
   const response =
     type === 'LAB'
-      ? await servicePricingApi.getLaboratoryPricing(branchId)
-      : await servicePricingApi.getRadiologyPricing(branchId);
+      ? await servicePricingApi.getLaboratoryPricing(branchId, '', options)
+      : await servicePricingApi.getRadiologyPricing(branchId, '', options);
   if (response?.success === false)
     throw new Error(response.message || 'Service pricing could not be loaded.');
   const rows = response?.data ?? response;
@@ -61,13 +61,15 @@ export async function fetchBookableServices(type, branchId) {
   });
 }
 
-export function searchBookingPatients(query) {
-  return fetchPatientDirectory({ query, status: 'ACTIVE', size: 8 });
+export function searchBookingPatients(query, { signal } = {}) {
+  return fetchPatientDirectory({ query, status: 'ACTIVE', size: 8, signal });
 }
 
-export async function fetchPatientOpdVisits(patientId) {
+export async function fetchPatientOpdVisits(patientId, { signal } = {}) {
   const params = new URLSearchParams({ patientId, page: '0', size: '100' });
-  const response = await getSessionManager('RECEPTIONIST').apiFetch(`/api/v1/opd-visits?${params}`);
+  const response = await getSessionManager('RECEPTIONIST').apiFetch(`/api/v1/opd-visits?${params}`, {
+    signal,
+  });
   const body = await response.json().catch(() => null);
   if (!response.ok || body?.success === false) {
     throw new Error(

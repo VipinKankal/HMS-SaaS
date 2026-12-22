@@ -45,7 +45,7 @@ class PaymentCallbackIntegrationTests {
     }
 
     private record Fixture(
-            UUID bill, UUID payment, UUID organization, UUID branch, String reference) {
+            UUID bill, UUID payment, UUID organization, UUID branch, String reference, UUID collector) {
         PatientPaymentWebhookRequest callback(String status) {
             return new PatientPaymentWebhookRequest(payment, reference, status, "00", "request");
         }
@@ -164,6 +164,7 @@ class PaymentCallbackIntegrationTests {
         UUID patient = UUID.randomUUID();
         UUID bill = UUID.randomUUID();
         UUID payment = UUID.randomUUID();
+        UUID collector = UUID.randomUUID();
         String reference = UUID.randomUUID().toString();
         Timestamp now = Timestamp.from(java.time.Instant.now());
         jdbc.update("""
@@ -172,6 +173,11 @@ class PaymentCallbackIntegrationTests {
                 VALUES (?, 'Callback Test Hospital', ?, ?, ?, 'UTC', 'INR', 'ACTIVE', ?, ?)
                 """, organization, "ORG-" + organization, organization.toString(),
                 organization + "@example.test", now, now);
+        jdbc.update("""
+                INSERT INTO users(id, organization_id, first_name, last_name, email,
+                    account_status, status, created_at, updated_at)
+                VALUES (?, ?, 'Payment', 'Collector', ?, 'ACTIVE', 'ACTIVE', ?, ?)
+                """, collector, organization, collector + "@example.test", now, now);
         jdbc.update("""
                 INSERT INTO branches(id, organization_id, name, code, timezone, status, created_at, updated_at)
                 VALUES (?, ?, 'Callback Test Branch', ?, 'UTC', 'ACTIVE', ?, ?)
@@ -199,7 +205,7 @@ class PaymentCallbackIntegrationTests {
             jdbc.update("INSERT INTO patient_payment_transactions(id, patient_payment_id, transaction_reference, amount, status) VALUES (?, ?, ?, 100, 'PENDING')", UUID.randomUUID(), payment, reference);
             return null;
         });
-        return new Fixture(bill, payment, organization, branch, reference);
+        return new Fixture(bill, payment, organization, branch, reference, collector);
     }
 
     @Test void simultaneousCallbacksApplyBalanceReceiptAndAuditExactlyOnce() throws Exception {
@@ -424,9 +430,13 @@ class PaymentCallbackIntegrationTests {
     }
 
     private void authenticate(UUID organization, UUID branch) {
+        authenticate(staffId, organization, branch);
+    }
+
+    private void authenticate(UUID userId, UUID organization, UUID branch) {
         org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
                 new com.hms.security.HmsAuthenticationToken(new com.hms.security.AuthenticatedUser(
-                        staffId, organization, branch, java.util.Set.of("RECEPTIONIST"),
+                        userId, organization, branch, java.util.Set.of("RECEPTIONIST"),
                         java.util.Set.of("PATIENT_REFUND_EXECUTE", "PATIENT_REFUND_VIEW",
                                 "PATIENT_PAYMENT_CREATE", "PATIENT_PAYMENT_VIEW"),
                         0), java.util.List.of(), null));
@@ -438,12 +448,13 @@ class PaymentCallbackIntegrationTests {
         return id;
     }
 
-    private int race(UUID organization, UUID branch, java.util.concurrent.Callable<?> action) throws Exception {
+    private int race(UUID userId, UUID organization, UUID branch,
+            java.util.concurrent.Callable<?> action) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
             var results = new ArrayList<Future<Boolean>>();
             for (int i = 0; i < 2; i++) results.add(pool.submit(() -> {
-                authenticate(organization, branch);
+                authenticate(userId, organization, branch);
                 try {
                     if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Start timeout");
                     action.call();
@@ -464,7 +475,7 @@ class PaymentCallbackIntegrationTests {
         UUID organization = f.organization(), branch = f.branch();
         PatientPaymentRequest request = new PatientPaymentRequest(
                 paymentMethod(organization), new BigDecimal("80"), "INR", null);
-        assertThat(race(organization, branch, () -> payments.create(f.bill(), request))).isEqualTo(1);
+        assertThat(race(f.collector(), organization, branch, () -> payments.create(f.bill(), request))).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT paid_amount FROM patient_bills WHERE id=?", BigDecimal.class, f.bill())).isEqualByComparingTo("80");
     }
 
@@ -478,7 +489,7 @@ class PaymentCallbackIntegrationTests {
                     approved_by, approved_at)
                 VALUES (?, ?, ?, 80, 'APPROVED', ?, ?)
                 """, refund, f.payment(), f.bill(), staffId, approvedAt);
-        assertThat(race(organization, branch, () -> refunds.process(refund,
+        assertThat(race(f.collector(), organization, branch, () -> refunds.process(refund,
                 new com.hms.modules.patientbilling.dto.request.PatientRefundExecutionRequest(
                         "CASH", new BigDecimal("80"), Instant.now(), null, "Offline cash refund")))).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE entity_id=? AND action='PATIENT_REFUND_PROCESS'", Integer.class, refund)).isZero();
@@ -535,13 +546,13 @@ class PaymentCallbackIntegrationTests {
         PatientPaymentRequest request = new PatientPaymentRequest(
                 paymentMethod(organization), new BigDecimal("20"), "INR", null);
         String key = UUID.randomUUID().toString(), operation = "PAYMENT:" + f.bill();
-        assertThat(race(organization, branch, () -> idempotency.execute(key, operation, "PATIENT_PAYMENT_CREATE", request,
+        assertThat(race(f.collector(), organization, branch, () -> idempotency.execute(key, operation, "PATIENT_PAYMENT_CREATE", request,
                 PatientPaymentResponse.class, () -> payments.create(f.bill(), request)))).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT paid_amount FROM patient_bills WHERE id=?", BigDecimal.class, f.bill())).isEqualByComparingTo("20");
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM patient_payment_collections WHERE patient_bill_id = ?
                 """, Integer.class, f.bill())).isEqualTo(2);
-        authenticate(organization, branch);
+        authenticate(f.collector(), organization, branch);
         PatientPaymentResponse replay = idempotency.execute(key, operation, "PATIENT_PAYMENT_CREATE", request,
                 PatientPaymentResponse.class, () -> { throw new AssertionError("Replay executed action"); });
         assertThat(replay.amount()).isEqualByComparingTo("20");
@@ -554,7 +565,7 @@ class PaymentCallbackIntegrationTests {
     @Test void failedIdempotentOperationRollsBackItsPaymentAndAllowsRetry() {
         Fixture f = fixture(new BigDecimal("100"));
         UUID organization = f.organization(), branch = f.branch();
-        authenticate(organization, branch);
+        authenticate(f.collector(), organization, branch);
         PatientPaymentRequest request = new PatientPaymentRequest(
                 paymentMethod(organization), BigDecimal.TEN, "INR", null);
         String key = UUID.randomUUID().toString(), operation = "PAYMENT:" + f.bill();

@@ -427,10 +427,12 @@ public class IpdPricingService {
         int limit = Math.clamp(size, 1, 100), offset = Math.max(0, page) * limit;
         String term = "%" + (search == null ? "" : search.toLowerCase(Locale.ROOT)) + "%";
         List<Map<String, Object>> items = jdbc.queryForList("""
-                select p.id as service_id,p.code,p.name,p.status,p.current_version as version_number,
+                select p.id as service_id,p.code,d.name,p.catalog_status as status,
+                       p.current_version as version_number,
                        v.price as current_price,v.effective_from,v.id as current_version_id,
                        case when v.id is null then 'PRICING_REQUIRED' else 'PRICED' end as pricing_status
                 from ipd_packages p
+                join ipd_package_versions d on d.package_id=p.id and d.version_number=p.current_version
                 left join lateral (
                   select sv.id,sv.price,sv.effective_from
                   from service_price_versions sv
@@ -442,17 +444,18 @@ public class IpdPricingService {
                 ) v on true
                 where p.organization_id=? and p.deleted_at is null
                   and (?::uuid is null or p.branch_id=? or p.branch_id is null)
-                  and (lower(p.name) like ? or lower(p.code) like ?)
-                  and p.status='ACTIVE'
-                order by p.name,p.code
+                  and (lower(d.name) like ? or lower(p.code) like ?)
+                  and p.catalog_status='ACTIVE'
+                order by d.name,p.code
                 limit ? offset ?
                 """, org, branch, branch, branch, org, branch, branch, term, term, limit, offset);
         Long count = jdbc.queryForObject("""
                 select count(*) from ipd_packages p
+                join ipd_package_versions d on d.package_id=p.id and d.version_number=p.current_version
                 where p.organization_id=? and p.deleted_at is null
                   and (?::uuid is null or p.branch_id=? or p.branch_id is null)
-                  and (lower(p.name) like ? or lower(p.code) like ?)
-                  and p.status='ACTIVE'
+                  and (lower(d.name) like ? or lower(p.code) like ?)
+                  and p.catalog_status='ACTIVE'
                 """, Long.class, org, branch, branch, term, term);
         return Map.of("items", items, "totalElements", count);
     }

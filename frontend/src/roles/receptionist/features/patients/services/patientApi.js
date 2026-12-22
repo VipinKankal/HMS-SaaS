@@ -15,47 +15,51 @@ function receptionistFetch(path, options) {
   return getSessionManager('RECEPTIONIST').apiFetch(path, options);
 }
 
-export async function fetchPatientDirectory({ query = '', status = '', page = 0, size = 100 } = {}) {
+export async function fetchPatientDirectory({
+  query = '', status = '', page = 0, size = 100, signal,
+} = {}) {
   const params = new URLSearchParams({ page: String(page), size: String(size) });
   if (query) params.set('q', query);
   if (status) params.set('status', status);
   const response = await receptionistFetch(
     `/api/v1/patients?${params.toString()}`,
-    { method: 'GET' }
+    { method: 'GET', ...(signal ? { signal } : {}) }
   );
   return readApiResponse(response, 'Patient directory');
 }
 
-export async function fetchGenderMasters() {
+export async function fetchGenderMasters({ signal } = {}) {
   const response = await receptionistFetch('/api/v1/gender-masters?status=ACTIVE&page=0&size=50', {
     method: 'GET',
+    ...(signal ? { signal } : {}),
   });
   const payload = await readApiResponse(response, 'Gender masters');
   return payload?.content ?? [];
 }
 
-export async function fetchBloodGroupMasters() {
+export async function fetchBloodGroupMasters({ signal } = {}) {
   const response = await receptionistFetch(
     '/api/v1/blood-group-masters?status=ACTIVE&page=0&size=50',
-    { method: 'GET' }
+    { method: 'GET', ...(signal ? { signal } : {}) }
   );
   const payload = await readApiResponse(response, 'Blood group masters');
   return payload?.content ?? [];
 }
 
-export async function fetchPatientProfile(patientId) {
+export async function fetchPatientProfile(patientId, { signal } = {}) {
   const encodedId = encodeURIComponent(patientId);
+  const options = { method: 'GET', ...(signal ? { signal } : {}) };
   const [patientResponse, contactsResponse, identifiersResponse] = await Promise.all([
-    receptionistFetch(`/api/v1/patients/${encodedId}`, { method: 'GET' }),
-    receptionistFetch(`/api/v1/patients/${encodedId}/contacts?page=0&size=100`, { method: 'GET' }),
-    receptionistFetch(`/api/v1/patients/${encodedId}/identifiers?page=0&size=100`, { method: 'GET' }),
+    receptionistFetch(`/api/v1/patients/${encodedId}`, options),
+    receptionistFetch(`/api/v1/patients/${encodedId}/contacts?page=0&size=100`, options),
+    receptionistFetch(`/api/v1/patients/${encodedId}/identifiers?page=0&size=100`, options),
   ]);
   const [patient, contacts, identifiers, genders, bloodGroups] = await Promise.all([
     readApiResponse(patientResponse, 'Patient profile'),
     readApiResponse(contactsResponse, 'Patient contacts'),
     readApiResponse(identifiersResponse, 'Patient identifiers'),
-    fetchGenderMasters(),
-    fetchBloodGroupMasters(),
+    fetchGenderMasters({ signal }),
+    fetchBloodGroupMasters({ signal }),
   ]);
   return {
     patient,

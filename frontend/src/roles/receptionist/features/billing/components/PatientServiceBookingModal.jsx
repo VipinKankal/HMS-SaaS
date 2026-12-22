@@ -251,6 +251,7 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
 
   useEffect(() => {
     if (!open) return undefined;
+    const controller = new AbortController();
     let active = true;
     const nextType = type || 'LAB';
     setActiveType(nextType);
@@ -306,7 +307,7 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
         'Cannot verify an active IPD admission with your current permissions. Contact an administrator before booking.'
       );
     } else {
-      fetchAllAdmissions('RECEPTIONIST', 'ADMITTED')
+      fetchAllAdmissions('RECEPTIONIST', 'ADMITTED', { signal: controller.signal })
         .then((response) => {
           if (active) setAdmissions(response.content.filter((item) => item.status === 'ADMITTED'));
         })
@@ -321,6 +322,7 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [open, type, activeAdmissionPermission]);
 
@@ -338,10 +340,11 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
       );
       return () => {};
     }
+    const controller = new AbortController();
     let active = true;
     setOpdVisitsLoading(true);
     setOpdVisitError('');
-    fetchPatientOpdVisits(selectedPatientId)
+    fetchPatientOpdVisits(selectedPatientId, { signal: controller.signal })
       .then((rows) => {
         if (active) {
           setOpdVisits(rows);
@@ -356,17 +359,19 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [open, selectedPatientId, patientAdmissions.length]);
 
   useEffect(() => {
     if (!open || !branch?.branchId) return undefined;
+    const controller = new AbortController();
     let active = true;
     setLoading(true);
     setServices([]);
     setSelectedIds([]);
     setCategoryFilter('ALL');
-    fetchBookableServices(activeType, branch.branchId)
+    fetchBookableServices(activeType, branch.branchId, { signal: controller.signal })
       .then((rows) => {
         if (active) {
           setServices(rows);
@@ -381,6 +386,7 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [open, activeType, branch?.branchId]);
 
@@ -391,12 +397,13 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
       setSearching(false);
       return undefined;
     }
+    const controller = new AbortController();
     let active = true;
     const timer = window.setTimeout(async () => {
       setSearching(true);
       setError('');
       try {
-        const result = await searchBookingPatients(term);
+        const result = await searchBookingPatients(term, { signal: controller.signal });
         if (active) setPatientResults(result?.content ?? []);
       } catch (failure) {
         if (active) setError(failure.message || 'Patient search failed.');
@@ -407,15 +414,17 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
     return () => {
       active = false;
       window.clearTimeout(timer);
+      controller.abort();
     };
   }, [open, patient, query]);
 
   useEffect(() => {
     if (!open || paymentChoice !== 'PAY_NOW' || paymentMethodsLoaded) return undefined;
+    const controller = new AbortController();
     let active = true;
     setPaymentMethodsLoading(true);
     setPaymentMethodsError('');
-    fetchPaymentMethods()
+    fetchPaymentMethods({ signal: controller.signal })
       .then((rows) => {
         if (active) setPaymentMethods(rows);
       })
@@ -430,6 +439,7 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [open, paymentChoice, paymentMethodsLoaded]);
 

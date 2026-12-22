@@ -71,7 +71,10 @@ public class AuthController {
     private static final String REFRESH_COOKIE_PREFIX = "hms-hospital-refresh-";
     private static final String CSRF_COOKIE_PREFIX = "hms-hospital-csrf-";
     private static final String RECOVERY_COOKIE_PREFIX = "__Secure-hms-hospital-recovery-";
-    private static final String RECOVERY_COOKIE_PATH = "/api/v1/auth/hospital/session-recovery/logout";
+    private static final String RECOVERY_COOKIE_PATH = "/api/v1/auth/hospital/session-recovery-v2";
+    private static final List<String> LEGACY_RECOVERY_COOKIE_PATHS = List.of(
+            "/api/v1/auth/hospital/session-recovery/",
+            "/api/v1/auth/hospital/session-recovery/logout");
 
     private final AuthService authService;
     private final HospitalSessionRecoveryService recoveryService;
@@ -254,7 +257,7 @@ public class AuthController {
                 && tenantHostResolver.classify(httpRequest.getServerName()).type() == HostType.TENANT) {
             response.header(HttpHeaders.SET_COOKIE, expiredSessionRefreshCookie(revokedSessionId, authCookieSecure));
             response.header(HttpHeaders.SET_COOKIE, expiredSessionCsrfCookie(revokedSessionId, authCookieSecure));
-            response.header(HttpHeaders.SET_COOKIE, expiredRecoveryCookie(revokedSessionId));
+            expireRecoveryCookies(response, revokedSessionId);
         }
         return response.body(ApiResponse.success(null, "Logged out successfully", requestId));
     }
@@ -279,11 +282,11 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new ApiResponse<>(false, null, failure.getMessage(), Instant.now(), requestId));
         }
-        return ResponseEntity.ok()
+        var response = ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, expiredSessionRefreshCookie(sessionId, authCookieSecure))
-                .header(HttpHeaders.SET_COOKIE, expiredSessionCsrfCookie(sessionId, authCookieSecure))
-                .header(HttpHeaders.SET_COOKIE, expiredRecoveryCookie(sessionId))
-                .body(ApiResponse.success(null, "Logged out successfully", requestId));
+                .header(HttpHeaders.SET_COOKIE, expiredSessionCsrfCookie(sessionId, authCookieSecure));
+        expireRecoveryCookies(response, sessionId);
+        return response.body(ApiResponse.success(null, "Logged out successfully", requestId));
     }
 
     @PostMapping("/hospital/session-recovery/logout")
@@ -292,18 +295,47 @@ public class AuthController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         requireRecoveryRequestHeaders(httpRequest);
         UUID sessionId = requiredSessionId(httpRequest.getHeader(SESSION_ID_HEADER));
+        return processRecoveryLogout(sessionId, httpRequest, requestId);
+    }
+
+    @PostMapping("/hospital/session-recovery-v2/{sessionId}/logout")
+    public ResponseEntity<ApiResponse<Void>> recoveryLogout(
+            @PathVariable UUID sessionId,
+            HttpServletRequest httpRequest,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        requireRecoveryRequestHeaders(httpRequest);
+        if (!sessionId.toString().equalsIgnoreCase(httpRequest.getHeader(SESSION_ID_HEADER))) {
+            throw invalidRecoveryProof();
+        }
+        return processRecoveryLogout(sessionId, httpRequest, requestId);
+    }
+
+    private ResponseEntity<ApiResponse<Void>> processRecoveryLogout(
+            UUID sessionId, HttpServletRequest httpRequest, String requestId) {
         TenantHostResolver.HostResolution host = tenantHostResolver.classify(httpRequest.getServerName());
         if (host.type() != HostType.TENANT) throw invalidRecoveryProof();
         String proof = cookieValue(httpRequest, recoveryCookieName(sessionId));
-        if (proof == null || proof.isBlank()) throw invalidRecoveryProof();
+        if (proof == null || proof.isBlank()) return invalidRecoveryLogout(sessionId, requestId);
         try {
             recoveryService.revoke(sessionId, host.organizationId(), proof);
         } catch (UnauthorizedException exception) {
-            throw invalidRecoveryProof();
+            return invalidRecoveryLogout(sessionId, requestId);
         }
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, expiredRecoveryCookie(sessionId))
-                .body(ApiResponse.success(null, "Logged out successfully", requestId));
+        var response = ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, expiredSessionRefreshCookie(sessionId, authCookieSecure))
+                .header(HttpHeaders.SET_COOKIE, expiredSessionCsrfCookie(sessionId, authCookieSecure));
+        expireRecoveryCookies(response, sessionId);
+        return response.body(ApiResponse.success(null, "Logged out successfully", requestId));
+    }
+
+    private ResponseEntity<ApiResponse<Void>> invalidRecoveryLogout(UUID sessionId, String requestId) {
+        ApiResponse<Void> body = new ApiResponse<>(
+                false, null, "Recovery logout could not be completed", Instant.now(), requestId);
+        var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.SET_COOKIE, expiredSessionRefreshCookie(sessionId, authCookieSecure))
+                .header(HttpHeaders.SET_COOKIE, expiredSessionCsrfCookie(sessionId, authCookieSecure));
+        expireRecoveryCookies(response, sessionId);
+        return response.body(body);
     }
 
     private static void requireRecoveryRequestHeaders(HttpServletRequest request) {
@@ -359,6 +391,7 @@ public class AuthController {
                     .header(SESSION_ID_HEADER, sessionId.toString())
                     .header(HttpHeaders.SET_COOKIE, sessionRefreshCookie(sessionId, refreshToken, secure))
                     .header(HttpHeaders.SET_COOKIE, sessionCsrfCookie(sessionId, csrf, secure));
+            expireHistoricalRecoveryCookies(response, sessionId);
             if (auth.recoverySecret() != null && auth.recoveryExpiresAt() != null) {
                 response.header(HttpHeaders.SET_COOKIE,
                         recoveryCookie(sessionId, auth.recoverySecret(), auth.recoveryExpiresAt()));
@@ -366,7 +399,7 @@ public class AuthController {
             for (UUID revokedSessionId : auth.revokedSessionIds()) {
                 response.header(HttpHeaders.SET_COOKIE, expiredSessionRefreshCookie(revokedSessionId, secure));
                 response.header(HttpHeaders.SET_COOKIE, expiredSessionCsrfCookie(revokedSessionId, secure));
-                response.header(HttpHeaders.SET_COOKIE, expiredRecoveryCookie(revokedSessionId));
+                expireRecoveryCookies(response, revokedSessionId);
             }
             return response.body(ApiResponse.success(clientAuth, message, requestId));
         }
@@ -467,16 +500,31 @@ public class AuthController {
         long seconds = java.time.Duration.between(Instant.now(), expiresAt).getSeconds();
         return ResponseCookie.from(recoveryCookieName(sessionId), value)
                 .httpOnly(true).secure(true).sameSite("Strict")
-                .path(RECOVERY_COOKIE_PATH)
+                .path(recoveryCookiePath(sessionId))
                 .maxAge(java.time.Duration.ofSeconds(Math.max(1, seconds)))
                 .build().toString();
     }
 
-    private static String expiredRecoveryCookie(UUID sessionId) {
+    private static String expiredRecoveryCookie(UUID sessionId, String path) {
         return ResponseCookie.from(recoveryCookieName(sessionId), "")
                 .httpOnly(true).secure(true).sameSite("Strict")
-                .path(RECOVERY_COOKIE_PATH)
+                .path(path)
                 .maxAge(java.time.Duration.ZERO).build().toString();
+    }
+
+    private static String recoveryCookiePath(UUID sessionId) {
+        return RECOVERY_COOKIE_PATH + "/" + sessionId + "/logout";
+    }
+
+    private static void expireRecoveryCookies(ResponseEntity.BodyBuilder response, UUID sessionId) {
+        response.header(HttpHeaders.SET_COOKIE,
+                expiredRecoveryCookie(sessionId, recoveryCookiePath(sessionId)));
+        expireHistoricalRecoveryCookies(response, sessionId);
+    }
+
+    private static void expireHistoricalRecoveryCookies(ResponseEntity.BodyBuilder response, UUID sessionId) {
+        LEGACY_RECOVERY_COOKIE_PATHS.forEach(path ->
+                response.header(HttpHeaders.SET_COOKIE, expiredRecoveryCookie(sessionId, path)));
     }
 
     private static String csrfToken() {
@@ -672,7 +720,7 @@ public class AuthController {
         if (tenantHostResolver.classify(httpRequest.getServerName()).type() == HostType.TENANT) {
             response.header(HttpHeaders.SET_COOKIE, expiredSessionRefreshCookie(sessionId, authCookieSecure));
             response.header(HttpHeaders.SET_COOKIE, expiredSessionCsrfCookie(sessionId, authCookieSecure));
-            response.header(HttpHeaders.SET_COOKIE, expiredRecoveryCookie(sessionId));
+            expireRecoveryCookies(response, sessionId);
         }
         return response.body(ApiResponse.success(null, "Session revoked", requestId));
     }

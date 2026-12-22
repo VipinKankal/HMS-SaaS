@@ -16,13 +16,13 @@ import {
 import IPDTransferForm from '../forms/IPDTransferForm';
 import IPDAdmissionForm from '../forms/IPDAdmissionForm';
 import IPDDischargeForm from '../forms/IPDDischargeForm';
+import { getSessionManager } from '../../../../../services/sessionManager';
+import { ipdPricingApi } from '../../../../hospital-owner/services/api/services-pricing/ipdPricingApi';
+import { listIpdPackages } from '../../../../hospital-admin/features/clinical-config/services/ipdPackageApi';
 import {
   listRooms,
   listWards,
 } from '../../../../hospital-admin/features/ward-room-bed/services/wardRoomBedApi';
-import { listIpdPackages } from '../../../../hospital-admin/features/clinical-config/services/ipdPackageApi';
-import { ipdPricingApi } from '../../../../hospital-owner/services/api/services-pricing/ipdPricingApi';
-import { getSessionManager } from '../../../../../services/sessionManager';
 import {
   fetchAllBeds,
   fetchPatient,
@@ -365,6 +365,7 @@ export function IPDManagement({
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setCensusData(null);
     setCensusLoading(true);
     setCensusError('');
@@ -372,8 +373,8 @@ export function IPDManagement({
     async function loadCensus() {
       try {
         const [bedPage, admissionPage, wards, rooms] = await Promise.all([
-          fetchAllBeds(sessionRole),
-          fetchAllAdmissions(sessionRole),
+          fetchAllBeds(sessionRole, { signal: controller.signal }),
+          fetchAllAdmissions(sessionRole, 'ADMITTED', { signal: controller.signal }),
           listWards(sessionRole),
           listRooms(sessionRole),
         ]);
@@ -392,20 +393,24 @@ export function IPDManagement({
             ? Promise.all(
                 patientIds.map(async (patientId) => [
                   patientId,
-                  await fetchPatient(patientId, sessionRole),
+                  await fetchPatient(patientId, sessionRole, { signal: controller.signal }),
                 ])
               )
             : Promise.resolve([]),
           Promise.all(
             admissionPage.content.map(async (admission) => [
               admission.id,
-              await fetchActiveBedAssignment(admission.id, sessionRole),
+              await fetchActiveBedAssignment(admission.id, sessionRole, {
+                signal: controller.signal,
+              }),
             ])
           ),
           Promise.all(
             admissionPage.content.map(async (admission) => [
               admission.id,
-              await fetchBedTransferHistory(admission.id, sessionRole),
+              await fetchBedTransferHistory(admission.id, sessionRole, {
+                signal: controller.signal,
+              }),
             ])
           ),
         ]);
@@ -444,6 +449,7 @@ export function IPDManagement({
     loadCensus();
     return () => {
       active = false;
+      controller.abort();
     };
   }, [sessionRole, canViewPatientIdentifiers, censusReloadKey]);
 
@@ -495,6 +501,7 @@ export function IPDManagement({
   useEffect(() => {
     if (mainTab !== 'discharges') return undefined;
     let active = true;
+    const controller = new AbortController();
     setDischargedAdmissions([]);
     setDischargedTotalElements(0);
     setDischargesLoading(true);
@@ -502,7 +509,9 @@ export function IPDManagement({
 
     async function loadDischargedAdmissions() {
       try {
-        const page = await fetchAllAdmissions(sessionRole, 'DISCHARGED');
+        const page = await fetchAllAdmissions(sessionRole, 'DISCHARGED', {
+          signal: controller.signal,
+        });
         const patientIds = [
           ...new Set(
             page.content.map((admission) => {
@@ -518,14 +527,16 @@ export function IPDManagement({
             ? Promise.all(
                 patientIds.map(async (patientId) => [
                   patientId,
-                  await fetchPatient(patientId, sessionRole),
+                  await fetchPatient(patientId, sessionRole, { signal: controller.signal }),
                 ])
               )
             : Promise.resolve([]),
           Promise.all(
             page.content.map(async (admission) => [
               admission.id,
-              await fetchBedTransferHistory(admission.id, sessionRole),
+              await fetchBedTransferHistory(admission.id, sessionRole, {
+                signal: controller.signal,
+              }),
             ])
           ),
         ]);
@@ -566,6 +577,7 @@ export function IPDManagement({
     loadDischargedAdmissions();
     return () => {
       active = false;
+      controller.abort();
     };
   }, [mainTab, censusReloadKey, sessionRole, canViewPatientIdentifiers]);
 

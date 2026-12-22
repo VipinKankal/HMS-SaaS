@@ -4,14 +4,15 @@ import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import { Eye, EyeOff } from 'lucide-react';
-import { useState, useEffect } from 'react';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
+import { useRef, useState, useEffect } from 'react';
 import InputAdornment from '@mui/material/InputAdornment';
 import { useNavigate, Link as RouterLink } from 'react-router-dom';
 
 import { apiFetch } from '../../../services/apiClient';
+import { getTenantContext } from '../../../services/tenantContext';
 import { replaceHospitalAuth, setHospitalRoleAuth } from '../../../services/sessionManager';
 
 const ROLE_DASHBOARD_MAP = {
@@ -34,14 +35,14 @@ function HospitalLoginPage() {
   const [roles, setRoles] = useState([]);
   const [pendingAuth, setPendingAuth] = useState(null);
   const [showRoleSelection, setShowRoleSelection] = useState(false);
+  const loginAttempt = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch('/api/v1/auth/tenant-context')
-      .then(async (response) => {
+    getTenantContext()
+      .then(({ ok, body }) => {
         if (cancelled) return;
-        const body = await response.json().catch(() => ({}));
-        if (response.ok && body.data && body.data.valid && body.data.hospitalName) {
+        if (ok && body.data && body.data.valid && body.data.hospitalName) {
           setHospitalName(body.data.hospitalName);
         }
       })
@@ -55,6 +56,7 @@ function HospitalLoginPage() {
 
   async function submit(event) {
     event.preventDefault();
+    const attempt = ++loginAttempt.current;
     setError('');
     setLoading(true);
     try {
@@ -99,7 +101,9 @@ function HospitalLoginPage() {
       );
       if (hospitalRoles.length === 0)
         throw new Error('This account is not authorized for hospital access.');
+      if (attempt !== loginAttempt.current) return;
       await replaceHospitalAuth(auth.sessionId);
+      if (attempt !== loginAttempt.current) return;
       setPendingAuth(auth);
       setRoles(hospitalRoles);
       if (hospitalRoles.length === 1) {
@@ -109,9 +113,9 @@ function HospitalLoginPage() {
         setShowRoleSelection(true);
       }
     } catch (loginError) {
-      setError(loginError.message || 'Login failed.');
+      if (attempt === loginAttempt.current) setError(loginError.message || 'Login failed.');
     } finally {
-      setLoading(false);
+      if (attempt === loginAttempt.current) setLoading(false);
     }
   }
 

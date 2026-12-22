@@ -5,7 +5,11 @@ import { screen, render, waitFor, fireEvent } from '@testing-library/react';
 import { apiFetch } from '../../../../services/apiClient';
 import { MyProfileSecurityPage } from './MyProfileSecurityPage';
 
+const { getCurrentUser } = vi.hoisted(() => ({ getCurrentUser: vi.fn() }));
 vi.mock('../../../../services/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../../../services/sessionManager', () => ({
+  getSessionManager: () => ({ getCurrentUser }),
+}));
 vi.mock('../../../../layouts/dashboard', () => ({ DashboardContent: ({ children }) => <main>{children}</main> }));
 vi.mock('../../../../components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
 
@@ -24,8 +28,11 @@ describe('MyProfileSecurityPage session actions', () => {
     vi.clearAllMocks();
     vi.stubGlobal('localStorage', createStorage());
     localStorage.setItem('hms-super-admin-auth', JSON.stringify({ accessToken: 'token', user: { email: 'admin@example.com' } }));
+    getCurrentUser.mockResolvedValue({
+      ok: true,
+      body: { success: true, data: { firstName: 'Super', lastName: 'Admin', email: 'admin@example.com', phone: '9876543210' } },
+    });
     apiFetch.mockImplementation((path) => {
-      if (path === '/api/v1/me') return Promise.resolve(response({ success: true, data: { firstName: 'Super', lastName: 'Admin', email: 'admin@example.com', phone: '9876543210' } }));
       if (path === '/api/v1/auth/sessions') return Promise.resolve(response({ success: true, data: [{ id: 'current', current: true, userAgent: 'Current browser' }, { id: 'other', current: false, userAgent: 'Other browser' }] }));
       if (path.startsWith('/api/v1/auth/login-history')) return Promise.resolve(response({ success: true, data: { content: [], totalPages: 0, number: 0 } }));
       return Promise.resolve(response({ success: true, data: {} }));
@@ -43,7 +50,6 @@ describe('MyProfileSecurityPage session actions', () => {
       if (path === '/api/v1/auth/sessions/other' && options?.method === 'DELETE') {
         return Promise.resolve(response({ message: 'Session could not be revoked.' }, false));
       }
-      if (path === '/api/v1/me') return Promise.resolve(response({ success: true, data: { firstName: 'Super', lastName: 'Admin', email: 'admin@example.com', phone: '9876543210' } }));
       if (path === '/api/v1/auth/sessions') return Promise.resolve(response({ success: true, data: [{ id: 'current', current: true, userAgent: 'Current browser' }, { id: 'other', current: false, userAgent: 'Other browser' }] }));
       if (path.startsWith('/api/v1/auth/login-history')) return Promise.resolve(response({ success: true, data: { content: [], totalPages: 0, number: 0 } }));
       return Promise.resolve(response({ success: true, data: {} }));

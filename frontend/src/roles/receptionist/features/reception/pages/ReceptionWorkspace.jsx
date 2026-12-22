@@ -8,11 +8,11 @@ import {
   Users,
   LogOut,
   Activity,
+  ScanLine,
   BedDouble,
   CreditCard,
   ChevronDown,
   FlaskConical,
-  ScanLine,
   CalendarDays,
   LayoutDashboard,
 } from 'lucide-react';
@@ -20,10 +20,10 @@ import {
 import { IPDManagement } from '../../ipd/pages/IPDManagement';
 import { fetchAdmissionsPage } from '../../ipd/services/ipdApi';
 import { BillingPayments } from '../../billing/pages/BillingPayments';
-import DepartmentBillingPage from '../../billing/pages/DepartmentBillingPage';
 import { fetchAllPatientBills } from '../../billing/services/billingApi';
 import { PatientManagement } from '../../patients/pages/PatientManagement';
 import { fetchPatientDirectory } from '../../patients/services/patientApi';
+import DepartmentBillingPage from '../../billing/pages/DepartmentBillingPage';
 import { hasSessionPermission } from '../../../../../services/sessionManager';
 import { fetchAppointmentList } from '../../appointments/services/appointmentApi';
 import { HospitalLogoutDialog } from '../../../../../components/HospitalLogoutDialog';
@@ -53,14 +53,19 @@ function ReceptionOverview({ onNavigate, onBook }) {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setError('');
     setIpdTotal(null);
     Promise.allSettled([
-      fetchAppointmentList({ size: 10 }),
-      fetchPatientDirectory({ page: 0, size: 1 }),
-      fetchAllPatientBills(),
-      fetchAdmissionsPage({ status: 'ADMITTED', page: 0, size: 1 }),
+      fetchAppointmentList({ size: 10, signal: controller.signal }),
+      fetchPatientDirectory({ page: 0, size: 1, signal: controller.signal }),
+      fetchAllPatientBills({ signal: controller.signal }),
+      fetchAdmissionsPage(
+        { status: 'ADMITTED', page: 0, size: 1 },
+        undefined,
+        { signal: controller.signal }
+      ),
     ])
       .then(([appointmentsResult, patientsResult, billsResult, admissionsResult]) => {
         if (!active) return;
@@ -93,6 +98,7 @@ function ReceptionOverview({ onNavigate, onBook }) {
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [reloadKey]);
 

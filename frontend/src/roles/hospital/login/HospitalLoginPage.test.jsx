@@ -1,6 +1,9 @@
+import { StrictMode } from 'react';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { useLocation, useNavigate, MemoryRouter } from 'react-router-dom';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+
+import { clearTenantContextCache } from '../../../services/tenantContext';
 
 const { apiFetch, replaceHospitalAuth, setHospitalRoleAuth } = vi.hoisted(() => ({
   apiFetch: vi.fn(),
@@ -43,6 +46,11 @@ function response(data, sessionId = null) {
 }
 
 beforeEach(() => {
+  clearTenantContextCache();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ success: true, data: { valid: true, hospitalName: 'CityCare' } }),
+  }));
   replaceHospitalAuth.mockResolvedValue(undefined);
   apiFetch.mockImplementation(async (path) =>
     path.endsWith('/tenant-context')
@@ -54,9 +62,23 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('hospital login session protocol', () => {
+  it('deduplicates tenant-context requests across a StrictMode remount', async () => {
+    render(
+      <StrictMode>
+        <MemoryRouter>
+          <HospitalLoginPage />
+        </MemoryRouter>
+      </StrictMode>
+    );
+
+    expect(await screen.findByText('Sign in with your hospital account.')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('opts into session-specific cookies and stores the server-issued session ID', async () => {
     render(
       <MemoryRouter>

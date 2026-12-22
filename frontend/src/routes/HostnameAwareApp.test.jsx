@@ -1,8 +1,10 @@
+import { StrictMode } from 'react';
 import { Route, Routes, MemoryRouter } from 'react-router-dom';
 import { render, screen, cleanup } from '@testing-library/react';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { HostnameAwareApp } from './HostnameAwareApp';
+import { clearTenantContextCache } from '../services/tenantContext';
 
 const tenantContext = () => new Response(JSON.stringify({
   success: true,
@@ -20,7 +22,10 @@ function mount(host, path) {
 }
 
 describe('hostname-aware portal gate', () => {
-  beforeEach(() => vi.stubGlobal('fetch', vi.fn().mockResolvedValue(tenantContext())));
+  beforeEach(() => {
+    clearTenantContextCache();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(tenantContext()));
+  });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
   it('renders Super Admin routes on the local platform host', async () => {
@@ -32,7 +37,24 @@ describe('hostname-aware portal gate', () => {
   it('renders hospital branch routes only after backend confirms active tenant context', async () => {
     mount('citycare.localhost:5173', '/hospital-owner/organization/branches/main');
     expect(await screen.findByText('Portal content')).toBeTruthy();
-    expect(fetch).toHaveBeenCalledWith('/api/v1/auth/tenant-context');
+    expect(fetch).toHaveBeenCalledWith('/api/v1/auth/tenant-context', {
+      credentials: 'same-origin',
+    });
+  });
+
+  it('deduplicates tenant-context requests during a StrictMode mount', async () => {
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/login']}>
+          <HostnameAwareApp host="citycare.localhost:5173">
+            <div>Portal content</div>
+          </HostnameAwareApp>
+        </MemoryRouter>
+      </StrictMode>
+    );
+
+    expect(await screen.findByText('Portal content')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it.each([

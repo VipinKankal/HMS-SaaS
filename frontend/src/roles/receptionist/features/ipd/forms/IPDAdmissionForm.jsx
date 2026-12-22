@@ -139,13 +139,14 @@ export function IPDAdmissionForm({
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
     setLoading(true);
     setLoadingError('');
     Promise.allSettled([
-      fetchAvailableBeds(sessionRole),
-      fetchAllBeds(sessionRole),
-      fetchEligibleDoctors(sessionRole),
+      fetchAvailableBeds(sessionRole, { signal: controller.signal }),
+      fetchAllBeds(sessionRole, { signal: controller.signal }),
+      fetchEligibleDoctors(sessionRole, { signal: controller.signal }),
     ])
       .then(([bedsResult, inventoryResult, doctorsResult]) => {
         if (!active) return;
@@ -182,14 +183,16 @@ export function IPDAdmissionForm({
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [sessionRole]);
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
     setAdmissionTypeOptionsLoading(true);
     setAdmissionTypeError('');
-    fetchAdmissionTypeOptions(sessionRole)
+    fetchAdmissionTypeOptions(sessionRole, { signal: controller.signal })
       .then((options) => {
         if (!active) return;
         setAdmissionTypeOptions(options);
@@ -206,13 +209,15 @@ export function IPDAdmissionForm({
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [sessionRole, admissionTypeAttempt]);
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
     setPaymentMethodsLoading(true);
-    fetchPaymentMethods()
+    fetchPaymentMethods({ signal: controller.signal })
       .then((methods) => {
         if (active) setPaymentMethods(methods);
       })
@@ -224,6 +229,7 @@ export function IPDAdmissionForm({
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, []);
 

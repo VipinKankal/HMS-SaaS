@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom';
 import Typography from '@mui/material/Typography';
 import CircularProgress from '@mui/material/CircularProgress';
 
+import { getTenantContext } from '../services/tenantContext';
 import { resolveHostname, isPathAllowedForHost } from '../services/hostnameResolver';
 
 function UnsupportedHost({ routeMismatch = false }) {
@@ -38,11 +39,8 @@ export function HostnameAwareApp({ children, host = window.location.host }) {
     if (testMode || resolution.type !== 'TENANT' || !routeAllowed) return undefined;
     let active = true;
     setTenantStatus({ host: resolution.hostname, checking: true, valid: false });
-    fetch('/api/v1/auth/tenant-context')
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        return response.ok && body.success === true && body.data?.tenantHost === true && body.data?.valid === true;
-      })
+    getTenantContext(resolution.hostname)
+      .then(({ ok, body }) => ok && body.success === true && body.data?.tenantHost === true && body.data?.valid === true)
       .then((valid) => {
         if (active) setTenantStatus({ host: resolution.hostname, checking: false, valid });
       })

@@ -24,105 +24,107 @@ import com.hms.security.rbac.service.TenantRoleProvisioner;
 
 class TenantRoleProvisionerPolicyTest {
 
-    @Test
-    void provisionsConsultationRefundAccessOnlyToReceptionistsAndReadOnlyToOwners() {
-        assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
-                .contains(
-                        "PATIENT_BILL_VIEW",
-                        "PATIENT_BILL_CREATE",
-                        "PATIENT_PAYMENT_VIEW",
-                        "PATIENT_PAYMENT_CREATE",
-                        "OPD_VIEW",
-                        "PATIENT_REFUND_VIEW",
-                        "PATIENT_REFUND_EXECUTE")
-                .doesNotContain(
-                        "PATIENT_REFUND_REQUEST",
-                        "PATIENT_REFUND_APPROVE",
-                        "PATIENT_REFUND_PROCESS",
-                        "PATIENT_REFUND_NON_CONSULTATION_VIEW",
-                        "PATIENT_REFUND_NON_CONSULTATION_REQUEST",
-                        "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
-                        "PATIENT_REFUND_NON_CONSULTATION_PROCESS");
-        assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
-                .doesNotContain("RADIOLOGY_ORDER_CREATE");
-        assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_OWNER"))
-                .contains("PATIENT_REFUND_VIEW")
-                .doesNotContain(
-                        "PATIENT_REFUND_REQUEST",
-                        "PATIENT_REFUND_APPROVE",
-                        "PATIENT_REFUND_PROCESS",
-                        "PATIENT_REFUND_EXECUTE");
-        assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_ADMIN"))
-                .doesNotContain(
-                        "PATIENT_REFUND_VIEW",
-                        "PATIENT_REFUND_REQUEST",
-                        "PATIENT_REFUND_APPROVE",
-                        "PATIENT_REFUND_PROCESS",
-                        "PATIENT_REFUND_EXECUTE");
-        assertThat(TenantRoleProvisioner.permissionCodesFor("DOCTOR"))
-                .doesNotContain(
-                        "PATIENT_REFUND_VIEW",
-                        "PATIENT_REFUND_REQUEST",
-                        "PATIENT_REFUND_APPROVE",
-                        "PATIENT_REFUND_PROCESS",
-                        "PATIENT_REFUND_EXECUTE");
-    }
+        @Test
+        void provisionsConsultationRefundAccessOnlyToReceptionistsAndReadOnlyToOwners() {
+                assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
+                                .contains(
+                                                "PATIENT_BILL_VIEW",
+                                                "PATIENT_BILL_CREATE",
+                                                "PATIENT_PAYMENT_VIEW",
+                                                "PATIENT_PAYMENT_CREATE",
+                                                "OPD_VIEW",
+                                                "PATIENT_REFUND_VIEW",
+                                                "PATIENT_REFUND_EXECUTE")
+                                .doesNotContain(
+                                                "PATIENT_REFUND_REQUEST",
+                                                "PATIENT_REFUND_APPROVE",
+                                                "PATIENT_REFUND_PROCESS",
+                                                "PATIENT_REFUND_NON_CONSULTATION_VIEW",
+                                                "PATIENT_REFUND_NON_CONSULTATION_REQUEST",
+                                                "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
+                                                "PATIENT_REFUND_NON_CONSULTATION_PROCESS");
+                assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
+                                .doesNotContain("RADIOLOGY_ORDER_CREATE");
+                assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_OWNER"))
+                                .contains("PATIENT_REFUND_VIEW")
+                                .doesNotContain(
+                                                "PATIENT_REFUND_REQUEST",
+                                                "PATIENT_REFUND_APPROVE",
+                                                "PATIENT_REFUND_PROCESS",
+                                                "PATIENT_REFUND_EXECUTE");
+                assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_ADMIN"))
+                                .doesNotContain(
+                                                "PATIENT_REFUND_VIEW",
+                                                "PATIENT_REFUND_REQUEST",
+                                                "PATIENT_REFUND_APPROVE",
+                                                "PATIENT_REFUND_PROCESS",
+                                                "PATIENT_REFUND_EXECUTE");
+                assertThat(TenantRoleProvisioner.permissionCodesFor("DOCTOR"))
+                                .doesNotContain(
+                                                "PATIENT_REFUND_VIEW",
+                                                "PATIENT_REFUND_REQUEST",
+                                                "PATIENT_REFUND_APPROVE",
+                                                "PATIENT_REFUND_PROCESS",
+                                                "PATIENT_REFUND_EXECUTE");
+        }
 
-    @Test
-    void reconcilesPatientBillingPermissionsOnAnExistingReceptionistRole() {
-        UUID organizationId = UUID.randomUUID();
-        Role receptionist = new Role();
-        receptionist.setId(UUID.randomUUID());
-        receptionist.setOrganizationId(organizationId);
-        receptionist.setCode("RECEPTIONIST");
-        receptionist.setStatus("ACTIVE");
+        @Test
+        void reconcilesPatientBillingPermissionsOnAnExistingReceptionistRole() {
+                UUID organizationId = UUID.randomUUID();
+                Role receptionist = new Role();
+                receptionist.setId(UUID.randomUUID());
+                receptionist.setOrganizationId(organizationId);
+                receptionist.setCode("RECEPTIONIST");
+                receptionist.setStatus("ACTIVE");
 
-        Permission billView = new Permission();
-        billView.setId(UUID.randomUUID());
-        billView.setCode("PATIENT_BILL_VIEW");
-        billView.setStatus("ACTIVE");
+                Permission billView = new Permission();
+                billView.setId(UUID.randomUUID());
+                billView.setCode("PATIENT_BILL_VIEW");
+                billView.setStatus("ACTIVE");
 
-        Permission billCreate = new Permission();
-        billCreate.setId(UUID.randomUUID());
-        billCreate.setCode("PATIENT_BILL_CREATE");
-        billCreate.setStatus("ACTIVE");
+                Permission billCreate = new Permission();
+                billCreate.setId(UUID.randomUUID());
+                billCreate.setCode("PATIENT_BILL_CREATE");
+                billCreate.setStatus("ACTIVE");
 
-        Permission paymentCreate = new Permission();
-        paymentCreate.setId(UUID.randomUUID());
-        paymentCreate.setCode("PATIENT_PAYMENT_CREATE");
-        paymentCreate.setStatus("ACTIVE");
+                Permission paymentCreate = new Permission();
+                paymentCreate.setId(UUID.randomUUID());
+                paymentCreate.setCode("PATIENT_PAYMENT_CREATE");
+                paymentCreate.setStatus("ACTIVE");
 
-        Permission refundView = new Permission();
-        refundView.setId(UUID.randomUUID());
-        refundView.setCode("PATIENT_REFUND_VIEW");
-        refundView.setStatus("ACTIVE");
+                Permission refundView = new Permission();
+                refundView.setId(UUID.randomUUID());
+                refundView.setCode("PATIENT_REFUND_VIEW");
+                refundView.setStatus("ACTIVE");
 
-        Permission refundExecute = new Permission();
-        refundExecute.setId(UUID.randomUUID());
-        refundExecute.setCode("PATIENT_REFUND_EXECUTE");
-        refundExecute.setStatus("ACTIVE");
+                Permission refundExecute = new Permission();
+                refundExecute.setId(UUID.randomUUID());
+                refundExecute.setCode("PATIENT_REFUND_EXECUTE");
+                refundExecute.setStatus("ACTIVE");
 
-        Permission opdView = new Permission();
-        opdView.setId(UUID.randomUUID());
-        opdView.setCode("OPD_VIEW");
-        opdView.setStatus("ACTIVE");
+                Permission opdView = new Permission();
+                opdView.setId(UUID.randomUUID());
+                opdView.setCode("OPD_VIEW");
+                opdView.setStatus("ACTIVE");
 
-        RoleRepository roles = mock(RoleRepository.class);
-        PermissionRepository permissions = mock(PermissionRepository.class);
-        RolePermissionRepository rolePermissions = mock(RolePermissionRepository.class);
-        when(roles.findFirstByOrganizationIdAndCode(organizationId, "RECEPTIONIST"))
-                .thenReturn(Optional.of(receptionist));
-        when(permissions.findByCodeIn(any()))
-                .thenReturn(List.of(billView, billCreate, paymentCreate, refundView, refundExecute, opdView));
+                RoleRepository roles = mock(RoleRepository.class);
+                PermissionRepository permissions = mock(PermissionRepository.class);
+                RolePermissionRepository rolePermissions = mock(RolePermissionRepository.class);
+                when(roles.findFirstByOrganizationIdAndCode(organizationId, "RECEPTIONIST"))
+                                .thenReturn(Optional.of(receptionist));
+                when(permissions.findByCodeIn(any()))
+                                .thenReturn(List.of(billView, billCreate, paymentCreate, refundView, refundExecute,
+                                                opdView));
 
-        TenantRoleProvisioner provisioner = new TenantRoleProvisioner(
-                roles, permissions, rolePermissions, mock(UserRoleRepository.class),
-                mock(UserBranchRepository.class));
+                TenantRoleProvisioner provisioner = new TenantRoleProvisioner(
+                                roles, permissions, rolePermissions, mock(UserRoleRepository.class),
+                                mock(UserBranchRepository.class));
 
-        assertThat(provisioner.ensureRole(organizationId, "RECEPTIONIST")).isSameAs(receptionist);
-        verify(permissions).findByCodeIn(Set.of(
-                "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
-                "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE", "OPD_VIEW"));
-        verify(rolePermissions).saveAll(any());
-    }
+                assertThat(provisioner.ensureRole(organizationId, "RECEPTIONIST")).isSameAs(receptionist);
+                verify(permissions).findByCodeIn(Set.of(
+                                "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
+                                "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE", "OPD_VIEW",
+                                "IPD_DISCHARGE"));
+                verify(rolePermissions).saveAll(any());
+        }
 }

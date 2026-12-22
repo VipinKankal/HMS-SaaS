@@ -20,6 +20,7 @@ import { getSessionManager } from '../../../../../services/sessionManager';
 import {
   fetchPatientBills,
   fetchPatientPayments,
+  fetchPatientFinancialSummary,
   fetchPaymentMethods,
   recordPatientPayment,
 } from '../../billing/services/billingApi';
@@ -97,9 +98,8 @@ function formatCurrency(value, currency = 'INR') {
 }
 
 function getPaymentStatus(billing) {
-  const outstanding = billing?.outstandingAmount == null
-    ? Number.NaN
-    : Number(billing.outstandingAmount);
+  const outstanding =
+    billing?.outstandingAmount == null ? Number.NaN : Number(billing.outstandingAmount);
   const paid = billing?.totalPaid == null ? Number.NaN : Number(billing.totalPaid);
   if (Number.isFinite(outstanding) && Number.isFinite(paid)) {
     if (outstanding <= 0) return 'Paid';
@@ -149,44 +149,37 @@ export function IPDDischargeForm({
   const [actionLoading, setActionLoading] = useState(false);
   const [actionSubmitting, setActionSubmitting] = useState(false);
   const [actionError, setActionError] = useState('');
-  const [selectedActionBillId, setSelectedActionBillId] = useState('');
   const [actionPaymentAmount, setActionPaymentAmount] = useState('');
   const [actionPaymentMethodId, setActionPaymentMethodId] = useState('');
   const [actionPaymentReference, setActionPaymentReference] = useState('');
-  const paymentAttempt = useRef(null);
+  const [selectedActionBillIds, setSelectedActionBillIds] = useState([]);
+  const [actionSuccess, setActionSuccess] = useState('');
+  const paymentAttempts = useRef(new Map());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const medicalClearance = workflow?.medicalClearance;
   const billingClearance = workflow?.billingClearance;
-  const ledgerPaymentsAmount = sumLedgerAmount(
-    billingLedger?.payments,
-    (payment) => {
-      const status = String(payment?.status || 'VERIFIED').toUpperCase();
-      return ['VERIFIED', 'SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'PAID'].includes(status);
-    },
-  );
-  const totalChargesAmount = billingClearance?.totalPatientBill
-    ?? billingClearance?.totalIpdBill
-    ?? activeAdmission?.totalCharges
-    ?? null;
-  const paymentsReceivedAmount = billingClearance?.totalPaid
-    ?? activeAdmission?.paidAmount
-    ?? (billingLedger?.payments ? ledgerPaymentsAmount : null);
-  const outstandingAmount = billingClearance?.outstandingAmount
-    ?? activeAdmission?.outstandingAmount
-    ?? null;
+  const ledgerPaymentsAmount = sumLedgerAmount(billingLedger?.payments, (payment) => {
+    const status = String(payment?.status || 'VERIFIED').toUpperCase();
+    return ['VERIFIED', 'SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'PAID'].includes(status);
+  });
+  const totalChargesAmount =
+    billingClearance?.totalPatientBill ??
+    billingClearance?.totalIpdBill ??
+    activeAdmission?.totalCharges ??
+    null;
+  const paymentsReceivedAmount =
+    billingClearance?.totalPaid ??
+    activeAdmission?.paidAmount ??
+    (billingLedger?.payments ? ledgerPaymentsAmount : null);
+  const outstandingAmount =
+    billingClearance?.outstandingAmount ?? activeAdmission?.outstandingAmount ?? null;
   const departmentBalances = billingClearance?.departmentBalances?.length
     ? billingClearance.departmentBalances
-    : (patientFinancials?.serviceWiseBilling || []).map((service) => ({
-        department: service.serviceName || 'Uncategorized',
-        billedAmount: service.amount,
-        paidAmount: 0,
-        outstandingAmount: service.amount,
-        refundAmount: 0,
-      }));
+    : patientFinancials?.departments || [];
   const serviceWiseBillingTotal = departmentBalances.reduce(
     (total, department) => total + Number(department.billedAmount || 0),
-    0,
+    0
   );
   const paymentStatusLabel = getPaymentStatus({
     outstandingAmount,
@@ -195,38 +188,41 @@ export function IPDDischargeForm({
   const medicalStatus = medicalClearance?.status;
   const auth = sessionRole ? getSessionManager(sessionRole).getAuth() : null;
   const currentStaff = auth?.user;
-  const currentStaffName = [
-    currentStaff?.firstName,
-    currentStaff?.middleName,
-    currentStaff?.lastName,
-  ].filter(Boolean).join(' ') || 'Not available';
-  const currentStaffRole = (auth?.selectedRole || sessionRole || '')
-    .split('_')
-    .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
-    .join(' ') || 'Not available';
-  const attendingDoctorName = activeAdmission?.attendingDoctorName
-    || (medicalClearance?.authorizationType === 'TREATING_DOCTOR'
-      ? medicalClearance.doctorName
-      : '');
+  const currentStaffName =
+    [currentStaff?.firstName, currentStaff?.middleName, currentStaff?.lastName]
+      .filter(Boolean)
+      .join(' ') || 'Not available';
+  const currentStaffRole =
+    (auth?.selectedRole || sessionRole || '')
+      .split('_')
+      .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+      .join(' ') || 'Not available';
+  const attendingDoctorName =
+    activeAdmission?.attendingDoctorName ||
+    (medicalClearance?.authorizationType === 'TREATING_DOCTOR' ? medicalClearance.doctorName : '');
   const clearanceRecordedAt = formatClearanceTime(medicalClearance?.decidedAt);
-  const medicalStatusLabel = medicalStatus === 'APPROVED'
-    ? 'Cleared'
-    : medicalStatus === 'REJECTED'
-      ? 'Rejected'
-      : medicalStatus === 'PENDING'
-        ? 'Pending'
-        : 'Not available';
-  const clearanceDescription = medicalStatus === 'APPROVED'
-    ? 'A treating or authorized covering doctor approved this patient for discharge.'
-    : medicalStatus === 'REJECTED'
-      ? medicalClearance?.reason || 'Medical clearance requires further review.'
-      : medicalStatus === 'PENDING'
-        ? medicalClearance?.reason || 'A treating or authorized covering doctor must record clearance.'
-        : 'Clearance details will appear after the discharge draft is created.';
+  const medicalStatusLabel =
+    medicalStatus === 'APPROVED'
+      ? 'Cleared'
+      : medicalStatus === 'REJECTED'
+        ? 'Rejected'
+        : medicalStatus === 'PENDING'
+          ? 'Pending'
+          : 'Not available';
+  const clearanceDescription =
+    medicalStatus === 'APPROVED'
+      ? 'A treating or authorized covering doctor approved this patient for discharge.'
+      : medicalStatus === 'REJECTED'
+        ? medicalClearance?.reason || 'Medical clearance requires further review.'
+        : medicalStatus === 'PENDING'
+          ? medicalClearance?.reason ||
+            'A treating or authorized covering doctor must record clearance.'
+          : 'Clearance details will appear after the discharge draft is created.';
 
   function createIdempotencyKey() {
-    return globalThis.crypto?.randomUUID?.()
-      ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return (
+      globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    );
   }
 
   async function openPaymentAction(action) {
@@ -248,16 +244,17 @@ export function IPDDischargeForm({
       const [bills, payments, paymentMethods] = await Promise.all([
         fetchPatientBills(patientId),
         fetchPatientPayments(patientId),
-        action === 'collect' ? fetchPaymentMethods() : Promise.resolve([]),
+        fetchPaymentMethods(),
       ]);
       setActionBills(bills);
       setActionPayments(payments);
       setActionPaymentMethods(paymentMethods);
-      const outstandingBill = bills.find((bill) => Number(bill.outstandingAmount) > 0);
-      if (outstandingBill) {
-        setSelectedActionBillId(outstandingBill.id);
-        setActionPaymentAmount(String(outstandingBill.outstandingAmount));
-      }
+      const outstandingBills = bills.filter((bill) => Number(bill.outstandingAmount) > 0);
+      setSelectedActionBillIds(outstandingBills.map((bill) => bill.id));
+      setActionPaymentAmount(
+        String(outstandingBills.reduce((total, bill) => total + Number(bill.outstandingAmount), 0))
+      );
+      setActionSuccess('');
     } catch (requestError) {
       setActionError(requestError.message || 'Payment details could not be loaded.');
     } finally {
@@ -268,51 +265,104 @@ export function IPDDischargeForm({
   function closePaymentAction() {
     setPaymentActionModal('');
     setActionError('');
+    setActionSuccess('');
   }
 
   async function refreshActionData() {
     if (!activeAdmission?.patientId) return;
-    const [bills, payments] = await Promise.all([
-      fetchPatientBills(activeAdmission.patientId),
-      fetchPatientPayments(activeAdmission.patientId),
-    ]);
+    const [bills, payments, paymentMethods, workflow, financialSummary, ledger] = await Promise.all(
+      [
+        fetchPatientBills(activeAdmission.patientId),
+        fetchPatientPayments(activeAdmission.patientId),
+        fetchPaymentMethods().catch(() => []),
+        fetchDischargeWorkflow(admissionId, sessionRole).catch(() => null),
+        fetchPatientFinancialSummary(activeAdmission.patientId).catch(() => null),
+        fetchAdmissionBillingLedger(admissionId, sessionRole).catch(() => null),
+      ]
+    );
     setActionBills(bills);
     setActionPayments(payments);
+    setActionPaymentMethods(paymentMethods);
+    if (workflow) setWorkflow(workflow);
+    if (financialSummary) setPatientFinancials(financialSummary);
+    if (ledger) setBillingLedger(ledger);
   }
 
   async function handleCollectPayment(event) {
     event.preventDefault();
-    const bill = actionBills.find((item) => item.id === selectedActionBillId);
+    const selectedBills = actionBills.filter(
+      (bill) => selectedActionBillIds.includes(bill.id) && Number(bill.outstandingAmount) > 0
+    );
     const amount = Number(actionPaymentAmount);
-    if (!bill || !actionPaymentMethodId ||
-        !Number.isFinite(amount) || amount <= 0) {
-      setActionError('Select an outstanding bill, payment method, and valid amount.');
+    const selectedOutstanding = selectedBills.reduce(
+      (total, bill) => total + Number(bill.outstandingAmount),
+      0
+    );
+    if (
+      !selectedBills.length ||
+      !actionPaymentMethodId ||
+      !Number.isFinite(amount) ||
+      amount <= 0
+    ) {
+      setActionError('Select at least one outstanding bill, payment method, and valid amount.');
       return;
     }
-    if (amount > Number(bill.outstandingAmount)) {
-      setActionError(`Payment amount cannot exceed ${formatCurrency(bill.outstandingAmount)}.`);
+    if (amount > selectedOutstanding) {
+      setActionError(
+        `Payment amount cannot exceed the selected outstanding total of ${formatCurrency(selectedOutstanding)}.`
+      );
       return;
     }
+    if (
+      !window.confirm(
+        `Collect ${formatCurrency(amount)} from ${selectedBills.length} selected outstanding bill${selectedBills.length === 1 ? '' : 's'}?`
+      )
+    ) {
+      return;
+    }
+
     setActionSubmitting(true);
     setActionError('');
+    setActionSuccess('');
+    let remaining = amount;
     try {
-      const payload = {
-        paymentMethodId: actionPaymentMethodId,
-        amount,
-        currencyCode: 'INR',
-        referenceNumber: actionPaymentReference.trim() || null,
-      };
-      const fingerprint = JSON.stringify([bill.id, payload]);
-      if (paymentAttempt.current?.fingerprint !== fingerprint) {
-        paymentAttempt.current = { fingerprint, key: createIdempotencyKey() };
+      const successfulPayments = [];
+      for (const bill of selectedBills) {
+        if (remaining <= 0) break;
+        const billOutstanding = Number(bill.outstandingAmount);
+        const billAmount = Math.min(remaining, billOutstanding);
+        if (billAmount <= 0) continue;
+        const payload = {
+          paymentMethodId: actionPaymentMethodId,
+          amount: billAmount,
+          currencyCode: bill.currencyCode || bill.currency_code || 'INR',
+          referenceNumber: actionPaymentReference.trim() || null,
+        };
+        const fingerprint = JSON.stringify([bill.id, payload]);
+        let key = paymentAttempts.current.get(fingerprint);
+        if (!key) {
+          key = createIdempotencyKey();
+          paymentAttempts.current.set(fingerprint, key);
+        }
+        const response = await recordPatientPayment(bill.id, payload, key);
+        const status = String(response?.status || '').toUpperCase();
+        if (status && !['SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'PAID'].includes(status)) {
+          throw new Error(
+            `Payment was not successful for bill ${bill.billNumber || bill.id}: ${status}.`
+          );
+        }
+        successfulPayments.push(response);
+        remaining -= billAmount;
       }
-      await recordPatientPayment(bill.id, payload, paymentAttempt.current.key);
-      paymentAttempt.current = null;
+
       await refreshActionData();
+      paymentAttempts.current.clear();
+      const successMessage = `${successfulPayments.length} payment${successfulPayments.length === 1 ? '' : 's'} collected successfully for ${formatCurrency(amount)}.`;
+      setActionSuccess(successMessage);
       setActionPaymentAmount('');
       setActionPaymentReference('');
-      setPaymentActionModal('');
-      onToast('Payment recorded successfully.');
+      setSelectedActionBillIds([]);
+      onToast(successMessage);
     } catch (requestError) {
       setActionError(requestError.message || 'Payment could not be recorded.');
     } finally {
@@ -327,6 +377,7 @@ export function IPDDischargeForm({
     setBed(null);
     setWorkflow(null);
     setBillingLedger(null);
+    setPatientFinancials(null);
     setEffectiveDischargeAt(localDischargeTime());
     setDischargeType('');
     setDischargeReason('');
@@ -342,7 +393,9 @@ export function IPDDischargeForm({
       setAssignment(null);
       setBed(null);
       setPlacementLoading(false);
-      return () => { active = false; };
+      return () => {
+        active = false;
+      };
     }
 
     setAssignment(null);
@@ -364,7 +417,9 @@ export function IPDDischargeForm({
       }
     };
     void loadPlacement();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [admissionId, sessionRole]);
 
   useEffect(() => {
@@ -386,7 +441,9 @@ export function IPDDischargeForm({
           setHandoverRelationship(currentWorkflow.discharge?.handoverRelationship || '');
           setHandoverContactNumber(currentWorkflow.discharge?.handoverContactNumber || '');
           if (currentWorkflow.discharge?.effectiveDischargeAt) {
-            setEffectiveDischargeAt(localDateTimeFromInstant(currentWorkflow.discharge.effectiveDischargeAt));
+            setEffectiveDischargeAt(
+              localDateTimeFromInstant(currentWorkflow.discharge.effectiveDischargeAt)
+            );
           }
         }
       } catch (requestError) {
@@ -401,6 +458,14 @@ export function IPDDischargeForm({
       } catch (requestError) {
         if (active) setBillingLedger(null);
       }
+      if (activeAdmission?.patientId) {
+        try {
+          const financialSummary = await fetchPatientFinancialSummary(activeAdmission.patientId);
+          if (active) setPatientFinancials(financialSummary);
+        } catch (requestError) {
+          if (active) setPatientFinancials(null);
+        }
+      }
     }
 
     loadWorkflow();
@@ -412,8 +477,14 @@ export function IPDDischargeForm({
   async function handleCreateDraft(event) {
     event.preventDefault();
     if (!admissionId || submitting) return;
-    if (!effectiveDischargeAt || !dischargeType || !dischargeReason.trim()
-      || !handoverReceivedBy.trim() || !handoverRelationship || !handoverContactNumber.trim()) {
+    if (
+      !effectiveDischargeAt ||
+      !dischargeType ||
+      !dischargeReason.trim() ||
+      !handoverReceivedBy.trim() ||
+      !handoverRelationship ||
+      !handoverContactNumber.trim()
+    ) {
       setError('Complete all required discharge and handover details before creating a draft.');
       return;
     }
@@ -424,14 +495,18 @@ export function IPDDischargeForm({
       if (!currentAdmissions.some((admission) => admission.id === admissionId)) {
         throw new Error('This admission is no longer active.');
       }
-      await createDischarge(admissionId, {
-        dischargeType,
-        dischargeReason: dischargeReason.trim(),
-        handoverReceivedBy: handoverReceivedBy.trim(),
-        handoverRelationship,
-        handoverContactNumber: handoverContactNumber.trim(),
-        effectiveDischargeAt: instantFromKolkataLocal(effectiveDischargeAt),
-      }, ...(sessionRole ? [sessionRole] : []));
+      await createDischarge(
+        admissionId,
+        {
+          dischargeType,
+          dischargeReason: dischargeReason.trim(),
+          handoverReceivedBy: handoverReceivedBy.trim(),
+          handoverRelationship,
+          handoverContactNumber: handoverContactNumber.trim(),
+          effectiveDischargeAt: instantFromKolkataLocal(effectiveDischargeAt),
+        },
+        ...(sessionRole ? [sessionRole] : [])
+      );
       const [nextWorkflow, ledger] = await Promise.all([
         fetchDischargeWorkflow(admissionId, ...(sessionRole ? [sessionRole] : [])),
         fetchAdmissionBillingLedger(admissionId, sessionRole),
@@ -453,10 +528,15 @@ export function IPDDischargeForm({
     try {
       const finalized = await finalizeDischarge(
         workflow.discharge.id,
-        ...(sessionRole ? [sessionRole] : []),
+        ...(sessionRole ? [sessionRole] : [])
       );
       onRefresh();
-      onSubmit(finalized);
+      const refreshedWorkflow = await fetchDischargeWorkflow(
+        admissionId,
+        ...(sessionRole ? [sessionRole] : [])
+      ).catch(() => null);
+      if (refreshedWorkflow) setWorkflow(refreshedWorkflow);
+      onToast('Discharge completed successfully.');
     } catch (requestError) {
       setError(requestError.message || 'Discharge could not be finalized.');
     } finally {
@@ -465,7 +545,7 @@ export function IPDDischargeForm({
   }
 
   return (
-    <div className="ipd-admission-drawer-backdrop" onClick={onCancel}>
+    <div className="ipd-admission-drawer-backdrop">
       <div
         className="ipd-admission-drawer ipd-discharge-modal"
         role="dialog"
@@ -475,12 +555,18 @@ export function IPDDischargeForm({
       >
         <div className="ipd-modal-header">
           <div className="ipd-modal-title-group">
-            <span className="ipd-modal-icon"><BedDouble size={18} /></span>
+            <span className="ipd-modal-icon">
+              <BedDouble size={18} />
+            </span>
             <div>
-              <h3 id="ipd-discharge-title" className="ipd-modal-title">Discharge patient</h3>
+              <h3 id="ipd-discharge-title" className="ipd-modal-title">
+                Discharge patient
+              </h3>
             </div>
           </div>
-          <button type="button" className="ipd-modal-close" aria-label="Close" onClick={onCancel}><X size={16} /></button>
+          <button type="button" className="ipd-modal-close" aria-label="Close" onClick={onCancel}>
+            <X size={16} />
+          </button>
         </div>
 
         <form className="ipd-modal-body ipd-discharge-modal-body" onSubmit={handleCreateDraft}>
@@ -491,62 +577,95 @@ export function IPDDischargeForm({
             onSelectionChange={handleAdmissionSelection}
           />
           <div className="ipd-discharge-clearance-grid">
-            <section className="ipd-discharge-location" aria-labelledby="ipd-discharge-location-title">
-              <h4 id="ipd-discharge-location-title"><MapPin size={15} /> Discharge patient from</h4>
-                {placementLoading ? (
-                  <p role="status">Loading current ward, room and bed…</p>
-                ) : (
-                  <dl className="ipd-discharge-location-grid">
-                    <div><span>Ward - {bed?.wardName || bed?.wardId}</span></div>
-                    <div><span>Room - {bed?.roomNumber || bed?.roomId}</span></div>
-                    <div><span>Bed - {bed?.bedNumber || bed?.id} </span></div>
-                  </dl>
-                )}
+            <section
+              className="ipd-discharge-location"
+              aria-labelledby="ipd-discharge-location-title"
+            >
+              <h4 id="ipd-discharge-location-title">
+                <MapPin size={15} /> Discharge patient from
+              </h4>
+              {placementLoading ? (
+                <p role="status">Loading current ward, room and bed…</p>
+              ) : (
+                <dl className="ipd-discharge-location-grid">
+                  <div>
+                    <span>Ward - {bed?.wardName || bed?.wardId}</span>
+                  </div>
+                  <div>
+                    <span>Room - {bed?.roomNumber || bed?.roomId}</span>
+                  </div>
+                  <div>
+                    <span>Bed - {bed?.bedNumber || bed?.id} </span>
+                  </div>
+                </dl>
+              )}
             </section>
 
-            <section className="ipd-medical-clearance" aria-labelledby="ipd-medical-clearance-title">
-            <div className="ipd-medical-clearance-header">
-              <div className="ipd-medical-clearance-heading">
-                <span className="ipd-medical-clearance-icon"><HeartPulse size={18} /></span>
-                <div>
-                  <div className="ipd-medical-clearance-title-row">
+            <section
+              className="ipd-medical-clearance"
+              aria-labelledby="ipd-medical-clearance-title"
+            >
+              <div className="ipd-medical-clearance-header">
+                <div className="ipd-medical-clearance-heading">
+                  <span className="ipd-medical-clearance-icon">
+                    <HeartPulse size={18} />
+                  </span>
+                  <div>
+                    <div className="ipd-medical-clearance-title-row">
                       <h4 id="ipd-medical-clearance-title">
-                      <span>
-                  {medicalStatus === 'APPROVED'
-                    ? 'Medical clearance recorded'
-                    : medicalStatus === 'REJECTED'
-                      ? 'Medical clearance requires review'
-                      : medicalStatus === 'PENDING'
-                        ? 'Medical clearance pending'
-                        : 'Medical clearance not loaded'}
+                        <span>
+                          {medicalStatus === 'APPROVED'
+                            ? 'Medical clearance recorded'
+                            : medicalStatus === 'REJECTED'
+                              ? 'Medical clearance requires review'
+                              : medicalStatus === 'PENDING'
+                                ? 'Medical clearance pending'
+                                : 'Medical clearance not loaded'}
                         </span>
                       </h4>
+                    </div>
                   </div>
-                 </div>
+                </div>
+                <span
+                  className={`ipd-medical-clearance-status ${medicalStatus === 'APPROVED' ? 'is-cleared' : medicalStatus === 'REJECTED' ? 'is-rejected' : 'is-pending'}`}
+                >
+                  <span />
+                  {medicalStatusLabel}
+                </span>
               </div>
-              <span className={`ipd-medical-clearance-status ${medicalStatus === 'APPROVED' ? 'is-cleared' : medicalStatus === 'REJECTED' ? 'is-rejected' : 'is-pending'}`}>
-                <span />
-                {medicalStatusLabel}
-              </span>
-            </div>
-            <div className={`ipd-medical-clearance-record ${medicalStatus === 'APPROVED' ? 'is-cleared' : ''}`}>
-               <div className="ipd-medical-clearance-content">
-                <p>{clearanceDescription}</p>
-                <div className="ipd-medical-clearance-meta">
-                  <span><strong>ATTENDING DOCTOR</strong><strong>{attendingDoctorName || '—'}</strong></span>
-                  <span><strong>CLEARANCE BY</strong><strong>{medicalClearance?.doctorName || '—'}</strong></span>
-                  <span><strong>RECORDED</strong><strong>{clearanceRecordedAt || '—'}</strong></span>
+              <div
+                className={`ipd-medical-clearance-record ${medicalStatus === 'APPROVED' ? 'is-cleared' : ''}`}
+              >
+                <div className="ipd-medical-clearance-content">
+                  <p>{clearanceDescription}</p>
+                  <div className="ipd-medical-clearance-meta">
+                    <span>
+                      <strong>ATTENDING DOCTOR</strong>
+                      <strong>{attendingDoctorName || '—'}</strong>
+                    </span>
+                    <span>
+                      <strong>CLEARANCE BY</strong>
+                      <strong>{medicalClearance?.doctorName || '—'}</strong>
+                    </span>
+                    <span>
+                      <strong>RECORDED</strong>
+                      <strong>{clearanceRecordedAt || '—'}</strong>
+                    </span>
+                  </div>
                 </div>
               </div>
-             
-            </div>
             </section>
           </div>
 
-          <section className="ipd-financial-verification" aria-labelledby="ipd-financial-verification-title">
+          <section
+            className="ipd-financial-verification"
+            aria-labelledby="ipd-financial-verification-title"
+          >
             <header className="ipd-financial-verification-header">
               <div className="ipd-medical-clearance-heading">
-                <span className="ipd-financial-verification-icon"><WalletCards size={18} /></span>
+                <span className="ipd-financial-verification-icon">
+                  <WalletCards size={18} />
+                </span>
                 <div>
                   <div className="ipd-medical-clearance-title-row">
                     <h4 id="ipd-financial-verification-title">Patient Financial Verification</h4>
@@ -554,7 +673,9 @@ export function IPDDischargeForm({
                   <p>Read-only complete financial summary across all hospital services.</p>
                 </div>
               </div>
-              <span className={`ipd-financial-status ${paymentStatusLabel === 'Paid' ? 'is-paid' : paymentStatusLabel === 'Partially paid' ? 'is-partial' : ''}`}>
+              <span
+                className={`ipd-financial-status ${paymentStatusLabel === 'Paid' ? 'is-paid' : paymentStatusLabel === 'Partially paid' ? 'is-partial' : ''}`}
+              >
                 <span />
                 {paymentStatusLabel}
               </span>
@@ -562,123 +683,216 @@ export function IPDDischargeForm({
             <div className="ipd-financial-verification-body">
               <div className="ipd-financial-summary">
                 <div className="ipd-financial-outstanding">
-                  <span><IndianRupee size={12} /> OUTSTANDING DUE</span>
+                  <span>
+                    <IndianRupee size={12} /> OUTSTANDING DUE
+                  </span>
                   <small>Amount you need to settle</small>
                   <strong>{formatCurrency(outstandingAmount)}</strong>
                 </div>
-               
-                <h5 className="ipd-payment-summary-title">Department-wise Billing</h5>
-               <table className="ipd-service-billing-table" aria-label="Department-wise billing">
-  <thead>
-    <tr>
-      <th>Department</th>
-      <th>Billed</th>
-      <th>Paid</th>
-      <th>Due</th>
-      <th>Refund</th>
-    </tr>
-  </thead>
 
-  <tbody>
-    {departmentBalances.length ? (
-      departmentBalances.map((department, index) => (
-        <tr
-          key={`${department.department}-${index}`}
-          style={{ borderBottom: '1px solid #f1f5f9' }}
-        >
-          <td
-            style={{
-              padding: '6px 10px',
-              fontSize: '12px',
-              color: '#1e293b',
-              textAlign: 'left',
-              lineHeight: 1.3,
-            }}
-          >
-            {department.department.replaceAll('_', ' ')}
-          </td>
-          <td>{formatCurrency(department.billedAmount)}</td>
-          <td>{formatCurrency(department.paidAmount)}</td>
-          <td>{formatCurrency(department.outstandingAmount)}</td>
-          <td>{formatCurrency(department.refundAmount)}</td>
-        </tr>
-      ))
-    ) : (
-      <tr>
-        <td
-          className="ipd-service-billing-empty"
-          colSpan={5}
-          style={{
-            padding: '10px',
-            fontSize: '12px',
-            color: '#64748b',
-            textAlign: 'center',
-          }}
-        >
-          {billingClearance
-            ? 'No department invoice balances are available.'
-            : 'Authoritative department totals are not available.'}
-        </td>
-      </tr>
-    )}
-  </tbody>
-</table>
-                <div className="ipd-service-billing-total" role="group" aria-label="Service-wise billing total">
+                <h5 className="ipd-payment-summary-title">Department-wise Billing</h5>
+                <table className="ipd-service-billing-table" aria-label="Department-wise billing">
+                  <thead>
+                    <tr>
+                      <th>Department</th>
+                      <th>Billed</th>
+                      <th>Paid</th>
+                      <th>Due</th>
+                      <th>Refund</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {departmentBalances.length ? (
+                      departmentBalances.map((department, index) => (
+                        <tr
+                          key={`${department.department}-${index}`}
+                          style={{ borderBottom: '1px solid #f1f5f9' }}
+                        >
+                          <td
+                            style={{
+                              padding: '6px 10px',
+                              fontSize: '12px',
+                              color: '#1e293b',
+                              textAlign: 'left',
+                              lineHeight: 1.3,
+                            }}
+                          >
+                            {department.department.replaceAll('_', ' ')}
+                          </td>
+                          <td>{formatCurrency(department.billedAmount)}</td>
+                          <td>{formatCurrency(department.paidAmount)}</td>
+                          <td>{formatCurrency(department.outstandingAmount)}</td>
+                          <td>{formatCurrency(department.refundAmount)}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td
+                          className="ipd-service-billing-empty"
+                          colSpan={5}
+                          style={{
+                            padding: '10px',
+                            fontSize: '12px',
+                            color: '#64748b',
+                            textAlign: 'center',
+                          }}
+                        >
+                          {billingClearance
+                            ? 'No department invoice balances are available.'
+                            : 'Authoritative department totals are not available.'}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+                <div
+                  className="ipd-service-billing-total"
+                  role="group"
+                  aria-label="Service-wise billing total"
+                >
                   <span>Total</span>
                   <strong>{formatCurrency(serviceWiseBillingTotal)}</strong>
                 </div>
               </div>
               <aside className="ipd-financial-actions-card" aria-label="Patient payment actions">
-                 <h5 className="ipd-payment-summary-title">Financial summary</h5>
+                <h5 className="ipd-payment-summary-title">Financial summary</h5>
                 <dl className="ipd-financial-breakdown">
-                  <div className="is-important"><dt><ReceiptText size={12} /> Total Bill Amount</dt><dd>{formatCurrency(billingClearance?.totalPatientBill ?? totalChargesAmount)}</dd></div>
-                  <div className="is-important"><dt><BadgeCheck size={12} /> Total Paid</dt><dd>{formatCurrency(paymentsReceivedAmount)}</dd></div>
-                  <div className="is-important"><dt><IndianRupee size={12} /> Outstanding Due</dt><dd>{formatCurrency(outstandingAmount)}</dd></div>
-                  <div><dt>Refunds</dt><dd>{formatCurrency(billingClearance?.totalRefund)}</dd></div>
-                  <div><dt>Advance received</dt><dd>{formatCurrency(billingClearance?.advanceReceived)}</dd></div>
-                  <div><dt>Unapplied advance</dt><dd>{formatCurrency(billingClearance?.unappliedAdvance)}</dd></div>
+                  <div className="is-important">
+                    <dt>
+                      <ReceiptText size={12} /> Total Bill Amount
+                    </dt>
+                    <dd>
+                      {formatCurrency(billingClearance?.totalPatientBill ?? totalChargesAmount)}
+                    </dd>
+                  </div>
+                  <div className="is-important">
+                    <dt>
+                      <BadgeCheck size={12} /> Total Paid
+                    </dt>
+                    <dd>{formatCurrency(paymentsReceivedAmount)}</dd>
+                  </div>
+                  <div className="is-important">
+                    <dt>
+                      <IndianRupee size={12} /> Outstanding Due
+                    </dt>
+                    <dd>{formatCurrency(outstandingAmount)}</dd>
+                  </div>
+                  <div>
+                    <dt>Refunds</dt>
+                    <dd>{formatCurrency(billingClearance?.totalRefund)}</dd>
+                  </div>
+                  <div>
+                    <dt>Advance received</dt>
+                    <dd>{formatCurrency(billingClearance?.advanceReceived)}</dd>
+                  </div>
+                  <div>
+                    <dt>Unapplied advance</dt>
+                    <dd>{formatCurrency(billingClearance?.unappliedAdvance)}</dd>
+                  </div>
                   {billingClearance?.outstandingInvoices?.length > 0 && (
-                   <div className="is-important">
-                     <dt>Invoices blocking discharge</dt>
-                     <dd>{billingClearance.outstandingInvoices.map((invoice) =>
-                       `${invoice.billNumber} (${invoice.department}): ${formatCurrency(invoice.outstandingAmount)}`
-                     ).join('; ')}</dd>
-                   </div>
+                    <div className="is-important">
+                      <dt>Invoices blocking discharge</dt>
+                      <dd>
+                        {billingClearance.outstandingInvoices
+                          .map(
+                            (invoice) =>
+                              `${invoice.billNumber} (${invoice.department}): ${formatCurrency(invoice.outstandingAmount)}`
+                          )
+                          .join('; ')}
+                      </dd>
+                    </div>
                   )}
                 </dl>
                 <h5>Payment actions</h5>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px' }}>
-                  <button type="button" onClick={() => openPaymentAction('payment-history')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><History size={12} strokeWidth={2.2} /> Payment history</button>
-                  <button type="button" onClick={() => openPaymentAction('collect')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', minWidth: 0, padding: '8px 5px', fontSize: '10px', lineHeight: 1.2, whiteSpace: 'nowrap' }}><CreditCard size={12} strokeWidth={2.2} /> Collect payment</button>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                    gap: '4px',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => openPaymentAction('payment-history')}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
+                      minWidth: 0,
+                      padding: '8px 5px',
+                      fontSize: '10px',
+                      lineHeight: 1.2,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <History size={12} strokeWidth={2.2} /> Payment history
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPaymentAction('collect')}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
+                      minWidth: 0,
+                      padding: '8px 5px',
+                      fontSize: '10px',
+                      lineHeight: 1.2,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <CreditCard size={12} strokeWidth={2.2} /> Collect payment
+                  </button>
                 </div>
               </aside>
             </div>
           </section>
 
-           <section className="ipd-discharge-form" role="region" aria-labelledby="ipd-discharge-details-title">
+          <section
+            className="ipd-discharge-form"
+            role="region"
+            aria-labelledby="ipd-discharge-details-title"
+          >
             <h4 id="ipd-discharge-details-title">Discharge details</h4>
             <div className="ipd-discharge-field">
-              <label htmlFor="discharge-date">Discharge date <span aria-hidden="true">*</span></label>
+              <label htmlFor="discharge-date">
+                Discharge date <span aria-hidden="true">*</span>
+              </label>
               <input
                 id="discharge-date"
                 type="date"
                 required
                 value={effectiveDischargeAt.slice(0, 10)}
-                onChange={(event) => setEffectiveDischargeAt((current) => `${event.target.value}T${current.slice(11, 16)}`)}
+                onChange={(event) =>
+                  setEffectiveDischargeAt(
+                    (current) => `${event.target.value}T${current.slice(11, 16)}`
+                  )
+                }
               />
             </div>
             <div className="ipd-discharge-field">
-              <label htmlFor="discharge-time">Discharge time <span aria-hidden="true">*</span></label>
+              <label htmlFor="discharge-time">
+                Discharge time <span aria-hidden="true">*</span>
+              </label>
               <input
                 id="discharge-time"
                 type="time"
                 required
                 value={effectiveDischargeAt.slice(11, 16)}
-                onChange={(event) => setEffectiveDischargeAt((current) => `${current.slice(0, 10)}T${event.target.value}`)}
+                onChange={(event) =>
+                  setEffectiveDischargeAt(
+                    (current) => `${current.slice(0, 10)}T${event.target.value}`
+                  )
+                }
               />
             </div>
             <div className="ipd-discharge-field">
-              <label htmlFor="discharge-type">Discharge type <span aria-hidden="true">*</span></label>
+              <label htmlFor="discharge-type">
+                Discharge type <span aria-hidden="true">*</span>
+              </label>
               <select
                 id="discharge-type"
                 required
@@ -695,7 +909,9 @@ export function IPDDischargeForm({
               </select>
             </div>
             <div className="ipd-discharge-field ipd-discharge-reason">
-              <label htmlFor="discharge-reason">Discharge reason <span aria-hidden="true">*</span></label>
+              <label htmlFor="discharge-reason">
+                Discharge reason <span aria-hidden="true">*</span>
+              </label>
               <textarea
                 id="discharge-reason"
                 required
@@ -705,7 +921,7 @@ export function IPDDischargeForm({
               />
             </div>
           </section>
-          
+
           <section className="ipd-handover-information" aria-labelledby="ipd-handover-title">
             <header className="ipd-handover-header">
               <h4 id="ipd-handover-title">Handover information</h4>
@@ -715,11 +931,15 @@ export function IPDDischargeForm({
             </header>
             <div className="ipd-handover-staff">
               <span>Handed over by</span>
-              <strong>{currentStaffName} · {currentStaffRole}</strong>
+              <strong>
+                {currentStaffName} · {currentStaffRole}
+              </strong>
             </div>
             <div className="ipd-handover-fields">
               <div className="ipd-discharge-field">
-                <label htmlFor="handover-received-by">Received by <span aria-hidden="true">*</span></label>
+                <label htmlFor="handover-received-by">
+                  Received by <span aria-hidden="true">*</span>
+                </label>
                 <input
                   id="handover-received-by"
                   required
@@ -729,7 +949,9 @@ export function IPDDischargeForm({
                 />
               </div>
               <div className="ipd-discharge-field">
-                <label htmlFor="handover-relationship">Relationship <span aria-hidden="true">*</span></label>
+                <label htmlFor="handover-relationship">
+                  Relationship <span aria-hidden="true">*</span>
+                </label>
                 <select
                   id="handover-relationship"
                   required
@@ -748,7 +970,9 @@ export function IPDDischargeForm({
                 </select>
               </div>
               <div className="ipd-discharge-field">
-                <label htmlFor="handover-contact-number">Contact number <span aria-hidden="true">*</span></label>
+                <label htmlFor="handover-contact-number">
+                  Contact number <span aria-hidden="true">*</span>
+                </label>
                 <input
                   id="handover-contact-number"
                   type="tel"
@@ -781,24 +1005,26 @@ export function IPDDischargeForm({
             </div>
           )}
           <div className="ipd-modal-footer">
-            <button type="button" className="ipd-btn-secondary" onClick={onCancel}>Cancel</button>
+            <button type="button" className="ipd-btn-secondary" onClick={onCancel}>
+              Cancel
+            </button>
             <button type="submit" className="ipd-btn-primary" disabled={!admissionId || submitting}>
               <LogOut size={15} /> Create discharge draft
             </button>
             {workflow?.finalizationEligible && workflow.discharge?.id && (
-              <button type="button" className="ipd-btn-primary" onClick={handleFinalize} disabled={submitting}>
+              <button
+                type="button"
+                className="ipd-btn-primary"
+                onClick={handleFinalize}
+                disabled={submitting}
+              >
                 Complete Discharge
               </button>
             )}
           </div>
         </form>
         {paymentActionModal && (
-          <div
-            className="billing-payment-dialog-backdrop"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) closePaymentAction();
-            }}
-          >
+          <div className="billing-payment-dialog-backdrop">
             <section
               className="billing-payment-dialog"
               role="dialog"
@@ -813,31 +1039,77 @@ export function IPDDischargeForm({
                       ? 'Payment history'
                       : 'Collect payment'}
                   </h2>
-                  <p>{initialPatient?.firstName ? `${initialPatient.firstName} · ${initialPatient.uhid || ''}` : 'Patient payment records'}</p>
+                  <p>
+                    {initialPatient?.firstName
+                      ? `${initialPatient.firstName} · ${initialPatient.uhid || ''}`
+                      : 'Patient payment records'}
+                  </p>
                 </div>
-                <button type="button" className="billing-modal-icon-btn" aria-label="Close payment action" onClick={closePaymentAction}>
+                <button
+                  type="button"
+                  className="billing-modal-icon-btn"
+                  aria-label="Close payment action"
+                  onClick={closePaymentAction}
+                >
                   <X aria-hidden="true" />
                 </button>
               </header>
 
               <div className="billing-modal-body">
-                {actionLoading && <p className="billing-state" role="status">Loading patient payment details…</p>}
-                {actionError && <div className="billing-error" role="alert"><AlertCircle aria-hidden="true" /><span>{actionError}</span></div>}
-
+                {actionLoading && (
+                  <p className="billing-state" role="status">
+                    Loading patient payment details…
+                  </p>
+                )}
+                {actionError && (
+                  <div className="billing-error" role="alert">
+                    <AlertCircle aria-hidden="true" />
+                    <span>{actionError}</span>
+                  </div>
+                )}
+                {actionSuccess && (
+                  <div className="billing-success" role="status">
+                    <BadgeCheck aria-hidden="true" />
+                    <span>{actionSuccess}</span>
+                  </div>
+                )}
                 {(paymentActionModal === 'payment-history' || paymentActionModal === 'collect') && (
                   <section className="billing-ipd-payment-details" aria-label="Outstanding bills">
                     <h3>Outstanding bills</h3>
-                    {actionBills.filter((bill) => Number(bill.outstandingAmount) > 0).map((bill) => (
-                      <dl key={bill.id}>
-                        <div><dt>{bill.billNumber || bill.id}</dt><dd>{formatCurrency(bill.outstandingAmount)}</dd></div>
-                      </dl>
-                    ))}
-                    {!actionLoading && actionBills.filter((bill) => Number(bill.outstandingAmount) > 0).length === 0 && (
-                      <p>No outstanding bill amount.</p>
-                    )}
+                    {actionBills
+                      .filter((bill) => Number(bill.outstandingAmount) > 0)
+                      .map((bill) => (
+                        <dl key={bill.id}>
+                          <div>
+                            <dt>{bill.billNumber || bill.id}</dt>
+                            <dd>{formatCurrency(bill.outstandingAmount)}</dd>
+                          </div>
+                        </dl>
+                      ))}
+                    {!actionLoading &&
+                      actionBills.filter((bill) => Number(bill.outstandingAmount) > 0).length ===
+                        0 && <p>No outstanding bill amount.</p>}
                     {actionBills.some((bill) => Number(bill.outstandingAmount) > 0) && (
                       <dl>
-                        <div><dt><strong>Final amount due</strong></dt><dd><strong>{formatCurrency(actionBills.reduce((total, bill) => total + (Number(bill.outstandingAmount) > 0 ? Number(bill.outstandingAmount) : 0), 0))}</strong></dd></div>
+                        <div>
+                          <dt>
+                            <strong>Final amount due</strong>
+                          </dt>
+                          <dd>
+                            <strong>
+                              {formatCurrency(
+                                actionBills.reduce(
+                                  (total, bill) =>
+                                    total +
+                                    (Number(bill.outstandingAmount) > 0
+                                      ? Number(bill.outstandingAmount)
+                                      : 0),
+                                  0
+                                )
+                              )}
+                            </strong>
+                          </dd>
+                        </div>
                       </dl>
                     )}
                   </section>
@@ -846,79 +1118,251 @@ export function IPDDischargeForm({
                 {paymentActionModal === 'payment-history' && (
                   <section aria-label="Patient payment history">
                     {departmentBalances.length ? (
-                      <table style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Department payment history">
+                      <table
+                        style={{ width: '100%', borderCollapse: 'collapse' }}
+                        aria-label="Department payment history"
+                      >
                         <thead>
                           <tr>
-                            <th style={{ textAlign: 'left', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Department</th>
-                            <th style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Billed</th>
-                            <th style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Paid</th>
-                            <th style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Due</th>
-                            <th style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Refund</th>
-                            <th style={{ textAlign: 'left', padding: '10px 8px', borderBottom: '1px solid #e2e8f0' }}>Payment method</th>
+                            <th
+                              style={{
+                                textAlign: 'left',
+                                padding: '10px 8px',
+                                borderBottom: '1px solid #e2e8f0',
+                              }}
+                            >
+                              Department
+                            </th>
+                            <th
+                              style={{
+                                textAlign: 'right',
+                                padding: '10px 8px',
+                                borderBottom: '1px solid #e2e8f0',
+                              }}
+                            >
+                              Billed
+                            </th>
+                            <th
+                              style={{
+                                textAlign: 'right',
+                                padding: '10px 8px',
+                                borderBottom: '1px solid #e2e8f0',
+                              }}
+                            >
+                              Paid
+                            </th>
+                            <th
+                              style={{
+                                textAlign: 'right',
+                                padding: '10px 8px',
+                                borderBottom: '1px solid #e2e8f0',
+                              }}
+                            >
+                              Due
+                            </th>
+                            <th
+                              style={{
+                                textAlign: 'right',
+                                padding: '10px 8px',
+                                borderBottom: '1px solid #e2e8f0',
+                              }}
+                            >
+                              Refund
+                            </th>
+                            <th
+                              style={{
+                                textAlign: 'left',
+                                padding: '10px 8px',
+                                borderBottom: '1px solid #e2e8f0',
+                              }}
+                            >
+                              Payment method
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
                           {departmentBalances.map((department, index) => {
-                            const paymentMethod = department.paymentMethod
-                              || department.paymentMethodName
-                              || [...new Set(actionPayments
-                                .map((payment) => payment.paymentMethodName || payment.paymentMethod?.name)
-                                .filter(Boolean))].join(', ')
-                              || 'Not available';
+                            const paymentMethod =
+                              department.paymentMethod ||
+                              department.paymentMethodName ||
+                              [
+                                ...new Set(
+                                  actionPayments
+                                    .map(
+                                      (payment) =>
+                                        payment.paymentMethodName ||
+                                        payment.paymentMethod?.name ||
+                                        actionPaymentMethods.find(
+                                          (method) => method.id === payment.paymentMethodId
+                                        )?.name
+                                    )
+                                    .filter(Boolean)
+                                ),
+                              ].join(', ') ||
+                              'Not available';
                             return (
                               <tr key={`${department.department}-${index}`}>
-                                <td style={{ padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{String(department.department || 'Uncategorized').replaceAll('_', ' ')}</td>
-                                <td style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{formatCurrency(department.billedAmount)}</td>
-                                <td style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{formatCurrency(department.paidAmount)}</td>
-                                <td style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{formatCurrency(department.outstandingAmount)}</td>
-                                <td style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{formatCurrency(department.refundAmount)}</td>
-                                <td style={{ padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}>{paymentMethod}</td>
+                                <td
+                                  style={{ padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}
+                                >
+                                  {String(department.department || 'Uncategorized').replaceAll(
+                                    '_',
+                                    ' '
+                                  )}
+                                </td>
+                                <td
+                                  style={{
+                                    textAlign: 'right',
+                                    padding: '10px 8px',
+                                    borderBottom: '1px solid #eef2f7',
+                                  }}
+                                >
+                                  {formatCurrency(department.billedAmount)}
+                                </td>
+                                <td
+                                  style={{
+                                    textAlign: 'right',
+                                    padding: '10px 8px',
+                                    borderBottom: '1px solid #eef2f7',
+                                  }}
+                                >
+                                  {formatCurrency(department.paidAmount)}
+                                </td>
+                                <td
+                                  style={{
+                                    textAlign: 'right',
+                                    padding: '10px 8px',
+                                    borderBottom: '1px solid #eef2f7',
+                                  }}
+                                >
+                                  {formatCurrency(department.outstandingAmount)}
+                                </td>
+                                <td
+                                  style={{
+                                    textAlign: 'right',
+                                    padding: '10px 8px',
+                                    borderBottom: '1px solid #eef2f7',
+                                  }}
+                                >
+                                  {formatCurrency(department.refundAmount)}
+                                </td>
+                                <td
+                                  style={{ padding: '10px 8px', borderBottom: '1px solid #eef2f7' }}
+                                >
+                                  {paymentMethod}
+                                </td>
                               </tr>
                             );
                           })}
                         </tbody>
                       </table>
-                    ) : <p>No department payment history.</p>}
+                    ) : (
+                      <p>No department payment history.</p>
+                    )}
                   </section>
                 )}
 
                 {paymentActionModal === 'collect' && (
                   <form className="billing-charge-form" onSubmit={handleCollectPayment}>
+                    <fieldset
+                      className="billing-field billing-field-full"
+                      style={{ border: 0, padding: 0, margin: 0 }}
+                    >
+                      <legend>Outstanding bills</legend>
+                      {actionBills
+                        .filter((bill) => Number(bill.outstandingAmount) > 0)
+                        .map((bill) => (
+                          <label
+                            key={bill.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              marginBottom: '6px',
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedActionBillIds.includes(bill.id)}
+                              onChange={(event) =>
+                                setSelectedActionBillIds((selected) => {
+                                  const next = event.target.checked
+                                    ? [...selected, bill.id]
+                                    : selected.filter((id) => id !== bill.id);
+                                  const nextTotal = actionBills
+                                    .filter((item) => next.includes(item.id))
+                                    .reduce(
+                                      (total, item) => total + Number(item.outstandingAmount || 0),
+                                      0
+                                    );
+                                  setActionPaymentAmount(nextTotal ? String(nextTotal) : '');
+                                  return next;
+                                })
+                              }
+                            />
+                            <span>
+                              {bill.billNumber || bill.id} · due{' '}
+                              {formatCurrency(bill.outstandingAmount)}
+                            </span>
+                          </label>
+                        ))}
+                    </fieldset>
                     <label className="billing-field billing-field-full">
-                      <span>Outstanding bill</span>
-                      <select required value={selectedActionBillId} onChange={(event) => {
-                        const bill = actionBills.find((item) => item.id === event.target.value);
-                        setSelectedActionBillId(event.target.value);
-                        setActionPaymentAmount(bill ? String(bill.outstandingAmount) : '');
-                      }}>
-                        <option value="">Select a bill</option>
-                        {actionBills.filter((bill) => Number(bill.outstandingAmount) > 0).map((bill) => (
-                          <option key={bill.id} value={bill.id}>{bill.billNumber || bill.id} · due {formatCurrency(bill.outstandingAmount)}</option>
+                      <span>Amount to collect</span>
+                      <input
+                        required
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={actionPaymentAmount}
+                        onChange={(event) => setActionPaymentAmount(event.target.value)}
+                      />
+                    </label>
+                    <label className="billing-field billing-field-full">
+                      <span>Payment method</span>
+                      <select
+                        required
+                        value={actionPaymentMethodId}
+                        onChange={(event) => setActionPaymentMethodId(event.target.value)}
+                      >
+                        <option value="">Select payment method</option>
+                        {actionPaymentMethods.map((method) => (
+                          <option key={method.id} value={method.id}>
+                            {method.name}
+                          </option>
                         ))}
                       </select>
                     </label>
                     <label className="billing-field billing-field-full">
-                      <span>Amount to collect</span>
-                      <input required type="number" min="0.01" step="0.01" value={actionPaymentAmount} onChange={(event) => setActionPaymentAmount(event.target.value)} />
-                    </label>
-                    <label className="billing-field billing-field-full">
-                      <span>Payment method</span>
-                      <select required value={actionPaymentMethodId} onChange={(event) => setActionPaymentMethodId(event.target.value)}>
-                        <option value="">Select payment method</option>
-                        {actionPaymentMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}
-                      </select>
-                    </label>
-                    <label className="billing-field billing-field-full">
                       <span>Transaction reference (optional)</span>
-                      <input value={actionPaymentReference} onChange={(event) => setActionPaymentReference(event.target.value)} />
+                      <input
+                        value={actionPaymentReference}
+                        onChange={(event) => setActionPaymentReference(event.target.value)}
+                      />
                     </label>
                     <div className="billing-modal-footer billing-field-full">
-                      <button type="button" className="billing-secondary-button" onClick={closePaymentAction}>Cancel</button>
-                      <button type="submit" className="billing-add-button" disabled={actionLoading || actionSubmitting || !selectedActionBillId || !actionPaymentMethodId}>Collect payment</button>
+                      <button
+                        type="button"
+                        className="billing-secondary-button"
+                        onClick={closePaymentAction}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="billing-add-button"
+                        disabled={
+                          actionLoading ||
+                          actionSubmitting ||
+                          selectedActionBillIds.length === 0 ||
+                          !actionPaymentMethodId
+                        }
+                      >
+                        Collect payment
+                      </button>
                     </div>
                   </form>
                 )}
-
               </div>
             </section>
           </div>

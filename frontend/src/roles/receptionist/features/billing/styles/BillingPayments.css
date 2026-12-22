@@ -86,6 +86,25 @@
   flex: none;
 }
 
+.billing-success {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border: 1px solid #a7d7bd;
+  border-radius: 10px;
+  color: #1f6f43;
+  background: #f2fbf6;
+  font-size: 12px;
+}
+
+.billing-success svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
 .billing-state {
   padding: 28px 20px;
   margin: 0;

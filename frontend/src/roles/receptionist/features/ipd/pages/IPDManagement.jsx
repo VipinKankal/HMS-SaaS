@@ -1738,6 +1738,7 @@ export function IPDManagement({
           }
           onCancel={() => setDischargeTarget(null)}
           onSubmit={handleDischargeCompleted}
+          onRefresh={() => setCensusReloadKey((key) => key + 1)}
           onToast={onToast}
           onOpenBilling={onOpenBilling}
         />

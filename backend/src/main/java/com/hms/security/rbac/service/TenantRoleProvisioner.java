@@ -218,7 +218,8 @@ public class TenantRoleProvisioner {
                 .forEach(rolePermissionRepository::delete);
         List<Permission> permissions = permissionRepository.findByCodeIn(Set.of(
                 "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
-                "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE", "OPD_VIEW"));
+                "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE", "OPD_VIEW",
+                "IPD_DISCHARGE"));
         Instant now = Instant.now();
         List<RolePermission> links = new ArrayList<>();
         for (Permission permission : permissions) {
@@ -244,8 +245,8 @@ public class TenantRoleProvisioner {
         for (RolePermission rolePermission : rolePermissionRepository.findByRoleId(role.getId())) {
             existingPermissionIds.add(rolePermission.getPermissionId());
         }
-        List<Permission> permissions =
-                permissionRepository.findByCodeIn(Set.of("ORGANIZATION_VIEW", "ORGANIZATION_UPDATE"));
+        List<Permission> permissions = permissionRepository
+                .findByCodeIn(Set.of("ORGANIZATION_VIEW", "ORGANIZATION_UPDATE"));
         Instant now = Instant.now();
         List<RolePermission> links = new ArrayList<>();
         for (Permission permission : permissions) {
@@ -263,12 +264,15 @@ public class TenantRoleProvisioner {
         }
     }
 
-    /** Ensures an active {@link UserRole} assignment exists for the user, returning it. */
+    /**
+     * Ensures an active {@link UserRole} assignment exists for the user, returning
+     * it.
+     */
     @Transactional
     public UserRole ensureRoleAssignment(UUID userId, UUID organizationId, UUID roleId,
-                                         UUID branchId, UUID assignedBy) {
-        Optional<UserRole> existing =
-                userRoleRepository.findFirstByUserIdAndRoleIdAndStatus(userId, roleId, STATUS_ACTIVE);
+            UUID branchId, UUID assignedBy) {
+        Optional<UserRole> existing = userRoleRepository.findFirstByUserIdAndRoleIdAndStatus(userId, roleId,
+                STATUS_ACTIVE);
         if (existing.isPresent()) {
             return existing.get();
         }
@@ -283,17 +287,20 @@ public class TenantRoleProvisioner {
         try {
             return userRoleRepository.save(assignment);
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
-            Optional<UserRole> existingAssignment =
-                    userRoleRepository.findFirstByUserIdAndRoleIdAndStatus(userId, roleId, STATUS_ACTIVE);
-            return existingAssignment.orElseThrow(() ->
-                    new IllegalStateException("Failed to create or find active user-role assignment"));
+            Optional<UserRole> existingAssignment = userRoleRepository.findFirstByUserIdAndRoleIdAndStatus(userId,
+                    roleId, STATUS_ACTIVE);
+            return existingAssignment.orElseThrow(
+                    () -> new IllegalStateException("Failed to create or find active user-role assignment"));
         }
     }
 
-    /** Ensures an active {@link UserBranch} assignment exists for the user at the branch. */
+    /**
+     * Ensures an active {@link UserBranch} assignment exists for the user at the
+     * branch.
+     */
     @Transactional
     public void ensureBranchAssignment(UUID userId, UUID organizationId, UUID branchId,
-                                       UUID assignedBy) {
+            UUID assignedBy) {
         if (branchId == null) {
             return;
         }

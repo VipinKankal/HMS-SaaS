@@ -55,6 +55,6 @@ describe('fetchBookableServices', () => {
         bodyPart: '',
       },
     ]);
-    expect(mocks.getLaboratoryPricing).toHaveBeenCalledWith('branch-1');
+    expect(mocks.getLaboratoryPricing).toHaveBeenCalledWith('branch-1', '', {});
   });
 });

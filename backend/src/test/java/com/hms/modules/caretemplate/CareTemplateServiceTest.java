@@ -122,7 +122,7 @@ class CareTemplateServiceTest {
 
         assertThat(response.isFavorite()).isTrue();
         verify(authorization).requireRole("DOCTOR");
-        verify(repository).save(argThat(CareTemplate::isFavorite));
+        verify(repository).save(argThat(template -> template.isFavorite()));
     }
 
     @Test

@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: vitestTests,
+    maxWorkers: 2,
     testTimeout: 10000,
   },
 });

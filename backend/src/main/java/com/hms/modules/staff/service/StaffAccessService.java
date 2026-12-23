@@ -167,7 +167,10 @@ public class StaffAccessService {
             throw new ConflictException("ACCOUNT_NOT_ACTIVATED",
                     "This account is not activated. Use Resend activation invitation instead.");
         }
-        passwordResetService.requestReset(staff.getOrganizationId(), staff.getEmail());
+        if (!passwordResetService.requestHospitalOtp(staff.getOrganizationId(), staff.getEmail())) {
+            throw new ConflictException("PASSWORD_RESET_CODE_NOT_SENT",
+                    "A reset code could not be sent. Check the account status or wait before retrying.");
+        }
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "STAFF_PASSWORD_RESET_REQUESTED", ENTITY_TYPE, staffId)
                 .withOrganization(staff.getOrganizationId()));

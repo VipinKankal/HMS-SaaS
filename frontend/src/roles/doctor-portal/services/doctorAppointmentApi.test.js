@@ -57,6 +57,16 @@ describe('fetchDoctorAppointments', () => {
     );
   });
 
+  it('treats a missing optional appointment collection as empty', async () => {
+    roleApiFetch.mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ message: 'The requested resource was not found.' }),
+    });
+
+    await expect(fetchDoctorAppointments()).resolves.toEqual([]);
+  });
+
   it('uses the doctor-scoped lifecycle endpoints and persists consultation drafts', async () => {
     const workspace = { appointment: { id: 'appointment-1' }, consultation: { status: 'DRAFT' } };
     roleApiFetch.mockResolvedValue({

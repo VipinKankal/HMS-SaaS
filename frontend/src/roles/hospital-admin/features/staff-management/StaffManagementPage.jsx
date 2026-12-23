@@ -168,10 +168,12 @@ export function StaffManagement() {
   };
   const saveStaff = async (draft, invitationRequested, requestKey) => {
     if (formRecord) {
-      await updateStaff(formRecord.id, draft);
+      const updatedProfile = await updateStaff(formRecord.id, draft);
       await loadStaff();
       if (selectedId === formRecord.id) await refreshProfile(formRecord.id);
-      showNotice('Staff profile updated.');
+      showNotice(updatedProfile?.pendingEmail
+        ? `Staff profile updated. Verify the change from ${updatedProfile.pendingEmail}; the current email remains active until verified.`
+        : 'Staff profile updated.');
     } else {
       await createStaff(draft, invitationRequested, requestKey);
       if (page === 0) await loadStaff();
@@ -225,7 +227,7 @@ export function StaffManagement() {
     setProfileError('');
     try {
       await sendStaffPasswordReset(selectedId);
-      showNotice('Password reset email sent.');
+      showNotice('Password reset code sent.');
     } catch (error) {
       const message = error.message || 'Unable to send the password reset email.';
       setProfileError(message);

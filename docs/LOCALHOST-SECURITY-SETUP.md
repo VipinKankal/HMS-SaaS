@@ -26,8 +26,9 @@ From `D:\HMS-SaaS\frontend`:
 npm run dev -- --host localhost --port 5173
 ```
 
-Tenant URLs use `http://<hospital-slug>.localhost:5173`. The Vite proxy preserves the Host
-header so the backend can apply tenant routing and cookie scope correctly.
+Tenant URLs use `http://<hospital-slug>.localhost:5173`, including activation links at
+`/accept-invitation?token=...`. The Vite proxy preserves the Host header so the backend can
+apply tenant routing and cookie scope correctly.
 
 ## Smoke check
 

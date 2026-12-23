@@ -17,10 +17,10 @@ hms:
     cors:
       allowed-origins: ${HMS_SECURITY_CORS_ALLOWED_ORIGINS:https://hms-saas.prod.example.com,https://admin.hms-saas.prod.example.com}
   invitation:
-    accept-url-template: ${HMS_INVITATION_ACCEPT_URL_TEMPLATE:https://{slug}.hms.com/accept-invitation?token=__TOKEN__}
+    accept-url-template: ${HMS_INVITATION_ACCEPT_URL_TEMPLATE}
   tenant:
-    base-domain: ${HMS_TENANT_BASE_DOMAIN:hms.com}
-    login-url-template: ${HMS_TENANT_LOGIN_URL_TEMPLATE:https://{slug}.hms.com/login}
+    base-domain: ${HMS_TENANT_BASE_DOMAIN}
+    login-url-template: ${HMS_TENANT_LOGIN_URL_TEMPLATE}
   mail:
     enabled: ${HMS_MAIL_ENABLED:false}
     host: ${HMS_MAIL_HOST:}

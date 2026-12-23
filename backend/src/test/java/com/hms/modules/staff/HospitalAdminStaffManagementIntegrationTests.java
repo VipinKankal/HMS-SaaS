@@ -235,6 +235,46 @@ class HospitalAdminStaffManagementIntegrationTests {
         assertThat(profile.path("onboarding").path("completionPercent").asInt()).isGreaterThan(0);
     }
 
+    @Test
+    void staffEmailChangeWaitsForTenantScopedVerification() throws Exception {
+        Env env = onboardHospital(2);
+        String adminA = provisionAdministrator(env, env.branchA());
+        UUID staffId = onboardStaff(adminA, env, env.branchA(), "RECEPTIONIST");
+        String oldEmail = staffEmail(staffId);
+        loginAfterAccept(oldEmail);
+        String requestedEmail = "verified-" + UUID.randomUUID() + "@example.test";
+        Map<String, Object> update = body("firstName", "Staff", "lastName", "Member",
+                "email", requestedEmail, "phone", "+919876543210",
+                "employeeCode", jdbc.queryForObject("SELECT employee_code FROM users WHERE id = ?",
+                        String.class, staffId));
+
+        JsonNode profile = okData(patchJson("/api/v1/staff/" + staffId + "/profile", adminA, update));
+
+        assertThat(profile.path("email").asText()).isEqualTo(oldEmail);
+        assertThat(profile.path("pendingEmail").asText()).isEqualTo(requestedEmail);
+        assertThat(staffEmail(staffId)).isEqualTo(oldEmail);
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM email_change_requests WHERE user_id = ?", String.class, staffId))
+                .isEqualTo("SENT");
+
+        String notificationBody = jdbc.queryForObject(
+                "SELECT body FROM notifications WHERE event_type = 'STAFF_EMAIL_CHANGE_NOTICE' AND recipient = ?"
+                        + " ORDER BY created_at DESC LIMIT 1", String.class, requestedEmail);
+        assertThat(notificationBody).contains("verify-email-change?token=");
+        Matcher tokenMatcher = TOKEN.matcher(notificationBody);
+        assertThat(tokenMatcher.find()).isTrue();
+        String verificationToken = tokenMatcher.group(1);
+        postJsonWithHost("/api/v1/auth/email-change/verify", body("token", verificationToken),
+                tenantHostForOrganization(env.organization())).andExpect(status().isOk());
+
+        assertThat(staffEmail(staffId)).isEqualTo(requestedEmail);
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM email_change_requests WHERE user_id = ?", String.class, staffId))
+                .isEqualTo("COMPLETED");
+        postJsonWithHost("/api/v1/auth/email-change/verify", body("token", verificationToken),
+                tenantHostForOrganization(env.organization())).andExpect(status().isConflict());
+    }
+
     @Test void expiredStaffInvitationsCannotBeAccepted() throws Exception {
         Env env = onboardHospital(1);
         String adminToken = provisionAdministrator(env, env.branchA());
@@ -390,9 +430,20 @@ class HospitalAdminStaffManagementIntegrationTests {
         postJson("/api/v1/staff/" + activeStaff + "/access/password-reset", branchAAdmin, body())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("success").value(true));
+        postJson("/api/v1/staff/" + activeStaff + "/access/password-reset", branchAAdmin, body())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("error.code").value("PASSWORD_RESET_CODE_NOT_SENT"));
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM password_reset_tokens WHERE user_id = ?", Integer.class, activeStaff))
                 .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM password_reset_tokens WHERE user_id = ? AND otp_hash IS NOT NULL",
+                Integer.class, activeStaff)).isEqualTo(1);
+        String resetEmail = jdbc.queryForObject(
+                "SELECT body FROM notifications WHERE event_type = 'HOSPITAL_PASSWORD_RESET_OTP' AND recipient = ?"
+                        + " ORDER BY created_at DESC LIMIT 1", String.class, staffEmail(activeStaff));
+        assertThat(resetEmail).contains(
+                "http://" + tenantHostForToken(branchAAdmin) + ":5173/forgot-password?otp=1");
     }
 
     @Test

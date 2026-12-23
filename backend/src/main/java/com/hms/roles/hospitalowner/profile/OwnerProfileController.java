@@ -1,9 +1,10 @@
 package com.hms.roles.hospitalowner.profile;
 
-import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
 import com.hms.common.response.ApiResponse;
 import com.hms.modules.auth.dto.response.MeResponse;
+import com.hms.modules.auth.service.EmailChangeService;
 import com.hms.modules.auth.service.MeService;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.repository.UserRepository;
@@ -26,12 +27,15 @@ public class OwnerProfileController {
     private final UserRepository users;
     private final MeService me;
     private final JdbcTemplate jdbc;
+    private final EmailChangeService emailChanges;
 
-    public OwnerProfileController(AuthorizationService authorization, UserRepository users, MeService me, JdbcTemplate jdbc) {
+    public OwnerProfileController(AuthorizationService authorization, UserRepository users, MeService me,
+            JdbcTemplate jdbc, EmailChangeService emailChanges) {
         this.authorization = authorization;
         this.users = users;
         this.me = me;
         this.jdbc = jdbc;
+        this.emailChanges = emailChanges;
     }
 
     public record UpdateRequest(
@@ -74,11 +78,14 @@ public class OwnerProfileController {
 
         if (request.email() != null) {
             String email = UserService.normalizeEmail(request.email());
-            if (!email.equalsIgnoreCase(user.getEmail())
-                    && users.existsByEmailIgnoreCaseAndOrganizationId(email, user.getOrganizationId())) {
-                throw new ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists");
+            if (!email.equalsIgnoreCase(user.getEmail())) {
+                if (users.existsByEmailIgnoreCaseAndOrganizationId(email, user.getOrganizationId())) {
+                    throw new ConflictException("USER_EMAIL_EXISTS",
+                            "A user with this email already exists");
+                }
+                emailChanges.requestForSelf(user.getId(), user.getOrganizationId(),
+                        authorization.currentUser().branch().orElse(null), email);
             }
-            user.setEmail(email);
         }
         if (request.phone() != null) {
             user.setPhone(request.phone().trim());
@@ -87,7 +94,11 @@ public class OwnerProfileController {
         users.saveAndFlush(user);
 
         persistSupportedSettings(user, request);
-        return ApiResponse.success(me.me(user.getId()), "Profile updated", null);
+        MeResponse profile = me.me(user.getId());
+        String message = request.email() == null || request.email().equalsIgnoreCase(profile.email())
+                ? "Profile updated"
+                : "Profile updated. Verify the new email address to complete the change.";
+        return ApiResponse.success(profile, message, null);
     }
 
     private void persistSupportedSettings(User user, UpdateRequest request) {

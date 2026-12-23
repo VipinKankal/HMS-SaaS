@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.hms.modules.audit.service.AuditService;
+import com.hms.modules.auth.service.EmailChangeService;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
@@ -74,6 +75,7 @@ public class StaffDirectoryService {
     private final StaffProfessionalDetailsService professionalDetailsService;
     private final StaffInvitationService invitationService;
     private final StaffAccessService accessService;
+    private final EmailChangeService emailChangeService;
 
     public StaffDirectoryService(StaffScopeService scope,
                                  UserRepository userRepository,
@@ -92,7 +94,8 @@ public class StaffDirectoryService {
                                  AuditService auditService,
                                  StaffProfessionalDetailsService professionalDetailsService,
                                  StaffInvitationService invitationService,
-                                 StaffAccessService accessService) {
+                                 StaffAccessService accessService,
+                                 EmailChangeService emailChangeService) {
         this.scope = scope;
         this.userRepository = userRepository;
         this.userRoleRepository = userRoleRepository;
@@ -111,6 +114,7 @@ public class StaffDirectoryService {
         this.professionalDetailsService = professionalDetailsService;
         this.invitationService = invitationService;
         this.accessService = accessService;
+        this.emailChangeService = emailChangeService;
     }
 
     private void requireStaffViewPermission() {
@@ -172,6 +176,7 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
                 staff.getMiddleName(),
                 staff.getLastName(),
                 staff.getEmail(),
+                emailChangeService.pendingEmail(staffId),
                 staff.getPhone(),
                 staff.getStatus(),
                 staff.getAccountStatus(),
@@ -216,7 +221,14 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
         staff.setFirstName(request.firstName());
         staff.setMiddleName(request.middleName());
         staff.setLastName(request.lastName());
-        staff.setEmail(email);
+        boolean pendingActivation = "PENDING_ACTIVATION".equals(staff.getAccountStatus());
+        if (emailChanged && pendingActivation) {
+            staff.setEmail(email);
+        } else if (emailChanged) {
+            emailChangeService.requestForAdmin(staffId, staff.getOrganizationId(),
+                    authorizationService.currentUser().branch().orElse(null),
+                    authorizationService.currentUserId(), email, "STAFF_ADMIN");
+        }
         staff.setPhone(request.phone());
         if (employmentStatus != null) {
             staff.setStatus(employmentStatus);
@@ -245,7 +257,7 @@ List<UUID> userIds = users.getContent().stream().map(user -> user.getId()).toLis
                     new com.hms.modules.staff.dto.request.StaffAccountStatusRequest("ACTIVE", request.reason().trim()));
         }
 
-        if (emailChanged && "PENDING_ACTIVATION".equals(staff.getAccountStatus())) {
+        if (emailChanged && pendingActivation) {
             invitationRepository.findFirstByUserIdAndStatus(staffId, StaffInvitation.STATUS_SENT)
                     .or(() -> invitationRepository.findFirstByUserIdAndStatus(staffId, StaffInvitation.STATUS_PENDING))
                     .ifPresent(invitation -> invitationService.resendForEmailChange(invitation.getId()));

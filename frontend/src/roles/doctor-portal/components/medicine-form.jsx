@@ -6,31 +6,9 @@ import { useState } from 'react'
 import { Pill, Plus, Pencil, Trash2, ShieldCheck } from 'lucide-react'
 
 import SearchSuggestions from './search-suggestions'
+import { doses, durations, foodTimings, frequencies, medicineSuggestions } from './medicine-options'
 
 const emptyDraft = { name: '', dose: '', frequency: '', duration: '', unit: 'Days', foodTiming: '' }
-const medicineSuggestions = [
-  'Paracetamol',
-  'Ibuprofen',
-  'Amoxicillin',
-  'Azithromycin',
-  'Cetirizine',
-  'Metformin',
-  'Pantoprazole',
-  'Calcium + Vitamin D3',
-  'Diclofenac',
-  'Amlodipine',
-]
-const doses = ['½ tablet', '1 tablet', '2 tablets']
-const frequencies = ['1-0-0', '0-1-0', '0-0-1', '1-0-1', '1-1-0', '0-1-1', '1-1-1']
-const durations = [
-  { label: '3D', duration: '3', unit: 'Days' },
-  { label: '5D', duration: '5', unit: 'Days' },
-  { label: '7D', duration: '7', unit: 'Days' },
-  { label: '15D', duration: '15', unit: 'Days' },
-  { label: '1M', duration: '1', unit: 'Months' },
-  { label: '3M', duration: '3', unit: 'Months' },
-  { label: '6M', duration: '6', unit: 'Months' },
-]
 export default function MedicineForm({ medicines, onChange }) {
   const [draft, setDraft] = useState(emptyDraft)
   const [editingId, setEditingId] = useState(null)
@@ -208,10 +186,7 @@ export default function MedicineForm({ medicines, onChange }) {
               required
             >
               <option value="">Select timing</option>
-              <option>Before food</option>
-              <option>After food</option>
-              <option>With food</option>
-              <option>Any time</option>
+              {foodTimings.map((timing) => <option key={timing}>{timing}</option>)}
             </select>
           </label>
         </div>

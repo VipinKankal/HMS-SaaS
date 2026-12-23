@@ -111,7 +111,7 @@ describe('StaffManagement access actions', () => {
     expect(await screen.findByRole('button', { name: /Send password reset/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Resend activation email/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Send password reset/i }));
-    expect(await screen.findByText('Password reset email sent.')).toBeInTheDocument();
+    expect(await screen.findByText('Password reset code sent.')).toBeInTheDocument();
     expect(sendStaffPasswordReset).toHaveBeenCalledWith('staff-id');
     expect(resendStaffInvitation).not.toHaveBeenCalled();
   });

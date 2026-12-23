@@ -13,6 +13,7 @@ public record StaffProfileResponse(
         String middleName,
         String lastName,
         String email,
+        String pendingEmail,
         String phone,
         String employmentStatus,
         String accountStatus,

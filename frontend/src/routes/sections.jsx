@@ -47,6 +47,11 @@ const StaffSetupPasswordPage = lazyNamed(
   () => import('../pages/staff-setup-password'),
   'StaffSetupPasswordPage'
 );
+const EmailChangeVerificationPage = lazyNamed(
+  () => import('../pages/email-change-verification'),
+  'EmailChangeVerificationPage'
+);
+const PasswordResetPage = lazyNamed(() => import('../pages/password-reset'), 'PasswordResetPage');
 const RadiologyImageUpload = lazy(() => import('../roles/radiology/pages/ImageUpload'));
 const LaboratoryResultEntry = lazy(() => import('../roles/laboratory/pages/ResultEntry'));
 const RadiologyNotifications = lazy(() => import('../roles/radiology/pages/Notifications'));
@@ -364,6 +369,14 @@ const routesSection = [
     ),
   },
   {
+    path: 'reset-password',
+    element: (
+      <AuthLayout>
+        <PasswordResetPage />
+      </AuthLayout>
+    ),
+  },
+  {
     path: 'forgot-password',
     element: (
       <AuthLayout>
@@ -374,6 +387,10 @@ const routesSection = [
   {
     path: 'accept-invitation',
     element: <InvitationSetupPasswordRoute />,
+  },
+  {
+    path: 'verify-email-change',
+    element: <EmailChangeVerificationPage />,
   },
   {
     path: 'admin/setup-password',

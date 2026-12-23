@@ -3,16 +3,27 @@ import { roleApiFetch } from '../../../services/roleApiClient.js';
 async function responseData(response) {
   const body = await response.json().catch(() => null);
   if (!response.ok || body?.success === false) {
-    throw new Error(body?.message || `Doctor appointments request failed (${response.status}).`);
+    const error = new Error(
+      body?.error?.message || body?.message || `Doctor appointments request failed (${response.status}).`,
+    );
+    error.status = response.status;
+    throw error;
   }
   const data = body?.data ?? body;
   return data?.content ?? data?.items ?? data;
 }
 
-export async function fetchDoctorAppointments() {
-  const appointments = await responseData(
-    await roleApiFetch('DOCTOR', '/api/v1/appointments?page=0&size=100')
-  );
+export async function fetchDoctorAppointments(options = {}) {
+  let appointments;
+  try {
+    const response = options.signal
+      ? await roleApiFetch('DOCTOR', '/api/v1/appointments?page=0&size=100', { signal: options.signal })
+      : await roleApiFetch('DOCTOR', '/api/v1/appointments?page=0&size=100');
+    appointments = await responseData(response);
+  } catch (error) {
+    if (error.status === 404) return [];
+    throw error;
+  }
   if (!Array.isArray(appointments)) {
     throw new Error('Doctor appointments response was invalid.');
   }
@@ -59,21 +70,26 @@ async function consultationRequest(path, options) {
     : await roleApiFetch('DOCTOR', path);
   const body = await response.json().catch(() => null);
   if (!response.ok || body?.success === false) {
-    throw new Error(body?.message || `Consultation request failed (${response.status}).`);
+    const error = new Error(
+      body?.error?.message || body?.message || `Consultation request failed (${response.status}).`,
+    );
+    error.status = response.status;
+    throw error;
   }
   return body?.data ?? body;
 }
 
-export function fetchDoctorConsultation(appointmentId) {
+export function fetchDoctorConsultation(appointmentId, options) {
   return consultationRequest(
-    `/api/v1/doctor/appointments/${encodeURIComponent(appointmentId)}/consultation`
+    `/api/v1/doctor/appointments/${encodeURIComponent(appointmentId)}/consultation`,
+    options,
   );
 }
 
-export function startDoctorConsultation(appointmentId) {
+export function startDoctorConsultation(appointmentId, options) {
   return consultationRequest(
     `/api/v1/doctor/appointments/${encodeURIComponent(appointmentId)}/start`,
-    { method: 'POST' }
+    options ? { ...options, method: 'POST' } : { method: 'POST' },
   );
 }
 

@@ -1,9 +1,9 @@
 package com.hms.roles.superadmin.profile;
 
-import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.response.ApiResponse;
 import com.hms.modules.auth.dto.response.MeResponse;
+import com.hms.modules.auth.service.EmailChangeService;
 import com.hms.modules.auth.service.MeService;
 import com.hms.modules.user.repository.UserRepository;
 import com.hms.modules.user.service.UserService;
@@ -27,11 +27,14 @@ public class SuperAdminProfileController {
     private final AuthorizationService authorization;
     private final UserRepository users;
     private final MeService me;
+    private final EmailChangeService emailChanges;
 
-    public SuperAdminProfileController(AuthorizationService authorization, UserRepository users, MeService me) {
+    public SuperAdminProfileController(AuthorizationService authorization, UserRepository users, MeService me,
+            EmailChangeService emailChanges) {
         this.authorization = authorization;
         this.users = users;
         this.me = me;
+        this.emailChanges = emailChanges;
     }
 
     public record UpdateRequest(
@@ -50,17 +53,19 @@ public class SuperAdminProfileController {
             throw new AuthorizationException("SUPER_ADMIN_CONTEXT_REQUIRED", "Super admin profile must not belong to an organization");
         }
         String email = UserService.normalizeEmail(request.email());
-        if (!email.equalsIgnoreCase(user.getEmail()) && users.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull(email).stream()
-                .anyMatch(other -> !other.getId().equals(user.getId()))) {
-            throw new ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists");
+        if (!email.equalsIgnoreCase(user.getEmail())) {
+            emailChanges.requestForSelf(user.getId(), null, null, email);
         }
         user.setFirstName(request.firstName().trim());
         user.setMiddleName(request.middleName() == null ? null : request.middleName().trim());
         user.setLastName(request.lastName().trim());
-        user.setEmail(email);
         user.setPhone(request.phone());
         user.setUpdatedAt(Instant.now());
         users.saveAndFlush(user);
-        return ApiResponse.success(me.me(user.getId()), "Profile updated", null);
+        MeResponse profile = me.me(user.getId());
+        String message = email.equalsIgnoreCase(profile.email())
+                ? "Profile updated"
+                : "Profile updated. Verify the new email address to complete the change.";
+        return ApiResponse.success(profile, message, null);
     }
 }

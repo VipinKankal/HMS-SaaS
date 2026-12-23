@@ -2,7 +2,7 @@
 
 import '../app/globals.css'
 
-import { useMemo, useState, useEffect } from 'react'
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react'
 import {
   X,
   Bell,
@@ -17,8 +17,6 @@ import {
   ArrowLeft,
   ArrowRight,
   HeartPulse,
-  AlertCircle,
-  ChevronDown,
   ShieldCheck,
   Stethoscope,
   CalendarDays,
@@ -31,6 +29,7 @@ import {
 import MedicineForm from './medicine-form'
 import SearchSuggestions from './search-suggestions'
 import FollowUpScheduler from './follow-up-scheduler'
+import { readConsultationDraft, writeConsultationDraft } from '../services/consultationDraftStore'
 import {
   fetchDoctorConsultation,
   completeDoctorConsultation,
@@ -38,31 +37,15 @@ import {
 } from '../services/doctorAppointmentApi'
 
 const steps = ['Assessment', 'Medicines', 'Investigations', 'Advice & follow-up', 'Review']
-const templates = [
-  {
-    title: 'Knee pain consultation',
-    tag: 'Orthopedics',
-    detail: 'Assessment · 2 medicines · X-ray',
-    color: 'teal',
-  },
-  {
-    title: 'General fever assessment',
-    tag: 'General medicine',
-    detail: 'Assessment · Paracetamol · CBC',
-    color: 'blue',
-  },
-  {
-    title: 'Diabetes follow-up',
-    tag: 'Chronic care',
-    detail: 'Glucose review · Care plan',
-    color: 'gold',
-  },
-]
-const visits = [
-  { date: '15 Oct 2026', label: 'Knee pain follow-up', note: 'Improving · Orthopedics' },
-  { date: '12 Sep 2026', label: 'Fever', note: 'Resolved · General medicine' },
-  { date: '20 Aug 2026', label: 'Routine check-up', note: 'Stable · General medicine' },
-]
+const medicineKey = ({ name, medicineName, dose, frequency }) =>
+  [name || medicineName, dose, frequency].map((value) => (value || '').trim().toLowerCase()).join('|')
+const mergeInstructions = (current, incoming) => {
+  const existing = current.trim()
+  const added = incoming.trim()
+  if (!added || existing.includes(added)) return existing
+  return existing ? `${existing}\n\n${added}` : added
+}
+
 function Field({ label, value, onChange, placeholder, multiline = false, disabled = false }) {
   const id = label.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')
   return (
@@ -103,6 +86,7 @@ export default function ConsultationWorkspace({
   appointmentId,
   appointment,
   onCompleted,
+  careTemplates = [],
   embedded = false,
 }) {
   const [step, setStep] = useState(0)
@@ -133,21 +117,115 @@ export default function ConsultationWorkspace({
   const [followUpRequired, setFollowUpRequired] = useState(true)
   const [toast, setToast] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [browseTemplatesOpen, setBrowseTemplatesOpen] = useState(false)
+  const [selectedTemplate, setSelectedTemplate] = useState(null)
+  const [selectedMedicineIndices, setSelectedMedicineIndices] = useState([])
   const [workspaceAppointment, setWorkspaceAppointment] = useState(appointment ?? null)
   const [savedConsultation, setSavedConsultation] = useState(null)
   const [consultationLoading, setConsultationLoading] = useState(false)
+  const [draftHydratedFor, setDraftHydratedFor] = useState('')
+  const draftReadyRef = useRef('')
   const [savingDraft, setSavingDraft] = useState(false)
   const [completingVisit, setCompletingVisit] = useState(false)
   const [workflowError, setWorkflowError] = useState('')
   const [workflowMessage, setWorkflowMessage] = useState('')
+  const templates = useMemo(() => [...careTemplates]
+    .sort((first, second) =>
+      Number(Boolean(second.favorite)) - Number(Boolean(first.favorite)))
+    .map((template, index) => {
+      const medicinesCount = template.medicines?.length || 0
+      const category = template.categoryCode === 'OTHER'
+        ? template.customCategoryName || template.category
+        : template.category
+      return {
+        source: template,
+        title: template.name || template.templateName,
+        tag: category || 'General OPD',
+        detail: template.instructions || template.description || (
+          medicinesCount ? 'Prescription template' : 'Advice-only template'
+        ),
+        medicinesCount,
+        color: ['teal', 'blue', 'gold'][index % 3],
+      }
+    }), [careTemplates])
   const filteredTemplates = useMemo(
-    () => templates.filter((item) => item.title.toLowerCase().includes(query.toLowerCase())),
-    [query],
+    () => templates.filter((item) => (
+      `${item.title} ${item.tag} ${item.detail}`.toLowerCase().includes(query.trim().toLowerCase())
+    )),
+    [query, templates],
   )
-  const notify = (message) => {
+  const previewMedicines = useMemo(
+    () => [...(selectedTemplate?.medicines || [])]
+      .sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0)),
+    [selectedTemplate],
+  )
+  const selectedTemplateCategory = selectedTemplate?.categoryCode === 'OTHER'
+    ? selectedTemplate.customCategoryName || selectedTemplate.category
+    : selectedTemplate?.category
+  const notify = useCallback((message) => {
     setToast(message)
     window.setTimeout(() => setToast(''), 2600)
-  }
+  }, [])
+  const openTemplatePreview = useCallback((template) => {
+    setSelectedTemplate(template)
+    setSelectedMedicineIndices(
+      [...(template.medicines || [])]
+        .sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0))
+        .map((_, index) => index),
+    )
+  }, [])
+  const applyCareTemplate = useCallback((template, selectedMedicines = template.medicines || []) => {
+    const durationUnits = { DAYS: 'Days', WEEKS: 'Weeks', MONTHS: 'Months' }
+    const foodTimings = {
+      BEFORE_FOOD: 'Before food',
+      AFTER_FOOD: 'After food',
+      WITH_FOOD: 'With food',
+      ANY_TIME: 'Any time',
+      INDEPENDENT: 'Independent of food',
+    }
+    const existingMedicines = new Set(medicines.map(medicineKey))
+    let skippedDuplicates = 0
+    const templateMedicines = [...selectedMedicines]
+      .sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0))
+    const addedMedicines = templateMedicines.reduce((added, medicine) => {
+      const key = medicineKey(medicine)
+      if (existingMedicines.has(key)) {
+        skippedDuplicates += 1
+        return added
+      }
+      existingMedicines.add(key)
+      added.push({
+        id: crypto.randomUUID(),
+        name: medicine.medicineName,
+        dose: medicine.dose || '',
+        frequency: medicine.frequency || '',
+        duration: medicine.durationValue == null ? '' : String(medicine.durationValue),
+        unit: durationUnits[medicine.durationUnit] || medicine.durationUnit || 'Days',
+        foodTiming: foodTimings[medicine.foodTiming] || medicine.foodTiming || '',
+      })
+      return added
+    }, [])
+    if (addedMedicines.length) setMedicines((current) => [...current, ...addedMedicines])
+    const instructions = (template.instructions || template.description || '').trim()
+    if (instructions) setCareAdvice((current) => mergeInstructions(current, instructions))
+    setStep(addedMedicines.length ? 1 : 3)
+    const title = template.name || template.templateName || 'Care template'
+    if (!(template.medicines || []).length) {
+      notify(instructions
+        ? `Instructions applied from ${title}; this template has no medicines.`
+        : `${title} has no medicines attached.`)
+    } else if (!templateMedicines.length) {
+      notify(instructions
+        ? `Instructions applied from ${title}; no medicines selected.`
+        : `Applied 0 medicines from ${title}; no medicines selected.`)
+    } else {
+      const summary = `Applied ${addedMedicines.length} ${addedMedicines.length === 1 ? 'medicine' : 'medicines'} from ${title}`
+      notify(skippedDuplicates
+        ? `${summary}; skipped ${skippedDuplicates} duplicate${skippedDuplicates === 1 ? '' : 's'}.`
+        : `${summary}.`)
+    }
+    setSelectedTemplate(null)
+  }, [medicines, notify])
   useEffect(() => {
     setWorkspaceAppointment(appointment ?? null)
   }, [appointment])
@@ -156,34 +234,61 @@ export default function ConsultationWorkspace({
       setSavedConsultation(null)
       setWorkflowError('')
       setConsultationLoading(false)
+      draftReadyRef.current = ''
+      setDraftHydratedFor('')
       return undefined
     }
     let active = true
+    const controller = new AbortController()
     setConsultationLoading(true)
     setSavedConsultation(null)
     setWorkflowError('')
-    fetchDoctorConsultation(appointmentId)
+    draftReadyRef.current = ''
+    setDraftHydratedFor('')
+    fetchDoctorConsultation(appointmentId, { signal: controller.signal })
       .then((workspace) => {
         if (!active) return
         setWorkspaceAppointment(workspace.appointment)
         setSavedConsultation(workspace.consultation)
+        const localDraft = readConsultationDraft(appointmentId)
+        setMedicines(localDraft?.medicines || [])
         if (workspace.consultation) {
           setChiefComplaint(workspace.consultation.chiefComplaint || '')
           setClinicalExamination(workspace.consultation.examinationNotes || '')
           setDiagnosis(workspace.consultation.assessment || '')
-          setCareAdvice(workspace.consultation.plan || '')
+          setCareAdvice(localDraft?.careAdvice ?? workspace.consultation.plan ?? '')
+        } else if (localDraft) {
+          setCareAdvice(localDraft.careAdvice)
         }
+        draftReadyRef.current = appointmentId
+        setDraftHydratedFor(appointmentId)
       })
       .catch((error) => {
-        if (active) setWorkflowError(error.message || 'Consultation details could not be loaded.')
+        if (!active || controller.signal.aborted) return
+        const localDraft = readConsultationDraft(appointmentId)
+        if (localDraft) {
+          setMedicines(localDraft.medicines)
+          setCareAdvice(localDraft.careAdvice)
+          draftReadyRef.current = appointmentId
+          setDraftHydratedFor(appointmentId)
+        }
+        if (error.status !== 404) {
+          setWorkflowError(error.message || 'Consultation details could not be loaded.')
+        }
       })
       .finally(() => {
         if (active) setConsultationLoading(false)
       })
     return () => {
       active = false
+      controller.abort()
     }
   }, [appointmentId])
+
+  useEffect(() => {
+    if (!appointmentId || draftReadyRef.current !== appointmentId || draftHydratedFor !== appointmentId) return
+    writeConsultationDraft(appointmentId, { medicines, careAdvice })
+  }, [appointmentId, careAdvice, draftHydratedFor, medicines])
 
   const draftRequest = () => ({
     doctorId: savedConsultation?.doctorId || workspaceAppointment?.doctorId,
@@ -404,7 +509,7 @@ export default function ConsultationWorkspace({
             </button>
           </div>
           {consultationLoading && <p role="status">Loading assigned consultation…</p>}
-          {workflowError && <p className="allergy-notice" role="alert">{workflowError}</p>}
+          {workflowError && <p className="workflow-error" role="alert">{workflowError}</p>}
           {workflowMessage && <p role="status">{workflowMessage}</p>}
 
           <section className="patient-banner" aria-label="Current patient">
@@ -468,114 +573,6 @@ export default function ConsultationWorkspace({
           </section>
 
           <div className="workspace-grid">
-            {patient ? (
-              <section className="panel patient-panel">
-                <div className="panel-heading">
-                  <div>
-                    <span className="panel-kicker">PATIENT SNAPSHOT</span>
-                    <h3>Today at a glance</h3>
-                  </div>
-                </div>
-                <div className="allergy-notice">
-                  <AlertCircle size={17} />
-                  <span>
-                    <b>Allergies: {patient.allergy}</b>
-                    <small>Confirm with patient before prescribing.</small>
-                  </span>
-                </div>
-                <p className="templates-intro">Latest recorded vitals: {patient.vitals}</p>
-                <p className="templates-intro">
-                  Review the patient record before documenting this visit.
-                </p>
-              </section>
-            ) : (
-              <section className="panel patient-panel">
-                <div className="panel-heading">
-                  <div>
-                    <span className="panel-kicker">PATIENT SNAPSHOT</span>
-                    <h3>Today at a glance</h3>
-                  </div>
-                  <button className="icon-button small-icon" aria-label="More snapshot options">
-                    <MoreHorizontal size={18} />
-                  </button>
-                </div>
-                <div className="vitals-grid">
-                  <div className="vital-tile">
-                    <span className="vital-icon">
-                      <Activity size={16} />
-                    </span>
-                    <small>Blood pressure</small>
-                    <strong>
-                      128<span>/</span>82 <em>mmHg</em>
-                    </strong>
-                  </div>
-                  <div className="vital-tile">
-                    <span className="vital-icon pulse-icon">
-                      <HeartPulse size={16} />
-                    </span>
-                    <small>Heart rate</small>
-                    <strong>
-                      78 <em>bpm</em>
-                    </strong>
-                  </div>
-                  <div className="vital-tile">
-                    <span className="vital-icon">
-                      <Activity size={16} />
-                    </span>
-                    <small>Temperature</small>
-                    <strong>
-                      36.8 <em>°C</em>
-                    </strong>
-                  </div>
-                  <div className="vital-tile">
-                    <span className="vital-icon">
-                      <Activity size={16} />
-                    </span>
-                    <small>Oxygen level</small>
-                    <strong>
-                      98 <em>%</em>
-                    </strong>
-                  </div>
-                </div>
-                <div className="allergy-notice">
-                  <AlertCircle size={17} />
-                  <span>
-                    <b>Allergy status unverified</b>
-                    <small>Confirm with patient before prescribing.</small>
-                  </span>
-                  <button onClick={() => notify('Allergy review noted for this demo')}>
-                    Review
-                  </button>
-                </div>
-                <div className="section-subhead">
-                  <h4>Recent visits</h4>
-                  <button onClick={() => notify('Showing all visit records')}>
-                    See all <ArrowRight size={13} />
-                  </button>
-                </div>
-                <div className="visit-list">
-                  {visits.map((visit) => (
-                    <button
-                      className="visit-row"
-                      key={visit.date}
-                      onClick={() => notify(`Opening ${visit.label} record`)}
-                    >
-                      <span className="visit-marker" />
-                      <span className="visit-copy">
-                        <b>{visit.label}</b>
-                        <small>{visit.note}</small>
-                      </span>
-                      <span className="visit-date">{visit.date}</span>
-                      <ChevronDown className="visit-chevron" size={15} />
-                    </button>
-                  ))}
-                </div>
-                <button className="history-link" onClick={() => notify('Medical history opened')}>
-                  <ClipboardList size={15} /> View full medical history <ArrowRight size={14} />
-                </button>
-              </section>
-            )}
-
             <section className="panel consultation-panel">
               <div className="consult-topline">
                 <div>
@@ -851,13 +848,19 @@ export default function ConsultationWorkspace({
                   label="Search care templates"
                   value={query}
                   onChange={setQuery}
-                  suggestions={templates.map((item) => item.title)}
+                  suggestions={templates.map((item) => `${item.title} · ${item.tag}`)}
                   placeholder="Find a template"
                 />
               </div>
               <div className="template-list">
                 {filteredTemplates.map((item) => (
-                  <article className="template-card" key={item.title}>
+                  <button
+                    className="template-card"
+                    key={item.source.id || item.title}
+                    type="button"
+                    aria-label={`Preview ${item.title} template`}
+                    onClick={() => openTemplatePreview(item.source)}
+                  >
                     <span className={`template-icon ${item.color}`}>
                       <FileText size={17} />
                     </span>
@@ -866,16 +869,11 @@ export default function ConsultationWorkspace({
                       <b>{item.title}</b>
                       <small>{item.detail}</small>
                     </div>
-                    <button
-                      aria-label={`Use ${item.title}`}
-                      onClick={() => {
-                        setStep(0)
-                        notify(`${item.title} selected`)
-                      }}
-                    >
-                      <ArrowRight size={15} />
-                    </button>
-                  </article>
+                    <span className="template-count">
+                      {item.medicinesCount} {item.medicinesCount === 1 ? 'medicine' : 'medicines'}
+                    </span>
+                    <ArrowRight className="template-card-arrow" size={15} aria-hidden="true" />
+                  </button>
                 ))}
                 {!filteredTemplates.length && (
                   <div className="no-templates">No templates found. Try another search.</div>
@@ -883,7 +881,7 @@ export default function ConsultationWorkspace({
               </div>
               <button
                 className="browse-templates"
-                onClick={() => notify('Template library opened')}
+                onClick={() => setBrowseTemplatesOpen(true)}
               >
                 Browse all templates <ArrowRight size={14} />
               </button>
@@ -909,6 +907,169 @@ export default function ConsultationWorkspace({
           </footer>
         </div>
       </main>
+      {browseTemplatesOpen && (
+        <div
+          className="template-library-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setBrowseTemplatesOpen(false)
+          }}
+        >
+          <section
+            className="panel template-library"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="template-library-title"
+          >
+            <div className="panel-heading">
+              <div>
+                <span className="panel-kicker">DOCTOR-PRIVATE</span>
+                <h3 id="template-library-title">Care templates</h3>
+              </div>
+              <button
+                className="icon-button small-icon"
+                aria-label="Close care templates"
+                onClick={() => setBrowseTemplatesOpen(false)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <div className="template-library-list">
+              {templates.map((item) => (
+                <button
+                  key={item.source.id || item.title}
+                  className="template-library-item"
+                  type="button"
+                  aria-label={`Preview ${item.title} template`}
+                  onClick={() => {
+                    setBrowseTemplatesOpen(false)
+                    openTemplatePreview(item.source)
+                  }}
+                >
+                  <div>
+                    <span className="template-tag">{item.tag}</span>
+                    <strong>{item.title}</strong>
+                    <small>{item.detail}</small>
+                  </div>
+                  <span className="template-count">
+                    {item.medicinesCount} {item.medicinesCount === 1 ? 'medicine' : 'medicines'}
+                  </span>
+                  <span className="template-library-preview">Preview</span>
+                </button>
+              ))}
+              {!templates.length && <p className="no-templates">No care templates available.</p>}
+            </div>
+          </section>
+        </div>
+      )}
+      {selectedTemplate && (
+        <div
+          className="template-library-overlay template-preview-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedTemplate(null)
+          }}
+        >
+          <section
+            className="panel template-preview"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="template-preview-title"
+          >
+            <div className="panel-heading">
+              <div>
+                <span className="panel-kicker">{selectedTemplateCategory || 'CARE TEMPLATE'}</span>
+                <h3 id="template-preview-title">
+                  {selectedTemplate.name || selectedTemplate.templateName}
+                </h3>
+              </div>
+              <button
+                className="icon-button small-icon"
+                aria-label="Close template preview"
+                onClick={() => setSelectedTemplate(null)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <div className="template-preview-content">
+              <section className="template-preview-instructions" aria-labelledby="template-instructions-title">
+                <h4 id="template-instructions-title">Instructions</h4>
+                <p>
+                  {selectedTemplate.instructions || selectedTemplate.description || 'No instructions provided.'}
+                </p>
+              </section>
+              <section className="template-preview-medicines" aria-labelledby="template-medicines-title">
+                <div className="template-preview-list-heading">
+                  <h4 id="template-medicines-title">
+                    Medicines <span className="template-count">{previewMedicines.length}</span>
+                  </h4>
+                  {previewMedicines.length > 0 && (
+                    <label className="template-select-all">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all medicines"
+                        checked={selectedMedicineIndices.length === previewMedicines.length}
+                        onChange={(event) => setSelectedMedicineIndices(
+                          event.target.checked ? previewMedicines.map((_, index) => index) : [],
+                        )}
+                      />
+                      Select all
+                    </label>
+                  )}
+                </div>
+                {previewMedicines.length ? (
+                  <ol className="template-preview-medicine-list">
+                    {previewMedicines.map((medicine, index) => (
+                      <li key={`${medicine.sortOrder ?? index}-${medicine.medicineName}`}>
+                        <label className="template-preview-medicine">
+                          <input
+                            type="checkbox"
+                            aria-label={`Include ${medicine.medicineName}`}
+                            checked={selectedMedicineIndices.includes(index)}
+                            onChange={(event) => setSelectedMedicineIndices((current) => (
+                              event.target.checked
+                                ? [...current, index]
+                                : current.filter((selectedIndex) => selectedIndex !== index)
+                            ))}
+                          />
+                          <span>
+                            <strong>{medicine.medicineName}</strong>
+                            <small>
+                              {[medicine.dose, medicine.frequency,
+                                medicine.durationValue != null
+                                  ? `${medicine.durationValue} ${medicine.durationUnit || 'days'}`
+                                  : null,
+                                medicine.foodTiming]
+                                .filter(Boolean)
+                                .join(' · ') || 'No dose details'}
+                            </small>
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="template-preview-empty">This advice-only template has no medicines.</p>
+                )}
+              </section>
+            </div>
+            <div className="template-preview-footer">
+              <button className="soft-button" onClick={() => setSelectedTemplate(null)}>
+                Cancel
+              </button>
+              <button
+                className="primary-button"
+                onClick={() => applyCareTemplate(
+                  selectedTemplate,
+                  previewMedicines.filter((_, index) => selectedMedicineIndices.includes(index)),
+                )}
+              >
+                Apply to consultation
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {menuOpen && (
         <button
           className="mobile-scrim"

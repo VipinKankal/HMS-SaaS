@@ -32,7 +32,7 @@ class StaffRemovalServiceTest {
     void removalMarksEmploymentInactiveDisablesAccountAndPreservesRecord() {
         UUID staffId = UUID.randomUUID();
         var staff = new StaffProfileResponse(staffId, UUID.randomUUID(), "EMP-1", "Sam", null,
-                "Staff", "sam@example.test", "+919876543210", "ACTIVE", "ACTIVE", false,
+                "Staff", "sam@example.test", null, "+919876543210", "ACTIVE", "ACTIVE", false,
                 null, null, List.of(), List.of(), List.of(), null, null, null, null);
         when(directoryService.getProfile(staffId)).thenReturn(staff);
         when(directoryService.updateProfile(any(), any())).thenReturn(staff);

@@ -160,7 +160,7 @@ export function StaffProfilePanel({
               </span>
               <span>
                 <strong>Send password reset</strong>
-                <small>Email a password reset link to this staff account</small>
+                <small>Email a one-time code to reset this staff account</small>
               </span>
               <ChevronRight size={15} />
             </button>
@@ -184,6 +184,7 @@ export function StaffProfilePanel({
           <Detail label="Gender" value={member.gender} />
           <Detail label="Date of birth" value={formatStaffDate(member.dateOfBirth)} />
           <Detail label="Email" value={member.email} />
+          {member.pendingEmail && <Detail label="Pending email change" value={member.pendingEmail} />}
           <Detail label="Mobile" value={member.mobile} />
           <Detail label="Address" value={address} />
         </ProfileSection>

@@ -112,7 +112,7 @@ public class StaffInvitationService {
                                   TenantHostResolver tenantHostResolver,
                                   @Value("${hms.staff.invitation.token-ttl-hours:48}") long tokenTtlHours,
                                   @Value("${hms.invitation.accept-url-template:"
-                                          + "https://app.hms-saas.local/accept-invitation?token=__TOKEN__}")
+                                          + "http://{slug}.localhost:5173/accept-invitation?token=__TOKEN__}")
                                   String inviteUrlTemplate,
                                   org.springframework.jdbc.core.JdbcTemplate jdbc) {
         if (tokenTtlHours < 1 || tokenTtlHours > 720) {

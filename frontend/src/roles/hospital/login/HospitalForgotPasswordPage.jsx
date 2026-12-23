@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import { Eye, EyeOff, CheckCircle2 } from 'lucide-react';
+import { useSearchParams, Link as RouterLink } from 'react-router-dom';
 import {
   Box,
   Link,
@@ -16,7 +16,8 @@ import {
 import { apiFetch } from '../../../services/apiClient';
 
 export function HospitalForgotPasswordPage() {
-  const [step, setStep] = useState('email');
+  const [searchParams] = useSearchParams();
+  const [step, setStep] = useState(searchParams.get('otp') === '1' ? 'otp' : 'email');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [resetToken, setResetToken] = useState('');
@@ -150,7 +151,7 @@ export function HospitalForgotPasswordPage() {
             {
               {
                 email: 'Enter your registered hospital email.',
-                otp: `Enter the code sent to ${email}.`,
+                otp: email ? `Enter the code sent to ${email}.` : 'Enter your registered email and the code from your email.',
                 password: 'Choose a new password for your hospital account.',
                 success: 'Your old sessions have been signed out.',
               }[step]
@@ -183,6 +184,15 @@ export function HospitalForgotPasswordPage() {
         {step === 'otp' && (
           <Box component="form" onSubmit={verifyOtp}>
             <Stack spacing={2.5}>
+              <TextField
+                label="Registered Email"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+                fullWidth
+                autoComplete="email"
+              />
               <TextField
                 label="6-Digit OTP"
                 value={otp}

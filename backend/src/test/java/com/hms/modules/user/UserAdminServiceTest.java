@@ -47,6 +47,7 @@ import com.hms.modules.user.repository.UserDepartmentRepository;
 import com.hms.modules.user.repository.UserRepository;
 import com.hms.modules.user.service.UserAdminService;
 import com.hms.modules.user.service.UserService;
+import com.hms.modules.auth.service.EmailChangeService;
 @ExtendWith(MockitoExtension.class)
 class UserAdminServiceTest {
 
@@ -88,6 +89,9 @@ class UserAdminServiceTest {
 
     @Mock
     private com.hms.modules.user.service.RefreshTokenService refreshTokenService;
+
+    @Mock
+    private EmailChangeService emailChangeService;
 
     @InjectMocks
     private UserAdminService service;
@@ -215,8 +219,13 @@ class UserAdminServiceTest {
         user.setOrganizationId(organizationId);
         user.setEmail("old@example.com");
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        when(userRepository.existsByEmailIgnoreCaseAndOrganizationId("new@example.com", organizationId))
-                .thenReturn(true);
+        UUID adminId = UUID.randomUUID();
+        when(authorizationService.currentUserId()).thenReturn(adminId);
+        when(authorizationService.currentUser()).thenReturn(new com.hms.security.AuthenticatedUser(
+                adminId, organizationId, null, java.util.Set.of("HOSPITAL_ADMIN"), java.util.Set.of(), 1));
+        doThrow(new ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists"))
+                .when(emailChangeService).requestForAdmin(eq(userId), eq(organizationId), any(),
+                        any(), eq("new@example.com"), eq("USER_ADMIN"));
 
         assertThatThrownBy(() -> service.update(userId,
                 new UserUpdateRequest("Jane", null, "Doe", "new@example.com", null, null)))

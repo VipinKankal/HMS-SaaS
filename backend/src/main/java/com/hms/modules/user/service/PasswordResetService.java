@@ -18,11 +18,13 @@ import java.util.UUID;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import com.hms.modules.audit.service.LoginAuditService;
+import com.hms.modules.auth.service.TenantUrlBuilder;
 import com.hms.modules.auth.dto.request.ResetPasswordRequest;
 import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.modules.notification.event.NotificationEvent;
 import com.hms.modules.notification.event.NotificationEventPublisher;
+import com.hms.modules.organization.repository.OrganizationRepository;
 import com.hms.modules.user.entity.PasswordResetToken;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.repository.PasswordResetTokenRepository;
@@ -42,69 +44,66 @@ public class PasswordResetService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final BCryptPasswordEncoder OTP_ENCODER = new BCryptPasswordEncoder();
     private static final Duration OTP_LIFETIME = Duration.ofMinutes(10);
-    private static final Duration OTP_COOLDOWN = Duration.ofSeconds(60);
     private static final Duration RESET_AUTH_LIFETIME = Duration.ofMinutes(10);
 
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String TEMPLATE_CODE = "PASSWORD_RESET";
     private static final String CHANNEL_EMAIL = "EMAIL";
-    private static final String TOKEN_PLACEHOLDER = "__TOKEN__";
 
     private final PasswordResetTokenRepository tokens;
     private final UserRepository users;
     private final UserCredentialRepository credentials;
+    private final OrganizationRepository organizations;
+    private final OtpEligibilityService otpEligibilityService;
     private final UserService userService;
     private final RefreshTokenService refreshTokenService;
     private final LoginAuditService loginAuditService;
     private final NotificationEventPublisher notificationPublisher;
+    private final TenantUrlBuilder tenantUrls;
     private final Duration tokenLifetime;
-    private final String resetUrlTemplate;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PasswordResetService(PasswordResetTokenRepository tokens,
                                 UserRepository users,
                                 UserCredentialRepository credentials,
+                                OrganizationRepository organizations,
+                                OtpEligibilityService otpEligibilityService,
                                 UserService userService,
                                 RefreshTokenService refreshTokenService,
                                 LoginAuditService loginAuditService,
                                 NotificationEventPublisher notificationPublisher,
                                 @Value("${hms.security.password-reset-token-ttl-minutes:30}") long tokenTtlMinutes,
-                                @Value("${hms.security.password-reset-url-template:"
-                                        + "https://app.hms-saas.local/reset-password?token=__TOKEN__}") String resetUrlTemplate) {
+                                TenantUrlBuilder tenantUrls) {
         if (tokenTtlMinutes < 5 || tokenTtlMinutes > 1440) {
             throw new IllegalArgumentException("Password-reset token TTL must be 5 to 1440 minutes");
-        }
-        if (resetUrlTemplate == null || !resetUrlTemplate.contains(TOKEN_PLACEHOLDER)) {
-            throw new IllegalArgumentException("Password-reset URL template must contain " + TOKEN_PLACEHOLDER);
         }
         this.tokens = tokens;
         this.users = users;
         this.credentials = credentials;
+        this.organizations = organizations;
+        this.otpEligibilityService = otpEligibilityService;
         this.userService = userService;
         this.refreshTokenService = refreshTokenService;
         this.loginAuditService = loginAuditService;
         this.notificationPublisher = notificationPublisher;
+        this.tenantUrls = tenantUrls;
         this.tokenLifetime = Duration.ofMinutes(tokenTtlMinutes);
-        this.resetUrlTemplate = resetUrlTemplate;
     }
 
     @Transactional
-    public void requestReset(UUID organizationId, String email) {
+    public void requestPlatformReset(String email) {
         String normalizedEmail = UserService.normalizeEmail(email);
-        List<User> matches;
-        if (organizationId != null) {
-            matches = users.findTop2ByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organizationId);
-        } else {
-            matches = users.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull(normalizedEmail);
-        }
+        List<User> matches = users.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull(normalizedEmail);
         if (matches.size() != 1) {
             loginAuditService.record(null, null, normalizedEmail, "PASSWORD_RESET_REQUEST", false, "ACCOUNT_NOT_FOUND");
             return;
         }
         User user = matches.get(0);
-        if (!STATUS_ACTIVE.equals(user.getStatus())) {
+        if (!STATUS_ACTIVE.equals(user.getStatus()) || !STATUS_ACTIVE.equals(user.getAccountStatus())) {
+            String accountState = !STATUS_ACTIVE.equals(user.getStatus())
+                    ? user.getStatus() : user.getAccountStatus();
             loginAuditService.record(user.getId(), user.getOrganizationId(), normalizedEmail, "PASSWORD_RESET_REQUEST", false,
-                    "ACCOUNT_" + user.getStatus());
+                    "ACCOUNT_" + accountState);
             return;
         }
         String raw = generateRawToken();
@@ -115,9 +114,9 @@ public class PasswordResetService {
         resetToken.setExpiresAt(now.plus(tokenLifetime));
         resetToken.setCreatedAt(now);
         tokens.save(resetToken);
-        String resetUrl = resetUrlTemplate.replace(TOKEN_PLACEHOLDER, raw);
+        String resetUrl = tenantUrls.passwordResetUrl(raw);
         notificationPublisher.publish(new NotificationEvent(
-                user.getOrganizationId(), null, user.getId(), null,
+                null, null, user.getId(), null,
                 "PASSWORD_RESET_REQUEST", CHANNEL_EMAIL, user.getEmail(), TEMPLATE_CODE,
                 Map.of("firstName", user.getFirstName(), "resetUrl", resetUrl,
                         "expiresInMinutes", (int) tokenLifetime.toMinutes()),
@@ -126,39 +125,23 @@ public class PasswordResetService {
     }
 
     @Transactional
-    public void requestHospitalOtp(UUID organizationId, String email) {
+    public boolean requestHospitalOtp(UUID organizationId, String email) {
         String normalizedEmail = UserService.normalizeEmail(email);
-        List<User> matches = users.findTop2ByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organizationId);
-        if (matches.size() != 1) {
-            loginAuditService.record(null, organizationId, normalizedEmail,
-                    "PASSWORD_RESET_OTP_REQUEST", false, "ACCOUNT_NOT_FOUND");
-            return;
+        OtpEligibilityService.Decision decision =
+                otpEligibilityService.evaluateHospitalOtp(organizationId, normalizedEmail);
+        if (!decision.eligible()) {
+            loginAuditService.record(decision.userId(), organizationId, normalizedEmail,
+                    "PASSWORD_RESET_OTP_REQUEST", false, decision.reason().name());
+            return false;
         }
-        User user = users.findByIdForUpdate(matches.get(0).getId()).orElse(null);
+        User user = users.findByIdForUpdate(decision.userId()).orElse(null);
         if (user == null) {
-            loginAuditService.record(matches.get(0).getId(), organizationId, normalizedEmail,
-                    "PASSWORD_RESET_OTP_REQUEST", false, "ACCOUNT_NOT_FOUND");
-            return;
-        }
-        if (!STATUS_ACTIVE.equals(user.getStatus())) {
-            loginAuditService.record(user.getId(), organizationId, normalizedEmail,
-                    "PASSWORD_RESET_OTP_REQUEST", false, "EMPLOYMENT_" + user.getStatus());
-            return;
-        }
-        if (!STATUS_ACTIVE.equals(user.getAccountStatus())) {
-            loginAuditService.record(user.getId(), organizationId, normalizedEmail,
-                    "PASSWORD_RESET_OTP_REQUEST", false, "ACCOUNT_" + user.getAccountStatus());
-            return;
-        }
-        if (credentials.findByUserIdForUpdate(user.getId()).isEmpty()) {
-            loginAuditService.record(user.getId(), organizationId, normalizedEmail,
-                    "PASSWORD_RESET_OTP_REQUEST", false, "CREDENTIAL_NOT_FOUND");
-            return;
+            loginAuditService.record(null, organizationId, normalizedEmail,
+                    "PASSWORD_RESET_OTP_REQUEST", false, OtpEligibilityService.Reason.EMAIL_NOT_FOUND.name());
+            return false;
         }
         Instant now = Instant.now();
         PasswordResetToken previous = tokens.findFirstByUserIdOrderByCreatedAtDesc(user.getId()).orElse(null);
-        if (previous != null && previous.getOtpHash() != null && previous.getLastSentAt() != null
-                && previous.getLastSentAt().plus(OTP_COOLDOWN).isAfter(now)) return;
         if (previous != null && previous.getConsumedAt() == null) {
             previous.setConsumedAt(now);
             tokens.save(previous);
@@ -177,9 +160,15 @@ public class PasswordResetService {
                 organizationId, null, user.getId(), null, "HOSPITAL_PASSWORD_RESET_OTP", CHANNEL_EMAIL,
                 user.getEmail(), "HOSPITAL_PASSWORD_RESET_OTP",
                 Map.of("firstName", user.getFirstName() == null ? "there" : user.getFirstName(),
-                        "otp", otp, "expiresInMinutes", 10),
+                        "otp", otp, "expiresInMinutes", 10,
+                        "forgotPasswordUrl", tenantUrls.forgotPasswordUrl(
+                                organizations.findById(organizationId)
+                                        .orElseThrow(() -> new IllegalStateException(
+                                                "Password-reset account organization is missing"))
+                                        .getSlug())),
                 null, null, now));
         loginAuditService.record(user.getId(), organizationId, normalizedEmail, "PASSWORD_RESET_OTP_REQUEST", true, null);
+        return true;
     }
 
     @Transactional(noRollbackFor = BusinessValidationException.class)
@@ -273,7 +262,7 @@ public class PasswordResetService {
         if (!userId.equals(resetToken.getUserId())) throw invalidToken();
         if (resetToken.getVerifiedAt() != null || resetToken.getConsumedAt() != null || resetToken.getExpiresAt() == null
                 || !resetToken.getExpiresAt().isAfter(Instant.now())) throw invalidToken();
-        if (!STATUS_ACTIVE.equals(user.getStatus())) {
+        if (!STATUS_ACTIVE.equals(user.getStatus()) || !STATUS_ACTIVE.equals(user.getAccountStatus())) {
             throw new UnauthorizedException("AUTH_ACCOUNT_LOCKED", "Account is not active");
         }
         userService.setPassword(user.getId(), request.newPassword(), false);

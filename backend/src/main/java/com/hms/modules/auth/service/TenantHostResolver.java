@@ -22,7 +22,7 @@ public class TenantHostResolver {
     private final Set<String> reservedLabels;
 
     public TenantHostResolver(OrganizationRepository organizations, HospitalUrlRepository hospitalUrls,
-            @Value("${hms.tenant.base-domain:vishukankal.com}") String baseDomain,
+            @Value("${hms.tenant.base-domain}") String baseDomain,
             @Value("${hms.tenant.reserved-labels:admin,api,www}") String reservedLabels) {
         this.organizations = organizations;
         this.hospitalUrls = hospitalUrls;

@@ -386,7 +386,8 @@ class DatabaseFoundationIntegrationTests {
                 "room_custom_option_selections", "service_audit_logs", "service_custom_option_selections",
                 "service_custom_values", "ward_custom_option_selections", "clinical_equipment",
                 "user_profile_settings",
-                "email_change_requests");
+                "email_change_requests",
+                "care_templates", "care_template_medicines");
         Set<String> allApplicationTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
@@ -861,6 +862,11 @@ class DatabaseFoundationIntegrationTests {
                 "user_mfa.user_id->users.id",
                 "user_mfa_recovery_codes.user_mfa_id->user_mfa.id",
                 "auth_mfa_challenges.user_id->users.id",
+                // V201-V202 Care Template ownership, tenancy, and medicine linkage.
+                "care_templates.organization_id->organizations.id",
+                "care_templates.branch_id->branches.id",
+                "care_templates.owner_user_id->users.id",
+                "care_template_medicines.care_template_id->care_templates.id",
                 "subscription_add_on_assignments.add_on_id->add_on_plans.id",
                 "subscription_add_on_assignments.subscription_id->subscriptions.id",
                 "break_glass_grants.user_id->users.id",

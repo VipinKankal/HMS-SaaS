@@ -78,6 +78,16 @@ class AuthenticationIntegrationTests {
         private static final String PASSWORD = "Regression-only-password-42";
 
         @Test
+        void emailChangeVerificationRouteIsPublicAndRejectsUnknownTokens() throws Exception {
+                mvc.perform(post("/api/v1/auth/email-change/verify")
+                                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                                .content(mapper.writeValueAsString(Map.of("token",
+                                        "Abcd1234-efgh5678_ijkl9012mnop3456"))))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.error.code").value("EMAIL_CHANGE_TOKEN_INVALID"));
+        }
+
+        @Test
         void loginUsesHashedCredentialsAndRefreshTokensAndCurrentPermissions() throws Exception {
                 Fixture f = fixture();
                 AuthResponse response = auth.login(new LoginRequest(f.email(), PASSWORD));
@@ -472,6 +482,40 @@ class AuthenticationIntegrationTests {
                 return fixture;
         }
 
+        private String requestHospitalForgotPassword(Fixture tenant, String email) throws Exception {
+                MvcResult response = mvc.perform(post("/api/v1/auth/forgot-password")
+                                .header("Host", host(tenant))
+                                .contentType("application/json")
+                                .content(mapper.writeValueAsString(Map.of("email", email))))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                String body = response.getResponse().getContentAsString();
+                String message = mapper.readTree(body).path("message").asText();
+                assertThat(message).isEqualTo(
+                                "If an account exists for this email, password reset instructions have been sent");
+                assertThat(body).doesNotContain("EMAIL_NOT_FOUND", "PENDING_ACTIVATION", "NO_CREDENTIALS",
+                                "ACCOUNT_INACTIVE", "ACCOUNT_DISABLED", "ACCOUNT_LOCKED", "otp", "resetToken");
+                return message;
+        }
+
+        private void assertOtpSuppressed(Fixture tenant, String email, String reason) {
+                assertThat(jdbc.queryForObject(
+                                "SELECT count(*) FROM login_audit_logs WHERE organization_id = ?"
+                                                + " AND email_attempted = ? AND event_type = 'PASSWORD_RESET_OTP_REQUEST'"
+                                                + " AND success = false AND failure_reason = ?",
+                                Integer.class, tenant.organization(), email, reason)).isEqualTo(1);
+        }
+
+        private void assertNoHospitalOtpCreated(Fixture tenant) {
+                assertThat(jdbc.queryForObject(
+                                "SELECT count(*) FROM password_reset_tokens WHERE user_id = ? AND otp_hash IS NOT NULL",
+                                Integer.class, tenant.user())).isZero();
+                assertThat(jdbc.queryForObject(
+                                "SELECT count(*) FROM notifications WHERE event_type = 'HOSPITAL_PASSWORD_RESET_OTP'"
+                                                + " AND recipient = ?",
+                                Integer.class, tenant.email())).isZero();
+        }
+
         @Test
         void branchSelectionIssuesValidatedTokenAndMeReflectsItsSelectedScope() throws Exception {
                 Fixture f = fixture();
@@ -711,6 +755,7 @@ class AuthenticationIntegrationTests {
                 String emailBody = jdbc.queryForObject(
                                 "SELECT body FROM notifications WHERE event_type = 'HOSPITAL_PASSWORD_RESET_OTP' AND recipient = ? ORDER BY created_at DESC LIMIT 1",
                                 String.class, hospital.email());
+                assertThat(emailBody).contains("http://" + host(hospital) + ":5173/forgot-password?otp=1");
                 java.util.regex.Matcher code = java.util.regex.Pattern.compile("code is ([0-9]{6})").matcher(emailBody);
                 assertThat(code.find()).isTrue();
                 String otp = code.group(1);
@@ -719,6 +764,11 @@ class AuthenticationIntegrationTests {
                                 .andExpect(status().isOk());
                 assertThat(jdbc.queryForObject(
                                 "SELECT count(*) FROM password_reset_tokens WHERE user_id = ? AND otp_hash IS NOT NULL",
+                                Integer.class, hospital.user())).isEqualTo(1);
+                assertThat(jdbc.queryForObject(
+                                "SELECT count(*) FROM login_audit_logs WHERE user_id = ?"
+                                                + " AND event_type = 'PASSWORD_RESET_OTP_REQUEST'"
+                                                + " AND success = false AND failure_reason = 'OTP_COOLDOWN'",
                                 Integer.class, hospital.user())).isEqualTo(1);
                 String wrongOtp = otp.equals("000000") ? "000001" : "000000";
                 mvc.perform(post("/api/v1/auth/verify-reset-otp").header("Host", host(hospital))
@@ -759,6 +809,51 @@ class AuthenticationIntegrationTests {
                                 .isInstanceOf(UnauthorizedException.class);
                 assertThat(auth.login(new LoginRequest(hospital.email(), "Changed-regression-password-42"))
                                 .accessToken()).isNotBlank();
+        }
+
+        @Test
+        void hospitalOtpEligibilityIsTenantScopedAndSuppressesIneligibleAccounts() throws Exception {
+                Fixture hospital = fixture();
+                Fixture otherHospital = fixture();
+                Fixture lockedAccount = fixture();
+
+                String unknownEmail = "unknown-" + UUID.randomUUID() + "@example.test";
+                String genericMessage = requestHospitalForgotPassword(hospital, unknownEmail);
+                assertOtpSuppressed(hospital, unknownEmail, "EMAIL_NOT_FOUND");
+                assertThat(requestHospitalForgotPassword(hospital, otherHospital.email()))
+                                .isEqualTo(genericMessage);
+                assertOtpSuppressed(hospital, otherHospital.email(), "EMAIL_NOT_FOUND");
+                assertNoHospitalOtpCreated(otherHospital);
+
+                jdbc.update("UPDATE users SET account_status = 'PENDING_ACTIVATION' WHERE id = ?", hospital.user());
+                assertThat(requestHospitalForgotPassword(hospital, hospital.email())).isEqualTo(genericMessage);
+                assertOtpSuppressed(hospital, hospital.email(), "PENDING_ACTIVATION");
+                assertNoHospitalOtpCreated(hospital);
+
+                jdbc.update("UPDATE users SET account_status = 'DISABLED' WHERE id = ?", hospital.user());
+                assertThat(requestHospitalForgotPassword(hospital, hospital.email())).isEqualTo(genericMessage);
+                assertOtpSuppressed(hospital, hospital.email(), "ACCOUNT_DISABLED");
+                assertNoHospitalOtpCreated(hospital);
+
+                jdbc.update("UPDATE users SET account_status = 'ACTIVE', status = 'INACTIVE' WHERE id = ?",
+                                hospital.user());
+                assertThat(requestHospitalForgotPassword(hospital, hospital.email())).isEqualTo(genericMessage);
+                assertOtpSuppressed(hospital, hospital.email(), "ACCOUNT_INACTIVE");
+                assertNoHospitalOtpCreated(hospital);
+
+                jdbc.update("UPDATE users SET status = 'ACTIVE' WHERE id = ?", hospital.user());
+                jdbc.update("DELETE FROM user_credentials WHERE user_id = ?", otherHospital.user());
+                assertThat(requestHospitalForgotPassword(otherHospital, otherHospital.email()))
+                                .isEqualTo(genericMessage);
+                assertOtpSuppressed(otherHospital, otherHospital.email(), "NO_CREDENTIALS");
+                assertNoHospitalOtpCreated(otherHospital);
+
+                jdbc.update("UPDATE user_credentials SET locked_until = now() + interval '10 minutes' WHERE user_id = ?",
+                                lockedAccount.user());
+                assertThat(requestHospitalForgotPassword(lockedAccount, lockedAccount.email()))
+                                .isEqualTo(genericMessage);
+                assertOtpSuppressed(lockedAccount, lockedAccount.email(), "ACCOUNT_LOCKED");
+                assertNoHospitalOtpCreated(lockedAccount);
         }
 
         @Test

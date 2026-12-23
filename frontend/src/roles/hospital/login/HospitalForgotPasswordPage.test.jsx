@@ -27,6 +27,14 @@ function start() {
   );
 }
 
+function startFromOtpEmailLink() {
+  render(
+    <MemoryRouter initialEntries={['/forgot-password?otp=1']}>
+      <HospitalForgotPasswordPage />
+    </MemoryRouter>
+  );
+}
+
 async function reachPasswordStep() {
   start();
   fireEvent.change(document.querySelector('input[type="email"]'), {
@@ -42,6 +50,26 @@ async function reachPasswordStep() {
 }
 
 describe('hospital password reset screens', () => {
+  it('lets an admin-initiated OTP link continue without requesting a replacement code', async () => {
+    startFromOtpEmailLink();
+    fireEvent.change(document.querySelector('input[type="email"]'), {
+      target: { value: 'owner@hospital.test' },
+    });
+    fireEvent.change(document.querySelector('input[inputmode="numeric"]'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Verify OTP' }));
+
+    expect(await screen.findByText('Create New Password')).toBeTruthy();
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v1/auth/verify-reset-otp',
+      expect.objectContaining({
+        body: JSON.stringify({ email: 'owner@hospital.test', otp: '123456' }),
+      })
+    );
+  });
+
   it('sends an OTP, verifies it, and resets the password using the short-lived authorization', async () => {
     await reachPasswordStep();
     const [password, confirm] = document.querySelectorAll('input[type="password"]');

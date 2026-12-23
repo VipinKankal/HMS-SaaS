@@ -47,6 +47,7 @@ import com.hms.modules.user.mapper.UserMapper;
 import com.hms.modules.user.repository.UserBranchRepository;
 import com.hms.modules.user.repository.UserDepartmentRepository;
 import com.hms.modules.user.repository.UserRepository;
+import com.hms.modules.auth.service.EmailChangeService;
 /**
  * Administrative user management: directory access, profile updates, status changes,
  * password resets and branch/department assignments.
@@ -71,6 +72,7 @@ public class UserAdminService {
     private final TenantRoleProvisioner roleProvisioner;
     private final AuditService auditService;
     private final RefreshTokenService refreshTokenService;
+    private final EmailChangeService emailChangeService;
 
     public UserAdminService(UserRepository userRepository,
                             UserService userService,
@@ -84,7 +86,8 @@ public class UserAdminService {
                             TenantAdministrationAccessService access,
                             TenantRoleProvisioner roleProvisioner,
                             AuditService auditService,
-                            RefreshTokenService refreshTokenService) {
+                            RefreshTokenService refreshTokenService,
+                            EmailChangeService emailChangeService) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.roleRepository = roleRepository;
@@ -98,6 +101,7 @@ public class UserAdminService {
         this.roleProvisioner = roleProvisioner;
         this.auditService = auditService;
         this.refreshTokenService = refreshTokenService;
+        this.emailChangeService = emailChangeService;
     }
 
     @Transactional(readOnly = true)
@@ -262,15 +266,14 @@ public class UserAdminService {
         access.requireOrganization(user.getOrganizationId());
         enforceTargetUserBranchScope(user);
         String normalizedEmail = UserService.normalizeEmail(request.email());
-        if (!normalizedEmail.equalsIgnoreCase(user.getEmail())
-                && userRepository.existsByEmailIgnoreCaseAndOrganizationId(
-                        normalizedEmail, user.getOrganizationId())) {
-            throw new ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists");
+        if (!normalizedEmail.equalsIgnoreCase(user.getEmail())) {
+            emailChangeService.requestForAdmin(userId, user.getOrganizationId(),
+                    authorizationService.currentUser().branch().orElse(null),
+                    authorizationService.currentUserId(), normalizedEmail, "USER_ADMIN");
         }
         user.setFirstName(request.firstName());
         user.setMiddleName(request.middleName());
         user.setLastName(request.lastName());
-        user.setEmail(normalizedEmail);
         user.setPhone(request.phone());
         user.setEmployeeCode(request.employeeCode());
         user.setUpdatedAt(Instant.now());

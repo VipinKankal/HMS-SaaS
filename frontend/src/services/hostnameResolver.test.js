@@ -28,8 +28,12 @@ describe('hostname resolution', () => {
   it('allows only the portal route family belonging to the host class', () => {
     expect(isPathAllowedForHost('PLATFORM', '/super-admin/hospitals')).toBe(true);
     expect(isPathAllowedForHost('PLATFORM', '/lab-report-pdf')).toBe(true);
+    expect(isPathAllowedForHost('PLATFORM', '/verify-email-change')).toBe(true);
+    expect(isPathAllowedForHost('PLATFORM', '/reset-password')).toBe(true);
     expect(isPathAllowedForHost('PLATFORM', '/hospital-owner')).toBe(false);
     expect(isPathAllowedForHost('TENANT', '/hospital-admin/branches')).toBe(true);
+    expect(isPathAllowedForHost('TENANT', '/verify-email-change')).toBe(true);
+    expect(isPathAllowedForHost('TENANT', '/reset-password')).toBe(false);
     expect(isPathAllowedForHost('TENANT', '/super-admin/login')).toBe(false);
     expect(isPathAllowedForHost('TENANT', '/sign-in')).toBe(false);
     expect(isPathAllowedForHost('UNKNOWN', '/hospital/login')).toBe(false);

@@ -10,7 +10,9 @@ Before deployment:
 - [ ] Mount an unencrypted RSA PKCS#8 private key of at least 2048 bits outside the container.
 - [ ] Set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` from the secret manager.
 - [ ] Set exact HTTPS values for `HMS_SECURITY_CORS_ALLOWED_ORIGINS`.
-- [ ] Set the real tenant base domain and HTTPS invitation/login/reset URL templates.
+- [ ] Set `HMS_TENANT_BASE_DOMAIN` to the real tenant base domain (not `hms.com` or an example
+      domain), and set matching HTTPS `HMS_TENANT_LOGIN_URL_TEMPLATE` and
+      `HMS_INVITATION_ACCEPT_URL_TEMPLATE` values. The `prod` profile has no defaults for these.
 - [ ] Configure production SMTP credentials and verify a test invitation email.
 - [ ] Keep `HMS_BOOTSTRAP_SUPER_ADMIN_ENABLED=false` after controlled provisioning.
 - [ ] Take a PostgreSQL backup and run Flyway migration validation against a staging clone.

@@ -3,7 +3,8 @@
 import './doctor-portal.css'
 
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useMemo, useState, useEffect, useCallback } from 'react'
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react'
+import { Select, MenuItem, TextField, IconButton, Pagination, InputAdornment } from '@mui/material'
 import {
   X,
   Eye,
@@ -14,11 +15,15 @@ import {
   Check,
   Users,
   Search,
+  Pencil,
+  Trash2,
   Activity,
   FileText,
+  ChevronUp,
   HeartPulse,
   ShieldCheck,
   Stethoscope,
+  ChevronDown,
   CalendarDays,
   ChevronRight,
   FlaskConical,
@@ -31,10 +36,19 @@ import {
 import PatientProfile from './patient-profile'
 import ConsultationWorkspace from './consultation-workspace'
 import { getSessionManager } from '../../../services/sessionManager'
+import { clearConsultationDraft } from '../services/consultationDraftStore'
+import { doses, durations, foodTimings, frequencies, medicineSuggestions } from './medicine-options'
 import {
   fetchDoctorAppointments,
   startDoctorConsultation,
 } from '../services/doctorAppointmentApi'
+import {
+  createDoctorCareTemplate,
+  deleteDoctorCareTemplate,
+  fetchDoctorCareTemplates,
+  updateDoctorCareTemplate,
+  updateDoctorCareTemplateFavorite,
+} from '../services/doctorCareTemplateApi'
 
 const initialPatients = [
   {
@@ -232,25 +246,31 @@ const initialTemplates = [
     id: 'TPL-01',
     name: 'Fever & URI',
     category: 'General Medicine',
+    categoryCode: 'GENERAL_MEDICINE',
     description: 'Supportive care, hydration and review in 3 days.',
+    instructions: 'Supportive care, hydration and review in 3 days.',
+    medicines: [],
     favorite: true,
-    version: 'v1.2',
   },
   {
     id: 'TPL-02',
     name: 'Diabetes follow-up',
     category: 'Chronic Care',
+    categoryCode: 'CHRONIC_CARE',
     description: 'Review glucose log and continue current plan.',
+    instructions: 'Review glucose log and continue current plan.',
+    medicines: [],
     favorite: true,
-    version: 'v1.0',
   },
   {
     id: 'TPL-03',
     name: 'Routine examination',
     category: 'General OPD',
+    categoryCode: 'GENERAL_OPD',
     description: 'Stable examination with preventive advice.',
+    instructions: 'Stable examination with preventive advice.',
+    medicines: [],
     favorite: false,
-    version: 'v1.1',
   },
 ]
 const navigation = [
@@ -271,6 +291,8 @@ const doctorSectionPaths = {
   'Lab & Radiology': 'lab-radiology',
   'My Templates': 'templates',
 }
+const ACTIVE_CONSULTATION_KEY = 'doctor.active-consultation-appointment-id'
+
 function sectionFromPath(pathname) {
   const sectionPath = pathname.split('/').filter(Boolean)[1]
   return Object.entries(doctorSectionPaths).find(([, path]) => path === sectionPath)?.[0] || 'Dashboard'
@@ -330,6 +352,8 @@ export default function DoctorPortal() {
   const location = useLocation()
   const routerNavigate = useNavigate()
   const section = sectionFromPath(location.pathname)
+  const sectionRef = useRef(section)
+  sectionRef.current = section
   const appointmentIdFromUrl = new URLSearchParams(location.search).get('appointmentId')
   const [patients, setPatients] = useState(() =>
     getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialPatients,
@@ -340,25 +364,46 @@ export default function DoctorPortal() {
   const [appointmentsLoading, setAppointmentsLoading] = useState(false)
   const [appointmentsError, setAppointmentsError] = useState('')
   const [reports, setReports] = useState(initialReports)
-  const [templates, setTemplates] = useState(initialTemplates)
+  const [templates, setTemplates] = useState(() =>
+    getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialTemplates,
+  )
   const [search, setSearch] = useState('')
+  const [templateSearch, setTemplateSearch] = useState('')
+  const [debouncedTemplateSearch, setDebouncedTemplateSearch] = useState('')
+  const [favoriteTemplatesOnly, setFavoriteTemplatesOnly] = useState(false)
+  const [templatePage, setTemplatePage] = useState(1)
+  const [templatePageSize, setTemplatePageSize] = useState(9)
   const [filter, setFilter] = useState('All')
   const [selectedPatient, setSelectedPatient] = useState(null)
   const [consultationPatient, setConsultationPatient] = useState(null)
   const [consultationType, setConsultationType] = useState()
   const [consultationAppointment, setConsultationAppointment] = useState(null)
+  const [templateDetails, setTemplateDetails] = useState(null)
+  const [templateToDelete, setTemplateToDelete] = useState(null)
+  const [templateDeleteError, setTemplateDeleteError] = useState('')
+  const [templateDeleting, setTemplateDeleting] = useState(false)
+  const [templateEditing, setTemplateEditing] = useState(null)
+  const [favoriteUpdatingIds, setFavoriteUpdatingIds] = useState(() => new Set())
   const [startingAppointmentId, setStartingAppointmentId] = useState('')
   const [report, setReport] = useState(null)
   const [toast, setToast] = useState('')
+  const toastTimer = useRef(null)
+  const templateActionController = useRef(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [orderOpen, setOrderOpen] = useState(false)
   const [templateOpen, setTemplateOpen] = useState(false)
+  const notify = useCallback((message) => {
+    setToast(message)
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(''), 2400)
+  }, [])
   useEffect(() => {
     if (!getSessionManager('DOCTOR').getAuth()?.accessToken) return undefined
     let active = true
+    const controller = new AbortController()
     setAppointmentsLoading(true)
     setAppointmentsError('')
-    fetchDoctorAppointments()
+    fetchDoctorAppointments({ signal: controller.signal })
       .then((rows) => {
         if (!active) return
         setAppointments(rows)
@@ -380,7 +425,7 @@ export default function DoctorPortal() {
         setPatients([...byPatient.values()])
       })
       .catch((failure) => {
-        if (!active) return
+        if (!active || controller.signal.aborted) return
         setAppointments([])
         setPatients([])
         setAppointmentsError(failure.message || 'Doctor appointments could not be loaded.')
@@ -390,8 +435,49 @@ export default function DoctorPortal() {
       })
     return () => {
       active = false
+      controller.abort()
     }
   }, [])
+  useEffect(() => {
+    if (!getSessionManager('DOCTOR').getAuth()?.accessToken
+      || !['Consultations', 'My Templates'].includes(section)) return undefined
+    let active = true
+    const controller = new AbortController()
+    fetchDoctorCareTemplates({ signal: controller.signal })
+      .then((rows) => {
+        if (active) setTemplates(rows)
+      })
+      .catch((failure) => {
+        if (!active || controller.signal.aborted || sectionRef.current !== section) return
+        notify(failure.message || 'Care templates could not be loaded.')
+      })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [notify, section])
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedTemplateSearch(templateSearch.trim()), 275)
+    return () => window.clearTimeout(timer)
+  }, [templateSearch])
+  useEffect(() => {
+    if (!getSessionManager('DOCTOR').getAuth()?.accessToken) return undefined
+    const storedId = sessionStorage.getItem(ACTIVE_CONSULTATION_KEY)
+    if (!storedId) return undefined
+    const appointment = appointments.find((item) => item.appointmentId === storedId)
+    if (appointment && ['Completed', 'Cancelled'].includes(appointment.status)) {
+      sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY)
+      clearConsultationDraft(storedId)
+    }
+    return undefined
+  }, [appointments])
+  useEffect(() => () => {
+    templateActionController.current?.abort()
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+  }, [])
+  useEffect(() => {
+    templateActionController.current?.abort()
+  }, [section])
   const patientById = useCallback(
     (id) => {
       const localPatient = patients.find((item) => item.id === id)
@@ -411,8 +497,12 @@ export default function DoctorPortal() {
   )
   useEffect(() => {
     if (section !== 'Consultations' || !appointmentIdFromUrl) return
+    sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointmentIdFromUrl)
     const appointment = appointments.find((item) => item.appointmentId === appointmentIdFromUrl)
     if (appointment) {
+      if (['Completed', 'Cancelled'].includes(appointment.status)) {
+        sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY)
+      }
       setConsultationPatient(patientById(appointment.patientId))
       setConsultationType(appointment.type)
       setConsultationAppointment(appointment)
@@ -421,10 +511,6 @@ export default function DoctorPortal() {
     setConsultationPatient(null)
     setConsultationAppointment({ id: appointmentIdFromUrl })
   }, [appointmentIdFromUrl, appointments, patientById, section])
-  const notify = (message) => {
-    setToast(message)
-    window.setTimeout(() => setToast(''), 2400)
-  }
   const filteredPatients = useMemo(
     () =>
       patients.filter((item) =>
@@ -453,10 +539,43 @@ export default function DoctorPortal() {
       (filter === 'All' || item.department === filter) &&
       `${item.name} ${item.result}`.toLowerCase().includes(search.toLowerCase()),
   )
-  const filteredTemplates = templates.filter((item) =>
-    `${item.name} ${item.category}`.toLowerCase().includes(search.toLowerCase()),
+  const filteredTemplates = useMemo(() => {
+    const query = debouncedTemplateSearch.toLowerCase()
+    return templates
+      .filter((item) => {
+        if (favoriteTemplatesOnly && !item.favorite) return false
+        const searchableText = [
+          item.templateName,
+          item.name,
+          item.category,
+          item.customCategoryLabel,
+          item.customCategoryName,
+          item.instructions,
+          item.description,
+          ...(item.medicines || []).map((medicine) => medicine.medicineName),
+        ].filter(Boolean).join(' ').toLowerCase()
+        return searchableText.includes(query)
+      })
+      .sort((first, second) => Number(Boolean(second.favorite)) - Number(Boolean(first.favorite)))
+  }, [debouncedTemplateSearch, favoriteTemplatesOnly, templates])
+  const templateTotalPages = Math.max(1, Math.ceil(filteredTemplates.length / templatePageSize))
+  const currentTemplatePage = Math.min(templatePage, templateTotalPages)
+  const paginatedTemplates = filteredTemplates.slice(
+    (currentTemplatePage - 1) * templatePageSize,
+    currentTemplatePage * templatePageSize,
   )
+  const templateRangeStart = filteredTemplates.length
+    ? (currentTemplatePage - 1) * templatePageSize + 1
+    : 0
+  const templateRangeEnd = Math.min(currentTemplatePage * templatePageSize, filteredTemplates.length)
   const navigate = (next, appointmentId = null) => {
+    const activeId = consultationAppointment?.id || appointmentIdFromUrl
+    if (section === 'Consultations' && next !== 'Consultations' && activeId) {
+      sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, activeId)
+    }
+    if (next === 'Consultations' && appointmentId) {
+      sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointmentId)
+    }
     const params = new URLSearchParams()
     if (next === 'Consultations' && appointmentId) params.set('appointmentId', appointmentId)
     routerNavigate({
@@ -479,8 +598,15 @@ export default function DoctorPortal() {
       return
     }
     setStartingAppointmentId(appointment.appointmentId)
+    const controller = new AbortController()
+    templateActionController.current?.abort()
+    templateActionController.current = controller
     try {
-      const workspace = await startDoctorConsultation(appointment.appointmentId)
+      const workspace = await startDoctorConsultation(
+        appointment.appointmentId,
+        { signal: controller.signal },
+      )
+      sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointment.appointmentId)
       setAppointments((current) => current.map((item) =>
         item.id === appointment.id ? { ...item, status: 'In Consultation' } : item
       ))
@@ -489,9 +615,59 @@ export default function DoctorPortal() {
       setConsultationType(type)
       setConsultationAppointment(workspace.appointment)
     } catch (error) {
-      notify(error.message || 'The consultation could not be started.')
+      if (!controller.signal.aborted && sectionRef.current === section) {
+        notify(error.message || 'The consultation could not be started.')
+      }
     } finally {
+      if (templateActionController.current === controller) templateActionController.current = null
       setStartingAppointmentId('')
+    }
+  }
+  const openTemplateEditor = (template) => {
+    setTemplateEditing(template)
+    setTemplateDetails(null)
+    setTemplateOpen(true)
+  }
+  const requestTemplateDelete = (template) => {
+    setTemplateDeleteError('')
+    setTemplateToDelete(template)
+  }
+  const toggleTemplateFavorite = async (template) => {
+    const isFavorite = !template.favorite
+    setTemplates((current) => current.map((item) =>
+      item.id === template.id ? { ...item, favorite: isFavorite } : item
+    ))
+    setFavoriteUpdatingIds((current) => new Set(current).add(template.id))
+    try {
+      await updateDoctorCareTemplateFavorite(template.id, isFavorite)
+    } catch (error) {
+      setTemplates((current) => current.map((item) =>
+        item.id === template.id ? { ...item, favorite: template.favorite } : item
+      ))
+      notify(error.message || 'Favorite status could not be updated.')
+    } finally {
+      setFavoriteUpdatingIds((current) => {
+        const next = new Set(current)
+        next.delete(template.id)
+        return next
+      })
+    }
+  }
+  const confirmDeleteTemplate = async () => {
+    if (!templateToDelete || templateDeleting) return
+    const templateId = templateToDelete.id
+    setTemplateDeleting(true)
+    setTemplateDeleteError('')
+    try {
+      await deleteDoctorCareTemplate(templateId)
+      setTemplates((current) => current.filter((template) => template.id !== templateId))
+      setTemplateDetails(null)
+      setTemplateToDelete(null)
+      notify('Care template deleted')
+    } catch (error) {
+      setTemplateDeleteError(error.message || 'Care template could not be deleted.')
+    } finally {
+      setTemplateDeleting(false)
     }
   }
   const pageIcon = navigation.find((item) => item.name === section)?.icon ?? LayoutDashboard
@@ -554,7 +730,10 @@ export default function DoctorPortal() {
             visitType={consultationType}
             appointmentId={consultationAppointment?.id}
             appointment={consultationAppointment}
+            careTemplates={templates}
             onCompleted={(workspace) => {
+              sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY)
+              clearConsultationDraft(workspace.appointment.id)
               setConsultationAppointment(workspace.appointment)
               setAppointments((current) => current.map((item) =>
                 item.id === workspace.appointment.id ? { ...item, status: 'Completed' } : item
@@ -941,53 +1120,170 @@ export default function DoctorPortal() {
                 title="My Templates"
                 subtitle="Reusable, doctor-private drafts for common care plans."
                 action={
-                  <button className="portal-primary-button" onClick={() => setTemplateOpen(true)}>
+                  <button
+                    className="portal-primary-button"
+                    onClick={() => {
+                      setTemplateEditing(null)
+                      setTemplateOpen(true)
+                    }}
+                  >
                     <Plus size={16} /> Create template
                   </button>
                 }
               />
+              <div className="portal-template-toolbar">
+                <TextField
+                  aria-label="Search templates"
+                  className="portal-template-search"
+                  size="small"
+                  inputProps={{ 'aria-label': 'Search templates' }}
+                  placeholder="Search name, category, instructions, or medicine"
+                  value={templateSearch}
+                  onChange={(event) => {
+                    setTemplateSearch(event.target.value)
+                    setTemplatePage(1)
+                  }}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Search size={17} aria-hidden="true" />
+                      </InputAdornment>
+                    ),
+                    endAdornment: templateSearch ? (
+                      <InputAdornment position="end">
+                        <IconButton
+                          aria-label="Clear template search"
+                          size="small"
+                          onClick={() => {
+                            setTemplateSearch('')
+                            setTemplatePage(1)
+                          }}
+                        >
+                          <X size={16} aria-hidden="true" />
+                        </IconButton>
+                      </InputAdornment>
+                    ) : null,
+                  }}
+                />
+                <button
+                  className="portal-secondary-button portal-template-favorites-filter"
+                  aria-pressed={favoriteTemplatesOnly}
+                  onClick={() => {
+                    setFavoriteTemplatesOnly((current) => !current)
+                    setTemplatePage(1)
+                  }}
+                >
+                  <Star size={15} fill={favoriteTemplatesOnly ? 'currentColor' : 'none'} />
+                  Favorites
+                </button>
+              </div>
               <div className="portal-template-grid">
-                {filteredTemplates.map((item) => (
+                {paginatedTemplates.map((item) => (
                   <article className="portal-template-card" key={item.id}>
                     <div className="portal-template-meta">
                       <button
                         aria-label={`${item.favorite ? 'Remove' : 'Add'} ${item.name} favorite`}
-                        onClick={() =>
-                          setTemplates((all) =>
-                            all.map((template) =>
-                              template.id === item.id
-                                ? { ...template, favorite: !template.favorite }
-                                : template,
-                            ),
-                          )
-                        }
+                        aria-pressed={Boolean(item.favorite)}
+                        disabled={favoriteUpdatingIds.has(item.id)}
+                        onClick={() => toggleTemplateFavorite(item)}
                       >
                         <Star size={17} fill={item.favorite ? 'currentColor' : 'none'} />
                       </button>
-                      <span>
-                        {item.category} · {item.version}
-                      </span>
+                      <span>{item.category}</span>
                     </div>
                     <h2>{item.name}</h2>
                     <p>{item.description}</p>
                     <small>Reusable draft · no patient identity</small>
                     <div className="portal-template-actions">
+                      <div className="portal-template-action-group">
+                        <button
+                          className="portal-primary-button portal-template-card-action"
+                          onClick={() => setTemplateDetails(item)}
+                        >
+                          <Eye size={14} aria-hidden="true" /> View details
+                        </button>
+                        <button
+                          className="portal-secondary-button portal-template-card-action"
+                          aria-label={`Edit ${item.name}`}
+                          onClick={() => openTemplateEditor(item)}
+                        >
+                          <Pencil size={14} /> Edit
+                        </button>
+                      </div>
                       <button
-                        className="portal-primary-button"
-                        onClick={() => navigate('Consultations')}
+                        className="portal-secondary-button portal-template-card-action portal-template-delete-button"
+                        aria-label={`Delete ${item.name}`}
+                        onClick={() => requestTemplateDelete(item)}
                       >
-                        Apply to draft
-                      </button>
-                      <button
-                        className="portal-secondary-button"
-                        onClick={() => notify('Template details are ready')}
-                      >
-                        View details
+                        <Trash2 size={14} /> Delete
                       </button>
                     </div>
                   </article>
                 ))}
               </div>
+              {filteredTemplates.length > 0 && (
+                <div className="portal-template-footer">
+                  <span className="portal-template-count" aria-live="polite">
+                    Showing {templateRangeStart}–{templateRangeEnd} of {filteredTemplates.length}
+                    {' '}templates · Page {currentTemplatePage} of {templateTotalPages}
+                  </span>
+                  <label className="portal-template-page-size">
+                    <span>Per page</span>
+                    <Select
+                      aria-label="Templates per page"
+                      inputProps={{ 'aria-label': 'Templates per page' }}
+                      size="small"
+                      value={templatePageSize}
+                      onChange={(event) => {
+                        setTemplatePageSize(Number(event.target.value))
+                        setTemplatePage(1)
+                      }}
+                    >
+                      {[9, 12, 18, 24].map((size) => (
+                        <MenuItem key={size} value={size}>{size}</MenuItem>
+                      ))}
+                    </Select>
+                  </label>
+                  <Pagination
+                    aria-label="Template pages"
+                    count={templateTotalPages}
+                    page={currentTemplatePage}
+                    onChange={(event, page) => setTemplatePage(page)}
+                    size="small"
+                  />
+                </div>
+              )}
+              {templates.length > 0 && filteredTemplates.length === 0 && (
+                <div className="portal-template-empty">
+                  <p>No templates match your search or filters.</p>
+                  {debouncedTemplateSearch ? (
+                    <button
+                      className="portal-secondary-button"
+                      onClick={() => {
+                        setTemplateSearch('')
+                        setTemplatePage(1)
+                      }}
+                    >
+                      Clear search
+                    </button>
+                  ) : (
+                    <button
+                      className="portal-secondary-button"
+                      onClick={() => {
+                        setFavoriteTemplatesOnly(false)
+                        setTemplatePage(1)
+                      }}
+                    >
+                      Show all templates
+                    </button>
+                  )}
+                </div>
+              )}
+              {templates.length === 0 && (
+                <div className="portal-template-empty">
+                  <p>No templates yet. Create a template to reuse a care plan.</p>
+                </div>
+              )}
               <p className="portal-info-banner">
                 <ShieldCheck size={16} /> Templates never include patient identity or report
                 results. Review every field before saving a consultation.
@@ -1098,15 +1394,70 @@ export default function DoctorPortal() {
       )}
       {templateOpen && (
         <TemplateDialog
-          onClose={() => setTemplateOpen(false)}
-          onSave={(item) => {
-            setTemplates((all) => [
-              ...all,
-              { ...item, id: `TPL-${all.length + 1}`, favorite: false, version: 'v1.0' },
-            ])
+          initialTemplate={templateEditing}
+          onClose={() => {
             setTemplateOpen(false)
-            notify('Template created')
+            setTemplateEditing(null)
           }}
+          onSave={async (item) => {
+            const isAuthenticated = Boolean(getSessionManager('DOCTOR').getAuth()?.accessToken)
+            const saved = isAuthenticated
+              ? templateEditing
+                ? await updateDoctorCareTemplate(templateEditing.id, item)
+                : await createDoctorCareTemplate(item)
+              : {
+                  ...templateEditing,
+                  ...item,
+                  id: templateEditing?.id || `TPL-${templates.length + 1}`,
+                  name: item.templateName,
+                  categoryCode: item.category,
+                  category: item.category === 'OTHER'
+                    ? item.customCategoryName
+                    : ({
+                        GENERAL_OPD: 'General OPD',
+                        GENERAL_MEDICINE: 'General Medicine',
+                        CHRONIC_CARE: 'Chronic Care',
+                        PEDIATRICS: 'Pediatrics',
+                        ENT: 'ENT',
+                        DERMATOLOGY: 'Dermatology',
+                        OPHTHALMOLOGY: 'Ophthalmology',
+                        ORTHOPEDICS: 'Orthopedics',
+                        OBSTETRICS_GYNECOLOGY: 'Obstetrics & Gynecology',
+                        CARDIOLOGY: 'Cardiology',
+                        PULMONOLOGY: 'Pulmonology',
+                        POST_OP_DISCHARGE: 'Post-Op / Discharge',
+                        PREVENTIVE_HEALTH: 'Preventive Health',
+                      })[item.category],
+                  description: item.instructions,
+                  favorite: templateEditing?.favorite ?? false,
+                  version: templateEditing?.version || 'v1.0',
+                }
+            setTemplates((all) => templateEditing
+              ? all.map((template) => template.id === templateEditing.id ? saved : template)
+              : [...all, saved])
+            notify(templateEditing ? 'Template updated' : 'Template created')
+          }}
+        />
+      )}
+      {templateDetails && !templateToDelete && (
+        <TemplateDetailsDialog
+          template={templateDetails}
+          onClose={() => setTemplateDetails(null)}
+          onDelete={() => requestTemplateDelete(templateDetails)}
+          onEdit={() => openTemplateEditor(templateDetails)}
+        />
+      )}
+      {templateToDelete && (
+        <TemplateDeleteDialog
+          template={templateToDelete}
+          error={templateDeleteError}
+          deleting={templateDeleting}
+          onCancel={() => {
+            if (templateDeleting) return
+            setTemplateToDelete(null)
+            setTemplateDeleteError('')
+          }}
+          onConfirm={confirmDeleteTemplate}
         />
       )}
       {toast && (
@@ -1309,10 +1660,14 @@ function OrderDialog({ onClose, onSave }) {
     </div>
   )
 }
-function TemplateDialog({ onClose, onSave }) {
-  const [name, setName] = useState('')
-  const [category, setCategory] = useState('General OPD')
-  const [description, setDescription] = useState('')
+function TemplateDetailsDialog({ template, onClose, onDelete, onEdit }) {
+  const durationUnitLabels = { DAYS: 'Days', WEEKS: 'Weeks', MONTHS: 'Months' }
+  const medicines = [...(template.medicines || [])]
+    .sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0))
+  const category = template.categoryCode === 'OTHER'
+    ? template.customCategoryName || template.category
+    : template.category
+
   return (
     <div
       className="portal-overlay"
@@ -1321,60 +1676,565 @@ function TemplateDialog({ onClose, onSave }) {
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <form
-        className="portal-report-modal"
+      <section
+        className="portal-report-modal portal-template-details"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="template-title"
-        onSubmit={(event) => {
-          event.preventDefault()
-          onSave({ name, category, description })
-        }}
+        aria-labelledby="template-details-title"
       >
         <div className="portal-drawer-head">
           <div>
             <p className="portal-kicker">DOCTOR-PRIVATE</p>
-            <h2 id="template-title">Create care template</h2>
+            <h2 id="template-details-title">{template.name}</h2>
           </div>
           <button
             type="button"
             className="portal-icon-button"
             onClick={onClose}
+            aria-label="Close template details"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <div className="portal-template-details-meta">
+          <span>{category}</span>
+          <span>{template.version || 'v1.0'}</span>
+        </div>
+        <section className="portal-template-details-section">
+          <h3>Instructions</h3>
+          <p>{template.instructions || template.description || 'No instructions provided.'}</p>
+        </section>
+        <section className="portal-template-details-section" aria-label="Template medicines">
+          <h3>Medicines <span>{medicines.length}</span></h3>
+          {medicines.length ? (
+            <div className="portal-template-details-medicines">
+              {medicines.map((medicine, index) => (
+                <article className="portal-template-details-medicine" key={medicine.id || `${medicine.medicineName}-${index}`}>
+                  <strong>{medicine.medicineName}</strong>
+                  <dl>
+                    <div><dt>Dose</dt><dd>{medicine.dose || '—'}</dd></div>
+                    <div><dt>Frequency</dt><dd>{medicine.frequency || '—'}</dd></div>
+                    <div>
+                      <dt>Duration</dt>
+                      <dd>{medicine.durationValue
+                        ? `${medicine.durationValue} ${durationUnitLabels[medicine.durationUnit] || medicine.durationUnit}`
+                        : '—'}</dd>
+                    </div>
+                    <div><dt>Food timing</dt><dd>{medicine.foodTiming || '—'}</dd></div>
+                  </dl>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="portal-template-details-empty">No medicines are attached to this template.</p>
+          )}
+        </section>
+        <footer className="portal-template-details-actions">
+          <button className="portal-secondary-button" type="button" onClick={onEdit}>
+            <Pencil size={14} /> Edit
+          </button>
+          <button
+            className="portal-secondary-button portal-template-delete-button"
+            type="button"
+            onClick={onDelete}
+          >
+            <Trash2 size={14} /> Delete template
+          </button>
+        </footer>
+      </section>
+    </div>
+  )
+}
+
+function TemplateDeleteDialog({ template, error, deleting, onCancel, onConfirm }) {
+  return (
+    <div
+      className="portal-overlay"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !deleting) onCancel()
+      }}
+    >
+      <section
+        className="portal-report-modal portal-template-delete-confirmation"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="template-delete-title"
+        aria-describedby="template-delete-message"
+      >
+        <div className="portal-drawer-head">
+          <div>
+            <p className="portal-kicker">DOCTOR-PRIVATE</p>
+            <h2 id="template-delete-title">Delete care template?</h2>
+          </div>
+        </div>
+        <p className="portal-template-delete-message" id="template-delete-message">
+          Delete &quot;{template.name}&quot;? This cannot be undone.
+        </p>
+        {error && <p className="portal-template-error" role="alert">{error}</p>}
+        <footer className="portal-template-delete-actions">
+          <button
+            className="portal-secondary-button"
+            type="button"
+            disabled={deleting}
+            onClick={onCancel}
+          >
+            Cancel
+          </button>
+          <button
+            className="portal-template-delete-confirm-button"
+            type="button"
+            disabled={deleting}
+            onClick={onConfirm}
+          >
+            {deleting ? 'Deleting…' : 'Delete'}
+          </button>
+        </footer>
+      </section>
+    </div>
+  )
+}
+
+function TemplateDialog({ initialTemplate = null, onClose, onSave }) {
+  const [templateName, setTemplateName] = useState(initialTemplate?.name || '')
+  const [category, setCategory] = useState(initialTemplate?.categoryCode || 'GENERAL_OPD')
+  const [customCategoryName, setCustomCategoryName] = useState(initialTemplate?.customCategoryName || '')
+  const [instructions, setInstructions] = useState(
+    initialTemplate?.instructions || initialTemplate?.description || '',
+  )
+  const [medicines, setMedicines] = useState(() => (initialTemplate?.medicines || []).map((medicine) => ({
+    ...medicine,
+    durationValue: medicine.durationValue == null ? '' : String(medicine.durationValue),
+  })))
+  const [medicineDraft, setMedicineDraft] = useState({
+    medicineName: '',
+    dose: '',
+    frequency: '',
+    durationValue: '',
+    durationUnit: 'DAYS',
+    foodTiming: '',
+  })
+  const [editingMedicineId, setEditingMedicineId] = useState(null)
+  const [medicineFormError, setMedicineFormError] = useState('')
+  const [customCategoryError, setCustomCategoryError] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const close = () => {
+    setTemplateName('')
+    setCategory('GENERAL_OPD')
+    setCustomCategoryName('')
+    setInstructions('')
+    setMedicines([])
+    resetMedicineDraft()
+    setMedicineFormError('')
+    setCustomCategoryError('')
+    setSaveError('')
+    onClose()
+  }
+  const resetMedicineDraft = () => {
+    setMedicineDraft({
+      medicineName: '',
+      dose: '',
+      frequency: '',
+      durationValue: '',
+      durationUnit: 'DAYS',
+      foodTiming: '',
+    })
+    setEditingMedicineId(null)
+  }
+  const updateMedicineDraft = (field, value) => {
+    setMedicineDraft((current) => ({ ...current, [field]: value }))
+    setMedicineFormError('')
+  }
+  const addMedicine = () => {
+    const medicineName = medicineDraft.medicineName.trim()
+    const durationValue = medicineDraft.durationValue === ''
+      ? null
+      : Number(medicineDraft.durationValue)
+    if (!medicineName) {
+      setMedicineFormError('Medicine name is required.')
+      return
+    }
+    if (durationValue !== null && (!Number.isInteger(durationValue) || durationValue < 1)) {
+      setMedicineFormError('Duration must be a positive whole number.')
+      return
+    }
+    const nextMedicine = {
+      ...medicineDraft,
+      id: editingMedicineId || crypto.randomUUID(),
+      medicineName,
+      dose: medicineDraft.dose.trim(),
+      frequency: medicineDraft.frequency.trim(),
+      durationValue: durationValue ?? '',
+      durationUnit: durationValue === null ? '' : medicineDraft.durationUnit,
+    }
+    const updated = editingMedicineId
+      ? medicines.map((medicine) => medicine.id === editingMedicineId ? nextMedicine : medicine)
+      : [...medicines, nextMedicine]
+    setMedicines(updated.map((medicine, sortOrder) => ({ ...medicine, sortOrder })))
+    resetMedicineDraft()
+    setMedicineFormError('')
+  }
+  const moveMedicine = (medicineId, offset) => {
+    setMedicines((current) => {
+      const index = current.findIndex((medicine) => medicine.id === medicineId)
+      const target = index + offset
+      if (index < 0 || target < 0 || target >= current.length) return current
+      const reordered = [...current]
+      ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
+      return reordered.map((medicine, sortOrder) => ({ ...medicine, sortOrder }))
+    })
+  }
+  const editMedicine = (medicine) => {
+    setMedicineDraft({
+      medicineName: medicine.medicineName,
+      dose: medicine.dose,
+      frequency: medicine.frequency,
+      durationValue: medicine.durationValue === '' ? '' : String(medicine.durationValue),
+      durationUnit: medicine.durationUnit || 'DAYS',
+      foodTiming: medicine.foodTiming,
+    })
+    setEditingMedicineId(medicine.id)
+    setMedicineFormError('')
+  }
+  const removeMedicine = (medicineId) => {
+    setMedicines((current) => current
+      .filter((medicine) => medicine.id !== medicineId)
+      .map((medicine, sortOrder) => ({ ...medicine, sortOrder })))
+    if (editingMedicineId === medicineId) resetMedicineDraft()
+  }
+  return (
+    <div
+      className="portal-overlay"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) close()
+      }}
+    >
+      <form
+        className="portal-report-modal portal-template-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="template-title"
+        onSubmit={async (event) => {
+          event.preventDefault()
+          const trimmedCategoryName = customCategoryName.trim()
+          if (category === 'OTHER' && !trimmedCategoryName) {
+            setCustomCategoryError('Custom category name is required')
+            return
+          }
+          setCustomCategoryError('')
+          setSaveError('')
+          setSaving(true)
+          try {
+            await onSave({
+              templateName: templateName.trim(),
+              category,
+              customCategoryName: category === 'OTHER' ? trimmedCategoryName : null,
+              instructions: instructions.trim(),
+              medicines: medicines.map((medicine, sortOrder) => ({
+                ...medicine,
+                medicineName: medicine.medicineName.trim(),
+                dose: medicine.dose.trim(),
+                frequency: medicine.frequency.trim(),
+                sortOrder,
+              })),
+            })
+            close()
+          } catch (failure) {
+            setCustomCategoryError(failure.fieldErrors?.customCategoryName || '')
+            if (!failure.fieldErrors?.customCategoryName) {
+              setSaveError(failure.message || 'Care template could not be saved.')
+            }
+          } finally {
+            setSaving(false)
+          }
+        }}
+      >
+        <div className="portal-drawer-head">
+          <div>
+            <p className="portal-kicker">DOCTOR-PRIVATE</p>
+            <h2 id="template-title">{initialTemplate ? 'Edit care template' : 'Create care template'}</h2>
+          </div>
+          <button
+            type="button"
+            className="portal-icon-button"
+            onClick={close}
             aria-label="Close template form"
           >
             <X size={18} />
           </button>
         </div>
+        <div className="portal-template-modal-body">
+          <section className="portal-template-fields" aria-label="Template details">
         <label>
           Template name
           <input
             required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
+            value={templateName}
+            onChange={(event) => setTemplateName(event.target.value)}
             placeholder="e.g. Seasonal allergy"
           />
         </label>
         <label>
           Category
-          <select value={category} onChange={(event) => setCategory(event.target.value)}>
-            <option>General OPD</option>
-            <option>Follow-up</option>
-            <option>Chronic Care</option>
-            <option>Orthopedics</option>
+          <select
+            value={category}
+            onChange={(event) => {
+              const nextCategory = event.target.value
+              setCategory(nextCategory)
+              if (nextCategory !== 'OTHER') {
+                setCustomCategoryName('')
+                setCustomCategoryError('')
+              }
+            }}
+          >
+            <option value="GENERAL_OPD">General OPD</option>
+            <option value="GENERAL_MEDICINE">General Medicine</option>
+            <option value="CHRONIC_CARE">Chronic Care</option>
+            <option value="PEDIATRICS">Pediatrics</option>
+            <option value="ENT">ENT</option>
+            <option value="DERMATOLOGY">Dermatology</option>
+            <option value="OPHTHALMOLOGY">Ophthalmology</option>
+            <option value="ORTHOPEDICS">Orthopedics</option>
+            <option value="OBSTETRICS_GYNECOLOGY">Obstetrics &amp; Gynecology</option>
+            <option value="CARDIOLOGY">Cardiology</option>
+            <option value="PULMONOLOGY">Pulmonology</option>
+            <option value="POST_OP_DISCHARGE">Post-Op / Discharge</option>
+            <option value="PREVENTIVE_HEALTH">Preventive Health</option>
+            <option value="OTHER">Other / Custom</option>
           </select>
         </label>
+        {category === 'OTHER' && (
+          <label className="portal-template-custom-category">
+            Custom category
+            <input
+              aria-label="Custom category"
+              aria-describedby="custom-category-hint"
+              aria-invalid={Boolean(customCategoryError)}
+              aria-required="true"
+              maxLength={60}
+              value={customCategoryName}
+              onChange={(event) => {
+                setCustomCategoryName(event.target.value)
+                if (event.target.value.trim()) setCustomCategoryError('')
+              }}
+            />
+            <span
+              id="custom-category-hint"
+              className={customCategoryError ? 'portal-template-field-error' : 'portal-template-field-hint'}
+              role={customCategoryError ? 'alert' : undefined}
+            >
+              {customCategoryError || 'Maximum 60 characters'}
+            </span>
+          </label>
+        )}
         <label>
           Instructions
           <textarea
             required
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
+            value={instructions}
+            onChange={(event) => setInstructions(event.target.value)}
             placeholder="Add reusable advice or clinical notes"
           />
         </label>
-        <button className="portal-primary-button" type="submit">
-          Save template
-        </button>
+          </section>
+          <section className="portal-template-medicines" aria-labelledby="template-medicines-title">
+          <div className="portal-template-medicines-heading">
+            <h3 id="template-medicines-title">Medicines <span>{medicines.length}</span></h3>
+            <p>Add optional prescription details to this care template.</p>
+          </div>
+          <div className="portal-template-medicine-editor">
+            <label>
+              Medicine name
+              <input
+                list="template-medicine-suggestions"
+                value={medicineDraft.medicineName}
+                onChange={(event) => updateMedicineDraft('medicineName', event.target.value)}
+                maxLength={160}
+                placeholder="Type medicine name"
+              />
+              <datalist id="template-medicine-suggestions">
+                {medicineSuggestions.map((name) => <option key={name} value={name} />)}
+              </datalist>
+            </label>
+            <label>
+              Dose
+              <input
+                value={medicineDraft.dose}
+                onChange={(event) => updateMedicineDraft('dose', event.target.value)}
+                maxLength={64}
+                placeholder="e.g. 1 tablet"
+              />
+            </label>
+            <div className="portal-template-medicine-presets" aria-label="Dose suggestions">
+              {doses.map((dose) => (
+                <button
+                  type="button"
+                  key={dose}
+                  className={medicineDraft.dose === dose ? 'is-selected' : ''}
+                  aria-pressed={medicineDraft.dose === dose}
+                  onClick={() => updateMedicineDraft('dose', dose)}
+                >
+                  {dose}
+                </button>
+              ))}
+            </div>
+            <label>
+              Frequency
+              <input
+                value={medicineDraft.frequency}
+                onChange={(event) => updateMedicineDraft('frequency', event.target.value)}
+                maxLength={64}
+                placeholder="e.g. 1-0-0"
+              />
+            </label>
+            <div className="portal-template-medicine-presets" aria-label="Frequency suggestions">
+              {frequencies.map((frequency) => (
+                <button
+                  type="button"
+                  key={frequency}
+                  className={medicineDraft.frequency === frequency ? 'is-selected' : ''}
+                  aria-pressed={medicineDraft.frequency === frequency}
+                  onClick={() => updateMedicineDraft('frequency', frequency)}
+                >
+                  {frequency}
+                </button>
+              ))}
+            </div>
+            <div className="portal-template-medicine-duration">
+              <label>
+                Duration
+                <input
+                  type="number"
+                  min="1"
+                  max="999"
+                  step="1"
+                  value={medicineDraft.durationValue}
+                  onChange={(event) => updateMedicineDraft('durationValue', event.target.value)}
+                  placeholder="Optional"
+                />
+              </label>
+              <label>
+                Unit
+                <select
+                  value={medicineDraft.durationUnit}
+                  onChange={(event) => updateMedicineDraft('durationUnit', event.target.value)}
+                >
+                  <option value="DAYS">Days</option>
+                  <option value="WEEKS">Weeks</option>
+                  <option value="MONTHS">Months</option>
+                </select>
+              </label>
+            </div>
+            <div className="portal-template-medicine-presets" aria-label="Duration suggestions">
+              {durations.map((duration) => (
+                <button
+                  type="button"
+                  key={duration.label}
+                  className={
+                    medicineDraft.durationValue === duration.duration
+                      && medicineDraft.durationUnit === duration.unit.toUpperCase()
+                      ? 'is-selected'
+                      : ''
+                  }
+                  aria-pressed={
+                    medicineDraft.durationValue === duration.duration
+                    && medicineDraft.durationUnit === duration.unit.toUpperCase()
+                  }
+                  onClick={() => {
+                    updateMedicineDraft('durationValue', duration.duration)
+                    updateMedicineDraft('durationUnit', duration.unit.toUpperCase())
+                  }}
+                >
+                  {duration.label}
+                </button>
+              ))}
+            </div>
+            <label>
+              Food timing
+              <select
+                value={medicineDraft.foodTiming}
+                onChange={(event) => updateMedicineDraft('foodTiming', event.target.value)}
+              >
+                <option value="">Optional</option>
+                {foodTimings.map((timing) => <option key={timing}>{timing}</option>)}
+              </select>
+            </label>
+          </div>
+          {medicineFormError && <p className="portal-template-field-error" role="alert">{medicineFormError}</p>}
+          <button
+            className="portal-secondary-button portal-template-add-medicine"
+            type="button"
+            onClick={addMedicine}
+          >
+            <Plus size={14} /> {editingMedicineId ? 'Update template medicine' : 'Add medicine to template'}
+          </button>
+          <div className="portal-template-medicine-list" aria-live="polite">
+            {medicines.map((medicine, index) => (
+              <article className="portal-template-medicine-row" key={medicine.id}>
+                <div>
+                  <strong>{medicine.medicineName}</strong>
+                  <div className="portal-template-medicine-chips">
+                    {[medicine.dose, medicine.frequency,
+                      medicine.durationValue && `${medicine.durationValue} ${medicine.durationUnit.toLowerCase()}`,
+                      medicine.foodTiming].filter(Boolean).map((summary) => (
+                      <span key={summary}>{summary}</span>
+                    ))}
+                  </div>
+                </div>
+                <div className="portal-template-medicine-controls">
+                  <button
+                    type="button"
+                    aria-label={`Move ${medicine.medicineName} up`}
+                    disabled={index === 0}
+                    onClick={() => moveMedicine(medicine.id, -1)}
+                  >
+                    <ChevronUp size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Move ${medicine.medicineName} down`}
+                    disabled={index === medicines.length - 1}
+                    onClick={() => moveMedicine(medicine.id, 1)}
+                  >
+                    <ChevronDown size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Edit ${medicine.medicineName}`}
+                    onClick={() => editMedicine(medicine)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${medicine.medicineName}`}
+                    onClick={() => removeMedicine(medicine.id)}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </article>
+            ))}
+            {!medicines.length && (
+              <p className="portal-template-medicine-empty">No medicines added. You can save this as an advice-only template.</p>
+            )}
+          </div>
+          </section>
+        </div>
+        <footer className="portal-template-modal-footer">
+          {saveError && <p className="portal-template-error" role="alert">{saveError}</p>}
+          <div className="portal-template-modal-actions">
+            <span className="portal-template-medicine-count">Medicines ({medicines.length})</span>
+            <button className="portal-secondary-button" type="button" onClick={close}>
+              Cancel
+            </button>
+            <button className="portal-primary-button" type="submit" disabled={saving}>
+              {saving ? 'Saving…' : 'Save template'}
+            </button>
+          </div>
+        </footer>
       </form>
     </div>
   )

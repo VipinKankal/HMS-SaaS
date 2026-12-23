@@ -46,7 +46,7 @@ public class OrganizationService {
     public OrganizationService(OrganizationRepository repository,
             com.hms.security.TenantAdministrationAccessService access,
             AuditService auditService, DisplayCodeService displayCodes, PaymentMethodService paymentMethodService,
-            @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate) {
+            @Value("${hms.tenant.login-url-template:http://{slug}.localhost:5173/login}") String hospitalLoginUrlTemplate) {
         this.repository = repository;
         this.access = access;
         this.auditService = auditService;

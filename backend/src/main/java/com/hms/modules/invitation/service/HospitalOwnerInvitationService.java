@@ -118,8 +118,8 @@ public class HospitalOwnerInvitationService {
             TenantRoleProvisioner roleProvisioner,
             @Value("${hms.invitation.token-ttl-hours:72}") long tokenTtlHours,
             @Value("${hms.invitation.accept-url-template:"
-                    + "https://{slug}.app.hms-saas.local/accept-invitation?token=__TOKEN__}") String inviteUrlTemplate,
-            @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate,
+                    + "http://{slug}.localhost:5173/accept-invitation?token=__TOKEN__}") String inviteUrlTemplate,
+            @Value("${hms.tenant.login-url-template:http://{slug}.localhost:5173/login}") String hospitalLoginUrlTemplate,
             TenantHostResolver tenantHostResolver,
             BranchOnboardingRepository onboardingRepository,
             InvitationTokenService invitationTokenService, TenantUrlBuilder tenantUrls) {
@@ -197,7 +197,7 @@ public class HospitalOwnerInvitationService {
             String inviteUrlTemplate) {
         this(repository, organizationRepository, branchRepository, userRepository, null, access, authorization,
                 notificationPublisher, auditService, userService, roleProvisioner, tokenTtlHours,
-                inviteUrlTemplate, "http://{slug}.vishukankal.com/login", null, null, null, null);
+                inviteUrlTemplate, "http://{slug}.localhost:5173/login", null, null, null, null);
     }
 
     /**

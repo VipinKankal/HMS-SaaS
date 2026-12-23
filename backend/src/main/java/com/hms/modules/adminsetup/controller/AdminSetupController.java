@@ -20,6 +20,10 @@ public class AdminSetupController {
         this.service = service;
     }
 
+    /**
+     * @deprecated Use {@code POST /api/v1/invitations/accept}.
+     */
+    @Deprecated(since = "1.0", forRemoval = true)
     @PostMapping("/setup-password")
     public ResponseEntity<ApiResponse<AdminSetupPasswordResponse>> setupPassword(
             @Valid @RequestBody AdminSetupPasswordRequest request,

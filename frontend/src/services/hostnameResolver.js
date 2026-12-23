@@ -47,11 +47,11 @@ export function resolveHostname(input, options = getHostnameConfiguration()) {
 export function isPathAllowedForHost(type, pathname) {
   const path = pathname || '/';
   const under = (prefix) => path === prefix || path.startsWith(`${prefix}/`);
-  const platformRoutes = ['/super-admin', '/', '/user', '/products', '/blog', '/pdf-template', '/lab-report-pdf', '/404'];
+  const platformRoutes = ['/super-admin', '/', '/user', '/products', '/blog', '/pdf-template', '/lab-report-pdf', '/verify-email-change', '/reset-password', '/404'];
   const tenantRoutes = [
     '/hospital-owner', '/hospital-admin', '/hospital', '/doctor', '/receptionist',
     '/laboratory', '/radiology', '/login', '/forgot-password', '/accept-invitation', '/demo-owner-setup',
-    '/demo-admin-setup', '/owner/setup-password', '/admin/setup-password', '/404',
+    '/demo-admin-setup', '/owner/setup-password', '/admin/setup-password', '/verify-email-change', '/404',
   ];
 
   if (type === 'PLATFORM') return platformRoutes.some(under);

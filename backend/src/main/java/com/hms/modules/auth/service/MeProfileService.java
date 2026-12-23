@@ -1,7 +1,6 @@
 package com.hms.modules.auth.service;
 
 import com.hms.common.exception.BusinessValidationException;
-import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.modules.audit.service.AuditService;
 import com.hms.modules.auth.dto.request.MeProfilePhotoRequest;
@@ -41,11 +40,13 @@ public class MeProfileService {
     private final DocumentStorage documentStorage;
     private final StorageKeyFactory storageKeyFactory;
     private final AuditService auditService;
+    private final EmailChangeService emailChangeService;
 
     public MeProfileService(AuthorizationService authorization, UserRepository userRepository,
                             BranchRepository branchRepository, OrganizationRepository organizationRepository,
                             JdbcTemplate jdbc, MeService meService, DocumentStorage documentStorage,
-                            StorageKeyFactory storageKeyFactory, AuditService auditService) {
+                            StorageKeyFactory storageKeyFactory, AuditService auditService,
+                            EmailChangeService emailChangeService) {
         this.authorization = authorization;
         this.userRepository = userRepository;
         this.branchRepository = branchRepository;
@@ -55,6 +56,7 @@ public class MeProfileService {
         this.documentStorage = documentStorage;
         this.storageKeyFactory = storageKeyFactory;
         this.auditService = auditService;
+        this.emailChangeService = emailChangeService;
     }
 
     @Transactional(readOnly = true)
@@ -130,9 +132,9 @@ public class MeProfileService {
             throw new ResourceNotFoundException(PROFILE_NOT_FOUND_CODE, "Current account was not found");
         }
         String email = request.email().trim().toLowerCase(Locale.ROOT);
-        if (!email.equalsIgnoreCase(user.getEmail())
-                && userRepository.existsByEmailIgnoreCaseAndOrganizationId(email, organizationId)) {
-            throw new ConflictException("USER_EMAIL_EXISTS", "A user with this email already exists in this hospital");
+        if (!email.equalsIgnoreCase(user.getEmail())) {
+            emailChangeService.requestForSelf(user.getId(), organizationId,
+                    authorization.currentUser().branch().orElse(null), email);
         }
         String[] nameParts = request.fullName().trim().split("\\s+");
         if (nameParts.length < 2) {
@@ -163,7 +165,6 @@ public class MeProfileService {
                 ? String.join(" ", java.util.Arrays.copyOfRange(nameParts, 1, nameParts.length - 1))
                 : null);
         user.setLastName(nameParts[nameParts.length - 1]);
-        user.setEmail(email);
         user.setPhone(trim(request.mobile()));
         user.setUpdatedAt(Instant.now());
         userRepository.save(user);

@@ -327,7 +327,38 @@
   font-size: 11px;
   line-height: 1.5;
 }
+.portal-primary-button,
 .portal-secondary-button {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 11px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.doctor-portal .portal-primary-button {
+  color: #fff;
+  background: var(--portal-teal);
+  box-shadow:
+    4px 4px 8px #cbd4d8,
+    -3px -3px 8px #fff;
+}
+
+.doctor-portal .portal-primary-button:hover {
+  background: var(--portal-teal-dark);
+  transform: translateY(-1px);
+}
+
+.doctor-portal .portal-secondary-button {
   color: var(--portal-soft);
   background: var(--portal-bg);
   box-shadow:
@@ -953,6 +984,103 @@
   gap: 15px;
 }
 
+.portal-template-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.portal-template-search {
+  flex: 1 1 320px;
+  width: 100%;
+  max-width: 460px;
+  min-width: 0;
+}
+
+.portal-template-search .MuiOutlinedInput-root {
+  height: 40px;
+  border-radius: 11px;
+  background: var(--portal-bg);
+  font-size: 11px;
+}
+
+.portal-template-search .MuiInputAdornment-root {
+  color: var(--portal-muted);
+}
+
+.portal-template-favorites-filter {
+  height: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  border: 1px solid var(--portal-line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.portal-template-favorites-filter[aria-pressed='true'] {
+  color: var(--portal-teal-dark);
+  border-color: var(--portal-teal);
+}
+
+.portal-template-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.portal-template-count {
+  flex: 1 1 260px;
+  color: var(--portal-muted);
+  font-size: 10px;
+  text-align: left;
+}
+
+.portal-template-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--portal-muted);
+  font-size: 10px;
+}
+
+.portal-template-page-size .MuiInputBase-root {
+  min-width: 68px;
+  border-radius: 9px;
+  background: var(--portal-bg);
+  font-size: 11px;
+}
+
+.portal-template-footer .MuiPagination-root {
+  margin-left: auto;
+}
+
+.portal-template-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 15px;
+  padding: 28px 16px;
+  border: 1px dashed var(--portal-line);
+  border-radius: 14px;
+  color: var(--portal-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.portal-template-empty p {
+  margin: 0;
+}
+
 .portal-template-card {
   min-width: 0;
   display: flex;
@@ -1011,12 +1139,22 @@
 
 .portal-template-actions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 7px;
+  justify-content: space-between;
   margin-top: 16px;
 }
 
+.portal-template-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
 .portal-template-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-height: 32px;
   padding: 0 10px;
   font-size: 9px;
@@ -1190,6 +1328,278 @@
   margin: 0;
   font-size: 19px;
   letter-spacing: -0.55px;
+}
+
+.portal-template-modal {
+  width: min(100%, 1020px);
+  height: min(88vh, 820px);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.portal-template-modal .portal-drawer-head {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--portal-line);
+  background: var(--portal-bg);
+}
+
+.portal-template-modal-body {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 22px;
+  overflow: hidden;
+  padding: 20px 24px;
+}
+
+.portal-template-fields {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.portal-template-fields > label {
+  min-width: 0;
+  margin: 0;
+}
+
+.portal-template-fields .portal-template-instructions {
+  min-height: 0;
+  flex: 1;
+}
+
+.portal-template-instructions textarea {
+  min-height: 110px;
+  flex: 1;
+}
+
+.portal-template-modal .portal-template-medicines {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 5px 5px 20px;
+  border-top: 0;
+  border-left: 1px solid var(--portal-line);
+  scrollbar-gutter: stable;
+}
+
+.portal-template-modal .portal-template-medicine-list {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--portal-line);
+}
+
+.portal-template-add-medicine {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 12px;
+}
+
+.portal-template-modal-footer {
+  flex: 0 0 auto;
+  padding: 12px 24px;
+  border-top: 1px solid var(--portal-line);
+  background: var(--portal-bg);
+}
+
+.portal-template-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.portal-template-medicine-count {
+  margin-right: auto;
+  padding: 7px 10px;
+  border-radius: 999px;
+  color: var(--portal-teal-dark);
+  background: #dcebe9;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.portal-template-details {
+  width: min(100%, 700px);
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.portal-template-details .portal-drawer-head {
+  margin-bottom: 16px;
+}
+
+.portal-template-details-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.portal-template-details-meta span {
+  padding: 6px 9px;
+  border-radius: 999px;
+  color: var(--portal-teal-dark);
+  background: #dcebe9;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.portal-template-details-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--portal-line);
+}
+
+.portal-template-details-section h3 {
+  margin: 0 0 9px;
+  font-size: 12px;
+}
+
+.portal-template-details-section h3 span {
+  color: var(--portal-muted);
+  font-weight: 500;
+}
+
+.portal-template-details-section > p {
+  margin: 0;
+  color: var(--portal-soft);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.portal-template-details-medicines {
+  display: grid;
+  gap: 9px;
+}
+
+.portal-template-details-medicine {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--portal-bg);
+  box-shadow:
+    inset 2px 2px 4px #cbd4d8,
+    inset -2px -2px 4px #fff;
+}
+
+.portal-template-details-medicine strong {
+  font-size: 11px;
+}
+
+.portal-template-details-medicine dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 16px;
+  margin: 10px 0 0;
+}
+
+.portal-template-details-medicine dl div {
+  min-width: 0;
+}
+
+.portal-template-details-medicine dt {
+  color: var(--portal-muted);
+  font-size: 9px;
+}
+
+.portal-template-details-medicine dd {
+  margin: 3px 0 0;
+  color: var(--portal-soft);
+  font-size: 10px;
+}
+
+.portal-template-details-empty {
+  color: var(--portal-soft);
+  font-size: 10px;
+}
+
+.portal-template-details-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.portal-template-details-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--portal-line);
+}
+
+.portal-template-delete-button {
+  color: #a63e44;
+}
+
+.portal-template-actions .portal-template-card-action {
+  color: var(--portal-ink);
+  background: #e1e8eb;
+}
+
+.portal-template-actions .portal-template-card-action:hover {
+  color: var(--portal-ink);
+  background: #d3dde1;
+}
+
+.portal-template-actions .portal-template-delete-button {
+  margin-left: auto;
+  color: #fff;
+  background: #a63e44;
+}
+
+.portal-template-actions .portal-template-delete-button:hover {
+  color: #fff;
+  background: #843238;
+}
+
+.portal-template-delete-confirmation {
+  width: min(100%, 430px);
+}
+
+.portal-template-delete-message {
+  margin: 18px 0;
+  color: var(--portal-soft);
+  font-size: 12px;
+}
+
+.portal-template-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--portal-line);
+}
+
+.portal-template-delete-confirm-button {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  color: #fff;
+  background: #b43e44;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.portal-template-delete-confirm-button:hover {
+  background: #983238;
+}
+
+.portal-template-delete-confirm-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .portal-drawer-patient {
@@ -1423,6 +1833,190 @@
 .portal-report-modal textarea {
   min-height: 70px;
   resize: vertical;
+}
+
+.portal-template-error {
+  margin: 0 0 12px;
+  color: #b42318;
+  font-size: 10px;
+}
+
+.portal-template-custom-category input {
+  margin-bottom: 0;
+}
+
+.portal-template-field-hint,
+.portal-template-field-error {
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.portal-template-field-hint {
+  color: var(--portal-muted);
+}
+
+.portal-template-field-error {
+  color: #b42318;
+}
+
+.portal-template-medicines {
+  margin: 4px 0 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--portal-line);
+}
+
+.portal-template-medicines-heading h3 {
+  margin: 0;
+  font-size: 12px;
+}
+
+.portal-template-medicines-heading h3 span {
+  margin-left: 4px;
+  color: var(--portal-muted);
+  font-weight: 500;
+}
+
+.portal-template-medicines-heading p {
+  margin: 5px 0 10px;
+  color: var(--portal-soft);
+  font-size: 9px;
+}
+
+.portal-template-medicine-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 10px;
+}
+
+.portal-template-medicine-editor>label {
+  min-width: 0;
+  margin: 0;
+  gap: 5px;
+  font-size: 9px;
+}
+
+.portal-template-medicine-editor>label:first-child {
+  grid-column: 1 / -1;
+}
+
+.portal-template-medicine-editor input,
+.portal-template-medicine-editor select {
+  min-height: 34px;
+  padding: 7px 8px;
+  font-size: 10px;
+}
+
+.portal-template-medicine-duration {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px;
+}
+
+.portal-template-medicine-duration label {
+  min-width: 0;
+  margin: 0;
+  gap: 5px;
+  font-size: 9px;
+}
+
+.portal-template-medicine-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.portal-template-medicine-presets button {
+  height: 28px;
+  flex: 0 0 auto;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--portal-soft);
+  background: var(--portal-bg);
+  box-shadow:
+    2px 2px 4px #cbd4d8,
+    -2px -2px 4px #fff;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.portal-template-medicine-presets button.is-selected {
+  color: var(--portal-teal-dark);
+  background: #dcebe9;
+  box-shadow:
+    inset 2px 2px 4px #cbd4d8,
+    inset -2px -2px 4px #fff;
+}
+
+.portal-template-medicine-presets button:focus-visible {
+  outline: 2px solid var(--portal-teal);
+  outline-offset: 2px;
+}
+
+.portal-template-medicine-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.portal-template-medicine-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 9px;
+  background: var(--portal-bg);
+  box-shadow:
+    inset 2px 2px 4px #cbd4d8,
+    inset -2px -2px 4px #fff;
+}
+
+.portal-template-medicine-row strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 9px;
+}
+
+.portal-template-medicine-chips,
+.portal-template-medicine-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.portal-template-medicine-chips span {
+  padding: 3px 5px;
+  border-radius: 5px;
+  color: var(--portal-soft);
+  background: #e3eaec;
+  font-size: 7px;
+}
+
+.portal-template-medicine-controls button {
+  min-height: 23px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--portal-soft);
+  background: transparent;
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.portal-template-medicine-controls button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.portal-template-medicine-empty {
+  margin: 0;
+  color: var(--portal-muted);
+  font-size: 9px;
 }
 
 .portal-toast {
@@ -1715,6 +2309,57 @@
     display: block;
     border: 0;
     background: #25383c66;
+  }
+}
+
+@media (max-width: 899px) {
+  .portal-template-modal {
+    height: min(88vh, 820px);
+    max-height: 88vh;
+  }
+
+  .portal-template-modal .portal-drawer-head,
+  .portal-template-modal-footer {
+    padding-right: 17px;
+    padding-left: 17px;
+  }
+
+  .portal-template-modal-body {
+    display: block;
+    overflow-y: auto;
+    padding: 16px 17px;
+  }
+
+  .portal-template-fields {
+    gap: 11px;
+  }
+
+  .portal-template-fields .portal-template-instructions {
+    flex: 0 0 auto;
+  }
+
+  .portal-template-instructions textarea {
+    min-height: 120px;
+    flex: 0 0 auto;
+  }
+
+  .portal-template-modal .portal-template-medicines {
+    overflow: visible;
+    margin-top: 16px;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--portal-line);
+    border-left: 0;
+    scrollbar-gutter: auto;
+  }
+
+  .portal-template-modal-actions {
+    gap: 7px;
+  }
+
+  .portal-template-modal-actions .portal-primary-button,
+  .portal-template-modal-actions .portal-secondary-button {
+    padding-right: 11px;
+    padding-left: 11px;
   }
 }
 

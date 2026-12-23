@@ -2,6 +2,7 @@ package com.hms.roles.superadmin.profile;
 
 import com.hms.common.exception.AuthorizationException;
 import com.hms.modules.auth.dto.response.MeResponse;
+import com.hms.modules.auth.service.EmailChangeService;
 import com.hms.modules.auth.service.MeService;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.repository.UserRepository;
@@ -26,11 +27,12 @@ class SuperAdminProfileControllerTest {
     @Mock private AuthorizationService authorization;
     @Mock private UserRepository users;
     @Mock private MeService me;
+    @Mock private EmailChangeService emailChanges;
     private SuperAdminProfileController controller;
     private final UUID userId = UUID.randomUUID();
 
     @BeforeEach
-    void setUp() { controller = new SuperAdminProfileController(authorization, users, me); }
+    void setUp() { controller = new SuperAdminProfileController(authorization, users, me, emailChanges); }
 
     @Test
     void updateRequiresSuperAdminRoleBeforeReadingAnyUser() {
@@ -51,15 +53,15 @@ class SuperAdminProfileControllerTest {
         user.setLastName("Name");
         when(authorization.currentUserId()).thenReturn(userId);
         when(users.findById(userId)).thenReturn(Optional.of(user));
-        when(users.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull("admin@example.com")).thenReturn(List.of());
-        when(me.me(userId)).thenReturn(new MeResponse(userId, "admin@example.com", "Admin", "", "User", "9876543210", null,
+        when(me.me(userId)).thenReturn(new MeResponse(userId, "old@example.com", "Admin", "", "User", "9876543210", null,
                 "ACTIVE", null, null, List.of("SUPER_ADMIN"), List.of(), List.of()));
 
         var response = controller.update(request());
 
-        assertThat(response.data().email()).isEqualTo("admin@example.com");
+        assertThat(response.data().email()).isEqualTo("old@example.com");
         assertThat(user.getOrganizationId()).isNull();
         verify(users).saveAndFlush(user);
+        verify(emailChanges).requestForSelf(userId, null, null, "admin@example.com");
     }
 
     @Test

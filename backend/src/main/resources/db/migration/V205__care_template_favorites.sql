@@ -1,0 +1,2 @@
+ALTER TABLE care_templates
+    ADD COLUMN is_favorite BOOLEAN NOT NULL DEFAULT FALSE;

@@ -15,18 +15,24 @@ public class TenantUrlBuilder {
     private final String baseDomain;
 
     public TenantUrlBuilder(
-            @Value("${hms.tenant.login-url-template:http://{slug}.localhost:5173/login}") String loginTemplate,
-            @Value("${hms.invitation.accept-url-template:http://{slug}.localhost:5173/accept-invitation?token=__TOKEN__}") String invitationTemplate,
-            @Value("${hms.tenant.base-domain:localhost}") String baseDomain) {
+            @Value("${hms.tenant.login-url-template}") String loginTemplate,
+            @Value("${hms.invitation.accept-url-template}") String invitationTemplate,
+            @Value("${hms.tenant.base-domain}") String baseDomain) {
         this.baseDomain = baseDomain.toLowerCase(Locale.ROOT).trim();
         requireTemplate(loginTemplate, SLUG, "Tenant login URL template");
         requireTemplate(invitationTemplate, SLUG, "Invitation URL template");
         requireTemplate(invitationTemplate, TOKEN, "Invitation URL template");
-        validate(loginTemplate.replace(SLUG, "tenant"));
-        validate(invitationTemplate.replace(SLUG, "tenant").replace(TOKEN, "token"));
+        URI login = validate(loginTemplate.replace(SLUG, "tenant"));
+        URI invitation = validate(invitationTemplate.replace(SLUG, "tenant").replace(TOKEN, "token"));
+        validateTenantAuthority(login);
+        validateTenantAuthority(invitation);
+        if (!login.getScheme().equalsIgnoreCase(invitation.getScheme())
+                || login.getPort() != invitation.getPort()) {
+            throw new IllegalArgumentException("Tenant login and invitation URLs must use the same scheme and port");
+        }
         this.loginTemplate = loginTemplate;
         this.invitationTemplate = invitationTemplate;
-        validateInvitationUrl(invitationTemplate.replace(SLUG, "tenant").replace(TOKEN, "token"));
+        validateInvitationUrl(invitation.toString());
     }
 
     public String loginUrl(String slug) {
@@ -43,16 +49,50 @@ public class TenantUrlBuilder {
         return url;
     }
 
-    public void validateInvitationUrl(String url) {
-        validate(url);
-        URI actual = URI.create(url);
+    public String emailChangeVerificationUrl(String slug, String rawToken) {
+        if (rawToken == null || !rawToken.matches("[A-Za-z0-9_-]{32,128}")) {
+            throw new IllegalArgumentException("Email-change token is invalid");
+        }
+        return tenantUrl(slug, "/verify-email-change", "token=" + rawToken);
+    }
+
+    public String passwordResetUrl(String rawToken) {
+        if (rawToken == null || !rawToken.matches("[A-Za-z0-9_-]{32,128}")) {
+            throw new IllegalArgumentException("Password-reset token is invalid");
+        }
+        return tenantUrl(null, "/reset-password", "token=" + rawToken);
+    }
+
+    public String forgotPasswordUrl(String slug) {
+        return tenantUrl(slug, "/forgot-password", "otp=1");
+    }
+
+    private String tenantUrl(String slug, String path, String query) {
         URI canonical = URI.create(invitationTemplate.replace(SLUG, "tenant").replace(TOKEN, "token"));
-        String host = actual.getHost().toLowerCase(Locale.ROOT);
-        String suffix = "." + baseDomain;
-        if (!host.endsWith(suffix)) throw new IllegalArgumentException("Invitation URL must use the canonical tenant authority");
-        validSlug(host.substring(0, host.length() - suffix.length()));
+        String host = slug == null ? baseDomain : validSlug(slug) + "." + baseDomain;
+        try {
+            return new URI(canonical.getScheme(), null, host, canonical.getPort(),
+                    path, query, null).toASCIIString();
+        } catch (java.net.URISyntaxException exception) {
+            throw new IllegalArgumentException("Tenant URL could not be built", exception);
+        }
+    }
+
+    public void validateInvitationUrl(String url) {
+        URI actual = validate(url);
+        validateTenantAuthority(actual);
+        URI canonical = URI.create(invitationTemplate.replace(SLUG, "tenant").replace(TOKEN, "token"));
         if (!actual.getScheme().equalsIgnoreCase(canonical.getScheme()) || actual.getPort() != canonical.getPort())
             throw new IllegalArgumentException("Invitation URL must use the configured scheme and port");
+    }
+
+    private void validateTenantAuthority(URI uri) {
+        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        String suffix = "." + baseDomain;
+        if (!host.endsWith(suffix)) {
+            throw new IllegalArgumentException("Tenant URL must use the canonical tenant authority");
+        }
+        validSlug(host.substring(0, host.length() - suffix.length()));
     }
 
     private static String validSlug(String slug) {
@@ -66,7 +106,7 @@ public class TenantUrlBuilder {
         if (template == null || !template.contains(token)) throw new IllegalArgumentException(name + " must contain " + token);
     }
 
-    private static void validate(String template) {
+    private static URI validate(String template) {
         URI uri = URI.create(template);
         if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
                 || uri.getHost() == null || uri.getUserInfo() != null || uri.getFragment() != null) {
@@ -76,5 +116,6 @@ public class TenantUrlBuilder {
         if (host.startsWith("admin.") || host.startsWith("api.") || host.startsWith("www.")) {
             throw new IllegalArgumentException("Reserved tenant host label is not allowed");
         }
+        return uri;
     }
 }

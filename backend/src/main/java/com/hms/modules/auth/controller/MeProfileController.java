@@ -40,8 +40,11 @@ public class MeProfileController {
     public ResponseEntity<ApiResponse<MeProfileResponse>> update(
             @Valid @RequestBody MeProfileRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(service.updateProfile(request),
-                "Current profile updated", requestId));
+        MeProfileResponse profile = service.updateProfile(request);
+        String message = request.email().equalsIgnoreCase(profile.email())
+                ? "Current profile updated"
+                : "Profile updated. Verify the new email address to complete the change.";
+        return ResponseEntity.ok(ApiResponse.success(profile, message, requestId));
     }
 
     @GetMapping("/photo")

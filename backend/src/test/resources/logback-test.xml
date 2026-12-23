@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/base.xml"/>
+
+    <logger name="com.hms.common.exception.GlobalExceptionHandler" level="OFF"/>
+    <logger name="com.hms.security.tenant.TenantContextFilter" level="WARN"/>
+    <logger name="com.hms.jobs.task.ReportExportDispatchJob" level="ERROR"/>
+
+    <logger name="com.hms.jobs.task.SubscriptionExpiryJob" level="WARN"/>
+    <logger name="org.flywaydb.core.FlywayExecutor" level="WARN"/>
+    <logger name="org.springframework.test.context.support.AnnotationConfigContextLoaderUtils" level="ERROR"/>
+
+    <logger name="org.springframework.web.servlet.DispatcherServlet" level="WARN"/>
+    <logger name="org.springframework.security.web.FilterChainProxy" level="WARN"/>
+    <logger name="org.hibernate.SQL" level="WARN"/>
+</configuration>

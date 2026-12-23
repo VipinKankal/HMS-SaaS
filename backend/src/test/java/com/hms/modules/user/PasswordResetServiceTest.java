@@ -33,6 +33,9 @@ import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.modules.notification.event.NotificationEvent;
 import com.hms.modules.notification.event.NotificationEventPublisher;
+import com.hms.modules.organization.entity.Organization;
+import com.hms.modules.organization.repository.OrganizationRepository;
+import com.hms.modules.auth.service.TenantUrlBuilder;
 import com.hms.modules.user.entity.PasswordResetToken;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.entity.UserCredential;
@@ -40,17 +43,16 @@ import com.hms.modules.user.repository.PasswordResetTokenRepository;
 import com.hms.modules.user.repository.UserRepository;
 import com.hms.modules.user.repository.UserCredentialRepository;
 import com.hms.modules.user.service.PasswordResetService;
+import com.hms.modules.user.service.OtpEligibilityService;
 import com.hms.modules.user.service.RefreshTokenService;
 import com.hms.modules.user.service.UserService;
 @ExtendWith(MockitoExtension.class)
 class PasswordResetServiceTest {
 
-    private static final String RESET_URL_TEMPLATE =
-            "https://app.hms-saas.local/reset-password?token=__TOKEN__";
-
     @Mock private PasswordResetTokenRepository tokens;
     @Mock private UserRepository users;
     @Mock private UserCredentialRepository credentials;
+    @Mock private OrganizationRepository organizations;
     @Mock private UserService userService;
     @Mock private RefreshTokenService refreshTokenService;
     @Mock private LoginAuditService loginAuditService;
@@ -60,8 +62,12 @@ class PasswordResetServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PasswordResetService(tokens, users, credentials, userService,
-                refreshTokenService, loginAuditService, publisher, 30, RESET_URL_TEMPLATE);
+        TenantUrlBuilder tenantUrls = new TenantUrlBuilder(
+                "http://{slug}.localhost:5173/login",
+                "http://{slug}.localhost:5173/accept-invitation?token=__TOKEN__", "localhost");
+        service = new PasswordResetService(tokens, users, credentials, organizations,
+                new OtpEligibilityService(users, credentials, tokens), userService,
+                refreshTokenService, loginAuditService, publisher, 30, tenantUrls);
     }
 
     @Test
@@ -69,7 +75,7 @@ class PasswordResetServiceTest {
         when(users.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull("nobody@example.test"))
         .thenReturn(List.of());
 
-        service.requestReset(null, "nobody@example.test");
+        service.requestPlatformReset("nobody@example.test");
 
         verify(users).findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull("nobody@example.test");
         verify(users, never()).findTop2ByEmailIgnoreCase("nobody@example.test");
@@ -84,19 +90,25 @@ class PasswordResetServiceTest {
         UUID organizationId = UUID.randomUUID();
         User user = activeUser("owner@example.test");
         user.setOrganizationId(organizationId);
+        Organization organization = new Organization();
+        organization.setSlug("green-valley");
         when(users.findTop2ByEmailIgnoreCaseAndOrganizationId("owner@example.test", organizationId))
                 .thenReturn(List.of(user));
         when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(credentials.findByUserIdForUpdate(user.getId())).thenReturn(Optional.of(new UserCredential()));
         when(tokens.findFirstByUserIdOrderByCreatedAtDesc(user.getId())).thenReturn(Optional.empty());
+        when(organizations.findById(organizationId)).thenReturn(Optional.of(organization));
 
-        service.requestHospitalOtp(organizationId, "  OWNER@Example.Test ");
+        assertThat(service.requestHospitalOtp(organizationId, "  OWNER@Example.Test ")).isTrue();
 
         ArgumentCaptor<PasswordResetToken> tokenCaptor = ArgumentCaptor.forClass(PasswordResetToken.class);
         verify(tokens).save(tokenCaptor.capture());
         assertThat(tokenCaptor.getValue().getOtpHash()).isNotBlank();
         assertThat(tokenCaptor.getValue().getOtpExpiresAt()).isAfter(Instant.now());
-        verify(publisher).publish(any(NotificationEvent.class));
+        ArgumentCaptor<NotificationEvent> eventCaptor = ArgumentCaptor.forClass(NotificationEvent.class);
+        verify(publisher).publish(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().templateParams().get("forgotPasswordUrl"))
+                .isEqualTo("http://green-valley.localhost:5173/forgot-password?otp=1");
         verify(loginAuditService).record(eq(user.getId()), eq(organizationId), eq("owner@example.test"),
                 eq("PASSWORD_RESET_OTP_REQUEST"), eq(true), isNull());
     }
@@ -111,12 +123,12 @@ class PasswordResetServiceTest {
         when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(credentials.findByUserIdForUpdate(user.getId())).thenReturn(Optional.empty());
 
-        service.requestHospitalOtp(organizationId, user.getEmail());
+        assertThat(service.requestHospitalOtp(organizationId, user.getEmail())).isFalse();
 
         verify(tokens, never()).save(any());
         verify(publisher, never()).publish(any());
         verify(loginAuditService).record(eq(user.getId()), eq(organizationId), eq(user.getEmail()),
-                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("CREDENTIAL_NOT_FOUND"));
+                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("NO_CREDENTIALS"));
     }
 
     @Test
@@ -128,23 +140,32 @@ class PasswordResetServiceTest {
         User disabled = activeUser("disabled@example.test");
         disabled.setOrganizationId(organizationId);
         disabled.setAccountStatus("DISABLED");
+        User suspended = activeUser("suspended@example.test");
+        suspended.setOrganizationId(organizationId);
+        suspended.setAccountStatus("SUSPENDED");
         when(users.findTop2ByEmailIgnoreCaseAndOrganizationId(pending.getEmail(), organizationId))
                 .thenReturn(List.of(pending));
         when(users.findTop2ByEmailIgnoreCaseAndOrganizationId(disabled.getEmail(), organizationId))
                 .thenReturn(List.of(disabled));
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId(suspended.getEmail(), organizationId))
+                .thenReturn(List.of(suspended));
         when(users.findByIdForUpdate(pending.getId())).thenReturn(Optional.of(pending));
         when(users.findByIdForUpdate(disabled.getId())).thenReturn(Optional.of(disabled));
+        when(users.findByIdForUpdate(suspended.getId())).thenReturn(Optional.of(suspended));
 
         service.requestHospitalOtp(organizationId, pending.getEmail());
         service.requestHospitalOtp(organizationId, disabled.getEmail());
+        service.requestHospitalOtp(organizationId, suspended.getEmail());
 
         verify(credentials, never()).findByUserIdForUpdate(any());
         verify(tokens, never()).save(any());
         verify(publisher, never()).publish(any());
         verify(loginAuditService).record(eq(pending.getId()), eq(organizationId), eq(pending.getEmail()),
-                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("ACCOUNT_PENDING_ACTIVATION"));
+                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("PENDING_ACTIVATION"));
         verify(loginAuditService).record(eq(disabled.getId()), eq(organizationId), eq(disabled.getEmail()),
                 eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("ACCOUNT_DISABLED"));
+        verify(loginAuditService).record(eq(suspended.getId()), eq(organizationId), eq(suspended.getEmail()),
+                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("ACCOUNT_SUSPENDED"));
     }
 
     @Test
@@ -163,7 +184,7 @@ class PasswordResetServiceTest {
         verify(tokens, never()).save(any());
         verify(publisher, never()).publish(any());
         verify(loginAuditService).record(eq(user.getId()), eq(organizationId), eq(user.getEmail()),
-                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("EMPLOYMENT_INACTIVE"));
+                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("ACCOUNT_INACTIVE"));
     }
 
     @Test
@@ -182,7 +203,7 @@ class PasswordResetServiceTest {
         verify(tokens, never()).save(any());
         verify(publisher, never()).publish(any());
         verify(loginAuditService).record(isNull(), eq(requestOrganization), eq(user.getEmail()),
-                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("ACCOUNT_NOT_FOUND"));
+                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("EMAIL_NOT_FOUND"));
     }
 
     @Test
@@ -199,10 +220,56 @@ class PasswordResetServiceTest {
         when(credentials.findByUserIdForUpdate(user.getId())).thenReturn(Optional.of(new UserCredential()));
         when(tokens.findFirstByUserIdOrderByCreatedAtDesc(user.getId())).thenReturn(Optional.of(previous));
 
+        assertThat(service.requestHospitalOtp(organizationId, user.getEmail())).isFalse();
+
+        verify(tokens, never()).save(any());
+        verify(publisher, never()).publish(any());
+        verify(loginAuditService).record(eq(user.getId()), eq(organizationId), eq(user.getEmail()),
+                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("OTP_COOLDOWN"));
+    }
+
+    @Test
+    void hospitalOtpDoesNotStartAnotherInProgressChallengeAfterCooldown() {
+        UUID organizationId = UUID.randomUUID();
+        User user = activeUser("owner@example.test");
+        user.setOrganizationId(organizationId);
+        UserCredential credential = new UserCredential();
+        PasswordResetToken previous = resetToken(user.getId(), "unused", Instant.now().plusSeconds(600));
+        previous.setOtpHash("hashed-otp");
+        previous.setOtpExpiresAt(Instant.now().plusSeconds(300));
+        previous.setLastSentAt(Instant.now().minusSeconds(120));
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId(user.getEmail(), organizationId))
+                .thenReturn(List.of(user));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(credentials.findByUserIdForUpdate(user.getId())).thenReturn(Optional.of(credential));
+        when(tokens.findFirstByUserIdOrderByCreatedAtDesc(user.getId())).thenReturn(Optional.of(previous));
+
         service.requestHospitalOtp(organizationId, user.getEmail());
 
         verify(tokens, never()).save(any());
         verify(publisher, never()).publish(any());
+        verify(loginAuditService).record(eq(user.getId()), eq(organizationId), eq(user.getEmail()),
+                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("OTP_IN_PROGRESS"));
+    }
+
+    @Test
+    void hospitalOtpSuppressesLockedCredentialsAndAuditsTheReason() {
+        UUID organizationId = UUID.randomUUID();
+        User user = activeUser("locked@example.test");
+        user.setOrganizationId(organizationId);
+        UserCredential credential = new UserCredential();
+        credential.setLockedUntil(Instant.now().plusSeconds(600));
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId(user.getEmail(), organizationId))
+                .thenReturn(List.of(user));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(credentials.findByUserIdForUpdate(user.getId())).thenReturn(Optional.of(credential));
+
+        service.requestHospitalOtp(organizationId, user.getEmail());
+
+        verify(tokens, never()).save(any());
+        verify(publisher, never()).publish(any());
+        verify(loginAuditService).record(eq(user.getId()), eq(organizationId), eq(user.getEmail()),
+                eq("PASSWORD_RESET_OTP_REQUEST"), eq(false), eq("ACCOUNT_LOCKED"));
     }
 
     @Test
@@ -231,10 +298,12 @@ class PasswordResetServiceTest {
     void ambiguousEmailNeverResetsEitherAccount() {
         User first = activeUser("one@example.test");
         User second = activeUser("two@example.test");
-        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId("shared@example.test", first.getOrganizationId()))
+        first.setOrganizationId(null);
+        second.setOrganizationId(null);
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull("shared@example.test"))
                 .thenReturn(List.of(first, second));
 
-        service.requestReset(first.getOrganizationId(), "shared@example.test");
+        service.requestPlatformReset("shared@example.test");
 
         verify(tokens, never()).save(any());
         verify(publisher, never()).publish(any());
@@ -246,10 +315,11 @@ class PasswordResetServiceTest {
     void inactiveAccountNeverReceivesAResetLink() {
         User user = activeUser("locked@example.test");
         user.setStatus("INACTIVE");
-        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId("locked@example.test", user.getOrganizationId()))
+        user.setOrganizationId(null);
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull("locked@example.test"))
                 .thenReturn(List.of(user));
 
-        service.requestReset(user.getOrganizationId(), "locked@example.test");
+        service.requestPlatformReset("locked@example.test");
 
         verify(tokens, never()).save(any());
         verify(publisher, never()).publish(any());
@@ -258,12 +328,29 @@ class PasswordResetServiceTest {
     }
 
     @Test
-    void requestResetStoresOnlyTheHashAndPublishesADeliverableOneTimeLink() {
-        User user = activeUser("user@example.test");
-        when(users.findTop2ByEmailIgnoreCaseAndOrganizationId("user@example.test", user.getOrganizationId()))
+    void pendingPlatformAccountNeverReceivesAResetLink() {
+        User user = activeUser("pending@example.test");
+        user.setOrganizationId(null);
+        user.setAccountStatus("PENDING_ACTIVATION");
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull(user.getEmail()))
                 .thenReturn(List.of(user));
 
-        service.requestReset(user.getOrganizationId(), "user@example.test");
+        service.requestPlatformReset(user.getEmail());
+
+        verify(tokens, never()).save(any());
+        verify(publisher, never()).publish(any());
+        verify(loginAuditService).record(eq(user.getId()), isNull(), eq(user.getEmail()),
+                eq("PASSWORD_RESET_REQUEST"), eq(false), eq("ACCOUNT_PENDING_ACTIVATION"));
+    }
+
+    @Test
+    void requestResetStoresOnlyTheHashAndPublishesADeliverableOneTimeLink() {
+        User user = activeUser("user@example.test");
+        user.setOrganizationId(null);
+        when(users.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull("user@example.test"))
+                .thenReturn(List.of(user));
+
+        service.requestPlatformReset("user@example.test");
 
         ArgumentCaptor<PasswordResetToken> tokenCaptor = ArgumentCaptor.forClass(PasswordResetToken.class);
         verify(tokens).save(tokenCaptor.capture());
@@ -278,15 +365,16 @@ class PasswordResetServiceTest {
         assertThat(stored.getTokenHash()).hasSize(64);
 
         String resetUrl = (String) event.templateParams().get("resetUrl");
+        assertThat(resetUrl).startsWith("http://localhost:5173/reset-password?token=");
         String rawToken = resetUrl.substring(resetUrl.indexOf("token=") + "token=".length());
         assertThat(stored.getTokenHash()).isEqualTo(sha256Hex(rawToken));
 
         assertThat(event.channel()).isEqualTo("EMAIL");
         assertThat(event.templateCode()).isEqualTo("PASSWORD_RESET");
         assertThat(event.recipient()).isEqualTo("user@example.test");
-        assertThat(event.organizationId()).isEqualTo(user.getOrganizationId());
+        assertThat(event.organizationId()).isNull();
         assertThat(event.userId()).isEqualTo(user.getId());
-        verify(loginAuditService).record(eq(user.getId()), eq(user.getOrganizationId()),
+        verify(loginAuditService).record(eq(user.getId()), isNull(),
                 eq("user@example.test"), eq("PASSWORD_RESET_REQUEST"), eq(true), isNull());
     }
 
@@ -380,6 +468,22 @@ class PasswordResetServiceTest {
         User user = activeUser(userId, "user@example.test");
         user.setStatus("INACTIVE");
         String rawUrlToken = "inactive-token";
+        PasswordResetToken stored = resetToken(userId, sha256Hex(rawUrlToken), Instant.now().plusSeconds(600));
+        stubResetToken(rawUrlToken, stored, user);
+
+        assertThatThrownBy(() -> service.resetPassword(new ResetPasswordRequest(rawUrlToken, "Changed-pass-12345!")))
+                .isInstanceOf(UnauthorizedException.class);
+
+        verify(userService, never()).setPassword(any(), any(), anyBoolean());
+        verify(refreshTokenService, never()).revokeAllForPasswordResetInIdOrder(any());
+    }
+
+    @Test
+    void resetForPendingAccountStatusFailsClosed() {
+        UUID userId = UUID.randomUUID();
+        User user = activeUser(userId, "pending@example.test");
+        user.setAccountStatus("PENDING_ACTIVATION");
+        String rawUrlToken = "pending-account-token";
         PasswordResetToken stored = resetToken(userId, sha256Hex(rawUrlToken), Instant.now().plusSeconds(600));
         stubResetToken(rawUrlToken, stored, user);
 

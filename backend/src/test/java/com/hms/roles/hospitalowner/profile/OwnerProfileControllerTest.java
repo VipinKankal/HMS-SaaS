@@ -3,6 +3,7 @@ package com.hms.roles.hospitalowner.profile;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.ConflictException;
 import com.hms.modules.auth.dto.response.MeResponse;
+import com.hms.modules.auth.service.EmailChangeService;
 import com.hms.modules.auth.service.MeService;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.repository.UserRepository;
@@ -35,13 +36,14 @@ class OwnerProfileControllerTest {
     @Mock private UserRepository users;
     @Mock private MeService me;
     @Mock private JdbcTemplate jdbc;
+    @Mock private EmailChangeService emailChanges;
     private OwnerProfileController controller;
     private final UUID userId = UUID.randomUUID();
     private final UUID organizationId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
-        controller = new OwnerProfileController(authorization, users, me, jdbc);
+        controller = new OwnerProfileController(authorization, users, me, jdbc, emailChanges);
         lenient().when(authorization.currentUser()).thenReturn(
                 new AuthenticatedUser(userId, organizationId, null,
                         Set.of("HOSPITAL_OWNER"), Set.of(), 1));
@@ -81,16 +83,17 @@ class OwnerProfileControllerTest {
         User user = user();
         when(authorization.currentUserId()).thenReturn(userId);
         when(users.findById(userId)).thenReturn(Optional.of(user));
-        when(me.me(userId)).thenReturn(new MeResponse(userId, "new@example.com", "New", "", "Name", "9876543210", null,
+        when(me.me(userId)).thenReturn(new MeResponse(userId, "old@example.com", "New", "", "Name", "9876543210", null,
                 "ACTIVE", organizationId, null, List.of("HOSPITAL_OWNER"), List.of(), List.of()));
 
         var response = controller.update(request());
 
-        assertThat(response.data().email()).isEqualTo("new@example.com");
+        assertThat(response.data().email()).isEqualTo("old@example.com");
         assertThat(user.getFirstName()).isEqualTo("New");
         assertThat(user.getLastName()).isEqualTo("Name");
         assertThat(user.getOrganizationId()).isEqualTo(organizationId);
         verify(users).saveAndFlush(user);
+        verify(emailChanges).requestForSelf(userId, organizationId, null, "new@example.com");
     }
 
     @Test

@@ -70,8 +70,11 @@ public class UserController {
             @PathVariable UUID userId,
             @Valid @RequestBody UserUpdateRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                userAdminService.update(userId, request), "User updated", requestId));
+        UserResponse user = userAdminService.update(userId, request);
+        String message = request.email().equalsIgnoreCase(user.email())
+                ? "User updated"
+                : "User updated. Verify the new email address to complete the change.";
+        return ResponseEntity.ok(ApiResponse.success(user, message, requestId));
     }
     @PatchMapping("/{userId}/status")
     public ResponseEntity<ApiResponse<UserResponse>> changeStatus(

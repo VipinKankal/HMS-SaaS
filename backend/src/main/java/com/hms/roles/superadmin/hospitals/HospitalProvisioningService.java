@@ -40,7 +40,7 @@ public class HospitalProvisioningService {
             HospitalOwnerInvitationService invitations,
             BranchOnboardingRepository onboardings,
             HospitalUrlService hospitalUrls,
-            @Value("${hms.tenant.login-url-template:http://{slug}.vishukankal.com/login}") String hospitalLoginUrlTemplate) {
+            @Value("${hms.tenant.login-url-template:http://{slug}.localhost:5173/login}") String hospitalLoginUrlTemplate) {
         this.access=access; this.idempotency=idempotency; this.organizations=organizations; this.branches=branches;
         this.subscriptions=subscriptions; this.invitations=invitations;
         this.onboardings=onboardings;

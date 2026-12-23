@@ -429,7 +429,7 @@ public class AuthService {
 
     @Transactional
     public void forgotPassword(ForgotPasswordRequest request) {
-        passwordResetService.requestReset(null, request.email());
+        passwordResetService.requestPlatformReset(request.email());
     }
 
     @Transactional

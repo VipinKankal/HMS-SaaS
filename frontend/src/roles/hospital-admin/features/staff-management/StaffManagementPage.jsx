@@ -25,6 +25,7 @@ import {
   getStaffProfile,
   getStaffDirectory,
   resendStaffInvitation,
+  sendStaffPasswordReset,
   changeStaffEmploymentStatus,
 } from './services/staffApi';
 
@@ -43,7 +44,7 @@ export function StaffManagement() {
   const [selectedId, setSelectedId] = useState(null);
   const [formRecord, setFormRecord] = useState(undefined);
   const [workflow, setWorkflow] = useState(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(null);
   const loadSequence = useRef(0);
   const activeCount = staff.filter((member) => member.status === 'Active').length;
   const inactiveCount = staff.filter((member) => member.status === 'Inactive').length;
@@ -128,9 +129,9 @@ export function StaffManagement() {
       return matchesQuery && matchesRole && matchesStatus;
     });
   }, [roleFilter, search, staff, statusFilter]);
-  const showNotice = (message) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(''), 3400);
+  const showNotice = (message, type = 'success') => {
+    setNotice({ message, type });
+    window.setTimeout(() => setNotice(null), 3400);
   };
   const refreshProfile = async (staffId) => {
     try {
@@ -208,12 +209,27 @@ export function StaffManagement() {
   };
   const resendInvitation = async () => {
     if (!selectedId) return;
+    setProfileError('');
     try {
       await resendStaffInvitation(selectedId);
       await refreshProfile(selectedId);
-      showNotice('Staff activation email resent.');
+      showNotice('Staff activation invitation sent.');
     } catch (error) {
-      showNotice(error.message || 'Unable to resend the staff activation email.');
+      const message = error.message || 'Unable to send the staff activation invitation.';
+      setProfileError(message);
+      showNotice(message, 'error');
+    }
+  };
+  const sendPasswordReset = async () => {
+    if (!selectedId) return;
+    setProfileError('');
+    try {
+      await sendStaffPasswordReset(selectedId);
+      showNotice('Password reset email sent.');
+    } catch (error) {
+      const message = error.message || 'Unable to send the password reset email.';
+      setProfileError(message);
+      showNotice(message, 'error');
     }
   };
   const resetFilters = () => {
@@ -466,10 +482,13 @@ export function StaffManagement() {
         </span>
       </footer>
       {notice && (
-        <div className="toast-message" role="status">
-          <span className="toast-check">{'\u2713'}</span>
-          {notice}
-          <button onClick={() => setNotice('')} aria-label="Dismiss notification">
+        <div
+          className={`toast-message ${notice.type === 'error' ? 'toast-error' : ''}`}
+          role={notice.type === 'error' ? 'alert' : 'status'}
+        >
+          <span className="toast-check">{notice.type === 'error' ? '!' : '\u2713'}</span>
+          {notice.message}
+          <button onClick={() => setNotice(null)} aria-label="Dismiss notification">
             <X size={15} />
           </button>
         </div>
@@ -483,6 +502,7 @@ export function StaffManagement() {
           onStatus={() => setWorkflow({ action: 'status', member: displayedMember })}
           onRemove={() => setWorkflow({ action: 'remove', member: displayedMember })}
           onResendInvitation={resendInvitation}
+          onSendPasswordReset={sendPasswordReset}
         />
       )}
       {formRecord !== undefined && (

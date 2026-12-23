@@ -8,9 +8,11 @@ import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.staff.dto.request.StaffAccountStatusRequest;
 import com.hms.modules.staff.dto.response.StaffAccountAccessResponse;
+import com.hms.modules.staff.dto.response.StaffInvitationResponse;
 import com.hms.modules.user.entity.User;
 import com.hms.modules.user.entity.UserCredential;
 import com.hms.modules.user.repository.RefreshTokenRepository;
@@ -160,14 +162,24 @@ public class StaffAccessService {
         User staff = scope.requireStaff(staffId);
         guard.requireNonPrivilegedTarget(staff);
         guard.requireNotSelf(staff);
-        if (STATUS_PENDING_ACTIVATION.equals(staff.getAccountStatus())) {
-            invitationService.resendForStaff(staffId);
-        } else {
-            passwordResetService.requestReset(staff.getOrganizationId(), staff.getEmail());
+        if (!STATUS_ACTIVE.equals(staff.getAccountStatus())
+                || credentialRepository.findByUserId(staffId).isEmpty()) {
+            throw new ConflictException("ACCOUNT_NOT_ACTIVATED",
+                    "This account is not activated. Use Resend activation invitation instead.");
         }
+        passwordResetService.requestReset(staff.getOrganizationId(), staff.getEmail());
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "STAFF_PASSWORD_RESET_REQUESTED", ENTITY_TYPE, staffId)
                 .withOrganization(staff.getOrganizationId()));
+    }
+
+    @Transactional
+    public StaffInvitationResponse resendActivationInvitation(UUID staffId) {
+        authorizationService.requirePermission("USER_UPDATE");
+        User staff = scope.requireStaff(staffId);
+        guard.requireNonPrivilegedTarget(staff);
+        guard.requireNotSelf(staff);
+        return invitationService.resendForStaff(staffId);
     }
 
     @Transactional

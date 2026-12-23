@@ -1306,6 +1306,18 @@ h1 {
   background: #73bf8c;
   font-weight: 800;
 }
+.toast-message.toast-error {
+  border-color: #704141;
+  background: #2b1919;
+  color: #f0caca;
+}
+.toast-error .toast-check {
+  color: #351111;
+  background: #e58b8b;
+}
+.toast-error button {
+  color: #d3a2a2;
+}
 .toast-message button {
   display: grid;
   place-items: center;

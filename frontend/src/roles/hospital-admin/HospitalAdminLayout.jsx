@@ -188,6 +188,7 @@ export default function HospitalAdminLayout() {
     };
   }, [activeModule, dashboardReload]);
   useEffect(() => {
+    if (activeModule !== 'facilities') return undefined;
     let active = true;
     const loadInventory = async () => {
       setInventoryLoading(true);
@@ -218,7 +219,7 @@ export default function HospitalAdminLayout() {
     return () => {
       active = false;
     };
-  }, [inventoryReload]);
+  }, [activeModule, inventoryReload]);
   const selectedRecord = useMemo(() => {
     if (!selected) return null;
     const rows = selected.kind === 'ward' ? wards : selected.kind === 'room' ? rooms : beds;

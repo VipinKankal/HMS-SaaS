@@ -21,6 +21,7 @@ export function StaffProfilePanel({
   onStatus,
   onRemove,
   onResendInvitation,
+  onSendPasswordReset,
 }) {
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -148,6 +149,18 @@ export function StaffProfilePanel({
               <span>
                 <strong>Resend activation email</strong>
                 <small>Send a new staff account invitation</small>
+              </span>
+              <ChevronRight size={15} />
+            </button>
+          )}
+          {member.accountStatus === 'Active' && onSendPasswordReset && (
+            <button onClick={onSendPasswordReset}>
+              <span className="drawer-action-icon status-action-icon">
+                <MailPlus size={15} />
+              </span>
+              <span>
+                <strong>Send password reset</strong>
+                <small>Email a password reset link to this staff account</small>
               </span>
               <ChevronRight size={15} />
             </button>

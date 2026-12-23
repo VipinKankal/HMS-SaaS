@@ -561,8 +561,11 @@ public class AuthController {
             HttpServletRequest httpRequest,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         UUID tenantId = tenantHostResolver.requireKnownOrganizationForLogin(httpRequest.getServerName());
-        if (tenantId == null) authService.forgotPassword(request);
-        else authService.requestHospitalPasswordOtp(tenantId, request.email());
+        if (tenantId == null) {
+            authService.forgotPassword(new ForgotPasswordRequest(request.email(), null));
+        } else {
+            authService.requestHospitalPasswordOtp(tenantId, request.email());
+        }
         return ResponseEntity.ok(ApiResponse.success(null,
                 "If an account exists for this email, password reset instructions have been sent", requestId));
     }

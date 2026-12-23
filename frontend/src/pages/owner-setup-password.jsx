@@ -25,8 +25,8 @@ export function OwnerSetupPasswordPage() {
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!active) return;
-        if (!response.ok || !body.data?.valid || body.data.roleCode !== 'HOSPITAL_OWNER') {
-          setError(body.message || 'This owner invitation is invalid or expired.');
+        if (!response.ok || body.success === false || !body.data?.valid || body.data.roleCode !== 'HOSPITAL_OWNER') {
+          setError(body.error?.message || body.message || 'This owner invitation is invalid or expired.');
           return;
         }
         setInvitation(body.data);
@@ -64,7 +64,9 @@ export function OwnerSetupPasswordPage() {
         }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || body.error?.message || 'Password setup failed.');
+      if (!response.ok || body.success === false) {
+        throw new Error(body.error?.message || body.message || 'Password setup failed.');
+      }
       setSuccess(true);
     } catch (setupError) {
       setError(setupError.message || 'Password setup failed.');

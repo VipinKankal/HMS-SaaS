@@ -79,6 +79,46 @@ describe('hospital password reset screens', () => {
     expect(await screen.findByText(/Try again in about 3 minutes/)).toBeTruthy();
   });
 
+  it('shows nested backend error details for non-2xx responses', async () => {
+    apiFetch.mockResolvedValue({
+      ok: false,
+      status: 400,
+      headers: new Headers(),
+      json: async () => ({
+        success: false,
+        error: { code: 'PASSWORD_RESET_TOKEN_INVALID', message: 'Password reset token is invalid or has expired' },
+      }),
+    });
+    start();
+    fireEvent.change(document.querySelector('input[type="email"]'), {
+      target: { value: 'owner@hospital.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send OTP' }));
+
+    expect(await screen.findByText('Password reset token is invalid or has expired')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Verify OTP' })).toBeNull();
+  });
+
+  it('rejects a 2xx response with success false and shows its nested error', async () => {
+    apiFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({
+        success: false,
+        error: { code: 'OTP_UNAVAILABLE', message: 'Unable to send a code right now.' },
+      }),
+    });
+    start();
+    fireEvent.change(document.querySelector('input[type="email"]'), {
+      target: { value: 'owner@hospital.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send OTP' }));
+
+    expect(await screen.findByText('Unable to send a code right now.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Verify OTP' })).toBeNull();
+  });
+
   it('keeps the password form open when confirmation does not match', async () => {
     await reachPasswordStep();
     const [password, confirm] = document.querySelectorAll('input[type="password"]');

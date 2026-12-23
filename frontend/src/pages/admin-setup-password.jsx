@@ -39,11 +39,11 @@ export function AdminSetupPasswordPage() {
         }),
       });
       const data = await res.json();
-      if (res.ok) {
-        setSuccess(true);
-      } else {
+      if (!res.ok || data.success === false) {
         setError(data.error?.message || data.message || 'Setup failed');
+        return;
       }
+      setSuccess(true);
     } catch (err) {
       setError(err.message || 'Setup failed');
     } finally {

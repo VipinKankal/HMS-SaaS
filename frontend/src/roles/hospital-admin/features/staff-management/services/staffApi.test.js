@@ -5,6 +5,8 @@ import {
   createStaff,
   updateStaff,
   getStaffProfile,
+  resendStaffInvitation,
+  sendStaffPasswordReset,
   buildStaffOnboardPayload,
   changeStaffEmploymentStatus,
 } from './staffApi';
@@ -220,6 +222,67 @@ describe('staff API adapter', () => {
       phone: '+12025550112',
       employmentStatus: 'INACTIVE',
       reason: 'Leaving the organization',
+    });
+  });
+
+  it('rejects unsuccessful API envelopes and preserves the domain error for invitation resend', async () => {
+    apiFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: false,
+        error: { code: 'INVITATION_NOT_FOUND', message: 'No pending invitation exists.' },
+      }),
+    });
+    await expect(resendStaffInvitation('staff-id')).rejects.toMatchObject({
+      message: 'No pending invitation exists.',
+      code: 'INVITATION_NOT_FOUND',
+      status: 200,
+    });
+  });
+
+  it('posts activation resends to the invitation-specific endpoint', async () => {
+    apiFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: {} }),
+    });
+
+    await resendStaffInvitation('staff-id');
+
+    expect(apiFetch).toHaveBeenCalledWith('/api/v1/staff/staff-id/access/resend-invitation', {
+      method: 'POST',
+    });
+  });
+
+  it('posts password reset requests to the password-reset endpoint', async () => {
+    apiFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: null }),
+    });
+
+    await sendStaffPasswordReset('staff-id');
+
+    expect(apiFetch).toHaveBeenCalledWith('/api/v1/staff/staff-id/access/password-reset', {
+      method: 'POST',
+    });
+  });
+
+  it('rejects non-2xx invitation responses even when the response envelope says success', async () => {
+    apiFetch.mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({
+        success: true,
+        error: { code: 'INVITATION_NOT_FOUND', message: 'Invitation not found.' },
+      }),
+    });
+
+    await expect(resendStaffInvitation('staff-id')).rejects.toMatchObject({
+      message: 'Invitation not found.',
+      code: 'INVITATION_NOT_FOUND',
+      status: 404,
     });
   });
 });

@@ -2,6 +2,8 @@ package com.hms.modules.invitation;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
@@ -25,6 +27,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.modules.auth.service.TenantHostResolver;
@@ -33,6 +36,7 @@ import com.hms.modules.auth.service.TenantHostResolver.HostType;
 import com.hms.modules.branch.entity.Branch;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.security.AuthorizationService;
 import com.hms.security.PlatformAccessService;
@@ -171,6 +175,96 @@ class HospitalOwnerInvitationServiceTest {
         assertThat(event.getValue().templateParams())
                 .containsEntry("mainBranchName", "City Main")
                 .containsEntry("hospitalUrl", "http://city-general.vishukankal.com/login");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"EXPIRED", "REVOKED", "FAILED"})
+    void resendReissuesExpiredRevokedAndFailedInvitations(String status) {
+        UUID organizationId = UUID.randomUUID();
+        HospitalOwnerInvitation existing = pendingInvitation(
+                organizationId, "owner@example.com", "HOSPITAL_OWNER", null);
+        existing.setStatus(status);
+        existing.setTokenHash("old-hash");
+        existing.setCreatedAt(Instant.now().minusSeconds(600));
+        if (HospitalOwnerInvitation.STATUS_EXPIRED.equals(status)) {
+            existing.setExpiresAt(Instant.now().minusSeconds(60));
+        }
+        Organization organization = mock(Organization.class);
+        when(organization.getId()).thenReturn(organizationId);
+        when(organization.getName()).thenReturn("City General Hospital");
+        when(organization.getSlug()).thenReturn("city-general");
+        Map<UUID, HospitalOwnerInvitation> savedInvitations = new HashMap<>();
+        savedInvitations.put(existing.getId(), existing);
+        when(repository.findById(any())).thenAnswer(invocation ->
+                Optional.ofNullable(savedInvitations.get(invocation.getArgument(0))));
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
+        var onboarding = new com.hms.modules.onboarding.entity.BranchOnboarding();
+        onboarding.setRequestSource("SUPER_ADMIN_ONBOARDING");
+        when(onboardingRepository.findByOrganizationIdOrderByCreatedAtDesc(organizationId))
+                .thenReturn(List.of(onboarding));
+        when(repository.existsByOrganizationIdAndEmailAndStatus(
+                organizationId, "owner@example.com", HospitalOwnerInvitation.STATUS_PENDING)).thenReturn(false);
+        when(repository.save(any(HospitalOwnerInvitation.class))).thenAnswer(invocation -> {
+            HospitalOwnerInvitation entity = invocation.getArgument(0);
+            if (entity.getId() == null) entity.setId(UUID.randomUUID());
+            savedInvitations.put(entity.getId(), entity);
+            return entity;
+        });
+        when(invitationTokenService.tokenFor(any(HospitalOwnerInvitation.class))).thenAnswer(invocation -> {
+            HospitalOwnerInvitation entity = invocation.getArgument(0);
+            return entity.getId() + ":" + entity.getExpiresAt().toEpochMilli();
+        });
+
+        HospitalOwnerInvitationResponse response = service.resend(existing.getId());
+
+        assertThat(response.id()).isNotEqualTo(existing.getId());
+        assertThat(response.status()).isEqualTo(HospitalOwnerInvitation.STATUS_PENDING);
+        assertThat(response.expiresAt()).isAfter(Instant.now());
+        ArgumentCaptor<HospitalOwnerInvitation> saved = ArgumentCaptor.forClass(HospitalOwnerInvitation.class);
+        verify(repository, org.mockito.Mockito.atLeastOnce()).save(saved.capture());
+        assertThat(saved.getAllValues().get(saved.getAllValues().size() - 1).getTokenHash())
+                .isNotEqualTo("old-hash").hasSize(64);
+        assertThat(existing.getStatus()).isEqualTo(status);
+        verify(auditService).record(org.mockito.ArgumentMatchers.argThat(entry ->
+                entry.action().equals("INVITATION_REISSUED")));
+        verify(notificationPublisher).publish(any(NotificationEvent.class));
+    }
+
+    @Test
+    void createRejectsAnExistingOwnerAccount() {
+        UUID organizationId = UUID.randomUUID();
+        Organization organization = mock(Organization.class);
+        when(organization.getId()).thenReturn(organizationId);
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
+        var onboarding = new com.hms.modules.onboarding.entity.BranchOnboarding();
+        onboarding.setRequestSource("SUPER_ADMIN_ONBOARDING");
+        when(onboardingRepository.findByOrganizationIdOrderByCreatedAtDesc(organizationId))
+                .thenReturn(List.of(onboarding));
+        when(userRepository.existsByEmailIgnoreCaseAndOrganizationId("owner@example.com", organizationId))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(new HospitalOwnerInvitationRequest(
+                organizationId, "owner@example.com", "HOSPITAL_OWNER", null)))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(error -> assertThat(((ConflictException) error).getCode()).isEqualTo("USER_EMAIL_EXISTS"));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void resendRejectsAnExistingAdministratorAccount() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        HospitalOwnerInvitation invitation = pendingInvitation(
+                organizationId, "admin@example.com", "HOSPITAL_ADMIN", branchId);
+        invitation.setCreatedAt(Instant.now().minusSeconds(600));
+        when(repository.findById(invitation.getId())).thenReturn(Optional.of(invitation));
+        when(userRepository.existsByEmailIgnoreCaseAndOrganizationId("admin@example.com", organizationId))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.resend(invitation.getId()))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(error -> assertThat(((ConflictException) error).getCode()).isEqualTo("USER_EMAIL_EXISTS"));
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -361,7 +455,7 @@ class HospitalOwnerInvitationServiceTest {
     }
 
     @Test
-    void acceptRejectsExpiredInvitation() {
+    void acceptRejectsExpiredInvitation() throws NoSuchMethodException {
         UUID organizationId = UUID.randomUUID();
         HospitalOwnerInvitation invitation = pendingInvitation(organizationId, "owner@example.com", null, null);
         invitation.setExpiresAt(Instant.now().minusSeconds(60));
@@ -371,6 +465,27 @@ class HospitalOwnerInvitationServiceTest {
                 "raw-token", "owner@example.com", "Jane", null, "Doe", null, "Secret123!"), HOSPITAL_HOST))
                 .isInstanceOf(BusinessValidationException.class);
         assertThat(invitation.getStatus()).isEqualTo(HospitalOwnerInvitation.STATUS_EXPIRED);
+        verify(repository).save(invitation);
+        Class<?>[] rollbackExceptions = HospitalOwnerInvitationService.class
+                .getMethod("accept", InvitationAcceptRequest.class, String.class)
+                .getAnnotation(Transactional.class).noRollbackFor();
+        assertThat(rollbackExceptions).hasSize(1);
+        assertThat(rollbackExceptions[0].getSimpleName()).isEqualTo("InvitationExpiredException");
+    }
+
+    @Test
+    void resendRequiresOrganizationScopeForOwnerIssuedInvitations() {
+        UUID organizationId = UUID.randomUUID();
+        HospitalOwnerInvitation invitation = pendingInvitation(
+                organizationId, "owner@example.com", "HOSPITAL_OWNER", null);
+        when(repository.findById(invitation.getId())).thenReturn(Optional.of(invitation));
+        when(authorization.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        doThrow(new UnauthorizedException("ORGANIZATION_ACCESS_DENIED", "Not authorized"))
+                .when(authorization).requireOrganizationMatch(organizationId);
+
+        assertThatThrownBy(() -> service.resend(invitation.getId()))
+                .isInstanceOf(UnauthorizedException.class);
+        verify(repository, never()).save(any());
     }
 
     @Test

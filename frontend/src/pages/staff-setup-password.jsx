@@ -26,7 +26,7 @@ export function StaffSetupPasswordPage() {
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!active) return;
-        if (!response.ok || !body.data?.valid) {
+        if (!response.ok || body.success === false || !body.data?.valid) {
           setError(body.error?.message || body.message || 'This staff invitation is invalid or expired.');
           return;
         }
@@ -57,7 +57,7 @@ export function StaffSetupPasswordPage() {
         body: JSON.stringify({ token, password }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) {
+      if (!response.ok || body.success === false) {
         throw new Error(body.error?.message || body.message || 'Password setup failed.');
       }
       setSuccess(true);

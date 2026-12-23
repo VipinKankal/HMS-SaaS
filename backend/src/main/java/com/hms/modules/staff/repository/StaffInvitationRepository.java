@@ -33,6 +33,15 @@ public interface StaffInvitationRepository extends JpaRepository<StaffInvitation
 
     Optional<StaffInvitation> findFirstByUserIdAndStatus(UUID userId, String status);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from StaffInvitation i where i.userId = :userId "
+            + "and i.organizationId = :organizationId and i.branchId in :branchIds "
+            + "order by i.createdAt desc")
+    List<StaffInvitation> findByUserIdAndOrganizationIdAndBranchIdInForUpdate(
+            @Param("userId") UUID userId,
+            @Param("organizationId") UUID organizationId,
+            @Param("branchIds") Collection<UUID> branchIds);
+
     Optional<StaffInvitation> findFirstByUserIdAndRoleCodeIgnoreCaseOrderByCreatedAtDesc(UUID userId, String roleCode);
 
     List<StaffInvitation> findByBranchIdAndStatus(UUID branchId, String status);

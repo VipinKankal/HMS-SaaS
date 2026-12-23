@@ -346,6 +346,146 @@ class HospitalAdminStaffManagementIntegrationTests {
 
     // ------------------------------------------------------------------ access control guards
 
+    @Test void activationResendIsPostScopedAndPasswordResetRemainsForActivatedAccounts() throws Exception {
+        Env env = withOwner(onboardHospital(2));
+        String branchAAdmin = provisionAdministrator(env, env.branchA());
+        String branchBAdmin = provisionAdministrator(env, env.branchB());
+        UUID branchBStaff = onboardStaff(branchBAdmin, env, env.branchB(), "RECEPTIONIST");
+
+        postJson("/api/v1/staff/" + branchBStaff + "/access/resend-invitation", branchAAdmin, body())
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("error.code").value("BRANCH_ACCESS_DENIED"));
+
+        Env otherTenant = onboardHospital(1);
+        String otherTenantAdmin = provisionAdministrator(otherTenant, otherTenant.branchA());
+        postJson("/api/v1/staff/" + branchBStaff + "/access/resend-invitation", otherTenantAdmin, body())
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("error.code").value("ORGANIZATION_ACCESS_DENIED"));
+
+        postJson("/api/v1/staff/" + UUID.randomUUID() + "/access/resend-invitation", branchBAdmin, body())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("error.code").value("USER_NOT_FOUND"));
+
+        mvc.perform(get("/api/v1/staff/{id}/access/resend-invitation", branchBStaff)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(branchBAdmin))
+                        .header(HttpHeaders.HOST, tenantHostForToken(branchBAdmin)))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("error.code").value("METHOD_NOT_ALLOWED"));
+
+        jdbc.update("UPDATE staff_invitations SET status = 'REVOKED' WHERE user_id = ?", branchBStaff);
+        postJson("/api/v1/staff/" + branchBStaff + "/access/resend-invitation", branchBAdmin, body())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("data.status").value("PENDING"));
+
+        UUID activeStaff = onboardStaff(branchAAdmin, env, env.branchA(), "RECEPTIONIST");
+        loginAfterAccept(staffEmail(activeStaff));
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM password_reset_tokens WHERE user_id = ?", Integer.class, activeStaff))
+                .isZero();
+        postJson("/api/v1/staff/" + activeStaff + "/access/resend-invitation", branchAAdmin, body())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("error.code").value("STAFF_ACCOUNT_ALREADY_ACTIVATED"))
+                .andExpect(jsonPath("error.message").value(
+                        "Only pending activation accounts can be resent. Active or credentialed accounts must use Password Reset."));
+        postJson("/api/v1/staff/" + activeStaff + "/access/password-reset", branchAAdmin, body())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("success").value(true));
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM password_reset_tokens WHERE user_id = ?", Integer.class, activeStaff))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void pendingInvitationResendRotatesTokenAndEnqueuesEmail() throws Exception {
+        Env env = withOwner(onboardHospital(1));
+        String admin = provisionAdministrator(env, env.branchA());
+        UUID staffId = onboardStaff(admin, env, env.branchA(), "RECEPTIONIST");
+        String email = staffEmail(staffId);
+        UUID invitationId = jdbc.queryForObject(
+                "SELECT id FROM staff_invitations WHERE user_id = ? ORDER BY created_at DESC LIMIT 1",
+                UUID.class, staffId);
+        String previousHash = jdbc.queryForObject(
+                "SELECT token_hash FROM staff_invitations WHERE id = ?", String.class, invitationId);
+        int notificationsBefore = jdbc.queryForObject(
+                "SELECT count(*) FROM notifications WHERE event_type = 'STAFF_INVITATION' AND recipient = ?",
+                Integer.class, email);
+
+        JsonNode response = okData(postJson(
+                "/api/v1/staff/" + staffId + "/access/resend-invitation", admin, body()));
+        String currentHash = jdbc.queryForObject(
+                "SELECT token_hash FROM staff_invitations WHERE id = ?", String.class, invitationId);
+
+        assertThat(response.path("id").asText()).isEqualTo(invitationId.toString());
+        assertThat(currentHash).isNotEqualTo(previousHash);
+        assertThat(currentHash).hasSize(64);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM notifications WHERE event_type = 'STAFF_INVITATION' AND recipient = ?",
+                Integer.class, email)).isEqualTo(notificationsBefore + 1);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE entity_id = ? AND action = 'STAFF_INVITATION_RESENT'",
+                Integer.class, invitationId)).isEqualTo(1);
+    }
+
+    @Test
+    void expiredInvitationIsReissuedAsFreshPendingRowAndEnqueuesEmail() throws Exception {
+        Env env = withOwner(onboardHospital(1));
+        String admin = provisionAdministrator(env, env.branchA());
+        UUID staffId = onboardStaff(admin, env, env.branchA(), "RECEPTIONIST");
+        String email = staffEmail(staffId);
+        UUID previousId = jdbc.queryForObject(
+                "SELECT id FROM staff_invitations WHERE user_id = ? ORDER BY created_at DESC LIMIT 1",
+                UUID.class, staffId);
+        jdbc.update("UPDATE staff_invitations SET status = 'EXPIRED', expires_at = now() - interval '1 minute' WHERE id = ?",
+                previousId);
+        int notificationsBefore = jdbc.queryForObject(
+                "SELECT count(*) FROM notifications WHERE event_type = 'STAFF_INVITATION' AND recipient = ?",
+                Integer.class, email);
+
+        JsonNode response = okData(postJson(
+                "/api/v1/staff/" + staffId + "/access/resend-invitation", admin, body()));
+        UUID freshId = UUID.fromString(response.path("id").asText());
+
+        assertThat(freshId).isNotEqualTo(previousId);
+        assertThat(response.path("status").asText()).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM staff_invitations WHERE id = ?", String.class, freshId))
+                .isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM notifications WHERE event_type = 'STAFF_INVITATION' AND recipient = ?",
+                Integer.class, email)).isEqualTo(notificationsBefore + 1);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE entity_id = ? AND action = 'STAFF_INVITATION_REISSUED'",
+                Integer.class, freshId)).isEqualTo(1);
+    }
+
+    @Test
+    void pendingStaffWithoutInvitationRowReceivesFreshInvitation() throws Exception {
+        Env env = withOwner(onboardHospital(1));
+        String admin = provisionAdministrator(env, env.branchA());
+        UUID staffId = onboardStaff(admin, env, env.branchA(), "RECEPTIONIST");
+        String email = staffEmail(staffId);
+        jdbc.update("DELETE FROM staff_invitations WHERE user_id = ?", staffId);
+        int notificationsBefore = jdbc.queryForObject(
+                "SELECT count(*) FROM notifications WHERE event_type = 'STAFF_INVITATION' AND recipient = ?",
+                Integer.class, email);
+
+        JsonNode response = okData(postJson(
+                "/api/v1/staff/" + staffId + "/access/resend-invitation", admin, body()));
+        UUID freshId = UUID.fromString(response.path("id").asText());
+
+        assertThat(response.path("status").asText()).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM staff_invitations WHERE user_id = ?", Integer.class, staffId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT branch_id FROM staff_invitations WHERE id = ?", UUID.class, freshId)).isEqualTo(env.branchA());
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM notifications WHERE event_type = 'STAFF_INVITATION' AND recipient = ?",
+                Integer.class, email)).isEqualTo(notificationsBefore + 1);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE entity_id = ? AND action = 'STAFF_INVITATION_REISSUED'",
+                Integer.class, freshId)).isEqualTo(1);
+    }
+
     @Test void loginAccessControlsEnforcePermissionsAndPrivilegedTargetGuards() throws Exception {
         Env owned = withOwner(onboardHospital(1));
         Rig rig = fullRig(owned);

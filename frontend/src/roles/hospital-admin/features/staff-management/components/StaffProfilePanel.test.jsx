@@ -17,6 +17,7 @@ describe('StaffProfilePanel role icon', () => {
           staffId: 'EMP-002',
           status: 'Active',
           accountStatus: 'Pending Activation',
+          invitationStatus: 'EXPIRED',
         }}
         onClose={() => {}}
         onEdit={() => {}}
@@ -28,6 +29,34 @@ describe('StaffProfilePanel role icon', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Resend activation email/i }));
     expect(onResendInvitation).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers password reset rather than activation resend for an active account', () => {
+    const onResendInvitation = vi.fn();
+    const onSendPasswordReset = vi.fn();
+    render(
+      <StaffProfilePanel
+        member={{
+          firstName: 'Aniket',
+          lastName: 'Kankal',
+          role: 'Doctor',
+          staffId: 'EMP-002',
+          status: 'Active',
+          accountStatus: 'Active',
+        }}
+        onClose={() => {}}
+        onEdit={() => {}}
+        onRemove={() => {}}
+        onStatus={() => {}}
+        onResendInvitation={onResendInvitation}
+        onSendPasswordReset={onSendPasswordReset}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Send password reset/i }));
+    expect(onSendPasswordReset).toHaveBeenCalledTimes(1);
+    expect(onResendInvitation).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Resend activation email/i })).toBeNull();
   });
   it('shows the receptionist icon for receptionist profiles', () => {
     const { container } = render(

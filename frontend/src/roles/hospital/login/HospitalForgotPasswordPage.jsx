@@ -45,7 +45,7 @@ export function HospitalForgotPasswordPage() {
       body: JSON.stringify(payload),
     });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) {
+    if (!response.ok || body.success === false) {
       const retryAfter = Number(response.headers.get('Retry-After'));
       if (response.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0) {
         const minutes = Math.max(1, Math.ceil(retryAfter / 60));
@@ -53,7 +53,9 @@ export function HospitalForgotPasswordPage() {
           `Too many attempts. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}, or wait before requesting another OTP.`
         );
       }
-      throw new Error(body.message || 'Request failed. Please try again.');
+      const failure = new Error(body.error?.message || body.message || 'Request failed. Please try again.');
+      failure.code = body.error?.code || body.code;
+      throw failure;
     }
     return body.data;
   }

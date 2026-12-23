@@ -222,6 +222,14 @@ public class StaffController {
         return ResponseEntity.ok(ApiResponse.success(
                 accessService.unlock(staffId), "Staff account unlocked", requestId));
     }
+    @PostMapping("/{staffId}/access/resend-invitation")
+    public ResponseEntity<ApiResponse<StaffInvitationResponse>> resendActivationInvitation(
+            @PathVariable UUID staffId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                accessService.resendActivationInvitation(staffId),
+                "Staff activation invitation sent", requestId));
+    }
     @PostMapping("/{staffId}/access/password-reset")
     public ResponseEntity<ApiResponse<Void>> sendPasswordReset(
             @PathVariable UUID staffId,

@@ -18,10 +18,14 @@ import com.hms.modules.staff.repository.StaffOnboardingChecklistRepository;
 import com.hms.modules.staff.service.StaffInvitationService;
 import com.hms.modules.staff.service.StaffScopeService;
 import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserBranchRepository;
+import com.hms.modules.user.repository.UserCredentialRepository;
 import com.hms.modules.user.repository.UserRepository;
 import com.hms.modules.user.service.UserService;
 import com.hms.security.AuthorizationService;
 import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
 import com.hms.security.rbac.service.TenantRoleProvisioner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,6 +52,10 @@ class StaffInvitationServiceHostBindingTest {
     private final OrganizationRepository organizations = mock(OrganizationRepository.class);
     private final BranchRepository branches = mock(BranchRepository.class);
     private final UserRepository users = mock(UserRepository.class);
+    private final UserBranchRepository userBranches = mock(UserBranchRepository.class);
+    private final UserCredentialRepository credentials = mock(UserCredentialRepository.class);
+    private final UserRoleRepository userRoles = mock(UserRoleRepository.class);
+    private final RoleRepository roleRepository = mock(RoleRepository.class);
     private final StaffScopeService scope = mock(StaffScopeService.class);
     private final AuthorizationService authorization = mock(AuthorizationService.class);
     private final NotificationEventPublisher notifications = mock(NotificationEventPublisher.class);
@@ -83,7 +91,8 @@ class StaffInvitationServiceHostBindingTest {
         url.setUrlSlug("citycare");
         url.setStatus(HospitalUrl.STATUS_ACTIVE);
         when(hospitalUrls.findByUrlSlug("citycare")).thenReturn(Optional.of(url));
-        service = new StaffInvitationService(invitations, checklists, organizations, branches, users, scope,
+        service = new StaffInvitationService(invitations, checklists, organizations, branches, users,
+                userBranches, credentials, userRoles, roleRepository, scope,
                 authorization, notifications, audit, userService, roles, resolver, 48,
                 "https://{slug}.hms.com/accept-invitation?token=__TOKEN__", jdbc);
 

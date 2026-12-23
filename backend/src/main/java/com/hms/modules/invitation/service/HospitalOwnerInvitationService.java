@@ -24,6 +24,7 @@ import com.hms.modules.auth.service.TenantUrlBuilder;
 import com.hms.modules.branch.entity.Branch;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.pagination.PageRequests;
@@ -302,10 +303,7 @@ public class HospitalOwnerInvitationService {
         }
 
         String normalizedEmail = UserService.normalizeEmail(request.email());
-        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organization.getId())) {
-            throw new com.hms.common.exception.ConflictException("USER_EMAIL_EXISTS",
-                    "A user with this email already exists in this hospital");
-        }
+        guardInvitationTargetAccount(organization.getId(), normalizedEmail);
         if (repository.existsByOrganizationIdAndEmailAndStatus(
                 organization.getId(), normalizedEmail, HospitalOwnerInvitation.STATUS_PENDING)) {
             throw new com.hms.common.exception.ConflictException("INVITATION_ALREADY_PENDING",
@@ -364,10 +362,7 @@ public class HospitalOwnerInvitationService {
         Organization organization = organizationRepository.findById(request.organizationId())
                 .orElseThrow(() -> new ResourceNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found"));
         String email = UserService.normalizeEmail(request.email());
-        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(email, organization.getId())) {
-            throw new com.hms.common.exception.ConflictException("USER_EMAIL_EXISTS",
-                    "A user with this email already exists in this hospital");
-        }
+        guardInvitationTargetAccount(organization.getId(), email);
         Instant now = Instant.now();
         HospitalOwnerInvitation invitation = new HospitalOwnerInvitation();
         invitation.setId(UUID.randomUUID());
@@ -456,23 +451,28 @@ public class HospitalOwnerInvitationService {
         HospitalOwnerInvitation invitation = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Invitation not found"));
         requireInvitationAccess(invitation.getOrganizationId());
-        if (!HospitalOwnerInvitation.STATUS_PENDING.equals(invitation.getStatus())) {
+        Instant now = Instant.now();
+        boolean pendingAndUnexpired = HospitalOwnerInvitation.STATUS_PENDING.equals(invitation.getStatus())
+                && invitation.getExpiresAt() != null && invitation.getExpiresAt().isAfter(now);
+        if (!pendingAndUnexpired
+                && !List.of(HospitalOwnerInvitation.STATUS_PENDING, HospitalOwnerInvitation.STATUS_EXPIRED,
+                        HospitalOwnerInvitation.STATUS_REVOKED, "FAILED").contains(invitation.getStatus())) {
             throw new BusinessValidationException("INVITATION_NOT_RESENDABLE",
-                    "Only a pending invitation can be resent");
+                    "This invitation cannot be resent");
         }
-        if (invitation.getCreatedAt().plus(RESEND_MIN_INTERVAL).isAfter(Instant.now())) {
+        if (pendingAndUnexpired && invitation.getCreatedAt().plus(RESEND_MIN_INTERVAL).isAfter(now)) {
             throw new BusinessValidationException("INVITATION_RESEND_RATE_LIMITED",
                     "Please wait before resending this invitation");
         }
-        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(invitation.getEmail(),
-                invitation.getOrganizationId())) {
-            throw new BusinessValidationException("INVITATION_ACCOUNT_EXISTS",
-                    "The recipient already has an account in this hospital");
+        guardInvitationTargetAccount(invitation.getOrganizationId(), invitation.getEmail());
+        if (HospitalOwnerInvitation.STATUS_PENDING.equals(invitation.getStatus())) {
+            boolean expired = invitation.getExpiresAt() == null || !invitation.getExpiresAt().isAfter(now);
+            invitation.setStatus(expired
+                    ? HospitalOwnerInvitation.STATUS_EXPIRED : HospitalOwnerInvitation.STATUS_REVOKED);
+            if (!expired) invitation.setRevokedAt(now);
+            invitation.setUpdatedAt(now);
+            repository.save(invitation);
         }
-        invitation.setStatus(HospitalOwnerInvitation.STATUS_REVOKED);
-        invitation.setRevokedAt(Instant.now());
-        invitation.setUpdatedAt(Instant.now());
-        repository.save(invitation);
         java.util.Map<String, Object> templateParams = new java.util.HashMap<>();
         if (ROLE_HOSPITAL_OWNER.equals(effectiveRole(invitation))) {
             Organization organization = organizationRepository.findById(invitation.getOrganizationId())
@@ -554,12 +554,12 @@ public class HospitalOwnerInvitationService {
      * pessimistic row lock plus the status guard, so concurrent acceptances cannot
      * both succeed.
      */
-    @Transactional
+    @Transactional(noRollbackFor = InvitationExpiredException.class)
     public InvitationAcceptResponse accept(InvitationAcceptRequest request) {
         return accept(request, null);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = InvitationExpiredException.class)
     public InvitationAcceptResponse accept(InvitationAcceptRequest request, String requestHost) {
         String normalizedEmail = UserService.normalizeEmail(request.email());
         HospitalOwnerInvitation invitation = repository.findByTokenHashForUpdate(hash(request.token()))
@@ -574,7 +574,7 @@ public class HospitalOwnerInvitationService {
             invitation.setStatus(HospitalOwnerInvitation.STATUS_EXPIRED);
             invitation.setUpdatedAt(now);
             repository.save(invitation);
-            throw new BusinessValidationException("INVITATION_EXPIRED", "This invitation has expired");
+            throw new InvitationExpiredException();
         }
         if (!normalizedEmail.equals(invitation.getEmail())) {
             throw new BusinessValidationException("INVITATION_EMAIL_MISMATCH",
@@ -691,6 +691,19 @@ public class HospitalOwnerInvitationService {
         } else {
             access.requireAdministrator();
             access.requireOrganization(organizationId);
+        }
+    }
+
+    private void guardInvitationTargetAccount(UUID organizationId, String email) {
+        if (userRepository.existsByEmailIgnoreCaseAndOrganizationId(email, organizationId)) {
+            throw new ConflictException("USER_EMAIL_EXISTS",
+                    "A user with this email already exists in this hospital");
+        }
+    }
+
+    private static final class InvitationExpiredException extends BusinessValidationException {
+        private InvitationExpiredException() {
+            super("INVITATION_EXPIRED", "This invitation has expired");
         }
     }
 

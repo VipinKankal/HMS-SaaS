@@ -25,6 +25,7 @@ import com.hms.modules.auth.service.TenantHostResolver;
 import com.hms.modules.branch.repository.BranchRepository;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.pagination.PageRequests;
@@ -44,8 +45,14 @@ import com.hms.modules.staff.mapper.StaffInvitationMapper;
 import com.hms.modules.staff.repository.StaffInvitationRepository;
 import com.hms.modules.staff.repository.StaffOnboardingChecklistRepository;
 import com.hms.modules.user.entity.User;
+import com.hms.modules.user.repository.UserBranchRepository;
+import com.hms.modules.user.repository.UserCredentialRepository;
 import com.hms.modules.user.repository.UserRepository;
 import com.hms.modules.user.service.UserService;
+import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.entity.UserRole;
+import com.hms.security.rbac.repository.RoleRepository;
+import com.hms.security.rbac.repository.UserRoleRepository;
 
 /**
  * Branch-scoped staff invitation lifecycle (create, list, resend, revoke, validate, accept).
@@ -72,6 +79,10 @@ public class StaffInvitationService {
     private final OrganizationRepository organizationRepository;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
+    private final UserBranchRepository userBranchRepository;
+    private final UserCredentialRepository credentialRepository;
+    private final UserRoleRepository userRoleRepository;
+    private final RoleRepository roleRepository;
     private final StaffScopeService scope;
     private final AuthorizationService authorizationService;
     private final NotificationEventPublisher notificationPublisher;
@@ -88,6 +99,10 @@ public class StaffInvitationService {
                                   OrganizationRepository organizationRepository,
                                   BranchRepository branchRepository,
                                   UserRepository userRepository,
+                                  UserBranchRepository userBranchRepository,
+                                  UserCredentialRepository credentialRepository,
+                                  UserRoleRepository userRoleRepository,
+                                  RoleRepository roleRepository,
                                   StaffScopeService scope,
                                   AuthorizationService authorizationService,
                                   NotificationEventPublisher notificationPublisher,
@@ -111,6 +126,10 @@ public class StaffInvitationService {
         this.organizationRepository = organizationRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
+        this.userBranchRepository = userBranchRepository;
+        this.credentialRepository = credentialRepository;
+        this.userRoleRepository = userRoleRepository;
+        this.roleRepository = roleRepository;
         this.scope = scope;
         this.authorizationService = authorizationService;
         this.notificationPublisher = notificationPublisher;
@@ -199,6 +218,10 @@ public class StaffInvitationService {
     @Transactional
     public StaffInvitationResponse resend(UUID id) {
         authorizationService.requirePermission("USER_UPDATE");
+        StaffInvitation invitation = requireScoped(id);
+        if (invitation.getUserId() != null) {
+            return resendForStaff(invitation.getUserId());
+        }
         return resendInternal(id, false);
     }
 
@@ -213,15 +236,78 @@ public class StaffInvitationService {
     @Transactional
     public StaffInvitationResponse resendForStaff(UUID userId) {
         authorizationService.requirePermission("USER_UPDATE");
-        return repository.findFirstByUserIdAndStatus(userId, StaffInvitation.STATUS_SENT)
-                .or(() -> repository.findFirstByUserIdAndStatus(userId, StaffInvitation.STATUS_PENDING))
-                .map(invitation -> resendInternal(invitation.getId(), true))
-                .orElseThrow(() -> new ResourceNotFoundException("INVITATION_NOT_FOUND", "No pending invitation exists for this staff account"));
+        User staff = scope.requireStaff(userId);
+        guardPendingAccount(staff);
+        List<UUID> branchIds = List.copyOf(scope.scopedBranchIds());
+        List<StaffInvitation> invitations = repository.findByUserIdAndOrganizationIdAndBranchIdInForUpdate(
+                userId, staff.getOrganizationId(), branchIds);
+        Instant now = Instant.now();
+        StaffInvitation latest = invitations.stream().findFirst().orElse(null);
+        if (latest != null && !List.of(StaffInvitation.STATUS_PENDING, StaffInvitation.STATUS_SENT,
+                StaffInvitation.STATUS_EXPIRED, "FAILED", StaffInvitation.STATUS_REVOKED).contains(latest.getStatus())) {
+            throw new BusinessValidationException("INVITATION_NOT_RESENDABLE",
+                    "This staff invitation cannot be resent");
+        }
+        StaffInvitation active = latest != null
+                && (StaffInvitation.STATUS_PENDING.equals(latest.getStatus())
+                || StaffInvitation.STATUS_SENT.equals(latest.getStatus()))
+                && latest.getExpiresAt() != null && latest.getExpiresAt().isAfter(now)
+                ? latest : null;
+        if (active != null) {
+            return rotateAndDispatch(active, now, "STAFF_INVITATION_RESENT", false);
+        }
+
+        for (StaffInvitation invitation : invitations) {
+            if (StaffInvitation.STATUS_PENDING.equals(invitation.getStatus())
+                    || StaffInvitation.STATUS_SENT.equals(invitation.getStatus())) {
+                invitation.setStatus(StaffInvitation.STATUS_EXPIRED);
+            }
+            if (!StaffInvitation.STATUS_ACCEPTED.equals(invitation.getStatus())) {
+                invitation.setTokenHash(hash(generateRawToken()));
+                invitation.setUpdatedAt(now);
+                repository.save(invitation);
+            }
+        }
+
+        InvitationContext context = invitations.stream()
+                .map(this::contextFrom)
+                .filter(candidate -> isUsableContext(staff, candidate, branchIds))
+                .findFirst()
+                .orElseGet(() -> findInvitationContext(staff, branchIds));
+        StaffInvitation reissued = new StaffInvitation();
+        reissued.setOrganizationId(staff.getOrganizationId());
+        reissued.setBranchId(context.branchId());
+        reissued.setUserId(userId);
+        reissued.setEmail(staff.getEmail());
+        reissued.setRoleCode(context.roleCode());
+        reissued.setDepartmentId(context.departmentId());
+        reissued.setDoctorLevel(context.doctorLevel());
+        String raw = generateRawToken();
+        reissued.setTokenHash(hash(raw));
+        reissued.setStatus(StaffInvitation.STATUS_PENDING);
+        reissued.setResendCount(0);
+        reissued.setExpiresAt(now.plus(tokenLifetime));
+        reissued.setLastSentAt(now);
+        reissued.setCreatedBy(authorizationService.currentUserId());
+        reissued.setCreatedAt(now);
+        reissued.setUpdatedAt(now);
+        StaffInvitation saved = repository.save(reissued);
+        dispatch(saved, raw, now);
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "STAFF_INVITATION_REISSUED", ENTITY_TYPE, saved.getId())
+                .withOrganization(saved.getOrganizationId()));
+        return StaffInvitationMapper.toResponse(saved);
     }
 
     private StaffInvitationResponse resendInternal(UUID id, boolean emailChanged) {
         repository.findByIdForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("INVITATION_NOT_FOUND", "Invitation not found"));
         StaffInvitation invitation = requireScoped(id);
+        if (invitation.getUserId() != null) {
+            User staff = userRepository.findById(invitation.getUserId()).orElseThrow(() ->
+                    new ResourceNotFoundException("USER_NOT_FOUND", "Staff account not found"));
+            scope.requireStaffInScope(staff);
+            guardPendingAccount(staff);
+        }
         Instant now = Instant.now();
         if (!StaffInvitation.STATUS_PENDING.equals(invitation.getStatus())
                 && !StaffInvitation.STATUS_SENT.equals(invitation.getStatus())
@@ -230,12 +316,17 @@ public class StaffInvitationService {
             throw new BusinessValidationException("INVITATION_NOT_RESENDABLE",
                     "Only pending or sent invitations can be resent");
         }
+        return rotateAndDispatch(invitation, now, "STAFF_INVITATION_RESENT", !emailChanged);
+    }
+
+    private StaffInvitationResponse rotateAndDispatch(
+            StaffInvitation invitation, Instant now, String auditAction, boolean enforceRateLimit) {
         Integer resendCount = invitation.getResendCount();
         if (resendCount != null && resendCount >= MAX_RESENDS) {
             throw new BusinessValidationException("INVITATION_RESEND_LIMIT",
                     "This invitation has reached its resend limit");
         }
-        if (!emailChanged && invitation.getLastSentAt() != null
+        if (enforceRateLimit && invitation.getLastSentAt() != null
                 && invitation.getLastSentAt().plus(MIN_RESEND_INTERVAL).isAfter(now)) {
             throw new BusinessValidationException("INVITATION_RESEND_RATE_LIMITED",
                     "Please wait before resending this invitation");
@@ -260,10 +351,59 @@ public class StaffInvitationService {
         StaffInvitation saved = repository.save(invitation);
         dispatch(saved, raw, now);
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "STAFF_INVITATION_RESENT", ENTITY_TYPE, saved.getId())
+                        AUDIT_MODULE, auditAction, ENTITY_TYPE, saved.getId())
                 .withOrganization(saved.getOrganizationId()));
         return StaffInvitationMapper.toResponse(saved);
     }
+
+    private void guardPendingAccount(User staff) {
+        if (!"PENDING_ACTIVATION".equals(staff.getAccountStatus())
+                || credentialRepository.findByUserId(staff.getId()).isPresent()) {
+            throw new ConflictException("STAFF_ACCOUNT_ALREADY_ACTIVATED",
+                    "Only pending activation accounts can be resent. Active or credentialed accounts must use Password Reset.");
+        }
+    }
+
+    private InvitationContext contextFrom(StaffInvitation invitation) {
+        return new InvitationContext(invitation.getBranchId(), invitation.getRoleCode(),
+                invitation.getDepartmentId(), invitation.getDoctorLevel());
+    }
+
+    private boolean isUsableContext(User staff, InvitationContext context, List<UUID> branchIds) {
+        if (context.branchId() == null || !branchIds.contains(context.branchId())
+                || context.roleCode() == null || context.roleCode().isBlank()
+                || !userBranchRepository.existsByUserIdAndBranchIdAndStatus(
+                        staff.getId(), context.branchId(), "ACTIVE")) {
+            return false;
+        }
+        var branch = branchRepository.findById(context.branchId()).orElse(null);
+        return branch != null && "ACTIVE".equals(branch.getStatus())
+                && staff.getOrganizationId().equals(branch.getOrganization().getId());
+    }
+
+    private InvitationContext findInvitationContext(User staff, List<UUID> branchIds) {
+        for (UserRole assignment : userRoleRepository.findByUserIdAndStatus(staff.getId(), "ACTIVE")) {
+            UUID branchId = assignment.getBranchId();
+            if (!staff.getOrganizationId().equals(assignment.getOrganizationId())
+                    || branchId == null || !branchIds.contains(branchId)
+                    || !userBranchRepository.existsByUserIdAndBranchIdAndStatus(
+                            staff.getId(), branchId, "ACTIVE")) {
+                continue;
+            }
+            var branch = branchRepository.findById(branchId).orElse(null);
+            Role role = roleRepository.findById(assignment.getRoleId()).orElse(null);
+            if (branch == null || !"ACTIVE".equals(branch.getStatus())
+                    || !staff.getOrganizationId().equals(branch.getOrganization().getId())
+                    || role == null || !staff.getOrganizationId().equals(role.getOrganizationId())) {
+                continue;
+            }
+            return new InvitationContext(branchId, role.getCode(), null, null);
+        }
+        throw new ConflictException("STAFF_INVITATION_CONTEXT_MISSING",
+                "No active branch and role assignment is available for this staff account.");
+    }
+
+    private record InvitationContext(UUID branchId, String roleCode, UUID departmentId, String doctorLevel) { }
 
     @Transactional
     public StaffInvitationResponse revoke(UUID id) {

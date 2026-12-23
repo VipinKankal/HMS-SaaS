@@ -682,44 +682,21 @@ class AuthenticationIntegrationTests {
         }
 
         @Test
-        void passwordResetFlowReplacesPasswordRevokesSessionsAndRendersTemplate() throws Exception {
+        void platformForgotPasswordIgnoresCallerSuppliedOrganizationId() throws Exception {
                 Fixture f = fixture();
-                AuthResponse response = auth.login(new LoginRequest(f.email(), PASSWORD));
                 mvc.perform(post("/api/v1/auth/forgot-password").contentType("application/json")
-                                .content(mapper.writeValueAsString(Map.of("email", f.email()))))
-                                .andExpect(status().isOk());
-                String tokenHash = jdbc.queryForObject(
-                                "SELECT token_hash FROM password_reset_tokens WHERE user_id = ?", String.class,
-                                f.user());
-                assertThat(tokenHash).hasSize(64);
-                String body = jdbc.queryForObject(
-                                "SELECT body FROM notifications WHERE event_type = 'PASSWORD_RESET_REQUEST' ORDER BY created_at DESC LIMIT 1",
-                                String.class);
-                java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("token=([A-Za-z0-9_-]+)")
-                                .matcher(body);
-                assertThat(matcher.find()).isTrue();
-                String raw = matcher.group(1);
-                assertThat(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                                .digest(raw.getBytes(StandardCharsets.UTF_8)))).isEqualTo(tokenHash);
-                mvc.perform(post("/api/v1/auth/reset-password").contentType("application/json")
                                 .content(mapper.writeValueAsString(
-                                                Map.of("token", raw, "newPassword", "New-regression-password-42"))))
+                                                Map.of("email", f.email(), "organizationId", f.organization()))))
                                 .andExpect(status().isOk());
-                mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + response.accessToken()))
-                                .andExpect(status().isUnauthorized());
-                assertThatThrownBy(() -> auth.refresh(new RefreshRequest(response.refreshToken()), host(f)))
-                                .isInstanceOf(UnauthorizedException.class);
                 assertThat(jdbc.queryForObject(
-                                "SELECT consumed_at IS NOT NULL FROM password_reset_tokens WHERE user_id = ?",
-                                Boolean.class, f.user()))
-                                .isTrue();
-                assertThat(auth.login(new LoginRequest(f.email(), "New-regression-password-42")).accessToken())
-                                .isNotBlank();
-                assertThatThrownBy(() -> auth.login(new LoginRequest(f.email(), PASSWORD)))
-                                .isInstanceOf(UnauthorizedException.class);
+                                "SELECT count(*) FROM password_reset_tokens WHERE user_id = ?", Integer.class, f.user()))
+                                .isZero();
                 assertThat(jdbc.queryForObject(
-                                "SELECT count(*) FROM login_audit_logs WHERE user_id = ? AND event_type = 'PASSWORD_RESET' AND success = true",
-                                Integer.class, f.user())).isEqualTo(1);
+                                "SELECT count(*) FROM login_audit_logs WHERE email_attempted = ?"
+                                                + " AND event_type = 'PASSWORD_RESET_REQUEST' AND success = false"
+                                                + " AND failure_reason = 'ACCOUNT_NOT_FOUND'",
+                                Integer.class, f.email()))
+                                .isEqualTo(1);
         }
 
         @Test

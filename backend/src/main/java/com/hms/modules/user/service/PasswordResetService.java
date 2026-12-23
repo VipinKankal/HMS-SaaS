@@ -88,18 +88,6 @@ public class PasswordResetService {
         this.resetUrlTemplate = resetUrlTemplate;
     }
 
-    public PasswordResetService(PasswordResetTokenRepository tokens,
-                                UserRepository users,
-                                UserService userService,
-                                RefreshTokenService refreshTokenService,
-                                LoginAuditService loginAuditService,
-                                NotificationEventPublisher notificationPublisher,
-                                long tokenTtlMinutes,
-                                String resetUrlTemplate) {
-        this(tokens, users, null, userService, refreshTokenService, loginAuditService,
-                notificationPublisher, tokenTtlMinutes, resetUrlTemplate);
-    }
-
     @Transactional
     public void requestReset(UUID organizationId, String email) {
         String normalizedEmail = UserService.normalizeEmail(email);
@@ -107,7 +95,7 @@ public class PasswordResetService {
         if (organizationId != null) {
             matches = users.findTop2ByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organizationId);
         } else {
-            matches = users.findTop2ByEmailIgnoreCase(normalizedEmail);
+            matches = users.findTop2ByEmailIgnoreCaseAndOrganizationIdIsNull(normalizedEmail);
         }
         if (matches.size() != 1) {
             loginAuditService.record(null, null, normalizedEmail, "PASSWORD_RESET_REQUEST", false, "ACCOUNT_NOT_FOUND");
@@ -141,11 +129,31 @@ public class PasswordResetService {
     public void requestHospitalOtp(UUID organizationId, String email) {
         String normalizedEmail = UserService.normalizeEmail(email);
         List<User> matches = users.findTop2ByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organizationId);
-        if (matches.size() != 1 || !STATUS_ACTIVE.equals(matches.get(0).getStatus())) return;
-        User user = users.findByIdForUpdate(matches.get(0).getId()).orElseThrow(PasswordResetService::invalidToken);
-        if (credentials != null) {
-            credentials.findByUserIdForUpdate(user.getId())
-                    .orElseThrow(PasswordResetService::invalidToken);
+        if (matches.size() != 1) {
+            loginAuditService.record(null, organizationId, normalizedEmail,
+                    "PASSWORD_RESET_OTP_REQUEST", false, "ACCOUNT_NOT_FOUND");
+            return;
+        }
+        User user = users.findByIdForUpdate(matches.get(0).getId()).orElse(null);
+        if (user == null) {
+            loginAuditService.record(matches.get(0).getId(), organizationId, normalizedEmail,
+                    "PASSWORD_RESET_OTP_REQUEST", false, "ACCOUNT_NOT_FOUND");
+            return;
+        }
+        if (!STATUS_ACTIVE.equals(user.getStatus())) {
+            loginAuditService.record(user.getId(), organizationId, normalizedEmail,
+                    "PASSWORD_RESET_OTP_REQUEST", false, "EMPLOYMENT_" + user.getStatus());
+            return;
+        }
+        if (!STATUS_ACTIVE.equals(user.getAccountStatus())) {
+            loginAuditService.record(user.getId(), organizationId, normalizedEmail,
+                    "PASSWORD_RESET_OTP_REQUEST", false, "ACCOUNT_" + user.getAccountStatus());
+            return;
+        }
+        if (credentials.findByUserIdForUpdate(user.getId()).isEmpty()) {
+            loginAuditService.record(user.getId(), organizationId, normalizedEmail,
+                    "PASSWORD_RESET_OTP_REQUEST", false, "CREDENTIAL_NOT_FOUND");
+            return;
         }
         Instant now = Instant.now();
         PasswordResetToken previous = tokens.findFirstByUserIdOrderByCreatedAtDesc(user.getId()).orElse(null);
@@ -191,14 +199,13 @@ public class PasswordResetService {
         String normalizedEmail = UserService.normalizeEmail(email);
         List<User> matches = users.findTop2ByEmailIgnoreCaseAndOrganizationId(normalizedEmail, organizationId);
         if (matches.size() != 1 || !STATUS_ACTIVE.equals(matches.get(0).getStatus())
+                || !STATUS_ACTIVE.equals(matches.get(0).getAccountStatus())
                 || (authenticatedUserId != null && !authenticatedUserId.equals(matches.get(0).getId()))) {
             throw invalidOtp();
         }
         User user = users.findByIdForUpdate(matches.get(0).getId()).orElseThrow(PasswordResetService::invalidOtp);
-        if (credentials != null) {
-            credentials.findByUserIdForUpdate(user.getId())
-                    .orElseThrow(PasswordResetService::invalidOtp);
-        }
+        credentials.findByUserIdForUpdate(user.getId())
+                .orElseThrow(PasswordResetService::invalidOtp);
         PasswordResetToken challenge = tokens.findFirstByUserIdOrderByCreatedAtDesc(user.getId())
                 .orElseThrow(PasswordResetService::invalidOtp);
         Instant now = Instant.now();
@@ -234,16 +241,15 @@ public class PasswordResetService {
         PasswordResetToken candidate = tokens.findByTokenHash(hash(raw))
                 .orElseThrow(PasswordResetService::invalidToken);
         User user = users.findByIdForUpdate(candidate.getUserId()).orElseThrow(PasswordResetService::invalidToken);
-        if (credentials != null) {
-            credentials.findByUserIdForUpdate(user.getId())
-                    .orElseThrow(PasswordResetService::invalidToken);
-        }
+        credentials.findByUserIdForUpdate(user.getId())
+                .orElseThrow(PasswordResetService::invalidToken);
         PasswordResetToken challenge = tokens.findByTokenHashForUpdate(hash(raw))
                 .orElseThrow(PasswordResetService::invalidToken);
         Instant now = Instant.now();
         if (challenge.getVerifiedAt() == null || challenge.getConsumedAt() != null
                 || challenge.getExpiresAt() == null || !challenge.getExpiresAt().isAfter(now)) throw invalidToken();
-        if (!organizationId.equals(user.getOrganizationId()) || !STATUS_ACTIVE.equals(user.getStatus())) throw invalidToken();
+        if (!organizationId.equals(user.getOrganizationId()) || !STATUS_ACTIVE.equals(user.getStatus())
+                || !STATUS_ACTIVE.equals(user.getAccountStatus())) throw invalidToken();
         userService.setPassword(user.getId(), request.newPassword(), false);
         refreshTokenService.revokeAllHospitalCanonical(user.getId());
         challenge.setConsumedAt(now);
@@ -261,11 +267,7 @@ public class PasswordResetService {
         UUID userId = candidate.getUserId();
         if (userId == null) throw invalidToken();
         User user = users.findByIdForUpdate(userId).orElseThrow(PasswordResetService::invalidToken);
-        if (credentials != null) {
-            credentials.findByUserIdForUpdate(userId);
-        } else {
-            userService.credentialForUpdate(userId);
-        }
+        credentials.findByUserIdForUpdate(userId);
         PasswordResetToken resetToken = tokens.findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(PasswordResetService::invalidToken);
         if (!userId.equals(resetToken.getUserId())) throw invalidToken();

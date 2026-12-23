@@ -185,14 +185,25 @@ function normalizeProfile(profile, professionalDetails = {}) {
 }
 
 async function readApiResponse(response) {
-    const body = await response.json().catch(() => null);
+    let body;
+    try {
+        body = await response.json();
+    } catch {
+        if (response.ok) {
+            throw new Error(`Staff request returned an invalid response (${response.status}).`);
+        }
+        body = null;
+    }
 
     if (!response.ok || body?.success === false) {
-        throw new Error(
-            body?.message ||
+        const error = new Error(
             body?.error?.message ||
+            body?.message ||
             `Staff request failed (${response.status}).`
         );
+        error.code = body?.error?.code || body?.code;
+        error.status = response.status;
+        throw error;
     }
 
     return body?.data ?? body;
@@ -279,6 +290,14 @@ export async function removeStaff(staffId, reason) {
 }
 
 export async function resendStaffInvitation(staffId) {
+    const response = await apiFetch(`/api/v1/staff/${staffId}/access/resend-invitation`, {
+        method: 'POST',
+    });
+
+    return readApiResponse(response);
+}
+
+export async function sendStaffPasswordReset(staffId) {
     const response = await apiFetch(`/api/v1/staff/${staffId}/access/password-reset`, {
         method: 'POST',
     });

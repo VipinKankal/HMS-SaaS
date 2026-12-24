@@ -719,6 +719,7 @@ class DatabaseFoundationIntegrationTests {
                        'uq_refresh_tokens_recovery_secret_hash',
                        'ix_refresh_tokens_recovery_expiry',
                        'uq_audit_logs_hospital_session_revoked',
+                       'uq_audit_logs_cross_doctor_report_session',
                        'uq_roles_company_global_code',
                        'uq_roles_organization_code',
                        'uq_user_roles_user_role_active', 'idx_patients_organization_branch',

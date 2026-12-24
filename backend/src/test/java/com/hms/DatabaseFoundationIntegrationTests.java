@@ -938,6 +938,7 @@ class DatabaseFoundationIntegrationTests {
                 "rooms.facility_setup_id->facility_setup_batches.id",
                 "wards.facility_setup_id->facility_setup_batches.id",
                 "consultations.previous_consultation_id->consultations.id",
+                "consultation_investigations.consultation_id->consultations.id",
                 "appointments.consultation_fee_version_id->service_price_versions.id",
                 "bed_assignments.ipd_tariff_version_id->service_price_versions.id",
                 "branch_onboarding.recommended_plan_id->plans.id",

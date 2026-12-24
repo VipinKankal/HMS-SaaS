@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
@@ -26,6 +27,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -43,6 +45,8 @@ import com.hms.modules.laboratory.entity.LabTestMaster;
 import com.hms.modules.laboratory.repository.LabOrderItemRepository;
 import com.hms.modules.laboratory.repository.LabOrderRepository;
 import com.hms.modules.laboratory.repository.LabTestMasterRepository;
+import com.hms.modules.doctor.dto.response.DoctorBookingOptionResponse;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
 import com.hms.modules.laboratory.service.LabOrderService;
 import com.hms.modules.laboratory.service.LabOrderBillingService;
 import com.hms.modules.patientbilling.service.PatientCancellationAdjustmentService;
@@ -53,6 +57,9 @@ class LabOrderServiceTest {
 
     @Mock
     private LabOrderRepository repository;
+
+    @Mock
+    private DoctorProfileRepository doctorProfileRepository;
 
     @Mock
     private LabOrderItemRepository itemRepository;
@@ -96,6 +103,7 @@ class LabOrderServiceTest {
         UUID patientId = UUID.randomUUID();
         UUID testMasterId = UUID.randomUUID();
         UUID orderedBy = UUID.randomUUID();
+        UUID orderedByUser = UUID.randomUUID();
         LocalDateTime displayedBookingAt = LocalDateTime.of(2026, 12, 21, 21, 7);
 
         LabTestMaster test = new LabTestMaster();
@@ -107,6 +115,9 @@ class LabOrderServiceTest {
 
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(doctorProfileRepository.findBookingOptions(organizationId, branchId, null))
+                .thenReturn(List.of(new DoctorBookingOptionResponse(
+                        orderedBy, orderedByUser, "Doctor", null, "Test", null, 20)));
         when(numberingService.next("LAB_ORDER", organizationId, branchId, "LAB-"))
                 .thenReturn("LAB-000001");
         when(repository.save(any(LabOrder.class))).thenAnswer(invocation -> {
@@ -121,7 +132,7 @@ class LabOrderServiceTest {
         when(itemRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
         when(itemRepository.findByLabOrderId(any())).thenReturn(List.of());
 
-        LabOrderRequest request = new LabOrderRequest(patientId, null, null, orderedBy,
+        LabOrderRequest request = new LabOrderRequest(patientId, null, null, orderedByUser,
                 "ROUTINE", "clinical notes", List.of(new LabOrderItemRequest(testMasterId, "STAT")),
                 displayedBookingAt);
         LabOrderResponse response = service.create(request);
@@ -129,11 +140,72 @@ class LabOrderServiceTest {
         assertThat(response.orderNumber()).isEqualTo("LAB-000001");
         assertThat(response.status()).isEqualTo("ORDERED");
         assertThat(response.patientId()).isEqualTo(patientId);
+        assertThat(response.orderedBy()).isEqualTo(orderedBy);
         assertThat(response.billingStatus()).isEqualTo("PENDING_BILLING");
         assertThat(response.displayedBookingAt()).isEqualTo(displayedBookingAt);
         verify(itemRepository).saveAll(anyList());
         verify(billingService).validateOrderAssociation(patientId, null, null);
         verify(billingService).billOrderAfterCreation(any());
+    }
+
+    @Test
+    void createLeavesOrderingDoctorUnsetForReceptionistWithoutDoctorSelection() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        UUID testMasterId = UUID.randomUUID();
+        UUID receptionistId = UUID.randomUUID();
+        LabTestMaster test = new LabTestMaster();
+        test.setId(testMasterId);
+        test.setOrganizationId(organizationId);
+        test.setCode("CBC");
+        test.setName("Complete Blood Count");
+        test.setStatus("ACTIVE");
+
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.currentUserId()).thenReturn(receptionistId);
+        when(doctorProfileRepository.findBookingOptions(organizationId, branchId, null))
+                .thenReturn(List.of());
+        when(numberingService.next("LAB_ORDER", organizationId, branchId, "LAB-"))
+                .thenReturn("LAB-000002");
+        when(testMasterRepository.findForUpdate(testMasterId)).thenReturn(Optional.of(test));
+        when(laboratoryPricing.resolve(eq(organizationId), eq(testMasterId), eq(branchId), any(Instant.class)))
+                .thenReturn(new LaboratoryPricing.Effective(
+                        UUID.randomUUID(), new BigDecimal("125.5000"), branchId, Instant.now()));
+        when(repository.save(any(LabOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(itemRepository.findByLabOrderId(any())).thenReturn(List.of());
+
+        LabOrderRequest request = new LabOrderRequest(
+                patientId, null, null, null, "ROUTINE", null,
+                List.of(new LabOrderItemRequest(testMasterId, "ROUTINE")),
+                LocalDateTime.of(2026, 12, 24, 20, 0));
+
+        service.create(request);
+
+        ArgumentCaptor<LabOrder> savedOrder = ArgumentCaptor.forClass(LabOrder.class);
+        verify(repository).save(savedOrder.capture());
+        assertThat(savedOrder.getValue().getOrderedBy()).isNull();
+    }
+
+    @Test
+    void createRejectsOrderingDoctorOutsideActiveBranchOptions() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(doctorProfileRepository.findBookingOptions(organizationId, branchId, null))
+                .thenReturn(List.of());
+
+        LabOrderRequest request = new LabOrderRequest(
+                UUID.randomUUID(), null, null, UUID.randomUUID(), "ROUTINE", null,
+                List.of(new LabOrderItemRequest(UUID.randomUUID(), "ROUTINE")),
+                LocalDateTime.of(2026, 12, 24, 20, 0));
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .hasMessageContaining("active in the current branch");
+        verify(repository, never()).save(any(LabOrder.class));
     }
 
     @Test

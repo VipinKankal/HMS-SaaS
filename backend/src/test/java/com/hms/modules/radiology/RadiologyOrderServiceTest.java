@@ -27,6 +27,8 @@ import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.InvalidStateTransitionException;
+import com.hms.modules.doctor.dto.response.DoctorBookingOptionResponse;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.radiology.dto.request.RadiologyOrderRequest;
@@ -57,6 +59,9 @@ class RadiologyOrderServiceTest {
     private AuthorizationService authorizationService;
 
     @Mock
+    private DoctorProfileRepository doctorProfileRepository;
+
+    @Mock
     private AuditService auditService;
 
     @Mock
@@ -75,6 +80,7 @@ class RadiologyOrderServiceTest {
         UUID patientId = UUID.randomUUID();
         UUID procedureId = UUID.randomUUID();
         UUID orderedBy = UUID.randomUUID();
+        UUID orderingDoctorUserId = UUID.randomUUID();
         LocalDateTime displayedBookingAt = LocalDateTime.of(2026, 12, 21, 21, 16);
 
         RadiologyProcedure procedure = new RadiologyProcedure();
@@ -84,6 +90,9 @@ class RadiologyOrderServiceTest {
 
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(doctorProfileRepository.findBookingOptions(organizationId, branchId, null))
+                .thenReturn(List.of(new DoctorBookingOptionResponse(
+                        orderedBy, orderingDoctorUserId, "Ordering", null, "Doctor", null, 15)));
         when(procedureRepository.findForUpdate(procedureId)).thenReturn(Optional.of(procedure));
         when(numberingService.next("RADIOLOGY_ORDER", organizationId, branchId, "RAD-"))
                 .thenReturn("RAD-000001");
@@ -95,7 +104,7 @@ class RadiologyOrderServiceTest {
         when(billingService.billingStatus(any())).thenReturn("ISSUED");
 
         RadiologyOrderRequest request = new RadiologyOrderRequest(
-                patientId, null, null, procedureId, orderedBy, "ROUTINE", "chest pain",
+                patientId, null, null, procedureId, orderingDoctorUserId, "ROUTINE", "chest pain",
                 displayedBookingAt);
         RadiologyOrderResponse response = service.create(request);
 
@@ -109,6 +118,62 @@ class RadiologyOrderServiceTest {
         verify(billingService).validateOrderRequest(patientId, null, null, procedureId);
         verify(billingService).billOrderAfterCreation(any());
         verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void createLeavesOrderingDoctorUnsetForReceptionistWithoutDoctorSelection() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID procedureId = UUID.randomUUID();
+        UUID receptionistId = UUID.randomUUID();
+        RadiologyProcedure procedure = new RadiologyProcedure();
+        procedure.setId(procedureId);
+        procedure.setOrganizationId(organizationId);
+        procedure.setStatus("ACTIVE");
+
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.currentUserId()).thenReturn(receptionistId);
+        when(doctorProfileRepository.findBookingOptions(organizationId, branchId, null)).thenReturn(List.of());
+        when(procedureRepository.findForUpdate(procedureId)).thenReturn(Optional.of(procedure));
+        when(numberingService.next("RADIOLOGY_ORDER", organizationId, branchId, "RAD-"))
+                .thenReturn("RAD-000002");
+        when(repository.save(any(RadiologyOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(billingService.billingStatus(any())).thenReturn("ISSUED");
+        when(billingService.billOrderAfterCreation(any())).thenReturn(null);
+
+        service.create(new RadiologyOrderRequest(
+                UUID.randomUUID(), null, null, procedureId, null, null, null,
+                LocalDateTime.of(2026, 12, 24, 20, 0)));
+
+        org.mockito.ArgumentCaptor<RadiologyOrder> savedOrder =
+                org.mockito.ArgumentCaptor.forClass(RadiologyOrder.class);
+        verify(repository).save(savedOrder.capture());
+        assertThat(savedOrder.getValue().getOrderedBy()).isNull();
+    }
+
+    @Test
+    void createRejectsOrderingDoctorOutsideActiveBranchOptions() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID procedureId = UUID.randomUUID();
+        UUID requestedDoctorId = UUID.randomUUID();
+        RadiologyProcedure procedure = new RadiologyProcedure();
+        procedure.setId(procedureId);
+        procedure.setOrganizationId(organizationId);
+        procedure.setStatus("ACTIVE");
+
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(doctorProfileRepository.findBookingOptions(organizationId, branchId, null)).thenReturn(List.of());
+        when(procedureRepository.findForUpdate(procedureId)).thenReturn(Optional.of(procedure));
+
+        assertThatThrownBy(() -> service.create(new RadiologyOrderRequest(
+                UUID.randomUUID(), null, null, procedureId, requestedDoctorId, null, null,
+                LocalDateTime.of(2026, 12, 24, 20, 0))))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .hasMessageContaining("active in the current branch");
+        verify(repository, org.mockito.Mockito.never()).save(any(RadiologyOrder.class));
     }
 
     @Test

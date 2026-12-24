@@ -42,7 +42,8 @@ public class DoctorAppointmentController {
     @PostMapping("/{appointmentId}/complete")
     public ApiResponse<DoctorConsultationWorkflowService.Workspace> complete(
             @PathVariable UUID appointmentId,
+            @Valid @RequestBody(required = false) ConsultationRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
-        return ApiResponse.success(workflow.complete(appointmentId),"Consultation completed",requestId);
+        return ApiResponse.success(workflow.complete(appointmentId, request),"Consultation completed",requestId);
     }
 }

@@ -12,15 +12,17 @@ import {
   Users,
   Clock3,
   Search,
-  Activity,
+  ScanLine,
   FileText,
   ArrowLeft,
   ArrowRight,
   HeartPulse,
   ShieldCheck,
   Stethoscope,
+  ChevronLeft,
   CalendarDays,
   FlaskConical,
+  ChevronRight,
   ClipboardList,
   MoreHorizontal,
   LayoutDashboard,
@@ -29,14 +31,17 @@ import {
 import MedicineForm from './medicine-form'
 import SearchSuggestions from './search-suggestions'
 import FollowUpScheduler from './follow-up-scheduler'
+import ClinicalNoteEditor, { sanitizeClinicalNoteHtml } from './clinical-note-editor'
 import { readConsultationDraft, writeConsultationDraft } from '../services/consultationDraftStore'
 import {
   fetchDoctorConsultation,
   completeDoctorConsultation,
+  searchDoctorInvestigations,
   saveDoctorConsultationDraft,
 } from '../services/doctorAppointmentApi'
 
 const steps = ['Assessment', 'Medicines', 'Investigations', 'Advice & follow-up', 'Review']
+const investigationPageSize = 5
 const medicineKey = ({ name, medicineName, dose, frequency }) =>
   [name || medicineName, dose, frequency].map((value) => (value || '').trim().toLowerCase()).join('|')
 const mergeInstructions = (current, incoming) => {
@@ -45,8 +50,32 @@ const mergeInstructions = (current, incoming) => {
   if (!added || existing.includes(added)) return existing
   return existing ? `${existing}\n\n${added}` : added
 }
+const toWorkspaceInvestigation = (item) => ({
+  tempId: item.tempId || item.id || crypto.randomUUID(),
+  catalogItemId: item.catalogItemId ?? null,
+  name: item.name,
+  modality: item.modality,
+  source: item.source,
+  notes: item.notes || '',
+  catalogRequested: Boolean(item.catalogRequested),
+  catalogRequestStatus: item.catalogRequestStatus
+    || (item.catalogRequested ? 'PENDING' : 'NONE'),
+})
+const investigationSourceLabel = (source) => ({
+  IN_HOUSE: 'In-house',
+  EXTERNAL: 'External',
+  CUSTOM: 'Custom',
+})[source] || source
 
-function Field({ label, value, onChange, placeholder, multiline = false, disabled = false }) {
+function Field({
+  label,
+  value,
+  onChange,
+  onFocus,
+  placeholder,
+  multiline = false,
+  disabled = false,
+}) {
   const id = label.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')
   return (
     <label className="field" htmlFor={id}>
@@ -56,6 +85,7 @@ function Field({ label, value, onChange, placeholder, multiline = false, disable
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onFocus={onFocus}
           placeholder={placeholder}
           rows={3}
           disabled={disabled}
@@ -65,6 +95,7 @@ function Field({ label, value, onChange, placeholder, multiline = false, disable
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onFocus={onFocus}
           placeholder={placeholder}
           disabled={disabled}
         />
@@ -91,12 +122,14 @@ export default function ConsultationWorkspace({
 }) {
   const [step, setStep] = useState(0)
   const [query, setQuery] = useState('')
+  const [showAllTemplateMatches, setShowAllTemplateMatches] = useState(false)
+  const [templatePage, setTemplatePage] = useState(0)
   const [medicines, setMedicines] = useState([])
   const [chiefComplaint, setChiefComplaint] = useState(
-    patient ? '' : 'Bilateral knee pain for 3 weeks, worse on stairs.',
+    '',
   )
   const [clinicalExamination, setClinicalExamination] = useState(
-    patient ? '' : 'Tenderness around medial joint line. Range of motion mildly restricted.',
+    '',
   )
   const [diagnosis, setDiagnosis] = useState(
     patient ? '' : 'Likely mechanical knee pain; evaluate for osteoarthritis.',
@@ -105,13 +138,21 @@ export default function ConsultationWorkspace({
     patient ? '' : 'Rest, apply ice and avoid prolonged squatting.',
   )
   const [investigationQuery, setInvestigationQuery] = useState('')
+  const [investigationModalityFilter, setInvestigationModalityFilter] = useState('ALL')
   const [investigations, setInvestigations] = useState([])
-  const investigationOptions = [
-    ...(!patient
-      ? [{ name: 'X-Ray Knee AP & Lateral', detail: 'Radiology · Recommended for this assessment' }]
-      : []),
-    { name: 'Complete Blood Count (CBC)', detail: 'Laboratory · Common investigation' },
-  ]
+  const [catalogMatches, setCatalogMatches] = useState([])
+  const [catalogTotalCount, setCatalogTotalCount] = useState(null)
+  const [catalogPage, setCatalogPage] = useState(1)
+  const [catalogSearchRefresh, setCatalogSearchRefresh] = useState(0)
+  const catalogSearchRequestId = useRef(0)
+  const [catalogSearchLoading, setCatalogSearchLoading] = useState(false)
+  const [catalogSearchError, setCatalogSearchError] = useState('')
+  const [customInvestigationOpen, setCustomInvestigationOpen] = useState(false)
+  const [customInvestigationName, setCustomInvestigationName] = useState('')
+  const [customInvestigationModality, setCustomInvestigationModality] = useState('LAB')
+  const [customInvestigationSource, setCustomInvestigationSource] = useState('EXTERNAL')
+  const [customInvestigationNotes, setCustomInvestigationNotes] = useState('')
+  const [customCatalogRequested, setCustomCatalogRequested] = useState(false)
   const [followUpDate, setFollowUpDate] = useState('2026-11-17')
   const [followUpTime, setFollowUpTime] = useState('9:00 AM')
   const [followUpRequired, setFollowUpRequired] = useState(true)
@@ -154,6 +195,18 @@ export default function ConsultationWorkspace({
     )),
     [query, templates],
   )
+  const templatePageCount = Math.max(1, Math.ceil(filteredTemplates.length / 5))
+  const currentTemplatePage = Math.min(templatePage, templatePageCount - 1)
+  const catalogPageCount = Math.max(
+    1,
+    Math.ceil((catalogTotalCount ?? 0) / investigationPageSize),
+  )
+  const visibleTemplates = useMemo(
+    () => showAllTemplateMatches
+      ? filteredTemplates
+      : filteredTemplates.slice(currentTemplatePage * 5, currentTemplatePage * 5 + 5),
+    [currentTemplatePage, filteredTemplates, showAllTemplateMatches],
+  )
   const previewMedicines = useMemo(
     () => [...(selectedTemplate?.medicines || [])]
       .sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0)),
@@ -174,6 +227,13 @@ export default function ConsultationWorkspace({
         .map((_, index) => index),
     )
   }, [])
+  const goToStep = (nextStep) => {
+    if (nextStep === 2 && step !== 2) {
+      setCatalogPage(1)
+      setCatalogSearchRefresh((current) => current + 1)
+    }
+    setStep(nextStep)
+  }
   const applyCareTemplate = useCallback((template, selectedMedicines = template.medicines || []) => {
     const durationUnits = { DAYS: 'Days', WEEKS: 'Weeks', MONTHS: 'Months' }
     const foodTimings = {
@@ -230,14 +290,99 @@ export default function ConsultationWorkspace({
     setWorkspaceAppointment(appointment ?? null)
   }, [appointment])
   useEffect(() => {
+    if (step !== 2) return undefined
+    const query = investigationQuery.trim()
+    const controller = new AbortController()
+    const requestId = ++catalogSearchRequestId.current
+    let active = true
+    setCatalogMatches([])
+    setCatalogTotalCount(null)
+    setCatalogSearchLoading(true)
+    setCatalogSearchError('')
+    const timeout = window.setTimeout(async () => {
+      try {
+        const results = await searchDoctorInvestigations(query, {
+          signal: controller.signal,
+          modality: investigationModalityFilter,
+          page: catalogPage,
+          size: investigationPageSize,
+        })
+        if (active && requestId === catalogSearchRequestId.current) {
+          setCatalogMatches(results.items.length > investigationPageSize
+            ? results.items.slice(
+              (catalogPage - 1) * investigationPageSize,
+              catalogPage * investigationPageSize,
+            )
+            : results.items)
+          setCatalogTotalCount(results.totalCount)
+        }
+      } catch (error) {
+        if (active && requestId === catalogSearchRequestId.current
+            && !controller.signal.aborted) {
+          setCatalogSearchError(error.message || 'Investigation catalog search failed.')
+        }
+      } finally {
+        if (active && requestId === catalogSearchRequestId.current) {
+          setCatalogSearchLoading(false)
+        }
+      }
+    }, 250)
+    return () => {
+      active = false
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [catalogPage, investigationModalityFilter, catalogSearchRefresh, investigationQuery, step])
+
+  const addCatalogInvestigation = (catalogItem) => {
+    setInvestigations((current) => {
+      if (current.some((item) => item.catalogItemId === catalogItem.id)) return current
+      return [...current, toWorkspaceInvestigation({
+        ...catalogItem,
+        tempId: crypto.randomUUID(),
+        catalogItemId: catalogItem.id,
+        notes: '',
+        catalogRequested: false,
+      })]
+    })
+  }
+
+  const openCustomInvestigation = () => {
+    setCustomInvestigationName(investigationQuery.trim())
+    setCustomInvestigationModality('LAB')
+    setCustomInvestigationSource('EXTERNAL')
+    setCustomInvestigationNotes('')
+    setCustomCatalogRequested(false)
+    setCustomInvestigationOpen(true)
+  }
+
+  const addCustomInvestigation = () => {
+    const name = customInvestigationName.trim()
+    if (!name) return
+    setInvestigations((current) => [...current, {
+      tempId: crypto.randomUUID(),
+      catalogItemId: null,
+      name,
+      modality: customInvestigationModality,
+      source: customInvestigationSource,
+      notes: customInvestigationNotes.trim(),
+      catalogRequested: customCatalogRequested,
+      catalogRequestStatus: customCatalogRequested ? 'PENDING' : 'NONE',
+    }])
+    setInvestigationQuery('')
+    setCustomInvestigationOpen(false)
+  }
+  useEffect(() => {
     if (!appointmentId) {
       setSavedConsultation(null)
       setWorkflowError('')
       setConsultationLoading(false)
+      setInvestigations([])
       draftReadyRef.current = ''
       setDraftHydratedFor('')
       return undefined
     }
+    setClinicalExamination('')
     let active = true
     const controller = new AbortController()
     setConsultationLoading(true)
@@ -252,12 +397,18 @@ export default function ConsultationWorkspace({
         setSavedConsultation(workspace.consultation)
         const localDraft = readConsultationDraft(appointmentId)
         setMedicines(localDraft?.medicines || [])
+        setInvestigations((localDraft?.investigations
+          ?? workspace.consultation?.investigations
+          ?? []).map(toWorkspaceInvestigation))
         if (workspace.consultation) {
           setChiefComplaint(workspace.consultation.chiefComplaint || '')
-          setClinicalExamination(workspace.consultation.examinationNotes || '')
+          setClinicalExamination(sanitizeClinicalNoteHtml(
+            localDraft?.clinicalExamination ?? workspace.consultation.examinationNotes ?? '',
+          ))
           setDiagnosis(workspace.consultation.assessment || '')
           setCareAdvice(localDraft?.careAdvice ?? workspace.consultation.plan ?? '')
         } else if (localDraft) {
+          setClinicalExamination(sanitizeClinicalNoteHtml(localDraft.clinicalExamination || ''))
           setCareAdvice(localDraft.careAdvice)
         }
         draftReadyRef.current = appointmentId
@@ -268,6 +419,8 @@ export default function ConsultationWorkspace({
         const localDraft = readConsultationDraft(appointmentId)
         if (localDraft) {
           setMedicines(localDraft.medicines)
+          setInvestigations((localDraft.investigations || []).map(toWorkspaceInvestigation))
+          setClinicalExamination(sanitizeClinicalNoteHtml(localDraft.clinicalExamination || ''))
           setCareAdvice(localDraft.careAdvice)
           draftReadyRef.current = appointmentId
           setDraftHydratedFor(appointmentId)
@@ -287,17 +440,30 @@ export default function ConsultationWorkspace({
 
   useEffect(() => {
     if (!appointmentId || draftReadyRef.current !== appointmentId || draftHydratedFor !== appointmentId) return
-    writeConsultationDraft(appointmentId, { medicines, careAdvice })
-  }, [appointmentId, careAdvice, draftHydratedFor, medicines])
+    writeConsultationDraft(appointmentId, {
+      medicines,
+      careAdvice,
+      clinicalExamination: sanitizeClinicalNoteHtml(clinicalExamination),
+      investigations,
+    })
+  }, [appointmentId, careAdvice, clinicalExamination, draftHydratedFor, investigations, medicines])
 
   const draftRequest = () => ({
     doctorId: savedConsultation?.doctorId || workspaceAppointment?.doctorId,
     chiefComplaint,
     historyOfPresentIllness: savedConsultation?.historyOfPresentIllness || null,
-    examinationNotes: clinicalExamination,
+    examinationNotes: sanitizeClinicalNoteHtml(clinicalExamination),
     assessment: diagnosis,
     plan: careAdvice,
     status: 'DRAFT',
+    investigations: investigations.map((item) => ({
+      name: item.name,
+      modality: item.modality,
+      source: item.source,
+      catalogItemId: item.catalogItemId,
+      notes: item.notes,
+      catalogRequested: item.catalogRequested,
+    })),
   })
 
   const saveDraft = async () => {
@@ -333,7 +499,7 @@ export default function ConsultationWorkspace({
     try {
       const draft = await saveDoctorConsultationDraft(appointmentId, draftRequest())
       setSavedConsultation(draft.consultation)
-      const completed = await completeDoctorConsultation(appointmentId)
+      const completed = await completeDoctorConsultation(appointmentId, draftRequest())
       setSavedConsultation(completed.consultation)
       setWorkspaceAppointment(completed.appointment)
       setWorkflowMessage('Consultation completed and saved.')
@@ -344,8 +510,16 @@ export default function ConsultationWorkspace({
       setCompletingVisit(false)
     }
   }
-  const clinicalReadOnly = !appointmentId || consultationLoading
+  const cancelConsultation = () => {
+    onNavigate?.('Appointments')
+  }
+  const clinicalReadOnly = consultationLoading
     || savedConsultation?.status === 'COMPLETED'
+  const selectedCatalogIds = new Set(
+    investigations
+      .filter((item) => item.source === 'IN_HOUSE')
+      .map((item) => item.catalogItemId),
+  )
   return (
     <div className={embedded ? 'consultation-embedded' : 'clinic-app'}>
       {!embedded && <aside className="sidebar">
@@ -491,23 +665,6 @@ export default function ConsultationWorkspace({
         </header>}
 
         <div className="page-content">
-          <div className="page-heading">
-            <div>
-              <div className="eyebrow">
-                <span className="eyebrow-line" /> PATIENT CARE{' '}
-                <span className="eyebrow-dot">·</span> OPD
-              </div>
-              <h1>Consultation workspace</h1>
-              <p>Thoughtful care starts with a complete picture.</p>
-            </div>
-            <button
-              className="soft-button"
-              disabled={clinicalReadOnly || savingDraft || completingVisit}
-              onClick={saveDraft}
-            >
-              <FileText size={16} /> {savingDraft ? 'Saving…' : 'Save draft'}
-            </button>
-          </div>
           {consultationLoading && <p role="status">Loading assigned consultation…</p>}
           {workflowError && <p className="workflow-error" role="alert">{workflowError}</p>}
           {workflowMessage && <p role="status">{workflowMessage}</p>}
@@ -584,8 +741,13 @@ export default function ConsultationWorkspace({
                   <h3>{steps[step]}</h3>
                   <p>Document this visit in a few simple steps.</p>
                 </div>
-                <button className="icon-button small-icon" aria-label="Consultation options">
-                  <MoreHorizontal size={18} />
+                <button
+                  className="soft-button"
+                  type="button"
+                  disabled={completingVisit}
+                  onClick={cancelConsultation}
+                >
+                  Cancel
                 </button>
               </div>
               <div className="stepper" aria-label="Consultation steps">
@@ -594,7 +756,7 @@ export default function ConsultationWorkspace({
                     className={`step ${index === step ? 'active' : ''} ${index < step ? 'done' : ''}`}
                     key={name}
                     aria-current={index === step ? 'step' : undefined}
-                    onClick={() => setStep(index)}
+                    onClick={() => goToStep(index)}
                   >
                     <span className="step-circle">
                       {index < step ? <Check size={13} /> : index + 1}
@@ -611,57 +773,59 @@ export default function ConsultationWorkspace({
                     onChange={setChiefComplaint}
                     disabled={clinicalReadOnly}
                   />
-                  <Field
-                    label="Clinical examination"
+                  <ClinicalNoteEditor
                     value={clinicalExamination}
                     onChange={setClinicalExamination}
-                    multiline
                     disabled={clinicalReadOnly}
                   />
-                  <Field
-                    label="Diagnosis / clinical impression"
-                    value={diagnosis}
-                    onChange={setDiagnosis}
-                    disabled={clinicalReadOnly}
-                  />
-                  <button
-                    className="notes-toggle"
-                    onClick={() => notify('Additional notes field ready')}
-                  >
-                    <Plus size={14} /> Add clinical note
-                  </button>
                 </div>
               )}
               <div hidden={step !== 1}>
                 <MedicineForm medicines={medicines} onChange={setMedicines} />
               </div>
               {step === 2 && (
-                <div className="form-section">
+                <div className="form-section investigation-section">
                   <Field
                     label="Search investigations"
                     value={investigationQuery}
-                    onChange={setInvestigationQuery}
+                    onChange={(value) => {
+                      setCatalogPage(1)
+                      setInvestigationQuery(value)
+                    }}
+                    onFocus={() => {
+                      setCatalogSearchRefresh((current) => current + 1)
+                    }}
                     placeholder="Try CBC, X-ray..."
+                    disabled={clinicalReadOnly}
                   />
                   {investigations.length > 0 && (
-                    <div>
+                    <div className="selected-investigations">
                       <h4>Selected investigations</h4>
-                      {investigations.map((name) => (
-                        <div className="recommendation" key={name}>
-                          <span className="recommend-icon">
-                            <Check size={16} />
-                          </span>
-                          <span>
-                            <b>{name}</b>
-                            <small>Selected for this demo visit</small>
-                          </span>
+                      {investigations.map((item) => (
+                        <div className="investigation-item" key={item.tempId}>
+                          <div className="investigation-item-content">
+                            <b>{item.name}</b>
+                            <div className="investigation-badges">
+                              <span className={`investigation-badge source-${item.source.toLowerCase()}`}>
+                                {investigationSourceLabel(item.source)}
+                              </span>
+                              <span className="investigation-badge">
+                                {item.modality === 'LAB' ? 'Lab' : 'Radiology'}
+                              </span>
+                              {item.catalogRequested && (
+                                <span className="investigation-badge catalog-requested">
+                                  Catalog requested
+                                </span>
+                              )}
+                            </div>
+                            {item.notes && <small>{item.notes}</small>}
+                          </div>
                           <button
-                            aria-label={`Remove ${name}`}
-                            onClick={() =>
-                              setInvestigations((current) =>
-                                current.filter((item) => item !== name),
-                              )
-                            }
+                            type="button"
+                            aria-label={`Remove ${item.name}`}
+                            disabled={clinicalReadOnly}
+                            onClick={() => setInvestigations((current) =>
+                              current.filter((selected) => selected.tempId !== item.tempId))}
                           >
                             <X size={15} /> Remove
                           </button>
@@ -669,33 +833,201 @@ export default function ConsultationWorkspace({
                       ))}
                     </div>
                   )}
-                  {investigationOptions
-                    .filter(
-                      (item) =>
-                        !investigations.includes(item.name) &&
-                        item.name.toLowerCase().includes(investigationQuery.trim().toLowerCase()),
-                    )
-                    .map((item) => (
-                      <div className="recommendation" key={item.name}>
-                        <span className="recommend-icon">
-                          <Activity size={16} />
-                        </span>
-                        <span>
-                          <b>{item.name}</b>
-                          <small>{item.detail}</small>
-                        </span>
+                  <section className="available-investigations" aria-label="Available in-house">
+                    <div className="catalog-section-header">
+                      <div className="catalog-section-heading">
+                        <h4>Available in-house</h4>
+                      </div>
+                      <button
+                        className="soft-button add-custom-investigation"
+                        type="button"
+                        disabled={clinicalReadOnly}
+                        onClick={openCustomInvestigation}
+                      >
+                        <Plus size={15} /> Add custom / outside test
+                      </button>
+                    </div>
+                    <div className="catalog-modality-filters" role="group" aria-label="Filter in-house tests">
+                      {[
+                        ['ALL', 'All'],
+                        ['LAB', 'Lab'],
+                        ['RADIOLOGY', 'Radiology'],
+                      ].map(([value, label]) => (
                         <button
-                          aria-label={`Add ${item.name}`}
-                          onClick={() => setInvestigations((current) => [...current, item.name])}
+                          className={investigationModalityFilter === value ? 'active' : ''}
+                          key={value}
+                          type="button"
+                          aria-pressed={investigationModalityFilter === value}
+                          onClick={() => {
+                            setCatalogPage(1)
+                            setInvestigationModalityFilter(value)
+                          }}
                         >
-                          <Plus size={15} /> Add
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {catalogSearchLoading && (
+                      <p className="investigation-search-status" role="status">
+                        Loading in-house investigations…
+                      </p>
+                    )}
+                    {catalogSearchError && (
+                      <p className="investigation-search-error" role="alert">
+                        {catalogSearchError}
+                      </p>
+                    )}
+                    {catalogMatches.map((item) => {
+                      const alreadySelected = selectedCatalogIds.has(item.id)
+                      return (
+                        <div className="recommendation" key={item.id}>
+                          <span className="recommend-icon">
+                            {item.modality === 'LAB'
+                              ? <FlaskConical size={16} aria-hidden="true" />
+                              : <ScanLine size={16} aria-hidden="true" />}
+                          </span>
+                          <span>
+                            <b>{item.name}</b>
+                            <span className="catalog-item-pills">
+                              <span className="catalog-source-pill">In-house</span>
+                              <span className={`catalog-modality-pill modality-${item.modality.toLowerCase()}`}>
+                                {item.modality === 'LAB' ? 'Lab' : 'Radiology'}
+                              </span>
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`${alreadySelected ? 'Added' : 'Add'} in-house ${item.name}`}
+                            disabled={clinicalReadOnly || alreadySelected}
+                            onClick={() => addCatalogInvestigation(item)}
+                          >
+                            {alreadySelected ? <Check size={15} /> : <Plus size={15} />}
+                            {alreadySelected ? 'Added' : 'Add'}
+                          </button>
+                        </div>
+                      )
+                    })}
+                    {catalogTotalCount === 0 && !catalogSearchLoading && !catalogSearchError && (
+                      <p className="investigation-empty-state">
+                        {investigationQuery.trim()
+                          ? `No in-house tests match "${investigationQuery.trim()}".`
+                          : 'No in-house investigations are available for this branch yet.'}
+                      </p>
+                    )}
+                    {catalogTotalCount !== null && !catalogSearchLoading && !catalogSearchError && (
+                      <div className="template-results-summary" aria-live="polite">
+                        <span>
+                          {catalogTotalCount === 0
+                            ? 'Showing 0'
+                            : `Showing ${(catalogPage - 1) * investigationPageSize + 1}–${Math.min(
+                              (catalogPage - 1) * investigationPageSize + catalogMatches.length,
+                              catalogTotalCount,
+                            )} of ${catalogTotalCount}`}
+                        </span>
+                        <div className="template-pagination" aria-label="Investigation pages">
+                          <button
+                            type="button"
+                            aria-label="Previous investigations page"
+                            disabled={catalogPage === 1}
+                            onClick={() => setCatalogPage((current) => current - 1)}
+                          >
+                            <ChevronLeft size={13} />
+                          </button>
+                          <span>Page {catalogPage} of {catalogPageCount}</span>
+                          <button
+                            type="button"
+                            aria-label="Next investigations page"
+                            disabled={catalogPage >= catalogPageCount}
+                            onClick={() => setCatalogPage((current) => current + 1)}
+                          >
+                            <ChevronRight size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                  {customInvestigationOpen && (
+                    <div className="custom-investigation-form">
+                      <Field
+                        label="Investigation name"
+                        value={customInvestigationName}
+                        onChange={setCustomInvestigationName}
+                        placeholder="Enter test or procedure name"
+                        disabled={clinicalReadOnly}
+                      />
+                      <fieldset className="investigation-choice-group">
+                        <legend>Modality</legend>
+                        {[
+                          ['LAB', 'Lab'],
+                          ['RADIOLOGY', 'Radiology'],
+                        ].map(([value, label]) => (
+                          <label key={value}>
+                            <input
+                              type="radio"
+                              name="custom-investigation-modality"
+                              value={value}
+                              checked={customInvestigationModality === value}
+                              onChange={() => setCustomInvestigationModality(value)}
+                              disabled={clinicalReadOnly}
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </fieldset>
+                      <fieldset className="investigation-choice-group">
+                        <legend>Source</legend>
+                        {[
+                          ['EXTERNAL', 'External / outside'],
+                          ['CUSTOM', 'Custom'],
+                        ].map(([value, label]) => (
+                          <label key={value}>
+                            <input
+                              type="radio"
+                              name="custom-investigation-source"
+                              value={value}
+                              checked={customInvestigationSource === value}
+                              onChange={() => setCustomInvestigationSource(value)}
+                              disabled={clinicalReadOnly}
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </fieldset>
+                      <Field
+                        label="Investigation notes"
+                        value={customInvestigationNotes}
+                        onChange={setCustomInvestigationNotes}
+                        placeholder="Optional instructions or context"
+                        disabled={clinicalReadOnly}
+                      />
+                      <label className="check-row catalog-request-check">
+                        <input
+                          type="checkbox"
+                          checked={customCatalogRequested}
+                          onChange={(event) => setCustomCatalogRequested(event.target.checked)}
+                          disabled={clinicalReadOnly}
+                        />
+                        <span>Request admin to add to in-house catalog</span>
+                      </label>
+                      <div className="custom-investigation-actions">
+                        <button
+                          className="soft-button"
+                          type="button"
+                          onClick={() => setCustomInvestigationOpen(false)}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          className="primary-button"
+                          type="button"
+                          disabled={clinicalReadOnly || !customInvestigationName.trim()}
+                          onClick={addCustomInvestigation}
+                        >
+                          Add investigation
                         </button>
                       </div>
-                    ))}
-                  {investigationQuery.trim() &&
-                    !investigationOptions.some((item) =>
-                      item.name.toLowerCase().includes(investigationQuery.trim().toLowerCase()),
-                    ) && <p>No matching investigations available in this demo.</p>}
+                    </div>
+                  )}
                 </div>
               )}
               {step === 3 && (
@@ -743,19 +1075,30 @@ export default function ConsultationWorkspace({
                   </div>
                   {['Assessment', 'Medicines', 'Investigations', 'Advice & follow-up'].map(
                     (title, index) => (
-                      <button className="review-row" key={title} onClick={() => setStep(index)}>
+                      <button className="review-row" key={title} onClick={() => goToStep(index)}>
                         <span>
                           <b>{title}</b>
-                          <small>
-                            {index === 0
-                              ? [
-                                  chiefComplaint && `Complaint: ${chiefComplaint}`,
-                                  clinicalExamination && `Examination: ${clinicalExamination}`,
-                                  diagnosis && `Impression: ${diagnosis}`,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ') || 'No assessment details entered'
-                              : index === 1
+                          {index === 0 ? (
+                            <div className="review-assessment-summary">
+                              {chiefComplaint && <span>Complaint: {chiefComplaint}</span>}
+                              {clinicalExamination && (
+                                <div>
+                                  <b>Clinical note:</b>
+                                  <div
+                                    className="review-clinical-note clinical-tiptap"
+                                    dangerouslySetInnerHTML={{
+                                      __html: sanitizeClinicalNoteHtml(clinicalExamination),
+                                    }}
+                                  />
+                                </div>
+                              )}
+                              {diagnosis && <span>Impression: {diagnosis}</span>}
+                              {!chiefComplaint && !clinicalExamination && !diagnosis
+                                && <span>No assessment details entered</span>}
+                            </div>
+                          ) : (
+                            <small>
+                              {index === 1
                                 ? medicines.length
                                   ? medicines
                                       .map(
@@ -766,7 +1109,20 @@ export default function ConsultationWorkspace({
                                   : 'No medicines added'
                                 : index === 2
                                   ? investigations.length
-                                    ? investigations.join(' · ')
+                                    ? investigations.map((item) => (
+                                        <span className="review-investigation" key={item.tempId}>
+                                          <span>{item.name}</span>
+                                          <span className={`investigation-badge source-${item.source.toLowerCase()}`}>
+                                            {investigationSourceLabel(item.source)}
+                                          </span>
+                                          {item.catalogRequested && (
+                                            <span className="investigation-badge catalog-requested">
+                                              Catalog requested
+                                            </span>
+                                          )}
+                                          {item.notes && <small>{item.notes}</small>}
+                                        </span>
+                                      ))
                                     : 'No investigations selected'
                                   : [
                                       careAdvice && `Advice: ${careAdvice}`,
@@ -776,7 +1132,8 @@ export default function ConsultationWorkspace({
                                     ]
                                       .filter(Boolean)
                                       .join(' · ')}
-                          </small>
+                            </small>
+                          )}
                         </span>
                         <span>
                           Edit <ArrowRight size={13} />
@@ -808,15 +1165,22 @@ export default function ConsultationWorkspace({
                   <button
                     className="soft-button back-button"
                     disabled={step === 0}
-                    onClick={() => setStep(Math.max(0, step - 1))}
+                    onClick={() => goToStep(Math.max(0, step - 1))}
                   >
                     <ArrowLeft size={15} /> Back
+                  </button>
+                  <button
+                    className="soft-button"
+                    disabled={clinicalReadOnly || savingDraft || completingVisit}
+                    onClick={saveDraft}
+                  >
+                    <FileText size={16} /> {savingDraft ? 'Saving…' : 'Save draft'}
                   </button>
                   <button
                     className="primary-button"
                     disabled={consultationLoading || completingVisit
                       || (step === 4 && (!appointmentId || savedConsultation?.status === 'COMPLETED'))}
-                    onClick={() => step < 4 ? setStep(step + 1) : completeVisit()}
+                    onClick={() => step < 4 ? goToStep(step + 1) : completeVisit()}
                   >
                     {completingVisit
                       ? 'Completing…'
@@ -847,13 +1211,17 @@ export default function ConsultationWorkspace({
                   id="template-search"
                   label="Search care templates"
                   value={query}
-                  onChange={setQuery}
+                  onChange={(value) => {
+                    setQuery(value)
+                    setShowAllTemplateMatches(false)
+                    setTemplatePage(0)
+                  }}
                   suggestions={templates.map((item) => `${item.title} · ${item.tag}`)}
                   placeholder="Find a template"
                 />
               </div>
               <div className="template-list">
-                {filteredTemplates.map((item) => (
+                {visibleTemplates.map((item) => (
                   <button
                     className="template-card"
                     key={item.source.id || item.title}
@@ -877,6 +1245,46 @@ export default function ConsultationWorkspace({
                 ))}
                 {!filteredTemplates.length && (
                   <div className="no-templates">No templates found. Try another search.</div>
+                )}
+              </div>
+              <div className="template-results-summary" aria-live="polite">
+                <span>
+                  {query.trim()
+                    ? `Showing ${visibleTemplates.length} of ${filteredTemplates.length} matching`
+                    : `Showing ${visibleTemplates.length} of ${templates.length}`}
+                </span>
+                {!showAllTemplateMatches && (
+                  <div className="template-pagination" aria-label="Care template pages">
+                    <button
+                      type="button"
+                      aria-label="Previous template page"
+                      disabled={currentTemplatePage === 0}
+                      onClick={() => setTemplatePage(currentTemplatePage - 1)}
+                    >
+                      <ChevronLeft size={13} />
+                    </button>
+                    <span>Page {currentTemplatePage + 1} of {templatePageCount}</span>
+                    <button
+                      type="button"
+                      aria-label="Next template page"
+                      disabled={currentTemplatePage >= templatePageCount - 1}
+                      onClick={() => setTemplatePage(currentTemplatePage + 1)}
+                    >
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                )}
+                {query.trim() && filteredTemplates.length > 5 && (
+                  <button
+                    className="template-results-action"
+                    type="button"
+                    onClick={() => {
+                      setShowAllTemplateMatches((showAll) => !showAll)
+                      setTemplatePage(0)
+                    }}
+                  >
+                    {showAllTemplateMatches ? 'Show fewer' : 'Show all matches'}
+                  </button>
                 )}
               </div>
               <button

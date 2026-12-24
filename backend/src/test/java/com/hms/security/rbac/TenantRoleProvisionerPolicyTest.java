@@ -60,12 +60,15 @@ class TenantRoleProvisionerPolicyTest {
                                                 "PATIENT_REFUND_PROCESS",
                                                 "PATIENT_REFUND_EXECUTE");
                 assertThat(TenantRoleProvisioner.permissionCodesFor("DOCTOR"))
+                                .contains("DOCTOR_CLINICAL_RECORD_VIEW")
                                 .doesNotContain(
                                                 "PATIENT_REFUND_VIEW",
                                                 "PATIENT_REFUND_REQUEST",
                                                 "PATIENT_REFUND_APPROVE",
                                                 "PATIENT_REFUND_PROCESS",
                                                 "PATIENT_REFUND_EXECUTE");
+                assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
+                                .doesNotContain("DOCTOR_CLINICAL_RECORD_VIEW");
         }
 
         @Test

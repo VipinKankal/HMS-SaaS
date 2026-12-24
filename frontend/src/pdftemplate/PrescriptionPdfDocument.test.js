@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest';
 
-import { buildPages, splitPageAt } from './PrescriptionPdfDocument';
+import { buildPages, splitPageAt, normalizeLabTests } from './PrescriptionPdfDocument';
 
 const makeMedications = (count) =>
   Array.from({ length: count }, (_, index) => ({ name: `Medicine ${index + 1}` }));
@@ -9,6 +9,22 @@ const makeLabTests = (count) =>
   Array.from({ length: count }, (_, index) => ({ testName: `Lab test ${index + 1}` }));
 
 const allItems = (pages, property) => pages.flatMap((page) => page[property]);
+
+describe('investigation PDF data', () => {
+  it('maps saved investigation objects to PDF labels and source badges', () => {
+    expect(normalizeLabTests([{
+      name: 'Outside MRI',
+      source: 'EXTERNAL',
+      notes: 'Bring prior images',
+    }])).toEqual([{
+      name: 'Outside MRI',
+      source: 'EXTERNAL',
+      notes: 'Bring prior images',
+      testName: 'Outside MRI',
+      urgency: '(External)',
+    }]);
+  });
+});
 
 describe('PDF pagination', () => {
   it('moves an overflowing medicine and its suffix without losing or duplicating items', () => {

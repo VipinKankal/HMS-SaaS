@@ -1,8 +1,14 @@
 package com.hms.modules.clinical.mapper;
 
 import com.hms.modules.clinical.dto.request.ConsultationRequest;
+import com.hms.modules.clinical.dto.response.InvestigationItemResponse;
 import com.hms.modules.clinical.dto.response.ConsultationResponse;
 import com.hms.modules.clinical.entity.Consultation;
+import com.hms.modules.clinical.entity.ConsultationInvestigation;
+
+import java.time.Instant;
+import java.util.UUID;
+
 public final class ConsultationMapper {
 
     private ConsultationMapper() { }
@@ -21,10 +27,17 @@ public final class ConsultationMapper {
                 entity.getCompletedAt(),
                 entity.getAmendedAt(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getInvestigations().stream()
+                        .map(item -> new InvestigationItemResponse(
+                                item.getId(), item.getName(), item.getModality(), item.getSource(),
+                                item.getCatalogItemId(), item.getNotes(), item.isCatalogRequested(),
+                                item.getCatalogRequestStatus(), item.getCreatedAt()))
+                        .toList());
     }
 
-    public static void apply(Consultation entity, ConsultationRequest request) {
+    public static void apply(
+            Consultation entity, ConsultationRequest request, UUID organizationId, UUID branchId) {
         entity.setDoctorId(request.doctorId());
         entity.setChiefComplaint(request.chiefComplaint());
         entity.setHistoryOfPresentIllness(request.historyOfPresentIllness());
@@ -32,5 +45,21 @@ public final class ConsultationMapper {
         entity.setAssessment(request.assessment());
         entity.setPlan(request.plan());
         entity.setStatus(request.status());
+        if (request.investigations() != null) {
+            entity.setInvestigations(request.investigations().stream().map(requestItem -> {
+                ConsultationInvestigation item = new ConsultationInvestigation();
+                item.setOrganizationId(organizationId);
+                item.setBranchId(branchId);
+                item.setName(requestItem.name().trim());
+                item.setModality(requestItem.modality());
+                item.setSource(requestItem.source());
+                item.setCatalogItemId(requestItem.catalogItemId());
+                item.setNotes(requestItem.notes());
+                item.setCatalogRequested(requestItem.catalogRequested());
+                item.setCatalogRequestStatus(requestItem.catalogRequested() ? "PENDING" : "NONE");
+                item.setCreatedAt(Instant.now());
+                return item;
+            }).toList());
+        }
     }
 }

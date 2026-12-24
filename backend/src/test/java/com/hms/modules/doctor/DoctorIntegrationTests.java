@@ -32,6 +32,7 @@ import com.hms.modules.doctor.dto.response.DoctorProfileResponse;
 import com.hms.modules.doctor.dto.response.DoctorScheduleResponse;
 import com.hms.modules.doctor.service.DoctorAvailabilityService;
 import com.hms.modules.doctor.service.DoctorFeeService;
+import com.hms.modules.doctor.service.DoctorPortalService;
 import com.hms.modules.doctor.service.DoctorProfileService;
 import com.hms.modules.doctor.service.DoctorScheduleService;
 
@@ -57,6 +58,8 @@ class DoctorIntegrationTests {
     DoctorFeeService fees;
     @Autowired
     DoctorAvailabilityService availability;
+    @Autowired
+    DoctorPortalService portal;
 
     @AfterEach
     void clear() {
@@ -174,6 +177,320 @@ class DoctorIntegrationTests {
         assertThat(availability.isAvailable(fix.doctor(), slotStart, slotStart.plusSeconds(1800))).isFalse();
     }
 
+    @Test
+    void diagnosticScopeIncludesOwnAndAssignedPatientsAndAddsOtherDoctorsOnlyInAllBranch() {
+        Fixture fix = fixture();
+        UUID patient = insertDiagnosticPatient(fix.organization(), fix.branch(), "UHID-DIAG-1");
+        UUID otherDoctorUser = insertUser(fix.organization());
+        UUID otherDoctor = insertDoctor(otherDoctorUser);
+        UUID labTest = UUID.randomUUID();
+        UUID labOrder = UUID.randomUUID();
+        UUID labItem = UUID.randomUUID();
+        UUID labReport = UUID.randomUUID();
+        UUID procedure = UUID.randomUUID();
+        UUID radiologyOrder = UUID.randomUUID();
+        UUID study = UUID.randomUUID();
+        UUID radiologyReport = UUID.randomUUID();
+        jdbc.update(
+                "insert into lab_test_masters(id,organization_id,name,code,status,created_at,updated_at) values(?,?, 'CBC', ?,'ACTIVE',now(),now())",
+                labTest, fix.organization(), labTest.toString());
+        jdbc.update(
+                "insert into lab_orders(id,organization_id,branch_id,patient_id,ordered_by,order_number,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,?,'COMPLETED',now()-interval '2 days',now(),now())",
+                labOrder, fix.organization(), fix.branch(), patient, fix.user(), labOrder.toString());
+        jdbc.update(
+                "insert into lab_order_items(id,lab_order_id,lab_test_master_id,test_name_snapshot,status,created_at,updated_at) values(?,?,?,'CBC','COMPLETED',now(),now())",
+                labItem, labOrder, labTest);
+        jdbc.update(
+                "insert into lab_reports(id,lab_order_id,status,generated_at,finalized_at,created_at,updated_at) values(?,?,'FINALIZED',now()-interval '2 days',now()-interval '2 days',now(),now())",
+                labReport, labOrder);
+        jdbc.update(
+                "insert into lab_results(id,lab_order_item_id,status,result_summary,entered_at,finalized_at,created_at,updated_at) values(?,?, 'FINALIZED','Normal',now()-interval '2 days',now()-interval '2 days',now(),now())",
+                UUID.randomUUID(), labItem);
+        jdbc.update(
+                "insert into radiology_procedures(id,organization_id,name,code,status,created_at,updated_at) values(?,?, 'Chest X-Ray', ?,'ACTIVE',now(),now())",
+                procedure, fix.organization(), procedure.toString());
+        jdbc.update(
+                "insert into radiology_orders(id,organization_id,branch_id,patient_id,procedure_id,ordered_by,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,?,'COMPLETED',now()-interval '1 day',now(),now())",
+                radiologyOrder, fix.organization(), fix.branch(), patient, procedure, otherDoctorUser);
+        jdbc.update(
+                "insert into radiology_studies(id,radiology_order_id,procedure_id,status,performed_at,completed_at,created_at,updated_at) values(?,?,?,'COMPLETED',now()-interval '1 day',now()-interval '1 day',now(),now())",
+                study, radiologyOrder, procedure);
+        jdbc.update(
+                "insert into radiology_reports(id,radiology_study_id,findings,impression,status,finalized_at,created_at,updated_at) values(?,?,'No acute findings','Normal','FINALIZED',now()-interval '1 day',now(),now())",
+                radiologyReport, study);
+        jdbc.update(
+                "insert into appointments(id,organization_id,branch_id,patient_id,doctor_id,status,created_at,updated_at) values(?,?,?,?,?,'COMPLETED',now(),now())",
+                UUID.randomUUID(), fix.organization(), fix.branch(), patient, fix.doctor());
+
+        UUID unstudiedPatient = insertDiagnosticPatient(
+                fix.organization(), fix.branch(), "UHID-DIAG-UNSTUDIED-RAD");
+        UUID unstudiedOrder = UUID.randomUUID();
+        jdbc.update(
+                "insert into radiology_orders(id,organization_id,branch_id,patient_id,procedure_id,ordered_by,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,?,'ORDERED',now(),now(),now())",
+                unstudiedOrder, fix.organization(), fix.branch(), unstudiedPatient, procedure, otherDoctor);
+
+        UUID unassignedPatient = insertDiagnosticPatient(
+                fix.organization(), fix.branch(), "UHID-DIAG-UNASSIGNED");
+        UUID unassignedOrder = UUID.randomUUID();
+        jdbc.update(
+                "insert into lab_orders(id,organization_id,branch_id,patient_id,ordered_by,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,'COMPLETED',now(),now(),now())",
+                unassignedOrder, fix.organization(), fix.branch(), unassignedPatient, otherDoctorUser);
+        jdbc.update(
+                "insert into lab_order_items(id,lab_order_id,lab_test_master_id,test_name_snapshot,status,created_at,updated_at) values(?,?,?,'CBC','COMPLETED',now(),now())",
+                UUID.randomUUID(), unassignedOrder, labTest);
+
+        UUID linkedPatient = insertDiagnosticPatient(
+                fix.organization(), fix.branch(), "UHID-DIAG-LINKED");
+        UUID linkedVisit = UUID.randomUUID();
+        UUID linkedOrder = UUID.randomUUID();
+        UUID linkedItem = UUID.randomUUID();
+        UUID linkedReport = UUID.randomUUID();
+        UUID linkedRadiologyPatient = insertDiagnosticPatient(
+                fix.organization(), fix.branch(), "UHID-DIAG-LINKED-RAD");
+        UUID linkedRadiologyVisit = UUID.randomUUID();
+        UUID linkedRadiologyOrder = UUID.randomUUID();
+        UUID linkedStudy = UUID.randomUUID();
+        UUID linkedRadiologyReport = UUID.randomUUID();
+        jdbc.update(
+                "insert into opd_visits(id,organization_id,branch_id,patient_id,doctor_id,status,created_at,updated_at) values(?,?,?,?,?,'COMPLETED',now(),now())",
+                linkedVisit, fix.organization(), fix.branch(), linkedPatient, otherDoctor);
+        jdbc.update(
+                "insert into lab_orders(id,organization_id,branch_id,patient_id,opd_visit_id,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,'COMPLETED',now(),now(),now())",
+                linkedOrder, fix.organization(), fix.branch(), linkedPatient, linkedVisit);
+        jdbc.update(
+                "insert into lab_order_items(id,lab_order_id,lab_test_master_id,test_name_snapshot,status,created_at,updated_at) values(?,?,?,'CBC','COMPLETED',now(),now())",
+                linkedItem, linkedOrder, labTest);
+        jdbc.update(
+                "insert into lab_reports(id,lab_order_id,status,generated_at,finalized_at,created_at,updated_at) values(?,?,'FINALIZED',now(),now(),now(),now())",
+                linkedReport, linkedOrder);
+        jdbc.update(
+                "insert into opd_visits(id,organization_id,branch_id,patient_id,doctor_id,status,created_at,updated_at) values(?,?,?,?,?,'COMPLETED',now(),now())",
+                linkedRadiologyVisit, fix.organization(), fix.branch(), linkedRadiologyPatient, otherDoctor);
+        jdbc.update(
+                "insert into radiology_orders(id,organization_id,branch_id,patient_id,procedure_id,opd_visit_id,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,?,'COMPLETED',now(),now(),now())",
+                linkedRadiologyOrder, fix.organization(), fix.branch(), linkedRadiologyPatient,
+                procedure, linkedRadiologyVisit);
+        jdbc.update(
+                "insert into radiology_studies(id,radiology_order_id,procedure_id,status,performed_at,completed_at,created_at,updated_at) values(?,?,?,'COMPLETED',now(),now(),now(),now())",
+                linkedStudy, linkedRadiologyOrder, procedure);
+        jdbc.update(
+                "insert into radiology_reports(id,radiology_study_id,findings,impression,status,finalized_at,created_at,updated_at) values(?,?,'No acute findings','Normal','FINALIZED',now(),now(),now())",
+                linkedRadiologyReport, linkedStudy);
+
+        UUID ownerlessPatient = insertDiagnosticPatient(
+                fix.organization(), fix.branch(), "UHID-DIAG-OWNERLESS");
+        UUID nonDoctorUser = insertUser(fix.organization());
+        UUID ownerlessOrder = UUID.randomUUID();
+        jdbc.update(
+                "insert into lab_orders(id,organization_id,branch_id,patient_id,ordered_by,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,'COMPLETED',now(),now(),now())",
+                ownerlessOrder, fix.organization(), fix.branch(), ownerlessPatient, nonDoctorUser);
+        jdbc.update(
+                "insert into lab_order_items(id,lab_order_id,lab_test_master_id,test_name_snapshot,status,created_at,updated_at) values(?,?,?,'CBC','COMPLETED',now(),now())",
+                UUID.randomUUID(), ownerlessOrder, labTest);
+
+        UUID orderedPatient = insertDiagnosticPatient(
+                fix.organization(), fix.branch(), "UHID-DIAG-ORDERED");
+        UUID doctorOrderedOrder = UUID.randomUUID();
+        jdbc.update(
+                "insert into lab_orders(id,organization_id,branch_id,patient_id,ordered_by,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,'COMPLETED',now(),now(),now())",
+                doctorOrderedOrder, fix.organization(), fix.branch(), orderedPatient, fix.user());
+        jdbc.update(
+                "insert into lab_order_items(id,lab_order_id,lab_test_master_id,test_name_snapshot,status,created_at,updated_at) values(?,?,?,'CMP','COMPLETED',now(),now())",
+                UUID.randomUUID(), doctorOrderedOrder, labTest);
+
+        UUID otherBranchPatient = insertDiagnosticPatient(
+                fix.organization(), fix.otherBranch(), "UHID-DIAG-2");
+        UUID otherBranchOrder = UUID.randomUUID();
+        jdbc.update(
+                "insert into lab_orders(id,organization_id,branch_id,patient_id,status,ordered_at,created_at,updated_at) values(?,?,?,?,'COMPLETED',now(),now(),now())",
+                otherBranchOrder, fix.organization(), fix.otherBranch(), otherBranchPatient);
+        jdbc.update(
+                "insert into lab_order_items(id,lab_order_id,lab_test_master_id,test_name_snapshot,status,created_at,updated_at) values(?,?,?,'CBC','COMPLETED',now(),now())",
+                UUID.randomUUID(), otherBranchOrder, labTest);
+
+        authenticate(fix, Set.of("DOCTOR_CLINICAL_RECORD_VIEW"));
+        var allDepartments = portal.listDiagnostics(0, 7, null, null);
+
+        assertThat(allDepartments.totalElements()).isEqualTo(2);
+        assertThat(allDepartments.content()).filteredOn(item -> item.patientId().equals(patient))
+                .singleElement().satisfies(item -> {
+            assertThat(item.patientId()).isEqualTo(patient);
+            assertThat(item.patientMrn()).isEqualTo("UHID-DIAG-1");
+            assertThat(item.latestTest()).isEqualTo("CBC");
+            assertThat(item.department()).isEqualTo("PATHOLOGY");
+            assertThat(item.reportCount()).isEqualTo(1);
+            assertThat(item.crossDoctor()).isFalse();
+            assertThat(item.orderingDoctorId()).isEqualTo(fix.doctor());
+            assertThat(item.orderId()).isEqualTo(labOrder);
+        });
+        assertThat(allDepartments.content()).extracting(item -> item.patientId())
+                .contains(patient, orderedPatient)
+                .doesNotContain(
+                        unassignedPatient, linkedPatient, linkedRadiologyPatient, unstudiedPatient,
+                        ownerlessPatient, otherBranchPatient);
+
+        var pathology = portal.listDiagnostics(0, 7, "Pathology", "CBC");
+        assertThat(pathology.totalElements()).isEqualTo(1);
+        assertThat(pathology.content()).singleElement().satisfies(item -> {
+            assertThat(item.latestTest()).isEqualTo("CBC");
+            assertThat(item.department()).isEqualTo("PATHOLOGY");
+            assertThat(item.reportCount()).isEqualTo(1);
+            assertThat(item.crossDoctor()).isFalse();
+        });
+
+        var allBranch = portal.listDiagnostics(0, 7, null, null, "ALL_BRANCH");
+        assertThat(allBranch.totalElements()).isEqualTo(7);
+        assertThat(allBranch.content()).extracting(item -> item.patientId())
+                .contains(patient, unassignedPatient, linkedPatient, linkedRadiologyPatient,
+                        ownerlessPatient, orderedPatient, unstudiedPatient)
+                .doesNotContain(otherBranchPatient);
+        assertThat(allBranch.content()).filteredOn(item -> item.patientId().equals(patient))
+                .singleElement().satisfies(item -> {
+            assertThat(item.latestTest()).isEqualTo("Chest X-Ray");
+            assertThat(item.department()).isEqualTo("RADIOLOGY");
+            assertThat(item.crossDoctor()).isTrue();
+            assertThat(item.orderingDoctorId()).isEqualTo(otherDoctor);
+            assertThat(item.reportId()).isEqualTo(radiologyReport);
+            assertThat(item.orderId()).isEqualTo(radiologyOrder);
+        });
+        assertThat(allBranch.content()).filteredOn(item -> item.patientId().equals(unstudiedPatient))
+                .singleElement().satisfies(item -> {
+            assertThat(item.latestTest()).isEqualTo("Chest X-Ray");
+            assertThat(item.department()).isEqualTo("RADIOLOGY");
+            assertThat(item.latestResult()).isEqualTo("Awaiting report");
+            assertThat(item.crossDoctor()).isTrue();
+            assertThat(item.orderingDoctorId()).isEqualTo(otherDoctor);
+            assertThat(item.orderId()).isEqualTo(unstudiedOrder);
+            assertThat(item.reportId()).isNull();
+        });
+        assertThat(allBranch.content()).filteredOn(item -> item.patientId().equals(linkedPatient))
+                .singleElement().satisfies(item -> {
+            assertThat(item.crossDoctor()).isTrue();
+            assertThat(item.orderingDoctorId()).isEqualTo(otherDoctor);
+            assertThat(item.orderingDoctorName()).isEqualTo("Doctor Test");
+            assertThat(item.orderId()).isEqualTo(linkedOrder);
+            assertThat(item.reportId()).isEqualTo(linkedReport);
+        });
+        assertThat(allBranch.content()).filteredOn(item -> item.patientId().equals(linkedRadiologyPatient))
+                .singleElement().satisfies(item -> {
+            assertThat(item.crossDoctor()).isTrue();
+            assertThat(item.orderingDoctorId()).isEqualTo(otherDoctor);
+            assertThat(item.orderingDoctorName()).isEqualTo("Doctor Test");
+            assertThat(item.orderId()).isEqualTo(linkedRadiologyOrder);
+            assertThat(item.reportId()).isEqualTo(linkedRadiologyReport);
+        });
+        assertThat(allBranch.content()).filteredOn(item -> item.patientId().equals(ownerlessPatient))
+                .singleElement().satisfies(item -> {
+            assertThat(item.orderingDoctorId()).isNull();
+            assertThat(item.orderingDoctorName()).isNull();
+            assertThat(item.crossDoctor()).isFalse();
+        });
+
+        UUID sessionId = UUID.randomUUID();
+        authenticate(fix, Set.of("DOCTOR_CLINICAL_RECORD_VIEW"), sessionId);
+        portal.recordDiagnosticView(patient, radiologyReport, radiologyOrder, "RADIOLOGY");
+        portal.recordDiagnosticView(patient, radiologyReport, radiologyOrder, "RADIOLOGY");
+        portal.recordDiagnosticView(linkedPatient, linkedReport, linkedOrder, "PATHOLOGY");
+        portal.recordDiagnosticView(linkedPatient, linkedReport, linkedOrder, "PATHOLOGY");
+        portal.recordDiagnosticView(
+                linkedRadiologyPatient, linkedRadiologyReport, linkedRadiologyOrder, "RADIOLOGY");
+        portal.recordDiagnosticView(
+                linkedRadiologyPatient, linkedRadiologyReport, linkedRadiologyOrder, "RADIOLOGY");
+        portal.recordDiagnosticView(ownerlessPatient, null, ownerlessOrder, "PATHOLOGY");
+        portal.recordDiagnosticView(unstudiedPatient, null, unstudiedOrder, "RADIOLOGY");
+        portal.recordDiagnosticView(unstudiedPatient, null, unstudiedOrder, "RADIOLOGY");
+        Integer accessAudits = jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE module='DOCTOR' AND action='CROSS_DOCTOR_REPORT_VIEWED' AND entity_id=? AND session_id=?",
+                Integer.class, radiologyReport, sessionId);
+        assertThat(accessAudits).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE module='DOCTOR' AND action='CROSS_DOCTOR_REPORT_VIEWED' AND entity_id=? AND session_id=? AND new_values->>'ordering_doctor_id'=?",
+                Integer.class, linkedReport, sessionId, otherDoctor.toString())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE module='DOCTOR' AND action='CROSS_DOCTOR_REPORT_VIEWED' AND entity_id=? AND session_id=? AND new_values->>'ordering_doctor_id'=?",
+                Integer.class, linkedRadiologyReport, sessionId, otherDoctor.toString())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE module='DOCTOR' AND action='CROSS_DOCTOR_REPORT_VIEWED' AND entity_id=? AND session_id=?",
+                Integer.class, ownerlessOrder, sessionId)).isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE module='DOCTOR' AND action='CROSS_DOCTOR_REPORT_VIEWED' AND entity_id=? AND session_id=? AND new_values->>'access_scope'='CROSS_DOCTOR_READ_ONLY' AND new_values->>'ordering_doctor_id'=?",
+                Integer.class, unstudiedOrder, sessionId, otherDoctor.toString())).isEqualTo(1);
+        String auditDetails = jdbc.queryForObject(
+                "SELECT concat_ws('|', new_values->>'viewer_doctor_id', new_values->>'ordering_doctor_id', new_values->>'patient_id', new_values->>'report_id', new_values->>'order_id', new_values->>'organization_id', new_values->>'branch_id', new_values->>'access_scope') FROM audit_logs WHERE module='DOCTOR' AND action='CROSS_DOCTOR_REPORT_VIEWED' AND entity_id=? AND session_id=?",
+                String.class, radiologyReport, sessionId);
+        assertThat(auditDetails).isEqualTo(String.join("|",
+                fix.doctor().toString(), otherDoctor.toString(), patient.toString(),
+                radiologyReport.toString(), radiologyOrder.toString(),
+                fix.organization().toString(), fix.branch().toString(), "CROSS_DOCTOR_READ_ONLY"));
+        assertThat(jdbc.queryForObject(
+                "SELECT created_at IS NOT NULL FROM audit_logs WHERE module='DOCTOR' AND action='CROSS_DOCTOR_REPORT_VIEWED' AND entity_id=? AND session_id=?",
+                Boolean.class, radiologyReport, sessionId)).isTrue();
+    }
+
+    @Test
+    void diagnosticScopeRequiresOrderOrVisitOwnershipNotPatientAppointment() {
+        Fixture fix = fixture();
+        UUID patient = insertDiagnosticPatient(
+                fix.organization(), fix.branch(), "UHID-DIAG-APPOINTMENT-CROSS-DOCTOR");
+        UUID otherDoctorUser = insertUser(fix.organization());
+        UUID otherDoctor = insertDoctor(otherDoctorUser);
+        UUID labTest = UUID.randomUUID();
+        UUID labOrder = UUID.randomUUID();
+        UUID labItem = UUID.randomUUID();
+        UUID procedure = UUID.randomUUID();
+        UUID radiologyOrder = UUID.randomUUID();
+
+        jdbc.update(
+                "insert into appointments(id,organization_id,branch_id,patient_id,doctor_id,status,created_at,updated_at) values(?,?,?,?,?,'CONFIRMED',now(),now())",
+                UUID.randomUUID(), fix.organization(), fix.branch(), patient, fix.doctor());
+        jdbc.update(
+                "insert into lab_test_masters(id,organization_id,name,code,status,created_at,updated_at) values(?,?, 'CBC', ?,'ACTIVE',now(),now())",
+                labTest, fix.organization(), labTest.toString());
+        jdbc.update(
+                "insert into lab_orders(id,organization_id,branch_id,patient_id,ordered_by,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,'ORDERED',now(),now(),now())",
+                labOrder, fix.organization(), fix.branch(), patient, otherDoctorUser);
+        jdbc.update(
+                "insert into lab_order_items(id,lab_order_id,lab_test_master_id,test_name_snapshot,status,created_at,updated_at) values(?,?,?,'CBC','ORDERED',now(),now())",
+                labItem, labOrder, labTest);
+        jdbc.update(
+                "insert into radiology_procedures(id,organization_id,name,code,status,created_at,updated_at) values(?,?, 'Chest X-Ray', ?,'ACTIVE',now(),now())",
+                procedure, fix.organization(), procedure.toString());
+        jdbc.update(
+                "insert into radiology_orders(id,organization_id,branch_id,patient_id,procedure_id,ordered_by,status,ordered_at,created_at,updated_at) values(?,?,?,?,?,?,'ORDERED',now(),now(),now())",
+                radiologyOrder, fix.organization(), fix.branch(), patient, procedure, otherDoctorUser);
+
+        authenticate(fix, Set.of("DOCTOR_CLINICAL_RECORD_VIEW"));
+        var myLabs = portal.listDiagnostics(
+                0, 7, "PATHOLOGY", "UHID-DIAG-APPOINTMENT-CROSS-DOCTOR", "MY_PATIENTS");
+        var allBranchLabs = portal.listDiagnostics(
+                0, 7, "PATHOLOGY", "UHID-DIAG-APPOINTMENT-CROSS-DOCTOR", "ALL_BRANCH");
+        var myRadiology = portal.listDiagnostics(
+                0, 7, "RADIOLOGY", "UHID-DIAG-APPOINTMENT-CROSS-DOCTOR", "MY_PATIENTS");
+        var allBranchRadiology = portal.listDiagnostics(
+                0, 7, "RADIOLOGY", "UHID-DIAG-APPOINTMENT-CROSS-DOCTOR", "ALL_BRANCH");
+
+        assertThat(myLabs.totalElements()).isZero();
+        assertThat(myRadiology.totalElements()).isZero();
+        assertThat(allBranchLabs.content()).singleElement().satisfies(item -> {
+            assertThat(item.orderId()).isEqualTo(labOrder);
+            assertThat(item.orderingDoctorId()).isEqualTo(otherDoctor);
+            assertThat(item.crossDoctor()).isTrue();
+        });
+        assertThat(allBranchRadiology.content()).singleElement().satisfies(item -> {
+            assertThat(item.orderId()).isEqualTo(radiologyOrder);
+            assertThat(item.orderingDoctorId()).isEqualTo(otherDoctor);
+            assertThat(item.crossDoctor()).isTrue();
+        });
+    }
+
+    private UUID insertDiagnosticPatient(UUID organization, UUID branch, String uhid) {
+        UUID patient = UUID.randomUUID();
+        jdbc.update(
+                "insert into patients(id,organization_id,branch_id,uhid,first_name,last_name,status,created_at,updated_at) values(?,?,?,?,'Diagnostic','Patient','ACTIVE',now(),now())",
+                patient, organization, branch, uhid);
+        return patient;
+    }
+
     private Fixture fixture() {
         UUID org = UUID.randomUUID(), branch = UUID.randomUUID(), otherBranch = UUID.randomUUID();
         UUID user = insertUser(org);
@@ -238,6 +555,13 @@ class DoctorIntegrationTests {
     private void authenticate(Fixture fix, Set<String> permissions) {
         var user = new AuthenticatedUser(fix.user(), fix.organization(), fix.branch(), Set.of("DOCTOR"), permissions,
                 0L);
+        SecurityContextHolder.getContext()
+                .setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
+    }
+
+    private void authenticate(Fixture fix, Set<String> permissions, UUID sessionId) {
+        var user = new AuthenticatedUser(fix.user(), fix.organization(), fix.branch(), Set.of("DOCTOR"), permissions,
+                0L, com.hms.security.ProductCode.HMS, sessionId, null);
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
     }

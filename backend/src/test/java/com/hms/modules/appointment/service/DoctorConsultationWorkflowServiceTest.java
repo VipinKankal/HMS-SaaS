@@ -2,6 +2,8 @@ package com.hms.modules.appointment.service;
 
 import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.modules.appointment.dto.response.AppointmentResponse;
+import com.hms.modules.clinical.dto.request.ConsultationRequest;
+import com.hms.modules.clinical.dto.request.InvestigationItemRequest;
 import com.hms.modules.clinical.dto.response.ConsultationResponse;
 import com.hms.modules.clinical.entity.Consultation;
 import com.hms.modules.clinical.repository.ConsultationRepository;
@@ -13,6 +15,7 @@ import com.hms.security.AuthorizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
 import java.util.List;
@@ -97,6 +100,33 @@ class DoctorConsultationWorkflowServiceTest {
     }
 
     @Test
+    void completeAppliesInvestigationsFromTheCompletionRequestBeforeCompleting() {
+        OpdVisit visit = visit("IN_CONSULTATION");
+        Consultation encounter = new Consultation();
+        encounter.setId(consultationId);
+        encounter.setOpdVisitId(visitId);
+        encounter.setStatus("DRAFT");
+        encounter.setCreatedAt(Instant.now());
+        when(appointments.get(appointmentId))
+                .thenReturn(appointment("IN_CONSULTATION"),appointment("COMPLETED"));
+        when(visits.findByAppointmentId(appointmentId)).thenReturn(Optional.of(visit));
+        when(consultations.findByOpdVisitId(visitId)).thenReturn(List.of(encounter));
+        when(consultationService.complete(consultationId)).thenReturn(consultation("COMPLETED"));
+        when(appointments.completeFromDoctorWorkflow(appointmentId)).thenReturn(appointment("COMPLETED"));
+        var investigation = new InvestigationItemRequest(
+                "Outside MRI", "RADIOLOGY", "EXTERNAL", null, "Bring prior images", true);
+        var request = new ConsultationRequest(
+                doctorUserId, "Knee pain", null, null, null, null, "DRAFT", List.of(investigation));
+
+        service.complete(appointmentId, request);
+
+        ArgumentCaptor<ConsultationRequest> savedRequest = ArgumentCaptor.forClass(ConsultationRequest.class);
+        verify(consultationService).update(eq(consultationId), savedRequest.capture());
+        assertThat(savedRequest.getValue().investigations()).containsExactly(investigation);
+        verify(consultationService).complete(consultationId);
+    }
+
+    @Test
     void anotherDoctorsAppointmentIsNotRevealedOrStarted() {
         when(jdbc.queryForList(anyString(),any(Object[].class))).thenReturn(List.of());
 
@@ -131,6 +161,6 @@ class DoctorConsultationWorkflowServiceTest {
 
     private ConsultationResponse consultation(String status) {
         return new ConsultationResponse(consultationId,visitId,doctorUserId,"Pain",null,null,null,null,status,
-                status.equals("COMPLETED")?Instant.now():null,null,Instant.now(),Instant.now());
+                status.equals("COMPLETED")?Instant.now():null,null,Instant.now(),Instant.now(),List.of());
     }
 }

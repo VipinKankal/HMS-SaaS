@@ -1,6 +1,7 @@
 package com.hms.modules.clinical.dto.response;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record ConsultationResponse(
@@ -16,5 +17,6 @@ public record ConsultationResponse(
         Instant completedAt,
         Instant amendedAt,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        List<InvestigationItemResponse> investigations
 ) { }

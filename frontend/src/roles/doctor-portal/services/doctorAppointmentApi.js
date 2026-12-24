@@ -1,3 +1,4 @@
+import { doctorPortalGet } from './doctorPortalGet.js';
 import { roleApiFetch } from '../../../services/roleApiClient.js';
 
 async function responseData(response) {
@@ -13,28 +14,32 @@ async function responseData(response) {
   return data?.content ?? data?.items ?? data;
 }
 
-export async function fetchDoctorAppointments(options = {}) {
-  let appointments;
-  try {
-    const response = options.signal
-      ? await roleApiFetch('DOCTOR', '/api/v1/appointments?page=0&size=100', { signal: options.signal })
-      : await roleApiFetch('DOCTOR', '/api/v1/appointments?page=0&size=100');
-    appointments = await responseData(response);
-  } catch (error) {
-    if (error.status === 404) return [];
+async function responsePage(response) {
+  const body = await response.json().catch(() => null);
+  if (!response.ok || body?.success === false) {
+    const error = new Error(
+      body?.error?.message || body?.message || `Doctor appointments request failed (${response.status}).`,
+    );
+    error.status = response.status;
     throw error;
   }
-  if (!Array.isArray(appointments)) {
+  const data = body?.data ?? body;
+  if (!data || !Array.isArray(data.content)) {
     throw new Error('Doctor appointments response was invalid.');
   }
-  return appointments.map((item) => ({
+  return data;
+}
+
+function mapAppointment(item) {
+  return {
     id: item.id,
     appointmentId: item.id,
+    appointmentNumber: item.appointmentNumber,
     patientId: item.patientId,
     patientMrn: item.patientMrn,
     patientName: item.patientName,
     patientAge: item.patientAge,
-    patientGender: item.patientGender,
+    patientGender: item.patientGender || 'Not recorded',
     scheduledStartAt: item.scheduledStartAt,
     department: item.departmentName,
     time: item.scheduledStartAt
@@ -61,7 +66,79 @@ export async function fetchDoctorAppointments(options = {}) {
     })[item.status] || item.status,
     reason: item.reason || '',
     readOnlyFee: true,
-  }));
+  };
+}
+
+export async function fetchDoctorAppointments(options = {}) {
+  let appointments;
+  try {
+    const response = await doctorPortalGet(
+      '/api/v1/appointments?page=0&size=100',
+      options.signal ? { signal: options.signal } : {},
+    );
+    appointments = await responseData(response);
+  } catch (error) {
+    if (error.status === 404) return [];
+    throw error;
+  }
+  if (!Array.isArray(appointments)) {
+    throw new Error('Doctor appointments response was invalid.');
+  }
+  return appointments.map(mapAppointment);
+}
+
+export async function fetchDoctorAppointmentsPage({
+  page = 1,
+  size = 7,
+  status,
+  consultationType,
+  query,
+  signal,
+} = {}) {
+  const params = new URLSearchParams({ page: String(page - 1), size: String(size) });
+  if (status) params.set('status', status);
+  if (consultationType) params.set('consultationType', consultationType);
+  if (query?.trim()) params.set('q', query.trim());
+  const path = `/api/v1/doctor/portal/appointments?${params.toString()}`;
+  try {
+    const response = await doctorPortalGet(path, signal ? { signal } : {});
+    const data = await responsePage(response);
+    return {
+      ...data,
+      content: data.content.map(mapAppointment),
+    };
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+
+  const appointments = await fetchDoctorAppointments({ signal });
+  const term = String(query || '').trim().toLowerCase();
+  const filtered = appointments.filter((item) => {
+    if (status === 'WAITING' && item.status !== 'Waiting') return false;
+    if (status === 'COMPLETED' && item.status !== 'Completed') return false;
+    if (consultationType === 'FOLLOW_UP' && item.consultationType !== 'FOLLOW_UP') return false;
+    if (consultationType === 'CONSULTATION' && item.consultationType === 'FOLLOW_UP') return false;
+    if (term) {
+      const searchable = [
+        item.patientName,
+        item.patientMrn,
+        item.patientId,
+        item.appointmentNumber,
+        item.reason,
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!searchable.includes(term)) return false;
+    }
+    return true;
+  });
+  const pageIndex = Math.max(0, page - 1);
+  const content = filtered.slice(pageIndex * size, (pageIndex + 1) * size);
+  return {
+    content,
+    page: pageIndex,
+    size,
+    totalElements: filtered.length,
+    totalPages: Math.max(1, Math.ceil(filtered.length / size)),
+  };
 }
 
 async function consultationRequest(path, options) {
@@ -100,9 +177,34 @@ export function saveDoctorConsultationDraft(appointmentId, request) {
   );
 }
 
-export function completeDoctorConsultation(appointmentId) {
+export async function searchDoctorInvestigations(query, options) {
+  const term = String(query || '').trim();
+  const params = new URLSearchParams();
+  if (term) params.set('q', term);
+  if (options?.modality && options.modality !== 'ALL') {
+    params.set('modality', options.modality);
+  }
+  params.set('page', String(options?.page ?? 1));
+  params.set('size', String(options?.size ?? 5));
+  const queryString = params.toString();
+  const results = await consultationRequest(
+    `/api/v1/doctor/investigations/search${queryString ? `?${queryString}` : ''}`,
+    options?.signal ? { signal: options.signal } : undefined,
+  );
+  if (!results || !Array.isArray(results.items)
+      || !Number.isInteger(results.returnedCount)
+      || !Number.isInteger(results.totalCount)
+      || typeof results.hasMore !== 'boolean') {
+    throw new Error('Investigation catalog search response was invalid.');
+  }
+  return results;
+}
+
+export function completeDoctorConsultation(appointmentId, request) {
   return consultationRequest(
     `/api/v1/doctor/appointments/${encodeURIComponent(appointmentId)}/complete`,
-    { method: 'POST' }
+    request === undefined
+      ? { method: 'POST' }
+      : { method: 'POST', body: JSON.stringify(request) }
   );
 }

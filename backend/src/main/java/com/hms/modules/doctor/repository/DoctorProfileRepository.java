@@ -57,7 +57,8 @@ boolean existsEligibleForAdmission(
 
         @org.springframework.data.jpa.repository.Query("""
                 select distinct new com.hms.modules.doctor.dto.response.DoctorBookingOptionResponse(
-                    d.id, u.firstName, u.middleName, u.lastName, d.qualification, d.consultationDurationMinutes)
+                    d.id, u.id, u.firstName, u.middleName, u.lastName, d.qualification,
+                    d.consultationDurationMinutes)
                 from DoctorProfile d, User u, UserBranch ub, UserRole ur, Role r,
                      UserDepartment ud, Department department
                 where d.userId = u.id

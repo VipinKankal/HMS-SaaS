@@ -39,6 +39,7 @@ import {
 } from '../services/billingApi';
 import {
   fetchAllAdmissions,
+  fetchBookingDoctors,
   createRadiologyOrder,
   createLaboratoryOrder,
   fetchBookableServices,
@@ -157,6 +158,11 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
 
   const [patientResults, setPatientResults] = useState([]);
   const [patient, setPatient] = useState(null);
+  const [doctorOptions, setDoctorOptions] = useState([]);
+  const [orderingDoctorId, setOrderingDoctorId] = useState('');
+  const [orderingDoctorTouched, setOrderingDoctorTouched] = useState(false);
+  const [doctorOptionsLoading, setDoctorOptionsLoading] = useState(false);
+  const [doctorOptionsError, setDoctorOptionsError] = useState('');
   const [branch, setBranch] = useState(null);
   const [admissions, setAdmissions] = useState([]);
   const [admissionId, setAdmissionId] = useState('');
@@ -264,6 +270,10 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
     setOrders([]);
     setBranch(null);
     setPatient(null);
+    setDoctorOptions([]);
+    setOrderingDoctorId('');
+    setOrderingDoctorTouched(false);
+    setDoctorOptionsError('');
     setQuery('');
     setServiceQuery('');
     setCategoryFilter('ALL');
@@ -327,6 +337,30 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
   }, [open, type, activeAdmissionPermission]);
 
   useEffect(() => {
+    if (!open) return undefined;
+    const controller = new AbortController();
+    let active = true;
+    setDoctorOptionsLoading(true);
+    setDoctorOptionsError('');
+    fetchBookingDoctors({ signal: controller.signal })
+      .then((rows) => {
+        if (active) setDoctorOptions(rows);
+      })
+      .catch((failure) => {
+        if (active && !controller.signal.aborted) {
+          setDoctorOptionsError(failure.message || 'Active branch doctors could not be loaded.');
+        }
+      })
+      .finally(() => {
+        if (active) setDoctorOptionsLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [open]);
+
+  useEffect(() => {
     if (!open || !selectedPatientId || patientAdmissions.length > 0) {
       setOpdVisits([]);
       setOpdVisitId('');
@@ -362,6 +396,38 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
       controller.abort();
     };
   }, [open, selectedPatientId, patientAdmissions.length]);
+
+  useEffect(() => {
+    if (!open || !selectedPatientId || orderingDoctorTouched || !doctorOptions.length) {
+      return;
+    }
+    const latestAdmission = admissions
+      .filter((admission) => admission.patientId === selectedPatientId)
+      .slice()
+      .sort((left, right) =>
+        String(right.admittedAt || right.createdAt || '')
+          .localeCompare(String(left.admittedAt || left.createdAt || ''))
+      )[0];
+    const candidateIds = [
+      latestAdmission?.attendingDoctorId,
+      latestAdmission?.admittingDoctorId,
+      ...opdVisits.map((visit) => visit.doctorId),
+    ].filter(Boolean);
+    const defaultDoctor = candidateIds
+      .map((candidateId) =>
+        doctorOptions.find((option) => option.doctorId === candidateId)
+          || doctorOptions.find((option) => option.userId === candidateId)
+      )
+      .find(Boolean);
+    if (defaultDoctor) setOrderingDoctorId(defaultDoctor.doctorId);
+  }, [
+    open,
+    selectedPatientId,
+    admissions,
+    opdVisits,
+    doctorOptions,
+    orderingDoctorTouched,
+  ]);
 
   useEffect(() => {
     if (!open || !branch?.branchId) return undefined;
@@ -457,6 +523,8 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
     setOpdVisits([]);
     setOpdVisitId('');
     setAdmissionId('');
+    setOrderingDoctorId('');
+    setOrderingDoctorTouched(false);
   }
 
   function choosePatient(value) {
@@ -580,6 +648,7 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
                 patientId: patient.id,
                 opdVisitId: contextOpdVisit || null,
                 admissionId: contextAdmission || null,
+                orderedBy: orderingDoctorId || null,
                 displayedBookingAt,
                 items: selectedServices.map((service) => ({ labTestMasterId: service.id })),
               },
@@ -878,6 +947,7 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
           {catalogError && <Alert severity="error">{catalogError}</Alert>}
           {admissionError && <Alert severity="error">{admissionError}</Alert>}
           {opdVisitError && <Alert severity="error">{opdVisitError}</Alert>}
+          {doctorOptionsError && <Alert severity="error">{doctorOptionsError}</Alert>}
           {error && (
             <Alert severity="error" role="alert">
               {error}
@@ -1007,6 +1077,40 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
                   </div>
                 </div>
               </div>
+
+            <div className="booking-ordering-doctor-field">
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label="Referring / Ordering Doctor"
+                value={orderingDoctorId}
+                disabled={submitting || doctorOptionsLoading || !patient}
+                onChange={(event) => {
+                  setOrderingDoctorId(event.target.value);
+                  setOrderingDoctorTouched(true);
+                }}
+                helperText={
+                  doctorOptionsLoading
+                    ? 'Loading active doctors for this branch…'
+                    : doctorOptions.length
+                      ? 'Optional; defaults to the patient’s latest active doctor when available.'
+                      : 'No active branch doctors are available.'
+                }
+              >
+                <MenuItem value="">No doctor selected</MenuItem>
+                {doctorOptions.map((doctor) => (
+                  <MenuItem key={doctor.doctorId} value={doctor.doctorId}>
+                    {`Dr. ${[
+                      doctor.firstName,
+                      doctor.middleName,
+                      doctor.lastName,
+                    ].filter(Boolean).join(' ')}`}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </div>
+
             <p className="service-booking-muted">
                 Orders are placed immediately.
                 {' '}The displayed date and time are saved with the order.

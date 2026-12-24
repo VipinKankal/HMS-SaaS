@@ -96,7 +96,7 @@ public class DoctorConsultationWorkflowService {
                         ? java.time.Instant.MIN : item.getCreatedAt()))
                 .map(com.hms.modules.clinical.mapper.ConsultationMapper::toResponse)
                 .orElseGet(() -> consultationService.create(visit.getId(),
-                        new ConsultationRequest(visit.getDoctorId(), null, null, null, null, null, "DRAFT")));
+                        new ConsultationRequest(visit.getDoctorId(), null, null, null, null, null, "DRAFT", null)));
         if (!List.of("DRAFT", "IN_PROGRESS").contains(consultation.status())) {
             throw new BusinessValidationException("CONSULTATION_NOT_STARTABLE",
                     "The assigned consultation is not editable");
@@ -128,13 +128,18 @@ public class DoctorConsultationWorkflowService {
         }
         ConsultationRequest scopedRequest = new ConsultationRequest(visit.getDoctorId(),
                 request.chiefComplaint(), request.historyOfPresentIllness(), request.examinationNotes(),
-                request.assessment(), request.plan(), "DRAFT");
+                request.assessment(), request.plan(), "DRAFT", request.investigations());
         ConsultationResponse saved = consultationService.update(current.getId(), scopedRequest);
         return new Workspace(appointments.get(appointmentId), visit.getId(), saved);
     }
 
     @Transactional
     public Workspace complete(UUID appointmentId) {
+        return complete(appointmentId, null);
+    }
+
+    @Transactional
+    public Workspace complete(UUID appointmentId, ConsultationRequest request) {
         authorization.requireRole("DOCTOR");
         authorization.requirePermission("CONSULTATION_COMPLETE");
         lockAppointment(appointmentId);
@@ -155,6 +160,12 @@ public class DoctorConsultationWorkflowService {
         if (!"IN_CONSULTATION".equals(visit.getStatus())) {
             throw new BusinessValidationException("CONSULTATION_NOT_STARTED",
                     "Start the consultation before completing it");
+        }
+        if (request != null) {
+            consultationService.update(current.getId(), new ConsultationRequest(
+                    visit.getDoctorId(), request.chiefComplaint(), request.historyOfPresentIllness(),
+                    request.examinationNotes(), request.assessment(), request.plan(), "DRAFT",
+                    request.investigations()));
         }
         ConsultationResponse completed = consultationService.complete(current.getId());
         opdVisits.updateStatus(visit.getId(), "COMPLETED");

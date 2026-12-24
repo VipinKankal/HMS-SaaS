@@ -222,6 +222,11 @@
   margin-top: 14px;
 }
 
+.booking-ordering-doctor-field {
+  margin-top: 14px;
+  max-width: 560px;
+}
+
 .booking-field-group {
   display: grid;
   gap: 6px;

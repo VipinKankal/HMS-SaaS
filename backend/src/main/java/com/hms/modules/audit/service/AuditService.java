@@ -10,6 +10,8 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import com.hms.modules.audit.entity.AuditLog;
@@ -80,6 +82,42 @@ public class AuditService {
         log.setCreatedAt(Instant.now());
         applyRequestContext(log);
         repository.save(log);
+    }
+
+    @Transactional
+    public void recordCrossDoctorReportView(
+            String entityType,
+            UUID entityId,
+            UUID patientId,
+            UUID reportId,
+            UUID orderId,
+            UUID orderingDoctorId,
+            UUID viewerDoctorId,
+            UUID organizationId,
+            UUID branchId,
+            UUID sessionId) {
+        AuthenticatedUser user = authorizationService.currentUser();
+        if (sessionId == null || entityId == null) {
+            throw new IllegalArgumentException("A session and diagnostic target are required for access audit");
+        }
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("viewer_doctor_id", viewerDoctorId);
+        details.put("ordering_doctor_id", orderingDoctorId);
+        details.put("patient_id", patientId);
+        details.put("report_id", reportId);
+        details.put("order_id", orderId);
+        details.put("organization_id", organizationId);
+        details.put("branch_id", branchId);
+        details.put("access_scope", "CROSS_DOCTOR_READ_ONLY");
+        details.put("session_id", sessionId);
+        HttpServletRequest request = currentRequest();
+        String ipAddress = request == null ? null : clientIp(request);
+        String userAgent = request == null ? null : request.getHeader("User-Agent");
+        Object requestId = request == null ? null : request.getAttribute(RequestIdFilter.REQUEST_ATTRIBUTE);
+        repository.insertCrossDoctorReportView(
+                UUID.randomUUID(), organizationId, branchId, user.userId(), patientId,
+                entityType, entityId, toJson(details), ipAddress, userAgent,
+                requestId instanceof String value ? value : null, sessionId);
     }
 
     private static void applyIdentity(AuditLog log, AuthenticatedUser user) {

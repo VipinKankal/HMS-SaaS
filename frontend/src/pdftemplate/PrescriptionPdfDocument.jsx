@@ -240,6 +240,21 @@ const buildPages = ({ medications = [], labTests = [], clinicalNotes }) => [
   },
 ];
 
+const normalizeLabTests = (items = []) =>
+  items.map((item) => {
+    if (typeof item === 'string') return { testName: item };
+    const sourceLabel = ({
+      IN_HOUSE: '(In-house)',
+      EXTERNAL: '(External)',
+      CUSTOM: '(Custom)',
+    })[item.source];
+    return {
+      ...item,
+      testName: item.testName || item.name,
+      urgency: sourceLabel || item.urgency,
+    };
+  });
+
 const getLayoutSignature = (pages) =>
   pages
     .map(
@@ -338,17 +353,23 @@ const PdfDocument = ({
   doctor = demoDoctor,
   patient = demoPatient,
   signatory = 'Dr. Aarav Kulkarni (MD Medicine)',
-  clinicalData = demoClinicalData,
+  clinicalData,
+  labTests: providedLabTests,
   pdfUrl,
   children,
 } = {}) => {
+  const pdfClinicalData = clinicalData
+    ?? (providedLabTests === undefined ? demoClinicalData : {});
   const {
     clinicalNotes,
     medications = [],
-    labTests = [],
     advice = [],
     followUpLabel,
-  } = clinicalData || {};
+  } = pdfClinicalData;
+  const labTests = useMemo(
+    () => normalizeLabTests(providedLabTests ?? pdfClinicalData.labTests ?? []),
+    [pdfClinicalData.labTests, providedLabTests]
+  );
 
   const initialPages = useMemo(
     () =>
@@ -644,4 +665,4 @@ const PdfDocument = ({
 };
 
 export default PdfDocument;
-export { buildPages, splitPageAt };
+export { buildPages, splitPageAt, normalizeLabTests };

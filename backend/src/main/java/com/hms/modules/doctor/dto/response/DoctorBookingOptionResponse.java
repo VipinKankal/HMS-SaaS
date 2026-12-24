@@ -4,6 +4,7 @@ import java.util.UUID;
 
 public record DoctorBookingOptionResponse(
         UUID doctorId,
+        UUID userId,
         String firstName,
         String middleName,
         String lastName,

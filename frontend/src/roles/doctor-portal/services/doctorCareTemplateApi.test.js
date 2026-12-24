@@ -83,6 +83,26 @@ describe('doctor care template API', () => {
     await expect(fetchDoctorCareTemplates()).resolves.toEqual([]);
   });
 
+  it('preserves template timestamps for card metadata', async () => {
+    mocks.roleApiFetch.mockResolvedValue(new Response(JSON.stringify({
+      success: true,
+      data: [{
+        id: 'template-1',
+        templateName: 'Seasonal care',
+        category: 'GENERAL_MEDICINE',
+        instructions: 'Review next week',
+        createdAt: '2025-01-01T00:00:00.000Z',
+        updatedAt: '2025-02-01T00:00:00.000Z',
+        medicines: [],
+      }],
+    }), { status: 200 }));
+
+    await expect(fetchDoctorCareTemplates()).resolves.toMatchObject([{
+      createdAt: '2025-01-01T00:00:00.000Z',
+      updatedAt: '2025-02-01T00:00:00.000Z',
+    }]);
+  });
+
   it('deletes a template by ID', async () => {
     mocks.roleApiFetch.mockResolvedValue(new Response(null, { status: 204 }));
 

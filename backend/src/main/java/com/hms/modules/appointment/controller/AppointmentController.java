@@ -82,6 +82,8 @@ public class AppointmentController {
             @RequestParam(required = false) UUID doctorId,
             @RequestParam(required = false) UUID patientId,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String consultationType,
             @RequestParam(required = false) String date,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
@@ -89,7 +91,8 @@ public class AppointmentController {
             @RequestParam(defaultValue = "20") int size,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.list(doctorId, patientId, status, date, from, to, page, size), "Appointments retrieved", requestId));
+                service.list(doctorId, patientId, status, date, from, to, page, size, q, consultationType),
+                "Appointments retrieved", requestId));
     }
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<AppointmentResponse>> get(

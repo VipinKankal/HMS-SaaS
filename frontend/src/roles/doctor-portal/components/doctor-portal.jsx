@@ -25,23 +25,30 @@ import {
   Stethoscope,
   ChevronDown,
   CalendarDays,
-  ChevronRight,
   FlaskConical,
-  ArrowUpRight,
   ClipboardList,
   MoreHorizontal,
   LayoutDashboard,
 } from 'lucide-react'
 
 import PatientProfile from './patient-profile'
+import { fFromNow } from '../../../utils/format-time'
 import ConsultationWorkspace from './consultation-workspace'
 import { getSessionManager } from '../../../services/sessionManager'
 import { clearConsultationDraft } from '../services/consultationDraftStore'
+import { HospitalLogoutControl } from '../../../components/HospitalLogoutDialog'
 import { doses, durations, foodTimings, frequencies, medicineSuggestions } from './medicine-options'
 import {
   fetchDoctorAppointments,
   startDoctorConsultation,
+  fetchDoctorAppointmentsPage,
 } from '../services/doctorAppointmentApi'
+import {
+  fetchDoctorProfile,
+  fetchDoctorPatientsPage,
+  fetchDoctorDiagnosticsPage,
+  recordDoctorDiagnosticView,
+} from '../services/doctorPortalApi'
 import {
   createDoctorCareTemplate,
   deleteDoctorCareTemplate,
@@ -204,43 +211,6 @@ const initialAppointments = [
     status: 'Cancelled',
   },
 ]
-const initialReports = [
-  {
-    date: '26 Apr 2025',
-    name: 'Complete Blood Count (CBC)',
-    department: 'Pathology',
-    result: 'WBC 7,800 /µL',
-    status: 'Completed',
-  },
-  {
-    date: '22 Apr 2025',
-    name: 'Chest X-Ray',
-    department: 'Radiology',
-    result: 'No acute findings',
-    status: 'Completed',
-  },
-  {
-    date: '18 Apr 2025',
-    name: 'Lipid Profile',
-    department: 'Pathology',
-    result: 'Cholesterol 168 mg/dL',
-    status: 'Completed',
-  },
-  {
-    date: '12 Apr 2025',
-    name: 'Thyroid Profile',
-    department: 'Pathology',
-    result: 'Awaiting validation',
-    status: 'Pending',
-  },
-  {
-    date: '08 Apr 2025',
-    name: 'MRI Brain',
-    department: 'Radiology',
-    result: 'Normal',
-    status: 'Completed',
-  },
-]
 const initialTemplates = [
   {
     id: 'TPL-01',
@@ -304,6 +274,44 @@ function Status({ children }) {
     </span>
   )
 }
+function DoctorAccount({ profile, profileError }) {
+  const [open, setOpen] = useState(false)
+  const authUser = getSessionManager('DOCTOR').getAuth()?.user || {}
+  const name = profile?.fullName
+    || authUser.fullName
+    || [authUser.firstName, authUser.middleName, authUser.lastName].filter(Boolean).join(' ')
+    || authUser.name
+    || authUser.email
+    || 'Doctor'
+  const department = profile?.department || authUser.department || profile?.designation || 'Doctor'
+  const initials = name.replace(/^Dr\.?\s*/i, '').split(/\s+/).filter(Boolean)
+    .slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+
+  return (
+    <div className="portal-user">
+      <span className="portal-avatar">{initials || 'DR'}</span>
+      <span>
+        <b>{name}</b>
+        <small>{department}</small>
+        {profileError && <small className="portal-account-error" role="alert">Profile unavailable</small>}
+      </span>
+      <button
+        type="button"
+        className="portal-user-menu-button"
+        aria-label="Account options"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <MoreHorizontal size={18} />
+      </button>
+      {open && (
+        <div className="portal-user-menu">
+          <HospitalLogoutControl role="DOCTOR" />
+        </div>
+      )}
+    </div>
+  )
+}
 function Panel({ title, kicker, action, children, className = '' }) {
   return (
     <section className={`portal-panel ${className}`}>
@@ -351,6 +359,7 @@ function SearchBox({ value, onChange, placeholder }) {
 export default function DoctorPortal() {
   const location = useLocation()
   const routerNavigate = useNavigate()
+  const hasDoctorAuth = Boolean(getSessionManager('DOCTOR').getAuth()?.accessToken)
   const section = sectionFromPath(location.pathname)
   const sectionRef = useRef(section)
   sectionRef.current = section
@@ -363,7 +372,13 @@ export default function DoctorPortal() {
   )
   const [appointmentsLoading, setAppointmentsLoading] = useState(false)
   const [appointmentsError, setAppointmentsError] = useState('')
-  const [reports, setReports] = useState(initialReports)
+  const [doctorProfile, setDoctorProfile] = useState(null)
+  const [doctorProfileError, setDoctorProfileError] = useState('')
+  const [appointmentPageData, setAppointmentPageData] = useState(null)
+  const [patientPageData, setPatientPageData] = useState(null)
+  const [diagnosticPageData, setDiagnosticPageData] = useState(null)
+  const [portalListLoading, setPortalListLoading] = useState(false)
+  const [portalListError, setPortalListError] = useState('')
   const [templates, setTemplates] = useState(() =>
     getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialTemplates,
   )
@@ -373,7 +388,13 @@ export default function DoctorPortal() {
   const [favoriteTemplatesOnly, setFavoriteTemplatesOnly] = useState(false)
   const [templatePage, setTemplatePage] = useState(1)
   const [templatePageSize, setTemplatePageSize] = useState(9)
+  const [appointmentPage, setAppointmentPage] = useState(1)
+  const [patientPage, setPatientPage] = useState(1)
+  const [reportPage, setReportPage] = useState(1)
   const [filter, setFilter] = useState('All')
+  const [diagnosticFilter, setDiagnosticFilter] = useState('All')
+  const [diagnosticScope, setDiagnosticScope] = useState('MY_PATIENTS')
+  const [diagnosticRetry, setDiagnosticRetry] = useState(0)
   const [selectedPatient, setSelectedPatient] = useState(null)
   const [consultationPatient, setConsultationPatient] = useState(null)
   const [consultationType, setConsultationType] = useState()
@@ -389,14 +410,61 @@ export default function DoctorPortal() {
   const [toast, setToast] = useState('')
   const toastTimer = useRef(null)
   const templateActionController = useRef(null)
+  const auditedDiagnosticViews = useRef(new Set())
+  const pendingDiagnosticViews = useRef(new Set())
   const [menuOpen, setMenuOpen] = useState(false)
-  const [orderOpen, setOrderOpen] = useState(false)
   const [templateOpen, setTemplateOpen] = useState(false)
   const notify = useCallback((message) => {
     setToast(message)
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(''), 2400)
   }, [])
+  const openDiagnosticReport = async (item) => {
+    if (!item.crossDoctor) {
+      setReport(item)
+      return
+    }
+    const targetId = item.reportId || item.orderId
+    if (!item.orderId || !targetId) {
+      notify('This report cannot be opened because its audit reference is unavailable.')
+      return
+    }
+    const key = `${item.department}:${targetId}`
+    if (auditedDiagnosticViews.current.has(key)) {
+      setReport(item)
+      return
+    }
+    if (pendingDiagnosticViews.current.has(key)) return
+    pendingDiagnosticViews.current.add(key)
+    try {
+      await recordDoctorDiagnosticView(item)
+      auditedDiagnosticViews.current.add(key)
+      setReport(item)
+    } catch (failure) {
+      notify(failure.message || 'Cross-doctor report access could not be audited.')
+    } finally {
+      pendingDiagnosticViews.current.delete(key)
+    }
+  }
+  useEffect(() => {
+    if (!hasDoctorAuth) return undefined
+    let active = true
+    const controller = new AbortController()
+    setDoctorProfileError('')
+    fetchDoctorProfile({ signal: controller.signal })
+      .then((profile) => {
+        if (active) setDoctorProfile(profile)
+      })
+      .catch((failure) => {
+        if (active && !controller.signal.aborted) {
+          setDoctorProfileError(failure.message || 'Doctor profile could not be loaded.')
+        }
+      })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [hasDoctorAuth])
   useEffect(() => {
     if (!getSessionManager('DOCTOR').getAuth()?.accessToken) return undefined
     let active = true
@@ -414,7 +482,7 @@ export default function DoctorPortal() {
               id: item.patientMrn || item.patientId,
               name: item.patientName || 'Assigned patient',
               age: item.patientAge ?? '—',
-              gender: item.patientGender || '—',
+              gender: item.patientGender || 'Not recorded',
               department: item.department || '—',
               phone: '',
               lastVisit: 'Assigned appointment',
@@ -438,6 +506,121 @@ export default function DoctorPortal() {
       controller.abort()
     }
   }, [])
+  useEffect(() => {
+    if (!hasDoctorAuth || section !== 'Appointments') return undefined
+    let active = true
+    const controller = new AbortController()
+    setAppointmentPageData(null)
+    setPortalListLoading(true)
+    setPortalListError('')
+    fetchDoctorAppointmentsPage({
+      page: appointmentPage,
+      size: 7,
+      status: filter === 'Waiting' ? 'WAITING' : filter === 'Completed' ? 'COMPLETED' : undefined,
+      consultationType: filter === 'Follow-up'
+        ? 'FOLLOW_UP'
+        : filter === 'Consultation' ? 'CONSULTATION' : undefined,
+      query: search,
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (active) setAppointmentPageData(data)
+      })
+      .catch((failure) => {
+        if (!active || controller.signal.aborted) return
+        setAppointmentPageData(null)
+        setPortalListError(failure.message || 'Appointments could not be loaded.')
+      })
+      .finally(() => {
+        if (active) setPortalListLoading(false)
+      })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [appointmentPage, filter, hasDoctorAuth, search, section])
+  useEffect(() => {
+    if (!hasDoctorAuth || section !== 'My Patients') return undefined
+    let active = true
+    const controller = new AbortController()
+    setPatientPageData(null)
+    setPortalListLoading(true)
+    setPortalListError('')
+    fetchDoctorPatientsPage({
+      page: patientPage,
+      size: 7,
+      query: search,
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (active) {
+          setPatientPageData({
+            ...data,
+            content: data.content.map((item) => ({
+              ...item,
+              id: item.patientId || item.id,
+              displayId: item.id,
+              age: item.age ?? '—',
+              gender: item.gender || '—',
+              phone: item.phone || '—',
+              department: item.department || '—',
+              status: item.status === 'ACTIVE' ? 'Active' : item.status,
+              lastVisit: item.lastVisit
+                ? new Date(item.lastVisit).toLocaleDateString('en-IN', {
+                    timeZone: 'Asia/Kolkata',
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  })
+                : '—',
+            })),
+          })
+        }
+      })
+      .catch((failure) => {
+        if (!active || controller.signal.aborted) return
+        setPatientPageData(null)
+        setPortalListError(failure.message || 'Assigned patients could not be loaded.')
+      })
+      .finally(() => {
+        if (active) setPortalListLoading(false)
+      })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [hasDoctorAuth, patientPage, search, section])
+  useEffect(() => {
+    if (!hasDoctorAuth || section !== 'Lab & Radiology') return undefined
+    let active = true
+    const controller = new AbortController()
+    setDiagnosticPageData(null)
+    setPortalListLoading(true)
+    setPortalListError('')
+    fetchDoctorDiagnosticsPage({
+      page: reportPage,
+      size: 7,
+      query: search,
+      department: diagnosticFilter,
+      scope: diagnosticScope,
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (active) setDiagnosticPageData(data)
+      })
+      .catch((failure) => {
+        if (!active || controller.signal.aborted) return
+        setDiagnosticPageData(null)
+        setPortalListError(failure.message || 'Diagnostic records could not be loaded.')
+      })
+      .finally(() => {
+        if (active) setPortalListLoading(false)
+      })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [diagnosticFilter, diagnosticRetry, diagnosticScope, hasDoctorAuth, reportPage, search, section])
   useEffect(() => {
     if (!getSessionManager('DOCTOR').getAuth()?.accessToken
       || !['Consultations', 'My Templates'].includes(section)) return undefined
@@ -480,7 +663,7 @@ export default function DoctorPortal() {
   }, [section])
   const patientById = useCallback(
     (id) => {
-      const localPatient = patients.find((item) => item.id === id)
+      const localPatient = patients.find((item) => item.id === id || item.patientId === id)
       if (localPatient) return localPatient
       const appointment = appointments.find((item) => item.patientId === id)
       if (!appointment) return patients[0]
@@ -534,11 +717,22 @@ export default function DoctorPortal() {
       ),
     [appointments, filter, patientById, search],
   )
-  const filteredReports = reports.filter(
+  const filteredDirectoryPatients = filteredPatients.filter(
     (item) =>
-      (filter === 'All' || item.department === filter) &&
-      `${item.name} ${item.result}`.toLowerCase().includes(search.toLowerCase()),
+      filter === 'All' ||
+      filter === 'All Patients' ||
+      (filter === 'Follow-up Due' && item.status === 'Review due') ||
+      (filter === 'New Patients' && item.lastVisit.includes('Apr')),
   )
+  const appointmentPagination = hasDoctorAuth
+    ? serverPagination(appointmentPageData, appointmentPage)
+    : paginateItems(filteredAppointments, appointmentPage)
+  const patientPagination = hasDoctorAuth
+    ? serverPagination(patientPageData, patientPage)
+    : paginateItems(filteredDirectoryPatients, patientPage)
+  const reportPagination = hasDoctorAuth
+    ? serverPagination(diagnosticPageData, reportPage)
+    : paginateItems([], reportPage)
   const filteredTemplates = useMemo(() => {
     const query = debouncedTemplateSearch.toLowerCase()
     return templates
@@ -568,6 +762,19 @@ export default function DoctorPortal() {
     ? (currentTemplatePage - 1) * templatePageSize + 1
     : 0
   const templateRangeEnd = Math.min(currentTemplatePage * templatePageSize, filteredTemplates.length)
+  const resetListPages = () => {
+    setAppointmentPage(1)
+    setPatientPage(1)
+    setReportPage(1)
+  }
+  const handleListSearchChange = (value) => {
+    setSearch(value)
+    resetListPages()
+  }
+  const handleListFilterChange = (value) => {
+    setFilter(value)
+    resetListPages()
+  }
   const navigate = (next, appointmentId = null) => {
     const activeId = consultationAppointment?.id || appointmentIdFromUrl
     if (section === 'Consultations' && next !== 'Consultations' && activeId) {
@@ -584,6 +791,7 @@ export default function DoctorPortal() {
     })
     setSearch('')
     setFilter('All')
+    resetListPages()
     setMenuOpen(false)
     setConsultationPatient(null)
     setConsultationAppointment(null)
@@ -697,11 +905,7 @@ export default function DoctorPortal() {
           </nav>
           <p className="portal-nav-label">ACCOUNT</p>
           <div className="portal-sidebar-bottom">
-            <div className="portal-user">
-              <span className="portal-avatar">RM</span>
-              <span><b>Dr. Rajesh Mehta</b><small>General Medicine</small></span>
-              <MoreHorizontal size={18} />
-            </div>
+            <DoctorAccount profile={doctorProfile} profileError={doctorProfileError} />
           </div>
         </aside>
         {menuOpen && (
@@ -774,14 +978,7 @@ export default function DoctorPortal() {
         </nav>
         <p className="portal-nav-label">ACCOUNT</p>
         <div className="portal-sidebar-bottom">
-          <div className="portal-user">
-            <span className="portal-avatar">RM</span>
-            <span>
-              <b>Dr. Rajesh Mehta</b>
-              <small>General Medicine</small>
-            </span>
-            <MoreHorizontal size={18} />
-          </div>
+          <DoctorAccount profile={doctorProfile} profileError={doctorProfileError} />
         </div>
       </aside>
       {menuOpen && (
@@ -865,74 +1062,6 @@ export default function DoctorPortal() {
                   </article>
                 ))}
               </div>
-              <div className="portal-dashboard-grid">
-                <div className="portal-main-column">
-                  <Panel
-                    kicker="YOUR SCHEDULE"
-                    title="Today’s appointments"
-                    action={
-                      <button
-                        className="portal-text-button"
-                        onClick={() => navigate('Appointments')}
-                      >
-                        View all <ArrowUpRight size={14} />
-                      </button>
-                    }
-                  >
-                    <AppointmentTable
-                      appointments={appointments.slice(0, 5)}
-                      patientById={patientById}
-                      onSelect={setSelectedPatient}
-                      onStartConsultation={startConsultation}
-                      startingAppointmentId={startingAppointmentId}
-                      compact
-                    />
-                  </Panel>
-                </div>
-                <div className="portal-side-column">
-                  <Panel kicker="LIVE UPDATES" title="Patient queue">
-                    <div className="portal-queue">
-                      {appointments
-                        .filter((item) =>
-                          ['Waiting', 'In Consultation', 'Upcoming'].includes(item.status),
-                        )
-                        .slice(0, 4)
-                        .map((item, index) => (
-                          <button
-                            className="portal-queue-row"
-                            key={item.id}
-                            onClick={() => setSelectedPatient(patientById(item.patientId))}
-                          >
-                            <b>OPD-{String(index + 12).padStart(3, '0')}</b>
-                            <span>
-                              <strong>{patientById(item.patientId).name}</strong>
-                              <small>{patientById(item.patientId).department}</small>
-                            </span>
-                            <Status>
-                              {item.status === 'In Consultation' ? 'In room' : item.status}
-                            </Status>
-                          </button>
-                        ))}
-                    </div>
-                  </Panel>
-                  <Panel kicker="COMING UP" title="Next follow-ups">
-                    <div className="portal-followups">
-                      {patients.slice(0, 4).map((item, index) => (
-                        <button key={item.id} onClick={() => setSelectedPatient(item)}>
-                          <span>
-                            <b>{item.name}</b>
-                            <small>
-                              {index + 27} Apr 2025 · {item.department}
-                            </small>
-                          </span>
-                          <ChevronRight size={16} />
-                        </button>
-                      ))}
-                    </div>
-                  </Panel>
-               
-                </div>
-              </div>
             </>
           )}
           {section === 'Appointments' && (
@@ -943,6 +1072,8 @@ export default function DoctorPortal() {
               />
               {appointmentsLoading && <p role="status">Loading assigned appointments…</p>}
               {appointmentsError && <p className="portal-error" role="alert">{appointmentsError}</p>}
+              {portalListLoading && <p role="status">Loading appointment page…</p>}
+              {portalListError && <p className="portal-error" role="alert">{portalListError}</p>}
               
               <Panel kicker="TODAY · 27 SEP" title="Appointment list">
                 <div className="portal-toolbar">
@@ -951,7 +1082,7 @@ export default function DoctorPortal() {
                       <button
                         key={item}
                         className={filter === item ? 'selected' : ''}
-                        onClick={() => setFilter(item)}
+                        onClick={() => handleListFilterChange(item)}
                       >
                         {item}
                       </button>
@@ -959,16 +1090,22 @@ export default function DoctorPortal() {
                   </div>
                   <SearchBox
                     value={search}
-                    onChange={setSearch}
+                    onChange={handleListSearchChange}
                     placeholder="Search patient or reason"
                   />
                 </div>
                 <AppointmentTable
-                  appointments={filteredAppointments}
+                  appointments={appointmentPagination.items}
                   patientById={patientById}
                   onSelect={setSelectedPatient}
                   onStartConsultation={startConsultation}
                   startingAppointmentId={startingAppointmentId}
+                />
+                <ListPagination
+                  pagination={appointmentPagination}
+                  itemLabel="appointments"
+                  ariaLabel="Appointment pages"
+                  onChange={setAppointmentPage}
                 />
               </Panel>
             </>
@@ -981,7 +1118,7 @@ export default function DoctorPortal() {
               />
               <div className="portal-inline-stats">
                 <span>
-                  <b>{patients.length}</b> Assigned patients
+                  <b>{patientPageData?.totalElements ?? patients.length}</b> Assigned patients
                 </span>
                 <span>
                   <b>{patients.filter((item) => item.status === 'Review due').length}</b> Follow-up
@@ -993,13 +1130,15 @@ export default function DoctorPortal() {
                 </span>
               </div>
               <Panel kicker="ASSIGNED PANEL" title="Patient directory">
+                {portalListLoading && <p role="status">Loading patient page…</p>}
+                {portalListError && <p className="portal-error" role="alert">{portalListError}</p>}
                 <div className="portal-toolbar">
                   <div className="portal-filter-pills">
                     {['All Patients', 'Follow-up Due', 'New Patients'].map((item) => (
                       <button
                         key={item}
                         className={filter === item ? 'selected' : ''}
-                        onClick={() => setFilter(item)}
+                        onClick={() => handleListFilterChange(item)}
                       >
                         {item}
                       </button>
@@ -1007,19 +1146,19 @@ export default function DoctorPortal() {
                   </div>
                   <SearchBox
                     value={search}
-                    onChange={setSearch}
+                    onChange={handleListSearchChange}
                     placeholder="Name, mobile, ID or UHID"
                   />
                 </div>
                 <PatientTable
-                  patients={filteredPatients.filter(
-                    (item) =>
-                      filter === 'All' ||
-                      filter === 'All Patients' ||
-                      (filter === 'Follow-up Due' && item.status === 'Review due') ||
-                      (filter === 'New Patients' && item.lastVisit.includes('Apr')),
-                  )}
+                  patients={patientPagination.items}
                   onSelect={setSelectedPatient}
+                />
+                <ListPagination
+                  pagination={patientPagination}
+                  itemLabel="patients"
+                  ariaLabel="Patient pages"
+                  onChange={setPatientPage}
                 />
               </Panel>
             </>
@@ -1034,83 +1173,147 @@ export default function DoctorPortal() {
             <>
               <PageHeading
                 title="Lab & Radiology"
-                subtitle="Review released diagnostic reports and imaging."
-                action={
-                  <button className="portal-primary-button" onClick={() => setOrderOpen(true)}>
-                    <Plus size={16} /> Order new test
-                  </button>
-                }
+                subtitle="Review diagnostic reports and imaging for this branch."
               />
-              <div className="portal-selected-patient">
-                <span className="portal-patient-avatar">PS</span>
-                <span>
-                  <b>Priya Sharma</b>
-                  <small>UID-2025-0012 · 28 years · Female</small>
-                </span>
-                <button
-                  className="portal-secondary-button"
-                  onClick={() => navigate('Patient History')}
-                >
-                  View patient history
-                </button>
-              </div>
               <Panel kicker="PATIENT RECORDS" title="Recent reports">
+                {portalListError && (
+                  <div className="portal-diagnostic-error" role="alert">
+                    <span>{portalListError}</span>
+                    <button
+                      className="portal-row-button"
+                      type="button"
+                      onClick={() => setDiagnosticRetry((current) => current + 1)}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
                 <div className="portal-toolbar">
                   <div className="portal-filter-pills">
                     {['All', 'Pathology', 'Radiology'].map((item) => (
                       <button
                         key={item}
-                        className={filter === item ? 'selected' : ''}
-                        onClick={() => setFilter(item)}
+                        type="button"
+                        className={diagnosticFilter === item ? 'selected' : ''}
+                        aria-pressed={diagnosticFilter === item}
+                        onClick={() => {
+                          setDiagnosticFilter(item)
+                          setReportPage(1)
+                        }}
                       >
                         {item}
                       </button>
                     ))}
                   </div>
+                  <div className="portal-filter-pills" role="group" aria-label="Diagnostic report scope">
+                    {[
+                      ['MY_PATIENTS', 'My Patients'],
+                      ['ALL_BRANCH', 'All Branch'],
+                    ].map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={diagnosticScope === value ? 'selected' : ''}
+                        aria-pressed={diagnosticScope === value}
+                        onClick={() => {
+                          setDiagnosticScope(value)
+                          setReportPage(1)
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                   <SearchBox
                     value={search}
-                    onChange={setSearch}
-                    placeholder="Search tests or results"
+                    onChange={handleListSearchChange}
+                    placeholder="Search patient, test, or result..."
                   />
                 </div>
+                {portalListLoading && (
+                  <p className="portal-visually-hidden" role="status">
+                    Loading diagnostic reports…
+                  </p>
+                )}
                 <div className="portal-table-wrap">
                   <table className="portal-table">
                     <thead>
                       <tr>
-                        <th>Date</th>
-                        <th>Test</th>
+                        <th>Patient</th>
+                        <th>Latest Report Date</th>
+                        <th>Tests</th>
                         <th>Department</th>
-                        <th>Result</th>
                         <th>Status</th>
                         <th>Actions</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      {filteredReports.map((item) => (
-                        <tr key={item.name}>
-                          <td>{item.date}</td>
-                          <td>
-                            <b>{item.name}</b>
-                          </td>
-                          <td>{item.department}</td>
-                          <td>{item.result}</td>
-                          <td>
-                            <Status>{item.status}</Status>
-                          </td>
-                          <td>
-                            <button
-                              className="portal-row-button"
-                              disabled={item.status !== 'Completed'}
-                              onClick={() => setReport(item)}
-                            >
-                              <Eye size={14} /> View report
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                    <tbody aria-busy={portalListLoading}>
+                      {portalListLoading && (
+                        Array.from({ length: 5 }, (_, index) => (
+                          <tr className="portal-diagnostic-skeleton" key={`skeleton-${index}`} aria-hidden="true">
+                            {Array.from({ length: 6 }, (_, cell) => (
+                              <td key={`skeleton-${index}-${cell}`}>
+                                <span />
+                              </td>
+                            ))}
+                          </tr>
+                        ))
+                      )}
+                      {!portalListLoading && !portalListError && diagnosticPageData
+                        && reportPagination.items.map((item) => (
+                          <tr key={item.patientId || item.id}>
+                            <td>
+                              <div className="portal-diagnostic-patient">
+                                <b>{item.patient.name}</b>
+                                <small>
+                                  {item.patient.id} · {item.patient.age} / {item.patient.gender}
+                                </small>
+                              </div>
+                            </td>
+                            <td>{item.date}</td>
+                            <td>
+                              <div className="portal-diagnostic-test">
+                                <b>{item.latestTest}</b>
+                                <small>{item.reportCount} {item.reportCount === 1 ? 'report' : 'reports'}</small>
+                                {item.crossDoctor && (
+                                  <small className="portal-ordered-by">
+                                    Ordered by {item.orderingDoctorName || 'another doctor'}
+                                  </small>
+                                )}
+                              </div>
+                            </td>
+                            <td><span className="portal-department-pill">{item.department}</span></td>
+                            <td><Status>{item.status}</Status></td>
+                            <td>
+                              <button
+                                className="portal-row-button"
+                                type="button"
+                                onClick={() => openDiagnosticReport(item)}
+                              >
+                                <Eye size={14} /> View Reports
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      {!portalListLoading && !portalListError && diagnosticPageData
+                        && reportPagination.items.length === 0 && (
+                          <tr>
+                            <td colSpan={6}>
+                              <div className="portal-empty">
+                                No in-house Lab &amp; Radiology reports match your search.
+                              </div>
+                            </td>
+                          </tr>
+                        )}
                     </tbody>
                   </table>
                 </div>
+                <ListPagination
+                  pagination={reportPagination}
+                  itemLabel="patients"
+                  ariaLabel="Lab and radiology pages"
+                  onChange={setReportPage}
+                />
               </Panel>
             </>
           )}
@@ -1193,7 +1396,11 @@ export default function DoctorPortal() {
                     </div>
                     <h2>{item.name}</h2>
                     <p>{item.description}</p>
-                    <small>Reusable draft · no patient identity</small>
+                    <small title="Reusable draft · no patient identity">
+                      {item.medicines?.length || 0} medicines
+                      {(item.updatedAt || item.createdAt) &&
+                        ` · Updated ${fFromNow(item.updatedAt || item.createdAt)}`}
+                    </small>
                     <div className="portal-template-actions">
                       <div className="portal-template-action-group">
                         <button
@@ -1314,7 +1521,9 @@ export default function DoctorPortal() {
           >
             <div className="portal-drawer-head">
               <div>
-                <p className="portal-kicker">{report.department} REPORT</p>
+                <p className="portal-kicker">
+                  {report.department} · {report.reportCount ?? 1} REPORTS
+                </p>
                 <h2 id="report-title">{report.name}</h2>
               </div>
               <button
@@ -1360,6 +1569,11 @@ export default function DoctorPortal() {
                   </div>
                 )}
               </div>
+              {report.crossDoctor && (
+                <p className="portal-document-ordered-by">
+                  Ordered by {report.orderingDoctorName || 'another doctor'} · read-only
+                </p>
+              )}
               <section className="portal-document-page-result">
                 <h4>Result / Instructions</h4>
                 <p>{report.result}</p>
@@ -1378,19 +1592,6 @@ export default function DoctorPortal() {
             </button>
           </section>
         </div>
-      )}
-      {orderOpen && (
-        <OrderDialog
-          onClose={() => setOrderOpen(false)}
-          onSave={(item) => {
-            setReports((all) => [
-              { ...item, date: 'Today', result: 'Awaiting processing', status: 'Pending' },
-              ...all,
-            ])
-            setOrderOpen(false)
-            notify('Investigation order added to demo records')
-          }}
-        />
       )}
       {templateOpen && (
         <TemplateDialog
@@ -1483,7 +1684,7 @@ function AppointmentTable({
         <thead>
           <tr>
             <th>Time</th>
-            <th>Patient id</th>
+            <th>Appointment ID</th>
             <th>Patient</th>
             {!compact && <th>Type</th>}
             <th>Consultation fee</th>
@@ -1499,14 +1700,22 @@ function AppointmentTable({
             return (
               <tr key={item.id}>
                 <td>{item.time}</td>
-                <td>{current.id}</td>
+                <td>{item.appointmentNumber || '—'}</td>
                 <td>
                   <button className="portal-patient-link" onClick={() => onSelect(current)}>
                     <b>{current.name}</b>
                     <small>{current.age} years · {current.gender}</small>
                   </button>
                 </td>
-                {!compact && <td>{item.type}</td>}
+                {!compact && (
+                  <td>
+                    <span
+                      className={`portal-appointment-type ${item.type === 'Follow-up' ? 'follow-up' : 'consultation'}`}
+                    >
+                      {item.type}
+                    </span>
+                  </td>
+                )}
                 <td>{formatConsultationFee(item.consultationFee, item.currency)}</td>
                 <td>
                   <Status>{item.status}</Status>
@@ -1534,6 +1743,61 @@ function AppointmentTable({
       {appointments.length === 0 && (
         <div className="portal-empty">No appointments match your search.</div>
       )}
+    </div>
+  )
+}
+function paginateItems(items, requestedPage, pageSize = 7) {
+  const pageCount = Math.max(1, Math.ceil(items.length / pageSize))
+  const page = Math.min(requestedPage, pageCount)
+  const firstItemIndex = (page - 1) * pageSize
+  return {
+    items: items.slice(firstItemIndex, firstItemIndex + pageSize),
+    page,
+    pageCount,
+    rangeStart: items.length ? firstItemIndex + 1 : 0,
+    rangeEnd: Math.min(firstItemIndex + pageSize, items.length),
+    total: items.length,
+  }
+}
+function serverPagination(data, requestedPage) {
+  if (!data) {
+    return {
+      items: [],
+      page: requestedPage,
+      pageCount: 1,
+      rangeStart: 0,
+      rangeEnd: 0,
+      total: 0,
+    }
+  }
+  const total = data.totalElements ?? data.content.length
+  const pageCount = Math.max(1, data.totalPages ?? 0)
+  const page = Math.min(requestedPage, pageCount)
+  const firstItemIndex = total ? (data.page ?? page - 1) * data.size : 0
+  return {
+    items: data.content,
+    page,
+    pageCount,
+    rangeStart: total ? firstItemIndex + 1 : 0,
+    rangeEnd: Math.min(firstItemIndex + data.content.length, total),
+    total,
+  }
+}
+function ListPagination({ pagination, itemLabel, ariaLabel, onChange }) {
+  if (!pagination.total) return null
+  return (
+    <div className="portal-list-pagination">
+      <span aria-live="polite">
+        Showing {pagination.rangeStart}–{pagination.rangeEnd} of {pagination.total} {itemLabel}
+        {' '}· Page {pagination.page} of {pagination.pageCount}
+      </span>
+      <Pagination
+        aria-label={ariaLabel}
+        count={pagination.pageCount}
+        page={pagination.page}
+        onChange={(event, page) => onChange(page)}
+        size="small"
+      />
     </div>
   )
 }
@@ -1567,7 +1831,7 @@ function PatientTable({ patients, onSelect }) {
               <td>
                 <button className="portal-patient-link" onClick={() => onSelect(item)}>
                   <b>{item.name}</b>
-                  <small>{item.id}</small>
+                  <small>{item.displayId || item.id}</small>
                 </button>
               </td>
               <td>
@@ -1589,74 +1853,6 @@ function PatientTable({ patients, onSelect }) {
         </tbody>
       </table>
       {patients.length === 0 && <div className="portal-empty">No patients match your search.</div>}
-    </div>
-  )
-}
-function OrderDialog({ onClose, onSave }) {
-  const [name, setName] = useState('')
-  const [department, setDepartment] = useState('Pathology')
-  const [indication, setIndication] = useState('')
-  return (
-    <div
-      className="portal-overlay"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      <form
-        className="portal-report-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="order-title"
-        onSubmit={(event) => {
-          event.preventDefault()
-          onSave({ name, department })
-        }}
-      >
-        <div className="portal-drawer-head">
-          <div>
-            <p className="portal-kicker">PATIENT: PRIYA SHARMA</p>
-            <h2 id="order-title">Order investigation</h2>
-          </div>
-          <button
-            type="button"
-            className="portal-icon-button"
-            onClick={onClose}
-            aria-label="Close order form"
-          >
-            <X size={18} />
-          </button>
-        </div>
-        <label>
-          Department
-          <select value={department} onChange={(event) => setDepartment(event.target.value)}>
-            <option>Pathology</option>
-            <option>Radiology</option>
-          </select>
-        </label>
-        <label>
-          Test / service
-          <input
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="e.g. Complete Blood Count"
-          />
-        </label>
-        <label>
-          Clinical indication
-          <textarea
-            required
-            value={indication}
-            onChange={(event) => setIndication(event.target.value)}
-            placeholder="Reason for this investigation"
-          />
-        </label>
-        <button className="portal-primary-button" type="submit">
-          Add order
-        </button>
-      </form>
     </div>
   )
 }

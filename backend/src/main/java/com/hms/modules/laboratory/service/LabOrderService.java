@@ -33,6 +33,7 @@ import com.hms.modules.laboratory.repository.LabTestMasterRepository;
 import com.hms.modules.patientbilling.service.PatientCancellationAdjustmentService;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.pricing.service.LaboratoryPricing;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
 
 @Service
 public class LabOrderService {
@@ -50,6 +51,7 @@ public class LabOrderService {
     private static final String AUDIT_ENTITY_TYPE = "LabOrder";
 
     private final LabOrderRepository repository;
+    private final DoctorProfileRepository doctorProfileRepository;
     private final LabOrderItemRepository itemRepository;
     private final LabTestMasterRepository testMasterRepository;
     private final NumberingService numberingService;
@@ -61,6 +63,7 @@ public class LabOrderService {
     private final PatientCancellationAdjustmentService cancellationAdjustments;
 
     public LabOrderService(LabOrderRepository repository,
+            DoctorProfileRepository doctorProfileRepository,
             LabOrderItemRepository itemRepository,
             LabTestMasterRepository testMasterRepository,
             NumberingService numberingService,
@@ -71,6 +74,7 @@ public class LabOrderService {
             LabOrderBillingService billingService,
             PatientCancellationAdjustmentService cancellationAdjustments) {
         this.repository = repository;
+        this.doctorProfileRepository = doctorProfileRepository;
         this.itemRepository = itemRepository;
         this.testMasterRepository = testMasterRepository;
         this.numberingService = numberingService;
@@ -112,7 +116,7 @@ public class LabOrderService {
         entity.setPatientId(request.patientId());
         entity.setOpdVisitId(request.opdVisitId());
         entity.setAdmissionId(request.admissionId());
-        entity.setOrderedBy(request.orderedBy() != null ? request.orderedBy() : authorizationService.currentUserId());
+        entity.setOrderedBy(resolveOrderingDoctorId(request.orderedBy(), organizationId, branchId));
         entity.setPriority(request.priority());
         entity.setClinicalNotes(request.clinicalNotes());
         entity.setDisplayedBookingAt(request.displayedBookingAt());
@@ -136,6 +140,30 @@ public class LabOrderService {
                 AUDIT_MODULE, "LAB_ORDER_CREATE", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(request.patientId()));
         return toResponse(saved, bill == null ? null : bill.id());
+    }
+
+    private UUID resolveOrderingDoctorId(UUID requestedDoctorId, UUID organizationId, UUID branchId) {
+        UUID candidate = requestedDoctorId != null ? requestedDoctorId : authorizationService.currentUserId();
+        if (candidate == null)
+            return null;
+
+        var eligibleDoctors = doctorProfileRepository.findBookingOptions(organizationId, branchId, null);
+        UUID doctorId = eligibleDoctors.stream()
+                .filter(option -> option != null && option.doctorId() != null && option.doctorId().equals(candidate))
+            .map(option -> option.doctorId())
+                .findFirst()
+                .orElseGet(() -> eligibleDoctors.stream()
+                        .filter(option -> option != null && option.userId() != null && option.userId().equals(candidate))
+                .map(option -> option.doctorId())
+                        .findFirst()
+                        .orElse(null));
+        if (doctorId != null)
+            return doctorId;
+        if (requestedDoctorId != null) {
+            throw new BusinessValidationException("LAB_ORDER_DOCTOR_UNAVAILABLE",
+                    "Ordering doctor must be active in the current branch");
+        }
+        return null;
     }
 
     @Transactional
@@ -165,8 +193,8 @@ public class LabOrderService {
             throw new BusinessValidationException(
                     "LAB_CANCELLATION_REASON_REQUIRED", "Cancellation reason is required (maximum 500 characters)");
         }
-        LabOrder order = repository.findForUpdate(id).orElseThrow(() ->
-                new ResourceNotFoundException(NOT_FOUND_CODE, "Lab order not found"));
+        LabOrder order = repository.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Lab order not found"));
         requireScope(order);
         if ("CANCELLED".equals(order.getStatus())) {
             return toResponse(order);
@@ -195,7 +223,7 @@ public class LabOrderService {
         order.setUpdatedAt(Instant.now());
         LabOrder saved = repository.save(order);
         auditService.record(AuditService.AuditEntry.of(
-                        AUDIT_MODULE, "LAB_ORDER_CANCEL", AUDIT_ENTITY_TYPE, saved.getId())
+                AUDIT_MODULE, "LAB_ORDER_CANCEL", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId())
                 .withOrganization(saved.getOrganizationId())
                 .withBranch(saved.getBranchId())
@@ -256,9 +284,9 @@ public class LabOrderService {
             List<String> billingStatuses = items.stream().map(billingService::billingStatus).toList();
             billingStatus = billingStatuses.isEmpty() ? "PENDING_BILLING"
                     : billingStatuses.contains("PENDING_PRICING") ? "PENDING_PRICING"
-                    : billingStatuses.stream().allMatch("BILLED"::equals) ? "BILLED"
-                    : billingStatuses.stream().anyMatch("BILLED"::equals) ? "PARTIALLY_BILLED"
-                    : "PENDING_BILLING";
+                            : billingStatuses.stream().allMatch("BILLED"::equals) ? "BILLED"
+                                    : billingStatuses.stream().anyMatch("BILLED"::equals) ? "PARTIALLY_BILLED"
+                                            : "PENDING_BILLING";
         }
         return LabOrderMapper.toResponse(entity, items, billingStatus, patientBillId);
     }

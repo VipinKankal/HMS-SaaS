@@ -43,4 +43,10 @@ function fToNow(date) {
   }
   return dayjs(date).toNow(true);
 }
-export { fDate, fToNow, fDateTime, formatPatterns };
+function fFromNow(date) {
+  if (!isValidDate(date)) {
+    return 'Invalid date';
+  }
+  return dayjs(date).fromNow();
+}
+export { fDate, fToNow, fFromNow, fDateTime, formatPatterns };

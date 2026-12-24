@@ -3,6 +3,12 @@ import { it, vi, expect, describe, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   getLaboratoryPricing: vi.fn(),
   getRadiologyPricing: vi.fn(),
+  fetchEligibleDoctors: vi.fn(),
+}));
+
+vi.mock('../../ipd/services/ipdApi', () => ({
+  fetchAllAdmissions: vi.fn(),
+  fetchEligibleDoctors: mocks.fetchEligibleDoctors,
 }));
 
 vi.mock('../../../../hospital-owner/services/api/services-pricing/servicePricingApi', () => ({
@@ -12,7 +18,7 @@ vi.mock('../../../../hospital-owner/services/api/services-pricing/servicePricing
   },
 }));
 
-import { fetchBookableServices } from './serviceBookingApi';
+import { fetchBookingDoctors, fetchBookableServices } from './serviceBookingApi';
 
 describe('fetchBookableServices', () => {
   beforeEach(() => {
@@ -56,5 +62,14 @@ describe('fetchBookableServices', () => {
       },
     ]);
     expect(mocks.getLaboratoryPricing).toHaveBeenCalledWith('branch-1', '', {});
+  });
+
+  it('loads booking doctor options through the receptionist branch context', async () => {
+    const signal = new AbortController().signal;
+    const options = [{ doctorId: 'profile-1', userId: 'user-1' }];
+    mocks.fetchEligibleDoctors.mockResolvedValue(options);
+
+    await expect(fetchBookingDoctors({ signal })).resolves.toBe(options);
+    expect(mocks.fetchEligibleDoctors).toHaveBeenCalledWith('RECEPTIONIST', { signal });
   });
 });

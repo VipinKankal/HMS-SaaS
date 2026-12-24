@@ -166,9 +166,9 @@
   font-weight: 700;
   cursor: pointer;
 }
-.medicine-submit {
-  color: var(--primary-foreground);
-  background: var(--teal);
+.medicine-entry .medicine-submit {
+  color: #fff;
+  background: #0f766e;
   box-shadow:
     3px 3px 7px #c1cccf,
     -3px -3px 7px #fff;

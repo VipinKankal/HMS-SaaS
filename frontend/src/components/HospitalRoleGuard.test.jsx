@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 import { Route, Routes, useNavigate, MemoryRouter } from 'react-router-dom';
-import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent } from '@testing-library/react';
 
 import { HospitalRoleGuard } from './HospitalRoleGuard';
 
@@ -46,6 +46,7 @@ function ProtectedPage() {
 describe('HospitalRoleGuard', () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     document.documentElement.removeAttribute('data-hms-auth-suspended');
   });
 
@@ -111,6 +112,7 @@ describe('HospitalRoleGuard', () => {
     renderGuard();
     expect(await screen.findByText('Hospital Admin dashboard')).toBeInTheDocument();
 
+    vi.useFakeTimers();
     let resolveRestore;
     verifySession.mockReturnValueOnce(new Promise((resolve) => { resolveRestore = resolve; }));
     const pageshow = new Event('pageshow');
@@ -119,29 +121,54 @@ describe('HospitalRoleGuard', () => {
     act(() => window.dispatchEvent(pageshow));
 
     expect(document.documentElement).toHaveAttribute('data-hms-auth-suspended', 'true');
-    expect(screen.queryByText('Hospital Admin dashboard')).not.toBeInTheDocument();
-    await waitFor(() => expect(verifySession).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('Hospital Admin dashboard')).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(150));
+    expect(screen.getByText('Hospital Admin dashboard')).toBeInTheDocument();
+    expect(verifySession).toHaveBeenCalledTimes(2);
 
     await act(async () => resolveRestore({ roles: ['HOSPITAL_ADMIN'] }));
 
-    expect(await screen.findByText('Hospital Admin dashboard')).toBeInTheDocument();
+    expect(screen.getByText('Hospital Admin dashboard')).toBeInTheDocument();
     expect(document.documentElement).not.toHaveAttribute('data-hms-auth-suspended');
   });
 
-  it('revalidates before showing protected content when a suspended tab resumes', async () => {
+  it('skips duplicate resume checks while the verified session response is cached', async () => {
+    verifySession.mockResolvedValue({ roles: ['HOSPITAL_ADMIN'] });
+    renderGuard();
+    expect(await screen.findByText('Hospital Admin dashboard')).toBeInTheDocument();
+
+    fireEvent.focus(window);
+    fireEvent.online(window);
+    fireEvent(document, new Event('visibilitychange'));
+
+    expect(verifySession).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Hospital Admin dashboard')).toBeInTheDocument();
+    expect(document.documentElement).not.toHaveAttribute('data-hms-auth-suspended');
+  });
+
+  it('keeps resumed content hidden and mounted until session verification finishes', async () => {
     verifySession.mockResolvedValueOnce({ roles: ['HOSPITAL_ADMIN'] });
     renderGuard();
     expect(await screen.findByText('Hospital Admin dashboard')).toBeInTheDocument();
 
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(1000);
     let resolveResume;
     verifySession.mockReturnValueOnce(new Promise((resolve) => { resolveResume = resolve; }));
     fireEvent.focus(window);
+    fireEvent.online(window);
+    fireEvent(document, new Event('visibilitychange'));
 
-    expect(screen.getByRole('status', { name: 'Verifying session' })).toBeInTheDocument();
-    expect(screen.queryByText('Hospital Admin dashboard')).not.toBeInTheDocument();
+    expect(verifySession).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Hospital Admin dashboard')).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(150));
+    expect(document.documentElement).toHaveAttribute('data-hms-auth-suspended', 'true');
+    expect(screen.getByText('Hospital Admin dashboard')).toBeInTheDocument();
+    expect(verifySession).toHaveBeenCalledTimes(2);
     await act(async () => resolveResume(null));
 
-    expect(await screen.findByText('Hospital login')).toBeInTheDocument();
+    expect(screen.getByText('Hospital login')).toBeInTheDocument();
     expect(screen.queryByText('Hospital Admin dashboard')).not.toBeInTheDocument();
+    expect(document.documentElement).not.toHaveAttribute('data-hms-auth-suspended');
   });
 });

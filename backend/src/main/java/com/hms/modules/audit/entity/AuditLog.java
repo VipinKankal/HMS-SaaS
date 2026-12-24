@@ -59,6 +59,9 @@ public class AuditLog {
     @Column(name = "request_id", nullable = true, columnDefinition = "VARCHAR(100)")
     private String requestId;
 
+    @Column(name = "session_id", nullable = true, columnDefinition = "UUID")
+    private UUID sessionId;
+
     @Column(name = "created_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
 
@@ -112,6 +115,9 @@ public class AuditLog {
 
     public String getRequestId() { return requestId; }
     public void setRequestId(String requestId) { this.requestId = requestId; }
+
+    public UUID getSessionId() { return sessionId; }
+    public void setSessionId(UUID sessionId) { this.sessionId = sessionId; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

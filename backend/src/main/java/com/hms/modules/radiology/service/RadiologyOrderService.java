@@ -16,6 +16,7 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
+import com.hms.modules.doctor.repository.DoctorProfileRepository;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.radiology.dto.request.RadiologyOrderRequest;
 import com.hms.modules.radiology.dto.response.RadiologyOrderResponse;
@@ -42,6 +43,7 @@ public class RadiologyOrderService {
     private final RadiologyOrderStatusTransitionPolicy transitionPolicy;
     private final NumberingService numberingService;
     private final AuthorizationService authorizationService;
+    private final DoctorProfileRepository doctorProfileRepository;
     private final AuditService auditService;
     private final RadiologyBillingService billingService;
     private final PatientCancellationAdjustmentService cancellationAdjustments;
@@ -51,6 +53,7 @@ public class RadiologyOrderService {
                                  RadiologyOrderStatusTransitionPolicy transitionPolicy,
                                  NumberingService numberingService,
                                  AuthorizationService authorizationService,
+                                 DoctorProfileRepository doctorProfileRepository,
                                  AuditService auditService,
                                  RadiologyBillingService billingService,
                                  PatientCancellationAdjustmentService cancellationAdjustments) {
@@ -59,6 +62,7 @@ public class RadiologyOrderService {
         this.transitionPolicy = transitionPolicy;
         this.numberingService = numberingService;
         this.authorizationService = authorizationService;
+        this.doctorProfileRepository = doctorProfileRepository;
         this.auditService = auditService;
         this.billingService = billingService;
         this.cancellationAdjustments = cancellationAdjustments;
@@ -99,7 +103,7 @@ public class RadiologyOrderService {
         entity.setOrganizationId(organizationId);
         entity.setBranchId(branchId);
         entity.setStatus(STATUS_ORDERED);
-        entity.setOrderedBy(request.orderedBy() != null ? request.orderedBy() : authorizationService.currentUserId());
+        entity.setOrderedBy(resolveOrderingDoctorId(request.orderedBy(), organizationId, branchId));
         entity.setAccessionNumber(numberingService.next(SEQUENCE_TYPE, organizationId, branchId, ACCESSION_PREFIX));
         Instant now = Instant.now();
         entity.setOrderedAt(now);
@@ -113,6 +117,24 @@ public class RadiologyOrderService {
                 .withPatient(saved.getPatientId()));
         return RadiologyOrderMapper.toResponse(
                 saved, billingService.billingStatus(saved.getId()), bill == null ? null : bill.id());
+    }
+
+    private UUID resolveOrderingDoctorId(UUID requestedDoctorId, UUID organizationId, UUID branchId) {
+        UUID candidate = requestedDoctorId != null ? requestedDoctorId : authorizationService.currentUserId();
+        if (candidate == null) return null;
+
+        UUID doctorId = doctorProfileRepository.findBookingOptions(organizationId, branchId, null).stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(option -> option.doctorId().equals(candidate) || option.userId().equals(candidate))
+                .map(option -> option.doctorId())
+                .findFirst()
+                .orElse(null);
+        if (doctorId != null) return doctorId;
+        if (requestedDoctorId != null) {
+            throw new BusinessValidationException("RADIOLOGY_ORDER_DOCTOR_UNAVAILABLE",
+                    "Ordering doctor must be active in the current branch");
+        }
+        return null;
     }
 
     @Transactional

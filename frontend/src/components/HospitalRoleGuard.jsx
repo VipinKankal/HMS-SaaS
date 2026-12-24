@@ -9,6 +9,8 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { resolveHostname } from '../services/hostnameResolver';
 import { loginPathForRole, getSessionManager } from '../services/sessionManager';
 
+const RESUME_VERIFY_COOLDOWN_MS = 1000;
+
 function suspendCachedPage() {
   document.documentElement.setAttribute('data-hms-auth-suspended', 'true');
 }
@@ -26,23 +28,29 @@ export function HospitalRoleGuard({ role, children }) {
   useLayoutEffect(() => {
     let active = true;
     let verificationId = 0;
+    let resumeTimer = null;
+    let lastVerifiedAt = 0;
     const unsubscribe = manager.onAuthChange((auth) => {
       if (auth !== null) return;
       verificationId += 1;
       resumeCachedPage();
       flushSync(() => setStatus('denied'));
     });
-    const verify = async (restored = false) => {
+    const verify = async (restored = false, keepMountedContent = false) => {
       const currentVerification = ++verificationId;
-      if (restored) flushSync(() => setStatus('checking'));
-      else setStatus('checking');
+      if (!keepMountedContent) {
+        if (restored) flushSync(() => setStatus('checking'));
+        else setStatus('checking');
+      }
       try {
         const auth = await manager.verifySession();
         if (!active || currentVerification !== verificationId) return;
         if (auth) {
+          lastVerifiedAt = Date.now();
           flushSync(() => setStatus('verified'));
           resumeCachedPage();
         } else {
+          resumeCachedPage();
           setStatus('denied');
         }
       } catch {
@@ -51,20 +59,23 @@ export function HospitalRoleGuard({ role, children }) {
         resumeCachedPage();
       }
     };
+    const scheduleResume = (force = false) => {
+      if (document.visibilityState === 'hidden') return;
+      if (!force && Date.now() - lastVerifiedAt < RESUME_VERIFY_COOLDOWN_MS) return;
+      suspendCachedPage();
+      if (resumeTimer !== null) window.clearTimeout(resumeTimer);
+      resumeTimer = window.setTimeout(() => {
+        resumeTimer = null;
+        if (document.visibilityState !== 'hidden') void verify(true, true);
+      }, 150);
+    };
     const handlePageShow = (event) => {
-      if (event.persisted) {
-        suspendCachedPage();
-        void verify(true);
-      }
+      if (event.persisted) scheduleResume(true);
     };
     const handlePageHide = (event) => {
       if (event.persisted) suspendCachedPage();
     };
-    const handleResume = () => {
-      if (document.visibilityState === 'hidden') return;
-      suspendCachedPage();
-      void verify(true);
-    };
+    const handleResume = () => scheduleResume();
 
     void verify();
     window.addEventListener('pageshow', handlePageShow);
@@ -75,6 +86,7 @@ export function HospitalRoleGuard({ role, children }) {
     return () => {
       active = false;
       verificationId += 1;
+      if (resumeTimer !== null) window.clearTimeout(resumeTimer);
       window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('focus', handleResume);

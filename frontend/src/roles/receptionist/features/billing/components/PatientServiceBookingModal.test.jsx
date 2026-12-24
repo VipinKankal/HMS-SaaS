@@ -13,6 +13,7 @@ import {
 } from '../services/billingApi';
 import {
   fetchAllAdmissions,
+  fetchBookingDoctors,
   createRadiologyOrder,
   createLaboratoryOrder,
   fetchBookableServices,
@@ -30,6 +31,7 @@ vi.mock('../services/serviceBookingApi', () => ({
   createRadiologyOrder: vi.fn(),
   fetchAllAdmissions: vi.fn(),
   fetchBookableServices: vi.fn(),
+  fetchBookingDoctors: vi.fn(),
   fetchPatientOpdVisits: vi.fn(),
   getReceptionistContext: vi.fn(),
   searchBookingPatients: vi.fn(),
@@ -60,6 +62,7 @@ describe('PatientServiceBookingModal', () => {
     window.sessionStorage.clear();
     getReceptionistContext.mockReturnValue({ branchId: 'branch-1', branchName: 'Main branch' });
     fetchAllAdmissions.mockResolvedValue({ content: [] });
+    fetchBookingDoctors.mockResolvedValue([]);
     fetchPatientOpdVisits.mockResolvedValue([]);
     fetchPaymentMethods.mockResolvedValue([{ id: 'cash-id', name: 'Cash', code: 'CASH' }]);
     fetchPatientBill.mockImplementation(async (id) => ({
@@ -177,6 +180,7 @@ describe('PatientServiceBookingModal', () => {
         patientId: 'patient-1',
         opdVisitId: null,
         admissionId: null,
+        orderedBy: null,
         displayedBookingAt: `${year}-${month}-${day}T${time}:00`,
         items: [{ labTestMasterId: 'test-1' }],
       },
@@ -188,6 +192,36 @@ describe('PatientServiceBookingModal', () => {
     );
     expect(recordPatientPayment).not.toHaveBeenCalled();
     expect(await screen.findByText(/invoice remains due for later payment/i)).toBeInTheDocument();
+  });
+
+  it('defaults to the latest active visit doctor and submits the profile ID', async () => {
+    fetchBookingDoctors.mockResolvedValue([
+      { doctorId: 'doctor-profile-1', userId: 'doctor-user-1', firstName: 'First', lastName: 'Doctor' },
+      { doctorId: 'doctor-profile-2', userId: 'doctor-user-2', firstName: 'Latest', lastName: 'Doctor' },
+    ]);
+    fetchPatientOpdVisits.mockResolvedValue([
+      {
+        id: 'visit-latest',
+        patientId: 'patient-1',
+        doctorId: 'doctor-user-2',
+        status: 'IN_CONSULTATION',
+      },
+    ]);
+    render(<PatientServiceBookingModal open type="LAB" onClose={vi.fn()} />);
+
+    await screen.findByText('CBC');
+    await selectPatientAndService('CBC');
+    await waitFor(() => expect(
+      screen.getByRole('combobox', { name: 'Referring / Ordering Doctor' })
+    ).toHaveTextContent('Dr. Latest Doctor'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+    await waitFor(() => expect(createLaboratoryOrder).toHaveBeenCalledOnce());
+    expect(createLaboratoryOrder.mock.calls[0][0]).toEqual(expect.objectContaining({
+      patientId: 'patient-1',
+      opdVisitId: 'visit-latest',
+      orderedBy: 'doctor-profile-2',
+    }));
   });
 
   it('reuses the displayed booking time and idempotency key when retrying', async () => {
@@ -256,6 +290,7 @@ describe('PatientServiceBookingModal', () => {
           patientId: 'patient-1',
           opdVisitId: null,
           admissionId: null,
+          orderedBy: null,
           displayedBookingAt: `${year}-${month}-${day}T${time}:00`,
           items: [{ labTestMasterId: 'test-1' }, { labTestMasterId: 'test-2' }],
         },

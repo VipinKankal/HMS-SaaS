@@ -1,10 +1,15 @@
 package com.hms.modules.clinical.entity;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -37,6 +42,10 @@ public class Consultation {
 
     @Column(name = "plan", nullable = true, columnDefinition = "TEXT")
     private String plan;
+
+    @OneToMany(mappedBy = "consultation", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("createdAt ASC, id ASC")
+    private List<ConsultationInvestigation> investigations = new ArrayList<>();
 
     @Column(name = "status", nullable = true, columnDefinition = "VARCHAR(30)")
     private String status;
@@ -95,6 +104,17 @@ public class Consultation {
 
     public String getPlan() { return plan; }
     public void setPlan(String plan) { this.plan = plan; }
+
+    public List<ConsultationInvestigation> getInvestigations() { return investigations; }
+    public void setInvestigations(List<ConsultationInvestigation> investigations) {
+        this.investigations.clear();
+        if (investigations != null) {
+            investigations.forEach(item -> {
+                item.setConsultation(this);
+                this.investigations.add(item);
+            });
+        }
+    }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

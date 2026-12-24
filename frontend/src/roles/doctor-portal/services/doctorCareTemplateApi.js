@@ -59,6 +59,8 @@ function toTemplateCard(template) {
     medicines: (template.medicines || []).map((medicine, index) =>
       toTemplateMedicine(medicine, template.id, index)),
     favorite: Boolean(template.isFavorite),
+    createdAt: template.createdAt,
+    updatedAt: template.updatedAt,
   };
 }
 

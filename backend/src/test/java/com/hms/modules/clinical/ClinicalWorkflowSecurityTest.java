@@ -41,7 +41,7 @@ class ClinicalWorkflowSecurityTest {
         Consultation c = completed();
         when(consultations.findForUpdate(id)).thenReturn(Optional.of(c));
         doThrow(new InvalidStateTransitionException("immutable")).when(access).requireDraft("COMPLETED");
-        assertThatThrownBy(() -> service.update(id, new ConsultationRequest(UUID.randomUUID(), "Changed", null, null, null, null, "DRAFT")))
+        assertThatThrownBy(() -> service.update(id, new ConsultationRequest(UUID.randomUUID(), "Changed", null, null, null, null, "DRAFT", null)))
                 .isInstanceOf(InvalidStateTransitionException.class);
         assertThat(c.getChiefComplaint()).isEqualTo("Original clinical content");
         verify(consultations, never()).save(any());

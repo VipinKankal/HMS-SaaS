@@ -18,6 +18,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.List;
 import java.util.HashMap;
+import java.util.ArrayList;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 
 import com.hms.modules.appointment.dto.request.AppointmentRequest;
 import com.hms.modules.appointment.dto.response.AppointmentResponse;
@@ -37,6 +41,7 @@ import com.hms.modules.doctor.service.DoctorAvailabilityService;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.doctor.entity.DoctorFee;
 import com.hms.modules.doctor.repository.DoctorFeeRepository;
+import com.hms.modules.patient.entity.Patient;
 
 @Service
 public class AppointmentService {
@@ -239,6 +244,13 @@ public class AppointmentService {
     public PageResponse<AppointmentResponse> list(UUID doctorId, UUID patientId, String status,
             String date, String from, String to,
             int page, int size) {
+        return list(doctorId, patientId, status, date, from, to, page, size, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AppointmentResponse> list(UUID doctorId, UUID patientId, String status,
+            String date, String from, String to,
+            int page, int size, String queryText, String consultationType) {
         Pageable pageable = PageRequests.of(page, size,
                 Sort.by(Sort.Direction.DESC, "scheduledStartAt"));
         authorizationService.requirePermission("APPOINTMENT_VIEW");
@@ -254,20 +266,53 @@ public class AppointmentService {
             scopedDoctorId = assignedDoctorId;
         }
         UUID selectedDoctorId = scopedDoctorId;
+        String query = queryText == null || queryText.isBlank()
+                ? null : queryText.trim().toLowerCase(java.util.Locale.ROOT);
+        String type = consultationType == null || consultationType.isBlank()
+                ? null : consultationType.trim().toUpperCase(java.util.Locale.ROOT);
         ZoneId zone = branchZone(branch);
         Instant start = date != null ? LocalDate.parse(date).atStartOfDay(zone).toInstant()
                 : from == null ? null : LocalDate.parse(from).atStartOfDay(zone).toInstant();
         Instant end = date != null ? LocalDate.parse(date).plusDays(1).atStartOfDay(zone).toInstant()
                 : to == null ? null : LocalDate.parse(to).plusDays(1).atStartOfDay(zone).toInstant();
-        Specification<Appointment> criteria = (root, query, builder) -> builder.and(
-                builder.equal(root.get("organizationId"), org),
-                builder.equal(root.get("branchId"), branch),
-                selectedDoctorId == null ? builder.conjunction() : builder.equal(root.get("doctorId"), selectedDoctorId),
-                patientId == null ? builder.conjunction() : builder.equal(root.get("patientId"), patientId),
-                status == null || status.isBlank() ? builder.conjunction() : builder.equal(root.get("status"), status),
-                start == null ? builder.conjunction()
-                        : builder.greaterThanOrEqualTo(root.get("scheduledStartAt"), start),
-                end == null ? builder.conjunction() : builder.lessThan(root.get("scheduledStartAt"), end));
+        Specification<Appointment> criteria = (root, criteriaQuery, builder) -> {
+            List<Predicate> predicates = new ArrayList<>(List.of(
+                    builder.equal(root.get("organizationId"), org),
+                    builder.equal(root.get("branchId"), branch),
+                    selectedDoctorId == null ? builder.conjunction()
+                            : builder.equal(root.get("doctorId"), selectedDoctorId),
+                    patientId == null ? builder.conjunction() : builder.equal(root.get("patientId"), patientId),
+                    status == null || status.isBlank() ? builder.conjunction()
+                            : "WAITING".equalsIgnoreCase(status)
+                                    ? root.get("status").in("WAITING", "CHECKED_IN")
+                                    : builder.equal(root.get("status"), status),
+                    type == null ? builder.conjunction()
+                            : "CONSULTATION".equals(type)
+                                    ? builder.or(builder.isNull(root.get("consultationFeeType")),
+                                            builder.notEqual(root.get("consultationFeeType"), "FOLLOW_UP"))
+                                    : builder.equal(root.get("consultationFeeType"), type),
+                    start == null ? builder.conjunction()
+                            : builder.greaterThanOrEqualTo(root.get("scheduledStartAt"), start),
+                    end == null ? builder.conjunction()
+                            : builder.lessThan(root.get("scheduledStartAt"), end)));
+            if (query != null) {
+                String pattern = "%" + query + "%";
+                Subquery<UUID> patientMatch = criteriaQuery.subquery(UUID.class);
+                Root<Patient> patient = patientMatch.from(Patient.class);
+                patientMatch.select(patient.get("id")).where(
+                        builder.equal(patient.get("id"), root.get("patientId")),
+                        builder.equal(patient.get("organizationId"), org),
+                        builder.or(
+                                builder.like(builder.lower(patient.get("uhid")), pattern),
+                                builder.like(builder.lower(patient.get("firstName")), pattern),
+                                builder.like(builder.lower(patient.get("lastName")), pattern)));
+                predicates.add(builder.or(
+                        builder.like(builder.lower(builder.coalesce(root.get("reason"), "")), pattern),
+                        builder.like(builder.lower(root.get("appointmentNumber")), pattern),
+                        builder.exists(patientMatch)));
+            }
+            return builder.and(predicates.toArray(Predicate[]::new));
+        };
         Page<Appointment> results = repository.findAll(criteria, pageable);
         Map<UUID, Map<String, Object>> displays = appointmentDisplays(results.getContent());
         return PageResponse.from(results, appointment -> AppointmentMapper.withDisplay(appointment,

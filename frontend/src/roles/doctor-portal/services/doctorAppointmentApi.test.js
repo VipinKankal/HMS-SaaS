@@ -10,6 +10,8 @@ import {
   fetchDoctorConsultation,
   startDoctorConsultation,
   completeDoctorConsultation,
+  searchDoctorInvestigations,
+  fetchDoctorAppointmentsPage,
   saveDoctorConsultationDraft,
 } from './doctorAppointmentApi.js';
 
@@ -27,6 +29,8 @@ describe('fetchDoctorAppointments', () => {
           content: [
             {
               id: 'appointment-1',
+              appointmentNumber: 'APT-001',
+              patientGender: 'Not recorded',
               patientId: 'patient-1',
               patientMrn: 'MRN-001',
               patientName: 'Patient One',
@@ -44,6 +48,7 @@ describe('fetchDoctorAppointments', () => {
     await expect(fetchDoctorAppointments()).resolves.toMatchObject([
       {
         id: 'appointment-1',
+        appointmentNumber: 'APT-001',
         type: 'Follow-up',
         consultationFee: 650,
         currency: 'INR',
@@ -63,12 +68,63 @@ describe('fetchDoctorAppointments', () => {
       status: 404,
       json: async () => ({ message: 'The requested resource was not found.' }),
     });
-
     await expect(fetchDoctorAppointments()).resolves.toEqual([]);
+  });
+
+  it('requests one server page and preserves the backend page metadata', async () => {
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          content: [{
+            id: 'appointment-8',
+            patientId: 'patient-8',
+            patientName: 'Patient Eight',
+            consultationType: 'CONSULTATION',
+            status: 'WAITING',
+          }],
+          page: 1,
+          size: 7,
+          totalElements: 15,
+          totalPages: 3,
+        },
+      }),
+    });
+
+    const result = await fetchDoctorAppointmentsPage({
+      page: 2,
+      size: 7,
+      status: 'WAITING',
+      query: 'Patient Eight',
+    });
+
+    expect(result).toMatchObject({
+      page: 1,
+      size: 7,
+      totalElements: 15,
+      totalPages: 3,
+      content: [{ id: 'appointment-8', status: 'Waiting' }],
+    });
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'DOCTOR',
+      '/api/v1/doctor/portal/appointments?page=1&size=7&status=WAITING&q=Patient+Eight',
+    );
   });
 
   it('uses the doctor-scoped lifecycle endpoints and persists consultation drafts', async () => {
     const workspace = { appointment: { id: 'appointment-1' }, consultation: { status: 'DRAFT' } };
+    const request = {
+      chiefComplaint: 'Pain',
+      investigations: [{
+        name: 'Outside MRI',
+        modality: 'RADIOLOGY',
+        source: 'EXTERNAL',
+        catalogItemId: null,
+        notes: 'Bring prior images',
+        catalogRequested: true,
+      }],
+    };
     roleApiFetch.mockResolvedValue({
       ok: true,
       json: async () => ({ success: true, data: workspace }),
@@ -76,9 +132,10 @@ describe('fetchDoctorAppointments', () => {
 
     await expect(fetchDoctorConsultation('appointment-1')).resolves.toEqual(workspace);
     await expect(startDoctorConsultation('appointment-1')).resolves.toEqual(workspace);
-    await expect(saveDoctorConsultationDraft('appointment-1', { chiefComplaint: 'Pain' }))
+    await expect(saveDoctorConsultationDraft('appointment-1', request))
       .resolves.toEqual(workspace);
-    await expect(completeDoctorConsultation('appointment-1')).resolves.toEqual(workspace);
+    await expect(completeDoctorConsultation('appointment-1', request))
+      .resolves.toEqual(workspace);
 
     expect(roleApiFetch).toHaveBeenNthCalledWith(
       1, 'DOCTOR', '/api/v1/doctor/appointments/appointment-1/consultation'
@@ -88,10 +145,54 @@ describe('fetchDoctorAppointments', () => {
     );
     expect(roleApiFetch).toHaveBeenNthCalledWith(
       3, 'DOCTOR', '/api/v1/doctor/appointments/appointment-1/consultation',
-      { method: 'PUT', body: JSON.stringify({ chiefComplaint: 'Pain' }) }
+      { method: 'PUT', body: JSON.stringify(request) }
     );
     expect(roleApiFetch).toHaveBeenNthCalledWith(
-      4, 'DOCTOR', '/api/v1/doctor/appointments/appointment-1/complete', { method: 'POST' }
+      4, 'DOCTOR', '/api/v1/doctor/appointments/appointment-1/complete',
+      { method: 'POST', body: JSON.stringify(request) }
+    );
+  });
+
+  it('searches the doctor-scoped in-house investigation catalog', async () => {
+    const response = {
+      items: [{ id: 'catalog-1', name: 'CBC' }],
+      returnedCount: 1,
+      totalCount: 5,
+      hasMore: true,
+    };
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: response }),
+    });
+
+    await expect(searchDoctorInvestigations(' CBC '))
+      .resolves.toEqual(response);
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'DOCTOR',
+      '/api/v1/doctor/investigations/search?q=CBC&page=1&size=5',
+    );
+  });
+
+  it('requests the default five-item catalog page and supports page and modality parameters', async () => {
+    const response = { items: [], returnedCount: 0, totalCount: 0, hasMore: false };
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: response }),
+    });
+
+    await expect(searchDoctorInvestigations('')).resolves.toEqual(response);
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'DOCTOR',
+      '/api/v1/doctor/investigations/search?page=1&size=5',
+    );
+    await expect(searchDoctorInvestigations('CBC', {
+      modality: 'LAB',
+      page: 3,
+      size: 5,
+    })).resolves.toEqual(response);
+    expect(roleApiFetch).toHaveBeenLastCalledWith(
+      'DOCTOR',
+      '/api/v1/doctor/investigations/search?q=CBC&modality=LAB&page=3&size=5',
     );
   });
 });

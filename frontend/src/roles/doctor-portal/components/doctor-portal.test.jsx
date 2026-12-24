@@ -8,7 +8,12 @@ import DoctorPortal from './doctor-portal';
 
 const mocks = vi.hoisted(() => ({
   fetchDoctorAppointments: vi.fn(),
+  fetchDoctorAppointmentsPage: vi.fn(),
+  fetchDoctorPatientsPage: vi.fn(),
+  fetchDoctorDiagnosticsPage: vi.fn(),
+  recordDoctorDiagnosticView: vi.fn(),
   fetchDoctorConsultation: vi.fn(),
+  fetchDoctorProfile: vi.fn(),
   startDoctorConsultation: vi.fn(),
   fetchDoctorCareTemplates: vi.fn(),
   createDoctorCareTemplate: vi.fn(),
@@ -17,10 +22,21 @@ const mocks = vi.hoisted(() => ({
   deleteDoctorCareTemplate: vi.fn(),
 }));
 
-vi.mock('../../../services/sessionManager', () => ({
-  getSessionManager: () => ({ getAuth: () => ({ accessToken: 'doctor-token' }) }),
-}));
+vi.mock('../../../services/sessionManager', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getSessionManager: () => ({ getAuth: () => ({ accessToken: 'doctor-token' }) }),
+  };
+});
 vi.mock('../services/doctorAppointmentApi', () => mocks);
+vi.mock('../services/doctorPortalApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchDoctorProfile: mocks.fetchDoctorProfile,
+  fetchDoctorPatientsPage: mocks.fetchDoctorPatientsPage,
+  fetchDoctorDiagnosticsPage: mocks.fetchDoctorDiagnosticsPage,
+  recordDoctorDiagnosticView: mocks.recordDoctorDiagnosticView,
+}));
 vi.mock('../services/doctorCareTemplateApi', () => mocks);
 vi.mock('./patient-profile', () => ({ default: () => null }));
 vi.mock('./consultation-workspace', () => ({
@@ -50,9 +66,40 @@ function renderPortal(path) {
   );
 }
 
+function makeAppointments(count) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `appointment-${index + 1}`,
+    appointmentId: `appointment-${index + 1}`,
+    appointmentNumber: `APT-${String(index + 1).padStart(3, '0')}`,
+    patientId: `patient-${index + 1}`,
+    patientMrn: `MRN-${index + 1}`,
+    patientName: `Test Patient ${index + 1}`,
+    patientAge: 30,
+    patientGender: null,
+    department: 'General Medicine',
+    type: 'New consultation',
+    status: 'Waiting',
+    reason: 'Checkup',
+  }));
+}
+
+function serverPage(items, page = 1, size = 7) {
+  return {
+    content: items.slice((page - 1) * size, page * size),
+    page: page - 1,
+    size,
+    totalElements: items.length,
+    totalPages: Math.max(1, Math.ceil(items.length / size)),
+  };
+}
+
 describe('DoctorPortal route state', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    mocks.fetchDoctorProfile.mockResolvedValue({
+      fullName: 'Dr. Aniket Kankal',
+      department: 'Cardiology',
+    });
     mocks.fetchDoctorCareTemplates.mockResolvedValue([]);
     mocks.fetchDoctorAppointments.mockResolvedValue([{
       id: 'appointment-1',
@@ -64,6 +111,43 @@ describe('DoctorPortal route state', () => {
       status: 'Waiting',
       reason: 'Checkup',
     }]);
+    mocks.fetchDoctorAppointmentsPage.mockImplementation(async ({ page, size }) =>
+      serverPage(await mocks.fetchDoctorAppointments(), page, size));
+    mocks.fetchDoctorPatientsPage.mockImplementation(async ({ page, size }) => {
+      const appointments = await mocks.fetchDoctorAppointments();
+      const patients = appointments.map((item) => ({
+        id: item.patientMrn,
+        patientId: item.patientId,
+        name: item.patientName,
+        age: item.patientAge,
+        gender: item.patientGender,
+        phone: '',
+        department: item.department,
+        lastVisit: null,
+        status: 'ACTIVE',
+      }));
+      return serverPage(patients, page, size);
+    });
+    mocks.fetchDoctorDiagnosticsPage.mockResolvedValue(serverPage(
+      Array.from({ length: 5 }, (_, index) => ({
+        id: `patient-${index + 1}`,
+        patientId: `patient-${index + 1}`,
+        name: `Test Patient ${index + 1}`,
+        latestTest: ['Complete Blood Count', 'Chest X-Ray', 'Thyroid Profile', 'Lipid Profile', 'MRI Brain'][index],
+        department: index % 2 ? 'RADIOLOGY' : 'PATHOLOGY',
+        result: index === 0 ? 'Normal' : 'No acute findings',
+        status: 'Completed',
+        date: `${26 - index} Apr 2025`,
+        reportCount: index + 1,
+        patient: {
+          id: `UHID-${index + 1}`,
+          name: `Test Patient ${index + 1}`,
+          age: 30 + index,
+          gender: index % 2 ? 'Male' : 'Female',
+        },
+      })),
+    ));
+    mocks.recordDoctorDiagnosticView.mockResolvedValue(undefined);
     mocks.fetchDoctorConsultation.mockResolvedValue({
       appointment: { id: 'appointment-1', status: 'IN_CONSULTATION' },
       consultation: { id: 'consultation-1', status: 'DRAFT', plan: 'Existing plan' },
@@ -77,6 +161,15 @@ describe('DoctorPortal route state', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+  });
+
+  it('shows the authenticated doctor identity and logout action', async () => {
+    renderPortal('/doctor/dashboard');
+
+    expect(await screen.findByText('Dr. Aniket Kankal')).toBeInTheDocument();
+    expect(screen.getByText('Cardiology')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Account options' }));
+    expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
   });
 
   it('restores a consultation section and appointment ID from a direct URL', async () => {
@@ -109,6 +202,151 @@ describe('DoctorPortal route state', () => {
     });
   });
 
+  it('shows seven appointments per page with page totals', async () => {
+    mocks.fetchDoctorAppointments.mockResolvedValue(makeAppointments(11));
+    renderPortal('/doctor/appointments');
+
+    expect(await screen.findByRole('columnheader', { name: 'Appointment ID' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Patient id' })).not.toBeInTheDocument();
+    expect(screen.getByText('APT-001')).toBeInTheDocument();
+    expect(await screen.findByText('Showing 1–7 of 11 appointments · Page 1 of 2'))
+      .toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(8);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
+
+    expect(await screen.findByText('Showing 8–11 of 11 appointments · Page 2 of 2'))
+      .toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(5);
+  });
+
+  it('shows seven patients per page with page totals', async () => {
+    mocks.fetchDoctorAppointments.mockResolvedValue(makeAppointments(11));
+    renderPortal('/doctor/patients');
+
+    expect(await screen.findByText('Showing 1–7 of 11 patients · Page 1 of 2'))
+      .toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(8);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
+
+    expect(await screen.findByText('Showing 8–11 of 11 patients · Page 2 of 2'))
+      .toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(5);
+  });
+
+  it('shows the report count and page total', async () => {
+    renderPortal('/doctor/lab-radiology');
+
+    expect(await screen.findByText('Showing 1–5 of 5 patients · Page 1 of 1'))
+      .toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Patient' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Latest Report Date' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Tests' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Department' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
+    expect(screen.getByText('UHID-1 · 30 / Female')).toBeInTheDocument();
+    expect(screen.getByText('1 report')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search patient, test, or result...')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Pathology' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Radiology' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Diagnostic report scope' }))
+      .getByRole('button', { name: 'My Patients' })).toHaveAttribute('aria-pressed', 'true');
+    expect(mocks.fetchDoctorDiagnosticsPage).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'MY_PATIENTS' }),
+    );
+    expect(screen.getAllByRole('button', { name: /View Reports/ })).toHaveLength(5);
+    expect(screen.getAllByRole('row')).toHaveLength(6);
+  });
+
+  it('switches from My Patients to branch-wide diagnostic reports', async () => {
+    renderPortal('/doctor/lab-radiology');
+    const scope = screen.getByRole('group', { name: 'Diagnostic report scope' });
+
+    fireEvent.click(within(scope).getByRole('button', { name: 'All Branch' }));
+
+    await waitFor(() => {
+      expect(mocks.fetchDoctorDiagnosticsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ scope: 'ALL_BRANCH', page: 1 }),
+      );
+    });
+    expect(within(scope).getByRole('button', { name: 'All Branch' }))
+      .toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(within(scope).getByRole('button', { name: 'My Patients' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorDiagnosticsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ scope: 'MY_PATIENTS', page: 1 }),
+      );
+    });
+  });
+
+  it('shows and audits a report-less cross-doctor radiology order once per UI session', async () => {
+    mocks.fetchDoctorDiagnosticsPage.mockResolvedValue(serverPage([{
+      id: 'patient-x',
+      patientId: 'patient-x',
+      name: 'Chest X-Ray',
+      latestTest: 'Chest X-Ray',
+      department: 'RADIOLOGY',
+      result: 'Awaiting report',
+      status: 'Pending',
+      date: '26 Apr 2025',
+      reportCount: 1,
+      reportId: null,
+      orderId: 'order-x',
+      crossDoctor: true,
+      orderingDoctorName: 'Dr. Other',
+      patient: { id: 'UHID-X', name: 'Patient X', age: 42, gender: 'Male' },
+    }]));
+    renderPortal('/doctor/lab-radiology');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Diagnostic report scope' }))
+      .getByRole('button', { name: 'All Branch' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorDiagnosticsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ scope: 'ALL_BRANCH' }),
+      );
+    });
+    expect(await screen.findByText('Ordered by Dr. Other')).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('button', { name: /View Reports/ }));
+    expect(await screen.findByText('Ordered by Dr. Other · read-only')).toBeInTheDocument();
+    expect(mocks.recordDoctorDiagnosticView).toHaveBeenCalledTimes(1);
+    expect(mocks.recordDoctorDiagnosticView).toHaveBeenCalledWith(
+      expect.objectContaining({ patientId: 'patient-x', reportId: null, orderId: 'order-x' }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close report' }));
+    fireEvent.click(screen.getByRole('button', { name: /View Reports/ }));
+    await screen.findByRole('dialog');
+    expect(mocks.recordDoctorDiagnosticView).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a diagnostic loading skeleton and a retry action after failure', async () => {
+    mocks.fetchDoctorDiagnosticsPage.mockReturnValueOnce(new Promise(() => {}));
+    renderPortal('/doctor/lab-radiology');
+
+    expect(await screen.findByText('Loading diagnostic reports…')).toBeInTheDocument();
+    expect(document.querySelectorAll('.portal-diagnostic-skeleton')).toHaveLength(5);
+    cleanup();
+
+    mocks.fetchDoctorDiagnosticsPage.mockRejectedValueOnce(new Error('Diagnostic records could not be loaded.'));
+    renderPortal('/doctor/lab-radiology');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Diagnostic records could not be loaded.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('Complete Blood Count')).toBeInTheDocument();
+  });
+
+  it('shows a clean empty state for a completed empty diagnostic search', async () => {
+    mocks.fetchDoctorDiagnosticsPage.mockResolvedValueOnce(serverPage([]));
+    renderPortal('/doctor/lab-radiology');
+
+    expect(await screen.findByText('No in-house Lab & Radiology reports match your search.'))
+      .toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
   it('does not show Browser Recovery in doctor navigation', () => {
     renderPortal('/doctor/dashboard');
 
@@ -122,12 +360,43 @@ describe('DoctorPortal route state', () => {
       category: 'Seasonal',
       description: 'Review next week',
       favorite: false,
+      medicines: [{ medicineName: 'Cetirizine' }, { medicineName: 'Saline spray' }],
+      updatedAt: '2025-01-01T00:00:00.000Z',
     }]);
     renderPortal('/doctor/templates');
 
     const card = (await screen.findByRole('heading', { name: 'Seasonal care' })).closest('article');
     expect(within(card).getByText('Seasonal', { exact: true })).toBeInTheDocument();
     expect(within(card).queryByText(/v\d+\.\d+/)).not.toBeInTheDocument();
+    expect(within(card).getByText(/2 medicines · Updated .+ ago/)).toBeInTheDocument();
+    expect(within(card).getByTitle('Reusable draft · no patient identity')).toBeInTheDocument();
+  });
+
+  it('uses the creation time when update time is absent and omits unavailable dates', async () => {
+    mocks.fetchDoctorCareTemplates.mockResolvedValue([
+      {
+        id: 'template-with-created-time',
+        name: 'Created template',
+        category: 'Seasonal',
+        description: '',
+        medicines: [],
+        createdAt: '2025-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'template-without-time',
+        name: 'Undated template',
+        category: 'Seasonal',
+        description: '',
+        medicines: [],
+      },
+    ]);
+    renderPortal('/doctor/templates');
+
+    const createdCard = (await screen.findByRole('heading', { name: 'Created template' }))
+      .closest('article');
+    expect(within(createdCard).getByText(/0 medicines · Updated .+ ago/)).toBeInTheDocument();
+    const undatedCard = screen.getByRole('heading', { name: 'Undated template' }).closest('article');
+    expect(within(undatedCard).getByText('0 medicines')).toBeInTheDocument();
   });
 
   it('searches template details and paginates filtered and favorite results', async () => {

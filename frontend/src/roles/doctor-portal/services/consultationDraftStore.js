@@ -16,7 +16,17 @@ export function readConsultationDraft(appointmentId) {
       sessionStorage.removeItem(key);
       return null;
     }
-    return { medicines: draft.medicines, careAdvice: draft.careAdvice };
+    const restoredDraft = {
+      medicines: draft.medicines,
+      careAdvice: draft.careAdvice,
+      clinicalExamination: typeof draft.clinicalExamination === 'string'
+        ? draft.clinicalExamination
+        : '',
+    };
+    if (Array.isArray(draft.investigations)) {
+      restoredDraft.investigations = draft.investigations;
+    }
+    return restoredDraft;
   } catch {
     sessionStorage.removeItem(key);
     return null;
@@ -28,6 +38,8 @@ export function writeConsultationDraft(appointmentId, draft) {
   sessionStorage.setItem(draftKey(appointmentId), JSON.stringify({
     medicines: draft.medicines,
     careAdvice: draft.careAdvice,
+    clinicalExamination: draft.clinicalExamination,
+    investigations: Array.isArray(draft.investigations) ? draft.investigations : [],
   }));
 }
 

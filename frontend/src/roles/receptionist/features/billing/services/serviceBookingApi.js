@@ -1,6 +1,6 @@
-import { fetchAllAdmissions } from '../../ipd/services/ipdApi';
 import { getSessionManager } from '../../../../../services/sessionManager';
 import { getReceptionistContext } from '../../appointments/services/appointmentApi';
+import { fetchAllAdmissions, fetchEligibleDoctors } from '../../ipd/services/ipdApi';
 import { fetchGenderMasters, fetchPatientDirectory } from '../../patients/services/patientApi';
 import { servicePricingApi } from '../../../../hospital-owner/services/api/services-pricing/servicePricingApi';
 
@@ -82,6 +82,10 @@ export async function fetchPatientOpdVisits(patientId, { signal } = {}) {
       visit.patientId === patientId &&
       ['REGISTERED', 'WAITING', 'IN_CONSULTATION'].includes(String(visit.status).toUpperCase())
   );
+}
+
+export function fetchBookingDoctors({ signal } = {}) {
+  return fetchEligibleDoctors('RECEPTIONIST', { signal });
 }
 
 export {

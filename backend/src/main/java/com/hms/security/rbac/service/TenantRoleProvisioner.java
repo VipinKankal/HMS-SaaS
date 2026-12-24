@@ -90,7 +90,7 @@ public class TenantRoleProvisioner {
                             "PATIENT_VITAL_CREATE", "PATIENT_VITAL_UPDATE", "DOCTOR_VIEW",
                             "APPOINTMENT_VIEW", "CLINICAL_CONSULTATION_VIEW",
                             "CLINICAL_DIAGNOSIS_VIEW", "CLINICAL_PRESCRIPTION_VIEW",
-                            "IPD_MEDICAL_CLEARANCE_APPROVE",
+                            "DOCTOR_CLINICAL_RECORD_VIEW", "IPD_MEDICAL_CLEARANCE_APPROVE",
                             "CLINICAL_NOTE_VIEW"))),
             Map.entry("RECEPTIONIST",
                     new RoleDefinition("Receptionist", "Front-desk registration, scheduling, and patient services",
@@ -154,6 +154,7 @@ public class TenantRoleProvisioner {
             Role role = existing.get();
             reconcileReceptionistBillingPermissions(role);
             reconcileOwnerOrganizationPermissions(role);
+            reconcileDoctorClinicalRecordPermission(role);
             return role;
         }
         Optional<Role> global = roleRepository.findFirstByOrganizationIdIsNullAndCode(roleCode);
@@ -161,6 +162,7 @@ public class TenantRoleProvisioner {
             Role role = global.get();
             reconcileReceptionistBillingPermissions(role);
             reconcileOwnerOrganizationPermissions(role);
+            reconcileDoctorClinicalRecordPermission(role);
             return role;
         }
         RoleDefinition definition = CATALOG.get(roleCode);
@@ -187,12 +189,39 @@ public class TenantRoleProvisioner {
                 Role role = existingRole.get();
                 reconcileReceptionistBillingPermissions(role);
                 reconcileOwnerOrganizationPermissions(role);
+                reconcileDoctorClinicalRecordPermission(role);
                 return role;
             }
             throw new IllegalStateException("Role creation race condition: " + e.getMessage());
         }
         linkPermissions(saved, definition.permissionCodes(), now);
         return saved;
+    }
+
+    private void reconcileDoctorClinicalRecordPermission(Role role) {
+        if (!"DOCTOR".equals(role.getCode()) || !STATUS_ACTIVE.equals(role.getStatus())) {
+            return;
+        }
+        Set<UUID> existingPermissionIds = new LinkedHashSet<>();
+        for (RolePermission rolePermission : rolePermissionRepository.findByRoleId(role.getId())) {
+            existingPermissionIds.add(rolePermission.getPermissionId());
+        }
+        List<Permission> permissions = permissionRepository.findByCodeIn(Set.of("DOCTOR_CLINICAL_RECORD_VIEW"));
+        Instant now = Instant.now();
+        List<RolePermission> links = new ArrayList<>();
+        for (Permission permission : permissions) {
+            if (!STATUS_ACTIVE.equals(permission.getStatus()) || existingPermissionIds.contains(permission.getId())) {
+                continue;
+            }
+            RolePermission link = new RolePermission();
+            link.setRoleId(role.getId());
+            link.setPermissionId(permission.getId());
+            link.setCreatedAt(now);
+            links.add(link);
+        }
+        if (!links.isEmpty()) {
+            rolePermissionRepository.saveAll(links);
+        }
     }
 
     private void reconcileReceptionistBillingPermissions(Role role) {

@@ -1,13 +1,14 @@
 import '@testing-library/jest-dom/vitest';
 
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
-import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, cleanup, fireEvent } from '@testing-library/react';
 
 import ConsultationWorkspace from './consultation-workspace';
 
 const mocks = vi.hoisted(() => ({
   fetchDoctorConsultation: vi.fn(),
   completeDoctorConsultation: vi.fn(),
+  searchDoctorInvestigations: vi.fn(),
   saveDoctorConsultationDraft: vi.fn(),
 }));
 
@@ -36,6 +37,252 @@ describe('ConsultationWorkspace care templates', () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
+  });
+
+  it('hides the diagnosis field and add clinical note action', () => {
+    render(<ConsultationWorkspace embedded />);
+
+    expect(screen.getByRole('textbox', { name: 'Chief complaint' })).toHaveValue('');
+    expect(screen.getByLabelText('Clinical note')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Clinical note' }))
+      .toHaveAttribute('contenteditable', 'true');
+    expect(screen.getByRole('textbox', { name: 'Clinical note' }))
+      .not.toHaveTextContent(/./);
+    expect(screen.queryByLabelText('Diagnosis / clinical impression')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add clinical note' })).not.toBeInTheDocument();
+  });
+
+  it('sanitizes clinical note markup before showing the review summary', async () => {
+    mocks.fetchDoctorConsultation.mockResolvedValue({
+      appointment: { id: 'appointment-1' },
+      consultation: {
+        id: 'consultation-1',
+        status: 'DRAFT',
+        examinationNotes: '<p onclick="run()"><strong>Safe note</strong><img src=x></p>',
+      },
+    });
+
+    render(
+      <ConsultationWorkspace
+        embedded
+        appointmentId="appointment-1"
+        appointment={{ id: 'appointment-1' }}
+        patient={{ name: 'Test Patient' }}
+      />,
+    );
+
+    await screen.findByText('Consultation draft');
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+
+    expect(await screen.findByText('Safe note')).toBeInTheDocument();
+    const reviewNote = document.querySelector('.review-clinical-note');
+    expect(reviewNote.querySelector('img, script, a')).toBeNull();
+    expect(reviewNote.querySelector('p')).not.toHaveAttribute('onclick');
+  });
+
+  it('adds a custom outside investigation when the catalog has no match', async () => {
+    mocks.searchDoctorInvestigations.mockResolvedValue({
+      items: [],
+      returnedCount: 0,
+      totalCount: 0,
+      hasMore: false,
+    });
+    render(<ConsultationWorkspace embedded />);
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: /Investigations/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search investigations' }), {
+      target: { value: 'Knee MRI' },
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(screen.getByText(/No in-house tests match/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Add custom \/ outside test/ }));
+
+    expect(screen.getByRole('textbox', { name: 'Investigation name' })).toHaveValue('Knee MRI');
+    fireEvent.click(screen.getByRole('radio', { name: 'Radiology' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
+    fireEvent.click(screen.getByRole('checkbox', {
+      name: 'Request admin to add to in-house catalog',
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add investigation' }));
+
+    const selected = document.querySelector('.selected-investigations');
+    expect(within(selected).getByText('Knee MRI')).toBeInTheDocument();
+    expect(within(selected).getByText('Radiology')).toBeInTheDocument();
+    expect(within(selected).getByText('Custom')).toBeInTheDocument();
+    expect(within(selected).getByText('Catalog requested')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+    const reviewInvestigation = document.querySelector('.review-investigation');
+    expect(within(reviewInvestigation).getByText('Custom')).toBeInTheDocument();
+    expect(within(reviewInvestigation).getByText('Catalog requested')).toBeInTheDocument();
+  });
+
+  it('hides catalog codes and paginates five investigations across searches and filters', async () => {
+    const catalogItems = Array.from({ length: 14 }, (_, index) => ({
+      id: `catalog-${index + 1}`,
+      name: `Investigation ${index + 1}`,
+      modality: index % 2 === 0 ? 'LAB' : 'RADIOLOGY',
+      source: 'IN_HOUSE',
+      code: index === 0 ? 'RAD044' : `LAB${index + 1}`,
+    }));
+    const kneeResult = {
+      ...catalogItems[0],
+      id: 'knee-result',
+      name: 'Knee panel',
+    };
+    mocks.searchDoctorInvestigations.mockImplementation((query, options) => {
+      if (query === 'absent') {
+        return Promise.resolve({ items: [], returnedCount: 0, totalCount: 0, hasMore: false });
+      }
+      if (query === 'knee') {
+        return Promise.resolve({
+          items: [kneeResult],
+          returnedCount: 1,
+          totalCount: 3,
+          hasMore: false,
+        });
+      }
+      const matchingItems = options.modality === 'LAB'
+        ? catalogItems.filter((item) => item.modality === 'LAB')
+        : catalogItems;
+      return Promise.resolve({
+        items: matchingItems,
+        returnedCount: matchingItems.length,
+        totalCount: options.modality === 'LAB' ? 7 : 14,
+        hasMore: true,
+      });
+    });
+    render(<ConsultationWorkspace embedded />);
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: /Investigations/ }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+
+    const available = screen.getByRole('region', { name: 'Available in-house' });
+    expect(available.querySelectorAll('.recommendation')).toHaveLength(5);
+    expect(available).not.toHaveTextContent('RAD044');
+    const recommendationRows = available.querySelectorAll('.recommendation');
+    expect(recommendationRows[0].querySelector('svg')).toHaveClass('lucide-flask-conical');
+    expect(recommendationRows[1].querySelector('svg')).toHaveClass('lucide-scan-line');
+    expect(within(available).getByText('Showing 1–5 of 14')).toBeInTheDocument();
+    expect(within(available).getByText('Page 1 of 3')).toBeInTheDocument();
+    expect(mocks.searchDoctorInvestigations).toHaveBeenCalledWith('', expect.objectContaining({
+      modality: 'ALL',
+      page: 1,
+      size: 5,
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next investigations page' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(available.querySelectorAll('.recommendation')).toHaveLength(5);
+    expect(within(available).getByText('Showing 6–10 of 14')).toBeInTheDocument();
+    expect(within(available).getByText('Page 2 of 3')).toBeInTheDocument();
+    expect(mocks.searchDoctorInvestigations).toHaveBeenLastCalledWith('', expect.objectContaining({
+      page: 2,
+      size: 5,
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lab' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(available.querySelectorAll('.recommendation')).toHaveLength(5);
+    expect(within(available).getByText('Showing 1–5 of 7')).toBeInTheDocument();
+    expect(within(available).getByText('Page 1 of 2')).toBeInTheDocument();
+    expect(mocks.searchDoctorInvestigations).toHaveBeenLastCalledWith('', expect.objectContaining({
+      modality: 'LAB',
+      page: 1,
+      size: 5,
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next investigations page' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(within(available).getByText('Showing 6–7 of 7')).toBeInTheDocument();
+    expect(within(available).getByText('Page 2 of 2')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search investigations' }), {
+      target: { value: 'knee' },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(within(available).getByText('Showing 1–1 of 3')).toBeInTheDocument();
+    expect(within(available).getByText('Page 1 of 1')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search investigations' }), {
+      target: { value: 'absent' },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(within(available).getByText('Showing 0')).toBeInTheDocument();
+    expect(within(available).getByText('Page 1 of 1')).toBeInTheDocument();
+    expect(screen.getByText(/No in-house tests match "absent"/)).toBeInTheDocument();
+  });
+
+  it('includes restored investigations in draft-save and completion payloads', async () => {
+    const investigation = {
+      tempId: 'external-1',
+      catalogItemId: null,
+      name: 'Outside CBC',
+      modality: 'LAB',
+      source: 'EXTERNAL',
+      notes: 'Collect fasting sample',
+      catalogRequested: true,
+    };
+    const workspace = {
+      appointment: { id: 'appointment-1' },
+      consultation: { id: 'consultation-1', status: 'DRAFT' },
+    };
+    sessionStorage.setItem('doctor.consultation-draft.appointment-1', JSON.stringify({
+      medicines: [],
+      careAdvice: '',
+      clinicalExamination: '',
+      investigations: [investigation],
+    }));
+    mocks.fetchDoctorConsultation.mockResolvedValue(workspace);
+    mocks.saveDoctorConsultationDraft.mockResolvedValue(workspace);
+    mocks.completeDoctorConsultation.mockResolvedValue(workspace);
+    render(
+      <ConsultationWorkspace
+        embedded
+        appointmentId="appointment-1"
+        appointment={{ id: 'appointment-1' }}
+        patient={{ name: 'Test Patient' }}
+      />,
+    );
+
+    await screen.findByText('Consultation draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await screen.findByText('Clinical draft saved.');
+    const expectedPayload = expect.objectContaining({
+      investigations: [{
+        name: 'Outside CBC',
+        modality: 'LAB',
+        source: 'EXTERNAL',
+        catalogItemId: null,
+        notes: 'Collect fasting sample',
+        catalogRequested: true,
+      }],
+    });
+    expect(mocks.saveDoctorConsultationDraft).toHaveBeenCalledWith(
+      'appointment-1',
+      expectedPayload,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete visit' }));
+    await screen.findByText('Consultation completed and saved.');
+    expect(mocks.completeDoctorConsultation).toHaveBeenCalledWith(
+      'appointment-1',
+      expectedPayload,
+    );
   });
 
   it('previews sidebar templates and applies the default selection', () => {
@@ -63,6 +310,67 @@ describe('ConsultationWorkspace care templates', () => {
       'Preview Chronic care template',
       'Preview Routine care template',
     ]);
+  });
+
+  it('returns to appointments from Cancel without clearing the saved draft', () => {
+    const onNavigate = vi.fn();
+    const savedDraft = '{"draft":"preserve"}';
+    sessionStorage.setItem('doctor.consultation-draft.appointment-1', savedDraft);
+    render(<ConsultationWorkspace embedded onNavigate={onNavigate} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(onNavigate).toHaveBeenCalledWith('Appointments');
+    expect(sessionStorage.getItem('doctor.consultation-draft.appointment-1')).toBe(savedDraft);
+  });
+
+  it('paginates five favorite-first templates and shows the total', () => {
+    const careTemplates = Array.from({ length: 7 }, (_, index) => ({
+      ...template,
+      id: `routine-${index}`,
+      name: `Routine care ${index + 1}`,
+      favorite: index === 6,
+    }));
+    render(<ConsultationWorkspace embedded careTemplates={careTemplates} />);
+
+    expect(screen.getAllByRole('button', { name: /Preview .* template/ })).toHaveLength(5);
+    expect(screen.getByText('Showing 5 of 7')).toBeInTheDocument();
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Manage' })).not.toBeInTheDocument();
+    const saveDraft = screen.getByRole('button', { name: 'Save draft' });
+    expect(saveDraft.closest('.step-actions')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' }).closest('.consult-topline'))
+      .toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Consultation workspace' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Preview .* template/ })[0])
+      .toHaveAccessibleName('Preview Routine care 7 template');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next template page' }));
+
+    expect(screen.getAllByRole('button', { name: /Preview .* template/ })).toHaveLength(2);
+    expect(screen.getByText('Showing 2 of 7')).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
+  });
+
+  it('caps filtered matches and lets the user show all search results', () => {
+    const careTemplates = Array.from({ length: 7 }, (_, index) => ({
+      ...template,
+      id: `routine-${index}`,
+      name: `Routine care ${index + 1}`,
+    }));
+    render(<ConsultationWorkspace embedded careTemplates={careTemplates} />);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search care templates' }), {
+      target: { value: 'routine' },
+    });
+
+    expect(screen.getAllByRole('button', { name: /Preview .* template/ })).toHaveLength(5);
+    expect(screen.getByText('Showing 5 of 7 matching')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all matches' }));
+
+    expect(screen.getAllByRole('button', { name: /Preview .* template/ })).toHaveLength(7);
+    expect(screen.getByText('Showing 7 of 7 matching')).toBeInTheDocument();
+    expect(screen.queryByText('Page 1 of 2')).not.toBeInTheDocument();
   });
 
   it('previews templates from Browse all templates before applying', () => {
@@ -120,6 +428,7 @@ describe('ConsultationWorkspace care templates', () => {
         foodTiming: 'After food',
       }],
       careAdvice: 'Existing advice',
+      clinicalExamination: '<p><strong>Existing clinical note</strong></p>',
     }));
     mocks.fetchDoctorConsultation.mockResolvedValue({
       appointment: { id: 'appointment-1' },
@@ -150,6 +459,10 @@ describe('ConsultationWorkspace care templates', () => {
     );
 
     await screen.findByText('Consultation draft');
+    expect(screen.getByRole('textbox', { name: 'Clinical note' }))
+      .toHaveAttribute('contenteditable', 'true');
+    expect(screen.getByRole('textbox', { name: 'Clinical note' }))
+      .toHaveTextContent('Existing clinical note')
     fireEvent.click(screen.getByRole('button', { name: 'Preview Seasonal care template' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply to consultation' }));
 

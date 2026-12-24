@@ -152,6 +152,7 @@
 }
 
 .portal-user {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -197,8 +198,43 @@
   font-size: 9px;
 }
 
-.portal-user>svg {
+.portal-user-menu-button {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  border-radius: 5px;
   color: var(--portal-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.portal-user-menu-button:hover {
+  color: var(--portal-ink);
+  background: #e7edef;
+}
+
+.portal-user-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  min-width: 116px;
+  padding: 4px;
+  border: 1px solid var(--portal-line);
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 8px 20px #18343b1a;
+}
+
+.portal-user-menu .MuiButton-root {
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 9px;
+}
+
+.portal-account-error {
+  color: #a34040 !important;
 }
 
 .portal-main {
@@ -428,20 +464,6 @@
   font-size: 9px;
 }
 
-.portal-dashboard-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2.125fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 22px;
-}
-
-.portal-main-column,
-.portal-side-column {
-  display: grid;
-  gap: 20px;
-  min-width: 0;
-}
-
 .portal-panel {
   min-width: 0;
   padding: 18px;
@@ -481,92 +503,6 @@
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
-}
-
-.portal-queue,
-.portal-followups {
-  display: grid;
-}
-
-.portal-queue-row {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 0;
-  border: 0;
-  border-bottom: 1px solid var(--portal-line);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.portal-queue-row:last-child,
-.portal-followups button:last-child {
-  border-bottom: 0;
-}
-
-.portal-queue-row>b {
-  min-width: 48px;
-  color: var(--portal-muted);
-  font-size: 8px;
-  font-weight: 600;
-}
-
-.portal-queue-row>span:nth-child(2) {
-  min-width: 0;
-  flex: 1;
-}
-
-.portal-queue-row strong,
-.portal-queue-row small {
-  display: block;
-}
-
-.portal-queue-row strong {
-  overflow: hidden;
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.portal-queue-row small {
-  margin-top: 4px;
-  color: var(--portal-muted);
-  font-size: 8px;
-}
-
-.portal-followups button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 0;
-  border: 0;
-  border-bottom: 1px solid var(--portal-line);
-  color: var(--portal-ink);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.portal-followups b,
-.portal-followups small {
-  display: block;
-}
-
-.portal-followups b {
-  font-size: 9px;
-}
-
-.portal-followups small {
-  margin-top: 4px;
-  color: var(--portal-muted);
-  font-size: 8px;
-}
-
-.portal-followups svg {
-  color: var(--portal-muted);
 }
 
 .portal-safety-card,
@@ -736,30 +672,6 @@
   text-align: left;
 }
 
-.portal-main-column .portal-table {
-  min-width: 0;
-  table-layout: fixed;
-}
-
-.portal-main-column .portal-table th,
-.portal-main-column .portal-table td {
-  padding-right: 5px;
-  padding-left: 5px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.portal-main-column .portal-table .portal-status {
-  max-width: 100%;
-  padding: 3px 2px;
-  font-size: 7px;
-  white-space: normal;
-  overflow-wrap: normal;
-  word-break: normal;
-  text-align: center;
-  line-height: 1.25;
-}
-
 .portal-table th {
   padding: 10px 9px;
   border-bottom: 1px solid var(--portal-line);
@@ -818,6 +730,44 @@
   color: var(--portal-teal);
 }
 
+.portal-diagnostic-patient b,
+.portal-diagnostic-patient small,
+.portal-diagnostic-test b,
+.portal-diagnostic-test small {
+  display: block;
+}
+
+.portal-diagnostic-patient b,
+.portal-diagnostic-test b {
+  color: var(--portal-ink);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.portal-diagnostic-patient small,
+.portal-diagnostic-test small {
+  margin-top: 4px;
+  color: var(--portal-muted);
+  font-size: 8px;
+}
+
+.portal-diagnostic-test .portal-ordered-by,
+.portal-document-ordered-by {
+  color: var(--portal-teal-dark);
+  font-weight: 600;
+}
+
+.portal-department-pill {
+  display: inline-flex;
+  padding: 4px 7px;
+  border-radius: 999px;
+  color: var(--portal-teal-dark);
+  background: #dfe9e7;
+  font-size: 8px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .portal-status {
   display: inline-flex;
   align-items: center;
@@ -858,11 +808,78 @@
   background: #e0e8ec;
 }
 
+.portal-appointment-type {
+  display: inline-flex;
+  align-items: center;
+  min-height: 21px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 8px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.portal-appointment-type.consultation {
+  color: var(--portal-teal-dark);
+  background: #dfe9e7;
+}
+
+.portal-appointment-type.follow-up {
+  color: #526a77;
+  background: #e0e8ec;
+}
+
 .portal-empty {
   padding: 28px 12px;
   color: var(--portal-muted);
   font-size: 10px;
   text-align: center;
+}
+
+.portal-diagnostic-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: #a34040;
+  font-size: 10px;
+}
+
+.portal-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.portal-diagnostic-skeleton td span {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e0e8ea 25%, #f5f7f8 50%, #e0e8ea 75%);
+  background-size: 200% 100%;
+  animation: portal-diagnostic-shimmer 1.4s ease-in-out infinite;
+}
+
+.portal-diagnostic-skeleton td:nth-child(1) span,
+.portal-diagnostic-skeleton td:nth-child(3) span {
+  width: 82%;
+}
+
+.portal-diagnostic-skeleton td:nth-child(2) span,
+.portal-diagnostic-skeleton td:nth-child(4) span,
+.portal-diagnostic-skeleton td:nth-child(5) span {
+  width: 65%;
+}
+
+@keyframes portal-diagnostic-shimmer {
+  to {
+    background-position: -200% 0;
+  }
 }
 
 .portal-row-button {
@@ -915,8 +932,7 @@
   opacity: 0.7;
 }
 
-.portal-history-profile,
-.portal-selected-patient {
+.portal-history-profile {
   display: flex;
   align-items: center;
   gap: 13px;
@@ -959,25 +975,6 @@
   flex: 0 0 auto;
 }
 
-.portal-selected-patient>span:nth-child(2) {
-  flex: 1;
-}
-
-.portal-selected-patient b,
-.portal-selected-patient small {
-  display: block;
-}
-
-.portal-selected-patient b {
-  font-size: 11px;
-}
-
-.portal-selected-patient small {
-  margin-top: 4px;
-  color: var(--portal-muted);
-  font-size: 9px;
-}
-
 .portal-template-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1004,6 +1001,19 @@
   border-radius: 11px;
   background: var(--portal-bg);
   font-size: 11px;
+}
+
+.portal-template-search .MuiOutlinedInput-input:focus-visible {
+  outline: none;
+}
+
+.portal-template-search .MuiOutlinedInput-root.Mui-focused {
+  box-shadow: 0 0 0 3px rgb(25 123 116 / 16%);
+}
+
+.portal-template-search .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: var(--portal-teal);
+  border-width: 1px;
 }
 
 .portal-template-search .MuiInputAdornment-root {
@@ -1059,6 +1069,24 @@
 }
 
 .portal-template-footer .MuiPagination-root {
+  margin-left: auto;
+}
+
+.portal-list-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.portal-list-pagination > span {
+  flex: 1 1 260px;
+  color: var(--portal-muted);
+  font-size: 10px;
+}
+
+.portal-list-pagination .MuiPagination-root {
   margin-left: auto;
 }
 
@@ -2068,16 +2096,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .portal-dashboard-grid {
-    grid-template-columns: minmax(0, 2.125fr) minmax(0, 1fr);
-    gap: 18px;
-  }
-
-  .portal-main-column,
-  .portal-side-column {
-    gap: 16px;
-  }
-
   .portal-appointment-summary {
     align-items: flex-start;
     flex-direction: column;
@@ -2093,25 +2111,6 @@
     width: calc(100% - 225px);
     margin-left: 225px;
   }
-
-  .portal-dashboard-grid {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  .portal-main-column,
-  .portal-side-column {
-    gap: 16px;
-  }
-
-  .portal-side-column {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .portal-side-column>.portal-safety-card {
-    grid-column: auto;
-  }
-
   .portal-toolbar {
     align-items: flex-start;
     flex-direction: column-reverse;
@@ -2195,25 +2194,6 @@
     min-height: 118px;
     padding: 12px;
   }
-
-  .portal-dashboard-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 11px;
-  }
-
-  .portal-main-column,
-  .portal-side-column {
-    gap: 11px;
-  }
-
-  .portal-side-column {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .portal-side-column>.portal-safety-card {
-    grid-column: auto;
-  }
-
   .portal-panel {
     padding: 15px;
   }
@@ -2267,19 +2247,6 @@
 
   .portal-history-profile>.portal-secondary-button {
     margin-left: auto;
-  }
-
-  .portal-selected-patient {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .portal-selected-patient>span:nth-child(2) {
-    flex: 1;
-  }
-
-  .portal-selected-patient>.portal-secondary-button {
-    width: 100%;
   }
 
   .portal-footer {
@@ -2811,12 +2778,6 @@
   font-size: 12px;
 }
 
-.portal-dashboard-view .portal-main-column .portal-table {
-  width: min(100%);
-  min-width: 0;
-  margin-inline: auto;
-}
-
 .portal-dashboard-view .portal-table th {
   padding: 12px 9px;
   font-size: 10px;
@@ -2827,35 +2788,17 @@
   font-size: 10px;
 }
 
-.portal-dashboard-view .portal-patient-link b,
-.portal-dashboard-view .portal-queue-row strong,
-.portal-dashboard-view .portal-followups b {
+.portal-dashboard-view .portal-patient-link b {
   font-size: 12px;
 }
 
-.portal-dashboard-view .portal-patient-link small,
-.portal-dashboard-view .portal-queue-row small,
-.portal-dashboard-view .portal-followups small {
+.portal-dashboard-view .portal-patient-link small {
   font-size: 10px;
 }
 
-.portal-dashboard-view .portal-main-column .portal-table .portal-status,
 .portal-dashboard-view .portal-status {
   padding: 4px 7px;
   font-size: 10px;
-}
-
-.portal-dashboard-view .portal-queue-row {
-  gap: 10px;
-  padding: 14px 0;
-}
-
-.portal-dashboard-view .portal-queue-row>b {
-  font-size: 10px;
-}
-
-.portal-dashboard-view .portal-followups button {
-  padding: 14px 0;
 }
 
 .portal-dashboard-view .portal-safety-card {
@@ -3082,20 +3025,6 @@
   padding: 0 3px;
 }
 
-@media (max-width: 1100px) {
-  .portal-dashboard-view .portal-dashboard-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .portal-dashboard-view .portal-side-column {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .portal-dashboard-view .portal-side-column>.portal-safety-card {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 850px) {
   .portal-dashboard-view .portal-stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3130,14 +3059,6 @@
   .portal-dashboard-view .portal-panel,
   .patient-profile-card {
     padding: 18px;
-  }
-
-  .portal-dashboard-view .portal-side-column {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .portal-dashboard-view .portal-side-column>.portal-safety-card {
-    grid-column: auto;
   }
 
   .patient-profile-heading {

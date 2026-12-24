@@ -387,7 +387,7 @@ class DatabaseFoundationIntegrationTests {
                 "service_custom_values", "ward_custom_option_selections", "clinical_equipment",
                 "user_profile_settings",
                 "email_change_requests",
-                "care_templates", "care_template_medicines");
+                "care_templates", "care_template_medicines", "consultation_investigations");
         Set<String> allApplicationTables = new java.util.TreeSet<>(jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'

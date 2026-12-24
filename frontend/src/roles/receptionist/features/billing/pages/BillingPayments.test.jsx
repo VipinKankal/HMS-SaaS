@@ -462,6 +462,40 @@ describe('BillingPayments', () => {
     );
   });
 
+  it('keeps invoice and transfer history visible when bed rates require financial review', async () => {
+    configureIpdInvoice();
+    fetchAllAdmissions.mockResolvedValue({
+      content: [{ id: 'admission-1', patientId: 'patient-1', status: 'ADMITTED' }],
+    });
+    fetchBedTransferHistory.mockResolvedValue([
+      {
+        oldBed: { bedNumber: 'Bed-6', assignmentId: 'assignment-6' },
+        newBed: { bedNumber: 'Bed-9', assignmentId: 'assignment-9' },
+        transferredAt: '2026-04-16T10:00:00Z',
+      },
+    ]);
+    const failure = new Error(
+      'Posted charge does not match its bed allocation; financial review is required'
+    );
+    failure.code = 'IPD_BILLING_REVIEW_REQUIRED';
+    fetchAdmissionBedStayRates.mockRejectedValue(failure);
+
+    render(<BillingPayments />);
+
+    const invoiceRow = await screen.findByRole('row', { name: /BILL-IPD.*Demo Patient/ });
+    const transferButton = await within(invoiceRow).findByRole('button', {
+      name: 'Show old and new room rates',
+    });
+    expect(screen.queryByText(/IPD invoice details could not be refreshed/)).not.toBeInTheDocument();
+
+    fireEvent.click(transferButton);
+    const popup = await screen.findByRole('dialog', { name: 'Old and new room rates' });
+    expect(within(popup).getByRole('alert')).toHaveTextContent('Financial review required');
+    expect(
+      within(popup).getByText('Old room rate: Unavailable (financial review required)')
+    ).toBeInTheDocument();
+  });
+
   it('hides draft invoices, shows IPD service items and filters only issued balances', async () => {
     fetchPaymentMethods.mockResolvedValue([]);
     fetchPatientDirectory.mockResolvedValue({

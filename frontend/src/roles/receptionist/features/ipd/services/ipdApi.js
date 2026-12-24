@@ -16,7 +16,11 @@ async function request(path, options = {}, sessionRole) {
   });
   const body = await response.json().catch(() => null);
   if (!response.ok || body?.success === false) {
-    throw new Error(body?.message || body?.error?.message || `Request failed (${response.status}).`);
+    const error = new Error(
+      body?.message || body?.error?.message || `Request failed (${response.status}).`
+    );
+    error.code = body?.error?.code;
+    throw error;
   }
   return body && Object.prototype.hasOwnProperty.call(body, 'data') ? body.data : body;
 }

@@ -117,9 +117,10 @@ public class IpdBillingService {
                 where s.admission_id=? and s.source_key like 'ACCOMMODATION_CYCLE:%'
                   and c.status in ('ACTIVE','BILLED')
                 order by split_part(s.source_key,':',2)::integer,
+                         case when s.source_key like '%:SETTLEMENT' then 2
+                              when s.source_key like '%:ACCRUAL:%' then 1 else 0 end,
                          case when s.source_key like '%:ACCRUAL:%'
-                              then split_part(s.source_key,':',4)::integer else 2147483647 end,
-                         case when s.source_key like '%:SETTLEMENT' then 1 else 0 end,
+                              then split_part(s.source_key,':',4)::integer else 0 end,
                          s.id
                 """, id);
         Map<UUID, BigDecimal> ratesByAssignment = new HashMap<>();

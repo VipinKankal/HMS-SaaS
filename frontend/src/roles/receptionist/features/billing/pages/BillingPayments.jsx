@@ -65,6 +65,10 @@ const money = (value) =>
   }).format(Number(value) || 0);
 
 function formatTransferRoomRate(bed) {
+  if (bed?.rateStatus === 'financial-review-required') {
+    return 'Unavailable (financial review required)';
+  }
+  if (bed?.rateStatus === 'unavailable') return 'Unavailable';
   if (bed?.ratePerDay == null) return 'Not billed yet';
   const rate = Number(bed.ratePerDay);
   return Number.isFinite(rate) ? `${money(rate)}/day` : 'Unavailable';
@@ -473,29 +477,49 @@ export function BillingPayments({ onToast }) {
             .map(([admissionId]) => admissionId)
         );
         const bedStayRateEntries = await Promise.all(
-          [...transferredAdmissionIds].map(async (admissionId) => [
-            admissionId,
-            await fetchAdmissionBedStayRates(admissionId, 'RECEPTIONIST', {
-              signal: controller.signal,
-            }),
-          ])
+          [...transferredAdmissionIds].map(async (admissionId) => {
+            try {
+              return [
+                admissionId,
+                {
+                  rates: await fetchAdmissionBedStayRates(admissionId, 'RECEPTIONIST', {
+                    signal: controller.signal,
+                  }),
+                },
+              ];
+            } catch (failure) {
+              return [
+                admissionId,
+                {
+                  rates: {},
+                  issue: failure?.code === 'IPD_BILLING_REVIEW_REQUIRED'
+                    ? 'financial-review-required'
+                    : 'unavailable',
+                },
+              ];
+            }
+          })
         );
         const bedStayRatesByAdmissionId = new Map(bedStayRateEntries);
         const transferHistoryByAdmissionId = new Map(
           transferHistoryEntries.map(([admissionId, history]) => [
             admissionId,
             history.map((transfer) => {
-              const bedStayRates = bedStayRatesByAdmissionId.get(admissionId) || {};
+              const bedStayRateResult = bedStayRatesByAdmissionId.get(admissionId) || {};
+              const bedStayRates = bedStayRateResult.rates || {};
               return {
                 ...transfer,
                 oldBed: {
                   ...transfer.oldBed,
                   ratePerDay: bedStayRates[transfer.oldBed?.assignmentId] ?? null,
+                  rateStatus: bedStayRateResult.issue,
                 },
                 newBed: {
                   ...transfer.newBed,
                   ratePerDay: bedStayRates[transfer.newBed?.assignmentId] ?? null,
+                  rateStatus: bedStayRateResult.issue,
                 },
+                bedStayRateIssue: bedStayRateResult.issue,
               };
             }),
           ])
@@ -1981,6 +2005,21 @@ export function BillingPayments({ onToast }) {
                               role="dialog"
                               aria-label="Old and new room rates"
                             >
+                              {transferRatePopup.transfers.some(
+                                (transfer) => transfer.bedStayRateIssue === 'financial-review-required'
+                              ) && (
+                                <p className="billing-transfer-rate-warning" role="alert">
+                                  Financial review required: posted bed allocations do not match billed charges.
+                                  Rates are withheld until the charges are reviewed.
+                                </p>
+                              )}
+                              {transferRatePopup.transfers.some(
+                                (transfer) => transfer.bedStayRateIssue === 'unavailable'
+                              ) && (
+                                <p className="billing-transfer-rate-warning" role="status">
+                                  Bed-stay rates could not be loaded; transfer history is still available.
+                                </p>
+                              )}
                               {transferRatePopup.transfers.map((transfer, index) => (
                                 <div
                                   className="billing-transfer-rate-item"

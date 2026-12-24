@@ -27,6 +27,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.hms.common.exception.BusinessValidationException;
 import com.hms.modules.audit.service.AuditService;
 import com.hms.modules.ipd.dto.request.AdmissionRequest;
 import com.hms.modules.ipd.entity.Admission;
@@ -237,6 +238,40 @@ class IpdBillingServiceSettlementTest {
     }
 
     @Test
+    void bedStayRatesAcceptBaseChargeBeforeAccrualSnapshotAndRejectRealMismatch() {
+        UUID assignmentId = UUID.randomUUID();
+        List<Map<String, Object>> rows = List.of(
+                Map.of(
+                        "calculation",
+                        "{\"cycle\":{\"number\":5,\"allocations\":["
+                                + "{\"assignmentId\":\"" + assignmentId + "\",\"amount\":417.8465,\"seconds\":18060}]}}",
+                        "gross_amount", amount("417.8465")),
+                Map.of(
+                        "calculation",
+                        "{\"cycle\":{\"number\":5,\"allocations\":["
+                                + "{\"assignmentId\":\"" + assignmentId + "\",\"amount\":1999.0000,\"seconds\":86400}]}}",
+                        "gross_amount", amount("1581.1535")));
+
+        Map<UUID, BigDecimal> rates = IpdBillingService.calculatePostedBedStayRates(
+                rows, new tools.jackson.databind.ObjectMapper());
+
+        assertThat(rates).containsEntry(assignmentId, amount("1999.0000"));
+
+        List<Map<String, Object>> mismatchedRows = List.of(Map.of(
+                "calculation",
+                "{\"cycle\":{\"number\":1,\"allocations\":["
+                        + "{\"assignmentId\":\"" + assignmentId + "\",\"amount\":100.00,\"seconds\":86400}]}}",
+                "gross_amount", amount("99.99")));
+        assertThatThrownBy(() -> IpdBillingService.calculatePostedBedStayRates(
+                mismatchedRows, new tools.jackson.databind.ObjectMapper()))
+                .isInstanceOfSatisfying(BusinessValidationException.class, exception -> {
+                    assertThat(exception.getCode()).isEqualTo("IPD_BILLING_REVIEW_REQUIRED");
+                    assertThat(exception).hasMessage(
+                            "Posted charge does not match its bed allocation; financial review is required");
+                });
+    }
+
+    @Test
     void bedStayRatesUseSavedAssignmentRateUntilPostTransferChargesExist() {
         UUID admissionId = UUID.randomUUID();
         UUID organizationId = UUID.randomUUID();
@@ -258,6 +293,10 @@ class IpdBillingServiceSettlementTest {
         Map<UUID, BigDecimal> rates = service.bedStayRates(admissionId);
 
         assertThat(rates).containsEntry(assignmentId, amount("2400.00"));
+        verify(jdbc).queryForList(argThat(sql -> sql != null
+                && sql.contains("case when s.source_key like '%:SETTLEMENT' then 2")
+                && sql.contains("when s.source_key like '%:ACCRUAL:%' then 1 else 0 end")),
+                any(Object[].class));
     }
 
     @Test

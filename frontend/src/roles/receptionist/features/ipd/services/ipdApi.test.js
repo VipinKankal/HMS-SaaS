@@ -10,6 +10,7 @@ import {
   fetchAdmissionsPage,
   fetchEligibleDoctors,
   fetchBedTransferHistory,
+  fetchAdmissionBedStayRates,
   fetchAdmissionBillingLedger,
   fetchAdmissionBillingPreview,
   fetchAdmissionBillingReconciliation,
@@ -54,6 +55,25 @@ describe('IPD census API pagination', () => {
       expect.any(Object),
     );
     expect(ledger.payments).toEqual([{ amount: 400, status: 'VERIFIED' }]);
+  });
+
+  it('preserves the backend financial-review error code for bed stay rate failures', async () => {
+    apiFetch.mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        success: false,
+        error: {
+          code: 'IPD_BILLING_REVIEW_REQUIRED',
+          message: 'Posted charge does not match its bed allocation; financial review is required',
+        },
+      }),
+    });
+
+    await expect(fetchAdmissionBedStayRates('admission-1')).rejects.toMatchObject({
+      code: 'IPD_BILLING_REVIEW_REQUIRED',
+      message: 'Posted charge does not match its bed allocation; financial review is required',
+    });
   });
 
   it('loads IPD bill reconciliation for transfer payment', async () => {

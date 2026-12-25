@@ -156,6 +156,37 @@ describe('ConsultationWorkspace care templates', () => {
     expect(screen.getByRole('textbox', { name: 'Care advice' })).toHaveValue('');
   });
 
+  it('does not refetch the consultation when only the appointment object identity changes', async () => {
+    mocks.fetchDoctorConsultation.mockResolvedValue({
+      appointment: {
+        id: 'appointment-1',
+        patientId: 'patient-1',
+        patientName: 'Patient One',
+      },
+      consultation: { id: 'consultation-1', status: 'DRAFT', chiefComplaint: 'Chest pain' },
+    });
+
+    const { rerender } = render(
+      <ConsultationWorkspace
+        embedded
+        appointmentId="appointment-1"
+        appointment={{ id: 'appointment-1', status: 'WAITING' }}
+      />,
+    );
+    expect(await screen.findByRole('textbox', { name: 'Chief complaint' }))
+      .toHaveValue('Chest pain');
+
+    rerender(
+      <ConsultationWorkspace
+        embedded
+        appointmentId="appointment-1"
+        appointment={{ id: 'appointment-1', status: 'IN_CONSULTATION' }}
+      />,
+    );
+
+    expect(mocks.fetchDoctorConsultation).toHaveBeenCalledTimes(1);
+  });
+
   it('sanitizes clinical note markup before showing the review summary', async () => {
     mocks.fetchDoctorConsultation.mockResolvedValue({
       appointment: { id: 'appointment-1' },

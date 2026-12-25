@@ -91,6 +91,67 @@ class DoctorConsultationWorkflowServiceTest {
     }
 
     @Test
+    void getRequiresAppointmentViewAndDelegatesConsultationReadToOpdViewGuardedService() {
+        OpdVisit visit = visit("IN_CONSULTATION");
+        when(appointments.get(appointmentId)).thenReturn(appointment("IN_CONSULTATION"));
+        when(visits.findByAppointmentId(appointmentId)).thenReturn(Optional.of(visit));
+        when(consultationService.listByVisit(visitId)).thenReturn(List.of(consultation("DRAFT")));
+
+        var result = service.get(appointmentId);
+
+        assertThat(result.appointment().id()).isEqualTo(appointmentId);
+        assertThat(result.opdVisitId()).isEqualTo(visitId);
+        assertThat(result.consultation().status()).isEqualTo("DRAFT");
+        verify(authorization).requireRole("DOCTOR");
+        verify(authorization).requirePermission("APPOINTMENT_VIEW");
+        verify(consultationService).listByVisit(visitId);
+    }
+
+    @Test
+    void getPropagatesOpdViewAuthorizationFailureFromConsultationService() {
+        OpdVisit visit = visit("IN_CONSULTATION");
+        when(appointments.get(appointmentId)).thenReturn(appointment("IN_CONSULTATION"));
+        when(visits.findByAppointmentId(appointmentId)).thenReturn(Optional.of(visit));
+        when(consultationService.listByVisit(visitId)).thenThrow(
+                new AuthorizationException("ACCESS_DENIED", "Missing required permission: OPD_VIEW"));
+
+        assertThatThrownBy(() -> service.get(appointmentId))
+                .isInstanceOf(AuthorizationException.class)
+                .hasMessageContaining("OPD_VIEW");
+    }
+
+    @Test
+    void saveDraftRequiresConsultationCreatePermissionBeforeAccessingAppointmentData() {
+        doThrow(new AuthorizationException("ACCESS_DENIED",
+                "Missing required permission: CONSULTATION_CREATE"))
+                .when(authorization).requirePermission("CONSULTATION_CREATE");
+
+        assertThatThrownBy(() -> service.saveDraft(appointmentId, new ConsultationRequest(
+                doctorUserId, "Pain", null, null, null, null, "DRAFT", List.of())))
+                .isInstanceOf(AuthorizationException.class)
+                .hasMessageContaining("CONSULTATION_CREATE");
+
+        verify(authorization).requireRole("DOCTOR");
+        verify(authorization).requirePermission("CONSULTATION_CREATE");
+        verifyNoInteractions(jdbc, appointments, visits, opdVisits, consultations, consultationService);
+    }
+
+    @Test
+    void completeRequiresConsultationCompletePermissionBeforeAccessingAppointmentData() {
+        doThrow(new AuthorizationException("ACCESS_DENIED",
+                "Missing required permission: CONSULTATION_COMPLETE"))
+                .when(authorization).requirePermission("CONSULTATION_COMPLETE");
+
+        assertThatThrownBy(() -> service.complete(appointmentId))
+                .isInstanceOf(AuthorizationException.class)
+                .hasMessageContaining("CONSULTATION_COMPLETE");
+
+        verify(authorization).requireRole("DOCTOR");
+        verify(authorization).requirePermission("CONSULTATION_COMPLETE");
+        verifyNoInteractions(jdbc, appointments, visits, opdVisits, consultations, consultationService);
+    }
+
+    @Test
     void completeUsesExistingEncounterAndPersistsBothWorkflowStatuses() {
         OpdVisit visit = visit("IN_CONSULTATION");
         Consultation encounter = new Consultation();

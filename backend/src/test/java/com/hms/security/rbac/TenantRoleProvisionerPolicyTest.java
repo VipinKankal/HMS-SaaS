@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.hms.security.rbac.entity.Permission;
 import com.hms.security.rbac.entity.Role;
@@ -63,7 +64,10 @@ class TenantRoleProvisionerPolicyTest {
                                                 "PATIENT_REFUND_PROCESS",
                                                 "PATIENT_REFUND_EXECUTE");
                 assertThat(TenantRoleProvisioner.permissionCodesFor("DOCTOR"))
-                                .contains("DOCTOR_CLINICAL_RECORD_VIEW", "CONSULTATION_CREATE")
+                                .contains(
+                                                "OPD_VIEW", "APPOINTMENT_VIEW",
+                                                "CONSULTATION_CREATE", "CONSULTATION_COMPLETE",
+                                                "DOCTOR_CLINICAL_RECORD_VIEW")
                                 .doesNotContain(
                                                 "PATIENT_REFUND_VIEW",
                                                 "PATIENT_REFUND_REQUEST",
@@ -139,7 +143,8 @@ class TenantRoleProvisionerPolicyTest {
         }
 
         @Test
-        void reconcilesConsultationCreatePermissionForExistingDoctorRoles() {
+        @SuppressWarnings("unchecked")
+        void reconcilesDoctorConsultationPermissionsOnExistingDoctorRoles() {
                 UUID organizationId = UUID.randomUUID();
                 Role doctor = new Role();
                 doctor.setId(UUID.randomUUID());
@@ -147,10 +152,25 @@ class TenantRoleProvisionerPolicyTest {
                 doctor.setCode("DOCTOR");
                 doctor.setStatus("ACTIVE");
 
+                Permission opdView = new Permission();
+                opdView.setId(UUID.randomUUID());
+                opdView.setCode("OPD_VIEW");
+                opdView.setStatus("ACTIVE");
+
                 Permission consultationCreate = new Permission();
                 consultationCreate.setId(UUID.randomUUID());
                 consultationCreate.setCode("CONSULTATION_CREATE");
                 consultationCreate.setStatus("ACTIVE");
+
+                Permission consultationComplete = new Permission();
+                consultationComplete.setId(UUID.randomUUID());
+                consultationComplete.setCode("CONSULTATION_COMPLETE");
+                consultationComplete.setStatus("ACTIVE");
+
+                Permission clinicalRecordView = new Permission();
+                clinicalRecordView.setId(UUID.randomUUID());
+                clinicalRecordView.setCode("DOCTOR_CLINICAL_RECORD_VIEW");
+                clinicalRecordView.setStatus("ACTIVE");
 
                 RoleRepository roles = mock(RoleRepository.class);
                 PermissionRepository permissions = mock(PermissionRepository.class);
@@ -158,9 +178,11 @@ class TenantRoleProvisionerPolicyTest {
                 when(roles.findFirstByOrganizationIdAndCode(organizationId, "DOCTOR"))
                                 .thenReturn(Optional.of(doctor));
                 when(rolePermissions.findByRoleId(doctor.getId())).thenReturn(List.of());
-                when(permissions.findByCodeIn(Set.of(
-                                "DOCTOR_CLINICAL_RECORD_VIEW", "CONSULTATION_CREATE")))
-                                .thenReturn(List.of(consultationCreate));
+                Set<String> expectedCodes = Set.of(
+                                "OPD_VIEW", "CONSULTATION_CREATE", "CONSULTATION_COMPLETE",
+                                "DOCTOR_CLINICAL_RECORD_VIEW");
+                when(permissions.findByCodeIn(expectedCodes)).thenReturn(List.of(
+                                opdView, consultationCreate, consultationComplete, clinicalRecordView));
 
                 TenantRoleProvisioner provisioner = new TenantRoleProvisioner(
                                 roles, permissions, rolePermissions, mock(UserRoleRepository.class),
@@ -168,6 +190,14 @@ class TenantRoleProvisionerPolicyTest {
 
                 assertThat(provisioner.ensureRole(organizationId, "DOCTOR")).isSameAs(doctor);
 
-                verify(rolePermissions).saveAll(any());
+                verify(permissions).findByCodeIn(expectedCodes);
+                ArgumentCaptor<Iterable<com.hms.security.rbac.entity.RolePermission>> links =
+                                ArgumentCaptor.forClass(Iterable.class);
+                verify(rolePermissions).saveAll(links.capture());
+                assertThat(links.getValue()).extracting(
+                                com.hms.security.rbac.entity.RolePermission::getPermissionId)
+                                .containsExactlyInAnyOrder(
+                                                opdView.getId(), consultationCreate.getId(),
+                                                consultationComplete.getId(), clinicalRecordView.getId());
         }
 }

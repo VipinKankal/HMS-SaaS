@@ -135,10 +135,7 @@ export async function fetchDoctorAppointmentsPage({
   };
 }
 
-async function consultationRequest(path, options) {
-  const response = options
-    ? await roleApiFetch('DOCTOR', path, options)
-    : await roleApiFetch('DOCTOR', path);
+async function parseConsultationResponse(response) {
   const body = await response.json().catch(() => null);
   if (!response.ok || body?.success === false) {
     const error = new Error(
@@ -150,11 +147,19 @@ async function consultationRequest(path, options) {
   return body?.data ?? body;
 }
 
+async function consultationRequest(path, options) {
+  const response = options
+    ? await roleApiFetch('DOCTOR', path, options)
+    : await roleApiFetch('DOCTOR', path);
+  return parseConsultationResponse(response);
+}
+
 export function fetchDoctorConsultation(appointmentId, options) {
-  return consultationRequest(
+  // Deduplicate in-flight reads so a StrictMode effect replay triggers one server request.
+  return doctorPortalGet(
     `/api/v1/doctor/appointments/${encodeURIComponent(appointmentId)}/consultation`,
     options,
-  );
+  ).then(parseConsultationResponse);
 }
 
 export function startDoctorConsultation(appointmentId, options) {

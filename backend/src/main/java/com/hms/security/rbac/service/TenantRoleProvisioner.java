@@ -90,7 +90,7 @@ public class TenantRoleProvisioner {
                             "PATIENT_VITAL_CREATE", "PATIENT_VITAL_UPDATE", "DOCTOR_VIEW",
                             "APPOINTMENT_VIEW", "CLINICAL_CONSULTATION_VIEW",
                             "CLINICAL_DIAGNOSIS_VIEW", "CLINICAL_PRESCRIPTION_VIEW",
-                            "CONSULTATION_CREATE",
+                            "CONSULTATION_CREATE", "CONSULTATION_COMPLETE",
                             "DOCTOR_CLINICAL_RECORD_VIEW", "IPD_MEDICAL_CLEARANCE_APPROVE",
                             "CLINICAL_NOTE_VIEW"))),
             Map.entry("RECEPTIONIST",
@@ -215,8 +215,9 @@ public class TenantRoleProvisioner {
         for (RolePermission rolePermission : rolePermissionRepository.findByRoleId(role.getId())) {
             existingPermissionIds.add(rolePermission.getPermissionId());
         }
-        List<Permission> permissions = permissionRepository.findByCodeIn(
-                Set.of("DOCTOR_CLINICAL_RECORD_VIEW", "CONSULTATION_CREATE"));
+        List<Permission> permissions = permissionRepository.findByCodeIn(Set.of(
+                "OPD_VIEW", "CONSULTATION_CREATE", "CONSULTATION_COMPLETE",
+                "DOCTOR_CLINICAL_RECORD_VIEW"));
         Instant now = Instant.now();
         List<RolePermission> links = new ArrayList<>();
         for (Permission permission : permissions) {

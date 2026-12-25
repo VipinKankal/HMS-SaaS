@@ -156,6 +156,33 @@ describe('fetchDoctorAppointments', () => {
     );
   });
 
+  it('deduplicates consultation reads across a StrictMode effect replay', async () => {
+    const workspace = { appointment: { id: 'appointment-1' }, consultation: { status: 'DRAFT' } };
+    const body = { success: true, data: workspace };
+    const response = {
+      ok: true,
+      clone: vi.fn(() => ({ ok: true, json: async () => body })),
+      json: async () => body,
+    };
+    roleApiFetch.mockResolvedValue(response);
+    const firstController = new AbortController();
+    const secondController = new AbortController();
+
+    const [firstResult, secondResult] = await Promise.all([
+      fetchDoctorConsultation('appointment-1', { signal: firstController.signal }),
+      fetchDoctorConsultation('appointment-1', { signal: secondController.signal }),
+    ]);
+
+    expect(firstResult).toEqual(workspace);
+    expect(secondResult).toEqual(workspace);
+    expect(roleApiFetch).toHaveBeenCalledTimes(1);
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'DOCTOR',
+      '/api/v1/doctor/appointments/appointment-1/consultation',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
   it('searches the doctor-scoped in-house investigation catalog', async () => {
     const response = {
       items: [{ id: 'catalog-1', name: 'CBC' }],

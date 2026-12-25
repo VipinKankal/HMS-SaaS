@@ -733,6 +733,7 @@ class DatabaseFoundationIntegrationTests {
                        'uq_radiology_order_charge', 'ix_ipd_assignments_timeline',
                        'ix_ipd_charge_admission', 'ix_service_masters_org_category',
                        'uq_ipd_effective_discharge_admission',
+                       'uq_doctor_profiles_one_active_user',
                        'uq_ipd_active_admission_assignment',
                        'uq_ipd_active_bed_assignment')
                  """.formatted(placeholders(tableNames.length)), String.class, (Object[]) tableNames);

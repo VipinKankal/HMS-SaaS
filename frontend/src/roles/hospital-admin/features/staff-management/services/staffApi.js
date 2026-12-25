@@ -16,8 +16,14 @@ const STAFF_ROLE_LABELS = {
 };
 
 function normalizePhone(value = '') {
-    // Backend expects international format: + followed by 7–15 digits.
-    return value.replace(/[^\d+]/g, '');
+    // The staff form accepts a 10-digit Indian mobile number.
+    const raw = String(value).trim();
+    const digits = raw.replace(/\D/g, '');
+    if (/^\+/.test(raw)) return `+${digits}`;
+    if (/^0091/.test(digits)) return `+${digits.slice(2)}`;
+    if (digits.length === 10) return `+91${digits}`;
+    if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
+    return digits ? `+${digits}` : '';
 }
 
 function formatStatus(value) {

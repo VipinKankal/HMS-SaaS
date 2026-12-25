@@ -70,7 +70,6 @@ public class LabResultService {
 
     @Transactional(readOnly = true)
     public LabResultResponse getByOrderItem(UUID labOrderItemId) {
-        requireItem(labOrderItemId);
         authorizationService.requirePermission("LAB_RESULT_VIEW");
         LabOrderItem item = requireItem(labOrderItemId);
         LabOrder order = orderService.requireOrder(item.getLabOrderId());
@@ -84,6 +83,7 @@ public class LabResultService {
 
     @Transactional(readOnly = true)
     public List<LabResultResponse> listByOrder(UUID labOrderId) {
+        authorizationService.requirePermission("LAB_RESULT_VIEW");
         com.hms.modules.laboratory.entity.LabOrder order = orderService.requireOrder(labOrderId);
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
         List<LabOrderItem> items = itemRepository.findByLabOrderId(labOrderId);
@@ -137,6 +137,7 @@ public class LabResultService {
 
     @Transactional
     public LabResultResponse update(UUID resultId, LabResultRequest request) {
+        authorizationService.requirePermission(PERMISSION_ENTER);
         LabResult entity = requireResult(resultId);
         requireOrganizationForResult(entity);
         return enter(entity.getLabOrderItemId(), request);

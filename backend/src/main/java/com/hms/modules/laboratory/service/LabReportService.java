@@ -58,6 +58,7 @@ public class LabReportService {
 
     @Transactional(readOnly = true)
     public LabReportResponse getByOrder(UUID labOrderId) {
+        authorizationService.requirePermission("LAB_RESULT_VIEW");
         LabOrder order = orderService.requireOrder(labOrderId);
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
         return LabReportMapper.toResponse(repository
@@ -68,6 +69,7 @@ public class LabReportService {
 
     @Transactional
     public LabReportResponse generate(UUID labOrderId) {
+        authorizationService.requirePermission("LAB_RESULT_FINALIZE");
         LabOrder order = orderService.requireOrder(labOrderId);
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
         List<LabOrderItem> items = itemRepository.findByLabOrderId(labOrderId);
@@ -75,7 +77,8 @@ public class LabReportService {
             throw new ConflictException(NO_ITEMS_CODE, "No tests exist on this lab order");
         }
         boolean allFinalized = items.stream()
-                .allMatch(item -> "COMPLETED".equals(item.getStatus()) || "CANCELLED".equals(item.getStatus()));
+                .allMatch(item -> "COMPLETED".equals(item.getStatus()) || "CANCELLED".equals(item.getStatus()))
+                && items.stream().anyMatch(item -> "COMPLETED".equals(item.getStatus()));
         if (!allFinalized) {
             throw new ConflictException(INCOMPLETE_CODE,
                     "All tests must be finalized before the report can be generated");
@@ -104,11 +107,13 @@ public class LabReportService {
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_REPORT_FINALIZED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(order.getPatientId()));
+        orderService.markReported(order.getId());
         return LabReportMapper.toResponse(saved);
     }
 
     @Transactional
     public LabReportResponse finalize(UUID reportId) {
+        authorizationService.requirePermission("LAB_RESULT_FINALIZE");
         LabReport entity = requireReport(reportId);
         LabOrder order = orderService.requireOrder(entity.getLabOrderId());
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
@@ -124,11 +129,13 @@ public class LabReportService {
                     AUDIT_MODULE, "LAB_REPORT_FINALIZED", AUDIT_ENTITY_TYPE, entity.getId())
                     .withPatient(order.getPatientId()));
         }
+        orderService.markReported(order.getId());
         return LabReportMapper.toResponse(entity);
     }
 
     @Transactional
     public LabReportResponse amend(UUID reportId) {
+        authorizationService.requirePermission("LAB_RESULT_AMEND");
         LabReport entity = requireReport(reportId);
         LabOrder order = orderService.requireOrder(entity.getLabOrderId());
         authorizationService.requireOrganizationMatch(order.getOrganizationId());

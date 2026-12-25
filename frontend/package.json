@@ -49,6 +49,7 @@
     "dayjs": "^1.11.13",
     "dompurify": "^3.5.2",
     "es-toolkit": "^1.39.0",
+    "jsbarcode": "^3.12.3",
     "lucide-react": "^0.468.0",
     "minimal-shared": "^1.1.6",
     "pdfjs-dist": "^6.5.438",

@@ -87,6 +87,40 @@ class AppointmentSecurityTest {
         assertThatThrownBy(() -> service.updateStatus(id, "COMPLETED")).isInstanceOf(ConflictException.class);
         verify(repository, never()).save(any());
     }
+    @Test void genericStatusEndpointCannotSkipCheckInOrConsultationWorkflows() {
+        for (String status : List.of("CHECKED_IN", "WAITING", "IN_CONSULTATION")) {
+            assertThatThrownBy(() -> service.updateStatusFromApi(id, status))
+                    .isInstanceOf(ConflictException.class)
+                    .satisfies(error -> assertThat(
+                            ((ConflictException) error).getCode())
+                            .isEqualTo("APPOINTMENT_STATUS_WORKFLOW_REQUIRED"));
+        }
+        verify(repository, never()).findForUpdate(any());
+    }
+
+    @Test void doctorProfileResolutionIsScopedAndRejectsAmbiguousResults() {
+        UUID userId = UUID.randomUUID();
+        UUID doctorId = UUID.randomUUID();
+        when(auth.currentUserId()).thenReturn(userId);
+        when(jdbc.queryForList(anyString(), eq(UUID.class), any(Object[].class)))
+                .thenReturn(List.of(doctorId));
+
+        assertThat(service.resolveCurrentDoctorProfileId()).isEqualTo(doctorId);
+        org.mockito.ArgumentCaptor<String> sql = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc).queryForList(sql.capture(), eq(UUID.class), any(Object[].class));
+        assertThat(sql.getValue()).contains(
+                "u.organization_id=?", "ub.branch_id=?", "ub.status='ACTIVE'",
+                "ur.branch_id=?", "r.code='DOCTOR'");
+
+        when(jdbc.queryForList(anyString(), eq(UUID.class), any(Object[].class)))
+                .thenReturn(List.of(doctorId, UUID.randomUUID()));
+        assertThatThrownBy(service::resolveCurrentDoctorProfileId)
+            .isInstanceOf(ConflictException.class)
+                .satisfies(error -> assertThat(
+                    ((ConflictException) error).getCode())
+                        .isEqualTo("DOCTOR_PROFILE_AMBIGUOUS"));
+    }
+
     @Test void bookedCanBeConfirmedAndCancellationNeedsDedicatedPermission() {
         Appointment a = appointment("BOOKED"); when(repository.findForUpdate(id)).thenReturn(Optional.of(a));
         when(repository.save(a)).thenReturn(a);

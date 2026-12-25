@@ -164,6 +164,35 @@ describe('hospital login session protocol', () => {
     );
   });
 
+  it('opens the laboratory demo after a laboratory staff login', async () => {
+    apiFetch.mockImplementation(async (path) =>
+      path.endsWith('/tenant-context')
+        ? response({ valid: true, hospitalName: 'CityCare' })
+        : response({ accessToken: 'access-token', roles: ['LABORATORY_STAFF'] }, SESSION_ID)
+    );
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <HospitalLoginPage />
+        <LocationProbe />
+      </MemoryRouter>
+    );
+    fireEvent.change(document.querySelector('input[type="email"]'), {
+      target: { value: 'lab@hospital.test' },
+    });
+    fireEvent.change(document.querySelector('input[type="password"]'), {
+      target: { value: 'password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('current-path').textContent).toBe('/laboratory')
+    );
+    expect(setHospitalRoleAuth).toHaveBeenCalledWith(
+      'LABORATORY_STAFF',
+      expect.objectContaining({ accessToken: 'access-token' })
+    );
+  });
+
   it('shows remaining account lock time instead of an invalid-password error', async () => {
     apiFetch.mockImplementation(async (path) =>
       path.endsWith('/tenant-context')

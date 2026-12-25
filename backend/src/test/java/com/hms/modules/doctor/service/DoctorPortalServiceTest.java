@@ -2,13 +2,18 @@ package com.hms.modules.doctor.service;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 
 import com.hms.common.exception.AuthorizationException;
 import com.hms.common.response.PageResponse;
@@ -59,6 +65,25 @@ class DoctorPortalServiceTest {
         verify(authorization).requirePermission("APPOINTMENT_VIEW");
         verify(appointments).list(
                 null, null, "WAITING", null, null, null, 4, 7, "patient", "FOLLOW_UP");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void patientListUsesTheSharedScopedDoctorProfileResolver() {
+        UUID doctorId = java.util.UUID.randomUUID();
+        UUID organizationId = java.util.UUID.randomUUID();
+        UUID branchId = java.util.UUID.randomUUID();
+        when(appointments.resolveCurrentDoctorProfileId()).thenReturn(doctorId);
+        when(authorization.requireOrganizationId()).thenReturn(organizationId);
+        when(authorization.requireBranchId()).thenReturn(branchId);
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
+
+        assertThat(service.listPatients(0, 7, null).content()).isEmpty();
+
+        verify(appointments).resolveCurrentDoctorProfileId();
+        verify(jdbc).queryForObject(anyString(), eq(Long.class), eq(organizationId),
+                eq(branchId), eq(doctorId), isNull(), isNull());
     }
 
     @Test

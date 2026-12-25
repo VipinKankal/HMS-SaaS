@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.exception.ConflictException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.modules.doctor.dto.request.DoctorProfileRequest;
@@ -64,6 +65,7 @@ public class DoctorProfileService {
         if (request.userId() != null && !userRepository.existsById(request.userId())) {
             throw new ResourceNotFoundException("USER_NOT_FOUND", "User not found");
         }
+        requireNoOtherActiveProfile(request.userId(), null, request.status());
         DoctorProfile entity = new DoctorProfile();
         DoctorProfileMapper.apply(entity, request);
         Instant now = Instant.now();
@@ -80,6 +82,7 @@ public class DoctorProfileService {
         if (request.userId() != null && !userRepository.existsById(request.userId())) {
             throw new ResourceNotFoundException("USER_NOT_FOUND", "User not found");
         }
+        requireNoOtherActiveProfile(request.userId(), id, request.status());
         DoctorProfileMapper.apply(entity, request);
         entity.setUpdatedAt(Instant.now());
         return DoctorProfileMapper.toResponse(repository.save(entity));
@@ -89,6 +92,7 @@ public class DoctorProfileService {
     public DoctorProfileResponse updateStatus(UUID id, String status) {
         access.permission("DOCTOR_UPDATE"); access.requireDoctor(id);
         DoctorProfile entity = require(id);
+        requireNoOtherActiveProfile(entity.getUserId(), id, status);
         entity.setStatus(status);
         entity.setUpdatedAt(Instant.now());
         DoctorProfile saved = repository.save(entity);
@@ -99,5 +103,18 @@ public class DoctorProfileService {
     private DoctorProfile require(UUID id) {
         return repository.findById(id).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Doctor not found"));
+    }
+
+    private void requireNoOtherActiveProfile(UUID userId, UUID excludedId, String status) {
+        if (!"ACTIVE".equalsIgnoreCase(status)) {
+            return;
+        }
+        boolean anotherActiveProfile = excludedId == null
+                ? repository.existsByUserIdAndStatus(userId, "ACTIVE")
+                : repository.existsByUserIdAndStatusAndIdNot(userId, "ACTIVE", excludedId);
+        if (anotherActiveProfile) {
+            throw new ConflictException("DOCTOR_PROFILE_ALREADY_ACTIVE",
+                    "This user already has an active doctor profile");
+        }
     }
 }

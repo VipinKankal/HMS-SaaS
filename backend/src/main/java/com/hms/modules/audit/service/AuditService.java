@@ -103,6 +103,8 @@ public class AuditService {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("viewer_doctor_id", viewerDoctorId);
         details.put("ordering_doctor_id", orderingDoctorId);
+        details.put("ordering_doctor_attribution",
+                orderingDoctorId == null ? "UNKNOWN_OR_EXTERNAL" : "RESOLVED");
         details.put("patient_id", patientId);
         details.put("report_id", reportId);
         details.put("order_id", orderId);

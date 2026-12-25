@@ -14,6 +14,10 @@ public interface DoctorProfileRepository extends JpaRepository<DoctorProfile, UU
 
     boolean existsByUserId(UUID userId);
 
+    boolean existsByUserIdAndStatus(UUID userId, String status);
+
+    boolean existsByUserIdAndStatusAndIdNot(UUID userId, String status, UUID id);
+
     @org.springframework.data.jpa.repository.Query("select d from DoctorProfile d, User u where d.userId=u.id and u.organizationId=:org and (:status is null or d.status=:status) and (:specialization is null or d.specialization=:specialization)")
     Page<DoctorProfile> search(@org.springframework.data.repository.query.Param("org") UUID organization,
             @org.springframework.data.repository.query.Param("status") String status,

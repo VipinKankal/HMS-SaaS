@@ -66,6 +66,7 @@ public class RadiologyReportService {
 
     @Transactional(readOnly = true)
     public RadiologyReportResponse getByStudy(UUID studyId) {
+        authorizationService.requirePermission("RADIOLOGY_REPORT_VIEW");
         studyService.requireStudy(studyId);
         RadiologyReport report = repository.findFirstByRadiologyStudyIdOrderByCreatedAtDesc(studyId).orElseThrow(() ->
                 new ResourceNotFoundException(NOT_FOUND_CODE, "Radiology report not found"));
@@ -74,6 +75,7 @@ public class RadiologyReportService {
 
     @Transactional
     public RadiologyReportResponse createPreliminary(UUID studyId, RadiologyReportRequest request) {
+        authorizationService.requirePermission(PERMISSION_FINALIZE);
         RadiologyStudy study = studyService.requireStudy(studyId);
         if (!STUDY_STATUS_COMPLETED.equals(study.getStatus())) {
             throw new ConflictException(STUDY_NOT_COMPLETED_CODE,
@@ -105,6 +107,7 @@ public class RadiologyReportService {
 
     @Transactional
     public RadiologyReportResponse update(UUID reportId, RadiologyReportRequest request) {
+        authorizationService.requirePermission(PERMISSION_FINALIZE);
         RadiologyReport report = require(reportId);
         if (STATUS_FINALIZED.equals(report.getStatus())) {
             throw new ConflictException(REPORT_FINALIZED_CODE,

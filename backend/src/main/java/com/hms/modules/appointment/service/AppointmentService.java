@@ -257,9 +257,7 @@ public class AppointmentService {
         UUID org = authorizationService.requireOrganizationId(), branch = authorizationService.requireBranchId();
         UUID scopedDoctorId = doctorId;
         if (authorizationService.hasRole("DOCTOR")) {
-            UUID assignedDoctorId = jdbc.queryForObject(
-                    "select id from doctor_profiles where user_id=? and status='ACTIVE'",
-                    UUID.class, authorizationService.currentUserId());
+            UUID assignedDoctorId = resolveCurrentDoctorProfileId();
             if (doctorId != null && !doctorId.equals(assignedDoctorId)) {
                 throw new ResourceNotFoundException(NOT_FOUND_CODE, "Appointment not found");
             }
@@ -319,6 +317,39 @@ public class AppointmentService {
                 displays.getOrDefault(appointment.getId(), Map.of())));
     }
 
+    public UUID resolveCurrentDoctorProfileId() {
+        authorizationService.requireRole("DOCTOR");
+        UUID userId = authorizationService.currentUserId();
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
+        List<UUID> profiles = jdbc.queryForList("""
+                select d.id
+                from doctor_profiles d
+                join users u on u.id=d.user_id
+                join user_branches ub on ub.user_id=u.id
+                    and ub.organization_id=u.organization_id
+                    and ub.branch_id=? and ub.status='ACTIVE'
+                where d.user_id=? and d.status='ACTIVE'
+                  and u.organization_id=? and u.status='ACTIVE'
+                  and exists (
+                    select 1 from user_roles ur
+                    join roles r on r.id=ur.role_id
+                    where ur.user_id=u.id and ur.organization_id=?
+                      and ur.branch_id=? and ur.status='ACTIVE'
+                      and r.code='DOCTOR' and r.status='ACTIVE'
+                  )
+                """, UUID.class, branchId, userId, organizationId, organizationId, branchId);
+        if (profiles.isEmpty()) {
+            throw new ResourceNotFoundException("DOCTOR_PROFILE_NOT_FOUND",
+                    "Active doctor profile not found in the current branch");
+        }
+        if (profiles.size() > 1) {
+            throw new ConflictException("DOCTOR_PROFILE_AMBIGUOUS",
+                    "More than one active doctor profile is assigned to this user");
+        }
+        return profiles.getFirst();
+    }
+
     @Transactional(readOnly = true)
     public AppointmentResponse get(UUID id) {
         authorizationService.requirePermission("APPOINTMENT_VIEW");
@@ -345,7 +376,9 @@ public class AppointmentService {
                     "APPOINTMENT_TIME_INVALID", "Appointment date and time are required");
         }
         Instant end = request.scheduledEndAt() != null ? request.scheduledEndAt() : start.plusSeconds(1800);
-        validateBooking(request, orgId, branchId, start, end, null, !manualSelection);
+        boolean availabilityOverride = manualSelection
+                && authorizationService.hasPermission("APPOINTMENT_AVAILABILITY_OVERRIDE");
+        validateBooking(request, orgId, branchId, start, end, null, !availabilityOverride);
         ConsultationFeeResponse fee = consultationFee(request.doctorId(), request.appointmentTypeId(),
                 request.patientId(), start);
 
@@ -405,7 +438,10 @@ public class AppointmentService {
         }
         Instant end = request.scheduledEndAt() == null ? start.plusSeconds(1800)
                 : request.scheduledEndAt();
-        validateBooking(request, entity.getOrganizationId(), entity.getBranchId(), start, end, id, !manualSelection);
+        boolean availabilityOverride = manualSelection
+                && authorizationService.hasPermission("APPOINTMENT_AVAILABILITY_OVERRIDE");
+        validateBooking(request, entity.getOrganizationId(), entity.getBranchId(), start, end, id,
+                !availabilityOverride);
         if (!java.util.Objects.equals(entity.getDoctorId(), request.doctorId())
                 || !java.util.Objects.equals(entity.getAppointmentTypeId(), request.appointmentTypeId()))
             throw new com.hms.common.exception.BusinessValidationException("APPOINTMENT_FEE_IDENTITY_CHANGED",
@@ -445,6 +481,16 @@ public class AppointmentService {
                 .of("APPOINTMENT", "APPOINTMENT_STATUS_CHANGED", "Appointment", id).withPatient(entity.getPatientId())
                 .withSnapshot(current, newStatus));
         return response(repository.save(entity));
+    }
+
+    @Transactional
+    public AppointmentResponse updateStatusFromApi(UUID id, String newStatus) {
+        if (newStatus != null && Set.of("CHECKED_IN", "WAITING", "IN_CONSULTATION").contains(newStatus)) {
+            authorizationService.requirePermission("APPOINTMENT_UPDATE");
+            throw new ConflictException("APPOINTMENT_STATUS_WORKFLOW_REQUIRED",
+                    "Use the check-in or Doctor consultation workflow to advance this appointment");
+        }
+        return updateStatus(id, newStatus);
     }
 
     @Transactional
@@ -715,6 +761,23 @@ public class AppointmentService {
                     "APPOINTMENT_DOCTOR_DEPARTMENT_MISMATCH",
                     "Selected doctor is not assigned to the selected department in this branch");
         }
+        lockDoctorAppointments(org, branch, request.doctorId());
+        String overlapQuery = """
+                select count(*) from appointments
+                where organization_id=? and branch_id=? and doctor_id=?
+                  and coalesce(status, '') not in ('COMPLETED','CANCELLED','NO_SHOW')
+                  and scheduled_start_at < ? and scheduled_end_at > ?
+                """ + (exclude == null ? "" : " and id <> ?");
+        Object[] overlapParameters = exclude == null
+                ? new Object[] { org, branch, request.doctorId(),
+                        java.sql.Timestamp.from(end), java.sql.Timestamp.from(start) }
+                : new Object[] { org, branch, request.doctorId(),
+                        java.sql.Timestamp.from(end), java.sql.Timestamp.from(start), exclude };
+        Integer overlaps = jdbc.queryForObject(overlapQuery, Integer.class, overlapParameters);
+        if (overlaps != null && overlaps > 0) {
+            throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE",
+                    "Doctor already has an appointment during this time");
+        }
         if (checkAvailability) {
             var localStart = start.atZone(branchZone(branch));
             var localEnd = end.atZone(branchZone(branch));
@@ -738,6 +801,11 @@ public class AppointmentService {
                     || unavailable > 0)
                 throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Doctor slot is not available");
         }
+    }
+
+    private void lockDoctorAppointments(UUID organizationId, UUID branchId, UUID doctorId) {
+        String lockKey = "appointment-slot:" + organizationId + ":" + branchId + ":" + doctorId;
+        jdbc.execute("select pg_advisory_xact_lock(hashtextextended('" + lockKey + "',0))");
     }
 
     private Instant toBranchInstant(LocalDate date, LocalTime time, UUID branch, boolean rejectPastDate) {

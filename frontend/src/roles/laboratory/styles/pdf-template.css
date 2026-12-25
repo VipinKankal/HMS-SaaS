@@ -1,0 +1,15 @@
+@page{size:A4;margin:0}
+.pdf-template-page{min-height:100vh;padding:24px 28px 48px;background:#e8edf4;color:#34425a;font-family:var(--font-geist-sans),Arial,sans-serif}
+.pdf-template-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:1120px;margin:0 auto 22px;padding:12px 16px;border-radius:16px;background:#e8edf4;box-shadow:6px 6px 12px #cbd3df,-6px -6px 12px #ffffff}
+.pdf-template-toolbar p{margin:0;color:#718098;font-size:13px}
+.pdf-template-toolbar .button{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:0;border-radius:11px;color:#34425a;cursor:pointer;background:#e8edf4;box-shadow:4px 4px 8px #cbd3df,-4px -4px 8px #ffffff}
+.pdf-template-toolbar .button-primary{background:#6075b8;color:#ffffff}
+.pdf-viewer-stage{width:100%;overflow:auto;padding:0 0 28px}
+.pdf-pages-wrapper{display:flex;flex-direction:column;align-items:center;gap:22px}
+.pdf-document{position:relative;display:flex;flex-direction:column;width:210mm;min-height:297mm;box-sizing:border-box;background:#ffffff;color:#34425a;box-shadow:0 12px 30px #cbd3df}
+.pdf-content{flex:1}
+.a4sd-main{width:100%;box-sizing:border-box}
+.pdf-template-page .a4sd-table,.pdf-template-page .a4sd-causes-table{width:100%;min-width:0;table-layout:fixed}
+.pdf-template-page .a4sd-table th,.pdf-template-page .a4sd-table td,.pdf-template-page .a4sd-causes-table th,.pdf-template-page .a4sd-causes-table td{overflow-wrap:anywhere}
+@media(max-width:780px){.pdf-template-page{padding:12px 8px 24px}.pdf-template-toolbar{align-items:flex-start;flex-direction:column;margin-bottom:14px}.pdf-viewer-stage{overflow-x:auto;overflow-y:hidden}.pdf-pages-wrapper{align-items:flex-start;min-width:210mm}.pdf-document{width:210mm;min-height:297mm}.pdf-template-toolbar p{order:3}}
+@media print{html,body{background:#ffffff!important}.pdf-template-page{min-height:0;padding:0;background:#ffffff}.pdf-template-toolbar{display:none!important}.pdf-viewer-stage{overflow:visible;padding:0}.pdf-pages-wrapper{gap:0}.pdf-document{width:210mm;min-height:297mm;margin:0;box-shadow:none;break-after:page;page-break-after:always}.pdf-document:last-child{break-after:auto;page-break-after:auto}}

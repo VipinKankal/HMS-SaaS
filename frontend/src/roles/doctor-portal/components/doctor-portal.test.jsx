@@ -138,6 +138,7 @@ describe('DoctorPortal route state', () => {
         result: index === 0 ? 'Normal' : 'No acute findings',
         status: 'Completed',
         date: `${26 - index} Apr 2025`,
+        recordCount: index + 1,
         reportCount: index + 1,
         patient: {
           id: `UHID-${index + 1}`,
@@ -245,7 +246,7 @@ describe('DoctorPortal route state', () => {
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
     expect(screen.getByText('UHID-1 · 30 / Female')).toBeInTheDocument();
-    expect(screen.getByText('1 report')).toBeInTheDocument();
+    expect(screen.getByText('1 record · 1 finalized report')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Search patient, test, or result...')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Pathology' })).toBeInTheDocument();
@@ -281,21 +282,23 @@ describe('DoctorPortal route state', () => {
     });
   });
 
-  it('shows and audits a report-less cross-doctor radiology order once per UI session', async () => {
+  it('shows and audits an unknown external radiology order once per UI session', async () => {
     mocks.fetchDoctorDiagnosticsPage.mockResolvedValue(serverPage([{
       id: 'patient-x',
       patientId: 'patient-x',
       name: 'Chest X-Ray',
       latestTest: 'Chest X-Ray',
       department: 'RADIOLOGY',
-      result: 'Awaiting report',
+      result: 'Pending validation',
       status: 'Pending',
       date: '26 Apr 2025',
-      reportCount: 1,
+      recordCount: 1,
+      reportCount: 0,
       reportId: null,
       orderId: 'order-x',
       crossDoctor: true,
-      orderingDoctorName: 'Dr. Other',
+      orderingDoctorId: null,
+      orderingDoctorName: 'Unknown/external',
       patient: { id: 'UHID-X', name: 'Patient X', age: 42, gender: 'Male' },
     }]));
     renderPortal('/doctor/lab-radiology');
@@ -306,10 +309,11 @@ describe('DoctorPortal route state', () => {
         expect.objectContaining({ scope: 'ALL_BRANCH' }),
       );
     });
-    expect(await screen.findByText('Ordered by Dr. Other')).toBeInTheDocument();
+    expect(await screen.findByText('Ordered by Unknown/external')).toBeInTheDocument();
 
     fireEvent.click(await screen.findByRole('button', { name: /View Reports/ }));
-    expect(await screen.findByText('Ordered by Dr. Other · read-only')).toBeInTheDocument();
+    expect(await screen.findByText('Ordered by Unknown/external · read-only')).toBeInTheDocument();
+    expect(screen.getByText('Pending validation')).toBeInTheDocument();
     expect(mocks.recordDoctorDiagnosticView).toHaveBeenCalledTimes(1);
     expect(mocks.recordDoctorDiagnosticView).toHaveBeenCalledWith(
       expect.objectContaining({ patientId: 'patient-x', reportId: null, orderId: 'order-x' }),

@@ -23,10 +23,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.AuthorizationException;
 import com.hms.common.exception.InvalidStateTransitionException;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.radiology.dto.response.RadiologyStudyResponse;
@@ -60,6 +62,16 @@ class RadiologyStudyServiceTest {
 
     @InjectMocks
     private RadiologyStudyService service;
+
+    @Test
+    void studyLookupRequiresPacsViewPermission() {
+        doThrow(new AuthorizationException("ACCESS_DENIED", "Missing permission"))
+                .when(authorizationService).requirePermission("PACS_VIEW");
+
+        assertThatThrownBy(() -> service.get(UUID.randomUUID()))
+                .isInstanceOf(AuthorizationException.class);
+        verifyNoInteractions(repository);
+    }
 
     @Test
     void scheduleCreatesStudyAndAdvancesOrder() {

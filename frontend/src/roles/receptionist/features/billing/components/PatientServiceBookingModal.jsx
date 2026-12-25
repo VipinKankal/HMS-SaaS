@@ -214,6 +214,19 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
     [services, selectedIds]
   );
 
+  const duplicateDoctorNames = useMemo(() => {
+    const counts = new Map();
+    doctorOptions.forEach((doctor) => {
+      const name = [doctor.firstName, doctor.middleName, doctor.lastName]
+        .filter(Boolean)
+        .join(' ')
+        .trim()
+        .toLowerCase();
+      counts.set(name, (counts.get(name) || 0) + 1);
+    });
+    return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name));
+  }, [doctorOptions]);
+
   const filteredServices = useMemo(() => {
     const term = serviceQuery.trim().toLowerCase();
     return services.filter((service) => {
@@ -661,15 +674,40 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
               admissionId: contextAdmission || null,
               displayedBookingAt,
               procedureId: service.id,
+              orderedBy: orderingDoctorId || null,
             },
           }));
 
       for (const request of requests) {
         const fingerprint = JSON.stringify([activeType, request.payload]);
         orderFingerprints.push(fingerprint);
-        const existingOrder = storedOrder(fingerprint);
+        const legacyRadiologyPayload = activeType === 'RADIOLOGY'
+          ? Object.fromEntries(
+              Object.entries(request.payload).filter(([key]) => key !== 'orderedBy')
+            )
+          : null;
+        const legacyRadiologyFingerprint = legacyRadiologyPayload
+          ? JSON.stringify([activeType, legacyRadiologyPayload])
+          : null;
+        const legacyRadiologyOrder = legacyRadiologyFingerprint
+          ? readStored('order', legacyRadiologyFingerprint)
+          : null;
+        const existingOrder = storedOrder(fingerprint) || legacyRadiologyOrder?.order || null;
         if (existingOrder) {
+          if (legacyRadiologyOrder?.order === existingOrder) {
+            orderFingerprints.push(legacyRadiologyFingerprint);
+          }
           created.push(existingOrder);
+          continue;
+        }
+        if (legacyRadiologyOrder?.key) {
+          const order = await createRadiologyOrder(
+            legacyRadiologyPayload,
+            legacyRadiologyOrder.key
+          );
+          rememberCreatedOrder(legacyRadiologyFingerprint, legacyRadiologyOrder.key, order);
+          orderFingerprints.push(legacyRadiologyFingerprint);
+          created.push(order);
           continue;
         }
         const key = keyFor(orderKeys, fingerprint, 'order');
@@ -1099,15 +1137,22 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
                 }
               >
                 <MenuItem value="">No doctor selected</MenuItem>
-                {doctorOptions.map((doctor) => (
-                  <MenuItem key={doctor.doctorId} value={doctor.doctorId}>
-                    {`Dr. ${[
-                      doctor.firstName,
-                      doctor.middleName,
-                      doctor.lastName,
-                    ].filter(Boolean).join(' ')}`}
-                  </MenuItem>
-                ))}
+                {doctorOptions.map((doctor) => {
+                  const doctorName = [
+                    doctor.firstName,
+                    doctor.middleName,
+                    doctor.lastName,
+                  ].filter(Boolean).join(' ');
+                  const duplicateKey = doctorName.trim().toLowerCase();
+                  const disambiguator = duplicateDoctorNames.has(duplicateKey)
+                    ? ` · ${doctor.qualification ? `${doctor.qualification} · ` : ''}ID ${doctor.doctorId}`
+                    : '';
+                  return (
+                    <MenuItem key={doctor.doctorId} value={doctor.doctorId}>
+                      {`Dr. ${doctorName}${disambiguator}`}
+                    </MenuItem>
+                  );
+                })}
               </TextField>
             </div>
 

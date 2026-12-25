@@ -15,6 +15,7 @@ public record DoctorPortalDiagnosticResponse(
         String latestResult,
         String status,
         Instant latestReportDate,
+        long recordCount,
         long reportCount,
         UUID reportId,
         UUID orderId,

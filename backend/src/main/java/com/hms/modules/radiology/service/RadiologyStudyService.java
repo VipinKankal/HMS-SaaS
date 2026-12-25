@@ -63,6 +63,7 @@ public class RadiologyStudyService {
 
     @Transactional
     public RadiologyStudyResponse schedule(UUID orderId, RadiologyScheduleRequest request) {
+        authorizationService.requirePermission("PACS_STUDY_CREATE");
         RadiologyOrder order = orderService.requireOrder(orderId);
         if (!ORDER_STATUS_ORDERED.equals(order.getStatus())) {
             throw new ConflictException(ORDER_NOT_ORDERED_CODE,
@@ -91,6 +92,7 @@ public class RadiologyStudyService {
 
     @Transactional(readOnly = true)
     public PageResponse<RadiologyStudyResponse> list(UUID orderId, String status, int page, int size) {
+        authorizationService.requirePermission("PACS_VIEW");
         UUID branchId = authorizationService.requireBranchId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<RadiologyStudy> results = repository.search(orderId, status, branchId, pageRequest);
@@ -99,6 +101,7 @@ public class RadiologyStudyService {
 
     @Transactional(readOnly = true)
     public RadiologyStudyResponse get(UUID studyId) {
+        authorizationService.requirePermission("PACS_VIEW");
         RadiologyStudy study = requireStudy(studyId);
         UUID branchId = authorizationService.currentUser().branch().orElse(null);
         RadiologyOrder order = orderService.requireOrder(study.getRadiologyOrderId());
@@ -110,6 +113,7 @@ public class RadiologyStudyService {
 
     @Transactional
     public RadiologyStudyResponse start(UUID studyId) {
+        authorizationService.requirePermission("PACS_STUDY_CREATE");
         RadiologyStudy study = requireStudy(studyId);
         transitionPolicy.validate(study.getStatus(), STATUS_IN_PROGRESS);
         study.setStatus(STATUS_IN_PROGRESS);
@@ -129,6 +133,7 @@ public class RadiologyStudyService {
 
     @Transactional
     public RadiologyStudyResponse complete(UUID studyId) {
+        authorizationService.requirePermission("PACS_STUDY_CREATE");
         RadiologyStudy study = requireStudy(studyId);
         transitionPolicy.validate(study.getStatus(), STATUS_COMPLETED);
         study.setStatus(STATUS_COMPLETED);

@@ -15,7 +15,7 @@ describe('Hospital session recovery routes', () => {
     expect(route(hospitalAdminRoutes, 'session-recovery')).toBeUndefined();
     expect(route(receptionistRoutes, 'session-recovery')).toBeUndefined();
     expect(route(routesSection, 'doctor/session-recovery')).toBeUndefined();
-    expect(route(route(routesSection, 'laboratory').children, 'session-recovery')).toBeUndefined();
+    expect(route(routesSection, 'laboratory').children).toBeUndefined();
     expect(route(route(routesSection, 'radiology').children, 'session-recovery')).toBeUndefined();
   });
 });

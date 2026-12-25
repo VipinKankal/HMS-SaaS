@@ -201,6 +201,9 @@ class DoctorIntegrationTests {
                 "insert into lab_order_items(id,lab_order_id,lab_test_master_id,test_name_snapshot,status,created_at,updated_at) values(?,?,?,'CBC','COMPLETED',now(),now())",
                 labItem, labOrder, labTest);
         jdbc.update(
+                "insert into lab_order_items(id,lab_order_id,lab_test_master_id,test_name_snapshot,status,created_at,updated_at) values(?,?,?,'CBC','COMPLETED',now(),now())",
+                UUID.randomUUID(), labOrder, labTest);
+        jdbc.update(
                 "insert into lab_reports(id,lab_order_id,status,generated_at,finalized_at,created_at,updated_at) values(?,?,'FINALIZED',now()-interval '2 days',now()-interval '2 days',now(),now())",
                 labReport, labOrder);
         jdbc.update(
@@ -318,6 +321,7 @@ class DoctorIntegrationTests {
             assertThat(item.patientMrn()).isEqualTo("UHID-DIAG-1");
             assertThat(item.latestTest()).isEqualTo("CBC");
             assertThat(item.department()).isEqualTo("PATHOLOGY");
+            assertThat(item.recordCount()).isEqualTo(2);
             assertThat(item.reportCount()).isEqualTo(1);
             assertThat(item.crossDoctor()).isFalse();
             assertThat(item.orderingDoctorId()).isEqualTo(fix.doctor());
@@ -334,6 +338,7 @@ class DoctorIntegrationTests {
         assertThat(pathology.content()).singleElement().satisfies(item -> {
             assertThat(item.latestTest()).isEqualTo("CBC");
             assertThat(item.department()).isEqualTo("PATHOLOGY");
+            assertThat(item.recordCount()).isEqualTo(2);
             assertThat(item.reportCount()).isEqualTo(1);
             assertThat(item.crossDoctor()).isFalse();
         });
@@ -357,7 +362,7 @@ class DoctorIntegrationTests {
                 .singleElement().satisfies(item -> {
             assertThat(item.latestTest()).isEqualTo("Chest X-Ray");
             assertThat(item.department()).isEqualTo("RADIOLOGY");
-            assertThat(item.latestResult()).isEqualTo("Awaiting report");
+            assertThat(item.latestResult()).isEqualTo("Pending validation");
             assertThat(item.crossDoctor()).isTrue();
             assertThat(item.orderingDoctorId()).isEqualTo(otherDoctor);
             assertThat(item.orderId()).isEqualTo(unstudiedOrder);
@@ -382,8 +387,8 @@ class DoctorIntegrationTests {
         assertThat(allBranch.content()).filteredOn(item -> item.patientId().equals(ownerlessPatient))
                 .singleElement().satisfies(item -> {
             assertThat(item.orderingDoctorId()).isNull();
-            assertThat(item.orderingDoctorName()).isNull();
-            assertThat(item.crossDoctor()).isFalse();
+            assertThat(item.orderingDoctorName()).isEqualTo("Unknown/external");
+            assertThat(item.crossDoctor()).isTrue();
         });
 
         UUID sessionId = UUID.randomUUID();
@@ -396,6 +401,7 @@ class DoctorIntegrationTests {
                 linkedRadiologyPatient, linkedRadiologyReport, linkedRadiologyOrder, "RADIOLOGY");
         portal.recordDiagnosticView(
                 linkedRadiologyPatient, linkedRadiologyReport, linkedRadiologyOrder, "RADIOLOGY");
+        portal.recordDiagnosticView(ownerlessPatient, null, ownerlessOrder, "PATHOLOGY");
         portal.recordDiagnosticView(ownerlessPatient, null, ownerlessOrder, "PATHOLOGY");
         portal.recordDiagnosticView(unstudiedPatient, null, unstudiedOrder, "RADIOLOGY");
         portal.recordDiagnosticView(unstudiedPatient, null, unstudiedOrder, "RADIOLOGY");
@@ -411,7 +417,10 @@ class DoctorIntegrationTests {
                 Integer.class, linkedRadiologyReport, sessionId, otherDoctor.toString())).isEqualTo(1);
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE module='DOCTOR' AND action='CROSS_DOCTOR_REPORT_VIEWED' AND entity_id=? AND session_id=?",
-                Integer.class, ownerlessOrder, sessionId)).isZero();
+                Integer.class, ownerlessOrder, sessionId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT new_values->>'ordering_doctor_attribution' FROM audit_logs WHERE module='DOCTOR' AND action='CROSS_DOCTOR_REPORT_VIEWED' AND entity_id=? AND session_id=?",
+                String.class, ownerlessOrder, sessionId)).isEqualTo("UNKNOWN_OR_EXTERNAL");
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE module='DOCTOR' AND action='CROSS_DOCTOR_REPORT_VIEWED' AND entity_id=? AND session_id=? AND new_values->>'access_scope'='CROSS_DOCTOR_READ_ONLY' AND new_values->>'ordering_doctor_id'=?",
                 Integer.class, unstudiedOrder, sessionId, otherDoctor.toString())).isEqualTo(1);
@@ -507,6 +516,13 @@ class DoctorIntegrationTests {
         jdbc.update(
                 "insert into user_branches(id,user_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,'ACTIVE',now(),?)",
                 UUID.randomUUID(), user, org, branch, user);
+        UUID doctorRole = UUID.randomUUID();
+        jdbc.update(
+                "insert into roles(id,organization_id,code,name,scope_type,system_role,status,created_at,updated_at) values(?,?,'DOCTOR','Doctor','ORGANIZATION',true,'ACTIVE',now(),now())",
+                doctorRole, org);
+        jdbc.update(
+                "insert into user_roles(id,user_id,role_id,organization_id,branch_id,status,assigned_at,assigned_by) values(?,?,?,?,?,'ACTIVE',now(),?)",
+                UUID.randomUUID(), user, doctorRole, org, branch, user);
         return new Fixture(org, branch, otherBranch, user, doctor, "Asia/Kolkata");
     }
 

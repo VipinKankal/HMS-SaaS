@@ -318,6 +318,42 @@ class LabOrderServiceTest {
     }
 
     @Test
+    void markReportedAdvancesOrderOnlyOnce() {
+        UUID organizationId = UUID.randomUUID();
+        LabOrder order = new LabOrder();
+        order.setId(UUID.randomUUID());
+        order.setOrganizationId(organizationId);
+        order.setStatus("ORDERED");
+        when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(repository.save(any(LabOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        authenticateBranch(organizationId, null);
+
+        service.markReported(order.getId());
+        service.markReported(order.getId());
+
+        assertThat(order.getStatus()).isEqualTo("REPORTED");
+        verify(transitionPolicy).validate("ORDERED", "REPORTED");
+        verify(repository).save(order);
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void markReportedKeepsCancelledOrderClosed() {
+        UUID organizationId = UUID.randomUUID();
+        LabOrder order = new LabOrder();
+        order.setId(UUID.randomUUID());
+        order.setOrganizationId(organizationId);
+        order.setStatus("CANCELLED");
+        when(repository.findById(order.getId())).thenReturn(Optional.of(order));
+        authenticateBranch(organizationId, null);
+
+        service.markReported(order.getId());
+
+        verify(repository, never()).save(any(LabOrder.class));
+        verify(transitionPolicy, never()).validate(any(), any());
+    }
+
+    @Test
     void updateStatusRejectsOrderFromAnotherBranch() {
         UUID organizationId = UUID.randomUUID();
         UUID assignedBranch = UUID.randomUUID();

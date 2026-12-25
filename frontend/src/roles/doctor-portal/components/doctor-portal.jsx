@@ -1274,10 +1274,14 @@ export default function DoctorPortal() {
                             <td>
                               <div className="portal-diagnostic-test">
                                 <b>{item.latestTest}</b>
-                                <small>{item.reportCount} {item.reportCount === 1 ? 'report' : 'reports'}</small>
+                                <small>
+                                  {item.recordCount} {item.recordCount === 1 ? 'record' : 'records'}
+                                  {' · '}{item.reportCount} finalized
+                                  {' '}{item.reportCount === 1 ? 'report' : 'reports'}
+                                </small>
                                 {item.crossDoctor && (
                                   <small className="portal-ordered-by">
-                                    Ordered by {item.orderingDoctorName || 'another doctor'}
+                                    Ordered by {item.orderingDoctorName || 'Unknown/external referral'}
                                   </small>
                                 )}
                               </div>
@@ -1522,7 +1526,8 @@ export default function DoctorPortal() {
             <div className="portal-drawer-head">
               <div>
                 <p className="portal-kicker">
-                  {report.department} · {report.reportCount ?? 1} REPORTS
+                  {report.department} · {report.recordCount ?? 0} RECORDS
+                  {' · '}{report.reportCount ?? 0} FINALIZED REPORTS
                 </p>
                 <h2 id="report-title">{report.name}</h2>
               </div>
@@ -1571,7 +1576,7 @@ export default function DoctorPortal() {
               </div>
               {report.crossDoctor && (
                 <p className="portal-document-ordered-by">
-                  Ordered by {report.orderingDoctorName || 'another doctor'} · read-only
+                  Ordered by {report.orderingDoctorName || 'Unknown/external referral'} · read-only
                 </p>
               )}
               <section className="portal-document-page-result">

@@ -224,6 +224,93 @@ describe('PatientServiceBookingModal', () => {
     }));
   });
 
+  it('submits the selected referring doctor for radiology and disambiguates duplicate names', async () => {
+    fetchBookingDoctors.mockResolvedValue([
+      {
+        doctorId: 'doctor-profile-123456',
+        userId: 'doctor-user-1',
+        firstName: 'Alex',
+        lastName: 'Doctor',
+        qualification: 'MBBS',
+      },
+      {
+        doctorId: 'doctor-profile-654321',
+        userId: 'doctor-user-2',
+        firstName: 'Alex',
+        lastName: 'Doctor',
+        qualification: 'MD',
+      },
+    ]);
+    fetchPatientOpdVisits.mockResolvedValue([
+      {
+        id: 'visit-latest',
+        patientId: 'patient-1',
+        doctorId: 'doctor-user-2',
+        status: 'IN_CONSULTATION',
+      },
+    ]);
+    render(<PatientServiceBookingModal open type="RADIOLOGY" onClose={vi.fn()} />);
+
+    await screen.findByText('Chest X-ray');
+    await selectPatientAndService('Chest X-ray');
+    const doctorSelect = screen.getByRole('combobox', { name: 'Referring / Ordering Doctor' });
+    await waitFor(() => expect(doctorSelect).toHaveTextContent('Dr. Alex Doctor'));
+    fireEvent.mouseDown(doctorSelect);
+    expect(await screen.findByRole('option', {
+      name: 'Dr. Alex Doctor · MBBS · ID doctor-profile-123456',
+    })).toBeInTheDocument();
+    expect(screen.getByRole('option', {
+      name: 'Dr. Alex Doctor · MD · ID doctor-profile-654321',
+    })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', {
+      name: 'Dr. Alex Doctor · MD · ID doctor-profile-654321',
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+    await waitFor(() => expect(createRadiologyOrder).toHaveBeenCalledOnce());
+    expect(createRadiologyOrder.mock.calls[0][0]).toEqual(expect.objectContaining({
+      patientId: 'patient-1',
+      opdVisitId: 'visit-latest',
+      orderedBy: 'doctor-profile-654321',
+      procedureId: 'procedure-1',
+    }));
+  });
+
+  it('reuses an in-progress legacy radiology order retry without creating a duplicate', async () => {
+    render(<PatientServiceBookingModal open type="RADIOLOGY" onClose={vi.fn()} />);
+    await screen.findByText('Chest X-ray');
+    await selectPatientAndService('Chest X-ray');
+    const [day, month, year] = screen
+      .getByLabelText('Current date')
+      .value.split('-');
+    const time = screen.getByLabelText('Current time').value;
+    const legacyFingerprint = JSON.stringify([
+      'RADIOLOGY',
+      {
+        patientId: 'patient-1',
+        opdVisitId: null,
+        admissionId: null,
+        displayedBookingAt: `${year}-${month}-${day}T${time}:00`,
+        procedureId: 'procedure-1',
+      },
+    ]);
+    window.sessionStorage.setItem(
+      `hms.service-booking.v1:order:${legacyFingerprint}`,
+      JSON.stringify({
+        key: 'legacy-radiology-key',
+        order: { id: 'legacy-order', patientBillId: 'bill-2' },
+      })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+    expect(await screen.findByText(/invoice remains due for later payment/i)).toBeInTheDocument();
+    expect(createRadiologyOrder).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem(`hms.service-booking.v1:order:${legacyFingerprint}`))
+      .toBeNull();
+  });
+
   it('reuses the displayed booking time and idempotency key when retrying', async () => {
     const bookingFingerprint = JSON.stringify([
       'LAB',
@@ -359,6 +446,7 @@ describe('PatientServiceBookingModal', () => {
         patientId: 'patient-1',
         opdVisitId: null,
         admissionId: null,
+        orderedBy: null,
         displayedBookingAt: `${year}-${month}-${day}T${time}:00`,
         procedureId: 'procedure-1',
       },

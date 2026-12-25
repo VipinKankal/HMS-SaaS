@@ -1,9 +1,12 @@
 package com.hms.modules.doctor;
 
 import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.exception.ConflictException;
+import com.hms.modules.doctor.dto.request.DoctorProfileRequest;
 import com.hms.modules.doctor.repository.DoctorProfileRepository;
 import com.hms.modules.doctor.service.DoctorAccessService;
 import com.hms.modules.doctor.service.DoctorProfileService;
+import com.hms.modules.user.entity.User;
 import com.hms.modules.user.repository.UserRepository;
 import com.hms.security.AuthorizationService;
 import org.junit.jupiter.api.Test;
@@ -21,10 +24,11 @@ import static org.mockito.Mockito.*;
 class DoctorProfileServiceTest {
     private final DoctorProfileRepository doctors = mock(DoctorProfileRepository.class);
     private final AuthorizationService authorization = mock(AuthorizationService.class);
+    private final UserRepository users = mock(UserRepository.class);
     private final DoctorAccessService access = new DoctorAccessService(
-            authorization, doctors, mock(UserRepository.class), mock(com.hms.modules.audit.service.AuditService.class));
+            authorization, doctors, users, mock(com.hms.modules.audit.service.AuditService.class));
     private final DoctorProfileService service = new DoctorProfileService(
-            doctors, mock(UserRepository.class), access);
+            doctors, users, access);
 
     @Test
     void receptionDoctorDirectoryIsScopedToCurrentBranch() {
@@ -67,5 +71,24 @@ class DoctorProfileServiceTest {
         when(doctors.findById(doctorId)).thenReturn(java.util.Optional.empty());
 
         assertThatThrownBy(() -> service.get(doctorId)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void creatingASecondActiveProfileForOneUserIsRejected() {
+        UUID organizationId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        User user = mock(User.class);
+        when(user.getOrganizationId()).thenReturn(organizationId);
+        when(authorization.requireOrganizationId()).thenReturn(organizationId);
+        when(users.findById(userId)).thenReturn(java.util.Optional.of(user));
+        when(users.existsById(userId)).thenReturn(true);
+        when(doctors.existsByUserIdAndStatus(userId, "ACTIVE")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(new DoctorProfileRequest(
+                userId, null, null, null, null, null, null, "ACTIVE")))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(error -> assertThat(((ConflictException) error).getCode())
+                        .isEqualTo("DOCTOR_PROFILE_ALREADY_ACTIVE"));
+        verify(doctors, never()).save(any());
     }
 }

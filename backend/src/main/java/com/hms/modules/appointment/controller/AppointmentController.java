@@ -157,7 +157,7 @@ public class AppointmentController {
             @Valid @RequestBody AppointmentStatusUpdateRequest request,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.updateStatus(id, request.status()), "Appointment status updated", requestId));
+                service.updateStatusFromApi(id, request.status()), "Appointment status updated", requestId));
     }
     @PostMapping("/{id}/confirm")
     public ResponseEntity<ApiResponse<AppointmentResponse>> confirm(

@@ -187,6 +187,21 @@ public class LabOrderService {
     }
 
     @Transactional
+    public void markReported(UUID id) {
+        LabOrder entity = requireOrder(id);
+        if ("REPORTED".equals(entity.getStatus()) || "CANCELLED".equals(entity.getStatus())) {
+            return;
+        }
+        transitionPolicy.validate(entity.getStatus(), "REPORTED");
+        entity.setStatus("REPORTED");
+        entity.setUpdatedAt(Instant.now());
+        LabOrder saved = repository.save(entity);
+        auditService.record(AuditService.AuditEntry.of(
+                AUDIT_MODULE, "LAB_ORDER_STATUS_CHANGE", AUDIT_ENTITY_TYPE, saved.getId())
+                .withPatient(saved.getPatientId()));
+    }
+
+    @Transactional
     public LabOrderResponse cancel(UUID id, String reason) {
         authorizationService.requirePermission("LAB_ORDER_CREATE");
         if (reason == null || reason.isBlank() || reason.length() > 500) {

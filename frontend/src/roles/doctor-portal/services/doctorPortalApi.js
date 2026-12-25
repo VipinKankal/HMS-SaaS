@@ -71,12 +71,14 @@ export async function fetchDoctorDiagnosticsPage({
       department: item.department || '—',
       result: item.latestResult || 'No result details available.',
       status: item.status || 'Pending',
+      recordCount: item.recordCount ?? 0,
       reportCount: item.reportCount ?? 0,
       reportId: item.reportId || null,
       orderId: item.orderId || null,
       orderingDoctorId: item.orderingDoctorId || null,
-      orderingDoctorName: item.orderingDoctorName || '',
       crossDoctor: Boolean(item.crossDoctor),
+      orderingDoctorName: item.orderingDoctorName
+        || (item.crossDoctor ? 'Unknown/external' : ''),
       date: item.latestReportDate
         ? new Date(item.latestReportDate).toLocaleDateString('en-IN', {
             timeZone: 'Asia/Kolkata',

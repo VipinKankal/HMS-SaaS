@@ -14,9 +14,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.AuthorizationException;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.laboratory.dto.response.LabReportResponse;
 import com.hms.modules.laboratory.entity.LabOrder;
@@ -54,6 +56,15 @@ class LabReportServiceTest {
 
     @InjectMocks
     private LabReportService service;
+
+    @Test
+    void reportLookupRequiresLabResultViewPermission() {
+        org.mockito.Mockito.doThrow(new AuthorizationException("ACCESS_DENIED", "Missing permission"))
+                .when(authorizationService).requirePermission("LAB_RESULT_VIEW");
+
+        assertThatThrownBy(() -> service.getByOrder(UUID.randomUUID()))
+                .isInstanceOf(AuthorizationException.class);
+    }
 
     private LabOrder order(UUID organizationId) {
         LabOrder order = new LabOrder();
@@ -108,6 +119,7 @@ class LabReportServiceTest {
         assertThat(response.status()).isEqualTo("FINALIZED");
         assertThat(response.generatedAt()).isNotNull();
         assertThat(response.finalizedAt()).isNotNull();
+        verify(orderService).markReported(order.getId());
     }
 
     @Test

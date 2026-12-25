@@ -20,7 +20,7 @@ const ROLE_DASHBOARD_MAP = {
   HOSPITAL_ADMIN: '/hospital-admin',
   DOCTOR: '/doctor',
   RECEPTIONIST: '/receptionist',
-  LABORATORY_STAFF: '/laboratory/worklist',
+  LABORATORY_STAFF: '/laboratory',
   RADIOLOGY_STAFF: '/radiology',
 };
 

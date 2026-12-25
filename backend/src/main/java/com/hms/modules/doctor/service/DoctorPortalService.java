@@ -67,9 +67,15 @@ public class DoctorPortalService {
                 SELECT concat('LAB:', loi.id) AS id,
                        coalesce(nullif(loi.test_name_snapshot, ''), lo.order_number, 'Lab order') AS name,
                        'PATHOLOGY' AS department,
-                       coalesce(nullif(lr.result_summary, ''),
-                                nullif(result_values.summary, ''),
-                                'Awaiting validation') AS result,
+                       CASE
+                           WHEN lrep.finalized_at IS NOT NULL OR lr.finalized_at IS NOT NULL
+                             OR upper(coalesce(lrep.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
+                             OR upper(coalesce(lr.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
+                           THEN coalesce(nullif(lr.result_summary, ''),
+                                          nullif(result_values.summary, ''),
+                                          'No result details available.')
+                           ELSE 'Pending validation'
+                       END AS result,
                        CASE
                            WHEN lrep.finalized_at IS NOT NULL OR lr.finalized_at IS NOT NULL
                              OR upper(coalesce(lrep.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
@@ -86,10 +92,15 @@ public class DoctorPortalService {
                                 p.estimated_age_years) AS patient_age,
                        coalesce(gm.name, gm.code, '—') AS patient_gender,
                        lrep.id AS report_id,
+                       CASE
+                           WHEN lrep.finalized_at IS NOT NULL
+                             OR upper(coalesce(lrep.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
+                           THEN lrep.id
+                       END AS finalized_report_id,
                        lo.id AS order_id,
                        ordering_doctor.doctor_id AS ordering_doctor_id,
-                       ordering_doctor.doctor_name AS ordering_doctor_name,
-                       coalesce(ordering_doctor.doctor_id <> (SELECT doctor_id FROM viewer), false)
+                       coalesce(ordering_doctor.doctor_name, 'Unknown/external') AS ordering_doctor_name,
+                       coalesce(ordering_doctor.doctor_id <> (SELECT doctor_id FROM viewer), true)
                            AS cross_doctor
                 FROM lab_orders lo
                 JOIN lab_order_items loi ON loi.lab_order_id = lo.id
@@ -136,8 +147,9 @@ public class DoctorPortalService {
                     FROM doctor_profiles dp
                     JOIN users u ON u.id = dp.user_id
                     WHERE dp.user_id = lo.ordered_by OR dp.id = lo.ordered_by
-                       OR dp.id = diagnostic_visit.doctor_id
-                       OR dp.id = linked_appointment.doctor_id
+                       OR (lo.ordered_by IS NULL
+                           AND (dp.id = diagnostic_visit.doctor_id
+                                OR dp.id = linked_appointment.doctor_id))
                     ORDER BY CASE
                         WHEN dp.user_id = lo.ordered_by THEN 1
                         WHEN dp.id = lo.ordered_by THEN 2
@@ -161,8 +173,13 @@ public class DoctorPortalService {
                 SELECT concat('RAD:', coalesce(rs.id, ro.id)) AS id,
                        coalesce(rp.name, 'Radiology study') AS name,
                        'RADIOLOGY' AS department,
-                       coalesce(nullif(rr.impression, ''), nullif(rr.findings, ''),
-                                'Awaiting report') AS result,
+                       CASE
+                           WHEN rr.finalized_at IS NOT NULL OR rr.amended_at IS NOT NULL
+                             OR upper(coalesce(rr.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
+                           THEN coalesce(nullif(rr.impression, ''), nullif(rr.findings, ''),
+                                         'No result details available.')
+                           ELSE 'Pending validation'
+                       END AS result,
                        CASE
                            WHEN rr.finalized_at IS NOT NULL OR rr.amended_at IS NOT NULL
                              OR upper(coalesce(rr.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
@@ -178,10 +195,15 @@ public class DoctorPortalService {
                                 p.estimated_age_years) AS patient_age,
                        coalesce(gm.name, gm.code, '—') AS patient_gender,
                        rr.id AS report_id,
+                       CASE
+                           WHEN rr.finalized_at IS NOT NULL OR rr.amended_at IS NOT NULL
+                             OR upper(coalesce(rr.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
+                           THEN rr.id
+                       END AS finalized_report_id,
                        ro.id AS order_id,
                        ordering_doctor.doctor_id AS ordering_doctor_id,
-                       ordering_doctor.doctor_name AS ordering_doctor_name,
-                       coalesce(ordering_doctor.doctor_id <> (SELECT doctor_id FROM viewer), false)
+                       coalesce(ordering_doctor.doctor_name, 'Unknown/external') AS ordering_doctor_name,
+                       coalesce(ordering_doctor.doctor_id <> (SELECT doctor_id FROM viewer), true)
                            AS cross_doctor
                 FROM radiology_orders ro
                 LEFT JOIN radiology_studies rs ON rs.radiology_order_id = ro.id
@@ -212,8 +234,9 @@ public class DoctorPortalService {
                     FROM doctor_profiles dp
                     JOIN users u ON u.id = dp.user_id
                     WHERE dp.user_id = ro.ordered_by OR dp.id = ro.ordered_by
-                       OR dp.id = diagnostic_visit.doctor_id
-                       OR dp.id = linked_appointment.doctor_id
+                       OR (ro.ordered_by IS NULL
+                           AND (dp.id = diagnostic_visit.doctor_id
+                                OR dp.id = linked_appointment.doctor_id))
                     ORDER BY CASE
                         WHEN dp.user_id = ro.ordered_by THEN 1
                         WHEN dp.id = ro.ordered_by THEN 2
@@ -247,15 +270,24 @@ public class DoctorPortalService {
                        OR lower(name) LIKE ?
                        OR lower(result) LIKE ?)
             ),
+            diagnostic_counts AS (
+                SELECT patient_id,
+                       count(*) AS record_count,
+                       count(DISTINCT finalized_report_id) AS report_count
+                FROM filtered_records
+                GROUP BY patient_id
+            ),
             ranked_records AS (
                 SELECT filtered_records.*,
+                       diagnostic_counts.record_count,
+                       diagnostic_counts.report_count,
                        row_number() OVER (
-                           PARTITION BY patient_id
+                           PARTITION BY filtered_records.patient_id
                            ORDER BY record_date DESC NULLS LAST, id DESC
-                       ) AS patient_row,
-                       count(*) OVER (PARTITION BY patient_id) AS report_count
+                       ) AS patient_row
                 FROM filtered_records
                 JOIN matching_patients USING (patient_id)
+                JOIN diagnostic_counts USING (patient_id)
             )
             """;
 
@@ -368,7 +400,7 @@ public class DoctorPortalService {
                         SELECT patient_id::text AS id, patient_id, patient_name, patient_mrn,
                                patient_age, patient_gender, name AS latest_test,
                                department, result AS latest_result, status,
-                               record_date AS latest_report_date, report_count,
+                               record_date AS latest_report_date, record_count, report_count,
                                report_id, order_id, ordering_doctor_id, ordering_doctor_name,
                                cross_doctor
                         FROM ranked_records
@@ -413,7 +445,7 @@ public class DoctorPortalService {
         DiagnosticAccessTarget target = targets.stream().findFirst().orElseThrow(() ->
                 new ResourceNotFoundException("DIAGNOSTIC_REPORT_NOT_FOUND",
                         "Diagnostic report was not found in the active branch"));
-        if (target.orderingDoctorId() == null || target.orderingDoctorId().equals(doctorId)) {
+        if (target.orderingDoctorId() != null && target.orderingDoctorId().equals(doctorId)) {
             return;
         }
         var user = authorization.currentUser();
@@ -433,7 +465,7 @@ public class DoctorPortalService {
             FROM (
                 SELECT lo.patient_id, latest_report.id AS report_id, lo.id AS order_id,
                        ordering_doctor.doctor_id AS ordering_doctor_id,
-                       ordering_doctor.doctor_name AS ordering_doctor_name,
+                       coalesce(ordering_doctor.doctor_name, 'Unknown/external') AS ordering_doctor_name,
                        'PATHOLOGY' AS department
                 FROM lab_orders lo
                 LEFT JOIN LATERAL (
@@ -460,8 +492,9 @@ public class DoctorPortalService {
                     FROM doctor_profiles dp
                     JOIN users u ON u.id = dp.user_id
                     WHERE dp.user_id = lo.ordered_by OR dp.id = lo.ordered_by
-                       OR dp.id = diagnostic_visit.doctor_id
-                       OR dp.id = linked_appointment.doctor_id
+                       OR (lo.ordered_by IS NULL
+                           AND (dp.id = diagnostic_visit.doctor_id
+                                OR dp.id = linked_appointment.doctor_id))
                     ORDER BY CASE
                         WHEN dp.user_id = lo.ordered_by THEN 1
                         WHEN dp.id = lo.ordered_by THEN 2
@@ -478,7 +511,7 @@ public class DoctorPortalService {
 
                 SELECT ro.patient_id, latest_report.id AS report_id, ro.id AS order_id,
                        ordering_doctor.doctor_id AS ordering_doctor_id,
-                       ordering_doctor.doctor_name AS ordering_doctor_name,
+                       coalesce(ordering_doctor.doctor_name, 'Unknown/external') AS ordering_doctor_name,
                        'RADIOLOGY' AS department
                 FROM radiology_orders ro
                 LEFT JOIN LATERAL (
@@ -506,8 +539,9 @@ public class DoctorPortalService {
                     FROM doctor_profiles dp
                     JOIN users u ON u.id = dp.user_id
                     WHERE dp.user_id = ro.ordered_by OR dp.id = ro.ordered_by
-                       OR dp.id = diagnostic_visit.doctor_id
-                       OR dp.id = linked_appointment.doctor_id
+                       OR (ro.ordered_by IS NULL
+                           AND (dp.id = diagnostic_visit.doctor_id
+                                OR dp.id = linked_appointment.doctor_id))
                     ORDER BY CASE
                         WHEN dp.user_id = ro.ordered_by THEN 1
                         WHEN dp.id = ro.ordered_by THEN 2
@@ -530,14 +564,7 @@ public class DoctorPortalService {
     }
 
     private UUID requireDoctorId() {
-        try {
-            return jdbc.queryForObject(
-                    "SELECT id FROM doctor_profiles WHERE user_id = ? AND status = 'ACTIVE'",
-                    UUID.class, authorization.currentUserId());
-        } catch (org.springframework.dao.EmptyResultDataAccessException e) {
-            throw new ResourceNotFoundException("DOCTOR_PROFILE_NOT_FOUND",
-                    "Active doctor profile not found");
-        }
+        return appointments.resolveCurrentDoctorProfileId();
     }
 
     private static DoctorPortalPatientResponse mapPatient(ResultSet result) throws SQLException {
@@ -566,6 +593,7 @@ public class DoctorPortalService {
                 result.getString("latest_result"),
                 result.getString("status"),
                 instant(result, "latest_report_date"),
+                result.getLong("record_count"),
                 result.getLong("report_count"),
                 result.getObject("report_id", UUID.class),
                 result.getObject("order_id", UUID.class),

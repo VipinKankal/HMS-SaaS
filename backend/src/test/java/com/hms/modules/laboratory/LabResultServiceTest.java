@@ -18,10 +18,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
+import com.hms.common.exception.AuthorizationException;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.laboratory.dto.request.LabResultRequest;
 import com.hms.modules.laboratory.dto.request.LabResultValueRequest;
@@ -60,6 +62,16 @@ class LabResultServiceTest {
 
     @InjectMocks
     private LabResultService service;
+
+    @Test
+    void resultListRequiresLabResultViewPermission() {
+        org.mockito.Mockito.doThrow(new AuthorizationException("ACCESS_DENIED", "Missing permission"))
+                .when(authorizationService).requirePermission("LAB_RESULT_VIEW");
+
+        assertThatThrownBy(() -> service.listByOrder(UUID.randomUUID()))
+                .isInstanceOf(AuthorizationException.class);
+        verifyNoInteractions(orderService);
+    }
 
     private LabOrderItem item(UUID id, UUID orderId) {
         LabOrderItem item = new LabOrderItem();

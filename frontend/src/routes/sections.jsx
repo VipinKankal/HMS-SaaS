@@ -20,20 +20,15 @@ const RadiologyLayout = lazyNamed(
   () => import('../roles/radiology/RadiologyLayout'),
   'RadiologyLayout'
 );
-const LaboratoryLayout = lazyNamed(
-  () => import('../roles/laboratory/LaboratoryLayout'),
-  'LaboratoryLayout'
-);
 const ReceptionistLayout = lazyNamed(
   () => import('../roles/receptionist/ReceptionistLayout'),
   'ReceptionistLayout'
 );
 const DoctorPortal = lazy(() => import('../roles/doctor-portal/components/doctor-portal'));
+const LaboratoryDemoPage = lazy(() => import('../roles/laboratory/LaboratoryDemoPage'));
 
 const RadiologyStudyQc = lazy(() => import('../roles/radiology/pages/StudyQc'));
-const LaboratorySamples = lazy(() => import('../roles/laboratory/pages/Samples'));
 const RadiologyRequests = lazy(() => import('../roles/radiology/pages/Requests'));
-const LaboratoryWorklist = lazy(() => import('../roles/laboratory/pages/Worklist'));
 const RadiologyDashboard = lazy(() => import('../roles/radiology/pages/Dashboard'));
 const AdminSetupPasswordPage = lazyNamed(
   () => import('../pages/admin-setup-password'),
@@ -53,10 +48,7 @@ const EmailChangeVerificationPage = lazyNamed(
 );
 const PasswordResetPage = lazyNamed(() => import('../pages/password-reset'), 'PasswordResetPage');
 const RadiologyImageUpload = lazy(() => import('../roles/radiology/pages/ImageUpload'));
-const LaboratoryResultEntry = lazy(() => import('../roles/laboratory/pages/ResultEntry'));
 const RadiologyNotifications = lazy(() => import('../roles/radiology/pages/Notifications'));
-const LaboratoryNotifications = lazy(() => import('../roles/laboratory/pages/Notifications'));
-const LaboratoryReportsHistory = lazy(() => import('../roles/laboratory/pages/ReportsHistory'));
 const LabReportDocumentPage = lazy(() => import('../pdftemplate/LabReportDocument'));
 const RadiologyCompletedStudies = lazy(() => import('../roles/radiology/pages/CompletedStudies'));
 const AddOnPlansPage = lazyNamed(
@@ -307,15 +299,13 @@ const routesSection = [
   },
   {
     path: 'laboratory',
-    element: <LaboratoryLayout />,
-    children: [
-      { index: true, element: <LaboratoryWorklist /> },
-      { path: 'worklist', element: <LaboratoryWorklist /> },
-      { path: 'samples', element: <LaboratorySamples /> },
-      { path: 'result-entry', element: <LaboratoryResultEntry /> },
-      { path: 'reports-history', element: <LaboratoryReportsHistory /> },
-      { path: 'notifications', element: <LaboratoryNotifications /> },
-    ],
+    element: (
+      <HospitalRoleGuard role="LABORATORY">
+        <Suspense fallback={renderFallback()}>
+          <LaboratoryDemoPage />
+        </Suspense>
+      </HospitalRoleGuard>
+    ),
   },
   {
     path: 'radiology',

@@ -39,6 +39,16 @@ describe('staff API adapter', () => {
     vi.clearAllMocks();
   });
 
+  it('adds the India country code to a 10-digit staff mobile number', () => {
+    const payload = buildStaffOnboardPayload(
+      { ...draft, mobile: '98765 43210' },
+      false,
+      'request-key',
+    );
+
+    expect(payload.phone).toBe('+919876543210');
+  });
+
   it('maps onboarding fields to the backend enum and request contract', () => {
     const payload = buildStaffOnboardPayload(
       { ...draft, departmentId: 'department-1' },

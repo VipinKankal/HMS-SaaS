@@ -17,6 +17,7 @@ class LabOrderStatusTransitionPolicyTest {
         assertThatCode(() -> policy.validate("ORDERED", "IN_PROGRESS")).doesNotThrowAnyException();
         assertThatCode(() -> policy.validate("ORDERED", "REPORTED")).doesNotThrowAnyException();
         assertThatCode(() -> policy.validate("IN_PROGRESS", "REPORTED")).doesNotThrowAnyException();
+        assertThatCode(() -> policy.validate("COMPLETED", "REPORTED")).doesNotThrowAnyException();
         assertThatCode(() -> policy.validate("ORDERED", "CANCELLED")).doesNotThrowAnyException();
     }
 

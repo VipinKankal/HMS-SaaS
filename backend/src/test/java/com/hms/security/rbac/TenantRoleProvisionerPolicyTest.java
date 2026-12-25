@@ -3,6 +3,7 @@ package com.hms.security.rbac;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +46,8 @@ class TenantRoleProvisionerPolicyTest {
                                                 "PATIENT_REFUND_NON_CONSULTATION_PROCESS");
                 assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
                                 .doesNotContain("RADIOLOGY_ORDER_CREATE");
+                assertThat(TenantRoleProvisioner.permissionCodesFor("RADIOLOGY_STAFF"))
+                                .contains("PACS_STUDY_CREATE", "RADIOLOGY_REPORT_FINALIZE");
                 assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_OWNER"))
                                 .contains("PATIENT_REFUND_VIEW")
                                 .doesNotContain(
@@ -128,6 +131,6 @@ class TenantRoleProvisionerPolicyTest {
                                 "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
                                 "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE", "OPD_VIEW",
                                 "IPD_DISCHARGE"));
-                verify(rolePermissions).saveAll(any());
+                verify(rolePermissions, atLeastOnce()).saveAll(any());
         }
 }

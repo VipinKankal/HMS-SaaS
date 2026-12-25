@@ -12,6 +12,7 @@ public class LabOrderStatusTransitionPolicy {
     private static final Map<String, Set<String>> ALLOWED_TRANSITIONS = Map.of(
             "ORDERED", Set.of("IN_PROGRESS", "CANCELLED", "REPORTED"),
             "IN_PROGRESS", Set.of("REPORTED", "CANCELLED"),
+            "COMPLETED", Set.of("REPORTED"),
             "REPORTED", Set.of(),
             "CANCELLED", Set.of()
     );

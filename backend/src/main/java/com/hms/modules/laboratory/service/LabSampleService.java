@@ -53,6 +53,7 @@ public class LabSampleService {
 
     @Transactional(readOnly = true)
     public List<LabSampleResponse> listByOrder(UUID labOrderId) {
+        authorizationService.requirePermission("LAB_ORDER_VIEW");
         LabOrder order = orderService.requireOrder(labOrderId);
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
         return repository.findByLabOrderId(labOrderId).stream()
@@ -62,6 +63,7 @@ public class LabSampleService {
 
     @Transactional(readOnly = true)
     public PageResponse<LabSampleResponse> list(UUID labOrderId, String status, int page, int size) {
+        authorizationService.requirePermission("LAB_ORDER_VIEW");
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = authorizationService.currentUser().branch().orElse(null);
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
@@ -72,6 +74,7 @@ public class LabSampleService {
 
     @Transactional
     public LabSampleResponse markCollected(UUID sampleId) {
+        authorizationService.requirePermission("LAB_ORDER_CREATE");
         LabSample entity = require(sampleId);
         LabOrder order = orderService.requireOrder(entity.getLabOrderId());
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
@@ -95,6 +98,7 @@ public class LabSampleService {
 
     @Transactional
     public LabSampleResponse collect(UUID labOrderId, LabSampleRequest request) {
+        authorizationService.requirePermission("LAB_ORDER_CREATE");
         LabOrder order = orderService.requireOrder(labOrderId);
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
         Instant now = Instant.now();
@@ -120,6 +124,7 @@ public class LabSampleService {
 
     @Transactional
     public LabSampleResponse receive(UUID sampleId) {
+        authorizationService.requirePermission("LAB_ORDER_CREATE");
         LabSample entity = require(sampleId);
         LabOrder order = orderService.requireOrder(entity.getLabOrderId());
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
@@ -138,6 +143,7 @@ public class LabSampleService {
 
     @Transactional
     public LabSampleResponse reject(UUID sampleId, String reason) {
+        authorizationService.requirePermission("LAB_ORDER_CREATE");
         if (reason == null || reason.isBlank()) {
             throw new BusinessValidationException(REJECT_REASON_REQUIRED_CODE,
                     "A rejection reason is required");

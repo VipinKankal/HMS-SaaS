@@ -74,13 +74,16 @@ describe('doctor care template API', () => {
     expect(saved).not.toHaveProperty('version');
   });
 
-  it('treats a missing optional care-template collection as empty', async () => {
+  it('surfaces a missing care-template endpoint', async () => {
     mocks.roleApiFetch.mockResolvedValue(new Response(JSON.stringify({
       success: false,
       error: { message: 'The requested resource was not found' },
     }), { status: 404 }));
 
-    await expect(fetchDoctorCareTemplates()).resolves.toEqual([]);
+    await expect(fetchDoctorCareTemplates()).rejects.toMatchObject({
+      status: 404,
+      message: 'The requested resource was not found',
+    });
   });
 
   it('preserves template timestamps for card metadata', async () => {

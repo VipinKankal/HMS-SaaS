@@ -40,7 +40,12 @@ vi.mock('../services/doctorPortalApi', async (importOriginal) => ({
 vi.mock('../services/doctorCareTemplateApi', () => mocks);
 vi.mock('./patient-profile', () => ({ default: () => null }));
 vi.mock('./consultation-workspace', () => ({
-  default: ({ appointmentId }) => <div>Consultation appointment: {appointmentId}</div>,
+  default: ({ appointmentId, patient }) => (
+    <div>
+      Consultation appointment: {appointmentId}
+      <span>Consultation patient: {patient?.name || 'none'}</span>
+    </div>
+  ),
 }));
 
 function CurrentPath() {
@@ -203,6 +208,72 @@ describe('DoctorPortal route state', () => {
     });
   });
 
+  it('starts the clicked appointment and opens its consultation route', async () => {
+    mocks.fetchDoctorAppointments.mockResolvedValue(makeAppointments(2));
+    mocks.startDoctorConsultation.mockResolvedValueOnce({
+      appointment: { id: 'appointment-2', status: 'IN_CONSULTATION' },
+      consultation: { id: 'consultation-2', status: 'DRAFT' },
+    });
+    renderPortal('/doctor/appointments');
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Start consultation for Test Patient 2',
+    }));
+
+    await waitFor(() => {
+      expect(mocks.startDoctorConsultation).toHaveBeenCalledWith(
+        'appointment-2',
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+      expect(screen.getByLabelText('Current path')).toHaveTextContent(
+        '/doctor/consultations?appointmentId=appointment-2',
+      );
+    });
+    expect(await screen.findByText('Consultation appointment: appointment-2')).toBeInTheDocument();
+  });
+
+  it('surfaces a forbidden start without navigating to a stale consultation', async () => {
+    mocks.startDoctorConsultation.mockRejectedValueOnce(
+      Object.assign(new Error('Missing required permission: CONSULTATION_CREATE'), { status: 403 }),
+    );
+    renderPortal('/doctor/appointments');
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Start consultation for Test Patient',
+    }));
+
+    expect(await screen.findByText('Missing required permission: CONSULTATION_CREATE'))
+      .toBeInTheDocument();
+    expect(screen.getByLabelText('Current path')).toHaveTextContent('/doctor/appointments');
+    expect(screen.queryByText(/Consultation appointment:/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the paginated row patient during the consultation handoff', async () => {
+    const pagedAppointment = {
+      ...makeAppointments(1)[0],
+      id: 'appointment-999',
+      appointmentId: 'appointment-999',
+      appointmentNumber: 'APT-999',
+      patientId: 'patient-999',
+      patientMrn: 'MRN-999',
+      patientName: 'Paginated Patient',
+    };
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue(serverPage([pagedAppointment]));
+    mocks.startDoctorConsultation.mockResolvedValueOnce({
+      appointment: { id: 'appointment-999', status: 'IN_CONSULTATION' },
+      consultation: { id: 'consultation-999', status: 'DRAFT' },
+    });
+    renderPortal('/doctor/appointments');
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Start consultation for Paginated Patient',
+    }));
+
+    expect(await screen.findByText('Consultation appointment: appointment-999'))
+      .toBeInTheDocument();
+    expect(screen.getByText('Consultation patient: Paginated Patient')).toBeInTheDocument();
+  });
+
   it('shows seven appointments per page with page totals', async () => {
     mocks.fetchDoctorAppointments.mockResolvedValue(makeAppointments(11));
     renderPortal('/doctor/appointments');
@@ -218,6 +289,25 @@ describe('DoctorPortal route state', () => {
     expect(await screen.findByText('Showing 8–11 of 11 appointments · Page 2 of 2'))
       .toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(5);
+  });
+
+  it('uses the paginated appointment patient instead of another patient in the local list', async () => {
+    const pagedAppointment = {
+      ...makeAppointments(1)[0],
+      id: 'appointment-999',
+      appointmentId: 'appointment-999',
+      appointmentNumber: 'APT-999',
+      patientId: 'patient-999',
+      patientMrn: 'MRN-999',
+      patientName: 'Paginated Patient',
+    };
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue(serverPage([pagedAppointment]));
+
+    renderPortal('/doctor/appointments');
+
+    const row = (await screen.findByText('APT-999')).closest('tr');
+    expect(within(row).getByText('Paginated Patient')).toBeInTheDocument();
+    expect(within(row).queryByText('Test Patient')).not.toBeInTheDocument();
   });
 
   it('shows seven patients per page with page totals', async () => {

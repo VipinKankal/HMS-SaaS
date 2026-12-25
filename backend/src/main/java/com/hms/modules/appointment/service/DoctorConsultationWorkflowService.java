@@ -84,12 +84,12 @@ public class DoctorConsultationWorkflowService {
                         "The assigned OPD visit is not ready to start");
             }
             if ("CHECKED_IN".equals(appointment.status())) {
-                appointment = appointments.updateStatus(appointmentId, "WAITING");
+                appointment = appointments.startFromDoctorWorkflow(appointmentId, "WAITING");
             }
             if (!"IN_CONSULTATION".equals(appointment.status())) {
-                appointment = appointments.updateStatus(appointmentId, "IN_CONSULTATION");
+                appointment = appointments.startFromDoctorWorkflow(appointmentId, "IN_CONSULTATION");
             }
-            opdVisits.updateStatus(visit.getId(), "IN_CONSULTATION");
+            opdVisits.startFromDoctorWorkflow(visit.getId());
         }
         ConsultationResponse consultation = consultations.findByOpdVisitId(visit.getId()).stream()
                 .max(Comparator.comparing(item -> item.getCreatedAt() == null

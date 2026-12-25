@@ -53,6 +53,109 @@ describe('ConsultationWorkspace care templates', () => {
     expect(screen.queryByRole('button', { name: 'Add clinical note' })).not.toBeInTheDocument();
   });
 
+  it('hydrates a direct consultation route from its appointment and does not show demo patient or clinical values', async () => {
+    mocks.fetchDoctorConsultation.mockResolvedValue({
+      appointment: {
+        id: 'appointment-1',
+        patientId: 'patient-1',
+        patientMrn: 'MRN-001',
+        patientName: 'Patient One',
+        patientAge: 42,
+        patientGender: 'Female',
+        departmentName: 'Cardiology',
+        doctorDisplayName: 'Dr. Doctor One',
+        consultationType: 'NEW',
+      },
+      consultation: {
+        id: 'consultation-1',
+        status: 'DRAFT',
+        chiefComplaint: 'Chest discomfort',
+        assessment: '',
+        plan: '',
+      },
+    });
+
+    render(<ConsultationWorkspace embedded appointmentId="appointment-1" />);
+
+    const banner = await screen.findByRole('region', { name: 'Current patient' });
+    expect(banner).toHaveTextContent('Patient One');
+    expect(banner).toHaveTextContent('MRN-001');
+    expect(banner).toHaveTextContent('42 years');
+    expect(banner).toHaveTextContent('Female');
+    expect(banner).toHaveTextContent('Cardiology');
+    expect(banner).toHaveTextContent('Dr. Doctor One');
+    expect(screen.getByRole('textbox', { name: 'Chief complaint' }))
+      .toHaveValue('Chest discomfort');
+    expect(screen.queryByText(/Rajesh Kumar|P000123|Likely mechanical knee pain|apply ice/i))
+      .not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Advice & follow-up/ }));
+    expect(screen.getByRole('textbox', { name: 'Care advice' })).toHaveValue('');
+  });
+
+  it('shows an empty state and disables save and continue without a loaded consultation', async () => {
+    mocks.fetchDoctorConsultation.mockResolvedValue({
+      appointment: {
+        id: 'appointment-1',
+        patientId: 'patient-1',
+        patientName: 'Patient One',
+      },
+      consultation: null,
+    });
+
+    render(<ConsultationWorkspace embedded appointmentId="appointment-1" />);
+
+    expect(await screen.findByText(/This appointment has not been started/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+
+  it('shows the request error and disables save and continue when the workspace cannot load', async () => {
+    mocks.fetchDoctorConsultation.mockRejectedValue(
+      Object.assign(new Error('Appointment not found.'), { status: 404 }),
+    );
+
+    render(<ConsultationWorkspace embedded appointmentId="missing-appointment" />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Appointment not found.');
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    expect(screen.queryByText(/Rajesh Kumar|Likely mechanical knee pain|apply ice/i))
+      .not.toBeInTheDocument();
+  });
+
+  it('clears encounter fields when the appointment changes', async () => {
+    mocks.fetchDoctorConsultation
+      .mockResolvedValueOnce({
+        appointment: { id: 'appointment-1', patientId: 'patient-1', patientName: 'Patient One' },
+        consultation: {
+          id: 'consultation-1',
+          status: 'DRAFT',
+          chiefComplaint: 'Previous complaint',
+          assessment: 'Previous assessment',
+          plan: 'Previous advice',
+        },
+      })
+      .mockResolvedValueOnce({
+        appointment: { id: 'appointment-2', patientId: 'patient-2', patientName: 'Patient Two' },
+        consultation: null,
+      });
+
+    const { rerender } = render(
+      <ConsultationWorkspace embedded appointmentId="appointment-1" />,
+    );
+    expect(await screen.findByRole('textbox', { name: 'Chief complaint' }))
+      .toHaveValue('Previous complaint');
+
+    rerender(<ConsultationWorkspace embedded appointmentId="appointment-2" />);
+
+    expect(await screen.findByText(/This appointment has not been started/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Chief complaint' })).toHaveValue('');
+    expect(screen.queryByText('Previous assessment')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Advice & follow-up/ }));
+    expect(screen.getByRole('textbox', { name: 'Care advice' })).toHaveValue('');
+  });
+
   it('sanitizes clinical note markup before showing the review summary', async () => {
     mocks.fetchDoctorConsultation.mockResolvedValue({
       appointment: { id: 'appointment-1' },
@@ -242,6 +345,8 @@ describe('ConsultationWorkspace care templates', () => {
     };
     sessionStorage.setItem('doctor.consultation-draft.appointment-1', JSON.stringify({
       medicines: [],
+      chiefComplaint: 'Recovered complaint',
+      assessment: 'Recovered assessment',
       careAdvice: '',
       clinicalExamination: '',
       investigations: [investigation],
@@ -262,6 +367,8 @@ describe('ConsultationWorkspace care templates', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await screen.findByText('Clinical draft saved.');
     const expectedPayload = expect.objectContaining({
+      chiefComplaint: 'Recovered complaint',
+      assessment: 'Recovered assessment',
       investigations: [{
         name: 'Outside CBC',
         modality: 'LAB',
@@ -296,7 +403,7 @@ describe('ConsultationWorkspace care templates', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply to consultation' }));
     expect(screen.getByText('Cetirizine')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Applied 1 medicine from Seasonal care');
+    expect(screen.getByText(/Applied 1 medicine from Seasonal care/)).toBeInTheDocument();
   });
 
   it('sorts favorite templates before other templates in the sidebar', () => {
@@ -413,7 +520,7 @@ describe('ConsultationWorkspace care templates', () => {
 
     expect(screen.queryByText('Cetirizine')).not.toBeInTheDocument();
     expect(screen.getByText('Ibuprofen')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Applied 1 medicine from Seasonal care');
+    expect(screen.getByText(/Applied 1 medicine from Seasonal care/)).toBeInTheDocument();
   });
 
   it('preserves existing prescriptions and notes while skipping exact duplicates', async () => {

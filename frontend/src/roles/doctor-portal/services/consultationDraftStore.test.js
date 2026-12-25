@@ -5,7 +5,7 @@ import { readConsultationDraft, writeConsultationDraft } from './consultationDra
 describe('consultationDraftStore investigations', () => {
   afterEach(() => sessionStorage.clear());
 
-  it('saves and restores in-house, external, and custom investigations', () => {
+  it('saves and restores clinical fields and in-house, external, and custom investigations', () => {
     const investigations = [
       {
         tempId: 'in-house-1',
@@ -35,10 +35,23 @@ describe('consultationDraftStore investigations', () => {
         catalogRequested: true,
       },
     ];
-    const draft = { medicines: [], careAdvice: '', investigations };
+    const draft = {
+      medicines: [],
+      chiefComplaint: 'Knee pain',
+      assessment: 'Soft tissue injury',
+      careAdvice: 'Review next week',
+      clinicalExamination: '<p>Swelling</p>',
+      investigations,
+    };
 
     writeConsultationDraft('appointment-1', draft);
 
-    expect(readConsultationDraft('appointment-1').investigations).toEqual(investigations);
+    expect(readConsultationDraft('appointment-1')).toMatchObject({
+      chiefComplaint: 'Knee pain',
+      assessment: 'Soft tissue injury',
+      careAdvice: 'Review next week',
+      clinicalExamination: '<p>Swelling</p>',
+      investigations,
+    });
   });
 });

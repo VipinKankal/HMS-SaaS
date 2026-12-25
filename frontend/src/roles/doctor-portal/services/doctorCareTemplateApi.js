@@ -105,16 +105,10 @@ async function request(path, options) {
 }
 
 export async function fetchDoctorCareTemplates(options = {}) {
-  let templates;
-  try {
-    templates = await request(
-      '/api/v1/doctor/care-templates',
-      options.signal ? { signal: options.signal } : undefined,
-    );
-  } catch (error) {
-    if (error.status === 404) return [];
-    throw error;
-  }
+  const templates = await request(
+    '/api/v1/doctor/care-templates',
+    options.signal ? { signal: options.signal } : undefined,
+  );
   if (!Array.isArray(templates)) {
     throw new Error('Care templates response was invalid.');
   }

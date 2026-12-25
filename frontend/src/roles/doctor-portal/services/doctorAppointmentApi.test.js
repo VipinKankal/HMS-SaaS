@@ -62,13 +62,16 @@ describe('fetchDoctorAppointments', () => {
     );
   });
 
-  it('treats a missing optional appointment collection as empty', async () => {
+  it('surfaces a missing appointments endpoint', async () => {
     roleApiFetch.mockResolvedValue({
       ok: false,
       status: 404,
       json: async () => ({ message: 'The requested resource was not found.' }),
     });
-    await expect(fetchDoctorAppointments()).resolves.toEqual([]);
+    await expect(fetchDoctorAppointments()).rejects.toMatchObject({
+      status: 404,
+      message: 'The requested resource was not found.',
+    });
   });
 
   it('requests one server page and preserves the backend page metadata', async () => {

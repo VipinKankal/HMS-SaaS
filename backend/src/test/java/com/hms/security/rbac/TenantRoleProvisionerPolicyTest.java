@@ -63,13 +63,17 @@ class TenantRoleProvisionerPolicyTest {
                                                 "PATIENT_REFUND_PROCESS",
                                                 "PATIENT_REFUND_EXECUTE");
                 assertThat(TenantRoleProvisioner.permissionCodesFor("DOCTOR"))
-                                .contains("DOCTOR_CLINICAL_RECORD_VIEW")
+                                .contains("DOCTOR_CLINICAL_RECORD_VIEW", "CONSULTATION_CREATE")
                                 .doesNotContain(
                                                 "PATIENT_REFUND_VIEW",
                                                 "PATIENT_REFUND_REQUEST",
                                                 "PATIENT_REFUND_APPROVE",
                                                 "PATIENT_REFUND_PROCESS",
                                                 "PATIENT_REFUND_EXECUTE");
+                assertThat(TenantRoleProvisioner.permissionCodesFor("HOSPITAL_OWNER"))
+                                .doesNotContain("CONSULTATION_CREATE");
+                assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
+                                .doesNotContain("CONSULTATION_CREATE");
                 assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
                                 .doesNotContain("DOCTOR_CLINICAL_RECORD_VIEW");
         }
@@ -132,5 +136,38 @@ class TenantRoleProvisionerPolicyTest {
                                 "PATIENT_REFUND_VIEW", "PATIENT_REFUND_EXECUTE", "OPD_VIEW",
                                 "IPD_DISCHARGE"));
                 verify(rolePermissions, atLeastOnce()).saveAll(any());
+        }
+
+        @Test
+        void reconcilesConsultationCreatePermissionForExistingDoctorRoles() {
+                UUID organizationId = UUID.randomUUID();
+                Role doctor = new Role();
+                doctor.setId(UUID.randomUUID());
+                doctor.setOrganizationId(organizationId);
+                doctor.setCode("DOCTOR");
+                doctor.setStatus("ACTIVE");
+
+                Permission consultationCreate = new Permission();
+                consultationCreate.setId(UUID.randomUUID());
+                consultationCreate.setCode("CONSULTATION_CREATE");
+                consultationCreate.setStatus("ACTIVE");
+
+                RoleRepository roles = mock(RoleRepository.class);
+                PermissionRepository permissions = mock(PermissionRepository.class);
+                RolePermissionRepository rolePermissions = mock(RolePermissionRepository.class);
+                when(roles.findFirstByOrganizationIdAndCode(organizationId, "DOCTOR"))
+                                .thenReturn(Optional.of(doctor));
+                when(rolePermissions.findByRoleId(doctor.getId())).thenReturn(List.of());
+                when(permissions.findByCodeIn(Set.of(
+                                "DOCTOR_CLINICAL_RECORD_VIEW", "CONSULTATION_CREATE")))
+                                .thenReturn(List.of(consultationCreate));
+
+                TenantRoleProvisioner provisioner = new TenantRoleProvisioner(
+                                roles, permissions, rolePermissions, mock(UserRoleRepository.class),
+                                mock(UserBranchRepository.class));
+
+                assertThat(provisioner.ensureRole(organizationId, "DOCTOR")).isSameAs(doctor);
+
+                verify(rolePermissions).saveAll(any());
         }
 }

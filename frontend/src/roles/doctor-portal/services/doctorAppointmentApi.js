@@ -70,17 +70,11 @@ function mapAppointment(item) {
 }
 
 export async function fetchDoctorAppointments(options = {}) {
-  let appointments;
-  try {
-    const response = await doctorPortalGet(
-      '/api/v1/appointments?page=0&size=100',
-      options.signal ? { signal: options.signal } : {},
-    );
-    appointments = await responseData(response);
-  } catch (error) {
-    if (error.status === 404) return [];
-    throw error;
-  }
+  const response = await doctorPortalGet(
+    '/api/v1/appointments?page=0&size=100',
+    options.signal ? { signal: options.signal } : {},
+  );
+  const appointments = await responseData(response);
   if (!Array.isArray(appointments)) {
     throw new Error('Doctor appointments response was invalid.');
   }

@@ -1,6 +1,7 @@
 package com.hms.modules.appointment.service;
 
 import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.exception.AuthorizationException;
 import com.hms.modules.appointment.dto.response.AppointmentResponse;
 import com.hms.modules.clinical.dto.request.ConsultationRequest;
 import com.hms.modules.clinical.dto.request.InvestigationItemRequest;
@@ -59,7 +60,7 @@ class DoctorConsultationWorkflowServiceTest {
     void startCreatesExistingConsultationAndAdvancesAppointmentAndVisit() {
         OpdVisit visit = visit("REGISTERED");
         when(appointments.get(appointmentId)).thenReturn(appointment("WAITING"),appointment("IN_CONSULTATION"));
-        when(appointments.updateStatus(appointmentId,"IN_CONSULTATION"))
+        when(appointments.startFromDoctorWorkflow(appointmentId,"IN_CONSULTATION"))
                 .thenReturn(appointment("IN_CONSULTATION"));
         when(visits.findByAppointmentId(appointmentId)).thenReturn(Optional.of(visit));
         when(consultations.findByOpdVisitId(visitId)).thenReturn(List.of());
@@ -70,8 +71,23 @@ class DoctorConsultationWorkflowServiceTest {
 
         assertThat(result.appointment().status()).isEqualTo("IN_CONSULTATION");
         assertThat(result.consultation().status()).isEqualTo("DRAFT");
-        verify(opdVisits).updateStatus(visitId,"IN_CONSULTATION");
+        verify(opdVisits).startFromDoctorWorkflow(visitId);
         verify(consultationService).create(eq(visitId),any());
+    }
+
+    @Test
+    void startRequiresConsultationCreatePermissionBeforeAccessingAppointmentData() {
+        doThrow(new AuthorizationException("ACCESS_DENIED",
+                "Missing required permission: CONSULTATION_CREATE"))
+                .when(authorization).requirePermission("CONSULTATION_CREATE");
+
+        assertThatThrownBy(() -> service.start(appointmentId))
+                .isInstanceOf(AuthorizationException.class)
+                .hasMessageContaining("CONSULTATION_CREATE");
+
+        verify(authorization).requireRole("DOCTOR");
+        verify(authorization).requirePermission("CONSULTATION_CREATE");
+        verifyNoInteractions(jdbc, appointments, visits, opdVisits, consultations, consultationService);
     }
 
     @Test

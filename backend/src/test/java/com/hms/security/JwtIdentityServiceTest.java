@@ -72,7 +72,7 @@ class JwtIdentityServiceTest {
     }
 
     @Test
-    void authenticatesTokenWithMatchingVersion() {
+    void authenticatesTokenWithCurrentPermissionsAndMatchingVersion() {
         UUID userId = UUID.randomUUID();
         UUID organizationId = UUID.randomUUID();
         User user = new User();
@@ -93,7 +93,7 @@ class JwtIdentityServiceTest {
         when(credentials.findByUserId(userId)).thenReturn(Optional.of(credential));
         when(refreshTokens.findById(sessionId)).thenReturn(Optional.of(session));
         when(contexts.resolve(user, null)).thenReturn(new AccessContextService.UserAccessContext(
-                user, null, null, Set.of("DOCTOR"), Set.of(), List.of(), Set.of()));
+                user, null, null, Set.of("DOCTOR"), Set.of("CONSULTATION_CREATE"), List.of(), Set.of()));
 
         AuthenticatedUser authenticated = service.authenticate(token(
                 userId, organizationId, null, 3, sessionId,
@@ -101,6 +101,7 @@ class JwtIdentityServiceTest {
 
         assertThat(authenticated.userId()).isEqualTo(userId);
         assertThat(authenticated.tokenVersion()).isEqualTo(3);
+        assertThat(authenticated.hasPermission("CONSULTATION_CREATE")).isTrue();
         assertThat(authenticated.sessionId()).isEqualTo(sessionId);
         assertThat(authenticated.refreshGeneration()).isEqualTo(
                 RefreshTokenService.generationFingerprint(session.getTokenHash()));

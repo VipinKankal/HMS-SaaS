@@ -554,6 +554,26 @@ public class AppointmentService {
         return response(repository.save(entity));
     }
 
+    @Transactional
+    AppointmentResponse startFromDoctorWorkflow(UUID id, String newStatus) {
+        authorizationService.requireRole("DOCTOR");
+        authorizationService.requirePermission("CONSULTATION_CREATE");
+        Appointment entity = requireLocked(id);
+        String current = entity.getStatus();
+        if (!isValidTransition(current, newStatus)
+                || !"IN_CONSULTATION".equals(newStatus) && !"WAITING".equals(newStatus)) {
+            throw new InvalidStateTransitionException(
+                    "Invalid appointment state transition from " + current + " to " + newStatus);
+        }
+        entity.setStatus(newStatus);
+        entity.setUpdatedAt(Instant.now());
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
+                .of("APPOINTMENT", "APPOINTMENT_STATUS_CHANGED", "Appointment", id)
+                .withPatient(entity.getPatientId())
+                .withSnapshot(current, newStatus));
+        return response(repository.save(entity));
+    }
+
     private boolean isValidTransition(String from, String to) {
         Map<String, Set<String>> allowed = Map.of(
                 "BOOKED", Set.of("CONFIRMED", "CANCELLED", "NO_SHOW"),

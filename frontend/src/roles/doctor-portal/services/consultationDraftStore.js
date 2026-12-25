@@ -19,6 +19,8 @@ export function readConsultationDraft(appointmentId) {
     const restoredDraft = {
       medicines: draft.medicines,
       careAdvice: draft.careAdvice,
+      chiefComplaint: typeof draft.chiefComplaint === 'string' ? draft.chiefComplaint : null,
+      assessment: typeof draft.assessment === 'string' ? draft.assessment : null,
       clinicalExamination: typeof draft.clinicalExamination === 'string'
         ? draft.clinicalExamination
         : '',
@@ -38,6 +40,8 @@ export function writeConsultationDraft(appointmentId, draft) {
   sessionStorage.setItem(draftKey(appointmentId), JSON.stringify({
     medicines: draft.medicines,
     careAdvice: draft.careAdvice,
+    chiefComplaint: draft.chiefComplaint || '',
+    assessment: draft.assessment || '',
     clinicalExamination: draft.clinicalExamination,
     investigations: Array.isArray(draft.investigations) ? draft.investigations : [],
   }));

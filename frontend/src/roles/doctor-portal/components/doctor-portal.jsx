@@ -662,11 +662,11 @@ export default function DoctorPortal() {
     templateActionController.current?.abort()
   }, [section])
   const patientById = useCallback(
-    (id) => {
+    (id, appointmentData) => {
       const localPatient = patients.find((item) => item.id === id || item.patientId === id)
       if (localPatient) return localPatient
-      const appointment = appointments.find((item) => item.patientId === id)
-      if (!appointment) return patients[0]
+      const appointment = appointments.find((item) => item.patientId === id) || appointmentData
+      if (!appointment) return null
       return {
         id: appointment.patientMrn || appointment.patientId,
         name: appointment.patientName || 'Assigned patient',
@@ -683,17 +683,26 @@ export default function DoctorPortal() {
     sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointmentIdFromUrl)
     const appointment = appointments.find((item) => item.appointmentId === appointmentIdFromUrl)
     if (appointment) {
+      if (consultationAppointment?.id === appointmentIdFromUrl && consultationPatient) return
       if (['Completed', 'Cancelled'].includes(appointment.status)) {
         sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY)
       }
-      setConsultationPatient(patientById(appointment.patientId))
+      setConsultationPatient(patientById(appointment.patientId, appointment))
       setConsultationType(appointment.type)
       setConsultationAppointment(appointment)
       return
     }
+    if (consultationAppointment?.id === appointmentIdFromUrl) return
     setConsultationPatient(null)
     setConsultationAppointment({ id: appointmentIdFromUrl })
-  }, [appointmentIdFromUrl, appointments, patientById, section])
+  }, [
+    appointmentIdFromUrl,
+    appointments,
+    consultationAppointment,
+    consultationPatient,
+    patientById,
+    section,
+  ])
   const filteredPatients = useMemo(
     () =>
       patients.filter((item) =>
@@ -711,7 +720,7 @@ export default function DoctorPortal() {
             item.status === filter ||
             (filter === 'Follow-up' && item.type === 'Follow-up') ||
             (filter === 'Consultation' && item.type.includes('Consultation'))) &&
-          `${patientById(item.patientId).name} ${item.reason}`
+          `${patientById(item.patientId, item)?.name || item.patientName || ''} ${item.reason}`
             .toLowerCase()
             .includes(search.toLowerCase()),
       ),
@@ -814,9 +823,16 @@ export default function DoctorPortal() {
         appointment.appointmentId,
         { signal: controller.signal },
       )
+      if (workspace?.appointment?.id !== appointment.appointmentId
+          || !workspace.consultation?.id
+          || !['DRAFT', 'IN_PROGRESS'].includes(workspace.consultation.status)) {
+        throw new Error('The selected appointment did not return an editable consultation.')
+      }
       sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointment.appointmentId)
       setAppointments((current) => current.map((item) =>
-        item.id === appointment.id ? { ...item, status: 'In Consultation' } : item
+        item.appointmentId === appointment.appointmentId
+          ? { ...item, status: 'In Consultation' }
+          : item
       ))
       navigate('Consultations', appointment.appointmentId)
       setConsultationPatient(patient)
@@ -824,7 +840,7 @@ export default function DoctorPortal() {
       setConsultationAppointment(workspace.appointment)
     } catch (error) {
       if (!controller.signal.aborted && sectionRef.current === section) {
-        notify(error.message || 'The consultation could not be started.')
+        notify(error.message || 'Start consultation failed. Refresh appointments and try again.')
       }
     } finally {
       if (templateActionController.current === controller) templateActionController.current = null
@@ -929,6 +945,7 @@ export default function DoctorPortal() {
             </div>
           </header>
           <ConsultationWorkspace
+            key={consultationAppointment?.id}
             embedded
             patient={consultationPatient}
             visitType={consultationType}
@@ -1701,7 +1718,14 @@ function AppointmentTable({
         </thead>
         <tbody>
           {appointments.map((item) => {
-            const current = patientById(item.patientId)
+            const current = patientById(item.patientId, item) || {
+              id: item.patientMrn || item.patientId,
+              name: item.patientName || 'Assigned patient',
+              age: item.patientAge ?? '—',
+              gender: item.patientGender || '—',
+              department: item.department || '—',
+              phone: '',
+            }
             return (
               <tr key={item.id}>
                 <td>{item.time}</td>

@@ -163,6 +163,22 @@ public class OpdVisitService {
         return OpdVisitMapper.toResponse(repository.save(entity));
     }
 
+    @Transactional
+    public OpdVisitResponse startFromDoctorWorkflow(UUID id) {
+        authorization.requireRole("DOCTOR");
+        authorization.requirePermission("CONSULTATION_CREATE");
+        OpdVisit entity = requireLocked(id);
+        statusTransitionPolicy.validate(entity.getStatus(), "IN_CONSULTATION");
+        if (entity.getConsultationStartedAt() == null) {
+            entity.setConsultationStartedAt(Instant.now());
+        }
+        entity.setStatus("IN_CONSULTATION");
+        entity.setUpdatedAt(Instant.now());
+        audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
+                .of("OPD", "OPD_STATUS_CHANGED", "OpdVisit", id).withPatient(entity.getPatientId()));
+        return OpdVisitMapper.toResponse(repository.save(entity));
+    }
+
     private OpdVisit require(UUID id) {
         OpdVisit entity = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "OPD visit not found"));

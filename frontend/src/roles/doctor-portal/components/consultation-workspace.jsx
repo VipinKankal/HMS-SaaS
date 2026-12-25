@@ -131,12 +131,8 @@ export default function ConsultationWorkspace({
   const [clinicalExamination, setClinicalExamination] = useState(
     '',
   )
-  const [diagnosis, setDiagnosis] = useState(
-    patient ? '' : 'Likely mechanical knee pain; evaluate for osteoarthritis.',
-  )
-  const [careAdvice, setCareAdvice] = useState(
-    patient ? '' : 'Rest, apply ice and avoid prolonged squatting.',
-  )
+  const [diagnosis, setDiagnosis] = useState('')
+  const [careAdvice, setCareAdvice] = useState('')
   const [investigationQuery, setInvestigationQuery] = useState('')
   const [investigationModalityFilter, setInvestigationModalityFilter] = useState('ALL')
   const [investigations, setInvestigations] = useState([])
@@ -153,15 +149,16 @@ export default function ConsultationWorkspace({
   const [customInvestigationSource, setCustomInvestigationSource] = useState('EXTERNAL')
   const [customInvestigationNotes, setCustomInvestigationNotes] = useState('')
   const [customCatalogRequested, setCustomCatalogRequested] = useState(false)
-  const [followUpDate, setFollowUpDate] = useState('2026-11-17')
-  const [followUpTime, setFollowUpTime] = useState('9:00 AM')
-  const [followUpRequired, setFollowUpRequired] = useState(true)
+  const [followUpDate, setFollowUpDate] = useState('')
+  const [followUpTime, setFollowUpTime] = useState('')
+  const [followUpRequired, setFollowUpRequired] = useState(false)
   const [toast, setToast] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [browseTemplatesOpen, setBrowseTemplatesOpen] = useState(false)
   const [selectedTemplate, setSelectedTemplate] = useState(null)
   const [selectedMedicineIndices, setSelectedMedicineIndices] = useState([])
   const [workspaceAppointment, setWorkspaceAppointment] = useState(appointment ?? null)
+  const [workspaceLoadedFor, setWorkspaceLoadedFor] = useState('')
   const [savedConsultation, setSavedConsultation] = useState(null)
   const [consultationLoading, setConsultationLoading] = useState(false)
   const [draftHydratedFor, setDraftHydratedFor] = useState('')
@@ -374,41 +371,72 @@ export default function ConsultationWorkspace({
   }
   useEffect(() => {
     if (!appointmentId) {
+      setWorkspaceAppointment(null)
+      setWorkspaceLoadedFor('')
       setSavedConsultation(null)
       setWorkflowError('')
+      setWorkflowMessage('')
       setConsultationLoading(false)
+      setStep(0)
+      setChiefComplaint('')
+      setClinicalExamination('')
+      setDiagnosis('')
+      setCareAdvice('')
+      setMedicines([])
       setInvestigations([])
+      setFollowUpDate('')
+      setFollowUpTime('')
+      setFollowUpRequired(false)
       draftReadyRef.current = ''
       setDraftHydratedFor('')
       return undefined
     }
+    setWorkspaceAppointment(null)
+    setWorkspaceLoadedFor('')
+    setChiefComplaint('')
     setClinicalExamination('')
+    setDiagnosis('')
+    setCareAdvice('')
+    setMedicines([])
+    setInvestigations([])
+    setStep(0)
+    setFollowUpDate('')
+    setFollowUpTime('')
+    setFollowUpRequired(false)
     let active = true
     const controller = new AbortController()
     setConsultationLoading(true)
     setSavedConsultation(null)
     setWorkflowError('')
+    setWorkflowMessage('')
     draftReadyRef.current = ''
     setDraftHydratedFor('')
     fetchDoctorConsultation(appointmentId, { signal: controller.signal })
       .then((workspace) => {
         if (!active) return
+        if (workspace?.appointment?.id !== appointmentId) {
+          throw new Error('Assigned appointment details could not be loaded.')
+        }
         setWorkspaceAppointment(workspace.appointment)
-        setSavedConsultation(workspace.consultation)
+        setWorkspaceLoadedFor(appointmentId)
+        const consultation = workspace.consultation?.id ? workspace.consultation : null
+        setSavedConsultation(consultation)
         const localDraft = readConsultationDraft(appointmentId)
         setMedicines(localDraft?.medicines || [])
         setInvestigations((localDraft?.investigations
-          ?? workspace.consultation?.investigations
+          ?? consultation?.investigations
           ?? []).map(toWorkspaceInvestigation))
-        if (workspace.consultation) {
-          setChiefComplaint(workspace.consultation.chiefComplaint || '')
+        if (consultation) {
+          setChiefComplaint(localDraft?.chiefComplaint ?? consultation.chiefComplaint ?? '')
           setClinicalExamination(sanitizeClinicalNoteHtml(
-            localDraft?.clinicalExamination ?? workspace.consultation.examinationNotes ?? '',
+            localDraft?.clinicalExamination ?? consultation.examinationNotes ?? '',
           ))
-          setDiagnosis(workspace.consultation.assessment || '')
-          setCareAdvice(localDraft?.careAdvice ?? workspace.consultation.plan ?? '')
+          setDiagnosis(localDraft?.assessment ?? consultation.assessment ?? '')
+          setCareAdvice(localDraft?.careAdvice ?? consultation.plan ?? '')
         } else if (localDraft) {
+          setChiefComplaint(localDraft.chiefComplaint || '')
           setClinicalExamination(sanitizeClinicalNoteHtml(localDraft.clinicalExamination || ''))
+          setDiagnosis(localDraft.assessment || '')
           setCareAdvice(localDraft.careAdvice)
         }
         draftReadyRef.current = appointmentId
@@ -418,16 +446,16 @@ export default function ConsultationWorkspace({
         if (!active || controller.signal.aborted) return
         const localDraft = readConsultationDraft(appointmentId)
         if (localDraft) {
+          setChiefComplaint(localDraft.chiefComplaint || '')
           setMedicines(localDraft.medicines)
           setInvestigations((localDraft.investigations || []).map(toWorkspaceInvestigation))
           setClinicalExamination(sanitizeClinicalNoteHtml(localDraft.clinicalExamination || ''))
+          setDiagnosis(localDraft.assessment || '')
           setCareAdvice(localDraft.careAdvice)
           draftReadyRef.current = appointmentId
           setDraftHydratedFor(appointmentId)
         }
-        if (error.status !== 404) {
-          setWorkflowError(error.message || 'Consultation details could not be loaded.')
-        }
+        setWorkflowError(error.message || 'Consultation details could not be loaded.')
       })
       .finally(() => {
         if (active) setConsultationLoading(false)
@@ -442,11 +470,14 @@ export default function ConsultationWorkspace({
     if (!appointmentId || draftReadyRef.current !== appointmentId || draftHydratedFor !== appointmentId) return
     writeConsultationDraft(appointmentId, {
       medicines,
+      chiefComplaint,
+      assessment: diagnosis,
       careAdvice,
       clinicalExamination: sanitizeClinicalNoteHtml(clinicalExamination),
       investigations,
     })
-  }, [appointmentId, careAdvice, clinicalExamination, draftHydratedFor, investigations, medicines])
+  }, [appointmentId, careAdvice, chiefComplaint, clinicalExamination, diagnosis,
+    draftHydratedFor, investigations, medicines])
 
   const draftRequest = () => ({
     doctorId: savedConsultation?.doctorId || workspaceAppointment?.doctorId,
@@ -513,8 +544,40 @@ export default function ConsultationWorkspace({
   const cancelConsultation = () => {
     onNavigate?.('Appointments')
   }
+  const hasLoadedAppointment = workspaceLoadedFor === appointmentId
+    && workspaceAppointment?.id === appointmentId
+  const hasEditableConsultation = hasLoadedAppointment
+    && Boolean(savedConsultation?.id)
+    && ['DRAFT', 'IN_PROGRESS'].includes(savedConsultation.status)
   const clinicalReadOnly = consultationLoading
+    || (Boolean(appointmentId) && !hasEditableConsultation)
     || savedConsultation?.status === 'COMPLETED'
+  const appointmentPatient = workspaceAppointment ? {
+    id: workspaceAppointment.patientMrn || workspaceAppointment.patientId || '',
+    name: workspaceAppointment.patientName || '',
+    age: workspaceAppointment.patientAge,
+    gender: workspaceAppointment.patientGender || '',
+    department: workspaceAppointment.departmentName || workspaceAppointment.department || '',
+  } : null
+  const patientMatchesAppointment = !patient || !workspaceAppointment?.patientId
+    || patient.patientId === workspaceAppointment.patientId
+    || patient.id === workspaceAppointment.patientId
+    || patient.id === workspaceAppointment.patientMrn
+  const displayPatient = appointmentPatient
+    ? {
+        ...(patientMatchesAppointment ? patient : {}),
+        ...appointmentPatient,
+        name: appointmentPatient.name || (patientMatchesAppointment ? patient?.name : '') || '',
+        age: appointmentPatient.age ?? (patientMatchesAppointment ? patient?.age : undefined),
+        gender: appointmentPatient.gender || (patientMatchesAppointment ? patient?.gender : '') || '',
+        department: appointmentPatient.department
+          || (patientMatchesAppointment ? patient?.department : '') || '',
+        lastVisit: patientMatchesAppointment ? patient?.lastVisit : '',
+      }
+    : patient
+  const displayAge = displayPatient?.age == null || displayPatient.age === '—'
+    ? '—'
+    : `${displayPatient.age} years`
   const selectedCatalogIds = new Set(
     investigations
       .filter((item) => item.source === 'IN_HOUSE')
@@ -619,13 +682,13 @@ export default function ConsultationWorkspace({
           <button
             className="profile-mini"
             onClick={() =>
-              notify(patient ? 'Signed in as Dr. Rajesh Mehta' : 'Signed in as Dr. Meera Kapoor')
+              notify('Doctor profile')
             }
           >
-            <span className="doctor-avatar">{patient ? 'RM' : 'MK'}</span>
+            <span className="doctor-avatar">DR</span>
             <span>
-              <b>{patient ? 'Dr. Rajesh Mehta' : 'Dr. Meera Kapoor'}</b>
-              <small>{patient ? 'General Medicine' : 'Orthopedics'}</small>
+              <b>Doctor</b>
+              <small>Clinical workspace</small>
             </span>
             <MoreHorizontal size={18} />
           </button>
@@ -668,30 +731,36 @@ export default function ConsultationWorkspace({
           {consultationLoading && <p role="status">Loading assigned consultation…</p>}
           {workflowError && <p className="workflow-error" role="alert">{workflowError}</p>}
           {workflowMessage && <p role="status">{workflowMessage}</p>}
+          {!consultationLoading && !workflowError && !hasLoadedAppointment && (
+            <p role="status">Appointment details are unavailable. Return to Appointments and select an assigned appointment.</p>
+          )}
+          {!consultationLoading && !workflowError && hasLoadedAppointment && !savedConsultation && (
+            <p role="status">This appointment has not been started. Return to Appointments to start the consultation.</p>
+          )}
 
           <section className="patient-banner" aria-label="Current patient">
             <div className="patient-identity">
               <div className="patient-avatar">
-                {patient
-                  ? patient.name
+                {displayPatient?.name
+                  ? displayPatient.name
                       .split(' ')
                       .map((part) => part[0])
                       .join('')
-                  : 'RK'}
+                  : '—'}
                 <span className="online-dot" />
               </div>
               <div>
                 <div className="patient-name-row">
-                  <h2>{patient?.name ?? 'Rajesh Kumar'}</h2>
+                  <h2>{displayPatient?.name || '—'}</h2>
                   <span className="patient-status">
-                    {(savedConsultation?.status || workspaceAppointment?.status || 'NOT STARTED')
+                    {(savedConsultation?.status || workspaceAppointment?.status || '—')
                       .replaceAll('_', ' ')}
                   </span>
                 </div>
                 <p>
-                  <span>{patient?.id ?? 'P000123'}</span>
-                  <i /> {patient?.age ?? 46} years <i /> {patient?.gender ?? 'Male'} <i />{' '}
-                  {patient?.department ?? 'Orthopedics'}
+                  <span>{displayPatient?.id || '—'}</span>
+                  <i /> {displayAge} <i /> {displayPatient?.gender || '—'} <i />{' '}
+                  {displayPatient?.department || '—'}
                 </p>
               </div>
             </div>
@@ -702,7 +771,7 @@ export default function ConsultationWorkspace({
                   ? 'Follow-up'
                   : workspaceAppointment?.consultationType === 'NEW'
                     ? 'New consultation'
-                    : patient ? visitType : 'Follow-up'}</b>
+                    : visitType || '—'}</b>
               </span>
               <span>
                 <small>CONSULTATION FEE</small>
@@ -710,13 +779,16 @@ export default function ConsultationWorkspace({
               </span>
               <span>
                 <small>LAST VISIT</small>
-                <b>{patient?.lastVisit ?? '15 Oct 2026'}</b>
+                <b>{displayPatient?.lastVisit || '—'}</b>
               </span>
               <span className="meta-doctor">
                 <small>ATTENDING</small>
                 <b>
-                  <span className="doctor-avatar small">{patient ? 'RM' : 'MK'}</span>{' '}
-                  {patient ? 'Dr. Rajesh Mehta' : 'Dr. Meera Kapoor'}
+                  <span className="doctor-avatar small">
+                    {(workspaceAppointment?.doctorDisplayName || '—').split(' ')
+                      .map((part) => part[0]).join('')}
+                  </span>{' '}
+                  {workspaceAppointment?.doctorDisplayName || '—'}
                 </b>
               </span>
             </div>
@@ -1127,7 +1199,9 @@ export default function ConsultationWorkspace({
                                   : [
                                       careAdvice && `Advice: ${careAdvice}`,
                                       followUpRequired
-                                        ? `Follow-up: ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${followUpDate}T00:00:00Z`))} · ${followUpTime} (demo only)`
+                                        ? followUpDate && followUpTime
+                                          ? `Follow-up: ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${followUpDate}T00:00:00Z`))} · ${followUpTime}`
+                                          : 'Follow-up date and time not selected'
                                         : 'No follow-up required',
                                     ]
                                       .filter(Boolean)
@@ -1171,14 +1245,14 @@ export default function ConsultationWorkspace({
                   </button>
                   <button
                     className="soft-button"
-                    disabled={clinicalReadOnly || savingDraft || completingVisit}
+                    disabled={!hasEditableConsultation || savingDraft || completingVisit}
                     onClick={saveDraft}
                   >
                     <FileText size={16} /> {savingDraft ? 'Saving…' : 'Save draft'}
                   </button>
                   <button
                     className="primary-button"
-                    disabled={consultationLoading || completingVisit
+                    disabled={!hasEditableConsultation || consultationLoading || completingVisit
                       || (step === 4 && (!appointmentId || savedConsultation?.status === 'COMPLETED'))}
                     onClick={() => step < 4 ? goToStep(step + 1) : completeVisit()}
                   >

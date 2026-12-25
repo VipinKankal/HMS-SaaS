@@ -90,6 +90,7 @@ public class TenantRoleProvisioner {
                             "PATIENT_VITAL_CREATE", "PATIENT_VITAL_UPDATE", "DOCTOR_VIEW",
                             "APPOINTMENT_VIEW", "CLINICAL_CONSULTATION_VIEW",
                             "CLINICAL_DIAGNOSIS_VIEW", "CLINICAL_PRESCRIPTION_VIEW",
+                            "CONSULTATION_CREATE",
                             "DOCTOR_CLINICAL_RECORD_VIEW", "IPD_MEDICAL_CLEARANCE_APPROVE",
                             "CLINICAL_NOTE_VIEW"))),
             Map.entry("RECEPTIONIST",
@@ -158,7 +159,7 @@ public class TenantRoleProvisioner {
             reconcileReceptionistAppointmentOverride(role);
             reconcileRadiologyOperationsPermissions(role);
             reconcileOwnerOrganizationPermissions(role);
-            reconcileDoctorClinicalRecordPermission(role);
+            reconcileDoctorPermissions(role);
             return role;
         }
         Optional<Role> global = roleRepository.findFirstByOrganizationIdIsNullAndCode(roleCode);
@@ -168,7 +169,7 @@ public class TenantRoleProvisioner {
             reconcileReceptionistAppointmentOverride(role);
             reconcileRadiologyOperationsPermissions(role);
             reconcileOwnerOrganizationPermissions(role);
-            reconcileDoctorClinicalRecordPermission(role);
+            reconcileDoctorPermissions(role);
             return role;
         }
         RoleDefinition definition = CATALOG.get(roleCode);
@@ -197,7 +198,7 @@ public class TenantRoleProvisioner {
                 reconcileReceptionistAppointmentOverride(role);
                 reconcileRadiologyOperationsPermissions(role);
                 reconcileOwnerOrganizationPermissions(role);
-                reconcileDoctorClinicalRecordPermission(role);
+                reconcileDoctorPermissions(role);
                 return role;
             }
             throw new IllegalStateException("Role creation race condition: " + e.getMessage());
@@ -206,7 +207,7 @@ public class TenantRoleProvisioner {
         return saved;
     }
 
-    private void reconcileDoctorClinicalRecordPermission(Role role) {
+    private void reconcileDoctorPermissions(Role role) {
         if (!"DOCTOR".equals(role.getCode()) || !STATUS_ACTIVE.equals(role.getStatus())) {
             return;
         }
@@ -214,7 +215,8 @@ public class TenantRoleProvisioner {
         for (RolePermission rolePermission : rolePermissionRepository.findByRoleId(role.getId())) {
             existingPermissionIds.add(rolePermission.getPermissionId());
         }
-        List<Permission> permissions = permissionRepository.findByCodeIn(Set.of("DOCTOR_CLINICAL_RECORD_VIEW"));
+        List<Permission> permissions = permissionRepository.findByCodeIn(
+                Set.of("DOCTOR_CLINICAL_RECORD_VIEW", "CONSULTATION_CREATE"));
         Instant now = Instant.now();
         List<RolePermission> links = new ArrayList<>();
         for (Permission permission : permissions) {

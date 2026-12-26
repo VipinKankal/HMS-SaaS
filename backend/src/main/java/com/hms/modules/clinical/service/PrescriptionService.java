@@ -9,6 +9,8 @@ import java.util.UUID;
 
 import com.hms.modules.clinical.dto.request.PrescriptionItemRequest;
 import com.hms.modules.clinical.dto.request.PrescriptionRequest;
+import com.hms.modules.clinical.dto.request.ConsultationMedicineRequest;
+import com.hms.modules.clinical.dto.response.ConsultationMedicineResponse;
 import com.hms.modules.clinical.dto.response.PrescriptionResponse;
 import com.hms.modules.clinical.entity.Prescription;
 import com.hms.modules.clinical.entity.PrescriptionItem;
@@ -87,6 +89,92 @@ public class PrescriptionService {
         List<PrescriptionItem> items = itemRepository.findByPrescriptionId(saved.getId());
         access.audit("PRESCRIPTION_CREATED", "Prescription", saved.getId(), saved.getPatientId(), null, PrescriptionMapper.toResponse(saved, items));
         return PrescriptionMapper.toResponse(saved, items);
+    }
+
+    @Transactional
+    public List<ConsultationMedicineResponse> saveConsultationMedicines(
+            UUID opdVisitId, List<ConsultationMedicineRequest> medicines, boolean complete) {
+        var visit = access.requireVisit(opdVisitId,
+                complete ? "CONSULTATION_COMPLETE" : "CONSULTATION_CREATE");
+        List<ConsultationMedicineRequest> requested = medicines == null ? List.of() : medicines;
+        Prescription entity = repository.findByOpdVisitId(opdVisitId).stream()
+                .filter(prescription -> "DRAFT".equals(prescription.getStatus()))
+                .max(java.util.Comparator.comparing(prescription -> prescription.getPrescribedAt() == null
+                        ? Instant.MIN : prescription.getPrescribedAt()))
+                .orElse(null);
+        if (entity == null && requested.isEmpty()) return List.of();
+        if (entity != null) {
+            entity = repository.findForUpdate(entity.getId()).orElseThrow(() ->
+                    new ResourceNotFoundException(NOT_FOUND_CODE, "Prescription not found"));
+            if (!"DRAFT".equals(entity.getStatus())) {
+                throw new com.hms.common.exception.InvalidStateTransitionException(
+                        "Finalized prescriptions cannot be changed");
+            }
+        }
+
+        boolean creating = entity == null;
+        com.hms.modules.clinical.dto.response.PrescriptionResponse before;
+        if (entity == null) {
+            before = null;
+        } else {
+            before = PrescriptionMapper.toResponse(
+                    entity,
+                    itemRepository.findByPrescriptionId(entity.getId()));
+        }
+        Instant now = Instant.now();
+        if (entity == null) {
+            entity = new Prescription();
+            entity.setOpdVisitId(opdVisitId);
+            entity.setPatientId(visit.getPatientId());
+            entity.setDoctorId(visit.getDoctorId());
+            entity.setPrescriptionNumber(numbering.next(
+                    "PRESCRIPTION", visit.getOrganizationId(), visit.getBranchId(), "RX-"));
+            entity.setPrescribedAt(now);
+            entity.setCreatedAt(now);
+        } else {
+            itemRepository.deleteAll(itemRepository.findByPrescriptionId(entity.getId()));
+        }
+        entity.setStatus(complete
+                ? (requested.isEmpty() ? "CANCELLED" : "ACTIVE")
+                : "DRAFT");
+        entity.setUpdatedAt(now);
+        Prescription saved = repository.save(entity);
+
+        List<PrescriptionItem> items = requested.stream().map(medicine -> {
+            PrescriptionItem item = new PrescriptionItem();
+            item.setPrescriptionId(saved.getId());
+            item.setMedicineName(medicine.name().trim());
+            item.setDosage(medicine.dose().trim());
+            item.setFrequency(medicine.frequency().trim());
+            item.setDurationValue(medicine.duration());
+            item.setDurationUnit(medicine.durationUnit());
+            item.setFoodTiming(medicine.foodTiming());
+            item.setInstructions(medicine.notes());
+            item.setCreatedAt(now);
+            item.setUpdatedAt(now);
+            return itemRepository.save(item);
+        }).toList();
+        var after = PrescriptionMapper.toResponse(saved, items);
+        access.audit(creating ? "PRESCRIPTION_CREATED" : "PRESCRIPTION_UPDATED",
+                "Prescription", saved.getId(), saved.getPatientId(), before, after);
+        return items.stream().map(item -> new ConsultationMedicineResponse(
+                item.getMedicineName(), item.getDosage(), item.getFrequency(), item.getDurationValue(),
+                item.getDurationUnit(), item.getFoodTiming(), item.getInstructions())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ConsultationMedicineResponse> consultationMedicines(UUID opdVisitId) {
+        access.requireVisit(opdVisitId, "OPD_VIEW");
+        Prescription latest = repository.findByOpdVisitId(opdVisitId).stream()
+                .max(java.util.Comparator.comparing(prescription -> prescription.getPrescribedAt() == null
+                        ? Instant.MIN : prescription.getPrescribedAt()))
+                .orElse(null);
+        if (latest == null || "CANCELLED".equals(latest.getStatus())) return List.of();
+        return itemRepository.findByPrescriptionId(latest.getId()).stream()
+                .map(item -> new ConsultationMedicineResponse(
+                        item.getMedicineName(), item.getDosage(), item.getFrequency(), item.getDurationValue(),
+                        item.getDurationUnit(), item.getFoodTiming(), item.getInstructions()))
+                .toList();
     }
 
     @Transactional

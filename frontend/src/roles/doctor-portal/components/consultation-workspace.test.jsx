@@ -360,27 +360,46 @@ describe('ConsultationWorkspace care templates', () => {
     expect(screen.getByText(/No in-house tests match "absent"/)).toBeInTheDocument();
   });
 
-  it('includes restored investigations in draft-save and completion payloads', async () => {
+  it('hydrates from the API and completes with one request containing the clinical snapshot', async () => {
     const investigation = {
-      tempId: 'external-1',
-      catalogItemId: null,
-      name: 'Outside CBC',
+      id: 'api-investigation-1',
+      catalogItemId: 'catalog-1',
+      name: 'API CBC',
       modality: 'LAB',
-      source: 'EXTERNAL',
-      notes: 'Collect fasting sample',
-      catalogRequested: true,
+      source: 'IN_HOUSE',
+      notes: 'API investigation note',
+      catalogRequested: false,
     };
     const workspace = {
       appointment: { id: 'appointment-1' },
-      consultation: { id: 'consultation-1', status: 'DRAFT' },
+      consultation: {
+        id: 'consultation-1',
+        status: 'DRAFT',
+        chiefComplaint: 'Server complaint',
+        assessment: 'Server assessment',
+        plan: 'Server advice',
+        advice: 'Server advice',
+        examinationNotes: 'Server examination',
+        medicines: [{
+          name: 'Server medicine',
+          dose: '1 tablet',
+          frequency: '1-0-0',
+          duration: 4,
+          durationUnit: 'Days',
+          foodTiming: 'After food',
+          notes: 'Server medicine note',
+        }],
+        followUp: { required: true, date: '2027-01-04', time: '09:15:00' },
+        investigations: [investigation],
+      },
     };
     sessionStorage.setItem('doctor.consultation-draft.appointment-1', JSON.stringify({
-      medicines: [],
-      chiefComplaint: 'Recovered complaint',
-      assessment: 'Recovered assessment',
-      careAdvice: '',
-      clinicalExamination: '',
-      investigations: [investigation],
+      medicines: [{ name: 'Stale medicine' }],
+      chiefComplaint: 'Stale complaint',
+      assessment: 'Stale assessment',
+      careAdvice: 'Stale advice',
+      clinicalExamination: 'Stale examination',
+      investigations: [{ ...investigation, name: 'Stale investigation' }],
     }));
     mocks.fetchDoctorConsultation.mockResolvedValue(workspace);
     mocks.saveDoctorConsultationDraft.mockResolvedValue(workspace);
@@ -398,29 +417,44 @@ describe('ConsultationWorkspace care templates', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await screen.findByText('Clinical draft saved.');
     const expectedPayload = expect.objectContaining({
-      chiefComplaint: 'Recovered complaint',
-      assessment: 'Recovered assessment',
+      chiefComplaint: 'Server complaint',
+      assessment: 'Server assessment',
+      advice: 'Server advice',
+      medicines: [{
+        name: 'Server medicine',
+        dose: '1 tablet',
+        frequency: '1-0-0',
+        duration: 4,
+        durationUnit: 'Days',
+        foodTiming: 'After food',
+        notes: 'Server medicine note',
+      }],
+      followUp: { required: true, date: '2027-01-04', time: '09:15' },
       investigations: [{
-        name: 'Outside CBC',
+        name: 'API CBC',
         modality: 'LAB',
-        source: 'EXTERNAL',
-        catalogItemId: null,
-        notes: 'Collect fasting sample',
-        catalogRequested: true,
+        source: 'IN_HOUSE',
+        catalogItemId: 'catalog-1',
+        notes: 'API investigation note',
+        catalogRequested: false,
       }],
     });
     expect(mocks.saveDoctorConsultationDraft).toHaveBeenCalledWith(
       'appointment-1',
       expectedPayload,
     );
+    expect(sessionStorage.getItem('doctor.consultation-draft.appointment-1')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+    mocks.saveDoctorConsultationDraft.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Complete visit' }));
     await screen.findByText('Consultation completed and saved.');
+    expect(mocks.saveDoctorConsultationDraft).not.toHaveBeenCalled();
     expect(mocks.completeDoctorConsultation).toHaveBeenCalledWith(
       'appointment-1',
       expectedPayload,
     );
+    expect(mocks.completeDoctorConsultation).toHaveBeenCalledTimes(1);
   });
 
   it('previews sidebar templates and applies the default selection', () => {
@@ -555,22 +589,22 @@ describe('ConsultationWorkspace care templates', () => {
   });
 
   it('preserves existing prescriptions and notes while skipping exact duplicates', async () => {
-    sessionStorage.setItem('doctor.consultation-draft.appointment-1', JSON.stringify({
-      medicines: [{
-        id: 'existing-medicine',
-        name: 'Cetirizine',
-        dose: '1 tablet',
-        frequency: '1-0-0',
-        duration: '3',
-        unit: 'Days',
-        foodTiming: 'After food',
-      }],
-      careAdvice: 'Existing advice',
-      clinicalExamination: '<p><strong>Existing clinical note</strong></p>',
-    }));
     mocks.fetchDoctorConsultation.mockResolvedValue({
       appointment: { id: 'appointment-1' },
-      consultation: { id: 'consultation-1', status: 'DRAFT', plan: 'Server advice' },
+      consultation: {
+        id: 'consultation-1',
+        status: 'DRAFT',
+        plan: 'Existing advice',
+        examinationNotes: '<p><strong>Existing clinical note</strong></p>',
+        medicines: [{
+          name: 'Cetirizine',
+          dose: '1 tablet',
+          frequency: '1-0-0',
+          duration: 3,
+          durationUnit: 'Days',
+          foodTiming: 'After food',
+        }],
+      },
     });
     render(
       <ConsultationWorkspace

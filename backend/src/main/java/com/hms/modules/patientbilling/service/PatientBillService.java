@@ -388,7 +388,7 @@ public class PatientBillService {
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "PATIENT_BILL_CREATE", AUDIT_ENTITY_TYPE, savedBill.getId())
                 .withPatient(savedBill.getPatientId()));
-        return get(savedBill.getId());
+        return buildResponse(savedBill);
     }
 
     @Transactional(readOnly = true)

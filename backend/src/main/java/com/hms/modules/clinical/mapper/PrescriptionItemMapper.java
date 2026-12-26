@@ -20,7 +20,8 @@ public final class PrescriptionItemMapper {
                 entity.getQuantity(),
                 entity.getInstructions(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getFoodTiming());
     }
 
     public static void apply(PrescriptionItem entity, PrescriptionItemRequest request) {

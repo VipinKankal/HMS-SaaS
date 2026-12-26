@@ -15,5 +15,15 @@ public record ConsultationRequest(
         @Size(max = 2000) String assessment,
         @Size(max = 2000) String plan,
         @Size(max = 30) String status,
-        @Size(max = 100) List<@Valid InvestigationItemRequest> investigations
-) { }
+        @Size(max = 100) List<@Valid InvestigationItemRequest> investigations,
+        @Size(max = 100) List<@Valid ConsultationMedicineRequest> medicines,
+        @Size(max = 2000) String advice,
+        @Valid ConsultationFollowUpRequest followUp
+) {
+    public ConsultationRequest(UUID doctorId, String chiefComplaint, String historyOfPresentIllness,
+            String examinationNotes, String assessment, String plan, String status,
+            List<InvestigationItemRequest> investigations) {
+        this(doctorId, chiefComplaint, historyOfPresentIllness, examinationNotes, assessment, plan,
+                status, investigations, null, null, null);
+    }
+}

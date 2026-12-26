@@ -113,6 +113,10 @@ const visits = [
   },
 ];
 export default function PatientProfile({ patient, onStartConsultation }) {
+  if (!patient) {
+    return <p className="portal-empty">No patient history is available yet.</p>
+  }
+
   const [currentPage, setCurrentPage] = useState(1)
   const totalPages = Math.ceil(visits.length / visitsPerPage)
   const firstVisitIndex = (currentPage - 1) * visitsPerPage
@@ -132,21 +136,21 @@ export default function PatientProfile({ patient, onStartConsultation }) {
         <section className="patient-profile-identity" aria-label="Patient identity">
           <div className="patient-profile-identity-main">
             <span className="portal-patient-avatar">
-              {patient.name
+              {(patient.name || 'Patient')
                 .split(' ')
                 .map((part) => part[0])
                 .join('')}
             </span>
             <div className="patient-profile-name">
               <div className="patient-profile-name">
-                <h3>{patient.name}</h3>
+                <h3>{patient.name || 'Patient'}</h3>
 
                 <p>
-                  {patient.id}
+                  {patient.id || '—'}
                   <span> · </span>
-                  {patient.age} years
+                  {patient.age ?? '—'} years
                   <span> · </span>
-                  {patient.gender}
+                  {patient.gender || '—'}
                 </p>
               </div>
             </div>
@@ -157,15 +161,15 @@ export default function PatientProfile({ patient, onStartConsultation }) {
           <div className="patient-profile-meta">
             <span>
               <small>DEPARTMENT</small>
-              <b>{patient.department}</b>
+              <b>{patient.department || '—'}</b>
             </span>
             <span>
               <small>LAST VISIT</small>
-              <b>{patient.lastVisit}</b>
+              <b>{patient.lastVisit || '—'}</b>
             </span>
             <span>
               <small>CONTACT</small>
-              <b>{patient.phone}</b>
+              <b>{patient.phone || '—'}</b>
             </span>
           </div>
           <div className="patient-profile-card-heading">

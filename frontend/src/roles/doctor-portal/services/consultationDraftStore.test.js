@@ -37,6 +37,7 @@ describe('consultationDraftStore investigations', () => {
     ];
     const draft = {
       medicines: [],
+      followUp: { required: true, date: '2026-12-28', time: '09:30' },
       chiefComplaint: 'Knee pain',
       assessment: 'Soft tissue injury',
       careAdvice: 'Review next week',
@@ -50,6 +51,7 @@ describe('consultationDraftStore investigations', () => {
       chiefComplaint: 'Knee pain',
       assessment: 'Soft tissue injury',
       careAdvice: 'Review next week',
+      followUp: { required: true, date: '2026-12-28', time: '09:30' },
       clinicalExamination: '<p>Swelling</p>',
       investigations,
     });

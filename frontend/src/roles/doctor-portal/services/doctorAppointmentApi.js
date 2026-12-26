@@ -33,10 +33,12 @@ async function responsePage(response) {
 function mapAppointment(item) {
   return {
     id: item.id,
+    rawStatus: item.status,
     appointmentId: item.id,
     appointmentNumber: item.appointmentNumber,
     patientId: item.patientId,
     patientMrn: item.patientMrn,
+    patientPhone: item.patientPhone,
     patientName: item.patientName,
     patientAge: item.patientAge,
     patientGender: item.patientGender || 'Not recorded',

@@ -16,5 +16,6 @@ public record PrescriptionItemResponse(
         BigDecimal quantity,
         String instructions,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String foodTiming
 ) { }

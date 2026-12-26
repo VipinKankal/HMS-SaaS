@@ -91,7 +91,6 @@ class PatientBillServiceTest {
             ref.set(bill);
             return bill;
         });
-        when(repository.findById(uuid)).thenAnswer(invocation -> Optional.of(ref.get()));
         return ref;
     }
 
@@ -427,6 +426,50 @@ class PatientBillServiceTest {
         assertThatThrownBy(() -> service.list(null, null, 0, 20))
                 .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
         verify(repository, never()).search(any(), any(), any(), any());
+    }
+
+    @Test
+    void clinicalOrderInvoiceCreationDoesNotRequireBillViewPermission() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        UUID chargeId = UUID.randomUUID();
+        UUID billId = UUID.randomUUID();
+        UUID serviceId = UUID.randomUUID();
+        PatientCharge charge = new PatientCharge();
+        charge.setId(chargeId);
+        charge.setOrganizationId(organizationId);
+        charge.setBranchId(branchId);
+        charge.setPatientId(patientId);
+        charge.setOpdVisitId(null);
+        charge.setLaboratoryOrderItemId(UUID.randomUUID());
+        charge.setServiceId(serviceId);
+        charge.setQuantity(BigDecimal.ONE);
+        charge.setUnitPrice(BigDecimal.TEN);
+        charge.setGrossAmount(BigDecimal.TEN);
+        charge.setStatus("ACTIVE");
+        ServiceMaster serviceMaster = new ServiceMaster();
+        serviceMaster.setId(serviceId);
+        serviceMaster.setName("CBC");
+        stubContext(organizationId, branchId, "BL-TEST");
+        AtomicReference<PatientBill> saved = savedBill(billId);
+        when(repository.findById(billId)).thenAnswer(invocation -> Optional.of(saved.get()));
+        when(chargeRepository.findByIdIn(List.of(chargeId))).thenReturn(List.of(charge));
+        when(serviceMasterRepository.findById(serviceId)).thenReturn(Optional.of(serviceMaster));
+        when(radiologyJdbc.queryForObject(any(String.class), eq(BigDecimal.class), any(Object[].class)))
+                .thenReturn(BigDecimal.ZERO);
+        when(radiologyJdbc.queryForObject(any(String.class), eq(String.class), any(Object[].class)))
+                .thenReturn("LABORATORY");
+        lenient().doThrow(new com.hms.common.exception.AuthorizationException("ACCESS_DENIED", "Permission denied"))
+                .when(authorizationService).requirePermission("PATIENT_BILL_VIEW");
+
+        PatientBillResponse response = service.createIssuedForLaboratoryOrder(
+                new PatientBillCreateRequest(
+                        patientId, List.of(chargeId), null, null, null, null, null, null, null));
+
+        assertThat(response.status()).isEqualTo("ISSUED");
+        verify(authorizationService).requireAnyPermission("LAB_ORDER_CREATE", "PATIENT_BILL_CREATE");
+        verify(authorizationService, never()).requirePermission("PATIENT_BILL_VIEW");
     }
 
     @Test

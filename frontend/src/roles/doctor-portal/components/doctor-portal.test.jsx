@@ -40,10 +40,13 @@ vi.mock('../services/doctorPortalApi', async (importOriginal) => ({
 vi.mock('../services/doctorCareTemplateApi', () => mocks);
 vi.mock('./patient-profile', () => ({ default: () => null }));
 vi.mock('./consultation-workspace', () => ({
-  default: ({ appointmentId, patient }) => (
+  default: ({ appointmentId, patient, onCompleted }) => (
     <div>
       Consultation appointment: {appointmentId}
       <span>Consultation patient: {patient?.name || 'none'}</span>
+      <button onClick={() => onCompleted?.({ appointment: { id: appointmentId } })}>
+        Complete mocked consultation
+      </button>
     </div>
   ),
 }));
@@ -78,6 +81,7 @@ function makeAppointments(count) {
     appointmentNumber: `APT-${String(index + 1).padStart(3, '0')}`,
     patientId: `patient-${index + 1}`,
     patientMrn: `MRN-${index + 1}`,
+    patientPhone: `+91 98765 4321${index}`,
     patientName: `Test Patient ${index + 1}`,
     patientAge: 30,
     patientGender: null,
@@ -187,6 +191,16 @@ describe('DoctorPortal route state', () => {
     );
   });
 
+  it('shows completion confirmation after navigating back to refreshed appointments', async () => {
+    renderPortal('/doctor/consultations?appointmentId=appointment-1');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Complete mocked consultation' }));
+
+    expect(await screen.findByText('Consultation completed and saved.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Current path')).toHaveTextContent('/doctor/appointments');
+    expect(await screen.findByText('Completed')).toBeInTheDocument();
+  });
+
   it('updates the URL when navigating to another doctor workspace section', async () => {
     renderPortal('/doctor/consultations?appointmentId=appointment-1');
     await screen.findByText('Consultation appointment: appointment-1');
@@ -248,6 +262,21 @@ describe('DoctorPortal route state', () => {
     expect(screen.queryByText(/Consultation appointment:/)).not.toBeInTheDocument();
   });
 
+  it('does not render a start action for raw NO_SHOW appointments', async () => {
+    mocks.fetchDoctorAppointments.mockResolvedValue([{
+      ...makeAppointments(1)[0],
+      rawStatus: 'NO_SHOW',
+      status: 'Cancelled',
+    }]);
+
+    renderPortal('/doctor/appointments');
+
+    await screen.findByText('APT-001');
+    expect(screen.queryByRole('button', {
+      name: 'Start consultation for Test Patient 1',
+    })).not.toBeInTheDocument();
+  });
+
   it('keeps the paginated row patient during the consultation handoff', async () => {
     const pagedAppointment = {
       ...makeAppointments(1)[0],
@@ -279,7 +308,11 @@ describe('DoctorPortal route state', () => {
     renderPortal('/doctor/appointments');
 
     expect(await screen.findByRole('columnheader', { name: 'Appointment ID' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Patient id' })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Patient ID' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Mobile' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Consultation fee' })).not.toBeInTheDocument();
+    expect(screen.getByText('MRN-1')).toBeInTheDocument();
+    expect(screen.getByText('+91 98765 43210')).toBeInTheDocument();
     expect(screen.getByText('APT-001')).toBeInTheDocument();
     expect(await screen.findByText('Showing 1–7 of 11 appointments · Page 1 of 2'))
       .toBeInTheDocument();

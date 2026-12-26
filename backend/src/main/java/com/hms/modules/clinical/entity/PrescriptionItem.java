@@ -38,6 +38,9 @@ public class PrescriptionItem {
     @Column(name = "duration_unit", nullable = true, columnDefinition = "VARCHAR(30)")
     private String durationUnit;
 
+    @Column(name = "food_timing", length = 100)
+    private String foodTiming;
+
     @Column(name = "quantity", nullable = true, columnDefinition = "NUMERIC(12,3)")
     private BigDecimal quantity;
 
@@ -82,6 +85,9 @@ public class PrescriptionItem {
 
     public String getDurationUnit() { return durationUnit; }
     public void setDurationUnit(String durationUnit) { this.durationUnit = durationUnit; }
+
+    public String getFoodTiming() { return foodTiming; }
+    public void setFoodTiming(String foodTiming) { this.foodTiming = foodTiming; }
 
     public BigDecimal getQuantity() { return quantity; }
     public void setQuantity(BigDecimal quantity) { this.quantity = quantity; }

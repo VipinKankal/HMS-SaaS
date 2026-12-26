@@ -74,6 +74,23 @@ describe('fetchDoctorAppointments', () => {
     });
   });
 
+  it('preserves raw NO_SHOW status for consultation action guards', async () => {
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { content: [{
+          id: 'appointment-no-show',
+          status: 'NO_SHOW',
+        }] },
+      }),
+    });
+
+    await expect(fetchDoctorAppointments()).resolves.toMatchObject([
+      { rawStatus: 'NO_SHOW', status: 'Cancelled' },
+    ]);
+  });
+
   it('requests one server page and preserves the backend page metadata', async () => {
     roleApiFetch.mockResolvedValue({
       ok: true,

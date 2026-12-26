@@ -32,7 +32,10 @@ import MedicineForm from './medicine-form'
 import SearchSuggestions from './search-suggestions'
 import FollowUpScheduler from './follow-up-scheduler'
 import ClinicalNoteEditor, { sanitizeClinicalNoteHtml } from './clinical-note-editor'
-import { readConsultationDraft, writeConsultationDraft } from '../services/consultationDraftStore'
+import {
+  clearConsultationDraft,
+  writeConsultationDraft,
+} from '../services/consultationDraftStore'
 import {
   fetchDoctorConsultation,
   completeDoctorConsultation,
@@ -421,40 +424,32 @@ export default function ConsultationWorkspace({
         setWorkspaceLoadedFor(appointmentId)
         const consultation = workspace.consultation?.id ? workspace.consultation : null
         setSavedConsultation(consultation)
-        const localDraft = readConsultationDraft(appointmentId)
-        setMedicines(localDraft?.medicines || [])
-        setInvestigations((localDraft?.investigations
-          ?? consultation?.investigations
-          ?? []).map(toWorkspaceInvestigation))
+        clearConsultationDraft(appointmentId)
+        setMedicines((consultation?.medicines || []).map((medicine) => ({
+          ...medicine,
+          id: medicine.id || crypto.randomUUID(),
+          duration: medicine.duration == null ? '' : String(medicine.duration),
+          unit: medicine.durationUnit || 'Days',
+          foodTiming: medicine.foodTiming || '',
+          notes: medicine.notes || '',
+        })))
+        setInvestigations((consultation?.investigations || []).map(toWorkspaceInvestigation))
         if (consultation) {
-          setChiefComplaint(localDraft?.chiefComplaint ?? consultation.chiefComplaint ?? '')
+          setChiefComplaint(consultation.chiefComplaint ?? '')
           setClinicalExamination(sanitizeClinicalNoteHtml(
-            localDraft?.clinicalExamination ?? consultation.examinationNotes ?? '',
+            consultation.examinationNotes ?? '',
           ))
-          setDiagnosis(localDraft?.assessment ?? consultation.assessment ?? '')
-          setCareAdvice(localDraft?.careAdvice ?? consultation.plan ?? '')
-        } else if (localDraft) {
-          setChiefComplaint(localDraft.chiefComplaint || '')
-          setClinicalExamination(sanitizeClinicalNoteHtml(localDraft.clinicalExamination || ''))
-          setDiagnosis(localDraft.assessment || '')
-          setCareAdvice(localDraft.careAdvice)
+          setDiagnosis(consultation.assessment ?? '')
+          setCareAdvice(consultation.advice ?? consultation.plan ?? '')
+          setFollowUpRequired(Boolean(consultation.followUp?.required))
+          setFollowUpDate(consultation.followUp?.date || '')
+          setFollowUpTime(consultation.followUp?.time || '')
         }
         draftReadyRef.current = appointmentId
         setDraftHydratedFor(appointmentId)
       })
       .catch((error) => {
         if (!active || controller.signal.aborted) return
-        const localDraft = readConsultationDraft(appointmentId)
-        if (localDraft) {
-          setChiefComplaint(localDraft.chiefComplaint || '')
-          setMedicines(localDraft.medicines)
-          setInvestigations((localDraft.investigations || []).map(toWorkspaceInvestigation))
-          setClinicalExamination(sanitizeClinicalNoteHtml(localDraft.clinicalExamination || ''))
-          setDiagnosis(localDraft.assessment || '')
-          setCareAdvice(localDraft.careAdvice)
-          draftReadyRef.current = appointmentId
-          setDraftHydratedFor(appointmentId)
-        }
         setWorkflowError(error.message || 'Consultation details could not be loaded.')
       })
       .finally(() => {
@@ -473,11 +468,16 @@ export default function ConsultationWorkspace({
       chiefComplaint,
       assessment: diagnosis,
       careAdvice,
+      followUp: {
+        required: followUpRequired,
+        date: followUpDate,
+        time: followUpTime,
+      },
       clinicalExamination: sanitizeClinicalNoteHtml(clinicalExamination),
       investigations,
     })
   }, [appointmentId, careAdvice, chiefComplaint, clinicalExamination, diagnosis,
-    draftHydratedFor, investigations, medicines])
+    draftHydratedFor, followUpDate, followUpRequired, followUpTime, investigations, medicines])
 
   const draftRequest = () => ({
     doctorId: savedConsultation?.doctorId || workspaceAppointment?.doctorId,
@@ -486,7 +486,22 @@ export default function ConsultationWorkspace({
     examinationNotes: sanitizeClinicalNoteHtml(clinicalExamination),
     assessment: diagnosis,
     plan: careAdvice,
+    advice: careAdvice,
     status: 'DRAFT',
+    medicines: medicines.map((medicine) => ({
+      name: medicine.name,
+      dose: medicine.dose,
+      frequency: medicine.frequency,
+      duration: Number(medicine.duration),
+      durationUnit: medicine.unit,
+      foodTiming: medicine.foodTiming,
+      notes: medicine.notes || '',
+    })),
+    followUp: {
+      required: followUpRequired,
+      date: followUpRequired ? followUpDate || null : null,
+      time: followUpRequired ? followUpTime?.slice(0, 5) || null : null,
+    },
     investigations: investigations.map((item) => ({
       name: item.name,
       modality: item.modality,
@@ -510,6 +525,7 @@ export default function ConsultationWorkspace({
       const workspace = await saveDoctorConsultationDraft(appointmentId, draftRequest())
       setSavedConsultation(workspace.consultation)
       setWorkspaceAppointment(workspace.appointment)
+      clearConsultationDraft(appointmentId)
       setWorkflowMessage('Clinical draft saved.')
     } catch (error) {
       setWorkflowError(error.message || 'Clinical draft could not be saved.')
@@ -528,11 +544,10 @@ export default function ConsultationWorkspace({
     setWorkflowError('')
     setWorkflowMessage('')
     try {
-      const draft = await saveDoctorConsultationDraft(appointmentId, draftRequest())
-      setSavedConsultation(draft.consultation)
       const completed = await completeDoctorConsultation(appointmentId, draftRequest())
       setSavedConsultation(completed.consultation)
       setWorkspaceAppointment(completed.appointment)
+      clearConsultationDraft(appointmentId)
       setWorkflowMessage('Consultation completed and saved.')
       onCompleted?.(completed)
     } catch (error) {

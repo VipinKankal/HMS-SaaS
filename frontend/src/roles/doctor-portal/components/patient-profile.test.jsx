@@ -17,6 +17,12 @@ const patient = {
 }
 
 describe('PatientProfile', () => {
+  it('renders an empty state when no patient is available', () => {
+    render(<PatientProfile onStartConsultation={vi.fn()} />)
+
+    expect(screen.getByText('No patient history is available yet.')).toBeTruthy()
+  })
+
   it('keeps visit history and removes the patient files section', () => {
     render(
       <PatientProfile patient={patient} onStartConsultation={vi.fn()} />

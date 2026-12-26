@@ -605,6 +605,7 @@ public class AppointmentService {
         UUID branchId = authorizationService.requireBranchId();
         return jdbc.query(
                 "select a.id, p.uhid patient_mrn, concat_ws(' ', p.first_name, p.middle_name, p.last_name) patient_name, "
+                        + "coalesce(contact.contact_value, '') patient_phone, "
                         + "coalesce(date_part('year', age(current_date, p.date_of_birth))::int, p.estimated_age_years) patient_age, "
                         + "coalesce(gm.name, gm.code) patient_gender, "
                         + "concat_ws(' ', u.first_name, u.last_name) doctor_name, d.name department_name, at.name appointment_type_name, "
@@ -615,6 +616,9 @@ public class AppointmentService {
                         + "pb.bill_number, receipt.receipt_number, pb.id patient_bill_id, "
                         + "pb.grand_total total_amount "
                         + "from appointments a join patients p on p.id=a.patient_id "
+                        + "left join lateral (select c.contact_value from patient_contacts c "
+                        + "where c.patient_id=p.id and upper(c.contact_type) in ('PHONE','MOBILE') "
+                        + "order by c.is_primary desc nulls last, c.created_at desc nulls last limit 1) contact on true "
                         + "left join gender_masters gm on gm.id=p.gender_id "
                         + "join doctor_profiles dp on dp.id=a.doctor_id join users u on u.id=dp.user_id "
                         + "join departments d on d.id=a.department_id join appointment_types at on at.id=a.appointment_type_id "
@@ -646,7 +650,7 @@ public class AppointmentService {
                     Map<UUID, Map<String, Object>> result = new HashMap<>();
                     while (resultSet.next()) {
                         Map<String, Object> row = new HashMap<>();
-                        for (String column : List.of("patient_mrn", "patient_name", "patient_age", "patient_gender",
+                        for (String column : List.of("patient_mrn", "patient_name", "patient_phone", "patient_age", "patient_gender",
                                 "doctor_name", "department_name",
                                 "appointment_type_name", "booking_fee", "opd_token", "queue_status",
                                 "gross_collected", "total_refunded", "outstanding_amount", "bill_number",

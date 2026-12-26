@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.UUID;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 @Entity
 @Table(name = "consultations")
@@ -42,6 +43,15 @@ public class Consultation {
 
     @Column(name = "plan", nullable = true, columnDefinition = "TEXT")
     private String plan;
+
+    @Column(name = "follow_up_required", nullable = false)
+    private boolean followUpRequired;
+
+    @Column(name = "follow_up_date")
+    private LocalDate followUpDate;
+
+    @Column(name = "follow_up_time")
+    private LocalTime followUpTime;
 
     @OneToMany(mappedBy = "consultation", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("createdAt ASC, id ASC")
@@ -104,6 +114,13 @@ public class Consultation {
 
     public String getPlan() { return plan; }
     public void setPlan(String plan) { this.plan = plan; }
+
+    public boolean isFollowUpRequired() { return followUpRequired; }
+    public void setFollowUpRequired(boolean followUpRequired) { this.followUpRequired = followUpRequired; }
+    public LocalDate getFollowUpDate() { return followUpDate; }
+    public void setFollowUpDate(LocalDate followUpDate) { this.followUpDate = followUpDate; }
+    public LocalTime getFollowUpTime() { return followUpTime; }
+    public void setFollowUpTime(LocalTime followUpTime) { this.followUpTime = followUpTime; }
 
     public List<ConsultationInvestigation> getInvestigations() { return investigations; }
     public void setInvestigations(List<ConsultationInvestigation> investigations) {

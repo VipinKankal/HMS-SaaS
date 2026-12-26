@@ -91,6 +91,7 @@ public class TenantRoleProvisioner {
                             "APPOINTMENT_VIEW", "CLINICAL_CONSULTATION_VIEW",
                             "CLINICAL_DIAGNOSIS_VIEW", "CLINICAL_PRESCRIPTION_VIEW",
                             "CONSULTATION_CREATE", "CONSULTATION_COMPLETE",
+                            "LAB_ORDER_CREATE", "RADIOLOGY_ORDER_CREATE",
                             "DOCTOR_CLINICAL_RECORD_VIEW", "IPD_MEDICAL_CLEARANCE_APPROVE",
                             "CLINICAL_NOTE_VIEW"))),
             Map.entry("RECEPTIONIST",
@@ -217,6 +218,7 @@ public class TenantRoleProvisioner {
         }
         List<Permission> permissions = permissionRepository.findByCodeIn(Set.of(
                 "OPD_VIEW", "CONSULTATION_CREATE", "CONSULTATION_COMPLETE",
+                "LAB_ORDER_CREATE", "RADIOLOGY_ORDER_CREATE",
                 "DOCTOR_CLINICAL_RECORD_VIEW"));
         Instant now = Instant.now();
         List<RolePermission> links = new ArrayList<>();
@@ -251,6 +253,7 @@ public class TenantRoleProvisioner {
                 "PATIENT_REFUND_NON_CONSULTATION_APPROVE",
                 "PATIENT_REFUND_NON_CONSULTATION_PROCESS"));
         Set<UUID> obsoleteIds = obsoletePermissions.stream()
+                .filter(java.util.Objects::nonNull)
                 .map(permission -> permission.getId())
                 .collect(java.util.stream.Collectors.toSet());
         rolePermissionRepository.findByRoleId(role.getId()).stream()
@@ -282,7 +285,8 @@ public class TenantRoleProvisioner {
             return;
         }
         Set<UUID> existingPermissionIds = rolePermissionRepository.findByRoleId(role.getId()).stream()
-                .map(RolePermission::getPermissionId)
+                .filter(java.util.Objects::nonNull)
+                .map(rolePermission -> rolePermission.getPermissionId())
                 .collect(java.util.stream.Collectors.toSet());
         List<RolePermission> links = permissionRepository
                 .findByCodeIn(Set.of("APPOINTMENT_AVAILABILITY_OVERRIDE")).stream()
@@ -306,7 +310,8 @@ public class TenantRoleProvisioner {
             return;
         }
         Set<UUID> existingPermissionIds = rolePermissionRepository.findByRoleId(role.getId()).stream()
-                .map(RolePermission::getPermissionId)
+                .filter(java.util.Objects::nonNull)
+                .map(rolePermission -> rolePermission.getPermissionId())
                 .collect(java.util.stream.Collectors.toSet());
         List<RolePermission> links = permissionRepository.findByCodeIn(
                 Set.of("PACS_STUDY_CREATE", "RADIOLOGY_REPORT_FINALIZE")).stream()

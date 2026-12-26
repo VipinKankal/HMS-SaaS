@@ -4,14 +4,20 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.common.exception.AuthorizationException;
 import com.hms.modules.appointment.dto.response.AppointmentResponse;
 import com.hms.modules.clinical.dto.request.ConsultationRequest;
+import com.hms.modules.clinical.dto.request.ConsultationFollowUpRequest;
+import com.hms.modules.clinical.dto.request.ConsultationMedicineRequest;
 import com.hms.modules.clinical.dto.request.InvestigationItemRequest;
 import com.hms.modules.clinical.dto.response.ConsultationResponse;
+import com.hms.modules.clinical.dto.response.ConsultationMedicineResponse;
 import com.hms.modules.clinical.entity.Consultation;
 import com.hms.modules.clinical.repository.ConsultationRepository;
 import com.hms.modules.clinical.service.ConsultationService;
+import com.hms.modules.clinical.service.PrescriptionService;
+import com.hms.modules.laboratory.service.LabOrderService;
 import com.hms.modules.opd.entity.OpdVisit;
 import com.hms.modules.opd.repository.OpdVisitRepository;
 import com.hms.modules.opd.service.OpdVisitService;
+import com.hms.modules.radiology.service.RadiologyOrderService;
 import com.hms.security.AuthorizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +25,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,8 +52,12 @@ class DoctorConsultationWorkflowServiceTest {
     private final OpdVisitService opdVisits = mock(OpdVisitService.class);
     private final ConsultationRepository consultations = mock(ConsultationRepository.class);
     private final ConsultationService consultationService = mock(ConsultationService.class);
+    private final PrescriptionService prescriptions = mock(PrescriptionService.class);
+    private final LabOrderService labOrders = mock(LabOrderService.class);
+    private final RadiologyOrderService radiologyOrders = mock(RadiologyOrderService.class);
     private final DoctorConsultationWorkflowService service = new DoctorConsultationWorkflowService(
-            authorization,jdbc,appointments,visits,opdVisits,consultations,consultationService);
+            authorization,jdbc,appointments,visits,opdVisits,consultations,consultationService,
+            prescriptions,labOrders,radiologyOrders);
 
     @BeforeEach
     void setUp() {
@@ -88,6 +100,17 @@ class DoctorConsultationWorkflowServiceTest {
         verify(authorization).requireRole("DOCTOR");
         verify(authorization).requirePermission("CONSULTATION_CREATE");
         verifyNoInteractions(jdbc, appointments, visits, opdVisits, consultations, consultationService);
+    }
+
+    @Test
+    void startRejectsNoShowAppointments() {
+        when(appointments.get(appointmentId)).thenReturn(appointment("NO_SHOW"));
+
+        assertThatThrownBy(() -> service.start(appointmentId))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .hasMessageContaining("cannot be started");
+
+        verifyNoInteractions(visits, consultations, consultationService, opdVisits);
     }
 
     @Test
@@ -204,6 +227,75 @@ class DoctorConsultationWorkflowServiceTest {
     }
 
     @Test
+    void completeRejectsWeekendFollowUpBeforeSavingAnyClinicalChanges() {
+        OpdVisit visit = visit("IN_CONSULTATION");
+        Consultation encounter = new Consultation();
+        encounter.setId(consultationId);
+        encounter.setOpdVisitId(visitId);
+        encounter.setStatus("DRAFT");
+        when(appointments.get(appointmentId)).thenReturn(appointment("IN_CONSULTATION"));
+        when(visits.findByAppointmentId(appointmentId)).thenReturn(Optional.of(visit));
+        when(consultations.findByOpdVisitId(visitId)).thenReturn(List.of(encounter));
+        var request = new ConsultationRequest(doctorUserId, "Pain", null, null, null, null,
+                "DRAFT", List.of(), List.of(), "Advice",
+                new ConsultationFollowUpRequest(true, LocalDate.of(2026, 12, 26), LocalTime.of(9, 0)));
+
+        assertThatThrownBy(() -> service.complete(appointmentId, request))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .hasMessageContaining("weekdays");
+
+        verify(consultationService, never()).update(any(), any());
+        verify(consultationService, never()).complete(any());
+    }
+
+    @Test
+    void completeCommitsMedicinesAndCreatesOrdersForInHouseInvestigations() {
+        OpdVisit visit = visit("IN_CONSULTATION");
+        Consultation encounter = new Consultation();
+        encounter.setId(consultationId);
+        encounter.setOpdVisitId(visitId);
+        encounter.setStatus("DRAFT");
+        when(appointments.get(appointmentId)).thenReturn(appointment("IN_CONSULTATION"));
+        when(visits.findByAppointmentId(appointmentId)).thenReturn(Optional.of(visit));
+        when(consultations.findByOpdVisitId(visitId)).thenReturn(List.of(encounter));
+        when(consultationService.update(eq(consultationId), any()))
+                .thenReturn(consultation("DRAFT"));
+        when(consultationService.complete(consultationId)).thenReturn(consultation("COMPLETED"));
+        when(appointments.completeFromDoctorWorkflow(appointmentId)).thenReturn(appointment("COMPLETED"));
+        var medicine = new ConsultationMedicineRequest(
+                "Medicine", "1 tablet", "1-0-0", 5, "Days", "After food", "With water");
+        var lab = new InvestigationItemRequest(
+                "CBC", "LAB", "IN_HOUSE", UUID.randomUUID(), null, false);
+        var radiology = new InvestigationItemRequest(
+                "X-ray", "RADIOLOGY", "IN_HOUSE", UUID.randomUUID(), null, false);
+        var external = new InvestigationItemRequest(
+                "External panel", "LAB", "EXTERNAL", null, null, false);
+        var request = new ConsultationRequest(doctorUserId, "Pain", null, null, "Assessment",
+                "Advice", "DRAFT", List.of(lab, radiology, external), List.of(medicine), "Advice",
+                new ConsultationFollowUpRequest(true, LocalDate.of(2026, 12, 28), LocalTime.of(9, 0)));
+        when(prescriptions.saveConsultationMedicines(visitId, List.of(medicine), true))
+                .thenReturn(List.of(new ConsultationMedicineResponse(
+                        "Medicine", "1 tablet", "1-0-0", 5, "Days", "After food", "With water")));
+
+        var result = service.complete(appointmentId, request);
+
+        assertThat(result.consultation().status()).isEqualTo("COMPLETED");
+        assertThat(result.consultation().medicines()).hasSize(1);
+        ArgumentCaptor<ConsultationRequest> clinicalSnapshot = ArgumentCaptor.forClass(ConsultationRequest.class);
+        verify(consultationService).update(eq(consultationId), clinicalSnapshot.capture());
+        assertThat(clinicalSnapshot.getValue().advice()).isEqualTo("Advice");
+        assertThat(clinicalSnapshot.getValue().followUp()).isEqualTo(
+                new ConsultationFollowUpRequest(true, LocalDate.of(2026, 12, 28), LocalTime.of(9, 0)));
+        verify(prescriptions).saveConsultationMedicines(visitId, List.of(medicine), true);
+        verify(labOrders).create(argThat(order -> order.items().size() == 1
+                && order.items().getFirst().labTestMasterId().equals(lab.catalogItemId())));
+        verify(radiologyOrders).create(argThat(order ->
+                order.procedureId().equals(radiology.catalogItemId())));
+        verify(opdVisits).updateStatus(visitId, "COMPLETED");
+        verify(appointments).completeFromDoctorWorkflow(appointmentId);
+    }
+
+    @Test
     void anotherDoctorsAppointmentIsNotRevealedOrStarted() {
         when(jdbc.queryForList(anyString(),any(Object[].class))).thenReturn(List.of());
 
@@ -229,7 +321,7 @@ class DoctorConsultationWorkflowServiceTest {
     private AppointmentResponse appointment(String status) {
         return new AppointmentResponse(appointmentId,organizationId,branchId,patientId,UUID.randomUUID(),
                 UUID.randomUUID(),UUID.randomUUID(),"APT-1",Instant.now(),Instant.now().plusSeconds(1800),
-                status,null,doctorUserId,Instant.now(),Instant.now(),"Patient","MRN-1",34,"F",
+                status,null,doctorUserId,Instant.now(),Instant.now(),"Patient","MRN-1","+91 98765 43210",34,"F",
                 "Doctor","Medicine","Consultation",null,null,null,null,null,null,null,status,
                 UUID.randomUUID(),"NEW",
                 new java.math.BigDecimal("500"),"INR",7,null,true,Instant.now(),"Hospital Visit",

@@ -484,7 +484,7 @@ export default function DoctorPortal() {
               age: item.patientAge ?? '—',
               gender: item.patientGender || 'Not recorded',
               department: item.department || '—',
-              phone: '',
+              phone: item.patientPhone || '',
               lastVisit: 'Assigned appointment',
               status: 'Active',
             })
@@ -673,7 +673,7 @@ export default function DoctorPortal() {
         age: appointment.patientAge ?? '—',
         gender: appointment.patientGender || '—',
         department: appointment.department || '—',
-        phone: '',
+        phone: appointment.patientPhone || '',
       }
     },
     [appointments, patients],
@@ -959,6 +959,9 @@ export default function DoctorPortal() {
               setAppointments((current) => current.map((item) =>
                 item.id === workspace.appointment.id ? { ...item, status: 'Completed' } : item
               ))
+              navigate('Appointments')
+              notify('Consultation completed and saved.')
+              sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY)
             }}
             onNavigate={(page) => navigate(page)}
           />
@@ -1181,10 +1184,20 @@ export default function DoctorPortal() {
             </>
           )}
           {section === 'Patient History' && (
-            <PatientProfile
-              patient={patients[0]}
-              onStartConsultation={() => navigate('Consultations')}
-            />
+            patients[0] ? (
+              <PatientProfile
+                patient={patients[0]}
+                onStartConsultation={() => navigate('Consultations')}
+              />
+            ) : (
+              <Panel kicker="PATIENT RECORDS" title="Patient history">
+                {appointmentsLoading || portalListLoading ? (
+                  <p role="status">Loading patient history…</p>
+                ) : (
+                  <p className="portal-empty">No patient history is available yet.</p>
+                )}
+              </Panel>
+            )
           )}
           {section === 'Lab & Radiology' && (
             <>
@@ -1708,8 +1721,9 @@ function AppointmentTable({
             <th>Time</th>
             <th>Appointment ID</th>
             <th>Patient</th>
+            <th>Patient ID</th>
+            <th>Mobile</th>
             {!compact && <th>Type</th>}
-            <th>Consultation fee</th>
             <th>Status</th>
             {onStartConsultation && (
               <th className="portal-appointment-action">Action</th>
@@ -1736,6 +1750,8 @@ function AppointmentTable({
                     <small>{current.age} years · {current.gender}</small>
                   </button>
                 </td>
+                <td>{current.displayId || current.id || item.patientMrn || item.patientId || '—'}</td>
+                <td>{current.phone || item.patientPhone || '—'}</td>
                 {!compact && (
                   <td>
                     <span
@@ -1745,13 +1761,13 @@ function AppointmentTable({
                     </span>
                   </td>
                 )}
-                <td>{formatConsultationFee(item.consultationFee, item.currency)}</td>
                 <td>
                   <Status>{item.status}</Status>
                 </td>
                 {onStartConsultation && (
                   <td className="portal-appointment-action">
-                    {!['Completed', 'Cancelled'].includes(item.status) && (
+                    {!['Completed', 'Cancelled'].includes(item.status)
+                      && !['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(item.rawStatus) && (
                       <button
                         className="portal-row-button"
                         onClick={() => onStartConsultation(current, item.type, item)}

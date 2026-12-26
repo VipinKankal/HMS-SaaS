@@ -172,6 +172,16 @@ class TenantRoleProvisionerPolicyTest {
                 clinicalRecordView.setCode("DOCTOR_CLINICAL_RECORD_VIEW");
                 clinicalRecordView.setStatus("ACTIVE");
 
+                Permission labOrderCreate = new Permission();
+                labOrderCreate.setId(UUID.randomUUID());
+                labOrderCreate.setCode("LAB_ORDER_CREATE");
+                labOrderCreate.setStatus("ACTIVE");
+
+                Permission radiologyOrderCreate = new Permission();
+                radiologyOrderCreate.setId(UUID.randomUUID());
+                radiologyOrderCreate.setCode("RADIOLOGY_ORDER_CREATE");
+                radiologyOrderCreate.setStatus("ACTIVE");
+
                 RoleRepository roles = mock(RoleRepository.class);
                 PermissionRepository permissions = mock(PermissionRepository.class);
                 RolePermissionRepository rolePermissions = mock(RolePermissionRepository.class);
@@ -180,9 +190,11 @@ class TenantRoleProvisionerPolicyTest {
                 when(rolePermissions.findByRoleId(doctor.getId())).thenReturn(List.of());
                 Set<String> expectedCodes = Set.of(
                                 "OPD_VIEW", "CONSULTATION_CREATE", "CONSULTATION_COMPLETE",
+                                "LAB_ORDER_CREATE", "RADIOLOGY_ORDER_CREATE",
                                 "DOCTOR_CLINICAL_RECORD_VIEW");
                 when(permissions.findByCodeIn(expectedCodes)).thenReturn(List.of(
-                                opdView, consultationCreate, consultationComplete, clinicalRecordView));
+                                opdView, consultationCreate, consultationComplete,
+                                labOrderCreate, radiologyOrderCreate, clinicalRecordView));
 
                 TenantRoleProvisioner provisioner = new TenantRoleProvisioner(
                                 roles, permissions, rolePermissions, mock(UserRoleRepository.class),
@@ -195,9 +207,10 @@ class TenantRoleProvisionerPolicyTest {
                                 ArgumentCaptor.forClass(Iterable.class);
                 verify(rolePermissions).saveAll(links.capture());
                 assertThat(links.getValue()).extracting(
-                                com.hms.security.rbac.entity.RolePermission::getPermissionId)
+                                rolePermission -> rolePermission.getPermissionId())
                                 .containsExactlyInAnyOrder(
                                                 opdView.getId(), consultationCreate.getId(),
-                                                consultationComplete.getId(), clinicalRecordView.getId());
+                                                consultationComplete.getId(), labOrderCreate.getId(),
+                                                radiologyOrderCreate.getId(), clinicalRecordView.getId());
         }
 }

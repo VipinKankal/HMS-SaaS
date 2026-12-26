@@ -32,7 +32,7 @@ export default defineConfig({
   server: {
     port: PORT,
     host: true,
-    allowedHosts: ['localhost', '.localhost'],
+    allowedHosts: ['localhost', '.localhost', 'host.docker.internal'],
     proxy: {
       '/api': {
         target: 'http://localhost:8080',

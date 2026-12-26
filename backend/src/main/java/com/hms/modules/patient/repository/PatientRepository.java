@@ -33,6 +33,19 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
             UUID organizationId, UUID branchId, String firstName, String lastName, LocalDate dateOfBirth);
 
     @Query("""
+            select count(c) from PatientContact c
+            join c.patient p
+            where p.organizationId = :organizationId
+              and (:branchId is null or p.branchId = :branchId)
+              and c.contactType = 'MOBILE'
+              and c.contactValue = :mobileNumber
+            """)
+    long countByOrganizationBranchAndMobileNumber(
+            @Param("organizationId") UUID organizationId,
+            @Param("branchId") UUID branchId,
+            @Param("mobileNumber") String mobileNumber);
+
+    @Query("""
             select p from Patient p
             where p.organizationId = :organizationId
               and (cast(:status as string) is null or p.status = :status)

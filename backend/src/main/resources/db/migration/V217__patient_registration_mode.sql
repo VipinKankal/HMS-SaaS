@@ -1,0 +1,2 @@
+ALTER TABLE patients
+    ADD COLUMN registration_mode VARCHAR(30) NOT NULL DEFAULT 'STANDARD';

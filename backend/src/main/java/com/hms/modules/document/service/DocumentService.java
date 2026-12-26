@@ -3,18 +3,25 @@ package com.hms.modules.document.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.BusinessValidationException;
+import com.hms.common.exception.ExternalServiceException;
 import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.common.exception.UnauthorizedException;
 import com.hms.common.pagination.PageRequests;
 import com.hms.common.response.PageResponse;
 import com.hms.security.AuthorizationService;
@@ -31,6 +38,7 @@ import com.hms.modules.document.repository.DocumentRepository;
 import com.hms.modules.document.repository.DocumentTypeRepository;
 import com.hms.modules.document.repository.DocumentVersionRepository;
 import com.hms.modules.document.util.StorageKeyFactory;
+import com.hms.modules.patient.entity.Patient;
 /**
  * Document management service (§40, §58).
  *
@@ -46,6 +54,9 @@ public class DocumentService {
     static final String PERMISSION_UPLOAD = "DOCUMENT_UPLOAD";
     static final String PERMISSION_DELETE = "DOCUMENT_DELETE";
     static final String PERMISSION_DOWNLOAD = "DOCUMENT_DOWNLOAD";
+    private static final String PATIENT_VIEW = "PATIENT_VIEW";
+    private static final String PATIENT_CREATE = "PATIENT_CREATE";
+    private static final String PATIENT_ID_PROOF = "PATIENT_ID_PROOF";
 
     private static final String AUDIT_MODULE = "DOCUMENT";
     private static final String ENTITY_TYPE = "Document";
@@ -54,6 +65,8 @@ public class DocumentService {
     private static final String DEFAULT_VISIBILITY = "PRIVATE";
     private static final String NOT_FOUND_CODE = "DOCUMENT_NOT_FOUND";
     private static final String CONTENT_INVALID_CODE = "DOCUMENT_CONTENT_INVALID";
+    private static final long MAX_PATIENT_ID_PROOF_SIZE = 5L * 1024 * 1024;
+    private static final String PATIENT_NOT_FOUND_CODE = "PATIENT_NOT_FOUND";
 
     private final DocumentRepository documentRepository;
     private final DocumentVersionRepository versionRepository;
@@ -89,6 +102,10 @@ public class DocumentService {
     public DocumentResponse create(DocumentCreateRequest request) {
         authorizationService.requirePermission(PERMISSION_UPLOAD);
         UUID organizationId = authorizationService.requireOrganizationId();
+        if (isPatientIdProofType(request.entityType())) {
+            throw new BusinessValidationException(CONTENT_INVALID_CODE,
+                    "Patient ID proof documents must use the patient document endpoint");
+        }
         if (request.patientId() != null) {
             patientRepository.findById(request.patientId())
                     .filter(patient -> organizationId.equals(patient.getOrganizationId()))
@@ -136,12 +153,105 @@ public class DocumentService {
     }
 
     @Transactional
+    public DocumentResponse createPatientIdProof(UUID patientId, String documentType, MultipartFile file) {
+        authorizationService.requirePermission(PATIENT_CREATE);
+        Patient patient = requireScopedPatient(patientId);
+        ValidatedPatientIdProof proof = validatePatientIdProof(documentType, file);
+        UUID organizationId = patient.getOrganizationId();
+        String storageKey = keyFactory.newKey(organizationId, proof.fileName());
+        storage.store(storageKey, proof.content());
+
+        Instant now = Instant.now();
+        Document document = new Document();
+        document.setOrganizationId(organizationId);
+        document.setBranchId(patient.getBranchId());
+        document.setPatientId(patient.getId());
+        document.setEntityType(PATIENT_ID_PROOF);
+        document.setEntityId(patient.getId());
+        document.setTitle("Patient ID proof - " + proof.documentType());
+        document.setFileName(proof.fileName());
+        document.setMimeType(proof.mimeType());
+        document.setFileSize((long) proof.content().length);
+        document.setStorageProvider(storage.providerName());
+        document.setStorageKey(storageKey);
+        document.setStatus(STATUS_ACTIVE);
+        document.setVisibility(DEFAULT_VISIBILITY);
+        document.setCreatedBy(authorizationService.currentUserId());
+        document.setCreatedAt(now);
+        document.setUpdatedAt(now);
+        Document saved = documentRepository.save(document);
+
+        DocumentVersion savedVersion = versionRepository.save(newVersion(saved.getId(), 1,
+                proof.fileName(), proof.mimeType(), (long) proof.content().length,
+                storageKey, checksum(proof.content()), now));
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "PATIENT_ID_PROOF_UPLOADED", ENTITY_TYPE, saved.getId())
+                .withPatient(patient.getId())
+                .withSnapshot(null, java.util.Map.of("documentType", proof.documentType(), "version", 1)));
+        return DocumentMapper.toResponse(saved, savedVersion);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DocumentResponse> listPatientIdProofs(UUID patientId) {
+        authorizationService.requirePermission(PATIENT_VIEW);
+        Patient patient = requireScopedPatient(patientId);
+        return documentRepository.findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(
+                        patient.getId(), patient.getOrganizationId()).stream()
+                .filter(document -> isPatientIdProof(document)
+                        && Objects.equals(document.getBranchId(), patient.getBranchId())
+                        && STATUS_ACTIVE.equals(document.getStatus()))
+                .map(document -> DocumentMapper.toResponse(document, currentVersion(document.getId())))
+                .toList();
+    }
+
+    @Transactional
+    public DownloadContent viewPatientIdProof(UUID patientId, UUID documentId) {
+        authorizationService.requirePermission(PATIENT_VIEW);
+        Patient patient = requireScopedPatient(patientId);
+        Document document = requirePatientIdProof(patient, documentId);
+        requireActive(document);
+        DocumentVersion current = currentVersion(documentId);
+        if (current == null) {
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Document not found");
+        }
+        byte[] content = storage.retrieve(current.getStorageKey());
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "PATIENT_ID_PROOF_VIEWED", ENTITY_TYPE, documentId)
+                .withPatient(patient.getId()));
+        return new DownloadContent(current.getFileName(), current.getMimeType(), content);
+    }
+
+    @Transactional
+    public void deletePatientIdProof(UUID patientId, UUID documentId) {
+        authorizationService.requirePermission(PATIENT_CREATE);
+        Patient patient = requireScopedPatient(patientId);
+        Document document = requirePatientIdProof(patient, documentId);
+        List<DocumentVersion> versions = versionRepository.findByDocumentIdOrderByVersionNumberAsc(documentId);
+        Set<String> storageKeys = versions.stream()
+                .map(version -> version.getStorageKey())
+                .filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        if (storageKeys.isEmpty() && document.getStorageKey() != null) {
+            storageKeys = Set.of(document.getStorageKey());
+        }
+        for (String storageKey : storageKeys) {
+            storage.delete(storageKey);
+        }
+        versionRepository.deleteAll(versions);
+        documentRepository.delete(document);
+        auditService.record(AuditService.AuditEntry.of(
+                        AUDIT_MODULE, "PATIENT_ID_PROOF_DELETED", ENTITY_TYPE, documentId)
+                .withPatient(patient.getId()));
+    }
+
+    @Transactional
     public DocumentResponse addVersion(UUID documentId, DocumentVersionRequest request) {
         authorizationService.requirePermission(PERMISSION_UPLOAD);
         UUID organizationId = authorizationService.requireOrganizationId();
         Document document = documentRepository.findForUpdate(documentId, organizationId)
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Document not found"));
         requireBranch(document);
+        requireNotPatientIdProof(document);
         if (!STATUS_ACTIVE.equals(document.getStatus())) {
             throw new BusinessValidationException("DOCUMENT_ARCHIVED", "Archived documents cannot be changed");
         }
@@ -178,6 +288,7 @@ public class DocumentService {
     public DocumentResponse get(UUID documentId) {
         authorizationService.requirePermission(PERMISSION_VIEW);
         Document document = requireDocument(documentId, authorizationService.requireOrganizationId());
+        requireNotPatientIdProof(document);
         DocumentVersion current = currentVersion(documentId);
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "DOCUMENT_VIEWED", ENTITY_TYPE, documentId)
@@ -190,7 +301,8 @@ public class DocumentService {
         authorizationService.requirePermission(PERMISSION_VIEW);
         UUID organizationId = authorizationService.requireOrganizationId();
         return PageResponse.from(
-                documentRepository.findAccessible(organizationId, authorizationService.currentUser().branch().orElse(null), PageRequests.of(page, size)),
+                documentRepository.findAccessibleExcludingPatientIdProof(
+                        organizationId, authorizationService.currentUser().branch().orElse(null), PageRequests.of(page, size)),
                 document -> DocumentMapper.toResponse(document, currentVersion(document.getId())));
     }
 
@@ -200,7 +312,7 @@ public class DocumentService {
         UUID organizationId = authorizationService.requireOrganizationId();
         return documentRepository.findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(patientId, organizationId)
                 .stream()
-                .filter(this::accessibleBranch)
+                .filter(document -> accessibleBranch(document) && !isPatientIdProof(document))
                 .map(document -> DocumentMapper.toResponse(document, currentVersion(document.getId())))
                 .toList();
     }
@@ -210,7 +322,7 @@ public class DocumentService {
         authorizationService.requirePermission(PERMISSION_VIEW);
         UUID organizationId = authorizationService.requireOrganizationId();
         return documentRepository.findByEntityTypeAndEntityIdAndOrganizationIdOrderByCreatedAtDesc(entityType, entityId, organizationId).stream()
-                .filter(this::accessibleBranch)
+                .filter(document -> accessibleBranch(document) && !isPatientIdProof(document))
                 .map(document -> DocumentMapper.toResponse(document, currentVersion(document.getId())))
                 .toList();
     }
@@ -219,6 +331,7 @@ public class DocumentService {
     public List<DocumentVersionResponse> listVersions(UUID documentId) {
         authorizationService.requirePermission(PERMISSION_VIEW);
         Document document = requireDocument(documentId, authorizationService.requireOrganizationId());
+        requireNotPatientIdProof(document);
         return versionRepository.findByDocumentIdOrderByVersionNumberAsc(document.getId()).stream()
                 .map(DocumentMapper::toVersionResponse)
                 .toList();
@@ -228,6 +341,7 @@ public class DocumentService {
     public DocumentResponse archive(UUID documentId) {
         authorizationService.requirePermission(PERMISSION_DELETE);
         Document document = requireDocument(documentId, authorizationService.requireOrganizationId());
+        requireNotPatientIdProof(document);
         document.setStatus(STATUS_ARCHIVED);
         document.setUpdatedAt(Instant.now());
         documentRepository.save(document);
@@ -244,6 +358,7 @@ public class DocumentService {
     public DocumentDownloadResponse issueDownload(UUID documentId) {
         authorizationService.requirePermission(PERMISSION_DOWNLOAD);
         Document document = requireDocument(documentId, authorizationService.requireOrganizationId());
+        requireNotPatientIdProof(document);
         requireActive(document);
         DocumentVersion current = currentVersion(documentId);
         DocumentAccessTokenService.IssuedToken issued = tokenService.issue(documentId);
@@ -272,6 +387,10 @@ public class DocumentService {
         }
         Document document = documentRepository.findById(documentId)
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Document not found"));
+        if (isPatientIdProof(document)) {
+            throw new UnauthorizedException("DOCUMENT_ACCESS_DENIED",
+                    "Patient ID proof documents require patient-scoped access");
+        }
         if (!STATUS_ACTIVE.equals(document.getStatus())) {
             throw new ResourceNotFoundException(NOT_FOUND_CODE, "Document not found");
         }
@@ -307,6 +426,126 @@ public class DocumentService {
         if (!accessibleBranch(document)) {
             throw new ResourceNotFoundException(NOT_FOUND_CODE, "Document not found");
         }
+    }
+
+    private Patient requireScopedPatient(UUID patientId) {
+        UUID organizationId = authorizationService.requireOrganizationId();
+        boolean broadBranchScope = authorizationService.hasRole("HOSPITAL_OWNER")
+                || authorizationService.hasRole("SUPER_ADMIN");
+        var patient = broadBranchScope
+                ? patientRepository.findByIdAndOrganizationId(patientId, organizationId)
+                : patientRepository.findByIdAndOrganizationIdAndBranchId(
+                        patientId, organizationId, authorizationService.requireBranchId());
+        return patient.orElseThrow(() ->
+                new ResourceNotFoundException(PATIENT_NOT_FOUND_CODE, "Patient not found"));
+    }
+
+    private Document requirePatientIdProof(Patient patient, UUID documentId) {
+        return documentRepository.findByIdAndOrganizationId(documentId, patient.getOrganizationId())
+                .filter(document -> patient.getId().equals(document.getPatientId())
+                        && Objects.equals(patient.getBranchId(), document.getBranchId())
+                        && isPatientIdProof(document))
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_CODE, "Document not found"));
+    }
+
+    private static void requireNotPatientIdProof(Document document) {
+        if (isPatientIdProof(document)) {
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "Document not found");
+        }
+    }
+
+    private static boolean isPatientIdProof(Document document) {
+        return isPatientIdProofType(document.getEntityType());
+    }
+
+    private static boolean isPatientIdProofType(String entityType) {
+        return entityType != null && PATIENT_ID_PROOF.equalsIgnoreCase(entityType);
+    }
+
+    private static ValidatedPatientIdProof validatePatientIdProof(String documentType, MultipartFile file) {
+        if (file == null || file.isEmpty() || file.getSize() <= 0) {
+            throw new BusinessValidationException(CONTENT_INVALID_CODE, "Document content is required");
+        }
+        if (file.getSize() > MAX_PATIENT_ID_PROOF_SIZE) {
+            throw new BusinessValidationException(CONTENT_INVALID_CODE, "Each document must be 5 MB or smaller");
+        }
+        String fileName = safeFileName(file.getOriginalFilename());
+        String extension = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        String expectedMimeType = switch (extension) {
+            case "pdf" -> "application/pdf";
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "png" -> "image/png";
+            default -> throw new BusinessValidationException(CONTENT_INVALID_CODE,
+                    "Only PDF, JPEG, and PNG documents are allowed");
+        };
+        String mimeType = file.getContentType();
+        if (mimeType == null || !expectedMimeType.equalsIgnoreCase(mimeType)) {
+            throw new BusinessValidationException(CONTENT_INVALID_CODE,
+                    "Document type and file extension do not match");
+        }
+        String normalizedType = normalizeIdProofType(documentType);
+        byte[] content;
+        try {
+            content = file.getBytes();
+        } catch (IOException exception) {
+            throw new ExternalServiceException("DOCUMENT_CONTENT_READ_FAILED",
+                    "Uploaded document could not be read", exception);
+        }
+        if (content.length == 0 || content.length > MAX_PATIENT_ID_PROOF_SIZE
+                || !hasExpectedSignature(content, expectedMimeType)) {
+            throw new BusinessValidationException(CONTENT_INVALID_CODE,
+                    "Uploaded document content is invalid");
+        }
+        return new ValidatedPatientIdProof(normalizedType, fileName, expectedMimeType, content);
+    }
+
+    private static String safeFileName(String originalFileName) {
+        if (originalFileName == null || originalFileName.isBlank()) {
+            throw new BusinessValidationException(CONTENT_INVALID_CODE, "A document file name is required");
+        }
+        String baseName = originalFileName.replace('\\', '/');
+        baseName = baseName.substring(baseName.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}]", "_");
+        if (baseName.isBlank() || baseName.length() > 500) {
+            throw new BusinessValidationException(CONTENT_INVALID_CODE, "Document file name is invalid");
+        }
+        return baseName;
+    }
+
+    private static String normalizeIdProofType(String documentType) {
+        if (documentType == null || documentType.isBlank()) {
+            return "Unspecified ID proof";
+        }
+        return switch (documentType.trim().toLowerCase(Locale.ROOT)) {
+            case "aadhaar card" -> "Aadhaar Card";
+            case "pan card" -> "PAN Card";
+            case "voter id" -> "Voter ID";
+            case "driving licence" -> "Driving Licence";
+            case "passport" -> "Passport";
+            case "other government id" -> "Other Government ID";
+            default -> throw new BusinessValidationException(CONTENT_INVALID_CODE,
+                    "ID proof type is not supported");
+        };
+    }
+
+    private static boolean hasExpectedSignature(byte[] content, String mimeType) {
+        return switch (mimeType) {
+            case "application/pdf" -> content.length >= 5
+                    && content[0] == '%' && content[1] == 'P' && content[2] == 'D'
+                    && content[3] == 'F' && content[4] == '-';
+            case "image/jpeg" -> content.length >= 3
+                    && (content[0] & 0xFF) == 0xFF && (content[1] & 0xFF) == 0xD8
+                    && (content[2] & 0xFF) == 0xFF;
+            case "image/png" -> content.length >= 8
+                    && (content[0] & 0xFF) == 0x89 && content[1] == 'P' && content[2] == 'N'
+                    && content[3] == 'G' && (content[4] & 0xFF) == 0x0D
+                    && (content[5] & 0xFF) == 0x0A && (content[6] & 0xFF) == 0x1A
+                    && (content[7] & 0xFF) == 0x0A;
+            default -> false;
+        };
+    }
+
+    private record ValidatedPatientIdProof(String documentType, String fileName, String mimeType,
+                                           byte[] content) {
     }
 
     private void requireActive(Document document) {

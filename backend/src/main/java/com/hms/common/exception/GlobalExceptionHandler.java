@@ -32,6 +32,12 @@ public class GlobalExceptionHandler {
                 "VALIDATION_ERROR", "Request validation failed", requestId(request)));
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiErrorResponse> handleUploadTooLarge(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(ApiErrorResponse.failure(
+                "DOCUMENT_CONTENT_INVALID", "Each document must be 5 MB or smaller", requestId(request)));
+    }
+
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     ResponseEntity<ApiErrorResponse> handleIntegrityConflict(HttpServletRequest request) {
         // Never echo SQL, constraint names or conflicting tenant data.

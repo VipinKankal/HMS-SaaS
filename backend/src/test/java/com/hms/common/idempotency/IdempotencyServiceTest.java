@@ -9,12 +9,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hms.security.AuthenticatedUser;
 import com.hms.security.AuthorizationService;
 import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -28,9 +30,7 @@ class IdempotencyServiceTest {
         ObjectMapper mapper = new ObjectMapper();
         AuthorizationService authorization = mock(AuthorizationService.class);
         doNothing().when(authorization).requirePermission("PATIENT_PAYMENT_CREATE");
-        when(authorization.requireOrganizationId()).thenReturn(UUID.randomUUID());
-        when(authorization.requireBranchId()).thenReturn(UUID.randomUUID());
-        when(authorization.currentUserId()).thenReturn(UUID.randomUUID());
+        mockTenantIdentity(authorization, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
 
         IdempotencyService service = new IdempotencyService(jdbc, mapper, authorization);
 
@@ -73,9 +73,7 @@ class IdempotencyServiceTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         ObjectMapper mapper = new ObjectMapper();
         AuthorizationService authorization = mock(AuthorizationService.class);
-        when(authorization.requireOrganizationId()).thenReturn(UUID.randomUUID());
-        when(authorization.requireBranchId()).thenReturn(UUID.randomUUID());
-        when(authorization.currentUserId()).thenReturn(UUID.randomUUID());
+        mockTenantIdentity(authorization, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         IdempotencyService service = new IdempotencyService(jdbc, mapper, authorization);
         Map<String, Object> request = Map.of("paymentId", "payment-1");
         String requestHash = invokeHash(service, mapper.writeValueAsString(request));
@@ -108,9 +106,7 @@ class IdempotencyServiceTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         ObjectMapper mapper = new ObjectMapper();
         AuthorizationService authorization = mock(AuthorizationService.class);
-        when(authorization.requireOrganizationId()).thenReturn(UUID.randomUUID());
-        when(authorization.requireBranchId()).thenReturn(UUID.randomUUID());
-        when(authorization.currentUserId()).thenReturn(UUID.randomUUID());
+        mockTenantIdentity(authorization, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         IdempotencyService service = new IdempotencyService(jdbc, mapper, authorization);
         Map<String, Object> originalRequest = Map.of("paymentId", "payment-1", "amount", 10);
         String originalHash = invokeHash(service, mapper.writeValueAsString(originalRequest));
@@ -136,5 +132,13 @@ class IdempotencyServiceTest {
         Method method = IdempotencyService.class.getDeclaredMethod("hash", String.class);
         method.setAccessible(true);
         return (String) method.invoke(service, json);
+    }
+
+    private static void mockTenantIdentity(
+            AuthorizationService authorization, UUID organizationId, UUID branchId, UUID userId) {
+        when(authorization.requireOrganizationId()).thenReturn(organizationId);
+        when(authorization.currentUserId()).thenReturn(userId);
+        when(authorization.currentUser()).thenReturn(new AuthenticatedUser(
+                userId, organizationId, branchId, Set.of(), Set.of(), 0));
     }
 }

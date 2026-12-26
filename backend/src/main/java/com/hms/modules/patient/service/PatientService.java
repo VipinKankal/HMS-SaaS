@@ -27,6 +27,7 @@ import com.hms.modules.patient.mapper.PatientMapper;
 import com.hms.modules.patient.dto.request.PatientRequest;
 import com.hms.modules.patient.dto.response.PatientResponse;
 import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.common.idempotency.IdempotencyService;
 import com.hms.modules.master.repository.BloodGroupMasterRepository;
 import com.hms.modules.master.repository.GenderMasterRepository;
 import com.hms.modules.patient.dto.request.PatientRegistrationRules;
@@ -50,19 +51,22 @@ public class PatientService {
     private final AuditService auditService;
     private final GenderMasterRepository genderMasterRepository;
     private final BloodGroupMasterRepository bloodGroupMasterRepository;
+    private final IdempotencyService idempotencyService;
 
     public PatientService(PatientRepository repository,
             NumberingService numberingService,
             AuthorizationService authorizationService,
             AuditService auditService,
             GenderMasterRepository genderMasterRepository,
-            BloodGroupMasterRepository bloodGroupMasterRepository) {
+            BloodGroupMasterRepository bloodGroupMasterRepository,
+            IdempotencyService idempotencyService) {
         this.repository = repository;
         this.numberingService = numberingService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.genderMasterRepository = genderMasterRepository;
         this.bloodGroupMasterRepository = bloodGroupMasterRepository;
+        this.idempotencyService = idempotencyService;
     }
 
     @Transactional(readOnly = true)
@@ -138,6 +142,24 @@ public class PatientService {
     @Transactional
     public PatientResponse create(PatientRequest request) {
         authorizationService.requirePermission("PATIENT_CREATE");
+        return createAuthorized(request);
+    }
+
+    @Transactional
+    public PatientResponse create(PatientRequest request, String idempotencyKey) {
+        if (idempotencyKey == null) {
+            return create(request);
+        }
+        return idempotencyService.executeWithAuthorization(
+                idempotencyKey,
+                "PATIENT_CREATE",
+                request,
+                PatientResponse.class,
+                () -> authorizationService.requirePermission("PATIENT_CREATE"),
+                () -> createAuthorized(request));
+    }
+
+    private PatientResponse createAuthorized(PatientRequest request) {
         validateRegistration(request);
         UUID organizationId = authorizationService.requireOrganizationId();
         UUID branchId = branchScope();
@@ -155,10 +177,29 @@ public class PatientService {
                     "A patient with the generated UHID already exists");
         }
         Patient entity = new Patient();
-        PatientMapper.apply(entity, request);
+        PatientRequest registrationRequest = request;
+        if ("EMERGENCY".equalsIgnoreCase(request.registrationMode())) {
+            registrationRequest = new PatientRequest(
+                    blankToNull(request.firstName()) == null ? "Unknown" : request.firstName(),
+                    request.middleName(),
+                    blankToNull(request.lastName()) == null ? "Emergency Patient" : request.lastName(),
+                    request.dateOfBirth(),
+                    request.genderId(),
+                    request.bloodGroupId(),
+                    request.maritalStatus(),
+                    request.occupation(),
+                    request.registrationMode(),
+                    request.mobileNumber(),
+                    request.phoneCountryCode());
+        }
+        PatientMapper.apply(entity, registrationRequest);
         entity.setOrganizationId(organizationId);
         entity.setBranchId(branchId);
+        entity.setRegisteredBy(authorizationService.currentUserId());
         entity.setRegistrationPath(DEFAULT_REGISTRATION_PATH);
+        entity.setRegistrationMode(request.registrationMode() == null
+                ? "STANDARD"
+                : request.registrationMode().toUpperCase(Locale.ROOT));
         entity.setUhid(uhid);
         entity.setStatus(DEFAULT_STATUS);
         Instant now = Instant.now();
@@ -168,6 +209,17 @@ public class PatientService {
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "PATIENT_CREATE", AUDIT_ENTITY_TYPE, saved.getId()));
         return PatientMapper.toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasDuplicateMobile(String mobileNumber) {
+        authorizationService.requirePermission("PATIENT_CREATE");
+        if (!PatientRegistrationRules.isValidPhone(mobileNumber, "IN")) {
+            throw new BusinessValidationException("PATIENT_MOBILE_INVALID",
+                    "Enter a valid mobile number for the selected country");
+        }
+        return repository.countByOrganizationBranchAndMobileNumber(
+                authorizationService.requireOrganizationId(), branchScope(), mobileNumber) > 0;
     }
 
     @Transactional
@@ -222,8 +274,9 @@ public class PatientService {
     }
 
     private void validateRegistration(PatientRequest request) {
-        if (!PatientRegistrationRules.isValidName(request.firstName())
-                || !PatientRegistrationRules.isValidName(request.lastName())
+        boolean emergency = "EMERGENCY".equalsIgnoreCase(request.registrationMode());
+        if (!PatientRegistrationRules.isValidRegistrationName(request.firstName(), !emergency)
+                || !PatientRegistrationRules.isValidRegistrationName(request.lastName(), !emergency)
                 || request.middleName() != null && !request.middleName().isBlank()
                         && !PatientRegistrationRules.isValidName(request.middleName())) {
             throw new BusinessValidationException("PATIENT_NAME_INVALID",

@@ -51,7 +51,9 @@ public class IdempotencyService {
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}")) {
             throw new BusinessValidationException("INVALID_IDEMPOTENCY_KEY", "Idempotency-Key must contain 1 to 128 letters, digits, dots, underscores, colons or hyphens");
         }
-        String scope = authorization.requireOrganizationId() + ":" + authorization.requireBranchId()
+        var branch = authorization.currentUser().branch().orElse(null);
+        String branchScope = branch == null ? "ALL_BRANCHES" : branch.toString();
+        String scope = authorization.requireOrganizationId() + ":" + branchScope
                 + ":" + authorization.currentUserId() + ":" + operation;
         String hash = hash(serialize(request));
         jdbc.queryForObject("SELECT count(*) FROM pg_advisory_xact_lock(hashtextextended(?, 0))",

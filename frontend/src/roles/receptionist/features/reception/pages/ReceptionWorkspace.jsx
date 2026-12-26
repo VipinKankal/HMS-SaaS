@@ -265,9 +265,13 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
     location.pathname === '/receptionist/appointments' && searchParams.get('booking') === 'new';
   const patientProfileId =
     location.pathname === '/receptionist/patients' ? searchParams.get('patientId') : null;
-  const [patientRegistrationType, setPatientRegistrationType] = useState(null);
+  const registrationMode = searchParams.get('registration');
+  const patientRegistrationType = ['normal', 'emergency'].includes(registrationMode)
+    ? registrationMode
+    : null;
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [toast, setToast] = useState('');
+  const [patientDirectoryRefreshKey, setPatientDirectoryRefreshKey] = useState(0);
 
   function navigate(label) {
     const route =
@@ -281,7 +285,6 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
         'IPD Management': 'ipd',
       }[label] || 'dashboard';
     routerNavigate(`/receptionist/${route}`);
-    setPatientRegistrationType(null);
   }
 
   function updateSearchParameter(key, value, replace = false) {
@@ -296,6 +299,29 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
       },
       { replace }
     );
+  }
+
+  function openPatientRegistration(mode) {
+    const params = new URLSearchParams(location.search);
+    params.delete('patientId');
+    params.set('registration', mode);
+    routerNavigate({
+      pathname: location.pathname,
+      search: `?${params.toString()}`,
+      hash: location.hash,
+    });
+  }
+
+  function closePatientRegistration(patientId = null) {
+    const params = new URLSearchParams(location.search);
+    params.delete('registration');
+    if (patientId) params.set('patientId', patientId);
+    else params.delete('patientId');
+    routerNavigate({
+      pathname: location.pathname,
+      search: params.toString() ? `?${params.toString()}` : '',
+      hash: location.hash,
+    }, { replace: true });
   }
 
   function showToast(message) {
@@ -391,23 +417,18 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
             patientRegistrationType ? (
               <PatientRegistrationPage
                 mode={patientRegistrationType}
-                onCancel={() => setPatientRegistrationType(null)}
+                onCancel={() => closePatientRegistration()}
                 onToast={showToast}
                 onRegister={(patient) => {
-                  setPatientRegistrationType(null);
-                  updateSearchParameter('patientId', patient.backendId);
+                  setPatientDirectoryRefreshKey((key) => key + 1);
+                  closePatientRegistration(patient.backendId);
                 }}
               />
             ) : (
               <PatientManagement
-                onNewPatient={() => {
-                  updateSearchParameter('patientId', null, true);
-                  setPatientRegistrationType('normal');
-                }}
-                onEmergencyRegistration={() => {
-                  updateSearchParameter('patientId', null, true);
-                  setPatientRegistrationType('emergency');
-                }}
+                refreshKey={patientDirectoryRefreshKey}
+                onNewPatient={() => openPatientRegistration('normal')}
+                onEmergencyRegistration={() => openPatientRegistration('emergency')}
                 onToast={showToast}
                 initialProfilePatientId={patientProfileId}
                 onProfileOpened={(patientId) => updateSearchParameter('patientId', patientId)}

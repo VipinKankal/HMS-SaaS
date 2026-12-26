@@ -193,14 +193,18 @@ describe('patientMappers', () => {
         middleName: '',
         lastName: 'Verma',
         phone: '9876543210',
+        dateOfBirth: '2000-01-01',
+        genderId: 'gender-female',
         status: 'ACTIVE',
-      })
+      }, { genderMasters: [{ id: 'gender-female', name: 'Female' }] })
     ).toMatchObject({
       id: 'UH-0001',
       backendId: 'row-1',
       name: 'Asha Verma',
       initials: 'AV',
-      provider: 'Contact details on file',
+      mobile: '—',
+      gender: 'Female',
+      provider: '',
       status: 'Active',
     });
   });

@@ -121,7 +121,7 @@ function validIdentifier(type, value) {
 
 export function validateRegistrationForm(
   form = {},
-  { genderMasters = [], bloodGroupMasters = [] } = {}
+  { genderMasters = [], bloodGroupMasters = [], hasIdProofDocument = false } = {}
 ) {
   const errors = {};
   const requiredNames = [
@@ -166,9 +166,11 @@ export function validateRegistrationForm(
   if (!validPostalCode(form.pin, form.country)) {
     errors.pin = `Enter a valid ${text(form.country) || 'selected-country'} postal code.`;
   }
-  if (Boolean(text(form.idType)) !== Boolean(text(form.idNumber))) {
+  const hasIdType = Boolean(text(form.idType));
+  const hasIdNumber = Boolean(text(form.idNumber));
+  if ((hasIdType && !hasIdNumber && !hasIdProofDocument) || (!hasIdType && hasIdNumber)) {
     errors.idNumber = 'Select an ID proof type and enter its number, or leave both empty.';
-  } else if (text(form.idType) && !validIdentifier(form.idType, form.idNumber)) {
+  } else if (hasIdType && hasIdNumber && !validIdentifier(form.idType, form.idNumber)) {
     errors.idNumber = 'Enter an ID number in the selected proof type format.';
   }
   if (!form.consent) errors.consent = 'Patient registration consent is required.';
@@ -210,11 +212,11 @@ function resolveBloodGroupId(bloodGroupMasters, label) {
 
 export function buildRegistrationPayload(
   form = {},
-  { mode = 'normal', genderMasters = [], bloodGroupMasters = [] } = {}
+  { mode = 'normal', genderMasters = [], bloodGroupMasters = [], hasIdProofDocument = false } = {}
 ) {
   const emergency = mode === 'emergency';
   if (!emergency) {
-    const errors = validateRegistrationForm(form, { genderMasters, bloodGroupMasters });
+    const errors = validateRegistrationForm(form, { genderMasters, bloodGroupMasters, hasIdProofDocument });
     const firstError = Object.values(errors)[0];
     if (firstError) throw new Error(firstError);
   }
@@ -342,7 +344,7 @@ export function buildRegistrationPayload(
   };
 }
 
-export function toUiPatient(row = {}) {
+export function toUiPatient(row = {}, { genderMasters = [] } = {}) {
   const name =
     [row.firstName, row.middleName, row.lastName].map(text).filter(Boolean).join(' ') ||
     'Unnamed patient';
@@ -352,9 +354,14 @@ export function toUiPatient(row = {}) {
     backendId: row.id,
     name,
     initials: initialsOf(name),
+    mobile: '—',
+    age: Number.isInteger(row.estimatedAgeYears)
+      ? `${row.estimatedAgeYears} years`
+      : row.dateOfBirth ? `${calculateAgeFromDob(row.dateOfBirth)} years` : '—',
+    gender: genderMasters.find((master) => master.id === row.genderId)?.name || '—',
     time: '',
     visit: active ? 'Active patient' : 'Inactive patient',
-    provider: text(row.mobileNumber) || 'Contact details on file',
+    provider: '',
     status: active ? 'Active' : 'Inactive',
     color: colorFor(name),
   };

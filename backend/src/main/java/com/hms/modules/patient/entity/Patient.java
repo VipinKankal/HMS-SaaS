@@ -31,7 +31,7 @@ public class Patient {
     @Column(name = "middle_name", nullable = true, columnDefinition = "VARCHAR(100)")
     private String middleName;
 
-    @Column(name = "last_name", nullable = false, columnDefinition = "VARCHAR(100)")
+    @Column(name = "last_name", nullable = true, columnDefinition = "VARCHAR(100)")
     private String lastName;
 
     @Column(name = "date_of_birth", nullable = true, columnDefinition = "DATE")
@@ -61,6 +61,8 @@ public class Patient {
     @Column(name = "emergency_contact_relationship") private String emergencyContactRelationship;
     @Column(name = "guardian_name") private String guardianName;
     @Column(name = "registration_path") private String registrationPath;
+    @Column(name = "registration_mode", nullable = false, columnDefinition = "VARCHAR(30)")
+    private String registrationMode;
 
     @Column(name = "status", nullable = false, columnDefinition = "VARCHAR(30)")
     private String status;
@@ -84,6 +86,9 @@ public class Patient {
     protected void assignId() {
         if (id == null) {
             id = UUID.randomUUID();
+        }
+        if (registrationMode == null) {
+            registrationMode = "STANDARD";
         }
     }
 
@@ -133,6 +138,7 @@ public class Patient {
     public String getEmergencyContactRelationship() { return emergencyContactRelationship; } public void setEmergencyContactRelationship(String v) { emergencyContactRelationship=v; }
     public String getGuardianName() { return guardianName; } public void setGuardianName(String v) { guardianName=v; }
     public String getRegistrationPath() { return registrationPath; } public void setRegistrationPath(String v) { registrationPath=v; }
+    public String getRegistrationMode() { return registrationMode; } public void setRegistrationMode(String v) { registrationMode=v; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

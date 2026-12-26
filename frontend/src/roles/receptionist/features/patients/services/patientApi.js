@@ -28,6 +28,15 @@ export async function fetchPatientDirectory({
   return readApiResponse(response, 'Patient directory');
 }
 
+export async function fetchPatientMobileDuplicate(mobileNumber) {
+  const params = new URLSearchParams({ mobileNumber });
+  const response = await receptionistFetch(
+    `/api/v1/patients/duplicate-mobile?${params.toString()}`,
+    { method: 'GET' }
+  );
+  return readApiResponse(response, 'Patient mobile duplicate check');
+}
+
 export async function fetchGenderMasters({ signal } = {}) {
   const response = await receptionistFetch('/api/v1/gender-masters?status=ACTIVE&page=0&size=50', {
     method: 'GET',
@@ -70,40 +79,70 @@ export async function fetchPatientProfile(patientId, { signal } = {}) {
   };
 }
 
-export async function registerPatient(payload) {
-  const { contacts = [], identifiers = [], consents = [], ...patientRequest } = payload;
+export async function registerPatient(payload, idempotencyKey) {
+  const {
+    contacts = [],
+    identifiers = [],
+    consents = [],
+    idProofDocuments = [],
+    idProofType = '',
+    ...patientRequest
+  } = payload;
   const response = await receptionistFetch('/api/v1/patients', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify(patientRequest),
   });
   const patient = await readApiResponse(response, 'Patient registration');
-  const linkedResults = await Promise.allSettled([
-    ...contacts.map((contact) =>
-      receptionistFetch(`/api/v1/patients/${encodeURIComponent(patient.id)}/contacts`, {
+  const linkedOperations = [
+    ...contacts.map((contact) => ({
+      request: () => receptionistFetch(`/api/v1/patients/${encodeURIComponent(patient.id)}/contacts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(contact),
-      }).then((linkedResponse) => readApiResponse(linkedResponse, 'Patient contact registration'))
-    ),
-    ...identifiers.map((identifier) =>
-      receptionistFetch(`/api/v1/patients/${encodeURIComponent(patient.id)}/identifiers`, {
+      }).then((linkedResponse) => readApiResponse(linkedResponse, 'Patient contact registration')),
+    })),
+    ...identifiers.map((identifier) => ({
+      request: () => receptionistFetch(`/api/v1/patients/${encodeURIComponent(patient.id)}/identifiers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(identifier),
-      }).then((linkedResponse) => readApiResponse(linkedResponse, 'Patient identifier registration'))
-    ),
-    ...consents.map((consent) =>
-      receptionistFetch(`/api/v1/patients/${encodeURIComponent(patient.id)}/consents`, {
+      }).then((linkedResponse) => readApiResponse(linkedResponse, 'Patient identifier registration')),
+    })),
+    ...consents.map((consent) => ({
+      request: () => receptionistFetch(`/api/v1/patients/${encodeURIComponent(patient.id)}/consents`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(consent),
-      }).then((linkedResponse) => readApiResponse(linkedResponse, 'Patient consent registration'))
-    ),
-  ]);
-  const failures = linkedResults.filter((result) => result.status === 'rejected');
+      }).then((linkedResponse) => readApiResponse(linkedResponse, 'Patient consent registration')),
+    })),
+    ...idProofDocuments.map((file) => ({
+      file,
+      request: () => {
+        const formData = new FormData();
+        formData.append('file', file, file.name);
+        formData.append('documentType', idProofType);
+        return receptionistFetch(`/api/v1/patients/${encodeURIComponent(patient.id)}/documents`, {
+          method: 'POST',
+          body: formData,
+        }).then((linkedResponse) => readApiResponse(linkedResponse, 'Patient ID proof upload'));
+      },
+    })),
+  ];
+  const linkedResults = await Promise.allSettled(
+    linkedOperations.map(({ request }) => Promise.resolve().then(request))
+  );
   return {
     ...patient,
-    registrationWarnings: failures.map((result) => result.reason?.message || 'A linked patient detail was not saved.'),
+    registrationWarnings: linkedResults.flatMap((result, index) => {
+      if (result.status !== 'rejected') return [];
+      const { file } = linkedOperations[index];
+      return [file
+        ? `ID proof document "${file.name}" could not be uploaded. Please re-upload it.`
+        : result.reason?.message || 'A linked patient detail was not saved.'];
+    }),
   };
 }

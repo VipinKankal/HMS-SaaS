@@ -262,6 +262,7 @@ class DatabaseFoundationIntegrationTests {
         expected.get("patients").put("emergency_contact_relationship", typeExpectation("VARCHAR(50)", "UNSPECIFIED"));
         expected.get("patients").put("guardian_name", typeExpectation("VARCHAR(150)", "UNSPECIFIED"));
         expected.get("patients").put("registration_path", typeExpectation("VARCHAR(30)", "YES"));
+        expected.get("patients").put("registration_mode", typeExpectation("VARCHAR(30)", "YES"));
         expected.get("appointments").put("consultation_currency", typeExpectation("CHAR(3)", "UNSPECIFIED"));
         expected.get("appointments").put("consultation_fee_snapshot", typeExpectation("NUMERIC(19,4)", "UNSPECIFIED"));
         expected.get("appointments").put("consultation_fee_type", typeExpectation("VARCHAR(20)", "UNSPECIFIED"));

@@ -19,5 +19,6 @@ public record PatientResponse(
         String status,
         Instant deceasedAt,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String registrationMode
 ) { }

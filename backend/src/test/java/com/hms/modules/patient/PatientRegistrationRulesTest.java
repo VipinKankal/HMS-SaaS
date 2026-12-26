@@ -11,6 +11,8 @@ class PatientRegistrationRulesTest {
     void validatesUnicodeNamesAndRejectsDigits() {
         assertThat(PatientRegistrationRules.isValidName("गजानन ओ'नील-Patel")).isTrue();
         assertThat(PatientRegistrationRules.isValidName("Asha2")).isFalse();
+        assertThat(PatientRegistrationRules.isValidRegistrationName("", false)).isTrue();
+        assertThat(PatientRegistrationRules.isValidRegistrationName("", true)).isFalse();
     }
 
     @Test

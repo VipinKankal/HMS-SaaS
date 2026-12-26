@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -59,9 +60,17 @@ public class PatientController {
     @PostMapping
     public ResponseEntity<ApiResponse<PatientResponse>> create(
             @Valid @RequestBody PatientRequest request,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
-                service.create(request), "Patient created", requestId));
+                service.create(request, idempotencyKey), "Patient created", requestId));
+    }
+    @GetMapping("/duplicate-mobile")
+    public ResponseEntity<ApiResponse<Boolean>> hasDuplicateMobile(
+            @RequestParam String mobileNumber,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.hasDuplicateMobile(mobileNumber), "Mobile duplicate check completed", requestId));
     }
     @PutMapping("/{patientId}")
     public ResponseEntity<ApiResponse<PatientResponse>> update(

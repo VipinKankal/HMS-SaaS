@@ -11,6 +11,12 @@ public final class PatientRegistrationRules {
         return value != null && value.matches("[\\p{L}\\p{M} .'-]+");
     }
 
+    public static boolean isValidRegistrationName(String value, boolean required) {
+        return value == null || value.isBlank()
+                ? !required
+                : isValidName(value);
+    }
+
     public static boolean isSupportedCountryCode(String countryCode) {
         return "IN".equalsIgnoreCase(countryCode);
     }

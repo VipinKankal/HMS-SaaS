@@ -6,9 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -78,9 +80,28 @@ class DocumentServiceTest {
 
     private void stubIdentity() {
         lenient().when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        lenient().when(authorizationService.requireBranchId()).thenReturn(branchId);
         lenient().when(authorizationService.currentUser()).thenReturn(user());
         lenient().when(authorizationService.currentUserId()).thenReturn(userId);
         lenient().when(storage.providerName()).thenReturn("local");
+    }
+
+    private com.hms.modules.patient.entity.Patient scopedPatient() {
+        var patient = new com.hms.modules.patient.entity.Patient();
+        patient.setId(patientId);
+        patient.setOrganizationId(organizationId);
+        patient.setBranchId(branchId);
+        return patient;
+    }
+
+    private void stubScopedPatient() {
+        when(patientRepository.findByIdAndOrganizationIdAndBranchId(patientId, organizationId, branchId))
+                .thenReturn(Optional.of(scopedPatient()));
+    }
+
+    private MockMultipartFile validPdf(String fieldName, String name) {
+        return new MockMultipartFile(fieldName, name, "application/pdf",
+                "%PDF-1.7\nsample".getBytes(StandardCharsets.US_ASCII));
     }
 
     @Test
@@ -154,6 +175,236 @@ class DocumentServiceTest {
                 null, null, null, null, null, "file.txt", null, null, "!!not-base64!!")))
                 .isInstanceOf(BusinessValidationException.class);
         verify(storage, never()).store(any(), any());
+    }
+
+    @Test
+    void patientIdProofUploadStoresMultipleFilesWithTenantBranchAndUploaderMetadata() {
+        stubIdentity();
+        stubScopedPatient();
+        when(documentRepository.save(any(Document.class))).thenAnswer(invocation -> {
+            Document document = invocation.getArgument(0);
+            document.setId(UUID.randomUUID());
+            return document;
+        });
+        when(versionRepository.save(any(DocumentVersion.class))).thenAnswer(invocation -> {
+            DocumentVersion version = invocation.getArgument(0);
+            version.setId(UUID.randomUUID());
+            return version;
+        });
+
+        DocumentResponse first = service.createPatientIdProof(patientId, "Aadhaar Card",
+                validPdf("file", "../../front-id.pdf"));
+        DocumentResponse second = service.createPatientIdProof(patientId, "Aadhaar Card",
+                validPdf("file", "back-id.pdf"));
+
+        assertThat(first.id()).isNotNull();
+        assertThat(first.patientId()).isEqualTo(patientId);
+        assertThat(first.entityType()).isEqualTo("PATIENT_ID_PROOF");
+        assertThat(first.fileName()).isEqualTo("front-id.pdf");
+        assertThat(second.id()).isNotEqualTo(first.id());
+        org.mockito.ArgumentCaptor<Document> documentCaptor =
+                org.mockito.ArgumentCaptor.forClass(Document.class);
+        verify(documentRepository, org.mockito.Mockito.times(2)).save(documentCaptor.capture());
+        assertThat(documentCaptor.getAllValues()).allSatisfy(document -> {
+            assertThat(document.getOrganizationId()).isEqualTo(organizationId);
+            assertThat(document.getBranchId()).isEqualTo(branchId);
+            assertThat(document.getCreatedBy()).isEqualTo(userId);
+            assertThat(document.getStorageKey()).doesNotContain("..");
+        });
+        verify(storage, org.mockito.Mockito.times(2)).store(any(), any());
+    }
+
+    @Test
+    void patientIdProofRejectsMimeMismatchAndOversizedFiles() {
+        stubIdentity();
+        stubScopedPatient();
+        MockMultipartFile wrongMime = new MockMultipartFile("file", "proof.pdf", "image/png",
+                "%PDF-1.7".getBytes(StandardCharsets.US_ASCII));
+        MockMultipartFile tooLarge = new MockMultipartFile("file", "proof.pdf", "application/pdf",
+                new byte[5 * 1024 * 1024 + 1]);
+
+        assertThatThrownBy(() -> service.createPatientIdProof(patientId, "PAN Card", wrongMime))
+                .isInstanceOf(BusinessValidationException.class)
+                .hasMessageContaining("extension do not match");
+        assertThatThrownBy(() -> service.createPatientIdProof(patientId, "PAN Card", tooLarge))
+                .isInstanceOf(BusinessValidationException.class)
+                .hasMessageContaining("5 MB");
+        verify(storage, never()).store(any(), any());
+    }
+
+    @Test
+    void patientIdProofRejectsInvalidFileSignature() {
+        stubIdentity();
+        stubScopedPatient();
+        MockMultipartFile invalidPdf = new MockMultipartFile("file", "proof.pdf", "application/pdf",
+                "not a pdf".getBytes(StandardCharsets.US_ASCII));
+
+        assertThatThrownBy(() -> service.createPatientIdProof(patientId, "PAN Card", invalidPdf))
+                .isInstanceOf(BusinessValidationException.class)
+                .hasMessageContaining("content is invalid");
+        verify(storage, never()).store(any(), any());
+    }
+
+    @Test
+    void patientIdProofAcceptsJpegAndPngSignatures() {
+        stubIdentity();
+        stubScopedPatient();
+        when(documentRepository.save(any(Document.class))).thenAnswer(invocation -> {
+            Document document = invocation.getArgument(0);
+            document.setId(UUID.randomUUID());
+            return document;
+        });
+        when(versionRepository.save(any(DocumentVersion.class))).thenAnswer(invocation -> {
+            DocumentVersion version = invocation.getArgument(0);
+            version.setId(UUID.randomUUID());
+            return version;
+        });
+        MockMultipartFile jpeg = new MockMultipartFile("file", "front.jpg", "image/jpeg",
+                new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF});
+        MockMultipartFile png = new MockMultipartFile("file", "back.png", "image/png",
+                new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A});
+
+        assertThat(service.createPatientIdProof(patientId, "Aadhaar Card", jpeg).mimeType())
+                .isEqualTo("image/jpeg");
+        assertThat(service.createPatientIdProof(patientId, "Aadhaar Card", png).mimeType())
+                .isEqualTo("image/png");
+        verify(storage, org.mockito.Mockito.times(2)).store(any(), any());
+    }
+
+    @Test
+    void patientIdProofUploadRequiresPatientCreatePermission() {
+        doThrow(new AuthorizationException("ACCESS_DENIED", "denied"))
+                .when(authorizationService).requirePermission("PATIENT_CREATE");
+
+        assertThatThrownBy(() -> service.createPatientIdProof(patientId, "PAN Card",
+                validPdf("file", "proof.pdf")))
+                .isInstanceOf(AuthorizationException.class);
+        verify(patientRepository, never()).findByIdAndOrganizationIdAndBranchId(any(), any(), any());
+        verify(storage, never()).store(any(), any());
+    }
+
+    @Test
+    void patientIdProofAccessDoesNotResolvePatientsOutsideTheCurrentTenantBranch() {
+        stubIdentity();
+        when(patientRepository.findByIdAndOrganizationIdAndBranchId(patientId, organizationId, branchId))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.listPatientIdProofs(patientId))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Patient not found");
+        verify(documentRepository, never()).findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(any(), any());
+    }
+
+    @Test
+    void patientIdProofListingRequiresPatientViewPermission() {
+        doThrow(new AuthorizationException("ACCESS_DENIED", "denied"))
+                .when(authorizationService).requirePermission("PATIENT_VIEW");
+
+        assertThatThrownBy(() -> service.listPatientIdProofs(patientId))
+                .isInstanceOf(AuthorizationException.class);
+        verify(patientRepository, never()).findByIdAndOrganizationIdAndBranchId(any(), any(), any());
+    }
+
+    @Test
+    void patientIdProofViewRejectsADocumentAttachedToAnotherPatient() {
+        stubIdentity();
+        stubScopedPatient();
+        UUID documentId = UUID.randomUUID();
+        Document foreignPatientDocument = new Document();
+        foreignPatientDocument.setId(documentId);
+        foreignPatientDocument.setOrganizationId(organizationId);
+        foreignPatientDocument.setBranchId(branchId);
+        foreignPatientDocument.setPatientId(UUID.randomUUID());
+        foreignPatientDocument.setEntityType("PATIENT_ID_PROOF");
+        when(documentRepository.findByIdAndOrganizationId(documentId, organizationId))
+                .thenReturn(Optional.of(foreignPatientDocument));
+
+        assertThatThrownBy(() -> service.viewPatientIdProof(patientId, documentId))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Document not found");
+        verify(storage, never()).retrieve(any());
+    }
+
+    @Test
+    void patientIdProofViewRejectsDocumentsFromAnotherBranch() {
+        stubIdentity();
+        stubScopedPatient();
+        UUID documentId = UUID.randomUUID();
+        Document foreignBranchDocument = new Document();
+        foreignBranchDocument.setId(documentId);
+        foreignBranchDocument.setOrganizationId(organizationId);
+        foreignBranchDocument.setBranchId(UUID.randomUUID());
+        foreignBranchDocument.setPatientId(patientId);
+        foreignBranchDocument.setEntityType("PATIENT_ID_PROOF");
+        when(documentRepository.findByIdAndOrganizationId(documentId, organizationId))
+                .thenReturn(Optional.of(foreignBranchDocument));
+
+        assertThatThrownBy(() -> service.viewPatientIdProof(patientId, documentId))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Document not found");
+        verify(storage, never()).retrieve(any());
+    }
+
+    @Test
+    void patientIdProofListViewAndDeleteArePatientAndBranchScoped() {
+        stubIdentity();
+        stubScopedPatient();
+        UUID documentId = UUID.randomUUID();
+        Document document = new Document();
+        document.setId(documentId);
+        document.setOrganizationId(organizationId);
+        document.setBranchId(branchId);
+        document.setPatientId(patientId);
+        document.setEntityType("PATIENT_ID_PROOF");
+        document.setStatus("ACTIVE");
+        document.setFileName("proof.pdf");
+        document.setMimeType("application/pdf");
+        Document foreignBranchDocument = new Document();
+        foreignBranchDocument.setId(UUID.randomUUID());
+        foreignBranchDocument.setOrganizationId(organizationId);
+        foreignBranchDocument.setBranchId(UUID.randomUUID());
+        foreignBranchDocument.setPatientId(patientId);
+        foreignBranchDocument.setEntityType("PATIENT_ID_PROOF");
+        foreignBranchDocument.setStatus("ACTIVE");
+        DocumentVersion version = new DocumentVersion();
+        version.setDocumentId(documentId);
+        version.setVersionNumber(1);
+        version.setFileName("proof.pdf");
+        version.setMimeType("application/pdf");
+        version.setStorageKey("opaque-proof-key");
+        when(documentRepository.findByPatientIdAndOrganizationIdOrderByCreatedAtDesc(patientId, organizationId))
+                .thenReturn(List.of(document, foreignBranchDocument));
+        when(documentRepository.findByIdAndOrganizationId(documentId, organizationId))
+                .thenReturn(Optional.of(document));
+        when(versionRepository.findFirstByDocumentIdOrderByVersionNumberDesc(documentId))
+                .thenReturn(Optional.of(version));
+        when(versionRepository.findByDocumentIdOrderByVersionNumberAsc(documentId))
+                .thenReturn(List.of(version));
+        when(storage.retrieve("opaque-proof-key")).thenReturn("%PDF-1.7".getBytes(StandardCharsets.US_ASCII));
+
+        assertThat(service.listPatientIdProofs(patientId)).singleElement()
+                .extracting(response -> response.id()).isEqualTo(documentId);
+        assertThat(service.viewPatientIdProof(patientId, documentId).mimeType()).isEqualTo("application/pdf");
+        service.deletePatientIdProof(patientId, documentId);
+
+        verify(storage).delete("opaque-proof-key");
+        verify(versionRepository).deleteAll(List.of(version));
+        verify(documentRepository).delete(document);
+    }
+
+    @Test
+    void patientIdProofDocumentCannotUseTheGenericSignedDownloadRoute() {
+        UUID documentId = UUID.randomUUID();
+        Document document = new Document();
+        document.setId(documentId);
+        document.setEntityType("PATIENT_ID_PROOF");
+        String token = tokenService.issue(documentId).token();
+        when(documentRepository.findById(documentId)).thenReturn(Optional.of(document));
+
+        assertThatThrownBy(() -> service.download(documentId, token))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessageContaining("patient-scoped");
+        verify(storage, never()).retrieve(any());
     }
 
     @Test

@@ -23,7 +23,8 @@ public final class PatientMapper {
                 entity.getStatus(),
                 entity.getDeceasedAt(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getRegistrationMode());
     }
 
     public static void apply(Patient entity, PatientRequest request) {
@@ -35,5 +36,8 @@ public final class PatientMapper {
         entity.setBloodGroupId(request.bloodGroupId());
         entity.setMaritalStatus(request.maritalStatus());
         entity.setOccupation(request.occupation());
+        if (request.registrationMode() != null) {
+            entity.setRegistrationMode(request.registrationMode().toUpperCase(java.util.Locale.ROOT));
+        }
     }
 }

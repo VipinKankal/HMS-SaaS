@@ -104,6 +104,38 @@ describe('patientApi', () => {
     });
   });
 
+  it('uploads each ID proof independently and lists partial failures by file name', async () => {
+    const failedFile = new File(['%PDF-1.7'], 'failed-proof.pdf', { type: 'application/pdf' });
+    const uploadedFile = new File(['%PDF-1.7'], 'uploaded-proof.pdf', { type: 'application/pdf' });
+    apiFetchMock
+      .mockResolvedValueOnce(response({ id: 'p1', uhid: 'UH-1' }, 201))
+      .mockResolvedValueOnce(response(null, 413))
+      .mockResolvedValueOnce(response({ id: 'd2' }, 201));
+
+    const result = await registerPatient({
+      firstName: 'Asha',
+      idProofType: 'PAN Card',
+      idProofDocuments: [failedFile, uploadedFile],
+    }, 'registration-attempt');
+
+    expect(apiFetchMock).toHaveBeenCalledTimes(3);
+    expect(apiFetchMock.mock.calls[0][1].headers['Idempotency-Key']).toBe('registration-attempt');
+    const uploadRequests = apiFetchMock.mock.calls.slice(1);
+    uploadRequests.forEach(([path, options]) => {
+      expect(path).toBe('/api/v1/patients/p1/documents');
+      expect(options.body).toBeInstanceOf(FormData);
+      expect(options.body.get('documentType')).toBe('PAN Card');
+      expect(options.headers).toBeUndefined();
+    });
+    expect(uploadRequests.map(([, options]) => options.body.get('file').name)).toEqual([
+      'failed-proof.pdf',
+      'uploaded-proof.pdf',
+    ]);
+    expect(result.registrationWarnings).toEqual([
+      'ID proof document "failed-proof.pdf" could not be uploaded. Please re-upload it.',
+    ]);
+  });
+
   it('surfaces backend validation details', async () => {
     apiFetchMock.mockResolvedValueOnce(
       errorResponse(400, {

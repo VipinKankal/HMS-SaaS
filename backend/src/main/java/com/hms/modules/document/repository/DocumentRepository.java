@@ -22,6 +22,16 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
             @org.springframework.data.repository.query.Param("organizationId") UUID organizationId,
             @org.springframework.data.repository.query.Param("branchId") UUID branchId, Pageable pageable);
 
+    @org.springframework.data.jpa.repository.Query("""
+            select d from Document d
+            where d.organizationId = :organizationId
+              and (d.branchId is null or d.branchId = :branchId)
+              and (d.entityType is null or upper(d.entityType) <> 'PATIENT_ID_PROOF')
+            """)
+    Page<Document> findAccessibleExcludingPatientIdProof(
+            @org.springframework.data.repository.query.Param("organizationId") UUID organizationId,
+            @org.springframework.data.repository.query.Param("branchId") UUID branchId, Pageable pageable);
+
     List<Document> findByEntityTypeAndEntityIdAndOrganizationIdOrderByCreatedAtDesc(String entityType, UUID entityId, UUID organizationId);
 
     Optional<Document> findByIdAndOrganizationId(UUID id, UUID organizationId);

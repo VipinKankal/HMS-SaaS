@@ -69,7 +69,7 @@ class PatientSearchPostgresIntegrationTest {
         PatientContact contact = new PatientContact();
         contact.setPatientId(contactPatient.getId());
         contact.setContactType("MOBILE");
-        contact.setContactValue("Contact-Search-Value 9876543210");
+        contact.setContactValue("9876543210");
         contactRepository.saveAndFlush(contact);
 
         Patient identifierPatient = savePatient(organizationId, branchId, "UHID-IDENTIFIER-SEARCH");
@@ -83,7 +83,7 @@ class PatientSearchPostgresIntegrationTest {
         savePatient(UUID.randomUUID(), branchId, "UHID-CONTACT-SEARCH-OTHER-ORG");
 
         PatientService service = serviceFor(organizationId, branchId);
-        var contactResults = service.list("CONTACT-SEARCH-VALUE", null, null, null, null, 0, 20);
+        var contactResults = service.list("9876543210", null, null, null, null, 0, 20);
         var identifierResults = service.list("IDENTIFIER-SEARCH-VALUE", null, null, null, null, 0, 20);
         var uhidResults = service.list("UHID-CONTACT-SEARCH", null, null, null, null, 0, 20);
         var nameResults = service.list("Fixture", null, null, null, null, 0, 20);
@@ -98,6 +98,14 @@ class PatientSearchPostgresIntegrationTest {
         assertThat(uhidResults.content()).extracting(row -> row.id()).containsExactly(contactPatient.getId());
         assertThat(nameResults.totalElements()).isEqualTo(2);
         assertThat(mobileResults.content()).extracting(row -> row.id()).containsExactly(contactPatient.getId());
+        assertThat(patientRepository.countByOrganizationBranchAndMobileNumber(
+                organizationId, branchId, "9876543210")).isEqualTo(1);
+        assertThat(patientRepository.countByOrganizationBranchAndMobileNumber(
+                organizationId, null, "9876543210")).isEqualTo(1);
+        assertThat(patientRepository.countByOrganizationBranchAndMobileNumber(
+                organizationId, UUID.randomUUID(), "9876543210")).isZero();
+        assertThat(patientRepository.countByOrganizationBranchAndMobileNumber(
+                UUID.randomUUID(), branchId, "9876543210")).isZero();
         assertThat(firstPage.totalElements()).isEqualTo(2);
         assertThat(firstPage.totalPages()).isEqualTo(2);
         assertThat(firstPage.content().get(0).id()).isNotEqualTo(secondPage.content().get(0).id());
@@ -129,6 +137,7 @@ class PatientSearchPostgresIntegrationTest {
                 authorizationService,
                 mock(AuditService.class),
                 genderMasterRepository,
-                bloodGroupMasterRepository);
+                bloodGroupMasterRepository,
+                mock(com.hms.common.idempotency.IdempotencyService.class));
     }
 }

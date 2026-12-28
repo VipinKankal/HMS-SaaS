@@ -59,3 +59,16 @@
 .env.*
 !.env.example
 !.env.dev.example
+
+# Editor/IDE
+.vscode/
+.idea/
+
+# Private keys & certificates
+*.pem
+*.key
+*.pfx
+
+# Credentials
+*credentials*.json
+*secrets*.json

@@ -1,30 +1,37 @@
  HMS SaaS
 
-HMS SaaS is a multi-tenant hospital-management platform with a Spring Boot backend, a React frontend, PostgreSQL persistence, and Flyway-managed database migrations.
+HMS SaaS is a multi-tenant hospital-management platform built with Spring Boot, PostgreSQL, Flyway, React, Vite, and MUI (Material UI).
 
 ## Repository layout
 
 - `backend/` — Spring Boot API, security, tenant isolation, tests, and Flyway migrations.
 - `frontend/` — React/Vite application with role-based workflows and frontend tests.
 - `docs/` — Architecture, audit, workflow, and implementation documentation.
-- `compose.dev.yml` — Local PostgreSQL development service.
-- `docker-compose.yml` — Local PostgreSQL service for the current development configuration.
+- `compose.yaml` — Frontend-container Compose configuration only; it does not provision PostgreSQL or the backend.
+- `compose.debug.yaml` — Frontend development/debug container variant.
 
 ## Prerequisites
 
 - Java 25 (LTS)
 - Maven 3.9+
-- Node.js 20.19+ and npm 10+
+- Node.js >=22 and npm 10+
 - Docker Desktop or another Docker Compose implementation
 
 ## Local development
 
 1. Copy the appropriate example environment file and fill in local-only values. Never commit `.env` files or credentials.
-2. Start PostgreSQL:
+2. Start a disposable PostgreSQL 14+ instance (the repository currently has no PostgreSQL Compose service). For example:
 
    ```powershell
-   docker compose -f compose.dev.yml up -d
+   docker run --name hms-saas-postgres `
+     -e POSTGRES_DB=hms_saas `
+     -e POSTGRES_USER=hms_saas `
+     -e POSTGRES_PASSWORD=<local-password> `
+     -p 5432:5432 `
+     -d postgres:14-alpine
    ```
+
+   Set `HMS_DB_URL=jdbc:postgresql://localhost:5432/hms_saas`, `HMS_DB_USERNAME=hms_saas`, and `HMS_DB_PASSWORD` to the chosen local password in `backend/.env`. If PostgreSQL is managed locally instead of in Docker, use the equivalent verified local datasource settings.
 
 3. Start the backend:
 
@@ -42,6 +49,12 @@ HMS SaaS is a multi-tenant hospital-management platform with a Spring Boot backe
    ```
 
 The exact environment variables depend on the selected Spring profile. See `backend/.env.example`, `.env.dev.example`, and `frontend/.env.example`.
+
+`compose.yaml` can build/run the frontend container (`http://localhost:3000`) but is not a full-stack or database Compose setup:
+
+```powershell
+docker compose up --build
+```
 
 ## Verification
 

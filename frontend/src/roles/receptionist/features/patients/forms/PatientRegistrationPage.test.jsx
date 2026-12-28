@@ -87,7 +87,7 @@ describe('PatientRegistrationPage', () => {
 
     fireEvent.change(screen.getByPlaceholderText('Asha'), { target: { value: 'Asha' } });
     fireEvent.change(screen.getByPlaceholderText('Verma'), { target: { value: 'Verma' } });
-    fireEvent.change(screen.getByLabelText(/Gender/), { target: { value: 'Female' } });
+    fireEvent.change(screen.getByLabelText(/Gender/), { target: { value: 'FEMALE' } });
     fireEvent.change(screen.getByLabelText(/Date of birth/), { target: { value: '1990-04-12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
@@ -218,7 +218,7 @@ describe('PatientRegistrationPage', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
     fireEvent.click(screen.getByRole('radio', { name: /Unknown patient/ }));
-    fireEvent.change(screen.getByLabelText(/Gender/), { target: { value: 'Female' } });
+    fireEvent.change(screen.getByLabelText(/Gender/), { target: { value: 'FEMALE' } });
     const dob = todayIso('Asia/Kolkata');
     fireEvent.change(screen.getByLabelText(/Date of birth/), { target: { value: dob } });
     fireEvent.change(screen.getByPlaceholderText('98765 43210'), {
@@ -264,7 +264,7 @@ describe('PatientRegistrationPage', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
     fireEvent.change(screen.getByPlaceholderText('Asha'), { target: { value: 'Asha' } });
     fireEvent.change(screen.getByPlaceholderText('Verma'), { target: { value: 'Verma' } });
-    fireEvent.change(screen.getByLabelText(/Gender/), { target: { value: 'Female' } });
+    fireEvent.change(screen.getByLabelText(/Gender/), { target: { value: 'FEMALE' } });
     fireEvent.change(screen.getByLabelText(/Date of birth/), { target: { value: '1990-04-12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
@@ -319,7 +319,7 @@ describe('PatientRegistrationPage', () => {
     window.dispatchEvent(unloadEvent);
     expect(unloadEvent.defaultPrevented).toBe(true);
 
-    fireEvent.change(screen.getByLabelText(/Gender/), { target: { value: 'Female' } });
+    fireEvent.change(screen.getByLabelText(/Gender/), { target: { value: 'FEMALE' } });
     fireEvent.change(screen.getByLabelText(/Date of birth/), { target: { value: '1990-04-12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));

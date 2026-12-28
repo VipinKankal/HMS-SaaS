@@ -7,8 +7,7 @@ This backend contains the Spring Boot foundation and PostgreSQL/Flyway schema fo
 - Java 25 (LTS)
 - Maven 3.9+ recommended (verified with 3.10.0)
 - PostgreSQL 14+ for `dev`, `staging`, and `prod`
-- Docker Compose for the optional local PostgreSQL service
-- Docker for the PostgreSQL Testcontainers integration test
+- Docker for optional PostgreSQL containers and Testcontainers integration tests
 
 ## Development datasource safety
 
@@ -24,7 +23,18 @@ If any variable is missing, datasource configuration cannot resolve and applicat
 
 Flyway is enabled at application startup in every profile. Starting the application can apply migrations. Before running `mvn spring-boot:run` or any other application startup, verify that `HMS_DB_URL` points to a dedicated disposable PostgreSQL instance and is not a persistent local, staging, or production database.
 
-The PostgreSQL service in `docker-compose.yml` uses a named volume that persists between container stops. It is not disposable by default and must not be treated as a safe migration target. Its `POSTGRES_*` container settings are separate from the application's `HMS_DB_*` connection variables. Compose configuration is unchanged by this documentation.
+The repository does not currently contain a PostgreSQL Compose service. `../compose.yaml` and `../compose.debug.yaml` are frontend-container configurations only and do not start PostgreSQL or the backend. For a disposable development database, run PostgreSQL 14+ directly (or manage a separate local PostgreSQL instance), for example:
+
+```powershell
+docker run --name hms-saas-postgres `
+  -e POSTGRES_DB=hms_saas `
+  -e POSTGRES_USER=hms_saas `
+  -e POSTGRES_PASSWORD=<local-password> `
+  -p 5432:5432 `
+  -d postgres:14-alpine
+```
+
+Configure `HMS_DB_URL=jdbc:postgresql://localhost:5432/hms_saas`, `HMS_DB_USERNAME=hms_saas`, and `HMS_DB_PASSWORD` for that instance. Container settings are separate from the application's `HMS_DB_*` variables.
 
 For integration validation, `DatabaseFoundationIntegrationTests` uses PostgreSQL Testcontainers and dynamically supplies the disposable container's datasource properties. To manually validate the dev profile, use a separately verified disposable PostgreSQL instance, set all three required `HMS_DB_*` variables to that instance, and only then start the application. Do not use a persistent database for this check.
 

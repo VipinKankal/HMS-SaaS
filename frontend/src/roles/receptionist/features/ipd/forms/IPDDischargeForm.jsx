@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import '../../billing/styles/BillingPayments.css';
+
+import React, { useRef, useState, useEffect } from 'react';
 import {
   X,
   LogOut,
@@ -15,14 +17,13 @@ import {
 } from 'lucide-react';
 
 import IPDPatientAdmissionFields from './IPDPatientAdmissionFields';
-import '../../billing/styles/BillingPayments.css';
 import { getSessionManager } from '../../../../../services/sessionManager';
 import {
   fetchPatientBills,
-  fetchPatientPayments,
-  fetchPatientFinancialSummary,
   fetchPaymentMethods,
+  fetchPatientPayments,
   recordPatientPayment,
+  fetchPatientFinancialSummary,
 } from '../../billing/services/billingApi';
 import {
   fetchBed,

@@ -55,6 +55,7 @@ class DocumentServiceTest {
     @Mock private AuthorizationService authorizationService;
     @Mock private AuditService auditService;
     @Mock private com.hms.modules.patient.repository.PatientRepository patientRepository;
+    @Mock private com.hms.common.idempotency.IdempotencyService idempotencyService;
 
     private DocumentAccessTokenService tokenService;
     private DocumentService service;
@@ -71,7 +72,8 @@ class DocumentServiceTest {
         properties.setAccessTokenTtlSeconds(60);
         tokenService = new DocumentAccessTokenService(properties);
         service = new DocumentService(documentRepository, versionRepository, documentTypeRepository,
-                storage, new StorageKeyFactory(), tokenService, authorizationService, auditService, patientRepository);
+                storage, new StorageKeyFactory(), tokenService, authorizationService, auditService,
+                patientRepository, idempotencyService);
     }
 
     private AuthenticatedUser user() {

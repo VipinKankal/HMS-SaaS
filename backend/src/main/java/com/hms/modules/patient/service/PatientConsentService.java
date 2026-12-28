@@ -22,6 +22,7 @@ import com.hms.modules.patient.entity.PatientConsent;
 import com.hms.modules.patient.mapper.PatientConsentMapper;
 import com.hms.modules.patient.repository.PatientConsentRepository;
 import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.common.idempotency.IdempotencyService;
 
 @Service
 public class PatientConsentService {
@@ -39,19 +40,23 @@ public class PatientConsentService {
     private final PatientRepository patientRepository;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final IdempotencyService idempotencyService;
 
     public PatientConsentService(PatientConsentRepository repository,
             PatientRepository patientRepository,
             AuthorizationService authorizationService,
-            AuditService auditService) {
+            AuditService auditService,
+            IdempotencyService idempotencyService) {
         this.repository = repository;
         this.patientRepository = patientRepository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.idempotencyService = idempotencyService;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<PatientConsentResponse> list(UUID patientId, int page, int size) {
+        authorizationService.requirePermission("PATIENT_VIEW");
         requirePatient(patientId);
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "consentedAt"));
         Page<PatientConsent> results = repository.findByPatientId(patientId, pageable);
@@ -60,6 +65,23 @@ public class PatientConsentService {
 
     @Transactional
     public PatientConsentResponse create(UUID patientId, PatientConsentRequest request) {
+        return create(patientId, request, null);
+    }
+
+    @Transactional
+    public PatientConsentResponse create(UUID patientId, PatientConsentRequest request, String idempotencyKey) {
+        if (idempotencyKey == null) {
+            authorizationService.requirePermission("PATIENT_CREATE");
+            return createAuthorized(patientId, request);
+        }
+        return idempotencyService.executeWithAuthorization(
+                idempotencyKey, "PATIENT_CONSENT_CREATE:" + patientId, request,
+                PatientConsentResponse.class,
+                () -> authorizationService.requirePermission("PATIENT_CREATE"),
+                () -> createAuthorized(patientId, request));
+    }
+
+    private PatientConsentResponse createAuthorized(UUID patientId, PatientConsentRequest request) {
         Patient patient = requirePatient(patientId);
         PatientConsent entity = new PatientConsent();
         PatientConsentMapper.apply(entity, request);
@@ -78,6 +100,7 @@ public class PatientConsentService {
 
     @Transactional
     public PatientConsentResponse revoke(UUID patientId, UUID consentId) {
+        authorizationService.requirePermission("PATIENT_UPDATE");
         Patient patient = requirePatient(patientId);
         PatientConsent entity = requireConsent(patient.getId(), consentId);
         if (STATUS_REVOKED.equals(entity.getStatus())) {

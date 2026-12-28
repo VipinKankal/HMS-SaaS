@@ -3,11 +3,10 @@
 import { Info } from 'lucide-react';
 
 import { ReviewPairs, SummaryBlock } from './review-blocks';
-import { todayIso, ARRIVAL_TYPES, ID_PROOF_HINTS } from './definitions';
 import { formatDateValue, formatIndianMobileInput } from '../../lib/format';
+import { todayIso, ARRIVAL_TYPES, ID_PROOF_HINTS, GENDER_OPTIONS } from './definitions';
 import { Field, TextInput, PhoneInput, SelectInput, TextAreaInput, DocumentUpload } from './fields';
 import {
-  GENDERS,
   RELATIONSHIPS,
   ID_PROOF_TYPES,
   calculateAgeFromDob,
@@ -24,10 +23,9 @@ const IDENTITY_OPTIONS = [
   {
     value: 'unknown',
     title: 'Unknown patient',
-    detail: 'A temporary identity is used. Details can be updated later.',
+    detail: 'The patient identity is unverified. Details can be updated later.',
   },
 ];
-const GENDER_OPTIONS = toOptions(GENDERS);
 const RELATIONSHIP_OPTIONS = toOptions(RELATIONSHIPS);
 const ARRIVAL_OPTIONS = toOptions(ARRIVAL_TYPES);
 const ID_TYPE_OPTIONS = toOptions(ID_PROOF_TYPES);
@@ -35,7 +33,7 @@ const CONSENT_OPTIONS = toOptions(EMERGENCY_CONSENT_STATUSES);
 export function EmergencyStepPanel({ stepId, ctx }) {
   const { form, errors, setField, documents } = ctx;
   if (stepId === 'identity') {
-    const ageNumber = form.dob ? calculateAgeFromDob(form.dob) : '\u2014';
+    const ageNumber = form.dob ? calculateAgeFromDob(form.dob, new Date(), ctx.timeZone) : '\u2014';
     const ageLabel = ageNumber === '\u2014' ? '\u2014' : `${ageNumber} yrs`;
     return (
       <div className="grid grid-cols-2 gap-x-5 gap-y-5">
@@ -77,7 +75,7 @@ export function EmergencyStepPanel({ stepId, ctx }) {
           <div className="col-span-2 flex items-start gap-3 rounded-xl border border-line bg-mist px-4 py-3.5">
             <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-soft" />
             <p className="text-[12.5px] leading-relaxed text-ink-soft">
-              <span className="font-semibold text-ink">Temporary identity.</span> This patient will
+              <span className="font-semibold text-ink">Unverified identity.</span> This patient will
               be registered as “Unknown Emergency Patient”. You can update the name once it is
               known.
             </p>
@@ -127,29 +125,21 @@ export function EmergencyStepPanel({ stepId, ctx }) {
           <TextInput
             id="field-dob"
             type="date"
-            max={todayIso()}
+            max={todayIso(ctx.timeZone)}
             value={form.dob}
             onChange={(event) => setField('dob', event.target.value)}
           />
         </Field>
         <Field
           id="field-age"
-          label="Approximate age"
-          hint={
-            ageLabel !== '\u2014'
-              ? `About ${ageLabel} from date of birth.`
-              : 'Used only when the date of birth is unknown.'
-          }
+          label="Age"
+          hint="Calculated from date of birth."
         >
           <TextInput
             id="field-age"
-            type="number"
-            min={0}
-            max={130}
-            inputMode="numeric"
-            value={form.age}
-            onChange={(event) => setField('age', event.target.value)}
-            placeholder="Years"
+            readOnly
+            value={ageLabel}
+            aria-label="Age, calculated from date of birth"
           />
         </Field>
         <Field
@@ -325,11 +315,10 @@ export function EmergencyStepPanel({ stepId, ctx }) {
     form.identity === 'unknown'
       ? 'Unknown Emergency Patient'
       : knownName || 'Unknown Emergency Patient';
+  const ageNumber = form.dob ? calculateAgeFromDob(form.dob, new Date(), ctx.timeZone) : '\u2014';
   const birthLabel = form.dob
-    ? formatDateValue(form.dob)
-    : form.age
-      ? `Approx. ${form.age} yrs`
-      : '\u2014';
+    ? `${formatDateValue(form.dob)}${ageNumber === '\u2014' ? '' : ` (${ageNumber} yrs)`}`
+    : '\u2014';
   const consentItems = [
     ['ID proof type', form.idType],
     ['ID number', form.idNumber],
@@ -348,12 +337,12 @@ export function EmergencyStepPanel({ stepId, ctx }) {
             [
               'Identity',
               form.identity === 'unknown'
-                ? 'Unknown patient \u2014 temporary identity'
+                ? 'Unknown patient \u2014 unverified identity'
                 : 'Known patient',
             ],
-            ['Gender', form.gender],
+            ['Gender', GENDER_OPTIONS.find((option) => option.value === form.gender || option.label === form.gender)?.label || 'Unknown'],
             ['Date of birth / age', birthLabel],
-            ['Mobile number', form.mobile ? `+91 ${form.mobile}` : '\u2014'],
+            ['Mobile number', form.mobile ? `+91 ${formatIndianMobileInput(form.mobile)}` : '\u2014'],
           ]}
         />
       </SummaryBlock>
@@ -362,7 +351,10 @@ export function EmergencyStepPanel({ stepId, ctx }) {
         <ReviewPairs
           items={[
             ['Attendant name', form.attendantName],
-            ['Attendant mobile', form.attendantMobile],
+            [
+              'Attendant mobile',
+              form.attendantMobile ? `+91 ${formatIndianMobileInput(form.attendantMobile)}` : '\u2014',
+            ],
             ['Relationship', form.relationship],
             ['Arrival type', form.arrivalType],
             ['Remarks', form.remarks],

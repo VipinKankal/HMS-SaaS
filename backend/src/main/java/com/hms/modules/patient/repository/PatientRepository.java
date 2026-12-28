@@ -10,10 +10,43 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 import com.hms.modules.patient.entity.Patient;
 public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpecificationExecutor<Patient> {
+
+    interface PatientLastVisitProjection {
+        UUID getPatientId();
+        Instant getLastVisitAt();
+    }
+
+    @Query(value = """
+            select eligible.patient_id as \"patientId\", max(eligible.visit_at) as \"lastVisitAt\"
+            from (
+                select a.patient_id, coalesce(a.updated_at, a.scheduled_start_at) as visit_at
+                from appointments a
+                where a.patient_id in (:patientIds)
+                  and a.organization_id = :organizationId
+                  and (:branchId is null or a.branch_id = :branchId)
+                  and a.status in ('CHECKED_IN', 'COMPLETED')
+                union all
+                select v.patient_id, coalesce(v.completed_at, v.check_in_at, v.consultation_started_at) as visit_at
+                from opd_visits v
+                where v.patient_id in (:patientIds)
+                  and v.organization_id = :organizationId
+                  and (:branchId is null or v.branch_id = :branchId)
+                  and v.status in ('REGISTERED', 'WAITING', 'IN_CONSULTATION', 'COMPLETED')
+            ) eligible
+            where eligible.visit_at is not null
+            group by eligible.patient_id
+            """, nativeQuery = true)
+    List<PatientLastVisitProjection> findLastVisitsForPatients(
+            @Param("patientIds") Collection<UUID> patientIds,
+            @Param("organizationId") UUID organizationId,
+            @Param("branchId") UUID branchId);
 
     java.util.Optional<Patient> findByIdAndOrganizationId(UUID id, UUID organizationId);
 

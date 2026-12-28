@@ -14,7 +14,11 @@ import java.util.List;
 import com.hms.modules.patient.entity.PatientContact;
 public interface PatientContactRepository extends JpaRepository<PatientContact, UUID> {
 
-    @Query("select c from PatientContact c where c.patientId in :patientIds and c.contactType = 'MOBILE' order by c.isPrimary desc, c.createdAt asc")
+    @Query("""
+            select c from PatientContact c
+            where c.patientId in :patientIds and c.contactType = 'MOBILE'
+            order by case when c.isPrimary = true then 0 else 1 end, c.createdAt asc
+            """)
     List<PatientContact> findMobileContactsForPatients(@Param("patientIds") Collection<UUID> patientIds);
 
     Page<PatientContact> findByPatientId(UUID patientId, Pageable pageable);

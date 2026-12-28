@@ -21,6 +21,7 @@ import com.hms.modules.patient.entity.PatientContact;
 import com.hms.modules.patient.mapper.PatientContactMapper;
 import com.hms.modules.patient.repository.PatientContactRepository;
 import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.common.idempotency.IdempotencyService;
 
 @Service
 public class PatientContactService {
@@ -34,19 +35,23 @@ public class PatientContactService {
     private final PatientRepository patientRepository;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final IdempotencyService idempotencyService;
 
     public PatientContactService(PatientContactRepository repository,
             PatientRepository patientRepository,
             AuthorizationService authorizationService,
-            AuditService auditService) {
+            AuditService auditService,
+            IdempotencyService idempotencyService) {
         this.repository = repository;
         this.patientRepository = patientRepository;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.idempotencyService = idempotencyService;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<PatientContactResponse> list(UUID patientId, int page, int size) {
+        authorizationService.requirePermission("PATIENT_VIEW");
         requirePatient(patientId);
         Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "contactType"));
         Page<PatientContact> results = repository.findByPatientId(patientId, pageable);
@@ -55,6 +60,23 @@ public class PatientContactService {
 
     @Transactional
     public PatientContactResponse create(UUID patientId, PatientContactRequest request) {
+        return create(patientId, request, null);
+    }
+
+    @Transactional
+    public PatientContactResponse create(UUID patientId, PatientContactRequest request, String idempotencyKey) {
+        if (idempotencyKey == null) {
+            authorizationService.requirePermission("PATIENT_CREATE");
+            return createAuthorized(patientId, request);
+        }
+        return idempotencyService.executeWithAuthorization(
+                idempotencyKey, "PATIENT_CONTACT_CREATE:" + patientId, request,
+                PatientContactResponse.class,
+                () -> authorizationService.requirePermission("PATIENT_CREATE"),
+                () -> createAuthorized(patientId, request));
+    }
+
+    private PatientContactResponse createAuthorized(UUID patientId, PatientContactRequest request) {
         Patient patient = requirePatient(patientId);
         PatientContact entity = new PatientContact();
         PatientContactMapper.apply(entity, request);
@@ -70,6 +92,7 @@ public class PatientContactService {
 
     @Transactional
     public PatientContactResponse update(UUID patientId, UUID contactId, PatientContactRequest request) {
+        authorizationService.requirePermission("PATIENT_UPDATE");
         Patient patient = requirePatient(patientId);
         PatientContact entity = requireContact(patient.getId(), contactId);
         PatientContactMapper.apply(entity, request);
@@ -82,6 +105,7 @@ public class PatientContactService {
 
     @Transactional
     public void delete(UUID patientId, UUID contactId) {
+        authorizationService.requirePermission("PATIENT_UPDATE");
         Patient patient = requirePatient(patientId);
         PatientContact entity = requireContact(patient.getId(), contactId);
         repository.delete(entity);

@@ -6,7 +6,6 @@
 .patient-registry {
   color-scheme: light;
   min-height: 100%;
-  background: var(--paper);
   color: var(--ink);
   font-family: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
@@ -15,13 +14,12 @@
   text-rendering: optimizeLegibility;
   --font-instrument: 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-plex-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --paper: #edf0ec;
   --surface: #ffffff;
   --mist: #f4f6f4;
   --mist-strong: #e9eeea;
   --ink: #14231e;
   --ink-soft: #55655e;
-  --ink-faint: #86938d;
+  --ink-faint: #626f69;
   --line: #d7dfda;
   --line-soft: #e7ece8;
   --brand: #0e5f4e;
@@ -46,6 +44,88 @@
   flex: 0 1 380px;
 }
 
+.patient-record-filters {
+  display: flex;
+  align-items: end;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+}
+
+.patient-registry .records-toolbar-controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 428px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.patient-registry .records-filter-btn {
+  position: relative;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.patient-registry .records-filter-btn:hover {
+  border-color: var(--brand-line);
+  background: var(--mist);
+  color: var(--brand-strong);
+}
+
+.patient-registry .records-filter-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.patient-registry .patient-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid var(--brand-line);
+  border-radius: 999px;
+  background: var(--brand-wash);
+  color: var(--brand-strong);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.patient-registry .patient-mode-pill.is-emergency {
+  border-color: var(--signal-line);
+  background: var(--signal-tint);
+  color: var(--signal-strong);
+}
+
+.patient-registry .patient-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.patient-registry .patient-status-dot.is-active {
+  background: var(--brand);
+}
+
+.patient-registry .patient-status-dot.is-inactive {
+  background: var(--ink-soft);
+}
+
 .patient-registry .patient-search-input {
   display: block;
   height: 40px;
@@ -54,9 +134,109 @@
   font-size: 13px;
 }
 
+.patient-registry .patient-filter-active-indicator {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--surface);
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.patient-filter-popover {
+  position: fixed;
+  z-index: 1400;
+  width: min(280px, calc(100vw - 16px));
+  min-width: 240px;
+  min-height: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(20, 35, 30, 0.18);
+}
+
+.patient-registry .patient-filter-group {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.patient-registry .patient-filter-group legend {
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.patient-registry .patient-filter-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.patient-registry .patient-filter-option > span:last-child {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.patient-registry .patient-filter-option:hover,
+.patient-registry .patient-filter-option:focus-within {
+  background: var(--mist);
+}
+
+.patient-registry .patient-filter-option:focus-within {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.patient-registry .patient-filter-option input {
+  accent-color: var(--brand);
+}
+
+.patient-registry .patient-filter-reset {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--brand-strong);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.patient-registry .patient-filter-reset:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.patient-registry .patient-filter-reset:disabled {
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
 @media (max-width: 680px) {
+  .patient-registry .patient-record-filters {
+    width: 100%;
+  }
+  .patient-registry .records-toolbar-controls {
+    width: 100%;
+  }
   .patient-registry .patient-search {
-    flex-basis: 100%;
+    width: auto;
+    min-width: 0;
+    flex: 1 1 auto;
   }
 }
 
@@ -193,7 +373,8 @@
   }
 
   .patient-registry .input:focus {
-    outline: none;
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
     border-color: var(--brand);
     box-shadow: 0 0 0 3px rgba(14, 95, 78, 0.14);
   }
@@ -293,6 +474,13 @@
     text-align: right;
   }
 
+  .patient-registry .ledger-table .patient-row-index {
+    width: 52px;
+    padding-right: 10px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
   .patient-registry .ledger-table tbody tr {
     border-bottom: 1px solid var(--line-soft);
     transition: background-color 0.12s ease;
@@ -306,6 +494,30 @@
     background: #f8faf9;
   }
 
+  .patient-registry .ledger-table tbody tr.patient-row--recent {
+    background: #f0fdf4;
+    box-shadow: inset 3px 0 0 #16a34a;
+  }
+
+  .patient-registry .ledger-table tbody tr.patient-row--recent:hover {
+    background: #ecfdf3;
+  }
+
+  .patient-registry .patient-recent-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 18px;
+    padding: 1px 7px;
+    border: 1px solid #bbf7d0;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
   .patient-registry .ledger-table td {
     height: 64px;
     padding: 0 16px;
@@ -313,6 +525,10 @@
     white-space: nowrap;
     vertical-align: middle;
     color: var(--ink);
+  }
+
+  .patient-registry .patient-last-visit {
+    font-variant-numeric: tabular-nums;
   }
 
   .patient-registry .page-btn {
@@ -521,6 +737,26 @@
 .patient-registration-layout > aside { flex-shrink: 0; }
 .patient-registration-layout > section { min-width: 0; max-width: 100%; }
 .patient-registration-layout .panel { min-width: 0; }
+.patient-registration-layout .registration-live-draft-list {
+  gap: 8px 12px;
+  padding-inline: 2px;
+}
+.patient-registration-layout .registration-live-draft-row {
+  display: grid;
+  grid-template-columns: minmax(88px, auto) minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: start;
+  min-width: 0;
+}
+.patient-registration-layout .registration-live-draft-row dt {
+  min-width: 0;
+}
+.patient-registration-layout .registration-live-draft-row dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
 .patient-registration-layout .registration-step-list {
   margin-left: 0;
   padding-left: 0;

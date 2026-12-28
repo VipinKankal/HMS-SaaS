@@ -1,6 +1,7 @@
 package com.hms.modules.patient;
 
 import com.hms.common.exception.AuthorizationException;
+import com.hms.common.exception.BusinessValidationException;
 import com.hms.common.exception.GlobalExceptionHandler;
 import com.hms.modules.patient.controller.PatientController;
 import com.hms.modules.patient.dto.request.PatientRequest;
@@ -19,9 +20,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -55,7 +58,7 @@ class PatientControllerWebTest {
         when(service.create(any(PatientRequest.class), eq("emergency-attempt-1")))
                 .thenReturn(new PatientResponse(patientId, UUID.randomUUID(), "UHID000042",
                         "Unknown", null, "Emergency Patient", null, null, null, null, null,
-                        "ACTIVE", null, Instant.now(), Instant.now(), "EMERGENCY"));
+                        "ACTIVE", null, Instant.now(), Instant.now(), "EMERGENCY", null));
 
         mockMvc.perform(post("/api/v1/patients")
                         .header("Idempotency-Key", "emergency-attempt-1")
@@ -84,5 +87,27 @@ class PatientControllerWebTest {
                                 """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void missingRegistrationModeIsRejectedAtTheApiBoundary() throws Exception {
+        mockMvc.perform(post("/api/v1/patients")
+                        .contentType("application/json")
+                        .content("""
+                                {"firstName":"Asha","dateOfBirth":"1990-04-12",
+                                 "genderId":"%s","mobileNumber":"9876543210"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void invalidPatientListRegistrationModeReturnsBadRequest() throws Exception {
+        when(service.listDirectory(isNull(), isNull(), isNull(), isNull(), isNull(), eq("INVALID"),
+                eq(0), eq(20), isNull()))
+                .thenThrow(new BusinessValidationException("PATIENT_REGISTRATION_MODE_INVALID",
+                        "Registration mode must be STANDARD or EMERGENCY"));
+
+        mockMvc.perform(get("/api/v1/patients").param("registrationMode", "INVALID"))
+                .andExpect(status().isBadRequest());
     }
 }

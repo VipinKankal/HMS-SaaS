@@ -28,6 +28,8 @@ import {
   fetchPatientCollectionReceiptPdf,
 } from '../services/appointmentApi';
 
+const APPOINTMENTS_PAGE_SIZE = 10;
+
 function normalizePaymentMethodCode(method) {
   return String(method?.code ?? method?.name ?? '')
     .trim()
@@ -101,6 +103,7 @@ export function AppointmentManagement({ onBook, onToast }) {
   const [appointments, setAppointments] = useState([]);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submittingId, setSubmittingId] = useState('');
   const [error, setError] = useState('');
@@ -201,6 +204,15 @@ export function AppointmentManagement({ onBook, onToast }) {
       return matchesQuery && (!statusFilter || appointment.status === statusFilter);
     });
   }, [appointments, query, statusFilter]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / APPOINTMENTS_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleAppointments = filtered.slice(
+    currentPage * APPOINTMENTS_PAGE_SIZE,
+    (currentPage + 1) * APPOINTMENTS_PAGE_SIZE
+  );
+  useEffect(() => {
+    if (page !== currentPage) setPage(currentPage);
+  }, [page, currentPage]);
 
   async function performAction(appointment, action) {
     setSubmittingId(appointment.id);
@@ -514,12 +526,12 @@ export function AppointmentManagement({ onBook, onToast }) {
       {error && <div className="appointment-error" role="alert"><AlertCircle size={16} />{error}<button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></div>}
       <section className="appointments-panel">
         <div className="table-controls">
-          <label className="search-box"><Search size={15} /><input aria-label="Search appointments" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search patient, appointment, or doctor" /></label>
+          <label className="search-box"><Search size={15} /><input aria-label="Search appointments" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search patient, appointment, or doctor" /></label>
           <PopupFilterMenu
             ariaLabel="Appointment status"
             className="appointment-filter-menu"
             label="Status"
-            onChange={setStatusFilter}
+            onChange={(value) => { setStatusFilter(value); setPage(0); }}
             options={[
               { value: '', label: 'All statuses' },
               ...[...new Set(appointments.map((row) => row.status).filter(Boolean))].map((status) => ({
@@ -532,7 +544,7 @@ export function AppointmentManagement({ onBook, onToast }) {
         </div>
         {loading ? <p className="appointment-empty" role="status">Loading appointments…</p> : (
           <div className="appointment-table-wrap"><table className="appointment-table"><thead><tr><th>TIME</th><th>APPOINTMENT</th><th>PATIENT</th><th>DOCTOR</th><th>DEPARTMENT</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>
-            {filtered.map((appointment) => (
+            {visibleAppointments.map((appointment) => (
               <tr key={appointment.id}>
                 <td>{formatTime(appointment.scheduledStartAt, timezone)}</td>
                 <td>
@@ -918,6 +930,33 @@ export function AppointmentManagement({ onBook, onToast }) {
               </>
             )}
           </section>
+        </div>
+      )}
+      {!loading && filtered.length > 0 && (
+        <div className="appointment-pagination">
+          <p>
+            Showing {currentPage * APPOINTMENTS_PAGE_SIZE + 1}–
+            {Math.min((currentPage + 1) * APPOINTMENTS_PAGE_SIZE, filtered.length)} of {filtered.length} appointments
+          </p>
+          <nav aria-label="Appointments pagination">
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={currentPage === 0}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              Previous
+            </button>
+            <span aria-live="polite">Page {currentPage + 1} of {pageCount}</span>
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={currentPage + 1 >= pageCount}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Next
+            </button>
+          </nav>
         </div>
       )}
     </section>

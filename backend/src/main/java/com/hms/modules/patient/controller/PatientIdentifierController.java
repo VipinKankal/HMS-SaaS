@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -36,17 +37,19 @@ public class PatientIdentifierController {
             @PathVariable UUID patientId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "false") boolean reveal,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.list(patientId, page, size), "Patient identifiers retrieved", requestId));
+                service.list(patientId, page, size, reveal), "Patient identifiers retrieved", requestId));
     }
     @PostMapping
     public ResponseEntity<ApiResponse<PatientIdentifierResponse>> create(
             @PathVariable UUID patientId,
             @Valid @RequestBody PatientIdentifierRequest request,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
-                service.create(patientId, request), "Patient identifier created", requestId));
+                service.create(patientId, request, idempotencyKey), "Patient identifier created", requestId));
     }
     @DeleteMapping("/{identifierId}")
     public ResponseEntity<ApiResponse<Void>> delete(

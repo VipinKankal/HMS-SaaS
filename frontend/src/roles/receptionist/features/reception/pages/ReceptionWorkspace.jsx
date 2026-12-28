@@ -25,11 +25,38 @@ import { PatientManagement } from '../../patients/pages/PatientManagement';
 import { fetchPatientDirectory } from '../../patients/services/patientApi';
 import DepartmentBillingPage from '../../billing/pages/DepartmentBillingPage';
 import { hasSessionPermission } from '../../../../../services/sessionManager';
-import { fetchAppointmentList } from '../../appointments/services/appointmentApi';
 import { HospitalLogoutDialog } from '../../../../../components/HospitalLogoutDialog';
 import { AppointmentManagement } from '../../appointments/pages/AppointmentManagement';
 import { PatientRegistrationPage } from '../../patients/forms/PatientRegistrationPage';
+import { formatBookingDateTime } from '../../appointments/services/appointmentMappers';
 import { AppointmentBookingPage } from '../../appointments/forms/AppointmentBookingPage';
+import {
+  cancelAppointment,
+  checkInAppointment,
+  confirmAppointment,
+  fetchAppointmentList,
+  fetchAppointmentBookingContext,
+} from '../../appointments/services/appointmentApi';
+
+function formatAppointmentTime(value, timezone) {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    ...(timezone ? { timeZone: timezone } : {}),
+  }).format(new Date(value));
+}
+
+function canCheckIn(status) {
+  return ['BOOKED', 'SCHEDULED', 'CONFIRMED'].includes(String(status).toUpperCase());
+}
+
+function canCancel(status) {
+  return ['BOOKED', 'SCHEDULED', 'CONFIRMED', 'CHECKED_IN', 'WAITING'].includes(
+    String(status).toUpperCase()
+  );
+}
 
 const navItems = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -41,7 +68,7 @@ const navItems = [
   { label: 'IPD Management', icon: BedDouble },
 ];
 
-function ReceptionOverview({ onNavigate, onBook }) {
+function ReceptionOverview({ onNavigate, onBook, onToast }) {
   const [appointments, setAppointments] = useState([]);
   const [total, setTotal] = useState(0);
   const [patientTotal, setPatientTotal] = useState(null);
@@ -49,6 +76,9 @@ function ReceptionOverview({ onNavigate, onBook }) {
   const [ipdTotal, setIpdTotal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [submittingId, setSubmittingId] = useState('');
+  const [timezone, setTimezone] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -59,6 +89,7 @@ function ReceptionOverview({ onNavigate, onBook }) {
     setIpdTotal(null);
     Promise.allSettled([
       fetchAppointmentList({ size: 10, signal: controller.signal }),
+      fetchAppointmentBookingContext({ signal: controller.signal }),
       fetchPatientDirectory({ page: 0, size: 1, signal: controller.signal }),
       fetchAllPatientBills({ signal: controller.signal }),
       fetchAdmissionsPage(
@@ -67,12 +98,15 @@ function ReceptionOverview({ onNavigate, onBook }) {
         { signal: controller.signal }
       ),
     ])
-      .then(([appointmentsResult, patientsResult, billsResult, admissionsResult]) => {
+      .then(([appointmentsResult, contextResult, patientsResult, billsResult, admissionsResult]) => {
         if (!active) return;
         const page = appointmentsResult.status === 'fulfilled' ? appointmentsResult.value : null;
         const rows = page?.content ?? page ?? [];
         setAppointments(rows);
         setTotal(page?.totalElements ?? rows.length);
+        if (contextResult.status === 'fulfilled') {
+          setTimezone(contextResult.value.timezone || '');
+        }
         if (patientsResult.status === 'fulfilled') {
           setPatientTotal(
             patientsResult.value?.totalElements ?? patientsResult.value?.content?.length ?? 0
@@ -101,6 +135,25 @@ function ReceptionOverview({ onNavigate, onBook }) {
       controller.abort();
     };
   }, [reloadKey]);
+
+  async function performAction(appointment, action) {
+    setSubmittingId(appointment.id);
+    setActionError('');
+    try {
+      if (action === 'confirm') await confirmAppointment(appointment.id);
+      if (action === 'check-in') await checkInAppointment(appointment.id);
+      if (action === 'cancel') await cancelAppointment(appointment.id);
+      onToast?.(`Appointment ${action === 'check-in' ? 'checked in' : action === 'cancel' ? 'cancelled' : 'confirmed'}.`);
+      setReloadKey((key) => key + 1);
+    } catch (failure) {
+      setActionError(
+        failure.message ||
+          `Appointment could not be ${action === 'cancel' ? 'cancelled' : action === 'check-in' ? 'checked in' : 'confirmed'}.`
+      );
+    } finally {
+      setSubmittingId('');
+    }
+  }
 
   return (
     <>
@@ -185,47 +238,94 @@ function ReceptionOverview({ onNavigate, onBook }) {
             </button>
           </div>
         )}
+        {actionError && <div className="appointment-error" role="alert">{actionError}</div>}
         {loading ? (
           <p className="billing-state" role="status">
             Loading appointments…
           </p>
         ) : (
-          <div className="ipd-table-wrap">
-            <table>
+          <div className="appointment-table-wrap">
+            <table className="appointment-table">
               <thead>
                 <tr>
                   <th>TIME</th>
                   <th>APPOINTMENT</th>
                   <th>PATIENT</th>
                   <th>DOCTOR</th>
+                  <th>DEPARTMENT</th>
                   <th>STATUS</th>
+                  <th>ACTIONS</th>
                 </tr>
               </thead>
               <tbody>
                 {appointments.map((appointment) => (
                   <tr key={appointment.id}>
                     <td>
-                      {appointment.scheduledStartAt
-                        ? new Date(appointment.scheduledStartAt).toLocaleTimeString('en-IN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hour12: true,
-                          })
-                        : '—'}
+                      {formatAppointmentTime(appointment.scheduledStartAt, timezone)}
                     </td>
                     <td>
-                      <strong>{appointment.appointmentNumber || appointment.id}</strong>
+                      <button
+                        type="button"
+                        className="appointment-number-link"
+                        onClick={() => onNavigate('Appointments')}
+                      >
+                        {appointment.appointmentNumber || appointment.id}
+                      </button>
+                      {appointment.bookedAt && (
+                        <small className="appointment-booking-time">
+                          Booked {formatBookingDateTime(appointment.bookedAt)}
+                        </small>
+                      )}
                     </td>
                     <td>
                       {appointment.patientName || appointment.patientMrn || appointment.patientId}
                     </td>
                     <td>{appointment.doctorDisplayName || '—'}</td>
-                    <td>{appointment.status || '—'}</td>
+                    <td>{appointment.departmentName || '—'}</td>
+                    <td>
+                      {appointment.status || '—'}
+                      {appointment.paymentStatus && (
+                        <small className="appointment-payment-status">
+                          Payment · {appointment.paymentStatus.replaceAll('_', ' ')}
+                        </small>
+                      )}
+                    </td>
+                    <td>
+                      <div className="appointment-row-actions">
+                        {['BOOKED', 'SCHEDULED'].includes(String(appointment.status).toUpperCase()) && (
+                          <button
+                            type="button"
+                            disabled={submittingId === appointment.id}
+                            onClick={() => void performAction(appointment, 'confirm')}
+                          >
+                            Confirm
+                          </button>
+                        )}
+                        {canCheckIn(appointment.status) && (
+                          <button
+                            type="button"
+                            disabled={submittingId === appointment.id}
+                            onClick={() => void performAction(appointment, 'check-in')}
+                          >
+                            Check in
+                          </button>
+                        )}
+                        {canCancel(appointment.status) && (
+                          <button
+                            type="button"
+                            disabled={submittingId === appointment.id}
+                            onClick={() => void performAction(appointment, 'cancel')}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
                 {!error && appointments.length === 0 && (
                   <tr>
-                    <td colSpan="5" className="ipd-empty-state">
+                    <td colSpan="7" className="appointment-empty">
                       No appointments returned.
                     </td>
                   </tr>
@@ -272,6 +372,7 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [patientDirectoryRefreshKey, setPatientDirectoryRefreshKey] = useState(0);
+  const [newlyCreatedPatientIds, setNewlyCreatedPatientIds] = useState(() => new Set());
 
   function navigate(label) {
     const route =
@@ -331,6 +432,19 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
 
   function bookAppointment() {
     routerNavigate({ pathname: '/receptionist/appointments', search: '?booking=new' });
+  }
+
+  function bookAppointmentForPatient(patient, registration) {
+    const backendId = patient?.backendId || registration?.id;
+    const uhid = registration?.uhid || patient?.id;
+    const params = new URLSearchParams();
+    params.set('booking', 'new');
+    if (backendId) params.set('patientId', String(backendId));
+    if (uhid) params.set('uhid', String(uhid));
+    routerNavigate(
+      { pathname: '/receptionist/appointments', search: `?${params.toString()}` },
+      { state: { patient } }
+    );
   }
 
   return (
@@ -419,7 +533,19 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
                 mode={patientRegistrationType}
                 onCancel={() => closePatientRegistration()}
                 onToast={showToast}
+                onPatientRegistered={(patient) => {
+                  if (patient.backendId) {
+                    setNewlyCreatedPatientIds((current) => new Set(current).add(patient.backendId));
+                  }
+                  setPatientDirectoryRefreshKey((key) => key + 1);
+                }}
+                onBookAppointment={({ patient, registration }) =>
+                  bookAppointmentForPatient(patient, registration)
+                }
                 onRegister={(patient) => {
+                  if (patient.backendId) {
+                    setNewlyCreatedPatientIds((current) => new Set(current).add(patient.backendId));
+                  }
                   setPatientDirectoryRefreshKey((key) => key + 1);
                   closePatientRegistration(patient.backendId);
                 }}
@@ -427,8 +553,12 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
             ) : (
               <PatientManagement
                 refreshKey={patientDirectoryRefreshKey}
+                newlyCreatedIds={newlyCreatedPatientIds}
                 onNewPatient={() => openPatientRegistration('normal')}
                 onEmergencyRegistration={() => openPatientRegistration('emergency')}
+                onBookAppointment={({ patient, registration }) =>
+                  bookAppointmentForPatient(patient, registration)
+                }
                 onToast={showToast}
                 initialProfilePatientId={patientProfileId}
                 onProfileOpened={(patientId) => updateSearchParameter('patientId', patientId)}
@@ -454,7 +584,7 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
               onOpenBilling={() => navigate('Billing & Payments')}
             />
           ) : (
-            <ReceptionOverview onNavigate={navigate} onBook={bookAppointment} />
+            <ReceptionOverview onNavigate={navigate} onBook={bookAppointment} onToast={showToast} />
           )}
         </div>
       </main>

@@ -17,13 +17,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
-import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.patient.dto.request.PatientRequest;
 import com.hms.modules.patient.dto.response.PatientResponse;
+import com.hms.modules.patient.dto.response.PatientDirectoryResponse;
 import com.hms.modules.patient.service.PatientService;
 @RestController
 @RequestMapping("/api/v1/patients")
@@ -35,19 +36,21 @@ public class PatientController {
         this.service = service;
     }
     @GetMapping
-    public ResponseEntity<ApiResponse<PageResponse<PatientResponse>>> list(
+    public ResponseEntity<ApiResponse<PatientDirectoryResponse>> list(
             @RequestParam(required = false) String q,
             @RequestParam(name = "search", required = false) String search,
             @RequestParam(required = false) String uhid,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) UUID genderId,
             @RequestParam(required = false) LocalDate dateOfBirth,
+            @RequestParam(required = false) String registrationMode,
+            @RequestParam(name = "sort", required = false) List<String> sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         String effectiveQuery = q != null && !q.isBlank() ? q : search;
         return ResponseEntity.ok(ApiResponse.success(
-                service.list(effectiveQuery, uhid, status, genderId, dateOfBirth, page, size),
+                service.listDirectory(effectiveQuery, uhid, status, genderId, dateOfBirth, registrationMode, page, size, sort),
                 "Patients retrieved", requestId));
     }
     @GetMapping("/{patientId}")
@@ -56,6 +59,14 @@ public class PatientController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.get(patientId), "Patient retrieved", requestId));
+    }
+
+    @GetMapping("/registration-context")
+    public ResponseEntity<ApiResponse<java.util.Map<String, String>>> registrationContext(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                java.util.Map.of("timezone", service.registrationTimeZone()),
+                "Patient registration context retrieved", requestId));
     }
     @PostMapping
     public ResponseEntity<ApiResponse<PatientResponse>> create(

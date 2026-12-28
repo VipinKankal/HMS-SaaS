@@ -24,11 +24,16 @@ export function formatVisitDate(value) {
   if (isToday) return 'Today';
   return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
-export function formatTimeOfDay(value) {
+export function formatTimeOfDay(value, timeZone) {
   if (!value) return '\u2014';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '\u2014';
-  return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return date.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    ...(timeZone ? { timeZone } : {}),
+  });
 }
 export function formatMobileDisplay(digits) {
   if (digits.length !== 10) return digits;

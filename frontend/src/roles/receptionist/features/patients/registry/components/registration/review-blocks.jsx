@@ -29,7 +29,7 @@ export function ReviewPairs({ items }) {
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
           <dt className="eyebrow">{label}</dt>
-          <dd className="mt-1 break-words text-[13.5px] leading-relaxed text-ink">
+          <dd className="m-0 mt-1 break-words text-[13.5px] leading-relaxed text-ink">
             {value?.trim() ? value : '\u2014'}
           </dd>
         </div>

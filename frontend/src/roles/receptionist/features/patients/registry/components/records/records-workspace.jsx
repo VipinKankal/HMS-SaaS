@@ -1,9 +1,12 @@
-import { useRef, useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
+import { useRef, useState, useEffect, useCallback, useLayoutEffect } from 'react';
 import {
   X,
   Plus,
   Siren,
   Users,
+  Filter,
   Search,
   FileText,
   AlertCircle,
@@ -13,10 +16,15 @@ import {
 } from 'lucide-react';
 
 import { pad2 } from '../../lib/format';
-import { toUiPatient } from '../../lib/patients/mappers';
-import { StatusPill, PatientAvatar } from '../patient-bits';
+import { PatientAvatar } from '../patient-bits';
 import { PatientProfileDrawer } from './patient-profile-drawer';
-import { fetchGenderMasters, fetchPatientDirectory } from '../../lib/patients/service';
+import { isRecentlyCreatedPatient } from '../../../services/patientMappers';
+import { toUiPatient, toPatientDirectoryCounts } from '../../lib/patients/mappers';
+import {
+  fetchGenderMasters,
+  fetchPatientDirectory,
+  fetchPatientRegistrationContext,
+} from '../../lib/patients/service';
 
 const PAGE_SIZE = 8;
 function pageItems(current, total) {
@@ -34,23 +42,39 @@ export function RecordsWorkspace({
   initialProfilePatientId,
   onProfileOpened,
   onProfileClosed,
+  onBookAppointment,
   onNewPatient,
   onEmergencyRegistration,
   refreshKey = 0,
+  newlyCreatedIds = [],
 }) {
   const [records, setRecords] = useState([]);
   const [totalRecords, setTotalRecords] = useState(0);
+  const [filteredTotalRecords, setFilteredTotalRecords] = useState(0);
+  const [registrationModeTotals, setRegistrationModeTotals] = useState({ total: 0, STANDARD: 0, EMERGENCY: 0 });
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [genderMasters, setGenderMasters] = useState([]);
+  const [timeZone, setTimeZone] = useState(null);
+  const [timeZoneError, setTimeZoneError] = useState('');
   const [genderMastersError, setGenderMastersError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [query, setQuery] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedRegistrationMode = searchParams.get('registrationMode') || '';
+  const registrationMode = ['STANDARD', 'EMERGENCY'].includes(requestedRegistrationMode)
+    ? requestedRegistrationMode
+    : '';
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filterPosition, setFilterPosition] = useState(null);
   const [page, setPage] = useState(0);
   const [profileId, setProfileId] = useState(initialProfilePatientId || null);
   const searchRef = useRef(null);
+  const toolbarControlsRef = useRef(null);
+  const filterButtonRef = useRef(null);
+  const filterPopoverRef = useRef(null);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -64,6 +88,22 @@ export function RecordsWorkspace({
       .catch((failure) => {
         if (active && failure?.name !== 'AbortError') {
           setGenderMastersError(failure?.message || 'Gender details could not be loaded.');
+        }
+      });
+    fetchPatientRegistrationContext({ signal: controller.signal })
+      .then((context) => {
+        new Intl.DateTimeFormat('en', { timeZone: context.timezone });
+        if (active) {
+          setTimeZone(context.timezone);
+          setTimeZoneError('');
+        }
+      })
+      .catch((failure) => {
+        if (active) {
+          setTimeZone(null);
+          setTimeZoneError(
+            failure?.message || 'Hospital timezone is unavailable; patient ages are hidden.'
+          );
         }
       });
     return () => {
@@ -82,6 +122,15 @@ export function RecordsWorkspace({
     );
     return () => clearTimeout(timer);
   }, [query]);
+  const updateRegistrationMode = useCallback((mode) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (mode) nextParams.set('registrationMode', mode);
+    else nextParams.delete('registrationMode');
+    setSearchParams(nextParams, { replace: true });
+    setPage(0);
+    setIsFilterOpen(false);
+    filterButtonRef.current?.focus();
+  }, [searchParams, setSearchParams]);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -89,20 +138,27 @@ export function RecordsWorkspace({
     setError('');
     fetchPatientDirectory({
       query: appliedQuery,
+      registrationMode,
       page,
       size: PAGE_SIZE,
+      sort: ['createdAt,desc', 'id,desc'],
       signal: controller.signal,
     })
       .then((result) => {
         if (!active) return;
         setRecords(result?.content ?? []);
-        setTotalRecords(result?.totalElements ?? 0);
+        const counts = toPatientDirectoryCounts(result);
+        setTotalRecords(counts.total);
+        setFilteredTotalRecords(counts.filtered);
+        setRegistrationModeTotals(counts);
         setTotalPages(Math.max(1, result?.totalPages ?? 1));
       })
       .catch((failure) => {
         if (!active || failure?.name === 'AbortError') return;
         setRecords([]);
         setTotalRecords(0);
+        setFilteredTotalRecords(0);
+        setRegistrationModeTotals({ total: 0, STANDARD: 0, EMERGENCY: 0 });
         setTotalPages(1);
         setError(failure?.message || 'The patient directory could not be loaded.');
       })
@@ -113,7 +169,10 @@ export function RecordsWorkspace({
       active = false;
       controller.abort();
     };
-  }, [appliedQuery, page, reloadKey, refreshKey]);
+  }, [appliedQuery, registrationMode, page, reloadKey, refreshKey]);
+  useEffect(() => {
+    setPage(0);
+  }, [registrationMode]);
   useEffect(() => {
     const handleKey = (event) => {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -134,8 +193,53 @@ export function RecordsWorkspace({
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
   useEffect(() => {
+    if (!isFilterOpen) return undefined;
+    const handlePointerDown = (event) => {
+      if (
+        filterButtonRef.current?.contains(event.target) ||
+        filterPopoverRef.current?.contains(event.target)
+      ) {
+        return;
+      }
+      setIsFilterOpen(false);
+    };
+    const handleEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      setIsFilterOpen(false);
+      filterButtonRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isFilterOpen]);
+  useLayoutEffect(() => {
+    if (!isFilterOpen) return undefined;
+    const updatePosition = () => {
+      const bounds = toolbarControlsRef.current?.getBoundingClientRect();
+      if (!bounds) return;
+      const width = Math.min(280, window.innerWidth - 16);
+      setFilterPosition({
+        top: bounds.bottom + 8,
+        left: Math.max(8, Math.min(bounds.right - width, window.innerWidth - width - 8)),
+      });
+    };
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isFilterOpen]);
+  useEffect(() => {
     setProfileId(initialProfilePatientId || null);
   }, [initialProfilePatientId]);
+  useEffect(() => {
+    setPage(0);
+  }, [refreshKey]);
   const openProfile = useCallback(
     (patientId) => {
       setProfileId(patientId);
@@ -147,15 +251,18 @@ export function RecordsWorkspace({
     setProfileId(null);
     onProfileClosed?.();
   }, [onProfileClosed]);
-  const from = totalRecords === 0 ? 0 : page * PAGE_SIZE + 1;
-  const to = Math.min((page + 1) * PAGE_SIZE, totalRecords);
+  const from = filteredTotalRecords === 0 ? 0 : page * PAGE_SIZE + 1;
+  const to = Math.min((page + 1) * PAGE_SIZE, filteredTotalRecords);
   const pageCount = Math.max(totalPages, 1);
   const pages = pageItems(page, pageCount);
-  const patients = records.map((row) => toUiPatient(row, { genderMasters }));
+  const patients = records.map((row) => ({
+    ...toUiPatient(row, { genderMasters, timeZone }),
+    isRecent: isRecentlyCreatedPatient(row, newlyCreatedIds),
+  }));
   const hasPagination = !loading && !error && patients.length > 0;
   return (
     <div className="patient-registry">
-      <main className="mx-auto w-full max-w-[1440px] px-10 pb-16 pt-9">
+      <main className="mx-auto">
         <div className="flex items-end justify-between gap-8">
           <div>
             <p className="eyebrow">Front desk · Patient records</p>
@@ -166,6 +273,11 @@ export function RecordsWorkspace({
               Find an existing patient, review their record, or start a new registration. Every view
               is logged against your staff account.
             </p>
+            {timeZoneError && (
+              <p role="status" className="mt-2 text-[12px] text-signal-strong">
+                Patient ages are hidden: {timeZoneError}
+              </p>
+            )}
           </div>
           <div className="patient-record-actions flex shrink-0 items-center gap-3 pb-1.5">
             <button type="button" onClick={onEmergencyRegistration} className="btn btn-signal">
@@ -237,51 +349,63 @@ export function RecordsWorkspace({
                   Patient records
                 </h2>
                 <span className="rounded-full border border-line bg-mist px-2.5 py-0.5 font-mono text-[11px] text-ink-soft">
-                  {totalRecords} {totalRecords === 1 ? 'record' : 'records'}
+                  {filteredTotalRecords} {filteredTotalRecords === 1 ? 'record' : 'records'}
                 </span>
               </div>
               <p className="mt-1 text-[12.5px] text-ink-soft">
                 Search by name, UHID or mobile number.
               </p>
             </div>
-            <div className="patient-search" role="search">
-              <Search
-                size={15}
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"
-              />
-              <input
-                ref={searchRef}
-                type="text"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') setQuery('');
-                }}
-                aria-label="Search patient records"
-                placeholder="Search by name, UHID or mobile…"
-                className="input patient-search-input"
-              />
-              {query ? (
+            <div className="patient-record-filters">
+              <div ref={toolbarControlsRef} className="records-toolbar-controls">
+                <div className="patient-search" role="search">
+                  <Search
+                    size={15}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"
+                  />
+                  <input
+                    ref={searchRef}
+                    type="text"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape' && !isFilterOpen) setQuery('');
+                    }}
+                    aria-label="Search patient records"
+                    placeholder="Search by name, UHID or mobile number"
+                    className="input patient-search-input"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => {
+                        setQuery('');
+                        setPage(0);
+                        searchRef.current?.focus();
+                      }}
+                      className="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-ink-faint transition-colors hover:bg-mist-strong hover:text-ink"
+                    >
+                      <X size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
                 <button
+                  ref={filterButtonRef}
                   type="button"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setQuery('');
-                    searchRef.current?.focus();
-                  }}
-                  className="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-ink-faint transition-colors hover:bg-mist-strong hover:text-ink"
+                  aria-label="Filter patients"
+                  aria-expanded={isFilterOpen}
+                  aria-haspopup="dialog"
+                  onClick={() => setIsFilterOpen((open) => !open)}
+                  className="records-filter-btn"
                 >
-                  <X size={15} aria-hidden="true" />
+                  <Filter size={16} aria-hidden="true" />
+                  {registrationMode && (
+                    <span className="patient-filter-active-indicator" aria-hidden="true" />
+                  )}
                 </button>
-              ) : (
-                <kbd
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-line bg-mist px-1.5 py-0.5 font-mono text-[10px] text-ink-faint"
-                >
-                  /
-                </kbd>
-              )}
+              </div>
             </div>
           </div>
 
@@ -292,10 +416,9 @@ export function RecordsWorkspace({
                   <th scope="col">Patient</th>
                   <th scope="col">Patient ID</th>
                   <th scope="col">Mobile</th>
-                  <th scope="col">Age</th>
-                  <th scope="col">Gender</th>
+                  <th scope="col">Age / Gender</th>
+                  <th scope="col">Registration</th>
                   <th scope="col">Last visit</th>
-                  <th scope="col">Status</th>
                   <th scope="col">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -305,7 +428,7 @@ export function RecordsWorkspace({
                 {loading &&
                   Array.from({ length: 6 }, (_, index) => (
                     <tr key={`skeleton-${index}`} aria-hidden="true">
-                      <td colSpan={8}>
+                      <td colSpan={7}>
                         <div className="flex animate-pulse items-center gap-4">
                           <span className="skeleton size-9 rounded-full" />
                           <span className="skeleton h-4 w-40" />
@@ -321,13 +444,16 @@ export function RecordsWorkspace({
 
                 {!loading &&
                   patients.map((patient) => (
-                    <tr key={patient.backendId}>
+                    <tr key={patient.backendId} className={patient.isRecent ? 'patient-row--recent' : undefined}>
                       <td>
                         <div className="flex items-center gap-3">
                           <PatientAvatar initials={patient.initials} />
                           <p className="max-w-[220px] truncate text-[14px] font-semibold tracking-[-0.005em] text-ink">
                             {patient.name}
                           </p>
+                          {patient.isRecent && (
+                            <span className="patient-recent-pill">New</span>
+                          )}
                         </div>
                       </td>
                       <td>
@@ -340,11 +466,21 @@ export function RecordsWorkspace({
                           {patient.mobile}
                         </span>
                       </td>
-                      <td className="text-ink-soft">{patient.age}</td>
-                      <td className="text-ink-soft">{patient.gender}</td>
-                      <td className="text-ink-soft">{patient.lastVisit}</td>
+                      <td className="text-ink-soft">{patient.age} · {patient.gender}</td>
                       <td>
-                        <StatusPill status={patient.status} />
+                        <span
+                          className={`patient-mode-pill ${patient.registrationMode === 'EMERGENCY' ? 'is-emergency' : 'is-standard'}`}
+                        >
+                          {patient.registrationMode === 'EMERGENCY' ? 'Emergency' : 'Standard'}
+                          <span
+                            className={`patient-status-dot ${patient.status === 'Active' ? 'is-active' : 'is-inactive'}`}
+                            role="img"
+                            aria-label={`${patient.status} status`}
+                          />
+                        </span>
+                      </td>
+                      <td className="patient-last-visit text-ink-soft" title={patient.lastVisitTitle}>
+                        {patient.lastVisit}
                       </td>
                       <td>
                         <button
@@ -423,7 +559,7 @@ export function RecordsWorkspace({
                 <span className="font-mono text-ink">
                   {from}–{to}
                 </span>{' '}
-                of <span className="font-mono text-ink">{totalRecords}</span> records
+                of <span className="font-mono text-ink">{filteredTotalRecords}</span> records
               </p>
               <nav aria-label="Patient records pagination" className="flex items-center gap-1.5">
                 <button
@@ -474,7 +610,62 @@ export function RecordsWorkspace({
         </section>
       </main>
 
-      <PatientProfileDrawer patientId={profileId} onClose={closeProfile} />
+      <PatientProfileDrawer
+        patientId={profileId}
+        onClose={closeProfile}
+        onBookAppointment={onBookAppointment}
+        onUpdated={() => {
+          setPage(0);
+          setReloadKey((key) => key + 1);
+        }}
+        timeZone={timeZone}
+      />
+      {isFilterOpen && filterPosition && createPortal(
+        <div
+          ref={filterPopoverRef}
+          className="patient-registry patient-filter-popover"
+          role="dialog"
+          aria-label="Patient filters"
+          style={{ top: filterPosition.top, left: filterPosition.left }}
+        >
+          <fieldset className="patient-filter-group">
+            <legend className="flex items-center justify-between gap-3">
+              Registration mode
+              <span className="rounded-full border border-line bg-mist px-2 py-0.5 font-mono tabular-nums text-[11px] text-ink-soft">
+                {pad2(registrationModeTotals[registrationMode || 'total'])} records
+              </span>
+            </legend>
+            {[
+              ['', 'All'],
+              ['STANDARD', 'Standard'],
+              ['EMERGENCY', 'Emergency'],
+            ].map(([value, label]) => (
+              <label className="patient-filter-option" key={value || 'all'}>
+                <input
+                  type="radio"
+                  name="patient-registration-mode"
+                  value={value}
+                  checked={registrationMode === value}
+                  onChange={() => updateRegistrationMode(value)}
+                />
+                  <span>{label}</span>
+                  <span className="ml-auto font-mono tabular-nums text-[11px] text-ink-soft">
+                    {pad2(registrationModeTotals[value || 'total'])}
+                  </span>
+              </label>
+            ))}
+          </fieldset>
+          <button
+            type="button"
+            className="patient-filter-reset"
+            disabled={!registrationMode}
+            onClick={() => updateRegistrationMode('')}
+          >
+            Clear filters
+          </button>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

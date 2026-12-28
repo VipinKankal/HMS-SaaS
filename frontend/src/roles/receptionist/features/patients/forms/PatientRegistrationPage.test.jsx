@@ -3,27 +3,33 @@ import '@testing-library/jest-dom/vitest';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
-import { formatIndianMobileInput } from '../registry/lib/format';
 import { PatientRegistrationPage } from './PatientRegistrationPage';
+import { todayIso } from '../registry/components/registration/definitions';
+import { formatDateValue, formatIndianMobileInput } from '../registry/lib/format';
 import {
   registerPatient,
   fetchGenderMasters,
+  fetchPatientDirectory,
   fetchBloodGroupMasters,
   fetchPatientMobileDuplicate,
+  fetchPatientRegistrationContext,
 } from '../registry/lib/patients/service';
 
 vi.mock('../registry/lib/patients/service', () => ({
   fetchBloodGroupMasters: vi.fn(),
   fetchGenderMasters: vi.fn(),
   fetchPatientMobileDuplicate: vi.fn(),
+  fetchPatientDirectory: vi.fn(),
+  fetchPatientRegistrationContext: vi.fn(),
   registerPatient: vi.fn(),
 }));
 
 const genders = [
   { id: 'female', code: 'FEMALE', name: 'Female', status: 'ACTIVE' },
   { id: 'male', code: 'MALE', name: 'Male', status: 'ACTIVE' },
+  { id: 'nonbinary', code: 'NON_BINARY', name: 'Non-binary', status: 'ACTIVE' },
   { id: 'other', code: 'OTHER', name: 'Other', status: 'ACTIVE' },
-  { id: 'undisclosed', code: 'UNDISCLOSED', name: 'Undisclosed', status: 'ACTIVE' },
+  { id: 'unknown', code: 'UNKNOWN', name: 'Unknown', status: 'ACTIVE' },
 ];
 
 describe('PatientRegistrationPage', () => {
@@ -33,6 +39,8 @@ describe('PatientRegistrationPage', () => {
     fetchGenderMasters.mockResolvedValue(genders);
     fetchBloodGroupMasters.mockResolvedValue([]);
     fetchPatientMobileDuplicate.mockResolvedValue(false);
+    fetchPatientDirectory.mockResolvedValue({ content: [], totalElements: 0 });
+    fetchPatientRegistrationContext.mockResolvedValue({ timezone: 'Asia/Kolkata' });
   });
 
   afterEach(() => {
@@ -63,9 +71,19 @@ describe('PatientRegistrationPage', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
     expect(screen.queryByText('Gender is required.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByText('First name is required.')).toBeInTheDocument();
+    expect((await screen.findAllByText('First name is required.')).length).toBeGreaterThanOrEqual(
+      2
+    );
+    const errorSummary = screen.getAllByRole('alert')[0];
+    expect(errorSummary).toHaveAttribute('tabindex', '-1');
+    await waitFor(() => expect(errorSummary).toHaveFocus());
+    expect(screen.getByPlaceholderText('Asha')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByPlaceholderText('Asha')).toHaveAttribute(
+      'aria-describedby',
+      'field-firstName-error'
+    );
     expect(screen.getByLabelText(/Gender/).querySelector('option')?.value).toBe('');
-    expect(screen.getByText('Gender is required.')).toBeInTheDocument();
+    expect(screen.getAllByText('Gender is required.')).toHaveLength(2);
 
     fireEvent.change(screen.getByPlaceholderText('Asha'), { target: { value: 'Asha' } });
     fireEvent.change(screen.getByPlaceholderText('Verma'), { target: { value: 'Verma' } });
@@ -188,6 +206,51 @@ describe('PatientRegistrationPage', () => {
     expect(reason.closest('.consent-reason-field')).toBeInTheDocument();
   });
 
+  it('formats DOB with age and attendant mobile in emergency review', async () => {
+    render(
+      <PatientRegistrationPage
+        mode="emergency"
+        onCancel={vi.fn()}
+        onToast={vi.fn()}
+        onRegister={vi.fn()}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('radio', { name: /Unknown patient/ }));
+    fireEvent.change(screen.getByLabelText(/Gender/), { target: { value: 'Female' } });
+    const dob = todayIso('Asia/Kolkata');
+    fireEvent.change(screen.getByLabelText(/Date of birth/), { target: { value: dob } });
+    fireEvent.change(screen.getByPlaceholderText('98765 43210'), {
+      target: { value: '7777222222' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    fireEvent.change(screen.getByPlaceholderText('Who brought the patient in'), {
+      target: { value: 'Attendant name' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Phone number'), {
+      target: { value: '1234567890' },
+    });
+    fireEvent.change(screen.getByLabelText(/Relationship with patient/), {
+      target: { value: 'Parent' },
+    });
+    fireEvent.change(screen.getByLabelText(/Arrival type/), { target: { value: 'Ambulance' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.change(screen.getByLabelText(/Consent status/), {
+      target: { value: 'Obtained' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(screen.getByText(`${formatDateValue(dob)} (0 yrs)`)).toBeInTheDocument();
+    expect(screen.getByText('+91 12345 67890')).toBeInTheDocument();
+    expect(screen.getByText('Parent')).toBeInTheDocument();
+    expect(screen.getByText('Ambulance')).toBeInTheDocument();
+    expect(screen.getByText('Unknown patient')).toBeInTheDocument();
+    expect(document.querySelector('.registration-live-draft-row')).toBeInTheDocument();
+    expect(screen.getByText('Unknown Emergency Patient').closest('dd')).toHaveClass('m-0');
+  });
+
   it('warns when a standard mobile number is already in use', async () => {
     fetchPatientMobileDuplicate.mockResolvedValue(true);
     render(
@@ -214,6 +277,54 @@ describe('PatientRegistrationPage', () => {
     ).toBeInTheDocument();
     expect(fetchPatientMobileDuplicate).toHaveBeenCalledWith('9876543210');
     expect(registerPatient).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a probable same-name and DOB match before continuing', async () => {
+    fetchPatientDirectory.mockResolvedValue({
+      content: [{ id: 'existing-1', firstName: 'Asha', lastName: 'Verma', uhid: 'UHID000021' }],
+    });
+    render(
+      <PatientRegistrationPage
+        mode="normal"
+        onCancel={vi.fn()}
+        onToast={vi.fn()}
+        onRegister={vi.fn()}
+      />
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
+    fireEvent.change(screen.getByPlaceholderText('Asha'), { target: { value: 'Asha' } });
+    fireEvent.change(screen.getByPlaceholderText('Verma'), { target: { value: 'Verma' } });
+    fireEvent.change(screen.getByLabelText(/Date of birth/), { target: { value: '1990-04-12' } });
+
+    expect(await screen.findByText(/Possible existing patient match/)).toBeInTheDocument();
+    expect(fetchPatientDirectory).toHaveBeenCalledWith(
+      expect.objectContaining({ query: 'Asha Verma', dateOfBirth: '1990-04-12', size: 5 })
+    );
+    expect(screen.getByText(/UHID000021/)).toBeInTheDocument();
+  });
+
+  it('keeps unsaved details across step navigation and warns before leaving', async () => {
+    render(
+      <PatientRegistrationPage
+        mode="normal"
+        onCancel={vi.fn()}
+        onToast={vi.fn()}
+        onRegister={vi.fn()}
+      />
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
+    expect(screen.getByText('Draft — unsaved')).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('Asha'), { target: { value: 'Cher' } });
+    const unloadEvent = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unloadEvent);
+    expect(unloadEvent.defaultPrevented).toBe(true);
+
+    fireEvent.change(screen.getByLabelText(/Gender/), { target: { value: 'Female' } });
+    fireEvent.change(screen.getByLabelText(/Date of birth/), { target: { value: '1990-04-12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByPlaceholderText('Asha')).toHaveValue('Cher');
+    expect(screen.getByLabelText(/Date of birth/)).toHaveValue('1990-04-12');
   });
 
   it('normalizes pasted mobile numbers without truncating the country prefix or retaining separators', () => {

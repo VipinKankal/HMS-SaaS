@@ -73,13 +73,16 @@ export function StepRail({ steps, currentIndex, maxStep, onJump, draft }) {
         </ol>
 
         <div className="mt-5 border-t border-line-soft pt-5">
-          <p className="eyebrow">Live draft</p>
-          <dl className="mt-3.5 grid gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="eyebrow">Live draft</p>
+            <span className="text-[11px] font-semibold text-signal-strong">Draft — unsaved</span>
+          </div>
+          <dl className="registration-live-draft-list mt-3.5 grid gap-2.5">
             {draft.map((item) => (
-              <div key={item.label} className="flex items-baseline justify-between gap-3">
-                <dt className="shrink-0 text-[12px] text-ink-faint">{item.label}</dt>
+              <div key={item.label} className="registration-live-draft-row">
+                <dt className="text-[12px] text-ink-faint">{item.label}</dt>
                 <dd
-                  className={`min-w-0 truncate text-right text-[12.5px] font-medium ${item.value && item.value !== '\u2014' ? 'text-ink' : 'text-ink-faint'}`}
+                  className={`text-[12.5px] font-medium ${item.value && item.value !== '\u2014' ? 'text-ink' : 'text-ink-faint'}`}
                 >
                   {item.value || '\u2014'}
                 </dd>
@@ -88,7 +91,7 @@ export function StepRail({ steps, currentIndex, maxStep, onJump, draft }) {
           </dl>
           <p className="mt-5 flex items-start gap-2 rounded-lg bg-mist px-3 py-2.5 text-[11.5px] leading-snug text-ink-soft">
             <LockKeyhole size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-faint" />
-            Nothing is saved until registration is completed.
+            This draft is not saved. Leaving this page may discard these details.
           </p>
         </div>
       </div>

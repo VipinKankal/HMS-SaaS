@@ -14,7 +14,9 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +37,9 @@ import com.hms.common.exception.ResourceNotFoundException;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.patient.entity.Patient;
+import com.hms.modules.patient.entity.PatientContact;
 import com.hms.modules.patient.repository.PatientRepository;
+import com.hms.modules.patient.repository.PatientContactRepository;
 import com.hms.modules.master.repository.BloodGroupMasterRepository;
 import com.hms.modules.master.repository.GenderMasterRepository;
 import com.hms.modules.master.entity.GenderMaster;
@@ -45,6 +49,9 @@ class PatientServiceTest {
 
     @Mock
     private PatientRepository repository;
+
+    @Mock
+    private PatientContactRepository patientContactRepository;
 
     @Mock
     private NumberingService numberingService;
@@ -64,12 +71,21 @@ class PatientServiceTest {
     @Mock
     private com.hms.common.idempotency.IdempotencyService idempotencyService;
 
+    @Mock
+    private JdbcTemplate jdbcTemplate;
+
     @InjectMocks
     private PatientService service;
 
     @BeforeEach
     void defaultRolesToFalse() {
         org.mockito.Mockito.lenient().when(authorizationService.hasRole(any(String.class))).thenReturn(false);
+        org.mockito.Mockito.lenient().when(genderMasterRepository.findById(any()))
+                .thenAnswer(invocation -> {
+                    GenderMaster master = new GenderMaster();
+                    master.setStatus("ACTIVE");
+                    return Optional.of(master);
+                });
     }
 
     @Test
@@ -86,7 +102,7 @@ class PatientServiceTest {
         });
 
         PatientResponse response = service.create(
-                new PatientRequest("John", null, "Doe", null, null, null, null, null));
+                standardRequest("John", "Doe", UUID.randomUUID()));
 
         ArgumentCaptor<Patient> patientCaptor = ArgumentCaptor.forClass(Patient.class);
         verify(repository).save(patientCaptor.capture());
@@ -97,6 +113,53 @@ class PatientServiceTest {
         assertThat(response.status()).isEqualTo("ACTIVE");
         assertThat(response.createdAt()).isNotNull();
         verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void createAllowsMononymWithoutInventingASurname() {
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        when(numberingService.next("PATIENT", organizationId, null, "UHID")).thenReturn("UHID000002");
+        when(repository.save(any(Patient.class))).thenAnswer(invocation -> {
+            Patient patient = invocation.getArgument(0);
+            patient.setId(UUID.randomUUID());
+            return patient;
+        });
+
+        PatientResponse response = service.create(
+                standardRequest("Cher", null, UUID.randomUUID()));
+
+        assertThat(response.firstName()).isEqualTo("Cher");
+        assertThat(response.lastName()).isNull();
+    }
+
+    @Test
+    void createPreservesEachActiveAdministrativeGenderId() {
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        when(numberingService.next("PATIENT", organizationId, null, "UHID"))
+                .thenAnswer(invocation -> "UHID-" + UUID.randomUUID());
+        when(genderMasterRepository.findById(any())).thenAnswer(invocation -> {
+            GenderMaster master = new GenderMaster();
+            master.setStatus("ACTIVE");
+            return Optional.of(master);
+        });
+        when(repository.save(any(Patient.class))).thenAnswer(invocation -> {
+            Patient patient = invocation.getArgument(0);
+            patient.setId(UUID.randomUUID());
+            return patient;
+        });
+
+        for (String gender : List.of("MALE", "FEMALE", "NON_BINARY", "OTHER", "UNKNOWN", "PREFER_NOT_TO_SAY")) {
+            UUID genderId = UUID.randomUUID();
+            String firstName = "Patient " + gender.toLowerCase().replace('_', ' ');
+            PatientResponse saved = service.create(
+                    standardRequest(firstName, null, genderId));
+            assertThat(saved.genderId()).isEqualTo(genderId);
+            assertThat(saved.firstName()).isEqualTo(firstName);
+        }
     }
 
     @Test
@@ -111,7 +174,7 @@ class PatientServiceTest {
         when(repository.existsByOrganizationIdAndUhid(organizationId, "UHID000001")).thenReturn(false);
         when(repository.save(any(Patient.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.create(new PatientRequest("Jane", null, "Doe", null, null, null, null, null));
+        service.create(standardRequest("Jane", "Doe", UUID.randomUUID()));
 
         ArgumentCaptor<Patient> patientCaptor = ArgumentCaptor.forClass(Patient.class);
         verify(repository).save(patientCaptor.capture());
@@ -122,30 +185,61 @@ class PatientServiceTest {
     }
 
     @Test
-    void unknownEmergencyRegistrationPersistsTemporaryIdentityModeAndActor() {
+    void branchedReceptionistCanRegisterMononymWithoutNullLastNameFailure() {
         UUID organizationId = UUID.randomUUID();
         UUID branchId = UUID.randomUUID();
-        UUID userId = UUID.randomUUID();
+        UUID genderId = UUID.randomUUID();
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
-        when(authorizationService.currentUserId()).thenReturn(userId);
-        when(numberingService.next("PATIENT", organizationId, null, "UHID")).thenReturn("UHID000004");
-        when(repository.existsByOrganizationIdAndUhid(organizationId, "UHID000004")).thenReturn(false);
         when(repository.save(any(Patient.class))).thenAnswer(invocation -> {
             Patient patient = invocation.getArgument(0);
             patient.setId(UUID.randomUUID());
             return patient;
         });
 
-        PatientResponse response = service.create(new PatientRequest(
+        PatientResponse response = service.create(standardRequest("Cher", null, genderId));
+
+        assertThat(response.firstName()).isEqualTo("Cher");
+        assertThat(response.lastName()).isNull();
+        verify(repository).findByOrganizationIdAndBranchIdAndFirstNameIgnoreCaseAndLastNameIgnoreCaseAndDateOfBirth(
+                organizationId, branchId, "Cher", null, java.time.LocalDate.of(1990, 4, 12));
+    }
+
+    @Test
+    void unknownEmergencyRegistrationPersistsSequentialUhidIdentityModeAndActor() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.currentUserId()).thenReturn(userId);
+        AtomicReference<Integer> sequence = new AtomicReference<>(12);
+        when(numberingService.next("PATIENT", organizationId, null, "UHID"))
+                .thenAnswer(invocation -> "UHID" + String.format(java.util.Locale.ROOT, "%06d", sequence.getAndUpdate(value -> value + 1)));
+        when(repository.existsByOrganizationIdAndUhid(any(UUID.class), any(String.class))).thenReturn(false);
+        when(repository.save(any(Patient.class))).thenAnswer(invocation -> {
+            Patient patient = invocation.getArgument(0);
+            patient.setId(UUID.randomUUID());
+            return patient;
+        });
+
+        PatientResponse emergencyResponse = service.create(new PatientRequest(
                 null, null, "", null, null, null, null, null, "EMERGENCY", null, null));
+        PatientResponse standardResponse = service.create(
+                standardRequest("Mixed", "Sequence", UUID.randomUUID()));
 
         ArgumentCaptor<Patient> patientCaptor = ArgumentCaptor.forClass(Patient.class);
-        verify(repository).save(patientCaptor.capture());
-        assertThat(patientCaptor.getValue().getFirstName()).isEqualTo("Unknown");
-        assertThat(patientCaptor.getValue().getLastName()).isEqualTo("Emergency Patient");
-        assertThat(patientCaptor.getValue().getRegisteredBy()).isEqualTo(userId);
-        assertThat(response.registrationMode()).isEqualTo("EMERGENCY");
+        verify(repository, org.mockito.Mockito.times(2)).save(patientCaptor.capture());
+        assertThat(patientCaptor.getAllValues().get(0).getFirstName()).isEqualTo("Unknown");
+        assertThat(patientCaptor.getAllValues().get(0).getLastName()).isEqualTo("Emergency Patient");
+        assertThat(patientCaptor.getAllValues().get(0).getRegisteredBy()).isEqualTo(userId);
+        assertThat(patientCaptor.getAllValues().get(0).getUhid()).isEqualTo("UHID000012");
+        assertThat(patientCaptor.getAllValues().get(1).getUhid()).isEqualTo("UHID000013");
+        assertThat(emergencyResponse.uhid()).isEqualTo("UHID000012");
+        assertThat(emergencyResponse.registrationMode()).isEqualTo("EMERGENCY");
+        assertThat(standardResponse.uhid()).isEqualTo("UHID000013");
+        assertThat(standardResponse.registrationMode()).isEqualTo("STANDARD");
+        verify(numberingService, org.mockito.Mockito.times(2)).next("PATIENT", organizationId, null, "UHID");
     }
 
     @Test
@@ -155,8 +249,8 @@ class PatientServiceTest {
         when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
         when(authorizationService.requireBranchId()).thenReturn(branchId);
         when(authorizationService.currentUserId()).thenReturn(UUID.randomUUID());
-        when(numberingService.next("PATIENT", organizationId, null, "UHID")).thenReturn("UHID000005");
-        when(repository.existsByOrganizationIdAndUhid(organizationId, "UHID000005")).thenReturn(false);
+        when(numberingService.next("PATIENT", organizationId, null, "UHID")).thenReturn("UHID000012");
+        when(repository.existsByOrganizationIdAndUhid(organizationId, "UHID000012")).thenReturn(false);
         when(repository.save(any(Patient.class))).thenAnswer(invocation -> {
             Patient patient = invocation.getArgument(0);
             patient.setId(UUID.randomUUID());
@@ -200,7 +294,7 @@ class PatientServiceTest {
         when(repository.existsByOrganizationIdAndUhid(organizationId, "UHID000001")).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(
-                new PatientRequest("John", null, "Doe", null, null, null, null, null)))
+                standardRequest("John", "Doe", UUID.randomUUID())))
                 .isInstanceOf(ConflictException.class)
                 .satisfies(exception -> assertThat(((ConflictException) exception).getCode())
                         .isEqualTo("PATIENT_DUPLICATE"));
@@ -208,6 +302,8 @@ class PatientServiceTest {
 
     @Test
     void standardRegistrationRejectsMissingDateOfBirthBeforeGeneratingUhid() {
+        when(authorizationService.requireOrganizationId()).thenReturn(UUID.randomUUID());
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
         assertThatThrownBy(() -> service.create(
                 new PatientRequest("John", null, "Doe", null, UUID.randomUUID(), null, null, null, "STANDARD")))
                 .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
@@ -238,6 +334,8 @@ class PatientServiceTest {
 
     @Test
     void standardRegistrationRejectsMissingMobileNumber() {
+        when(authorizationService.requireOrganizationId()).thenReturn(UUID.randomUUID());
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
         assertThatThrownBy(() -> service.create(new PatientRequest(
                 "John", null, "Doe", java.time.LocalDate.of(1990, 4, 12), UUID.randomUUID(),
                 null, null, null, "STANDARD", null, "IN")))
@@ -247,6 +345,8 @@ class PatientServiceTest {
 
     @Test
     void standardRegistrationRejectsBlankNamesAndFutureDateOfBirth() {
+        when(authorizationService.requireOrganizationId()).thenReturn(UUID.randomUUID());
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
         var standard = new PatientRequest(
                 "", null, "Doe", java.time.LocalDate.of(1990, 4, 12), UUID.randomUUID(),
                 null, null, null, "STANDARD", "9876543210", "IN");
@@ -263,6 +363,28 @@ class PatientServiceTest {
     }
 
     @Test
+    void updateRejectsMissingStandardRegistrationFields() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        Patient patient = new Patient();
+        patient.setId(patientId);
+        patient.setOrganizationId(organizationId);
+        patient.setBranchId(branchId);
+        patient.setRegistrationMode("STANDARD");
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(repository.findByIdAndOrganizationIdAndBranchId(patientId, organizationId, branchId))
+                .thenReturn(Optional.of(patient));
+
+        assertThatThrownBy(() -> service.update(patientId,
+                new PatientRequest("Asha", null, "Verma", null, null, null, null, null, "STANDARD")))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .hasMessage("Date of birth is required for standard registration");
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).save(any(Patient.class));
+    }
+
+    @Test
     void duplicateMobileCheckUsesCurrentTenantAndBranchOnly() {
         UUID organizationId = UUID.randomUUID();
         UUID branchId = UUID.randomUUID();
@@ -273,6 +395,44 @@ class PatientServiceTest {
 
         assertThat(service.hasDuplicateMobile("9876543210")).isTrue();
         verify(repository).countByOrganizationBranchAndMobileNumber(organizationId, branchId, "9876543210");
+    }
+
+    @Test
+    void listDefaultsToNewestFirstWithStableIdTieBreakerAndKeepsExplicitSort() {
+        UUID organizationId = UUID.randomUUID();
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        when(repository.findAll(ArgumentMatchers.<Specification<Patient>>any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.list(null, null, null, null, null, 0, 10);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(repository).findAll(ArgumentMatchers.<Specification<Patient>>any(), pageableCaptor.capture());
+        assertThat(pageableCaptor.getValue().getSort().toList())
+                .extracting(order -> order.getProperty())
+                .containsExactly("createdAt", "id");
+        assertThat(pageableCaptor.getValue().getSort().toList())
+                .extracting(order -> order.getDirection())
+                .containsExactly(Sort.Direction.DESC, Sort.Direction.DESC);
+
+        service.list(null, null, null, null, null, 0, 10, List.of("lastName,asc"));
+        ArgumentCaptor<Pageable> explicitCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(repository, org.mockito.Mockito.times(2)).findAll(
+                ArgumentMatchers.<Specification<Patient>>any(), explicitCaptor.capture());
+        assertThat(explicitCaptor.getAllValues().get(1).getSort().toList())
+                .extracting(order -> order.getProperty())
+                .containsExactly("lastName", "id");
+    }
+
+    @Test
+    void listRejectsInvalidRegistrationMode() {
+        when(authorizationService.requireOrganizationId()).thenReturn(UUID.randomUUID());
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.list(null, null, null, null, null,
+                "UNKNOWN_MODE", 0, 10, null))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .hasMessageContaining("STANDARD or EMERGENCY");
     }
 
     @Test
@@ -296,6 +456,32 @@ class PatientServiceTest {
         });
 
         verify(repository).findAll(ArgumentMatchers.<Specification<Patient>>any(), any(Pageable.class));
+        verify(auditService).record(any(AuditService.AuditEntry.class));
+    }
+
+    @Test
+    void listIncludesPrimaryMobileContactInPatientResponse() {
+        UUID organizationId = UUID.randomUUID();
+        Patient patient = new Patient();
+        patient.setId(UUID.randomUUID());
+        patient.setOrganizationId(organizationId);
+        patient.setUhid("UHID000001");
+        PatientContact mobile = new PatientContact();
+        mobile.setPatientId(patient.getId());
+        mobile.setContactType("MOBILE");
+        mobile.setContactValue("9876500101");
+        mobile.setIsPrimary(true);
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.hasRole("HOSPITAL_OWNER")).thenReturn(true);
+        when(repository.findAll(ArgumentMatchers.<Specification<Patient>>any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(patient)));
+        when(patientContactRepository.findMobileContactsForPatients(List.of(patient.getId())))
+                .thenReturn(List.of(mobile));
+
+        var response = service.list(null, null, null, null, null, 0, 20);
+
+        assertThat(response.content()).singleElement()
+                .satisfies(row -> assertThat(row.mobileNumber()).isEqualTo("9876500101"));
     }
 
     @Test
@@ -387,6 +573,7 @@ class PatientServiceTest {
                 .thenReturn(Optional.of(patient));
 
         assertThat(service.get(patient.getId()).id()).isEqualTo(patient.getId());
+        verify(auditService).record(any(AuditService.AuditEntry.class));
     }
 
     @Test
@@ -407,17 +594,51 @@ class PatientServiceTest {
         var denied = new com.hms.common.exception.AuthorizationException("ACCESS_DENIED", "Permission denied");
         doThrow(denied).when(authorizationService).requirePermission("PATIENT_CREATE");
         assertThatThrownBy(() -> service.create(
-                new PatientRequest("John", null, "Doe", null, null, null, null, null)))
+                standardRequest("John", "Doe", UUID.randomUUID())))
                 .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
 
         doThrow(denied).when(authorizationService).requirePermission("PATIENT_UPDATE");
         assertThatThrownBy(() -> service.update(UUID.randomUUID(),
-                new PatientRequest("John", null, "Doe", null, null, null, null, null)))
+                standardRequest("John", "Doe", UUID.randomUUID())))
                 .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
 
         doThrow(denied).when(authorizationService).requirePermission("PATIENT_ARCHIVE");
         assertThatThrownBy(() -> service.archive(UUID.randomUUID()))
                 .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+    }
+
+    @Test
+    void emergencyIdentityUpdateRecordsPreviousAndNewValuesWithActor() {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        UUID actorId = UUID.randomUUID();
+        Patient patient = new Patient();
+        patient.setId(patientId);
+        patient.setOrganizationId(organizationId);
+        patient.setBranchId(branchId);
+        patient.setRegistrationMode("EMERGENCY");
+        patient.setFirstName("Unknown");
+        patient.setLastName("Emergency Patient");
+        when(authorizationService.requireOrganizationId()).thenReturn(organizationId);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.currentUserId()).thenReturn(actorId);
+        when(repository.findByIdAndOrganizationIdAndBranchId(patientId, organizationId, branchId))
+                .thenReturn(Optional.of(patient));
+        when(repository.save(any(Patient.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.update(patientId, new PatientRequest("Asha", "Baburao QA", "Verma", null, null, null, null, null));
+
+        assertThat(patient.getUpdatedBy()).isEqualTo(actorId);
+        assertThat(patient.getMiddleName()).isEqualTo("Baburao QA");
+        org.mockito.Mockito.verify(jdbcTemplate).update(
+                org.mockito.ArgumentMatchers.contains("patient_identity_reconciliation_audit"),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -448,5 +669,10 @@ class PatientServiceTest {
                 .thenReturn(Optional.of(patient));
 
         assertThat(service.get(patientId).id()).isEqualTo(patientId);
+    }
+
+    private static PatientRequest standardRequest(String firstName, String lastName, UUID genderId) {
+        return new PatientRequest(firstName, null, lastName, java.time.LocalDate.of(1990, 4, 12),
+                genderId, null, null, null, "STANDARD", "9876543210", "IN");
     }
 }

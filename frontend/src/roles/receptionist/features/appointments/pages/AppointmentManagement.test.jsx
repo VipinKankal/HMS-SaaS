@@ -156,6 +156,32 @@ describe('AppointmentManagement', () => {
     });
   });
 
+  it('paginates appointments and reports the current page count', async () => {
+    mocks.fetchAppointmentList.mockResolvedValueOnce({
+      content: Array.from({ length: 11 }, (_, index) => ({
+        id: `appointment-${index + 1}`,
+        appointmentNumber: `APT-${String(index + 1).padStart(3, '0')}`,
+        scheduledStartAt: '2026-12-10T12:00:00Z',
+        patientName: `Patient ${index + 1}`,
+        status: 'BOOKED',
+      })),
+    });
+    render(<AppointmentManagement />);
+
+    expect(await screen.findByText('APT-010')).toBeInTheDocument();
+    expect(screen.queryByText('APT-011')).not.toBeInTheDocument();
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–10 of 11 appointments')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText('APT-011')).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(await screen.findByText('APT-001')).toBeInTheDocument();
+  });
+
   it('keeps appointments visible when branch timezone lookup fails', async () => {
     mocks.fetchAppointmentBookingContext.mockRejectedValueOnce(
       new Error('A request parameter has an invalid format')

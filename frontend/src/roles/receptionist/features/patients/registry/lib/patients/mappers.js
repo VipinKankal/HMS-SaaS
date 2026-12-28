@@ -1,15 +1,19 @@
 'use strict';
 
-import { formatVisitDate, formatMobileDisplay } from '../format';
+import { formatMobileDisplay } from '../format';
+import { formatLastVisit } from '../../../services/patientMappers';
+import { GENDER_OPTIONS, BLOOD_GROUP_OPTIONS } from '../../components/registration/definitions';
 
-const GENDER_CODE_BY_LABEL = {
+const GENDER_MASTER_CODE_BY_LABEL = {
   Female: 'FEMALE',
   Male: 'MALE',
-  'Non-binary': 'OTHER',
-  'Prefer not to say': 'UNDISCLOSED',
+  'Non-binary': 'NON_BINARY',
+  Other: 'OTHER',
+  Unknown: 'UNKNOWN',
+  'Prefer not to say': 'PREFER_NOT_TO_SAY',
 };
-export const GENDERS = ['Female', 'Male', 'Non-binary', 'Prefer not to say'];
-export const MARITAL_STATUSES = ['Single', 'Married', 'Divorced', 'Widowed'];
+export const GENDERS = GENDER_OPTIONS.map((option) => option.label);
+export const MARITAL_STATUSES = ['Single', 'Married', 'Divorced', 'Widowed', 'Unknown', 'Not provided'];
 export const RELATIONSHIPS = ['Spouse', 'Parent', 'Child', 'Sibling', 'Friend', 'Other'];
 export const COUNTRIES = ['India'];
 export const ID_PROOF_TYPES = [
@@ -78,18 +82,50 @@ function validDate(value) {
     parsed.getUTCDate() === day
   );
 }
-function todayValue() {
+function todayValue(timeZone) {
+  if (timeZone) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  }
   const today = /* @__PURE__ */ new Date();
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 }
-function isFutureDate(value) {
-  return value > todayValue();
+function isFutureDate(value, timeZone) {
+  return value > todayValue(timeZone);
 }
-export function calculateAgeFromDob(value, today = /* @__PURE__ */ new Date()) {
-  if (!validDate(value) || isFutureDate(value)) return '\u2014';
+export function isValidDateOfBirth(value, timeZone) {
+  return validDate(value) && !isFutureDate(value, timeZone);
+}
+export function calculateAgeFromDob(value, today = /* @__PURE__ */ new Date(), timeZone) {
+  if (!validDate(value)) return '\u2014';
   const [year, month, day] = value.split('-').map(Number);
-  let age = today.getFullYear() - year;
-  if (today.getMonth() + 1 < month || (today.getMonth() + 1 === month && today.getDate() < day)) {
+  let todayYear = today.getFullYear();
+  let todayMonth = today.getMonth() + 1;
+  let todayDay = today.getDate();
+  if (timeZone) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(today);
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    todayYear = Number(values.year);
+    todayMonth = Number(values.month);
+    todayDay = Number(values.day);
+  }
+  let age = todayYear - year;
+  const anniversaryDay =
+    month === 2 && day === 29 && !((todayYear % 4 === 0 && todayYear % 100 !== 0) || todayYear % 400 === 0)
+      ? 28
+      : day;
+  if (todayMonth < month || (todayMonth === month && todayDay < anniversaryDay)) {
     age -= 1;
   }
   return age < 0 ? '\u2014' : age;
@@ -117,50 +153,57 @@ function validIdentifier(type, value) {
   return /^[A-Z0-9][A-Z0-9 ./-]{3,49}$/i.test(identifier);
 }
 export function resolveGenderId(genderMasters, label) {
-  if (!Array.isArray(genderMasters) || genderMasters.length === 0) return null;
-  const code = GENDER_CODE_BY_LABEL[label] ?? 'OTHER';
+  const value = text(label);
+  if (!value || !Array.isArray(genderMasters) || genderMasters.length === 0) return null;
+  const code = GENDER_MASTER_CODE_BY_LABEL[value] || value.toUpperCase();
   const active = genderMasters.filter(
     (master) => master?.status === 'ACTIVE' || master?.status === void 0
   );
   const byCode = active.find((master) => master.code === code);
   if (byCode) return byCode.id;
   const byName = active.find((master) => text(master.name).toLowerCase() === label.toLowerCase());
-  return (
-    byName?.id ?? active.find((master) => master.code === 'OTHER')?.id ?? active[0]?.id ?? null
-  );
+  return byName?.id ?? null;
+}
+export function genderLabel(value) {
+  const normalized = text(value).toUpperCase();
+  return GENDER_OPTIONS.find((option) => option.value === normalized || option.label === value)?.label || '\u2014';
 }
 export function resolveBloodGroupId(bloodGroupMasters, label) {
   const value = text(label);
   if (!value) return null;
-  const normalized = value.replace('\u2212', '-').toLowerCase();
+  const option = BLOOD_GROUP_OPTIONS.find((item) => item.value === value || item.label === value);
+  if (!option) return null;
+  const normalized = option.value;
   return (
     bloodGroupMasters.find(
-      (master) => text(master.name).replace('\u2212', '-').toLowerCase() === normalized
+      (master) => text(master.code).toUpperCase() === normalized ||
+        text(master.name).replace('\u2212', '-').toLowerCase() === option.label.toLowerCase()
     )?.id ?? null
   );
 }
 export function validateRegistrationForm(
   form = {},
-  { genderMasters = [], bloodGroupMasters = [], hasIdProofDocument = false } = {}
+  { genderMasters = [], bloodGroupMasters = [], hasIdProofDocument = false, timeZone } = {}
 ) {
   const errors = {};
-  const requiredNames = [
-    ['firstName', 'First name'],
-    ['lastName', 'Last name'],
-  ];
+  const requiredNames = [['firstName', 'First name']];
   requiredNames.forEach(([field, label]) => {
     if (!text(form[field])) errors[field] = `${label} is required.`;
     else if (!validName(form[field])) errors[field] = `${label} must contain letters only.`;
   });
+  if (text(form.lastName) && !validName(form.lastName)) {
+    errors.lastName = 'Last name must contain letters only.';
+  }
   if (text(form.middleName) && !validName(form.middleName)) {
     errors.middleName = 'Middle name must contain letters only.';
   }
   if (!text(form.gender)) errors.gender = 'Gender is required.';
-  else if (!GENDERS.includes(text(form.gender)) || !resolveGenderId(genderMasters, text(form.gender))) {
+  else if (!GENDERS.includes(GENDER_OPTIONS.find((option) => option.value === text(form.gender) || option.label === text(form.gender))?.label) ||
+    !resolveGenderId(genderMasters, text(form.gender))) {
     errors.gender = 'Select a valid gender.';
   }
   if (!text(form.dob)) errors.dob = 'Date of birth is required.';
-  else if (!validDate(text(form.dob)) || isFutureDate(text(form.dob))) {
+  else if (!isValidDateOfBirth(text(form.dob), timeZone)) {
     errors.dob = 'Enter a valid date of birth that is not in the future.';
   }
   if (!normalizeMobile(form.mobile, form.country)) {
@@ -174,9 +217,6 @@ export function validateRegistrationForm(
   }
   if (text(form.relationship) && !RELATIONSHIPS.includes(text(form.relationship))) {
     errors.relationship = 'Select a valid relationship.';
-  }
-  if (text(form.bloodGroup) && !resolveBloodGroupId(bloodGroupMasters, form.bloodGroup)) {
-    errors.bloodGroup = 'Select an active blood group.';
   }
   if (text(form.maritalStatus) && !MARITAL_STATUSES.includes(text(form.maritalStatus))) {
     errors.maritalStatus = 'Select a valid marital status.';
@@ -197,18 +237,9 @@ export function validateRegistrationForm(
   if (!form.consent) errors.consent = 'Patient registration consent is required.';
   return errors;
 }
-export function estimateDateOfBirthFromAge(age) {
-  const raw = text(age);
-  if (!raw) return '';
-  const years = Number(raw);
-  if (!Number.isFinite(years) || years < 0 || years > 130) return '';
-  const date = /* @__PURE__ */ new Date();
-  date.setFullYear(date.getFullYear() - Math.round(years));
-  return date.toISOString().slice(0, 10);
-}
 export function buildRegistrationPayload(
   form = {},
-  { mode = 'normal', genderMasters = [], bloodGroupMasters = [], hasIdProofDocument = false } = {}
+  { mode = 'normal', genderMasters = [], bloodGroupMasters = [], hasIdProofDocument = false, timeZone } = {}
 ) {
   const emergency = mode === 'emergency';
   if (!emergency) {
@@ -216,6 +247,7 @@ export function buildRegistrationPayload(
       genderMasters,
       bloodGroupMasters,
       hasIdProofDocument,
+      timeZone,
     });
     const firstError = Object.values(errors)[0];
     if (firstError) throw new Error(firstError);
@@ -231,11 +263,12 @@ export function buildRegistrationPayload(
   const firstName = nameParts[0] || '';
   const middleName = nameParts.length > 2 ? nameParts.slice(1, -1).join(' ') : null;
   const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : null;
-  const genderId = resolveGenderId(genderMasters, text(form.gender) || 'Prefer not to say');
+  const genderValue = text(form.gender) || (emergency ? 'UNKNOWN' : '');
+  const genderId = resolveGenderId(genderMasters, genderValue);
   if (!genderId && !emergency) {
     throw new Error('Gender options could not be loaded. Refresh the page and try again.');
   }
-  const dateOfBirth = text(form.dob) || (emergency ? estimateDateOfBirthFromAge(form.age) : '');
+  const dateOfBirth = text(form.dob);
   if (!dateOfBirth && !emergency) throw new Error('Date of birth is required.');
   const mobileNumber = normalizeMobile(form.mobile, form.country);
   if (!mobileNumber && !emergency) throw new Error('A valid 10-digit mobile number is required.');
@@ -358,7 +391,10 @@ export function buildRegistrationPayload(
     dateOfBirth: dateOfBirth || null,
     genderId,
     bloodGroupId: resolveBloodGroupId(bloodGroupMasters, form.bloodGroup),
-    maritalStatus: text(form.maritalStatus) || null,
+    maritalStatus:
+      text(form.maritalStatus) && text(form.maritalStatus) !== 'Not provided'
+        ? text(form.maritalStatus)
+        : null,
     registrationMode: emergency ? 'EMERGENCY' : 'STANDARD',
     mobileNumber: mobileNumber || null,
     phoneCountryCode: countryCode || null,
@@ -367,16 +403,24 @@ export function buildRegistrationPayload(
     consents,
   };
 }
-export function toUiPatient(row, { genderMasters = [] } = {}) {
+export function toPatientDirectoryCounts(result = {}) {
+  const filtered = Number(result.filteredTotalElements ?? result.totalElements ?? 0);
+  return {
+    total: Number(result.totalCount ?? filtered),
+    filtered,
+    STANDARD: Number(result.standardCount ?? 0),
+    EMERGENCY: Number(result.emergencyCount ?? 0),
+  };
+}
+export function toUiPatient(row, { genderMasters = [], timeZone } = {}) {
   const name =
     [row.firstName, row.middleName, row.lastName].filter(Boolean).join(' ') || 'Unnamed patient';
   const active = text(row.status).toUpperCase() === 'ACTIVE';
-  const ageFromDob = row.dateOfBirth ? calculateAgeFromDob(row.dateOfBirth) : '\u2014';
-  const age = Number.isInteger(row.estimatedAgeYears)
-    ? `${row.estimatedAgeYears} yrs`
-    : ageFromDob === '\u2014'
-      ? '\u2014'
-      : `${ageFromDob} yrs`;
+  const ageFromDob = row.dateOfBirth && timeZone
+    ? calculateAgeFromDob(row.dateOfBirth, new Date(), timeZone)
+    : '\u2014';
+  const age = ageFromDob === '\u2014' ? '\u2014' : `${ageFromDob} yrs`;
+  const lastVisit = formatLastVisit(row.lastVisitAt || row.lastVisit, timeZone);
   return {
     id: row.uhid || row.id || '\u2014',
     backendId: row.id || '',
@@ -384,14 +428,16 @@ export function toUiPatient(row, { genderMasters = [] } = {}) {
     initials: initialsOf(name),
     mobile: row.mobileNumber ? `+91 ${formatMobileDisplay(row.mobileNumber)}` : '\u2014',
     age,
-    gender:
-      row.genderName ||
-      genderMasters.find((master) => master.id === row.genderId)?.name ||
-      '\u2014',
-    lastVisit: formatVisitDate(row.lastVisitAt),
+    gender: genderLabel(row.genderCode || row.genderName || genderMasters.find((master) => master.id === row.genderId)?.code || genderMasters.find((master) => master.id === row.genderId)?.name),
+    lastVisit: lastVisit.date,
+    lastVisitTitle: lastVisit.title,
     status: active ? 'Active' : 'Inactive',
     registrationMode: row.registrationMode === 'EMERGENCY' ? 'EMERGENCY' : 'STANDARD',
   };
+}
+export function bloodGroupLabel(value) {
+  const normalized = text(value).toUpperCase();
+  return BLOOD_GROUP_OPTIONS.find((option) => option.value === normalized || option.label === value)?.label || '\u2014';
 }
 export function toUiPatientFromRegistration(registration, mode = 'normal') {
   const emergency = mode === 'emergency' || mode === 'EMERGENCY';

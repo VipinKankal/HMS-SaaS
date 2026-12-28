@@ -39,6 +39,7 @@ import com.hms.modules.document.repository.DocumentTypeRepository;
 import com.hms.modules.document.repository.DocumentVersionRepository;
 import com.hms.modules.document.util.StorageKeyFactory;
 import com.hms.modules.patient.entity.Patient;
+import com.hms.common.idempotency.IdempotencyService;
 /**
  * Document management service (§40, §58).
  *
@@ -77,6 +78,7 @@ public class DocumentService {
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final com.hms.modules.patient.repository.PatientRepository patientRepository;
+    private final IdempotencyService idempotencyService;
 
     public DocumentService(DocumentRepository documentRepository,
                            DocumentVersionRepository versionRepository,
@@ -86,7 +88,8 @@ public class DocumentService {
                            DocumentAccessTokenService tokenService,
                            AuthorizationService authorizationService,
                            AuditService auditService,
-                           com.hms.modules.patient.repository.PatientRepository patientRepository) {
+                           com.hms.modules.patient.repository.PatientRepository patientRepository,
+                           IdempotencyService idempotencyService) {
         this.documentRepository = documentRepository;
         this.versionRepository = versionRepository;
         this.documentTypeRepository = documentTypeRepository;
@@ -96,6 +99,7 @@ public class DocumentService {
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.patientRepository = patientRepository;
+        this.idempotencyService = idempotencyService;
     }
 
     @Transactional
@@ -189,6 +193,30 @@ public class DocumentService {
                 .withPatient(patient.getId())
                 .withSnapshot(null, java.util.Map.of("documentType", proof.documentType(), "version", 1)));
         return DocumentMapper.toResponse(saved, savedVersion);
+    }
+
+    @Transactional
+    public DocumentResponse createPatientIdProof(
+            UUID patientId, String documentType, MultipartFile file, String idempotencyKey) {
+        if (idempotencyKey == null || file == null) {
+            return createPatientIdProof(patientId, documentType, file);
+        }
+        authorizationService.requirePermission(PATIENT_CREATE);
+        String contentHash;
+        try {
+            contentHash = checksum(file.getBytes());
+        } catch (IOException exception) {
+            throw new ExternalServiceException("DOCUMENT_CONTENT_READ_FAILED",
+                    "Uploaded document could not be read", exception);
+        }
+        var fingerprint = new PatientIdProofFingerprint(
+                patientId, Objects.toString(documentType, ""),
+                Objects.toString(file.getOriginalFilename(), ""), contentHash);
+        return idempotencyService.executeWithAuthorization(
+                idempotencyKey, "PATIENT_ID_PROOF_UPLOAD:" + patientId, fingerprint,
+                DocumentResponse.class,
+                () -> authorizationService.requirePermission(PATIENT_CREATE),
+                () -> createPatientIdProof(patientId, documentType, file));
     }
 
     @Transactional(readOnly = true)
@@ -546,6 +574,9 @@ public class DocumentService {
 
     private record ValidatedPatientIdProof(String documentType, String fileName, String mimeType,
                                            byte[] content) {
+    }
+
+    private record PatientIdProofFingerprint(UUID patientId, String documentType, String fileName, String checksum) {
     }
 
     private void requireActive(Document document) {

@@ -3,11 +3,10 @@
 import { AlertCircle, ShieldCheck } from 'lucide-react';
 
 import { ReviewPairs, SummaryBlock } from './review-blocks';
-import { todayIso, INDIAN_STATES, ID_PROOF_HINTS } from './definitions';
+import { todayIso, INDIAN_STATES, ID_PROOF_HINTS, BLOOD_GROUP_OPTIONS, GENDER_OPTIONS } from './definitions';
 import { formatDateValue, formatIndianMobileInput } from '../../lib/format';
 import { Field, TextInput, PhoneInput, SelectInput, DocumentUpload } from './fields';
 import {
-  GENDERS,
   COUNTRIES,
   RELATIONSHIPS,
   ID_PROOF_TYPES,
@@ -16,7 +15,6 @@ import {
 } from '../../lib/patients/mappers';
 
 const toOptions = (values) => values.map((value) => ({ value, label: value }));
-const GENDER_OPTIONS = toOptions(GENDERS);
 const MARITAL_OPTIONS = toOptions(MARITAL_STATUSES);
 const RELATIONSHIP_OPTIONS = toOptions(RELATIONSHIPS);
 const COUNTRY_OPTIONS = toOptions(COUNTRIES);
@@ -24,12 +22,8 @@ const STATE_OPTIONS = toOptions(INDIAN_STATES);
 const ID_TYPE_OPTIONS = toOptions(ID_PROOF_TYPES);
 export function StandardStepPanel({ stepId, ctx }) {
   const { form, errors, setField, documents } = ctx;
-  const ageNumber = form.dob ? calculateAgeFromDob(form.dob) : '\u2014';
+  const ageNumber = form.dob ? calculateAgeFromDob(form.dob, new Date(), ctx.timeZone) : '\u2014';
   const ageLabel = ageNumber === '\u2014' ? '\u2014' : `${ageNumber} yrs`;
-  const bloodGroupOptions = ctx.bloodGroupMasters.map((master) => ({
-    value: master.name,
-    label: master.name,
-  }));
   if (stepId === 'identity') {
     return (
       <div className="grid grid-cols-2 gap-x-5 gap-y-5">
@@ -53,7 +47,12 @@ export function StandardStepPanel({ stepId, ctx }) {
             autoComplete="additional-name"
           />
         </Field>
-        <Field id="field-lastName" label="Last name" required error={errors.lastName}>
+        <Field
+          id="field-lastName"
+          label="Last name"
+          hint="Leave blank when the patient has a single legal name."
+          error={errors.lastName}
+        >
           <TextInput
             id="field-lastName"
             error={errors.lastName}
@@ -78,7 +77,7 @@ export function StandardStepPanel({ stepId, ctx }) {
             id="field-dob"
             error={errors.dob}
             type="date"
-            max={todayIso()}
+            max={todayIso(ctx.timeZone)}
             value={form.dob}
             onChange={(event) => setField('dob', event.target.value)}
           />
@@ -87,17 +86,20 @@ export function StandardStepPanel({ stepId, ctx }) {
           <TextInput
             id="field-age"
             readOnly
-            tabIndex={-1}
             value={ageLabel}
             aria-label="Age, calculated from date of birth"
+            aria-describedby="field-age-hint"
           />
+          <span id="field-age-hint" className="text-[12px] leading-snug text-ink-soft">
+            Calculated from date of birth
+          </span>
         </Field>
         <Field id="field-bloodGroup" label="Blood group" error={errors.bloodGroup}>
           <SelectInput
             id="field-bloodGroup"
             error={errors.bloodGroup}
             placeholder="Select blood group"
-            options={bloodGroupOptions}
+            options={BLOOD_GROUP_OPTIONS}
             value={form.bloodGroup}
             onChange={(event) => setField('bloodGroup', event.target.value)}
           />
@@ -112,6 +114,37 @@ export function StandardStepPanel({ stepId, ctx }) {
             onChange={(event) => setField('maritalStatus', event.target.value)}
           />
         </Field>
+        {(ctx.identityCheck.pending || ctx.identityCheck.error || ctx.identityCheck.matches.length > 0) && (
+          <div className="col-span-2" aria-live="polite">
+            {ctx.identityCheck.pending && (
+              <p role="status" className="text-[12.5px] text-ink-soft">
+                Checking for an existing patient with this name and date of birth…
+              </p>
+            )}
+            {ctx.identityCheck.error && (
+              <p role="status" className="text-[12.5px] text-signal-strong">
+                {ctx.identityCheck.error}
+              </p>
+            )}
+            {ctx.identityCheck.matches.length > 0 && (
+              <div className="rounded-lg border border-signal-line bg-signal-tint px-3 py-2.5">
+                <p className="text-[12.5px] font-semibold text-signal-strong">
+                  Possible existing patient match — review before continuing.
+                </p>
+                <ul className="mt-1 grid gap-1 text-[12px] text-signal-strong">
+                  {ctx.identityCheck.matches.map((patient) => (
+                    <li key={patient.id}>
+                      {[patient.firstName, patient.middleName, patient.lastName]
+                        .filter(Boolean)
+                        .join(' ')}{' '}
+                      · {patient.uhid}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -317,8 +350,8 @@ export function StandardStepPanel({ stepId, ctx }) {
             ['Full name', fullName],
             ['Date of birth', form.dob ? formatDateValue(form.dob) : '\u2014'],
             ['Age', ageLabel],
-            ['Gender', form.gender],
-            ['Blood group', form.bloodGroup],
+            ['Gender', GENDER_OPTIONS.find((option) => option.value === form.gender || option.label === form.gender)?.label || '\u2014'],
+            ['Blood group', BLOOD_GROUP_OPTIONS.find((option) => option.value === form.bloodGroup)?.label || '\u2014'],
             ['Marital status', form.maritalStatus],
           ]}
         />

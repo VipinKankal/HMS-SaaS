@@ -1,10 +1,13 @@
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 
 import {
+  updatePatient,
   registerPatient,
   fetchGenderMasters,
   fetchPatientProfile,
   fetchPatientDirectory,
+  fetchPatientIdentifiers,
+  fetchPatientRegistrationContext,
 } from './patientApi';
 
 const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
@@ -40,7 +43,7 @@ describe('patientApi', () => {
       { content: [], totalElements: 0 }
     );
     expect(apiFetchMock).toHaveBeenCalledWith(
-      '/api/v1/patients?page=0&size=50&q=asha&status=ACTIVE',
+      '/api/v1/patients?page=0&size=50&sort=createdAt%2Cdesc&sort=id%2Cdesc&q=asha&status=ACTIVE',
       { method: 'GET' }
     );
   });
@@ -52,9 +55,40 @@ describe('patientApi', () => {
     await fetchPatientDirectory({ signal: controller.signal });
 
     expect(apiFetchMock).toHaveBeenCalledWith(
-      '/api/v1/patients?page=0&size=100',
+      '/api/v1/patients?page=0&size=100&sort=createdAt%2Cdesc&sort=id%2Cdesc',
       { method: 'GET', signal: controller.signal }
     );
+  });
+
+  it('adds registration mode only when a specific mode is selected', async () => {
+    apiFetchMock.mockResolvedValueOnce(response({ content: [], totalElements: 0 }));
+
+    await fetchPatientDirectory({ registrationMode: 'EMERGENCY', page: 0, size: 8 });
+
+    expect(apiFetchMock).toHaveBeenCalledWith(
+      '/api/v1/patients?page=0&size=8&sort=createdAt%2Cdesc&sort=id%2Cdesc&registrationMode=EMERGENCY',
+      { method: 'GET' }
+    );
+  });
+
+  it('searches possible duplicate patients by name and date of birth', async () => {
+    apiFetchMock.mockResolvedValueOnce(response({ content: [], totalElements: 0 }));
+
+    await fetchPatientDirectory({ query: 'Asha Verma', dateOfBirth: '1990-04-12', size: 5 });
+
+    expect(apiFetchMock).toHaveBeenCalledWith(
+      '/api/v1/patients?page=0&size=5&sort=createdAt%2Cdesc&sort=id%2Cdesc&q=Asha+Verma&dateOfBirth=1990-04-12',
+      { method: 'GET' }
+    );
+  });
+
+  it('loads the configured hospital timezone for patient age calculation', async () => {
+    apiFetchMock.mockResolvedValueOnce(response({ timezone: 'Asia/Kolkata' }));
+
+    await expect(fetchPatientRegistrationContext()).resolves.toEqual({ timezone: 'Asia/Kolkata' });
+    expect(apiFetchMock).toHaveBeenCalledWith('/api/v1/patients/registration-context', {
+      method: 'GET',
+    });
   });
 
   it('returns gender master content', async () => {
@@ -77,6 +111,7 @@ describe('patientApi', () => {
       genders: [{ id: 'g1', name: 'Female' }],
       bloodGroups: [{ id: 'b1', name: 'O+' }],
     });
+
     expect(apiFetchMock).toHaveBeenNthCalledWith(1, '/api/v1/patients/p1', { method: 'GET' });
     expect(apiFetchMock).toHaveBeenNthCalledWith(
       2,
@@ -90,12 +125,40 @@ describe('patientApi', () => {
     );
   });
 
+  it('uses the audited reveal query only when identifiers are explicitly revealed', async () => {
+    apiFetchMock.mockResolvedValueOnce(response({ content: [{ id: 'i1', identifierValue: 'ABCDE1234F' }] }));
+
+    await expect(fetchPatientIdentifiers('p1', { reveal: true })).resolves.toEqual([
+      { id: 'i1', identifierValue: 'ABCDE1234F' },
+    ]);
+    expect(apiFetchMock).toHaveBeenCalledWith(
+      '/api/v1/patients/p1/identifiers?page=0&size=100&reveal=true',
+      { method: 'GET' }
+    );
+  });
+
+  it('updates existing patient identity through the backend PUT contract', async () => {
+    apiFetchMock.mockResolvedValueOnce(response({ id: 'p1', firstName: 'Asha' }));
+
+    await expect(updatePatient('p1', { firstName: 'Asha' })).resolves.toEqual({
+      id: 'p1',
+      firstName: 'Asha',
+    });
+    expect(apiFetchMock).toHaveBeenCalledWith('/api/v1/patients/p1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ firstName: 'Asha' }),
+    });
+  });
+
   it('creates a patient using the backend patient endpoint', async () => {
     apiFetchMock.mockResolvedValueOnce(response({ id: 'p1', uhid: 'UH-1' }, 201));
     await expect(registerPatient({ firstName: 'Asha' })).resolves.toEqual({
       id: 'p1',
       uhid: 'UH-1',
+      registrationComplete: true,
       registrationWarnings: [],
+      uploadedDocumentCount: 0,
     });
     expect(apiFetchMock).toHaveBeenCalledWith('/api/v1/patients', {
       method: 'POST',
@@ -104,7 +167,7 @@ describe('patientApi', () => {
     });
   });
 
-  it('uploads each ID proof independently and lists partial failures by file name', async () => {
+  it('reports only persisted document uploads and keeps failures retryable', async () => {
     const failedFile = new File(['%PDF-1.7'], 'failed-proof.pdf', { type: 'application/pdf' });
     const uploadedFile = new File(['%PDF-1.7'], 'uploaded-proof.pdf', { type: 'application/pdf' });
     apiFetchMock
@@ -125,15 +188,41 @@ describe('patientApi', () => {
       expect(path).toBe('/api/v1/patients/p1/documents');
       expect(options.body).toBeInstanceOf(FormData);
       expect(options.body.get('documentType')).toBe('PAN Card');
-      expect(options.headers).toBeUndefined();
+      expect(options.headers['Idempotency-Key']).toMatch(/^registration-attempt:document:/);
     });
     expect(uploadRequests.map(([, options]) => options.body.get('file').name)).toEqual([
       'failed-proof.pdf',
       'uploaded-proof.pdf',
     ]);
-    expect(result.registrationWarnings).toEqual([
-      'ID proof document "failed-proof.pdf" could not be uploaded. Please re-upload it.',
-    ]);
+    expect(result.registrationComplete).toBe(false);
+    expect(result.uploadedDocumentCount).toBe(1);
+    expect(result.registrationWarnings[0]).toContain('failed-proof.pdf');
+    expect(typeof result.retryFailedOperations).toBe('function');
+  });
+
+  it('retries only failed linked operations with the same operation idempotency key', async () => {
+    apiFetchMock
+      .mockResolvedValueOnce(response({ id: 'p1', uhid: 'UH-1' }, 201))
+      .mockResolvedValueOnce(errorResponse(503, { message: 'Temporary outage' }))
+      .mockResolvedValueOnce(response({ id: 'p1', uhid: 'UH-1' }, 201))
+      .mockResolvedValueOnce(response({ id: 'c1' }, 201));
+
+    const registration = await registerPatient({
+      firstName: 'Asha',
+      contacts: [{ contactType: 'MOBILE', contactValue: '9876543210' }],
+    }, 'registration-attempt');
+
+    expect(registration.registrationComplete).toBe(false);
+    const retry = await registration.retryFailedOperations();
+
+    expect(retry.registrationComplete).toBe(true);
+    expect(apiFetchMock).toHaveBeenCalledTimes(4);
+    expect(apiFetchMock.mock.calls[1][1].headers['Idempotency-Key']).toBe(
+      'registration-attempt:contact:0'
+    );
+    expect(apiFetchMock.mock.calls[3][1].headers['Idempotency-Key']).toBe(
+      'registration-attempt:contact:0'
+    );
   });
 
   it('surfaces backend validation details', async () => {

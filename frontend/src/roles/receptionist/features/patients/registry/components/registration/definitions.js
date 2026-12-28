@@ -57,8 +57,38 @@ export const ID_PROOF_HINTS = {
   'Other Government ID': '4\u201350 letters, digits, spaces or slashes',
 };
 export const ARRIVAL_TYPES = ['Walk-in', 'Ambulance', 'Referred', 'Other'];
-export function todayIso() {
+export const BLOOD_GROUP_OPTIONS = [
+  { label: 'A+', value: 'A_POSITIVE' },
+  { label: 'A-', value: 'A_NEGATIVE' },
+  { label: 'B+', value: 'B_POSITIVE' },
+  { label: 'B-', value: 'B_NEGATIVE' },
+  { label: 'AB+', value: 'AB_POSITIVE' },
+  { label: 'AB-', value: 'AB_NEGATIVE' },
+  { label: 'O+', value: 'O_POSITIVE' },
+  { label: 'O-', value: 'O_NEGATIVE' },
+  { label: 'Unknown', value: 'UNKNOWN' },
+  { label: 'Not provided', value: 'NOT_PROVIDED' },
+];
+export const GENDER_OPTIONS = [
+  { label: 'Male', value: 'MALE' },
+  { label: 'Female', value: 'FEMALE' },
+  { label: 'Non-binary', value: 'NON_BINARY' },
+  { label: 'Other', value: 'OTHER' },
+  { label: 'Unknown', value: 'UNKNOWN' },
+  { label: 'Prefer not to say', value: 'PREFER_NOT_TO_SAY' },
+];
+export function todayIso(timeZone) {
   const now = /* @__PURE__ */ new Date();
+  if (timeZone) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  }
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
     now.getDate()
   ).padStart(2, '0')}`;
@@ -85,7 +115,6 @@ export const INITIAL_FORM = {
   idType: '',
   idNumber: '',
   consent: '',
-  age: '',
   attendantName: '',
   attendantMobile: '',
   arrivalType: '',

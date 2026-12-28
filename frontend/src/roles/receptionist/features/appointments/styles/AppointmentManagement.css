@@ -967,6 +967,48 @@
     overflow-x: auto;
 }
 
+.appointment-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-top: 1px solid #e4ece8;
+    color: #64736d;
+    font-size: 11px;
+}
+
+.appointment-pagination p {
+    margin: 0;
+}
+
+.appointment-pagination nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.appointment-pagination button {
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid #dce5e1;
+    border-radius: 7px;
+    background: #fff;
+    color: #43544d;
+    font: inherit;
+    cursor: pointer;
+}
+
+.appointment-pagination button:focus-visible {
+    outline: 2px solid #246f60;
+    outline-offset: 2px;
+}
+
+.appointment-pagination button:disabled {
+    color: #9aa8a2;
+    cursor: not-allowed;
+}
+
 .appointment-table {
     width: 100%;
     border-collapse: collapse;

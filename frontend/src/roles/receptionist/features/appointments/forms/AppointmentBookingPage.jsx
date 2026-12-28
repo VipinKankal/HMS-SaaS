@@ -1,7 +1,7 @@
 import '../styles/AppointmentManagement.css';
 
 import dayjs from 'dayjs';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { DesktopDatePicker } from '@mui/x-date-pickers/DesktopDatePicker';
@@ -113,6 +113,7 @@ function Field({ label, children }) {
 
 export function AppointmentBookingPage({ onBack, onToast }) {
   const navigate = useNavigate();
+  const location = useLocation();
 
   // --- Live data state ---
   const [appointments, setAppointments] = useState([]);
@@ -160,6 +161,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   const lastFollowUpToastKey = useRef('');
   const followUpToastTimer = useRef(null);
   const [followUpToast, setFollowUpToast] = useState('');
+  const prefillAppliedRef = useRef(false);
 
   // Derived computed values
   const selectedDeptId = departmentId;
@@ -189,6 +191,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     (patientSearchFocused || patientQuery.trim().length > 0) && !selectedPatient;
 
   function resetForm() {
+    prefillAppliedRef.current = true;
     setStep('details');
     setConsultationType(defaultAppointmentTypeId);
     setPatientSearchFocused(false);
@@ -569,6 +572,50 @@ export function AppointmentBookingPage({ onBack, onToast }) {
   }, [paymentDialogOpen, fee?.amount]);
 
   useEffect(() => {
+    if (prefillAppliedRef.current) return undefined;
+    const params = new URLSearchParams(location.search);
+    const statePatient = location.state?.patient;
+    if (statePatient?.backendId) {
+      prefillAppliedRef.current = true;
+      setSelectedPatient({
+        id: statePatient.id || statePatient.uhid || '',
+        backendId: statePatient.backendId,
+        uhid: statePatient.uhid || statePatient.id || '',
+        name: statePatient.name || 'Unnamed patient',
+        initials: statePatient.initials,
+        gender: statePatient.gender || '—',
+        age: statePatient.age || '—',
+        mobile: statePatient.mobile || 'No mobile on record',
+        patientType: 'Existing patient',
+        status: statePatient.status || 'Active',
+      });
+      setPatientQuery(statePatient.name || statePatient.uhid || '');
+      return undefined;
+    }
+
+    const patientId = params.get('patientId');
+    const uhid = params.get('uhid');
+    if (!location.pathname.includes('/appointments') || (!patientId && !uhid)) return undefined;
+    prefillAppliedRef.current = true;
+    const controller = new AbortController();
+    fetchPatientDirectory({ query: uhid || patientId, size: 8, signal: controller.signal })
+      .then((payload) => {
+        const rows = payload?.content ?? [];
+        const matched = rows.find((row) => patientId && row.id === patientId)
+          || rows.find((row) => uhid && row.uhid === uhid)
+          || rows[0];
+        if (!matched) return;
+        const patient = toBookingPatient(matched, genderMap);
+        setSelectedPatient(patient);
+        setPatientQuery(patient.name);
+      })
+      .catch((failure) => {
+        if (failure?.name !== 'AbortError') setPatientError(failure?.message || 'Patient could not be loaded.');
+      });
+    return () => controller.abort();
+  }, [genderMap, location.pathname, location.search, location.state]);
+
+  useEffect(() => {
     const q = patientQuery.trim();
     if ((!q && !patientSearchFocused) || selectedPatient) {
       setPatientResults([]);
@@ -698,6 +745,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                         value={patientQuery}
                         onFocus={() => setPatientSearchFocused(true)}
                         onChange={(event) => {
+                          prefillAppliedRef.current = true;
                           setPatientSearchFocused(true);
                           setPatientQuery(event.target.value);
                           setSelectedPatient(null);
@@ -729,6 +777,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                               role="option"
                               aria-selected="false"
                               onClick={() => {
+                                prefillAppliedRef.current = true;
                                 setSelectedPatient(patient);
                                 setPatientQuery(patient.name);
                                 clearFieldErrors('patient');
@@ -1230,6 +1279,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                       <Dialog
                         open={paymentDialogOpen}
                         onClose={cancelPayNow}
+                        disableRestoreFocus
                         fullWidth
                         maxWidth="xs"
                         aria-labelledby="appointment-payment-dialog-title"
@@ -1618,7 +1668,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
                 <p>
                   <strong>Appointment created successfully.</strong> Appointment ID: {success.id}
                   <br />
-                  Booking date & time: {formatBookingDateTime(success.bookedAt)}
+                  Booking date & time: {formatBookingDateTime(success.scheduledStartAt || success.bookedAt)}
                   <br />
                   Appointment status: {success.status || 'CONFIRMED'}
                   <br />
@@ -1717,6 +1767,7 @@ export function AppointmentBookingPage({ onBack, onToast }) {
     } catch (err) {
       setSubmitting(false);
       const message = err.message || 'Failed to create appointment.';
+      setStep('details');
       setSubmitError(message);
       if (/date.*past|past.*date/i.test(message)) {
         setFieldErrors((current) => ({ ...current, date: message }));

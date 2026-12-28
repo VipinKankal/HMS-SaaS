@@ -30,4 +30,11 @@ class PatientRegistrationRulesTest {
         assertThat(PatientRegistrationRules.isValidIdentifier("PAN Card", "ABCDE1234F")).isTrue();
         assertThat(PatientRegistrationRules.isValidIdentifier("PAN Card", "not-a-pan")).isFalse();
     }
+
+    @Test
+    void acceptsMononymWhileKeepingFirstNameRequired() {
+        assertThat(PatientRegistrationRules.isValidRegistrationName("Cher", true)).isTrue();
+        assertThat(PatientRegistrationRules.isValidRegistrationName("", false)).isTrue();
+        assertThat(PatientRegistrationRules.isValidRegistrationName(null, true)).isFalse();
+    }
 }

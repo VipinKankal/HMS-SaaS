@@ -62,7 +62,7 @@ class AppointmentConcurrencyIntegrationTests {
     AuditService auditService;
 
     @Test
-    void concurrentIdenticalBookingsAllowOnlyOneAppointment() throws Exception {
+    void concurrentIdenticalBookingsAllowMultipleAppointments() throws Exception {
         Fixture f = fixture();
         CountDownLatch ready = new CountDownLatch(2), start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
@@ -75,7 +75,7 @@ class AppointmentConcurrencyIntegrationTests {
                     try {
                         service.create(f.request());
                         return true;
-                    } catch (com.hms.common.exception.ConflictException expected) {
+                    } catch (RuntimeException unexpected) {
                         return false;
                     } finally {
                         SecurityContextHolder.clearContext();
@@ -87,13 +87,13 @@ class AppointmentConcurrencyIntegrationTests {
             for (var result : attempts)
                 if (result.get(30, TimeUnit.SECONDS))
                     successes++;
-            assertThat(successes).isEqualTo(1);
+            assertThat(successes).isEqualTo(2);
             assertThat(jdbc.queryForObject("select count(*) from appointments where doctor_id=?", Integer.class,
-                    f.doctor())).isEqualTo(1);
+                    f.doctor())).isEqualTo(2);
             assertThat(jdbc.queryForObject(
                     "select count(*) from patient_bills where appointment_id in "
                             + "(select id from appointments where doctor_id=?)",
-                    Integer.class, f.doctor())).isEqualTo(1);
+                    Integer.class, f.doctor())).isEqualTo(2);
         }
     }
 
@@ -141,46 +141,45 @@ class AppointmentConcurrencyIntegrationTests {
     }
 
     @Test
-    void receptionistManualBookingRejectsIdenticalAndOverlappingAppointments() {
+    void receptionistManualBookingAllowsMultiplePatientsAtTheSameDoctorTime() {
         Fixture f = fixture();
         ZoneId zone = ZoneId.of("Asia/Kolkata");
         LocalDate appointmentDate = LocalDate.now(zone).plusDays(3);
         LocalTime appointmentTime = LocalTime.of(11, 0);
+        UUID secondPatient = UUID.randomUUID();
+        jdbc.update(
+                "insert into patients(id,organization_id,branch_id,uhid,first_name,last_name,status,created_at,updated_at) values (?, ?, ?, ?, 'Second','Patient','ACTIVE',now(),now())",
+                secondPatient, f.organization(), f.branch(), "UHID-SAME-SLOT");
         AppointmentRequest first = new AppointmentRequest(
                 f.request().patientId(), f.request().doctorId(), f.request().departmentId(),
                 f.request().appointmentTypeId(), null, null, "First identical slot",
                 null, "Hospital Visit", "PAY_LATER", null, null,
                 appointmentDate, appointmentTime);
         AppointmentRequest identical = new AppointmentRequest(
-                f.request().patientId(), f.request().doctorId(), f.request().departmentId(),
+                secondPatient, f.request().doctorId(), f.request().departmentId(),
                 f.request().appointmentTypeId(), null, null, "Second identical slot",
                 null, "Hospital Visit", "PAY_LATER", null, null,
                 appointmentDate, appointmentTime);
-        AppointmentRequest overlapping = new AppointmentRequest(
-                f.request().patientId(), f.request().doctorId(), f.request().departmentId(),
-                f.request().appointmentTypeId(), null, null, "Overlapping slot",
-                null, "Hospital Visit", "PAY_LATER", null, null,
-                appointmentDate, LocalTime.of(11, 15));
         authenticate(f);
         try {
             var firstCreated = service.create(first);
-            assertThatThrownBy(() -> service.create(identical))
-                    .isInstanceOf(com.hms.common.exception.ConflictException.class);
-            assertThatThrownBy(() -> service.create(overlapping))
-                    .isInstanceOf(com.hms.common.exception.ConflictException.class);
+            var secondCreated = service.create(identical);
 
             Instant identicalStart = appointmentDate.atTime(appointmentTime).atZone(zone).toInstant();
             assertThat(firstCreated.scheduledStartAt()).isEqualTo(identicalStart);
+            assertThat(secondCreated.scheduledStartAt()).isEqualTo(identicalStart);
+            assertThat(firstCreated.patientId()).isEqualTo(f.request().patientId());
+            assertThat(secondCreated.patientId()).isEqualTo(secondPatient);
             assertThat(jdbc.queryForObject(
                     "select count(*) from appointments where doctor_id=?",
-                    Integer.class, f.doctor())).isEqualTo(1);
+                    Integer.class, f.doctor())).isEqualTo(2);
         } finally {
             SecurityContextHolder.clearContext();
         }
     }
 
     @Test
-    void reschedulingCannotOverlapAnotherAppointmentForTheSameDoctor() {
+    void reschedulingAllowsAnotherAppointmentAtTheSameDoctorTime() {
         Fixture f = fixture();
         ZoneId zone = ZoneId.of("Asia/Kolkata");
         LocalDate appointmentDate = LocalDate.now(zone).plusDays(3);
@@ -190,14 +189,15 @@ class AppointmentConcurrencyIntegrationTests {
         try {
             service.create(first);
             var rescheduled = service.create(second);
-            AppointmentRequest overlapping = manualRequest(f, appointmentDate, LocalTime.of(11, 15), "Reschedule");
+            AppointmentRequest sameSlot = manualRequest(f, appointmentDate, LocalTime.of(11, 0), "Reschedule");
 
-            assertThatThrownBy(() -> service.update(rescheduled.id(), overlapping))
-                    .isInstanceOf(com.hms.common.exception.ConflictException.class);
+            var updated = service.update(rescheduled.id(), sameSlot);
+            assertThat(updated.scheduledStartAt())
+                    .isEqualTo(appointmentDate.atTime(11, 0).atZone(zone).toInstant());
             assertThat(jdbc.queryForObject(
                     "select scheduled_start_at from appointments where id=?",
                     java.sql.Timestamp.class, rescheduled.id()).toInstant())
-                    .isEqualTo(appointmentDate.atTime(12, 0).atZone(zone).toInstant());
+                    .isEqualTo(appointmentDate.atTime(11, 0).atZone(zone).toInstant());
         } finally {
             SecurityContextHolder.clearContext();
         }
@@ -912,17 +912,19 @@ class AppointmentConcurrencyIntegrationTests {
     }
 
     @Test
-    void directRepeatingServiceRequestsCannotCreateIdenticalAppointments() {
+    void directRepeatingServiceRequestsCreateBothIdenticalAppointments() {
         Fixture f = fixture();
         authenticate(f);
         try {
             var created = service.create(f.request());
-            assertThatThrownBy(() -> service.create(f.request()))
-                    .isInstanceOf(com.hms.common.exception.ConflictException.class);
+            var repeated = service.create(f.request());
             assertThat(jdbc.queryForObject(
-                    "select count(*) from appointments where doctor_id=?", Integer.class, f.doctor())).isEqualTo(1);
+                    "select count(*) from appointments where doctor_id=?", Integer.class, f.doctor())).isEqualTo(2);
             assertThat(jdbc.queryForObject(
                     "select count(*) from patient_bills where appointment_id=?", Integer.class, created.id()))
+                    .isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from patient_bills where appointment_id=?", Integer.class, repeated.id()))
                     .isEqualTo(1);
             assertThat(jdbc.queryForObject(
                     "select count(*) from patient_payments p join patient_bills b on b.id=p.patient_bill_id "

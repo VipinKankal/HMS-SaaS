@@ -1,13 +1,17 @@
+import { GENDER_OPTIONS, BLOOD_GROUP_OPTIONS } from '../registry/components/registration/definitions';
+
 const GENDER_CODE_BY_LABEL = {
   Female: 'FEMALE',
   Male: 'MALE',
-  'Non-binary': 'OTHER',
-  'Prefer not to say': 'UNDISCLOSED',
+  'Non-binary': 'NON_BINARY',
+  Other: 'OTHER',
+  Unknown: 'UNKNOWN',
+  'Prefer not to say': 'PREFER_NOT_TO_SAY',
 };
 
 const AVATAR_COLORS = ['rose', 'blue', 'violet', 'amber', 'green'];
-const GENDERS = ['Female', 'Male', 'Non-binary', 'Prefer not to say'];
-const MARITAL_STATUSES = ['Single', 'Married', 'Divorced', 'Widowed'];
+const GENDERS = GENDER_OPTIONS.map((option) => option.label);
+const MARITAL_STATUSES = ['Single', 'Married', 'Divorced', 'Widowed', 'Not provided'];
 const RELATIONSHIPS = ['Spouse', 'Parent', 'Child', 'Sibling', 'Friend', 'Other'];
 const COUNTRIES = ['India'];
 
@@ -38,7 +42,7 @@ export function colorFor(name) {
 
 function formattedPhone(value) {
   const raw = text(value);
-  if (!raw || !/^\+?[0-9() -]+$/.test(raw) || (raw.includes('(') !== raw.includes(')'))) {
+  if (!raw || !/^\+?[0-9() -]+$/.test(raw) || raw.includes('(') !== raw.includes(')')) {
     return '';
   }
   return raw.replace(/[ ()-]/g, '');
@@ -51,8 +55,10 @@ export function countryCodeFor(country) {
 export function normalizeMobile(value, country = 'India') {
   const formatted = formattedPhone(value);
   if (!formatted || country !== 'India') return '';
-  const local = formatted.startsWith('+91') ? formatted.slice(3)
-    : formatted.startsWith('91') && formatted.length === 12 ? formatted.slice(2)
+  const local = formatted.startsWith('+91')
+    ? formatted.slice(3)
+    : formatted.startsWith('91') && formatted.length === 12
+      ? formatted.slice(2)
       : formatted;
   return /^[6-9][0-9]{9}$/.test(local) ? local : '';
 }
@@ -60,8 +66,10 @@ export function normalizeMobile(value, country = 'India') {
 function normalizePhone(value, country = 'India') {
   const formatted = formattedPhone(value);
   if (!formatted || country !== 'India') return '';
-  const local = formatted.startsWith('+91') ? formatted.slice(3)
-    : formatted.startsWith('91') && formatted.length === 12 ? formatted.slice(2)
+  const local = formatted.startsWith('+91')
+    ? formatted.slice(3)
+    : formatted.startsWith('91') && formatted.length === 12
+      ? formatted.slice(2)
       : formatted;
   return /^[6-9][0-9]{9}$/.test(local) || /^0[1-9][0-9]{8}$/.test(local) ? local : '';
 }
@@ -76,22 +84,52 @@ function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split('-').map(Number);
   const parsed = new Date(Date.UTC(year, month - 1, day));
-  return parsed.getUTCFullYear() === year
-    && parsed.getUTCMonth() === month - 1
-    && parsed.getUTCDate() === day;
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
 }
 
-function isFutureDate(value) {
-  const today = new Date();
-  const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+function isFutureDate(value, timeZone, today = new Date()) {
+  let todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  if (timeZone) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(today);
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    todayValue = `${values.year}-${values.month}-${values.day}`;
+  }
   return value > todayValue;
 }
 
-export function calculateAgeFromDob(value, today = new Date()) {
-  if (!validDate(value) || isFutureDate(value)) return '—';
+export function calculateAgeFromDob(value, today = new Date(), timeZone) {
+  if (!validDate(value) || isFutureDate(value, timeZone, today)) return '—';
   const [year, month, day] = value.split('-').map(Number);
-  let age = today.getFullYear() - year;
-  if (today.getMonth() + 1 < month || (today.getMonth() + 1 === month && today.getDate() < day)) {
+  let todayYear = today.getFullYear();
+  let todayMonth = today.getMonth() + 1;
+  let todayDay = today.getDate();
+  if (timeZone) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(today);
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    todayYear = Number(values.year);
+    todayMonth = Number(values.month);
+    todayDay = Number(values.day);
+  }
+  let age = todayYear - year;
+  const anniversaryDay =
+    month === 2 && day === 29 && !((todayYear % 4 === 0 && todayYear % 100 !== 0) || todayYear % 400 === 0)
+      ? 28
+      : day;
+  if (todayMonth < month || (todayMonth === month && todayDay < anniversaryDay)) {
     age -= 1;
   }
   return age;
@@ -107,12 +145,15 @@ function validPostalCode(value, country) {
 }
 
 function validIdentifier(type, value) {
-  const normalizedType = text(type).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const normalizedType = text(type)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
   const identifier = text(value);
   if (['AADHAAR', 'AADHAARCARD', 'AADHAR', 'AADHARCARD'].includes(normalizedType)) {
     return /^[0-9]{4}\s?[0-9]{4}\s?[0-9]{4}$/.test(identifier);
   }
-  if (['PAN', 'PANCARD'].includes(normalizedType)) return /^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(identifier);
+  if (['PAN', 'PANCARD'].includes(normalizedType))
+    return /^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(identifier);
   if (normalizedType === 'VOTERID') return /^[A-Z]{3}[0-9]{7}$/i.test(identifier);
   if (normalizedType === 'PASSPORT') return /^[A-Z][0-9]{7}$/i.test(identifier);
   if (normalizedType === 'DRIVINGLICENCE') return /^[A-Z0-9 /-]{5,30}$/i.test(identifier);
@@ -124,18 +165,18 @@ export function validateRegistrationForm(
   { genderMasters = [], bloodGroupMasters = [], hasIdProofDocument = false } = {}
 ) {
   const errors = {};
-  const requiredNames = [
-    ['firstName', 'First name'],
-    ['lastName', 'Last name'],
-  ];
+  const requiredNames = [['firstName', 'First name']];
   requiredNames.forEach(([field, label]) => {
     if (!text(form[field])) errors[field] = `${label} is required.`;
     else if (!validName(form[field])) errors[field] = `${label} must contain letters only.`;
   });
+  if (text(form.lastName) && !validName(form.lastName)) {
+    errors.lastName = 'Last name must contain letters only.';
+  }
   if (text(form.middleName) && !validName(form.middleName)) {
     errors.middleName = 'Middle name must contain letters only.';
   }
-  if (!GENDERS.includes(text(form.gender)) || !resolveGenderId(genderMasters, form.gender)) {
+  if (!GENDERS.includes(GENDER_OPTIONS.find((option) => option.value === text(form.gender) || option.label === text(form.gender))?.label) || !resolveGenderId(genderMasters, form.gender)) {
     errors.gender = 'Select a valid gender.';
   }
   if (!text(form.dob)) errors.dob = 'Date of birth is required.';
@@ -153,9 +194,6 @@ export function validateRegistrationForm(
   }
   if (text(form.relationship) && !RELATIONSHIPS.includes(text(form.relationship))) {
     errors.relationship = 'Select a valid relationship.';
-  }
-  if (text(form.bloodGroup) && !resolveBloodGroupId(bloodGroupMasters, form.bloodGroup)) {
-    errors.bloodGroup = 'Select an active blood group.';
   }
   if (text(form.maritalStatus) && !MARITAL_STATUSES.includes(text(form.maritalStatus))) {
     errors.maritalStatus = 'Select a valid marital status.';
@@ -186,28 +224,32 @@ export function estimateDateOfBirthFromAge(age) {
 }
 
 function resolveGenderId(genderMasters, label) {
-  if (!Array.isArray(genderMasters) || genderMasters.length === 0) return null;
-  const code = GENDER_CODE_BY_LABEL[label] ?? 'OTHER';
+  const value = text(label);
+  if (!value || !Array.isArray(genderMasters) || genderMasters.length === 0) return null;
+  const code = GENDER_CODE_BY_LABEL[value] || value.toUpperCase();
   const active = genderMasters.filter(
     (master) => master?.status === 'ACTIVE' || master?.status === undefined
   );
   const byCode = active.find((master) => master.code === code);
   if (byCode) return byCode.id;
-  const byName = active.find(
-    (master) => text(master.name).toLowerCase() === label.toLowerCase()
-  );
-  return byName?.id ?? active.find((master) => master.code === 'OTHER')?.id ?? active[0]?.id ?? null;
+  const byName = active.find((master) => text(master.name).toLowerCase() === label.toLowerCase());
+  return byName?.id ?? null;
+}
+
+function displayGender(value) {
+  const normalized = text(value).toUpperCase();
+  return GENDER_OPTIONS.find((option) => option.value === normalized || option.label === value)?.label || '\u2014';
 }
 
 function resolveBloodGroupId(bloodGroupMasters, label) {
   const value = text(label);
   if (!value) return null;
-  const normalized = value.replace('−', '-').toLowerCase();
-  return (
-    bloodGroupMasters.find(
-      (master) => text(master.name).replace('−', '-').toLowerCase() === normalized
-    )?.id ?? null
-  );
+  const option = BLOOD_GROUP_OPTIONS.find((item) => item.value === value || item.label === value);
+  if (!option) return null;
+  return bloodGroupMasters.find(
+    (master) => text(master.code).toUpperCase() === option.value ||
+      text(master.name).toLowerCase() === option.label.toLowerCase()
+  )?.id ?? null;
 }
 
 export function buildRegistrationPayload(
@@ -216,18 +258,26 @@ export function buildRegistrationPayload(
 ) {
   const emergency = mode === 'emergency';
   if (!emergency) {
-    const errors = validateRegistrationForm(form, { genderMasters, bloodGroupMasters, hasIdProofDocument });
+    const errors = validateRegistrationForm(form, {
+      genderMasters,
+      bloodGroupMasters,
+      hasIdProofDocument,
+    });
     const firstError = Object.values(errors)[0];
     if (firstError) throw new Error(firstError);
   }
-  const splitName = [form.firstName, form.middleName, form.lastName].map(text).filter(Boolean).join(' ');
-  const fullName = text(form.fullName) || splitName || (emergency ? 'Unknown Emergency Patient' : '');
+  const splitName = [form.firstName, form.middleName, form.lastName]
+    .map(text)
+    .filter(Boolean)
+    .join(' ');
+  const fullName =
+    text(form.fullName) || splitName || (emergency ? 'Unknown Emergency Patient' : '');
   if (!fullName) throw new Error('Patient ka full name required hai.');
   const nameParts = text(fullName).split(/\s+/).filter(Boolean);
   const firstName = nameParts[0] || '';
   const middleName = nameParts.length > 2 ? nameParts.slice(1, -1).join(' ') : null;
   const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : '';
-  const genderId = resolveGenderId(genderMasters, text(form.gender) || 'Prefer not to say');
+  const genderId = resolveGenderId(genderMasters, text(form.gender) || (emergency ? 'UNKNOWN' : ''));
   if (!genderId && !emergency) {
     throw new Error('Gender master load nahi hua. Page refresh karke retry karein.');
   }
@@ -248,7 +298,8 @@ export function buildRegistrationPayload(
     .join(', ');
   const emergencyContactName = text(form.emergencyName) || text(form.attendantName);
   const emergencyContactNumber =
-    optionalPhone(form.emergencyNumber, form.country) || optionalPhone(form.attendantMobile, form.country);
+    optionalPhone(form.emergencyNumber, form.country) ||
+    optionalPhone(form.attendantMobile, form.country);
 
   return {
     firstName,
@@ -320,25 +371,34 @@ export function buildRegistrationPayload(
         isPrimary: false,
         verified: false,
       },
-      emergency && text(form.consentStatus) && {
-        contactType: 'CONSENT_STATUS',
-        contactValue: text(form.consentStatus),
-        isPrimary: false,
-        verified: false,
-      },
-      emergency && text(form.consentReason) && {
-        contactType: 'CONSENT_EXCEPTION_REASON',
-        contactValue: text(form.consentReason),
-        isPrimary: false,
-        verified: false,
-      },
+      emergency &&
+        text(form.consentStatus) && {
+          contactType: 'CONSENT_STATUS',
+          contactValue: text(form.consentStatus),
+          isPrimary: false,
+          verified: false,
+        },
+      emergency &&
+        text(form.consentReason) && {
+          contactType: 'CONSENT_EXCEPTION_REASON',
+          contactValue: text(form.consentReason),
+          isPrimary: false,
+          verified: false,
+        },
     ].filter(Boolean),
     identifiers:
       text(form.idType) && text(form.idNumber)
-        ? [{ identifierType: text(form.idType), identifierValue: text(form.idNumber), isPrimary: true }]
+        ? [
+            {
+              identifierType: text(form.idType),
+              identifierValue: text(form.idNumber),
+              isPrimary: true,
+            },
+          ]
         : [],
     consents:
-      (emergency && text(form.consentStatus) === 'Obtained') || (!emergency && Boolean(form.consent))
+      (emergency && text(form.consentStatus) === 'Obtained') ||
+      (!emergency && Boolean(form.consent))
         ? [{ consentType: 'PATIENT_REGISTRATION', consentVersion: '1' }]
         : [],
   };
@@ -357,8 +417,10 @@ export function toUiPatient(row = {}, { genderMasters = [] } = {}) {
     mobile: '—',
     age: Number.isInteger(row.estimatedAgeYears)
       ? `${row.estimatedAgeYears} years`
-      : row.dateOfBirth ? `${calculateAgeFromDob(row.dateOfBirth)} years` : '—',
-    gender: genderMasters.find((master) => master.id === row.genderId)?.name || '—',
+      : row.dateOfBirth
+        ? `${calculateAgeFromDob(row.dateOfBirth)} years`
+        : '—',
+    gender: displayGender(row.genderCode || row.genderName || genderMasters.find((master) => master.id === row.genderId)?.code || genderMasters.find((master) => master.id === row.genderId)?.name),
     time: '',
     visit: active ? 'Active patient' : 'Inactive patient',
     provider: '',
@@ -367,12 +429,68 @@ export function toUiPatient(row = {}, { genderMasters = [] } = {}) {
   };
 }
 
+export const RECENT_WINDOW_MS = 30 * 60 * 1000;
+const RECENT_PATIENT_WINDOW_MS = RECENT_WINDOW_MS;
+
+export function formatLastVisit(value, timeZone) {
+  if (!value) return { date: '\u2014', title: undefined };
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return { date: '\u2014', title: undefined };
+  const date = new Date(timestamp);
+  const zone = timeZone || 'Asia/Kolkata';
+  const options = {
+    timeZone: zone,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  };
+  try {
+    return {
+      date: new Intl.DateTimeFormat('en-GB', options).format(date),
+      title: new Intl.DateTimeFormat('en-GB', {
+        ...options,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        timeZoneName: 'short',
+        hour12: true,
+      }).format(date),
+    };
+  } catch {
+    const utcOptions = { ...options, timeZone: 'UTC' };
+    return {
+      date: new Intl.DateTimeFormat('en-GB', utcOptions).format(date),
+      title: new Intl.DateTimeFormat('en-GB', {
+        ...utcOptions,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        timeZoneName: 'short',
+        hour12: true,
+      }).format(date),
+    };
+  }
+}
+
+export const formatPatientVisit = formatLastVisit;
+
+export function isRecentlyCreatedPatient(row = {}, newlyCreatedIds = [], now = Date.now()) {
+  const id = String(row.id ?? row.backendId ?? '');
+  const createdIds = newlyCreatedIds instanceof Set ? newlyCreatedIds : new Set(newlyCreatedIds);
+  if (id && createdIds.has(id)) return true;
+  if (!row.createdAt) return false;
+  const createdAt = Date.parse(row.createdAt);
+  return Number.isFinite(createdAt) && createdAt <= now && now - createdAt <= RECENT_PATIENT_WINDOW_MS;
+}
+
 export function toUiPatientFromRegistration(registration = {}, mode = 'normal') {
   const name =
     [registration.firstName, registration.middleName, registration.lastName]
       .map(text)
       .filter(Boolean)
-      .join(' ') || text(registration.patientName) || 'Registered patient';
+      .join(' ') ||
+    text(registration.patientName) ||
+    'Registered patient';
   const registeredAt = registration.createdAt ? new Date(registration.createdAt) : new Date();
   const validDate = Number.isNaN(registeredAt.getTime()) ? new Date() : registeredAt;
   return {

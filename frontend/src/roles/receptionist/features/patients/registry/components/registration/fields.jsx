@@ -33,32 +33,41 @@ export function Field({ id, label, required, error, hint, className = '', childr
   );
 }
 export function TextInput({ error, className = '', ...props }) {
+  const describedBy = [props['aria-describedby'], error ? `${props.id}-error` : '']
+    .filter(Boolean)
+    .join(' ') || undefined;
   return (
     <input
       {...props}
       aria-invalid={error ? true : void 0}
-      aria-describedby={error ? `${props.id}-error` : void 0}
+      aria-describedby={describedBy}
       className={`input ${className}`}
     />
   );
 }
 export function TextAreaInput({ error, className = '', ...props }) {
+  const describedBy = [props['aria-describedby'], error ? `${props.id}-error` : '']
+    .filter(Boolean)
+    .join(' ') || undefined;
   return (
     <textarea
       {...props}
       aria-invalid={error ? true : void 0}
-      aria-describedby={error ? `${props.id}-error` : void 0}
+      aria-describedby={describedBy}
       className={`input ${className}`}
     />
   );
 }
 export function SelectInput({ error, placeholder, options, className = '', ...props }) {
+  const describedBy = [props['aria-describedby'], error ? `${props.id}-error` : '']
+    .filter(Boolean)
+    .join(' ') || undefined;
   return (
     <div className="relative">
       <select
         {...props}
         aria-invalid={error ? true : void 0}
-        aria-describedby={error ? `${props.id}-error` : void 0}
+        aria-describedby={describedBy}
         className={`input ${className}`}
       >
         <option value="">{placeholder}</option>
@@ -77,6 +86,9 @@ export function SelectInput({ error, placeholder, options, className = '', ...pr
   );
 }
 export function PhoneInput({ error, prefix, className = '', ...props }) {
+  const describedBy = [props['aria-describedby'], error ? `${props.id}-error` : '']
+    .filter(Boolean)
+    .join(' ') || undefined;
   return (
     <div className={`phone-input ${prefix ? 'phone-input-with-prefix' : ''}`}>
       {prefix && (
@@ -89,7 +101,7 @@ export function PhoneInput({ error, prefix, className = '', ...props }) {
         inputMode="numeric"
         autoComplete="off"
         aria-invalid={error ? true : void 0}
-        aria-describedby={error ? `${props.id}-error` : void 0}
+        aria-describedby={describedBy}
         className={`input phone-input-control ${className}`}
       />
     </div>
@@ -232,13 +244,39 @@ export function DocumentUpload({ documents, documentType, errors, onAdd, onRemov
   );
 }
 export function DocumentPreviewDialog({ file, onClose }) {
+  const dialogRef = useRef(null);
+  const closeButtonRef = useRef(null);
+  const restoreFocusRef = useRef(null);
   useEffect(() => {
     if (!file) return undefined;
+    restoreFocusRef.current = document.activeElement;
+    closeButtonRef.current?.focus();
     const handleKey = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = dialogRef.current?.querySelectorAll(
+        'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      restoreFocusRef.current?.focus?.();
+    };
   }, [file, onClose]);
   if (!file) return null;
   return (
@@ -250,6 +288,7 @@ export function DocumentPreviewDialog({ file, onClose }) {
       }}
     >
       <section
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Preview ${file.file.name}`}
@@ -261,6 +300,7 @@ export function DocumentPreviewDialog({ file, onClose }) {
             <p className="mt-0.5 text-[12px] text-ink-faint">{formatFileSize(file.file.size)}</p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             aria-label="Close preview"
             onClick={onClose}

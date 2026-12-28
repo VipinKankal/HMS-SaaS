@@ -8,13 +8,21 @@ import { ReceptionWorkspace } from './ReceptionWorkspace';
 import { fetchAdmissionsPage } from '../../ipd/services/ipdApi';
 import { fetchAllPatientBills } from '../../billing/services/billingApi';
 import { fetchPatientDirectory } from '../../patients/services/patientApi';
-import { fetchAppointmentList } from '../../appointments/services/appointmentApi';
+import {
+  checkInAppointment,
+  fetchAppointmentList,
+  fetchAppointmentBookingContext,
+} from '../../appointments/services/appointmentApi';
 
 vi.mock('../../ipd/services/ipdApi', () => ({
   fetchAdmissionsPage: vi.fn(),
 }));
 vi.mock('../../appointments/services/appointmentApi', () => ({
+  cancelAppointment: vi.fn(),
+  checkInAppointment: vi.fn(),
+  confirmAppointment: vi.fn(),
   fetchAppointmentList: vi.fn(),
+  fetchAppointmentBookingContext: vi.fn(),
 }));
 vi.mock('../../billing/services/billingApi', () => ({
   fetchAllPatientBills: vi.fn(),
@@ -69,6 +77,7 @@ describe('ReceptionWorkspace route state', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     fetchAdmissionsPage.mockResolvedValue({ content: [], totalElements: 0, totalPages: 0 });
+    fetchAppointmentBookingContext.mockResolvedValue({ timezone: 'Asia/Kolkata' });
     fetchAppointmentList.mockResolvedValue({ content: [], totalElements: 0 });
     fetchAllPatientBills.mockResolvedValue({ content: [], totalElements: 0 });
     fetchPatientDirectory.mockResolvedValue({ content: [], totalElements: 0 });
@@ -163,6 +172,41 @@ describe('ReceptionWorkspace route state', () => {
       const card = screen.getByText('Inpatient services').closest('.stat-card');
       expect(within(card).getByText('—')).toBeInTheDocument();
     });
+  });
+
+  it('matches the appointment management table and actions on the dashboard', async () => {
+    fetchAppointmentList.mockResolvedValue({
+      content: [{
+        id: 'appointment-1',
+        appointmentNumber: 'APT-000001',
+        patientName: 'Asha Verma',
+        doctorDisplayName: 'Dr. Rao',
+        departmentName: 'Cardiology',
+        status: 'BOOKED',
+        scheduledStartAt: '2026-12-28T10:00:00+05:30',
+      }],
+      totalElements: 1,
+    });
+    renderWorkspace('/receptionist/dashboard');
+
+    const table = await screen.findByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'TIME',
+      'APPOINTMENT',
+      'PATIENT',
+      'DOCTOR',
+      'DEPARTMENT',
+      'STATUS',
+      'ACTIONS',
+    ]);
+    expect(within(table).getByText('Cardiology')).toBeInTheDocument();
+
+    expect(within(table).getByRole('button', { name: 'Confirm' })).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: 'Check in' })).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    fireEvent.click(within(table).getByRole('button', { name: 'Check in' }));
+
+    await waitFor(() => expect(checkInAppointment).toHaveBeenCalledWith('appointment-1'));
   });
 
   it('aborts dashboard list requests when navigating away from the overview', async () => {

@@ -51,7 +51,7 @@ public class Patient {
 
     @Column(name = "branch_id") private UUID branchId;
     @Column(name = "registered_by") private UUID registeredBy;
-    @Column(name = "estimated_age_years") private Integer estimatedAgeYears;
+    @Column(name = "updated_by") private UUID updatedBy;
     @Column(name = "address_line") private String addressLine;
     @Column(name = "city") private String city;
     @Column(name = "state") private String state;
@@ -128,7 +128,7 @@ public class Patient {
     public void setOccupation(String occupation) { this.occupation = occupation; }
     public UUID getBranchId() { return branchId; } public void setBranchId(UUID v) { branchId=v; }
     public UUID getRegisteredBy() { return registeredBy; } public void setRegisteredBy(UUID v) { registeredBy=v; }
-    public Integer getEstimatedAgeYears() { return estimatedAgeYears; } public void setEstimatedAgeYears(Integer v) { estimatedAgeYears=v; }
+    public UUID getUpdatedBy() { return updatedBy; } public void setUpdatedBy(UUID v) { updatedBy=v; }
     public String getAddressLine() { return addressLine; } public void setAddressLine(String v) { addressLine=v; }
     public String getCity() { return city; } public void setCity(String v) { city=v; }
     public String getState() { return state; } public void setState(String v) { state=v; }

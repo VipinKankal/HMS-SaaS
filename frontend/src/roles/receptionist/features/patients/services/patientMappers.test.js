@@ -5,9 +5,12 @@ import {
   toUiPatient,
   splitFullName,
   normalizeMobile,
+  formatLastVisit,
+  formatPatientVisit,
   calculateAgeFromDob,
   buildRegistrationPayload,
   validateRegistrationForm,
+  isRecentlyCreatedPatient,
   estimateDateOfBirthFromAge,
   toUiPatientFromRegistration,
 } from './patientMappers';
@@ -16,7 +19,9 @@ const genders = [
   { id: 'gender-male', code: 'MALE', name: 'Male', status: 'ACTIVE' },
   { id: 'gender-female', code: 'FEMALE', name: 'Female', status: 'ACTIVE' },
   { id: 'gender-other', code: 'OTHER', name: 'Other', status: 'ACTIVE' },
-  { id: 'gender-undisclosed', code: 'UNDISCLOSED', name: 'Undisclosed', status: 'ACTIVE' },
+  { id: 'gender-unknown', code: 'UNKNOWN', name: 'Unknown', status: 'ACTIVE' },
+  { id: 'gender-undisclosed', code: 'PREFER_NOT_TO_SAY', name: 'Prefer not to say', status: 'ACTIVE' },
+  { id: 'gender-nonbinary', code: 'NON_BINARY', name: 'Non-binary', status: 'ACTIVE' },
 ];
 
 const normalForm = {
@@ -43,6 +48,33 @@ const normalForm = {
 };
 
 describe('patientMappers', () => {
+  it('formats visit timestamps in the hospital timezone and falls back safely', () => {
+    expect(formatLastVisit('2026-12-18T20:00:00Z', 'Asia/Kolkata')).toMatchObject({
+      date: '19 Dec 2026',
+    });
+    expect(formatPatientVisit('2026-12-18T20:00:00Z', 'Asia/Kolkata')).toMatchObject({
+      date: '19 Dec 2026',
+    });
+    expect(formatPatientVisit('2026-12-18T20:00:00Z', 'Asia/Kolkata').title).toMatch(/19 Dec 2026/);
+    expect(formatPatientVisit(null, 'Asia/Kolkata')).toEqual({ date: '\u2014', title: undefined });
+    expect(formatPatientVisit('not-a-date', 'Asia/Kolkata')).toEqual({ date: '\u2014', title: undefined });
+  });
+
+  it('detects recent patients by created id or a valid ISO timestamp within 30 minutes', () => {
+    const now = Date.parse('2026-12-28T10:00:00.000Z');
+    expect(isRecentlyCreatedPatient({ id: 'new-id' }, new Set(['new-id']), now)).toBe(true);
+    expect(isRecentlyCreatedPatient({ id: 'recent', createdAt: '2026-12-28T09:45:00.000Z' }, [], now)).toBe(true);
+    expect(isRecentlyCreatedPatient({ id: 'old', createdAt: '2026-12-28T09:00:00.000Z' }, [], now)).toBe(false);
+    expect(isRecentlyCreatedPatient({ id: 'invalid', createdAt: 'not-a-date' }, [], now)).toBe(false);
+  });
+
+  it('maps canonical non-binary and prefer-not-to-say values to readable labels', () => {
+    for (const [gender, id] of [['Non-binary', 'gender-nonbinary'], ['Prefer not to say', 'gender-undisclosed']]) {
+      const payload = buildRegistrationPayload({ ...normalForm, gender }, { genderMasters: genders });
+      expect(payload.genderId).toBe(id);
+      expect(toUiPatient({ id: 'p1', firstName: 'Asha', genderId: id }, { genderMasters: genders }).gender).toBe(gender);
+    }
+  });
   it('splits a full name into first and last name', () => {
     expect(splitFullName('  Asha   Kumari Verma ')).toEqual({
       firstName: 'Asha',
@@ -65,6 +97,11 @@ describe('patientMappers', () => {
     expect(estimateDateOfBirthFromAge(30).startsWith(String(year))).toBe(true);
     expect(calculateAgeFromDob('1990-04-12', new Date(2026, 10, 25))).toBe(36);
     expect(calculateAgeFromDob('2027-01-01')).toBe('—');
+  });
+
+  it('uses the same February 28 leap-day anniversary as the backend', () => {
+    expect(calculateAgeFromDob('2000-02-29', new Date('2025-02-28T12:00:00Z'), 'UTC')).toBe(25);
+    expect(calculateAgeFromDob('2000-02-29', new Date('2025-02-27T12:00:00Z'), 'UTC')).toBe(24);
   });
 
   it('maps registration details to patient and related-record payloads', () => {
@@ -114,7 +151,7 @@ describe('patientMappers', () => {
     });
   });
 
-  it('falls back to a temporary identity for emergency registrations', () => {
+  it('falls back to an unknown emergency identity with a sequential UHID response', () => {
     const payload = buildRegistrationPayload(
       { age: '45', attendantMobile: '9876543210', attendantName: 'Attendant' },
       { mode: 'emergency', genderMasters: genders }
@@ -122,7 +159,7 @@ describe('patientMappers', () => {
     expect(payload.firstName).toBe('Unknown');
     expect(payload.middleName).toBe('Emergency');
     expect(payload.lastName).toBe('Patient');
-    expect(payload.genderId).toBe('gender-undisclosed');
+    expect(payload.genderId).toBe('gender-unknown');
     expect(payload.contacts).toEqual([
       expect.objectContaining({ contactType: 'EMERGENCY_CONTACT_NAME', contactValue: 'Attendant' }),
       expect.objectContaining({ contactType: 'EMERGENCY_CONTACT_PHONE', contactValue: '9876543210' }),

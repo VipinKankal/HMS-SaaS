@@ -1,12 +1,24 @@
 'use strict';
 
 import { useRef, useState, useEffect } from 'react';
-import { X, RefreshCw, AlertCircle, ShieldCheck } from 'lucide-react';
+import { X, Eye, Save, Pencil, EyeOff, RefreshCw, AlertCircle, ShieldCheck, CalendarPlus } from 'lucide-react';
 
 import { StatusPill, PatientAvatar } from '../patient-bits';
-import { fetchPatientProfile } from '../../lib/patients/service';
+import { formatPatientVisit } from '../../../services/patientMappers';
 import { formatDateValue, formatMobileDisplay } from '../../lib/format';
-import { initialsOf, calculateAgeFromDob } from '../../lib/patients/mappers';
+import { GENDER_OPTIONS, BLOOD_GROUP_OPTIONS } from '../registration/definitions';
+import { formatBookingDateTime } from '../../../../appointments/services/appointmentMappers';
+import { initialsOf, genderLabel, bloodGroupLabel, calculateAgeFromDob } from '../../lib/patients/mappers';
+import {
+  fetchAppointmentList,
+  fetchAppointmentPaymentHistory,
+} from '../../../../appointments/services/appointmentApi';
+import {
+  updatePatient,
+  fetchPatientProfile,
+  fetchPatientDocuments,
+  fetchPatientIdentifiers,
+} from '../../lib/patients/service';
 
 const CONTACT_LABELS = {
   MOBILE: 'Mobile number',
@@ -30,11 +42,20 @@ function isPhoneLike(type) {
 function phoneText(value) {
   return /^[6-9]\d{9}$/.test(value) ? `+91 ${formatMobileDisplay(value)}` : value;
 }
-export function PatientProfileDrawer({ patientId, onClose }) {
+export function PatientProfileDrawer({ patientId, onClose, onUpdated, onBookAppointment, timeZone }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [revealedIdentifiers, setRevealedIdentifiers] = useState(null);
+  const [identifierRevealError, setIdentifierRevealError] = useState('');
+  const [appointments, setAppointments] = useState([]);
+  const [appointmentPayments, setAppointmentPayments] = useState({});
+  const [documents, setDocuments] = useState([]);
   const closeRef = useRef(null);
   const isOpen = Boolean(patientId);
   useEffect(() => {
@@ -51,7 +72,30 @@ export function PatientProfileDrawer({ patientId, onClose }) {
     setLoading(true);
     fetchPatientProfile(patientId, { signal: controller.signal })
       .then((result) => {
-        if (active) setProfile(result);
+        if (active) {
+          setProfile(result);
+          setEditForm({
+            firstName: result.patient.firstName || '',
+            middleName: result.patient.middleName || '',
+            lastName: result.patient.lastName || '',
+            dateOfBirth: result.patient.dateOfBirth || '',
+            genderId: result.patient.genderId || '',
+            bloodGroupId: result.patient.bloodGroupId || '',
+          });
+          setRevealedIdentifiers(null);
+          Promise.allSettled([
+            fetchPatientDocuments(patientId, { signal: controller.signal }),
+            fetchAppointmentList({ patientId, size: 100, signal: controller.signal }),
+          ]).then(([documentsResult, appointmentsResult]) => {
+            if (!active) return;
+            setDocuments(documentsResult.status === 'fulfilled'
+              ? (Array.isArray(documentsResult.value) ? documentsResult.value : [])
+              : []);
+            setAppointments(appointmentsResult.status === 'fulfilled'
+              ? (appointmentsResult.value?.content ?? appointmentsResult.value ?? [])
+              : []);
+          });
+        }
       })
       .catch((failure) => {
         if (!active || failure?.name === 'AbortError') return;
@@ -66,6 +110,24 @@ export function PatientProfileDrawer({ patientId, onClose }) {
     };
   }, [patientId, reloadKey]);
   useEffect(() => {
+    if (appointments.length === 0) {
+      setAppointmentPayments({});
+      return undefined;
+    }
+    let active = true;
+    Promise.all(appointments.map(async (appointment) => {
+      try {
+        const history = await fetchAppointmentPaymentHistory(appointment.id);
+        return [appointment.id, Array.isArray(history) ? history : history?.content ?? []];
+      } catch {
+        return [appointment.id, []];
+      }
+    })).then((entries) => {
+      if (active) setAppointmentPayments(Object.fromEntries(entries));
+    });
+    return () => { active = false; };
+  }, [appointments]);
+  useEffect(() => {
     if (!isOpen) return undefined;
     const handleKey = (event) => {
       if (event.key === 'Escape') onClose();
@@ -79,26 +141,70 @@ export function PatientProfileDrawer({ patientId, onClose }) {
       document.body.style.overflow = previousOverflow;
     };
   }, [isOpen, onClose]);
+  async function saveIdentity(event) {
+    event.preventDefault();
+    if (!profile?.patient || !editForm || saving) return;
+    const patient = profile.patient;
+    const mobileContact = (profile.contacts ?? []).find((contact) => contact.contactType === 'MOBILE');
+    const mobileNumber = mobileContact?.contactValue || null;
+    setSaving(true);
+    setSaveError('');
+    try {
+      await updatePatient(patientId, {
+        firstName: editForm.firstName.trim(),
+        middleName: editForm.middleName.trim() || null,
+        lastName: editForm.lastName.trim() || null,
+        dateOfBirth: editForm.dateOfBirth || null,
+        genderId: editForm.genderId || null,
+        bloodGroupId: patient.bloodGroupId || null,
+        maritalStatus: patient.maritalStatus || null,
+        occupation: patient.occupation || null,
+        registrationMode: patient.registrationMode || 'STANDARD',
+        mobileNumber,
+        phoneCountryCode: mobileNumber ? mobileContact.countryCode || 'IN' : null,
+      });
+      setEditing(false);
+      setReloadKey((key) => key + 1);
+      onUpdated?.();
+    } catch (failure) {
+      setSaveError(failure?.message || 'Patient identity could not be updated.');
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function toggleIdentifierReveal() {
+    if (revealedIdentifiers) {
+      setRevealedIdentifiers(null);
+      setIdentifierRevealError('');
+      return;
+    }
+    try {
+      setIdentifierRevealError('');
+      setRevealedIdentifiers(await fetchPatientIdentifiers(patientId, { reveal: true }));
+    } catch (failure) {
+      setIdentifierRevealError(failure?.message || 'You are not authorized to view raw identifiers.');
+    }
+  }
   if (!patientId) return null;
   const patient = profile?.patient;
   const name = patient
     ? [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(' ')
     : '';
   const contacts = profile?.contacts ?? [];
-  const identifiers = profile?.identifiers ?? [];
+  const identifiers = revealedIdentifiers ?? profile?.identifiers ?? [];
+  const genderMaster = profile?.genders.find((master) => master.id === patient?.genderId);
   const genderName = patient
-    ? patient.genderName ||
-      profile?.genders.find((master) => master.id === patient.genderId)?.name ||
-      '\u2014'
+    ? genderLabel(patient.genderCode || patient.genderName || genderMaster?.code || genderMaster?.name)
     : '\u2014';
+  const bloodGroupMaster = profile?.bloodGroups.find((master) => master.id === patient?.bloodGroupId);
   const bloodGroupName = patient
-    ? patient.bloodGroupName ||
-      profile?.bloodGroups.find((master) => master.id === patient.bloodGroupId)?.name ||
-      '\u2014'
+    ? bloodGroupLabel(patient.bloodGroupCode || patient.bloodGroupName || bloodGroupMaster?.code || bloodGroupMaster?.name)
     : '\u2014';
   const ageValue = patient
     ? patient.dateOfBirth
-      ? `${calculateAgeFromDob(patient.dateOfBirth)} yrs`
+      ? timeZone
+        ? `${calculateAgeFromDob(patient.dateOfBirth, new Date(), timeZone)} yrs`
+        : '\u2014'
       : patient.estimatedAgeYears != null
         ? `${patient.estimatedAgeYears} yrs (approx.)`
         : '\u2014'
@@ -210,17 +316,112 @@ export function PatientProfileDrawer({ patientId, onClose }) {
           {!loading && !error && patient && (
             <div className="grid gap-7">
               <section aria-label="Personal details">
-                <h3 className="eyebrow">Personal details</h3>
-                <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line-soft bg-line-soft">
-                  {detailPairs.map(([label, value]) => (
-                    <div key={label} className="bg-surface px-4 py-3.5">
-                      <dt className="eyebrow">{label}</dt>
-                      <dd className="mt-1.5 text-[13.5px] font-medium leading-snug text-ink">
-                        {value}
-                      </dd>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="eyebrow">Personal details</h3>
+                  {!editing && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => {
+                        setSaveError('');
+                        setEditForm({
+                          firstName: patient.firstName || '',
+                          middleName: patient.middleName || '',
+                          lastName: patient.lastName || '',
+                          dateOfBirth: patient.dateOfBirth || '',
+                          genderId: patient.genderId || '',
+                          bloodGroupId: patient.bloodGroupId || '',
+                        });
+                        setEditing(true);
+                      }}
+                    >
+                      <Pencil size={13} aria-hidden="true" /> Edit identity
+                    </button>
+                  )}
+                </div>
+                {editing ? (
+                  <form onSubmit={saveIdentity} className="mt-3 grid gap-3 rounded-xl border border-line-soft p-4">
+                    {[
+                      ['firstName', 'First name', true],
+                      ['middleName', 'Middle name', false],
+                      ['lastName', 'Last name', false],
+                    ].map(([field, label, required]) => (
+                      <label key={field} className="grid gap-1 text-[12.5px] font-semibold text-ink-soft">
+                        {label}
+                        <input
+                          className="input"
+                          value={editForm?.[field] ?? ''}
+                          required={required}
+                          maxLength={100}
+                          onChange={(event) =>
+                            setEditForm((current) => ({ ...current, [field]: event.target.value }))
+                          }
+                        />
+                      </label>
+                    ))}
+                    <label className="grid gap-1 text-[12.5px] font-semibold text-ink-soft">
+                      Date of birth
+                      <input
+                        type="date"
+                        className="input"
+                        value={editForm?.dateOfBirth ?? ''}
+                        onChange={(event) =>
+                          setEditForm((current) => ({ ...current, dateOfBirth: event.target.value }))
+                        }
+                      />
+                    </label>
+                    <label className="grid gap-1 text-[12.5px] font-semibold text-ink-soft">
+                      Blood group
+                      <select
+                        className="input"
+                        value={editForm?.bloodGroupId ?? ''}
+                        onChange={(event) => setEditForm((current) => ({ ...current, bloodGroupId: event.target.value }))}
+                      >
+                        <option value="">Select blood group</option>
+                        {(profile.bloodGroups ?? []).map((group) => {
+                          const option = BLOOD_GROUP_OPTIONS.find((item) => item.value === group.code || item.label === group.name);
+                          return option ? <option key={group.id} value={group.id}>{option.label}</option> : null;
+                        })}
+                      </select>
+                    </label>
+                    <label className="grid gap-1 text-[12.5px] font-semibold text-ink-soft">
+                      Gender
+                      <select
+                        className="input"
+                        value={editForm?.genderId ?? ''}
+                        onChange={(event) =>
+                          setEditForm((current) => ({ ...current, genderId: event.target.value }))
+                        }
+                      >
+                        <option value="">Select gender</option>
+                        {(profile.genders ?? []).map((gender) => {
+                          const option = GENDER_OPTIONS.find((item) => item.value === gender.code || item.label.toLowerCase() === String(gender.name ?? '').toLowerCase());
+                          return option ? <option key={gender.id} value={gender.id}>{option.label}</option> : null;
+                        })}
+                      </select>
+                    </label>
+                    {saveError && <p role="alert" className="text-[12.5px] text-signal-strong">{saveError}</p>}
+                    <div className="flex justify-end gap-2">
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
+                        Cancel
+                      </button>
+                      <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+                        <Save size={13} aria-hidden="true" /> {saving ? 'Saving…' : 'Save identity'}
+                      </button>
                     </div>
-                  ))}
-                </dl>
+                  </form>
+                ) : (
+                  <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line-soft bg-line-soft">
+                    {detailPairs.map(([label, value]) => (
+                      <div key={label} className="bg-surface px-4 py-3.5">
+                        <dt className="eyebrow">{label}</dt>
+                        <dd className="mt-1.5 text-[13.5px] font-medium leading-snug text-ink">
+                          {value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </section>
 
               <section aria-label="Contact details">
@@ -254,8 +455,94 @@ export function PatientProfileDrawer({ patientId, onClose }) {
                 )}
               </section>
 
+              <section aria-label="Last visit">
+                <h3 className="eyebrow">Last visit</h3>
+                <p
+                  className="mt-3 text-[13.5px] font-medium text-ink"
+                  title={formatPatientVisit(patient.lastVisitAt, timeZone).title}
+                >
+                  {formatPatientVisit(patient.lastVisitAt, timeZone).date}
+                </p>
+              </section>
+
+              <section aria-label="Appointments">
+                <h3 className="eyebrow">Appointments</h3>
+                {appointments.length === 0 ? (
+                  <p className="mt-3 text-[13px] text-ink-soft">No appointments recorded.</p>
+                ) : (
+                  <ul className="mt-3 divide-y divide-line-soft overflow-hidden rounded-xl border border-line-soft">
+                    {appointments.map((appointment) => (
+                      <li key={appointment.id} className="grid gap-1 px-4 py-3">
+                        <strong className="font-mono text-[12.5px] text-ink">
+                          {appointment.appointmentNumber || appointment.id}
+                        </strong>
+                        <span className="text-[12.5px] text-ink-soft">
+                          {appointment.departmentName || '—'} · {appointment.doctorDisplayName || '—'}
+                        </span>
+                        <span className="text-[12.5px] text-ink-soft">
+                          {formatBookingDateTime(appointment.scheduledStartAt)}
+                        </span>
+                        <span className="text-[12.5px] font-medium text-ink">
+                          {appointment.status || '—'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section aria-label="Billing and payment history">
+                <h3 className="eyebrow">Billing & payment history</h3>
+                {appointments.every((appointment) =>
+                  (appointmentPayments[appointment.id] ?? []).length === 0
+                ) ? (
+                  <p className="mt-3 text-[13px] text-ink-soft">No payments or receipts recorded.</p>
+                ) : (
+                  <ul className="mt-3 divide-y divide-line-soft overflow-hidden rounded-xl border border-line-soft">
+                    {appointments.flatMap((appointment) =>
+                      (appointmentPayments[appointment.id] ?? []).map((payment, index) => (
+                        <li key={`${appointment.id}-${payment.id || index}`} className="grid gap-1 px-4 py-3">
+                          <strong className="text-[12.5px] text-ink">
+                            {payment.receiptNumber || appointment.billNumber || 'No receipt'}
+                          </strong>
+                          <span className="text-[12.5px] text-ink-soft">
+                            {payment.paymentMethod || '—'} · {payment.status || appointment.paymentStatus || 'UNPAID'}
+                          </span>
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                )}
+              </section>
+
+              <section aria-label="Documents">
+                <h3 className="eyebrow">Documents & notes</h3>
+                {documents.length === 0 ? (
+                  <p className="mt-3 text-[13px] text-ink-soft">No documents recorded.</p>
+                ) : (
+                  <ul className="mt-3 divide-y divide-line-soft overflow-hidden rounded-xl border border-line-soft">
+                    {documents.map((document) => (
+                      <li key={document.id} className="px-4 py-3 text-[12.5px] text-ink">
+                        {document.fileName || document.documentType || document.id}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
               <section aria-label="Identifiers">
-                <h3 className="eyebrow">Government identifiers</h3>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="eyebrow">Government identifiers</h3>
+                  {identifiers.length > 0 && (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={toggleIdentifierReveal}>
+                      {revealedIdentifiers ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
+                      {revealedIdentifiers ? 'Hide values' : 'Reveal values'}
+                    </button>
+                  )}
+                </div>
+                {identifierRevealError && (
+                  <p role="alert" className="mt-2 text-[12px] text-signal-strong">{identifierRevealError}</p>
+                )}
                 {identifiers.length === 0 ? (
                   <p className="mt-3 text-[13px] text-ink-soft">
                     No ID proof has been recorded for this patient yet.
@@ -285,11 +572,44 @@ export function PatientProfileDrawer({ patientId, onClose }) {
         <footer className="flex items-center justify-between gap-3 border-t border-line-soft px-7 py-4">
           <p className="flex items-center gap-2 text-[12px] text-ink-faint">
             <ShieldCheck size={14} className="shrink-0 text-brand" aria-hidden="true" />
-            Every view of this record is logged
+            Patient and identifier views are audited
           </p>
-          <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>
-            Close
-          </button>
+          <div className="flex items-center gap-2">
+            {onBookAppointment && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  const mobileContact = contacts.find((contact) => contact.contactType === 'MOBILE');
+                  onClose?.();
+                  onBookAppointment({
+                    patient: {
+                      backendId: patient.id,
+                      id: patient.uhid,
+                      uhid: patient.uhid,
+                      name,
+                      initials: initialsOf(name),
+                      gender: genderName,
+                      age: ageValue,
+                      mobile: mobileContact?.contactValue
+                        ? phoneText(mobileContact.contactValue)
+                        : 'No mobile on record',
+                      status: patient.status === 'ACTIVE' ? 'Active' : 'Inactive',
+                    },
+                    registration: {
+                      registrationMode: patient.registrationMode || 'STANDARD',
+                    },
+                  });
+                }}
+              >
+                <CalendarPlus size={14} aria-hidden="true" />
+                Book appointment
+              </button>
+            )}
+            <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>
+              Close
+            </button>
+          </div>
         </footer>
       </aside>
     </div>

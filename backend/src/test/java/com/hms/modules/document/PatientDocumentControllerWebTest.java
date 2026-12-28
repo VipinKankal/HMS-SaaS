@@ -51,11 +51,13 @@ class PatientDocumentControllerWebTest {
         MockMultipartFile file = new MockMultipartFile("file", "proof.pdf", "application/pdf",
                 "%PDF-1.7".getBytes(StandardCharsets.US_ASCII));
         doThrow(new AuthorizationException("ACCESS_DENIED", "Missing PATIENT_CREATE"))
-                .when(service).createPatientIdProof(eq(patientId), eq("PAN Card"), any(MultipartFile.class));
+                .when(service).createPatientIdProof(
+                        eq(patientId), eq("PAN Card"), any(MultipartFile.class), eq("upload-attempt"));
 
         mockMvc.perform(multipart("/api/v1/patients/{patientId}/documents", patientId)
                         .file(file)
-                        .param("documentType", "PAN Card"))
+                        .param("documentType", "PAN Card")
+                        .header("Idempotency-Key", "upload-attempt"))
                 .andExpect(status().isForbidden());
     }
 
@@ -64,7 +66,7 @@ class PatientDocumentControllerWebTest {
         UUID patientId = UUID.randomUUID();
         MockMultipartFile file = new MockMultipartFile("file", "proof.pdf", "application/pdf",
                 "%PDF-1.7".getBytes(StandardCharsets.US_ASCII));
-        when(service.createPatientIdProof(eq(patientId), eq("PAN Card"), any(MultipartFile.class)))
+        when(service.createPatientIdProof(eq(patientId), eq("PAN Card"), any(MultipartFile.class), eq(null)))
                 .thenReturn(null);
 
         mockMvc.perform(multipart("/api/v1/patients/{patientId}/documents", patientId)
@@ -72,7 +74,7 @@ class PatientDocumentControllerWebTest {
                         .param("documentType", "PAN Card"))
                 .andExpect(status().isCreated());
 
-        verify(service).createPatientIdProof(eq(patientId), eq("PAN Card"), any(MultipartFile.class));
+        verify(service).createPatientIdProof(eq(patientId), eq("PAN Card"), any(MultipartFile.class), eq(null));
     }
 
     @Test

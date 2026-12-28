@@ -8,6 +8,8 @@ import { fetchPatientDirectory } from '../../patients/services/patientApi';
 import { getSessionManager } from '../../../../../services/sessionManager';
 import PatientServiceBookingModal from '../components/PatientServiceBookingModal';
 
+const DEPARTMENT_BILLING_PAGE_SIZE = 10;
+
 const money = (value) =>
   new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -32,12 +34,14 @@ export default function DepartmentBillingPage({ type, onToast }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [viewError, setViewError] = useState('');
 
   const loadRecords = useCallback(async (signal) => {
     setLoading(true);
     setError('');
+    setPage(0);
     try {
       const billingRecords = await fetchBillingRecords({ signal });
       if (signal?.aborted) return;
@@ -163,6 +167,15 @@ export default function DepartmentBillingPage({ type, onToast }) {
         );
       });
   }, [records, patientNames, bookingIds, search, type]);
+  const pageCount = Math.max(1, Math.ceil(filteredRecords.length / DEPARTMENT_BILLING_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleRecords = filteredRecords.slice(
+    currentPage * DEPARTMENT_BILLING_PAGE_SIZE,
+    (currentPage + 1) * DEPARTMENT_BILLING_PAGE_SIZE
+  );
+  useEffect(() => {
+    if (page !== currentPage) setPage(currentPage);
+  }, [page, currentPage]);
 
   async function openReport(record) {
     setViewError('');
@@ -345,7 +358,10 @@ export default function DepartmentBillingPage({ type, onToast }) {
             <input
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(0);
+              }}
               placeholder="Search patient or booking ID"
               aria-label="Search department booking"
             />
@@ -376,67 +392,96 @@ export default function DepartmentBillingPage({ type, onToast }) {
             {error}
           </p>
         ) : (
-          <div className="billing-table-wrap">
-            <table className="billing-records-table">
-              <thead>
-                <tr>
-                  <th>BOOKING ID</th>
-                  <th>PATIENT</th>
-                  <th>DEPARTMENT</th>
-                  <th>DATE</th>
-                  <th>AMOUNT</th>
-                  <th>REPORT STATUS</th>
-                  <th>
-                    <span className="billing-sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRecords.map((record) => {
-                  const reportStatus = reportStatuses.get(record.id) || 'Pending';
-                  return (
-                    <tr key={record.id}>
-                      <td>
-                        <strong className="billing-bill-id">
-                          {bookingIds.get(record.id) || '—'}
-                        </strong>
-                      </td>
-                      <td>{patientNames.get(record.patientId) || 'Name unavailable'}</td>
-                      <td>{isLab ? 'Laboratory' : 'Radiology'}</td>
-                      <td>{record.issuedAt ? new Date(record.issuedAt).toLocaleString() : '—'}</td>
-                      <td>
-                        <strong>{money(record.grandTotal)}</strong>
-                      </td>
-                      <td>
-                        <span className="billing-status">
-                          <i aria-hidden="true" />
-                          {reportStatus}
-                        </span>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="billing-icon-action"
-                          onClick={() => openReport(record)}
-                          aria-label={`View report or image for ${bookingIds.get(record.id) || record.billNumber || 'booking'}`}
-                          title="View report or image"
-                        >
-                          <Eye aria-hidden="true" />
-                        </button>
+          <>
+            <div className="billing-table-wrap">
+              <table className="billing-records-table">
+                <thead>
+                  <tr>
+                    <th>BOOKING ID</th>
+                    <th>PATIENT</th>
+                    <th>DEPARTMENT</th>
+                    <th>DATE</th>
+                    <th>AMOUNT</th>
+                    <th>REPORT STATUS</th>
+                    <th>
+                      <span className="billing-sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRecords.map((record) => {
+                    const reportStatus = reportStatuses.get(record.id) || 'Pending';
+                    return (
+                      <tr key={record.id}>
+                        <td>
+                          <strong className="billing-bill-id">
+                            {bookingIds.get(record.id) || '—'}
+                          </strong>
+                        </td>
+                        <td>{patientNames.get(record.patientId) || 'Name unavailable'}</td>
+                        <td>{isLab ? 'Laboratory' : 'Radiology'}</td>
+                        <td>{record.issuedAt ? new Date(record.issuedAt).toLocaleString() : '—'}</td>
+                        <td>
+                          <strong>{money(record.grandTotal)}</strong>
+                        </td>
+                        <td>
+                          <span className="billing-status">
+                            <i aria-hidden="true" />
+                            {reportStatus}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="billing-icon-action"
+                            onClick={() => openReport(record)}
+                            aria-label={`View report or image for ${bookingIds.get(record.id) || record.billNumber || 'booking'}`}
+                            title="View report or image"
+                          >
+                            <Eye aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!filteredRecords.length && (
+                    <tr>
+                      <td colSpan="7" className="billing-empty-cell">
+                        No {isLab ? 'laboratory' : 'radiology'} invoices found.
                       </td>
                     </tr>
-                  );
-                })}
-                {!filteredRecords.length && (
-                  <tr>
-                    <td colSpan="7" className="billing-empty-cell">
-                      No {isLab ? 'laboratory' : 'radiology'} invoices found.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {filteredRecords.length > 0 && (
+              <div className="department-pagination">
+                <p>
+                  Showing {currentPage * DEPARTMENT_BILLING_PAGE_SIZE + 1}–
+                  {Math.min((currentPage + 1) * DEPARTMENT_BILLING_PAGE_SIZE, filteredRecords.length)} of {filteredRecords.length} invoices
+                </p>
+                <nav aria-label={`${departmentLabel} invoices pagination`}>
+                  <button
+                    type="button"
+                    aria-label="Previous page"
+                    disabled={currentPage === 0}
+                    onClick={() => setPage(currentPage - 1)}
+                  >
+                    Previous
+                  </button>
+                  <span aria-live="polite">Page {currentPage + 1} of {pageCount}</span>
+                  <button
+                    type="button"
+                    aria-label="Next page"
+                    disabled={currentPage + 1 >= pageCount}
+                    onClick={() => setPage(currentPage + 1)}
+                  >
+                    Next
+                  </button>
+                </nav>
+              </div>
+            )}
+          </>
         )}
       </section>
 

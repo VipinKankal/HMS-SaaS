@@ -15,21 +15,24 @@ import { DocumentPreviewDialog } from './fields';
 import { StandardStepPanel } from './standard-panels';
 import { EmergencyStepPanel } from './emergency-panels';
 import { pad2, formatDateValue, formatTimeOfDay } from '../../lib/format';
-import {
-  INITIAL_FORM,
+import { INITIAL_FORM, GENDER_OPTIONS ,
   STANDARD_STEPS,
   EMERGENCY_STEPS,
   documentFileError,
   MAX_DOCUMENT_COUNT,
+  BLOOD_GROUP_OPTIONS,
 } from './definitions';
 import {
   registerPatient,
   fetchGenderMasters,
+  fetchPatientDirectory,
   fetchBloodGroupMasters,
   fetchPatientMobileDuplicate,
+  fetchPatientRegistrationContext,
 } from '../../lib/patients/service';
 import {
   normalizeMobile,
+  isValidDateOfBirth,
   calculateAgeFromDob,
   buildRegistrationPayload,
   validateRegistrationForm,
@@ -37,8 +40,9 @@ import {
   toUiPatientFromRegistration,
 } from '../../lib/patients/mappers';
 
-export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
-  const emergency = mode === 'emergency';
+export function RegistrationWorkspace({ mode, onCancel, onRegister, onPatientRegistered, onBookAppointment, onToast }) {
+  const [quickEmergency, setQuickEmergency] = useState(false);
+  const emergency = mode === 'emergency' || quickEmergency;
   const steps = emergency ? EMERGENCY_STEPS : STANDARD_STEPS;
   const [stepIndex, setStepIndex] = useState(0);
   const [maxStep, setMaxStep] = useState(0);
@@ -52,6 +56,9 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
   const [mastersLoading, setMastersLoading] = useState(true);
   const [mastersError, setMastersError] = useState('');
   const [mastersReloadKey, setMastersReloadKey] = useState(0);
+  const [timeZone, setTimeZone] = useState('Asia/Kolkata');
+  const [contextLoading, setContextLoading] = useState(true);
+  const [contextError, setContextError] = useState('');
   const [documents, setDocuments] = useState([]);
   const [documentErrors, setDocumentErrors] = useState([]);
   const [previewDocument, setPreviewDocument] = useState(null);
@@ -60,15 +67,26 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
     message: '',
     warn: false,
   });
+  const [identityCheck, setIdentityCheck] = useState({
+    pending: false,
+    matches: [],
+    error: '',
+  });
   const [idempotencyKey, setIdempotencyKey] = useState(
     () => globalThis.crypto?.randomUUID?.() ?? `patient-${Date.now()}`
   );
   const objectUrls = useRef(/* @__PURE__ */ new Set());
+  const errorSummaryRef = useRef(null);
+  const hasUnsavedChanges =
+    Object.keys(INITIAL_FORM).some((key) => form[key] !== INITIAL_FORM[key]) ||
+    documents.length > 0;
   const mobileCheckSequence = useRef(0);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
     setMastersLoading(true);
+    setContextLoading(true);
+    setContextError('');
     Promise.all([
       fetchGenderMasters({ signal: controller.signal }),
       fetchBloodGroupMasters({ signal: controller.signal }),
@@ -86,6 +104,22 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
       .finally(() => {
         if (active) setMastersLoading(false);
       });
+    fetchPatientRegistrationContext({ signal: controller.signal })
+      .then((context) => {
+        if (!active) return;
+        if (!context?.timezone) throw new Error('Hospital timezone was not provided.');
+        new Intl.DateTimeFormat('en', { timeZone: context.timezone });
+        setTimeZone(context.timezone);
+      })
+      .catch((failure) => {
+        if (!active || failure?.name === 'AbortError') return;
+        setContextError(
+          failure?.message || 'Hospital timezone could not be loaded. Retry before registering.'
+        );
+      })
+      .finally(() => {
+        if (active) setContextLoading(false);
+      });
     return () => {
       active = false;
       controller.abort();
@@ -101,6 +135,71 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
     },
     []
   );
+  useEffect(() => {
+    if (!hasUnsavedChanges || result?.registrationComplete) return undefined;
+    const warnBeforeLeave = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeLeave);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeave);
+  }, [hasUnsavedChanges, result]);
+  useEffect(() => {
+    if (banner && Object.keys(errors).length > 0) errorSummaryRef.current?.focus();
+  }, [banner, errors]);
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    const patientName = [form.firstName, form.middleName, form.lastName]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(' ');
+    if (emergency || patientName.length < 2 || !isValidDateOfBirth(form.dob, timeZone)) {
+      setIdentityCheck({ pending: false, matches: [], error: '' });
+      return () => controller.abort();
+    }
+
+    setIdentityCheck({ pending: true, matches: [], error: '' });
+    const timer = setTimeout(() => {
+      fetchPatientDirectory({
+        query: patientName,
+        dateOfBirth: form.dob,
+        page: 0,
+        size: 5,
+        signal: controller.signal,
+      })
+        .then((result) => {
+          if (active) {
+            setIdentityCheck({
+              pending: false,
+              matches: result?.content ?? [],
+              error: '',
+            });
+          }
+        })
+        .catch((failure) => {
+          if (active && failure?.name !== 'AbortError') {
+            setIdentityCheck({
+              pending: false,
+              matches: [],
+              error: 'Possible matches could not be checked. You can continue registration.',
+            });
+          }
+        });
+    }, 350);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    emergency,
+    form.firstName,
+    form.middleName,
+    form.lastName,
+    form.dob,
+    timeZone,
+  ]);
   const step = steps[stepIndex];
   const isLastStep = stepIndex === steps.length - 1;
   function scrollToTop() {
@@ -212,8 +311,12 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
   function stepErrorsFor(index) {
     const target = steps[index];
     if (emergency) {
-      if (target.id !== 'consent') return {};
       const next = {};
+      if (target.id === 'identity' && form.dob) {
+        const dateErrors = validateRegistrationForm(form, { timeZone });
+        if (dateErrors.dob) next.dob = dateErrors.dob;
+      }
+      if (target.id !== 'consent') return next;
       if (!EMERGENCY_CONSENT_STATUSES.includes(form.consentStatus)) {
         next.consentStatus = 'Select the consent status.';
       }
@@ -226,6 +329,7 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
       genderMasters,
       bloodGroupMasters,
       hasIdProofDocument: documents.length > 0,
+      timeZone,
     });
     return Object.fromEntries(
       Object.entries(all).filter(([field]) => target.fields.includes(field))
@@ -234,11 +338,7 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
   function handleNext() {
     const target = steps[stepIndex];
     const stepErrors = stepErrorsFor(stepIndex);
-    setErrors((current) => {
-      const next = { ...current };
-      target.fields.forEach((field) => delete next[field]);
-      return { ...next, ...stepErrors };
-    });
+    setErrors(stepErrors);
     if (Object.keys(stepErrors).length > 0) {
       setBanner('Please correct the highlighted fields to continue.');
       return;
@@ -255,6 +355,10 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
     setStepIndex(stepIndex - 1);
     scrollToTop();
   }
+  function handleCancel() {
+    if (hasUnsavedChanges && !window.confirm('Discard this patient registration?')) return;
+    onCancel?.();
+  }
   function jumpToStep(index) {
     if (index < 0 || index > maxStep || index === stepIndex) return;
     setBanner('');
@@ -268,10 +372,17 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
         genderMasters,
         bloodGroupMasters,
         hasIdProofDocument: documents.length > 0,
+        timeZone,
       });
       if (Object.keys(all).length > 0) {
-        setErrors(all);
         const targetIndex = steps.findIndex((target) => target.fields.some((field) => all[field]));
+        setErrors(
+          targetIndex < 0
+            ? all
+            : Object.fromEntries(
+                Object.entries(all).filter(([field]) => steps[targetIndex].fields.includes(field))
+              )
+        );
         if (targetIndex >= 0 && targetIndex !== stepIndex) {
           setStepIndex(targetIndex);
           setBanner('Some details need attention before this patient can be registered.');
@@ -304,6 +415,7 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
         genderMasters,
         bloodGroupMasters,
         hasIdProofDocument: documents.length > 0,
+        timeZone,
       });
       payload.idProofType = form.idType || '';
       const registration = await registerPatient(
@@ -317,12 +429,17 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
         registration,
         uhid: registration.uhid || patient.id,
         warnings: registration.registrationWarnings ?? [],
+        registrationComplete: registration.registrationComplete !== false,
+        retryFailedOperations: registration.retryFailedOperations,
         registeredAt: registration.createdAt || /* @__PURE__ */ new Date().toISOString(),
-        documentCount: documents.length,
+        documentCount: registration.uploadedDocumentCount ?? documents.length,
       };
-      clearDocuments();
+      if (nextResult.registrationComplete) clearDocuments();
       setResult(nextResult);
-      onToast?.(`Patient registered successfully. UHID: ${registration.uhid || patient.id}`);
+      onPatientRegistered?.(patient);
+      onToast?.(nextResult.registrationComplete
+        ? `Patient registered successfully. UHID: ${registration.uhid || patient.id}`
+        : `Patient record created with linked details still to save. UHID: ${registration.uhid || patient.id}`);
       scrollToTop();
     } catch (failure) {
       setBanner(
@@ -330,6 +447,33 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
           ? failure.message
           : 'Patient registration failed. Please try again.'
       );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  async function retryFailedLinkedOperations() {
+    if (!result?.retryFailedOperations || submitting) return;
+    setSubmitting(true);
+    try {
+      const retried = await result.retryFailedOperations();
+      const nextResult = {
+        ...result,
+        warnings: retried.registrationWarnings ?? [],
+        registrationComplete: retried.registrationComplete === true,
+        retryFailedOperations: retried.retryFailedOperations,
+        documentCount: retried.uploadedDocumentCount ?? result.documentCount,
+      };
+      setResult(nextResult);
+      if (nextResult.registrationComplete) {
+        clearDocuments();
+        onToast?.(`Patient registration completed. UHID: ${result.uhid}`);
+      }
+    } catch (failure) {
+      setResult({
+        ...result,
+        registrationComplete: false,
+        warnings: [failure?.message || 'Failed registration details could not be retried.'],
+      });
     } finally {
       setSubmitting(false);
     }
@@ -342,6 +486,7 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
     setErrors({});
     setBanner('');
     setMobileCheck({ pending: false, message: '', warn: false });
+    setIdentityCheck({ pending: false, matches: [], error: '' });
     setResult(null);
     mobileCheckSequence.current += 1;
     setIdempotencyKey(globalThis.crypto?.randomUUID?.() ?? `patient-${Date.now()}`);
@@ -353,7 +498,7 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
       .filter(Boolean)
       .join(' ');
     if (emergency) {
-      const ageFromDob = form.dob ? calculateAgeFromDob(form.dob) : '\u2014';
+      const ageFromDob = form.dob ? calculateAgeFromDob(form.dob, new Date(), timeZone) : '\u2014';
       return [
         {
           label: 'Patient',
@@ -361,14 +506,11 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
         },
         {
           label: 'Age',
-          value: form.age
-            ? `${form.age} yrs`
-            : ageFromDob === '\u2014'
-              ? '\u2014'
-              : `${ageFromDob} yrs`,
+          value: ageFromDob === '\u2014' ? '\u2014' : `${ageFromDob} yrs`,
         },
         { label: 'Attendant', value: form.attendantName || '\u2014' },
         { label: 'Consent', value: form.consentStatus || '\u2014' },
+        { label: 'Gender', value: GENDER_OPTIONS.find((option) => option.value === form.gender || option.label === form.gender)?.label || 'Unknown' },
         {
           label: 'Documents',
           value: `${documents.length} attached${form.idType ? ` · ${form.idType}` : ''}`,
@@ -379,14 +521,17 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
       { label: 'Patient', value: fullName || '\u2014' },
       { label: 'Date of birth', value: form.dob ? formatDateValue(form.dob) : '\u2014' },
       { label: 'Mobile', value: form.mobile ? `+91 ${form.mobile}` : '\u2014' },
+      { label: 'Blood group', value: BLOOD_GROUP_OPTIONS.find((option) => option.value === form.bloodGroup)?.label || '\u2014' },
+      { label: 'Gender', value: GENDER_OPTIONS.find((option) => option.value === form.gender || option.label === form.gender)?.label || '\u2014' },
       {
         label: 'Documents',
         value: `${documents.length} attached${form.idType ? ` · ${form.idType}` : ''}`,
       },
     ];
-  }, [form, documents.length, emergency]);
+  }, [form, documents.length, emergency, timeZone]);
   const ctx = {
     mode,
+    timeZone,
     form,
     errors,
     setField,
@@ -398,6 +543,7 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
     removeDocument,
     viewDocument: setPreviewDocument,
     mobileCheck,
+    identityCheck,
     onMobileBlur: handleMobileBlur,
     onEditStep: (targetId) => {
       const index = steps.findIndex((target) => target.id === targetId);
@@ -414,12 +560,16 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
                 <span className="animate-pop grid size-16 place-items-center rounded-full bg-brand-tint text-brand">
                   <Check size={30} strokeWidth={2.6} aria-hidden="true" />
                 </span>
-                <p className="eyebrow mt-6">Registration complete</p>
+                <p className="eyebrow mt-6">
+                  {result.registrationComplete ? 'Registration complete' : 'Registration incomplete'}
+                </p>
                 <h1 className="mt-2.5 text-[30px] font-semibold leading-tight tracking-[-0.03em] text-ink">
                   {result.patient.name} is registered
                 </h1>
                 <p className="mt-2 text-[14px] text-ink-soft">
-                  {emergency
+                  {!result.registrationComplete
+                    ? 'The patient record exists, but some linked details still need to be saved.'
+                    : emergency
                     ? 'Emergency patient record created. Details can be completed later.'
                     : 'The patient record is created and ready for the next visit.'}
                 </p>
@@ -439,14 +589,14 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
                   <div className="bg-surface px-5 py-4">
                     <dt className="eyebrow">Registered at</dt>
                     <dd className="mt-1.5 font-mono text-[13px] text-ink">
-                      {formatTimeOfDay(result.registeredAt)}
+                      {formatTimeOfDay(result.registeredAt, timeZone)}
                     </dd>
                   </div>
                   <div className="bg-surface px-5 py-4">
                     <dt className="eyebrow">ID documents</dt>
                     <dd className="mt-1.5 text-[13.5px] font-medium text-ink">
                       {result.documentCount > 0
-                        ? `${result.documentCount} attached`
+                        ? `${result.documentCount} uploaded`
                         : 'None attached'}
                     </dd>
                   </div>
@@ -465,6 +615,16 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
                         <li key={warning}>{warning}</li>
                       ))}
                     </ul>
+                    {result.retryFailedOperations && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm mt-3"
+                        onClick={retryFailedLinkedOperations}
+                        disabled={submitting}
+                      >
+                        {submitting ? 'Retrying…' : 'Retry failed details'}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -472,14 +632,35 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
                 <button type="button" className="btn btn-outline" onClick={registerAnother}>
                   Register another patient
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => onRegister?.(result.patient)}
-                >
-                  Go to patient records
-                  <ArrowRight size={15} aria-hidden="true" />
-                </button>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {onBookAppointment && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => onBookAppointment({
+                        patient: result.patient,
+                        registration: result.registration,
+                      })}
+                    >
+                      Book appointment
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      if (
+                        !result.registrationComplete &&
+                        !window.confirm('Leave this patient registration with unsaved linked details?')
+                      ) return;
+                      onRegister?.(result.patient);
+                    }}
+                  >
+                    Go to patient records
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </div>
             <p className="mt-4 flex items-center justify-center gap-2 text-[12px] text-ink-faint">
@@ -497,7 +678,7 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
       <main className="patient-registration-main mx-auto w-full max-w-[1440px] px-10 pb-16 pt-8">
         <div className="flex items-end justify-between gap-8">
           <div>
-            <button type="button" onClick={onCancel} className="back-link">
+            <button type="button" onClick={handleCancel} className="back-link">
               <ArrowLeft size={14} aria-hidden="true" />
               Patient records
             </button>
@@ -527,6 +708,21 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
             <span className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[11.5px] font-medium text-ink-soft">
               Step {stepIndex + 1} of {steps.length}
             </span>
+            {!emergency && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => {
+                  setQuickEmergency(true);
+                  setStepIndex(0);
+                  setMaxStep(0);
+                  setErrors({});
+                  setBanner('');
+                }}
+              >
+                Quick Emergency / Unknown Patient
+              </button>
+            )}
           </div>
         </div>
 
@@ -539,7 +735,10 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
             draft={draft}
           />
 
-          <section className="registration-form-panel panel relative" aria-label="Registration form">
+          <section
+            className="registration-form-panel panel relative"
+            aria-label="Registration form"
+          >
             <div
               aria-hidden="true"
               className="absolute inset-x-0 top-0 h-[3px] overflow-hidden rounded-t-[13px] bg-line-soft"
@@ -573,8 +772,8 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
                   />
                   <p className="text-[12.5px] leading-relaxed text-signal-strong">
                     <span className="font-semibold">Emergency workflow.</span> Missing information
-                    or ID proof will not block registration. Unknown patients receive a temporary
-                    identity.
+                    or ID proof will not block registration. Unknown patient identity can be
+                    reconciled later using the assigned UHID.
                   </p>
                 </div>
               )}
@@ -598,9 +797,30 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
                 </div>
               )}
 
+              {contextError && (
+                <div
+                  role="alert"
+                  className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-signal-line bg-signal-tint px-4 py-3"
+                >
+                  <p className="flex items-center gap-2 text-[12.5px] font-medium text-signal-strong">
+                    <AlertCircle size={15} aria-hidden="true" />
+                    {contextError}
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => setMastersReloadKey((key) => key + 1)}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
               {banner && (
                 <div
                   role="alert"
+                  tabIndex={-1}
+                  ref={errorSummaryRef}
                   className="mb-6 flex items-start gap-2.5 rounded-xl border border-signal-line bg-signal-tint px-4 py-3"
                 >
                   <AlertCircle
@@ -611,6 +831,24 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
                   <p className="text-[13px] font-medium leading-relaxed text-signal-strong">
                     {banner}
                   </p>
+                  {Object.keys(errors).length > 0 && (
+                    <ul className="ml-2 list-disc text-[12px] text-signal-strong">
+                      {Object.entries(errors).map(([field, message]) => (
+                        <li key={field}>
+                          <a
+                            className="underline"
+                            href={`#field-${field}`}
+                            onClick={(event) => {
+                              event.preventDefault();
+                              document.getElementById(`field-${field}`)?.focus();
+                            }}
+                          >
+                            {message}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
 
@@ -622,7 +860,7 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
             </div>
 
             <div className="patient-registration-actions flex items-center justify-between gap-4 border-t border-line-soft bg-mist px-8 py-5">
-              <button type="button" onClick={onCancel} className="btn btn-ghost">
+              <button type="button" onClick={handleCancel} className="btn btn-ghost">
                 Cancel
               </button>
               <div className="flex items-center gap-3">
@@ -631,7 +869,7 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
                     type="button"
                     className="btn btn-outline"
                     onClick={handleBack}
-                    disabled={submitting}
+                    disabled={submitting || contextLoading || Boolean(contextError)}
                   >
                     <ArrowLeft size={15} aria-hidden="true" />
                     Back
@@ -661,7 +899,7 @@ export function RegistrationWorkspace({ mode, onCancel, onRegister, onToast }) {
                     type="button"
                     className="btn btn-primary"
                     onClick={handleNext}
-                    disabled={mastersLoading}
+                    disabled={mastersLoading || contextLoading || Boolean(contextError)}
                   >
                     Continue
                     <ArrowRight size={15} aria-hidden="true" />

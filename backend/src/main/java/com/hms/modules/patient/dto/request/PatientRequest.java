@@ -1,7 +1,7 @@
 package com.hms.modules.patient.dto.request;
 
-import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
@@ -11,12 +11,12 @@ public record PatientRequest(
         @Size(max = 100) String firstName,
         @Size(max = 100) @Pattern(regexp = "[\\p{L}\\p{M} .'-]*") String middleName,
         @Size(max = 100) String lastName,
-        @PastOrPresent LocalDate dateOfBirth,
+        LocalDate dateOfBirth,
         UUID genderId,
         UUID bloodGroupId,
-        @Size(max = 50) @Pattern(regexp = "(?i)(Single|Married|Divorced|Widowed)") String maritalStatus,
+        @Size(max = 50) @Pattern(regexp = "(?i)(Single|Married|Divorced|Widowed|Unknown|Not provided)") String maritalStatus,
         @Size(max = 150) String occupation,
-        @Pattern(regexp = "(?i)(STANDARD|EMERGENCY)") String registrationMode,
+        @NotNull @Pattern(regexp = "(?i)(STANDARD|EMERGENCY)") String registrationMode,
         @Size(max = 25) String mobileNumber,
         @Size(max = 5) String phoneCountryCode
 ) {

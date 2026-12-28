@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -43,9 +44,10 @@ public class PatientConsentController {
     public ResponseEntity<ApiResponse<PatientConsentResponse>> create(
             @PathVariable UUID patientId,
             @Valid @RequestBody PatientConsentRequest request,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
-                service.create(patientId, request), "Patient consent created", requestId));
+                service.create(patientId, request, idempotencyKey), "Patient consent created", requestId));
     }
     @PostMapping("/{consentId}/revoke")
     public ResponseEntity<ApiResponse<PatientConsentResponse>> revoke(

@@ -227,10 +227,9 @@ public class AppointmentService {
                 if (!start.isAfter(now))
                     continue;
                 Integer unavailable = jdbc.queryForObject(
-                        "select (select count(*) from doctor_leaves where doctor_id=? and (branch_id is null or branch_id=?) and status in ('ACTIVE','APPROVED') and start_at<? and end_at>?) + (select count(*) from doctor_blocked_slots where doctor_id=? and (branch_id is null or branch_id=?) and status='ACTIVE' and start_at<? and end_at>?) + (select count(*) from appointments where organization_id=? and branch_id=? and doctor_id=? and status not in ('COMPLETED','CANCELLED','NO_SHOW') and scheduled_start_at<? and scheduled_end_at>?)",
+                        "select (select count(*) from doctor_leaves where doctor_id=? and (branch_id is null or branch_id=?) and status in ('ACTIVE','APPROVED') and start_at<? and end_at>?) + (select count(*) from doctor_blocked_slots where doctor_id=? and (branch_id is null or branch_id=?) and status='ACTIVE' and start_at<? and end_at>?)",
                         Integer.class, doctorId, branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start),
-                        doctorId, branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start),
-                        org, branch, doctorId, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start));
+                        doctorId, branch, java.sql.Timestamp.from(end), java.sql.Timestamp.from(start));
                 if (unavailable == null || unavailable == 0) {
                     result.add(
                             new com.hms.modules.appointment.dto.response.AvailableAppointmentSlotResponse(start, end));
@@ -785,23 +784,6 @@ public class AppointmentService {
                     "APPOINTMENT_DOCTOR_DEPARTMENT_MISMATCH",
                     "Selected doctor is not assigned to the selected department in this branch");
         }
-        lockDoctorAppointments(org, branch, request.doctorId());
-        String overlapQuery = """
-                select count(*) from appointments
-                where organization_id=? and branch_id=? and doctor_id=?
-                  and coalesce(status, '') not in ('COMPLETED','CANCELLED','NO_SHOW')
-                  and scheduled_start_at < ? and scheduled_end_at > ?
-                """ + (exclude == null ? "" : " and id <> ?");
-        Object[] overlapParameters = exclude == null
-                ? new Object[] { org, branch, request.doctorId(),
-                        java.sql.Timestamp.from(end), java.sql.Timestamp.from(start) }
-                : new Object[] { org, branch, request.doctorId(),
-                        java.sql.Timestamp.from(end), java.sql.Timestamp.from(start), exclude };
-        Integer overlaps = jdbc.queryForObject(overlapQuery, Integer.class, overlapParameters);
-        if (overlaps != null && overlaps > 0) {
-            throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE",
-                    "Doctor already has an appointment during this time");
-        }
         if (checkAvailability) {
             var localStart = start.atZone(branchZone(branch));
             var localEnd = end.atZone(branchZone(branch));
@@ -825,11 +807,6 @@ public class AppointmentService {
                     || unavailable > 0)
                 throw new ConflictException("APPOINTMENT_SLOT_UNAVAILABLE", "Doctor slot is not available");
         }
-    }
-
-    private void lockDoctorAppointments(UUID organizationId, UUID branchId, UUID doctorId) {
-        String lockKey = "appointment-slot:" + organizationId + ":" + branchId + ":" + doctorId;
-        jdbc.execute("select pg_advisory_xact_lock(hashtextextended('" + lockKey + "',0))");
     }
 
     private Instant toBranchInstant(LocalDate date, LocalTime time, UUID branch, boolean rejectPastDate) {

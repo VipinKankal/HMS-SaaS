@@ -1,3 +1,5 @@
+import '@testing-library/jest-dom/vitest';
+
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
@@ -5,6 +7,7 @@ import { AppointmentBookingPage } from './AppointmentBookingPage';
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
+  location: { pathname: '/receptionist/appointments', search: '', state: null },
   fetchDepartments: vi.fn(),
   fetchAppointmentTypes: vi.fn(),
   fetchBookingDoctors: vi.fn(),
@@ -19,7 +22,10 @@ const mocks = vi.hoisted(() => ({
   confirmAppointment: vi.fn(),
 }));
 
-vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate }));
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => mocks.navigate,
+  useLocation: () => mocks.location,
+}));
 vi.mock('../../appointments/services/appointmentApi', () => ({
   fetchDepartments: mocks.fetchDepartments,
   fetchAppointmentTypes: mocks.fetchAppointmentTypes,
@@ -134,6 +140,9 @@ async function chooseDoctor(department = CARDIOLOGY_ID) {
 describe('AppointmentBookingPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.location.pathname = '/receptionist/appointments';
+    mocks.location.search = '';
+    mocks.location.state = null;
     mocks.getReceptionistContext.mockResolvedValue({ branchId: 'branch-1', branchName: 'Main branch' });
     mocks.fetchAppointmentBookingContext.mockResolvedValue({
       timezone: 'Asia/Kolkata',
@@ -193,6 +202,7 @@ describe('AppointmentBookingPage', () => {
       id: 'appointment-1',
       appointmentNumber: 'APT-000001',
       bookedAt: '2026-12-10T12:00:00Z',
+      scheduledStartAt: '2026-12-10T14:45:00Z',
       paymentStatus: 'UNPAID',
       billNumber: 'BL-000001',
     });
@@ -202,6 +212,49 @@ describe('AppointmentBookingPage', () => {
   });
 
   afterEach(cleanup);
+
+  it('pre-fills the patient from router state', async () => {
+    mocks.location.state = {
+      patient: {
+        backendId: 'patient-state',
+        id: 'UHID000012',
+        uhid: 'UHID000012',
+        name: 'Unknown Emergency Patient',
+        status: 'Active',
+        gender: 'Unknown',
+      },
+    };
+    render(<AppointmentBookingPage />);
+
+    expect(await screen.findByText(/Unknown Emergency Patient · UHID000012/)).toBeInTheDocument();
+  });
+
+  it('falls back to UHID lookup on reload and keeps emergency UNKNOWN gender selectable', async () => {
+    mocks.location.search = '?booking=new&patientId=patient-emergency&uhid=UHID000013';
+    mocks.fetchPatientDirectory.mockResolvedValue({
+      content: [{
+        id: 'patient-emergency',
+        uhid: 'UHID000013',
+        firstName: 'Unknown',
+        middleName: 'Emergency',
+        lastName: 'Patient',
+        genderId: 'unknown',
+        registrationMode: 'EMERGENCY',
+        status: 'ACTIVE',
+      }],
+    });
+    mocks.fetchGenderMasters.mockResolvedValue([
+      { id: 'unknown', code: 'UNKNOWN', name: 'Unknown', status: 'ACTIVE' },
+    ]);
+
+    render(<AppointmentBookingPage />);
+
+    expect(await screen.findByText(/Unknown Emergency Patient · UHID000013/)).toBeInTheDocument();
+    expect(mocks.fetchPatientDirectory).toHaveBeenCalledWith(expect.objectContaining({
+      query: 'UHID000013',
+      size: 8,
+    }));
+  });
 
   it('aborts mount-time requests when the booking page unmounts', async () => {
     const { unmount } = render(<AppointmentBookingPage />);
@@ -434,6 +487,58 @@ describe('AppointmentBookingPage', () => {
       .not.toContain('doctor-ortho');
   });
 
+  it('allows submitting a doctor time already used by another patient', async () => {
+    mocks.fetchAppointmentList.mockResolvedValue({
+      content: [{
+        id: 'existing-appointment',
+        scheduledStartAt: '2026-12-29T11:00:00+05:30',
+        status: 'BOOKED',
+        doctorId: 'doctor-cardio',
+      }],
+    });
+    render(<AppointmentBookingPage />);
+    await choosePatient();
+    await chooseDoctor();
+
+    fireEvent.change(screen.getByLabelText('Appointment date'), {
+      target: { value: '2026-12-29' },
+    });
+    fireEvent.change(screen.getByLabelText('Appointment time'), {
+      target: { value: '11:00 AM' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /Pay later/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review appointment from summary' }));
+
+    expect(await screen.findByText(/Appointment created successfully/)).toBeTruthy();
+    expect(mocks.createAppointment).toHaveBeenCalledWith(expect.objectContaining({
+      patientId: 'patient-1',
+      doctorId: 'doctor-cardio',
+      appointmentDate: '2026-12-29',
+      appointmentTime: '11:00',
+    }));
+  });
+
+  it('returns creation errors to booking details and preserves the selected patient', async () => {
+    mocks.createAppointment.mockRejectedValueOnce(new Error('Temporary booking error'));
+    render(<AppointmentBookingPage />);
+    await choosePatient();
+    await chooseDoctor();
+
+    const dateInput = screen.getByLabelText('Appointment date');
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    fireEvent.change(dateInput, { target: { value: localDate(tomorrow) } });
+    fireEvent.change(screen.getByLabelText('Appointment time'), {
+      target: { value: '08:15 PM' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /Pay later/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review appointment from summary' }));
+
+    expect(await screen.findByText('Temporary booking error')).toBeTruthy();
+    expect(screen.getByText(/Asha Verma ·/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review appointment from summary' })).toBeInTheDocument();
+  });
+
   it('accepts a manually selected future time and submits the date and time without slot lookups', async () => {
     render(<AppointmentBookingPage />);
     await screen.findByLabelText(/Select patient/);
@@ -454,6 +559,7 @@ describe('AppointmentBookingPage', () => {
     expect(screen.getByText('Follow-up')).toBeTruthy();
     expect(screen.getByText('Hospital Visit')).toBeTruthy();
     expect(screen.getByText(/Booking date & time:/)).toBeTruthy();
+    expect(screen.queryByText(/12:00/)).not.toBeInTheDocument();
     expect(mocks.createAppointment).toHaveBeenCalledWith(expect.objectContaining({
       patientId: 'patient-1',
       departmentId: CARDIOLOGY_ID,

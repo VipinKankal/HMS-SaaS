@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify';
 import StarterKit from '@tiptap/starter-kit';
-import { TextStyle } from '@tiptap/extension-text-style';
 import { Color } from '@tiptap/extension-color';
+import { TextStyle } from '@tiptap/extension-text-style';
 import { useRef, useEffect, useLayoutEffect } from 'react';
 import { Bold, List, Undo2, Italic, ListOrdered } from 'lucide-react';
 import { useEditor, EditorContent, useEditorState } from '@tiptap/react';

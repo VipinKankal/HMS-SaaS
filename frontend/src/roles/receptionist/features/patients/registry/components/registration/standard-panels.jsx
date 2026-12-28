@@ -3,9 +3,9 @@
 import { AlertCircle, ShieldCheck } from 'lucide-react';
 
 import { ReviewPairs, SummaryBlock } from './review-blocks';
-import { todayIso, INDIAN_STATES, ID_PROOF_HINTS, BLOOD_GROUP_OPTIONS, GENDER_OPTIONS } from './definitions';
 import { formatDateValue, formatIndianMobileInput } from '../../lib/format';
 import { Field, TextInput, PhoneInput, SelectInput, DocumentUpload } from './fields';
+import { todayIso, INDIAN_STATES, ID_PROOF_HINTS, GENDER_OPTIONS, BLOOD_GROUP_OPTIONS } from './definitions';
 import {
   COUNTRIES,
   RELATIONSHIPS,

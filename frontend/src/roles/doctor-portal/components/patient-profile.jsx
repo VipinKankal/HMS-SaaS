@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ChevronLeft, ShieldCheck, Stethoscope, CalendarDays, ChevronRight } from 'lucide-react'
 
 const visitsPerPage = 3
@@ -113,11 +113,16 @@ const visits = [
   },
 ];
 export default function PatientProfile({ patient, onStartConsultation }) {
+  const [currentPage, setCurrentPage] = useState(1)
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [patient])
+
   if (!patient) {
     return <p className="portal-empty">No patient history is available yet.</p>
   }
 
-  const [currentPage, setCurrentPage] = useState(1)
   const totalPages = Math.ceil(visits.length / visitsPerPage)
   const firstVisitIndex = (currentPage - 1) * visitsPerPage
   const visibleVisits = visits.slice(firstVisitIndex, firstVisitIndex + visitsPerPage)

@@ -42,7 +42,7 @@
     "@tiptap/react": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "@vitejs/plugin-react-swc": "^4.3.3",
-    "apexcharts": "^4.7.0",
+    "apexcharts": "^8.10.1",
     "axios": "^1.8.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

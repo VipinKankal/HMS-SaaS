@@ -9,10 +9,8 @@ import {
   Check,
   Search,
   Clock3,
-  LogOut,
   Download,
   ScanLine,
-  BedDouble,
   RotateCcw,
   ArrowLeft,
   CreditCard,
@@ -76,9 +74,6 @@ function formatTransferRoomRate(bed) {
 
 const INVOICES_PER_PAGE = 10;
 const BILLING_GROUPS = [
-  { label: 'New admission', icon: BedDouble },
-  { label: 'Discharge', icon: LogOut },
-  { label: 'Transfer', icon: ArrowLeftRight },
   { label: 'Lab services', icon: FlaskConical },
   { label: 'Radiology services', icon: ScanLine },
 ];
@@ -314,6 +309,9 @@ export function BillingPayments({ onToast }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [patientSearchQuery, setPatientSearchQuery] = useState('');
+  const [patientSearchResults, setPatientSearchResults] = useState([]);
+  const [patientSearchLoading, setPatientSearchLoading] = useState(false);
 
   const paymentAttempt = useRef(null);
   const paymentIpdRefreshRef = useRef(new Set());
@@ -330,6 +328,43 @@ export function BillingPayments({ onToast }) {
   const canExecuteRefunds =
     hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_EXECUTE') &&
     hasSessionPermission('RECEPTIONIST', 'PATIENT_REFUND_VIEW');
+
+  useEffect(() => {
+    const query = patientSearchQuery.trim();
+    if (
+      !paymentModalOpen ||
+      query.length < 2 ||
+      (patient && query === getPatientName(patient))
+    ) {
+      setPatientSearchResults([]);
+      setPatientSearchLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      setPatientSearchLoading(true);
+      fetchPatientDirectory({ query, page: 0, size: 10, signal: controller.signal })
+        .then((result) => {
+          if (active) setPatientSearchResults(result?.content ?? []);
+        })
+        .catch((failure) => {
+          if (active && failure.name !== 'AbortError') {
+            setError(failure.message || 'Patient search could not be completed.');
+          }
+        })
+        .finally(() => {
+          if (active) setPatientSearchLoading(false);
+        });
+    }, 250);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [patient, patientSearchQuery, paymentModalOpen]);
 
   useEffect(() => {
     let active = true;
@@ -662,7 +697,12 @@ export function BillingPayments({ onToast }) {
         if (autoSelectBillRef.current) {
           const requestedBill = billRows.find((bill) => bill.id === autoSelectBillRef.current);
           const firstDue = billRows.find((bill) => Number(bill.outstandingAmount) > 0);
-          const selectedBill = requestedBill?.outstandingAmount > 0 ? requestedBill : firstDue;
+          const selectedBill =
+            autoSelectBillRef.current === 'first-due'
+              ? firstDue
+              : requestedBill?.outstandingAmount > 0
+                ? requestedBill
+                : firstDue;
           autoSelectBillRef.current = null;
           if (selectedBill) {
             setPaymentBillId(selectedBill.id);
@@ -891,12 +931,40 @@ export function BillingPayments({ onToast }) {
       firstName: invoice.patientName,
       uhid: invoice.patientDisplayId,
     });
+    if (openPayment) setPatientSearchQuery(invoice.patientName);
     setBills([]);
     setPaymentBillId('');
     setPaymentAmount('');
     setRefundOpen(false);
     setRefundDraft(null);
     setPaymentModalOpen(openPayment);
+  }
+
+  function openPatientSearchForPayment() {
+    paymentIpdRefreshRef.current.clear();
+    autoSelectBillRef.current = 'first-due';
+    setPatient(null);
+    setBills([]);
+    setPaymentBillId('');
+    setPaymentAmount('');
+    setPaymentMethodId('');
+    setReferenceNumber('');
+    setPatientSearchQuery('');
+    setPatientSearchResults([]);
+    setError('');
+    setPaymentModalOpen(true);
+  }
+
+  function choosePatientForPayment(selectedPatient) {
+    paymentIpdRefreshRef.current.clear();
+    autoSelectBillRef.current = 'first-due';
+    setPatient(selectedPatient);
+    setPatientSearchQuery(getPatientName(selectedPatient));
+    setPatientSearchResults([]);
+    setBills([]);
+    setPaymentBillId('');
+    setPaymentAmount('');
+    setError('');
   }
 
   function handleSelectPaymentBill(billId) {
@@ -1263,14 +1331,7 @@ export function BillingPayments({ onToast }) {
             type="button"
             className="billing-group-pill billing-collect-payment"
             disabled={!canCollectPayments || !dueInvoicesCount}
-            onClick={() => {
-              const firstDue = invoiceRows.find(
-                (invoice) =>
-                  String(invoice.status || '').toUpperCase() === 'ISSUED' &&
-                  Number(invoice.outstandingAmount) > 0
-              );
-              if (firstDue) selectPatient(firstDue, { openPayment: true });
-            }}
+            onClick={openPatientSearchForPayment}
           >
             <Plus aria-hidden="true" />
             Collect payment
@@ -1579,7 +1640,7 @@ export function BillingPayments({ onToast }) {
         </div>
       )}
 
-      {paymentModalOpen && patient && (
+      {paymentModalOpen && (
         <div
           className="billing-payment-dialog-backdrop"
           onMouseDown={(event) => {
@@ -1626,24 +1687,68 @@ export function BillingPayments({ onToast }) {
             </header>
 
             <div className="billing-modal-body">
-              {activePaymentBill && (
+              <div className="billing-field billing-field-full billing-patient-search">
+                <label htmlFor="payment-patient-search">Search patient</label>
+                <input
+                  id="payment-patient-search"
+                  type="search"
+                  value={patientSearchQuery}
+                  onChange={(event) => {
+                    setPatientSearchQuery(event.target.value);
+                    setPatientSearchResults([]);
+                    setError('');
+                  }}
+                  placeholder="Patient name, UHID, or mobile"
+                  autoComplete="off"
+                />
+                {patientSearchLoading && (
+                  <p className="billing-state" role="status">Searching patients…</p>
+                )}
+                {!patientSearchLoading && patientSearchResults.length > 0 && (
+                  <div className="billing-patient-search-results" role="listbox" aria-label="Patients">
+                    {patientSearchResults.map((result) => (
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected="false"
+                        key={result.id}
+                        onClick={() => choosePatientForPayment(result)}
+                      >
+                        <strong>{getPatientName(result)}</strong>
+                        <span>{result.uhid || result.mobileNumber || result.id}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {!patientSearchLoading &&
+                  patientSearchQuery.trim().length >= 2 &&
+                  !patientSearchResults.length &&
+                  (!patient || patientSearchQuery.trim() !== selectedPatientName) && (
+                    <p className="billing-state" role="status">No matching patients found.</p>
+                  )}
+              </div>
+
+              {patient && patientSearchQuery.trim() === selectedPatientName && (
                 <div className="billing-selected-invoice">
                   <span className="billing-selected-invoice-icon">
                     <CreditCard aria-hidden="true" />
                   </span>
                   <div>
                     <strong>{selectedPatientName}</strong>
-                    <span>
-                      {activePaymentBill.billNumber || activePaymentBill.id}
-                      {activePaymentBill.items?.[0]?.serviceNameSnapshot
-                        ? ` · ${activePaymentBill.items[0].serviceNameSnapshot}`
-                        : ''}
-                    </span>
+                    <span>{activePaymentBill
+                      ? `${activePaymentBill.billNumber || activePaymentBill.id}${
+                          activePaymentBill.items?.[0]?.serviceNameSnapshot
+                            ? ` · ${activePaymentBill.items[0].serviceNameSnapshot}`
+                            : ''
+                        }`
+                      : 'Patient selected'}</span>
                   </div>
-                  <div className="billing-selected-invoice-balance">
-                    <span>{activePaymentIsIpd ? 'Current balance due' : 'Balance due'}</span>
-                    <strong>{money(activePaymentBill.outstandingAmount)}</strong>
-                  </div>
+                  {activePaymentBill && (
+                    <div className="billing-selected-invoice-balance">
+                      <span>{activePaymentIsIpd ? 'Current balance due' : 'Balance due'}</span>
+                      <strong>{money(activePaymentBill.outstandingAmount)}</strong>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1695,7 +1800,15 @@ export function BillingPayments({ onToast }) {
                 </div>
               )}
 
-              {loading ? (
+              {patient && patientSearchQuery.trim() !== selectedPatientName ? (
+                <p className="billing-state" role="status">
+                  Select a patient to load their outstanding bills.
+                </p>
+              ) : !patient ? (
+                <p className="billing-state" role="status">
+                  Search by patient name, UHID, or mobile to continue.
+                </p>
+              ) : loading ? (
                 <p className="billing-state" role="status">
                   Loading outstanding bills…
                 </p>
@@ -2154,7 +2267,6 @@ export function BillingPayments({ onToast }) {
                             ? 'Partial'
                             : 'Paid'}
                       </span>
-                      <small className="billing-actual-status">{invoice.status || 'Unknown'}</small>
                     </td>
                     <td>
                       <div className="billing-bill-actions">

@@ -883,14 +883,6 @@
   background: #f9eceb;
 }
 
-.billing-actual-status {
-  display: block;
-  margin-top: 3px;
-  color: #77877f;
-  font-size: 10px;
-  text-transform: uppercase;
-}
-
 .billing-bill-actions {
   display: inline-flex;
   justify-content: flex-end;
@@ -1331,6 +1323,53 @@
 
 .billing-modal-body {
   padding: 16px 20px 20px;
+}
+
+.billing-patient-search {
+  position: relative;
+  margin-bottom: 16px;
+}
+
+.billing-patient-search-results {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% - 16px);
+  right: 0;
+  left: 0;
+  overflow: hidden;
+  border: 1px solid #e2e9e5;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 8px 24px #14242018;
+}
+
+.billing-patient-search-results button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0;
+  border-bottom: 1px solid #edf2ef;
+  color: #253b35;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.billing-patient-search-results button:last-child {
+  border-bottom: 0;
+}
+
+.billing-patient-search-results button:hover,
+.billing-patient-search-results button:focus-visible {
+  background: #f3f8f5;
+}
+
+.billing-patient-search-results button span {
+  color: #77887f;
+  font-size: 11px;
 }
 
 .billing-selected-invoice,

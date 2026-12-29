@@ -212,24 +212,57 @@ describe('BillingPayments', () => {
     postAdmissionAccruedCharges.mockResolvedValue({});
   });
 
-  it('shows built-in billing groups and compact payment controls in the header', async () => {
+  it('shows service booking controls without admission, discharge, or transfer actions', async () => {
     fetchPaymentMethods.mockResolvedValue([]);
     fetchPatientDirectory.mockResolvedValue({ content: [], totalPages: 1 });
     fetchBillingRecords.mockResolvedValue([]);
 
     render(<BillingPayments />);
 
-    expect(await screen.findByText('New admission')).toBeInTheDocument();
-    for (const group of [
-      'New admission',
-      'Discharge',
-      'Transfer',
-      'Lab services',
-      'Radiology services',
-    ]) {
+    expect(await screen.findByText('Lab services')).toBeInTheDocument();
+    for (const group of ['Lab services', 'Radiology services']) {
       expect(screen.getByText(group)).toBeInTheDocument();
     }
+    for (const action of ['New admission', 'Discharge', 'Transfer']) {
+      expect(screen.queryByRole('button', { name: action })).not.toBeInTheDocument();
+    }
     expect(screen.queryByRole('button', { name: 'Add group' })).not.toBeInTheDocument();
+  });
+
+  it('searches and autofills a patient in the separate Collect payment dialog', async () => {
+    const patient = {
+      id: 'patient-1',
+      firstName: 'Asha',
+      lastName: 'Verma',
+      uhid: 'UH-001',
+    };
+    const bill = {
+      id: 'bill-1',
+      patientId: patient.id,
+      billNumber: 'BILL-001',
+      status: 'ISSUED',
+      department: 'OPD',
+      outstandingAmount: 600,
+    };
+    fetchPaymentMethods.mockResolvedValue([{ id: 'method-1', name: 'Cash' }]);
+    fetchPatientDirectory.mockResolvedValue({ content: [patient], totalPages: 1 });
+    fetchBillingRecords.mockResolvedValue([bill]);
+    fetchPatientBills.mockResolvedValue([bill]);
+
+    render(<BillingPayments />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Collect payment' }));
+    const dialog = screen.getByRole('dialog', { name: 'Record payment' });
+    const search = within(dialog).getByRole('searchbox', { name: 'Search patient' });
+    expect(search).toHaveAttribute('placeholder', 'Patient name, UHID, or mobile');
+    fireEvent.change(search, { target: { value: 'Asha' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Asha Verma.*UH-001/ }));
+
+    expect(within(dialog).getByRole('searchbox', { name: 'Search patient' })).toHaveValue(
+      'Asha Verma'
+    );
+    expect(within(dialog).getByText('Asha Verma')).toBeInTheDocument();
+    expect(await within(dialog).findByRole('combobox', { name: 'Payment method' })).toBeInTheDocument();
   });
 
   it('does not display the patient-wide financial summary', async () => {
@@ -316,7 +349,7 @@ describe('BillingPayments', () => {
     expect(cells[4].textContent).toContain('1,250');
     expect(cells[5].textContent).toContain('750');
     expect(cells[6].textContent).toContain('Partial');
-    expect(cells[6].textContent).toContain('ISSUED');
+    expect(cells[6].textContent).not.toContain('ISSUED');
 
     fireEvent.click(within(patientRow).getByRole('button', { name: 'Pay Now for Demo Patient' }));
     const dialog = await screen.findByRole('dialog', { name: 'Record payment' });
@@ -544,7 +577,9 @@ describe('BillingPayments', () => {
     expect(
       within(issuedRow).getByRole('cell', { name: 'IPD · Admission + Accommodation' })
     ).toBeInTheDocument();
-    expect(within(issuedRow).getByRole('cell', { name: /Partial.*ISSUED/ })).toBeInTheDocument();
+    const statusCell = within(issuedRow).getByRole('cell', { name: 'Partial' });
+    expect(statusCell).toBeInTheDocument();
+    expect(statusCell).not.toHaveTextContent('ISSUED');
     expect(screen.queryByRole('row', { name: /DRAFT-001/ })).not.toBeInTheDocument();
     expect(screen.getByText('Total collected').parentElement.parentElement).toHaveTextContent(
       '500'
@@ -1096,10 +1131,14 @@ describe('BillingPayments', () => {
     render(<BillingPayments />);
     const invoiceRow = await screen.findByRole('row', { name: /BILL-001.*Demo Patient/ });
     fireEvent.click(within(invoiceRow).getByRole('button', { name: 'Pay Now for Demo Patient' }));
-    await screen.findByRole('dialog', { name: 'Record payment' });
-    fireEvent.change(screen.getByLabelText('Payment method'), { target: { value: 'method-1' } });
-    fireEvent.change(screen.getByLabelText(/Amount to collect/), { target: { value: '751' } });
-    fireEvent.submit(screen.getByRole('button', { name: /Record/ }).closest('form'));
+    const dialog = await screen.findByRole('dialog', { name: 'Record payment' });
+    fireEvent.change(within(dialog).getByLabelText('Payment method'), {
+      target: { value: 'method-1' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Amount to collect/), {
+      target: { value: '751' },
+    });
+    fireEvent.submit(within(dialog).getByRole('button', { name: /Record/ }).closest('form'));
 
     expect(recordPatientPayment).not.toHaveBeenCalled();
     expect(await screen.findByRole('alert')).toHaveTextContent(

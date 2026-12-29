@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   X,
   Menu,
-  Plus,
   Check,
   Users,
   LogOut,
@@ -68,7 +67,7 @@ const navItems = [
   { label: 'IPD Management', icon: BedDouble },
 ];
 
-function ReceptionOverview({ onNavigate, onBook, onToast }) {
+function ReceptionOverview({ onNavigate, onToast }) {
   const [appointments, setAppointments] = useState([]);
   const [total, setTotal] = useState(0);
   const [patientTotal, setPatientTotal] = useState(null);
@@ -165,9 +164,6 @@ function ReceptionOverview({ onNavigate, onBook, onToast }) {
           <h1>Reception dashboard</h1>
           <p className="welcome-sub">Hospital appointment schedule and live status.</p>
         </div>
-        <button className="primary-action" onClick={onBook}>
-          <Plus size={17} /> New appointment
-        </button>
       </section>
       <section className="stats-grid" aria-label="Dashboard overview summary">
         <article className="stat-card">
@@ -584,7 +580,7 @@ export function ReceptionWorkspace({ initialNav = 'Overview' }) {
               onOpenBilling={() => navigate('Billing & Payments')}
             />
           ) : (
-            <ReceptionOverview onNavigate={navigate} onBook={bookAppointment} onToast={showToast} />
+            <ReceptionOverview onNavigate={navigate} onToast={showToast} />
           )}
         </div>
       </main>
